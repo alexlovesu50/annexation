@@ -11,6 +11,7 @@ import { MapView } from './MapView';
 import { GlobeView } from './globe/GlobeView';
 import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
+import { TerrainPreview } from './BattlefieldView';
 import { AirDefensePanel, TileAirPanel } from './AirPanel';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
@@ -42,6 +43,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [aim, setAim] = useState<Aim>(null);
   const [icbmTargets, setIcbmTargets] = useState<Record<string, number>>({});
   const [openBattle, setOpenBattle] = useState<string | null>(null);
+  const [terrainTile, setTerrainTile] = useState<number | null>(null);
+  useEffect(() => { const h = (e: Event) => setTerrainTile((e as CustomEvent<number>).detail); window.addEventListener('annex:terrain', h); return () => window.removeEventListener('annex:terrain', h); }, []);
   const [hover, setHover] = useState<number | null>(null);
   const [seenChat, setSeenChat] = useState(0);
 
@@ -200,6 +203,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           </div>
         </div>
       </div>
+      {terrainTile !== null && !battleToShow && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
       {battleToShow && <BattleView s={s} me={me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
     </div>
   );
@@ -379,7 +383,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim }:
     <>
       <div className="section">
         <div className="row"><h3 className="grow" style={{ color: 'var(--text)', textTransform: 'none', fontSize: 15 }}>{t.name}</h3>
-          <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${t.cap} ${t.cap === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.mountains.length ? ` · ${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}` : ''}</span></div>
+          <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${t.cap} ${t.cap === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.kind === 'land' && <button className="small" style={{ marginLeft: 6 }} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}{t.mountains.length ? ` · ${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}` : ''}</span></div>
         {t.kind === 'land' && t.deposit && (
           <span style={{ fontSize: 13 }}>Natural resource: <b>{t.deposit}</b> {'★'.repeat(t.richness ?? 1)}<span className="muted">{'☆'.repeat(3 - (t.richness ?? 1))}</span>
             <span className="muted"> · a {t.deposit} source here yields {sourceYield(t.deposit, t.richness, t.deposit)}/turn</span></span>

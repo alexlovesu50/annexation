@@ -7,6 +7,7 @@ import { allLegalMoves, autoPlacement, sideRows } from '../shared/engine/tactica
 import { requiredPlacements } from '../shared/engine/battle';
 import type { Battle, GameState, Side, TMove, TPiece } from '../shared/types';
 import { act } from './net';
+import { BattlefieldView } from './BattlefieldView';
 
 const KIND_LABEL: Record<TMove['kind'], string> = {
   move: 'Move', capture: 'Capture', blitz: 'Blitz', jump: 'Supported jump', flyby: 'Flyby', ranged: 'Fire & stay', bomb: 'Bomb run',
@@ -24,6 +25,8 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
     const o = side === 'A' ? b.attacker : b.defender;
     return b.stage === 'peace' || b.stage === 'setup' ? b.force[o]?.length ?? 0 : b.pieces.filter((p) => p.side === side).length + (b.reserves[o]?.length ?? 0);
   };
+  const [terrain, setTerrain] = useState(() => localStorage.getItem('annex.bfield') === '1');
+  const toggleTerrain = () => setTerrain((v) => { localStorage.setItem('annex.bfield', v ? '0' : '1'); return !v; });
   const logRef = useRef<HTMLDivElement>(null);
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [b.log.length]);
   useEffect(() => {
@@ -37,7 +40,10 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
       <div className="bscenery" />
       <Cinematic b={b} me={me} name={name} />
       <header className="bhead">
-        <button className="small" onClick={onClose}>← Back to map</button>
+        <div className="col" style={{ gap: 4 }}>
+          <button className="small" onClick={onClose}>← Back to map</button>
+          {b.domain === 'land' && <button className={'small' + (terrain ? ' on' : '')} onClick={toggleTerrain} title="3D view of the real terrain where this battle is fought">{terrain ? '♟ Board' : '🗺 Battlefield'}</button>}
+        </div>
         <div className="bsides">
           <div className="bside-card" style={{ ['--c' as string]: color(b.attacker) }}>
             <b>{name(b.attacker)}</b><small>ATTACKER · {count('A')} units</small>
@@ -55,7 +61,7 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
         </div>
       </header>
       <div className="bbody">
-        <main className="bcenter">
+        <main className="bcenter">{terrain && b.domain === 'land' ? <BattlefieldView s={s} b={b} /> : <>
           {(b.stage === 'peace' || (b.stage === 'setup' && (!myOwner || b.setupDone.includes(myOwner)))) && (
             <div className="lineup">
               {[b.defender, b.attacker].map((o) => (
@@ -68,7 +74,7 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
           {b.stage === 'peace' && <Peace b={b} me={me} name={name} />}
           {b.stage === 'setup' && <Setup s={s} b={b} me={me} myOwner={myOwner} mySide={mySide} flip={flip} color={color} />}
           {(b.stage === 'fight' || b.stage === 'done') && <Fight s={s} b={b} mySide={mySide} flip={flip} color={color} name={name} />}
-        </main>
+        </>}</main>
         <aside className="bpanel col">
           <h3>Battle log</h3>
           <div className="blog" ref={logRef}>{b.log.map((l, i) => <div key={i}>{l}</div>)}</div>

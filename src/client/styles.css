@@ -212,3 +212,9 @@ h1, h2, h3 { margin: 0; }
 @keyframes exposurePulse { 50% { filter: brightness(1.5); } }
 .token.dug::after { content: ''; position: absolute; left: 6%; right: 6%; bottom: 2%; height: 22%; border-radius: 40% 40% 6px 6px;
   background: repeating-linear-gradient(90deg, #8b7355 0 18%, #6b5841 18% 20%); box-shadow: 0 -1px 0 #a68a64 inset, 0 2px 3px rgba(0,0,0,.5); pointer-events: none; }
+
+/* ---- realism v2 M4: battlefield ---- */
+.bfield { position: relative; width: min(100%, 1100px); height: min(70vh, 720px); border-radius: 10px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+.bfield-gl { position: absolute; inset: 0; }
+.bfield-info { position: absolute; left: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: rgba(8,12,20,.72); font-size: 12px; max-width: 70%; }
+.bhead button.on { background: var(--accent, #f5b62a); color: #111; }
