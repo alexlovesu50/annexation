@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, sourceYield } from '../shared/data';
+import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, sourceYield } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { findPath } from '../shared/engine/military';
 import { capitalLocation, cityTotal, isFriendlyTile, movesLeft, unfriendlyOwners, upkeepOf } from '../shared/engine/helpers';
@@ -11,6 +11,7 @@ import { MapView } from './MapView';
 import { GlobeView } from './globe/GlobeView';
 import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
+import { AirDefensePanel, TileAirPanel } from './AirPanel';
 import { act, leaveRoom, rejoinLink } from './net';
 
 const PHASE_LABEL: Record<GameState['phase'], string> = {
@@ -36,6 +37,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { localStorage.setItem('annex.view', view); }, [view]);
   const [placing, setPlacing] = useState<UnitType | null>(null);
   const [raid, setRaid] = useState<'dev' | 'enrichment' | null>(null);
+  const [altitude, setAltitude] = useState<'high' | 'low'>('high');
   const [aim, setAim] = useState<Aim>(null);
   const [icbmTargets, setIcbmTargets] = useState<Record<string, number>>({});
   const [openBattle, setOpenBattle] = useState<string | null>(null);
@@ -129,7 +131,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   };
   const doMove = async () => {
     if (pendingDest === null) return;
-    const ok = await act({ t: 'move', unitIds: [...selUnits], dest: pendingDest, ...(raid ? { raid } : {}) });
+    const flying = [...selUnits].some((id) => s.units[id] && UNITS[s.units[id].type].domain === 'air');
+    const ok = await act({ t: 'move', unitIds: [...selUnits], dest: pendingDest, ...(raid ? { raid } : {}), ...(flying && s.phase === 'mil_move' ? { altitude } : {}) });
     if (ok) { setSelUnits(new Set()); setRaid(null); }
     setPendingDest(null);
   };
@@ -153,6 +156,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
               {pendingDest !== null && (
                 <>
                   <span>→ <b>{TILES[pendingDest].name}</b>{reach.atk.has(pendingDest) ? ' ⚔ attack' : ''}{raid ? ' (strategic raid)' : ''}{oilFor(pendingDest) ? ` · ${oilFor(pendingDest)} oil` : ''}</span>
+                  {s.phase === 'mil_move' && movers.some((u) => UNITS[u.type].domain === 'air') && (
+                    <select value={altitude} onChange={(e) => setAltitude(e.target.value as 'high' | 'low')} style={{ fontSize: 12 }} title="High: safe from AA guns, easier for radar. Low: under the radar horizon, exposed to AA guns and small arms.">
+                      <option value="high">High altitude</option><option value="low">Low altitude</option></select>)}
                   <button className="primary small" onClick={doMove}>{reach.atk.has(pendingDest) ? 'Attack' : 'Move'}</button>
                 </>
               )}
@@ -433,6 +439,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim }:
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>Your infantry annexed 2 enemy cities each this turn. You may also raze one city per infantry.</p>
           <button className="small danger" onClick={() => act({ t: 'raze', tile })}>Raze a city</button></div>
       )}
+      <TileAirPanel s={s} p={p} tile={tile} />
       {s.phase === 'econ_purchase' && <BuildPanel s={s} p={p} tile={tile} total={total} />}
       {s.phase !== 'lobby' && s.turn > 0 && <PermissionPanel s={s} p={p} tile={tile} />}
     </>
@@ -472,9 +479,11 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
   const contested = Object.keys(s.tiles[tile].cities).filter((o) => s.tiles[tile].cities[o] > 0).length > 1;
   const items: { item: BuyItem; label: string; cost: string; via?: number; nukeKind?: 'MRBM' | 'ICBM' }[] = [];
   if (isLand(tile) && mine > 0 && !contested) {
-    for (const u of UNIT_ORDER) if (UNITS[u].domain !== 'sea') items.push({ item: u, label: UNITS[u].name, cost: costStr(UNITS[u].cost) });
+    for (const u of UNIT_ORDER) if (UNITS[u].domain !== 'sea' && (u !== 'sam' || p.tech?.sam)) items.push({ item: u, label: UNITS[u].name, cost: costStr(UNITS[u].cost) });
     if (total < t.cap) items.push({ item: 'city', label: `City (#${total + 1})`, cost: costStr(cityCost(total)) });
     items.push({ item: 'bunker', label: 'Bunker', cost: costStr(BUNKER_COST) });
+    items.push({ item: 'airbase', label: 'Airbase (interceptors scramble from here)', cost: costStr(AIRBASE_COST) });
+    if (p.tech?.radar) items.push({ item: 'radar', label: 'Radar site (aim it afterwards)', cost: costStr(RADAR_COST) });
     if (p.hasEnrichTech) items.push({ item: 'enrichment', label: 'Enrichment center', cost: costStr(ENRICHMENT_COST) });
     if (p.hasEnrichTech && ownedEnrichment(s, p.id) >= 2) {
       items.push({ item: 'nuke', label: 'Nuke (MRBM, range 4)', cost: costStr(NUKE_COST), nukeKind: 'MRBM' });
@@ -540,6 +549,7 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
         <span style={{ fontSize: 13 }}>Capital: {cap !== null ? TILES[cap].name : '—'}{p.capitalGeneral ? ' (floating on a general)' : ''}</span>
         <span style={{ fontSize: 13 }}>Upkeep next turn: {upkeepOf(s, p.id)} dev · Pending bombing loss: {p.pendingDevLoss}</span>
       </div>
+      <AirDefensePanel s={s} p={p} />
       <div className="section"><h3>Nations</h3>
         {s.players.map((x) => (
           <div key={x.id} className="row" style={{ fontSize: 13 }}>

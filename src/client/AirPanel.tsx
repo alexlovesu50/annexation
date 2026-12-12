@@ -1,0 +1,112 @@
+// Air defense UI: rules of engagement, research, radar controls and the air-war log.
+import { useState } from 'react';
+import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS } from '../shared/data';
+import { TILES } from '../shared/map';
+import type { AirPolicy, GameState, Player } from '../shared/types';
+import { act } from './net';
+
+const POLICY: Record<AirPolicy, [string, string]> = {
+  free: ['Weapons free', 'Engage every foreign aircraft your defenses detect.'],
+  tight: ['Weapons tight', 'Engage only aircraft entering your territory or attacking your forces.'],
+  hold: ['Hold fire', 'Never engage. Your defenses stay hidden.'],
+};
+const TECH_EFFECT: Record<string, (t: number) => string> = {
+  radar: (t) => (t ? `${RADAR_RANGE_KM[t]} km, ${RADAR_ARC[t]}° sector` : 'no radar sites'),
+  sam: (t) => (t ? `missile hit chance ${Math.round(SAM_PK[t] * 100)}%${t >= 3 ? ', reaches adjacent tiles' : ''}` : 'no SAM batteries'),
+  avionics: (t) => `air-to-air ${t ? `+${t}` : 'baseline'}, intercept range ${550 + 150 * t} km`,
+  ecm: (t) => (t ? `enemy detection and missiles −${[0, 8, 15, 22][t]}%` : 'none'),
+  stealth: (t) => (t ? `detection −${[0, 35, 55][t]}% (bombers; half for mixed flights)` : 'none'),
+};
+const cost = (c: { dev: number; iron: number; oil: number }) => `${c.dev}D ${c.iron}I ${c.oil}O`;
+
+export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
+  const policy = p.airPolicy ?? 'tight';
+  const canResearch = s.phase === 'econ_purchase';
+  const radars = s.tiles.flatMap((t, i) => (t.radars ?? []).filter((r) => r.owner === p.id).map((r) => ({ r, i })));
+  const bases = s.tiles.reduce((a, t) => a + (t.airbases?.[p.id] ?? 0), 0);
+  const sams = Object.values(s.units).filter((u) => u.owner === p.id && u.type === 'sam').length;
+  const aaa = Object.values(s.units).filter((u) => u.owner === p.id && u.type === 'aaa').length;
+  const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
+  const events = (s.airEvents ?? []).filter((e) => e.defender === p.id || e.attacker === p.id).slice(-12).reverse();
+  return (
+    <>
+      <div className="section"><h3>Air defense</h3>
+        <div className="col" style={{ gap: 4 }}>
+          {(Object.keys(POLICY) as AirPolicy[]).map((k) => (
+            <label key={k} className="row" style={{ fontSize: 13, alignItems: 'flex-start' }}>
+              <input type="radio" checked={policy === k} onChange={() => act({ t: 'setAirPolicy', policy: k })} />
+              <span><b>{POLICY[k][0]}</b> <span className="muted">— {POLICY[k][1]}</span></span>
+            </label>))}
+        </div>
+        <span className="muted" style={{ fontSize: 12 }}>{bases} airbase{bases === 1 ? '' : 's'} · {radars.length} radar{radars.length === 1 ? '' : 's'} · {sams} SAM · {aaa} AAA</span>
+      </div>
+      <div className="section"><h3>Military research</h3>
+        {TECH_TRACKS.map((tr) => {
+          const tier = p.tech?.[tr] ?? 0, max = TECH_MAX[tr];
+          const done = p.techTurn?.[tr] === s.turn;
+          return (
+            <div key={tr} className="col" style={{ gap: 2 }}>
+              <div className="row" style={{ fontSize: 13 }}>
+                <b className="grow">{TECH_LABEL[tr]} <span className="muted">{'●'.repeat(tier)}{'○'.repeat(max - tier)}</span></b>
+                {tier < max && <>
+                  <span className="cost">{cost(TECH_COSTS[tier])}</span>
+                  <button className="small" disabled={!canResearch || done} title={!canResearch ? 'Research in the purchasing sub-phase' : done ? 'One upgrade per track per turn' : ''}
+                    onClick={() => act({ t: 'buyTech', track: tr })}>→ {tier + 1}</button>
+                </>}
+              </div>
+              <span className="muted" style={{ fontSize: 11 }}>{TECH_EFFECT[tr](tier)}</span>
+            </div>);
+        })}
+      </div>
+      {events.length > 0 && (
+        <div className="section"><h3>Air war</h3>
+          <div className="blog" style={{ maxHeight: 180 }}>
+            {events.map((e) => (
+              <div key={e.id}>
+                <span className="muted">T{e.turn} </span>
+                {e.kind === 'detect' && <>📡 {name(e.defender)} tracked {name(e.attacker)} over {TILES[e.tile].name}</>}
+                {e.kind === 'scramble' && <>🛫 {name(e.defender)} scrambled from {TILES[e.from!].name}</>}
+                {e.kind === 'sam' && <>🚀 {name(e.defender)} SAM {e.hit ? `hit ${UNITS[e.victim!].name}` : 'missed'} over {TILES[e.tile].name}</>}
+                {e.kind === 'dogfight' && <>✈ Dogfight over {TILES[e.tile].name}{e.hit ? ` — ${name(e.attacker)} lost a ${UNITS[e.victim!].name}` : ''}</>}
+                {e.kind === 'aaa' && <>💥 AAA {e.hit ? `hit ${UNITS[e.victim!].name}` : 'missed'} over {TILES[e.tile].name}</>}
+                {e.kind === 'ground' && <>🎯 Ground fire downed a {UNITS[e.victim!].name} over {TILES[e.tile].name}</>}
+              </div>))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Airbases and radars on a tile; your radars can be re-aimed or switched off. */
+export function TileAirPanel({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
+  const ts = s.tiles[tile];
+  const bases = Object.entries(ts.airbases ?? {}).filter(([, n]) => n > 0);
+  const radars = ts.radars ?? [];
+  if (!bases.length && !radars.length) return null;
+  const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
+  const canAdjust = s.phase !== 'mil_move' && s.phase !== 'mil_combat';
+  return (
+    <div className="section"><h3>Air installations</h3>
+      {bases.map(([o, n]) => <span key={o} style={{ fontSize: 13 }}>🛫 {name(o)}: {n} airbase{n > 1 ? 's' : ''}{o === p.id ? ` · ${ts.sorties?.[o] ?? 0}/${n * 4} sorties used` : ''}</span>)}
+      {radars.map((r) => r.owner === p.id
+        ? <RadarControl key={r.id} tile={tile} id={r.id} facing={r.facing} emitting={r.emitting} canAdjust={canAdjust} tier={p.tech?.radar ?? 1} />
+        : <span key={r.id} style={{ fontSize: 13 }}>📡 {name(r.owner)} radar · {r.emitting ? 'emitting' : 'silent'}</span>)}
+    </div>
+  );
+}
+
+function RadarControl({ tile, id, facing, emitting, canAdjust, tier }: { tile: number; id: string; facing: number; emitting: boolean; canAdjust: boolean; tier: number }) {
+  const [f, setF] = useState(facing);
+  const full = RADAR_ARC[tier] >= 360;
+  return (
+    <div className="col" style={{ gap: 4, fontSize: 13 }}>
+      <div className="row">📡 <span className="grow">Radar · {RADAR_RANGE_KM[tier]} km{full ? ' · 360°' : ` · ${RADAR_ARC[tier]}° facing ${f}°`}</span>
+        <button className="small" disabled={!canAdjust} onClick={() => act({ t: 'setRadar', tile, radarId: id, emitting: !emitting })}>{emitting ? 'Emitting · turn off' : 'Silent · turn on'}</button>
+      </div>
+      {!full && <input type="range" min={0} max={359} step={5} value={f} disabled={!canAdjust}
+        onChange={(e) => setF(Number(e.target.value))} onPointerUp={() => act({ t: 'setRadar', tile, radarId: id, facing: f })} onKeyUp={() => act({ t: 'setRadar', tile, radarId: id, facing: f })} />}
+      {!canAdjust && <span className="muted" style={{ fontSize: 11 }}>Radars are adjusted outside combat movement.</span>}
+    </div>
+  );
+}

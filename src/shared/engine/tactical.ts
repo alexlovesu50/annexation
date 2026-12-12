@@ -74,8 +74,14 @@ export function supported(b: Board, attacker: TPiece, square: number): boolean {
   return false;
 }
 
+/** Units able to destroy aircraft on the tactical board (realism v2: rifles and tank guns can't). */
+export const ANTI_AIR = new Set<UnitType>(['fighter', 'sam', 'aaa', 'cruiser', 'destroyer']);
+const AA_ONLY = new Set<UnitType>(['sam', 'aaa']);
+
 export function canKill(b: Board, attacker: TPiece, target: TPiece): boolean {
   if (target.side === attacker.side) return false;
+  if (UNITS[target.type].domain === 'air' && !ANTI_AIR.has(attacker.type)) return false;
+  if (AA_ONLY.has(attacker.type) && UNITS[target.type].domain !== 'air') return false;
   if (!armoredAgainst(b, target, attacker.type)) return true;
   return supported(b, attacker, sq(target.r, target.c));
 }
@@ -245,6 +251,21 @@ export function legalMovesFor(b: Board, p: TPiece, ctx: MoveContext): TMove[] {
         add(r, c, kills.length ? 'bomb' : 'move', kills);
       }
       break;
+    case 'aaa':
+      stepMove(ALL8);
+      stepCapture(ALL8);
+      break;
+    case 'sam':
+      stepMove(ALL8);
+      // fires without moving at aircraft up to 2 squares away
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+        if (!dr && !dc) continue;
+        const r = p.r + dr, c = p.c + dc;
+        if (!inside(r, c)) continue;
+        const q = at(r, c);
+        if (enemy(q) && canKill(b, p, q!)) add(r, c, 'ranged', [q!.id], true);
+      }
+      break;
     default: break;
   }
   return moves;
@@ -308,7 +329,7 @@ export function autoPlacement(units: { id: string; type: UnitType }[], side: Sid
   // front line: infantry/destroyers; middle: tanks, mech, cruisers, fighters; back: artillery, general, carriers, bombers
   const rank: Record<UnitType, number> = {
     infantry: 0, destroyer: 0, submarine: 0, tank: 1, mech: 1, cruiser: 1, fighter: 1, battleship: 1,
-    artillery: 2, bomber: 2, general: 3, carrier: 3, transport: 3,
+    artillery: 2, bomber: 2, general: 3, carrier: 3, transport: 3, aaa: 1, sam: 2,
   };
   const rows = sideRows(side);
   const ordered = side === 'A' ? [...rows].reverse() : rows; // front row first (closest to midline)

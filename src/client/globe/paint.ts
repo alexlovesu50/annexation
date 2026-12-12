@@ -1,6 +1,7 @@
 // Paints the political/terrain map into an equirectangular canvas used as the globe texture.
 import { MAP, TILES } from '../../shared/map';
 import type { GameState } from '../../shared/types';
+import { RADAR_ARC, RADAR_RANGE_KM } from '../../shared/data';
 import { tileGeoms } from './geo';
 
 export const TEX_W = 4096, TEX_H = 2048;
@@ -14,7 +15,7 @@ const DEPOSIT_FILL: Record<string, string[]> = {
 };
 
 export interface PaintInput {
-  s: GameState; mode: 'political' | 'terrain';
+  s: GameState; mode: 'political' | 'terrain'; me?: string;
   highlight: Set<number>; attackable: Set<number>; boosted?: Set<number>;
 }
 
@@ -37,7 +38,7 @@ function background() {
   return bg;
 }
 
-export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attackable, boosted }: PaintInput) {
+export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attackable, boosted, me }: PaintInput) {
   const c = canvas.getContext('2d')!;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.drawImage(background(), 0, 0);
@@ -90,6 +91,32 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       c.stroke(geoms[t.id].path);
       c.setLineDash([]);
     }
+    // my radar coverage: translucent sectors (km -> map units; longitude stretched by latitude)
+    const meP = s.players.find((x) => x.id === me);
+    const tier = meP?.tech?.radar ?? 0;
+    if (tier) {
+      s.tiles.forEach((ts, ti) => {
+        for (const r of ts.radars ?? []) {
+          if (r.owner !== me) continue;
+          const t = TILES[ti];
+          const lat = 78 - t.y / 6;
+          const rad = (RADAR_RANGE_KM[tier] / 111) * 6, sx = 1 / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+          const arc = RADAR_ARC[tier];
+          c.beginPath(); c.moveTo(t.x, t.y);
+          for (let a = -arc / 2; a <= arc / 2 + 0.01; a += Math.max(2, arc / 60)) {
+            const ang = ((r.facing + a) * Math.PI) / 180;
+            c.lineTo(t.x + Math.sin(ang) * rad * sx, t.y - Math.cos(ang) * rad);
+          }
+          c.closePath();
+          const g = c.createRadialGradient(t.x, t.y, 0, t.x, t.y, rad * sx);
+          g.addColorStop(0, r.emitting ? 'rgba(80,255,170,.28)' : 'rgba(160,160,160,.15)');
+          g.addColorStop(1, r.emitting ? 'rgba(80,255,170,.04)' : 'rgba(160,160,160,.02)');
+          c.fillStyle = g; c.fill();
+          c.strokeStyle = r.emitting ? 'rgba(110,255,190,.6)' : 'rgba(180,180,180,.4)'; c.lineWidth = 0.7;
+          c.setLineDash([3, 2]); c.stroke(); c.setLineDash([]);
+        }
+      });
+    }
     // mountains
     c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const m of MAP.mountainMarks) { c.fillStyle = '#e2b77a'; c.fillText('▲', m.x, m.y); }
@@ -124,6 +151,9 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
         c.font = '11px sans-serif'; c.fillStyle = colors[capitals.get(t.id)!]; c.strokeStyle = '#000'; c.lineWidth = 0.6;
         c.strokeText('★', t.x - 15, t.y - 5); c.fillText('★', t.x - 15, t.y - 5);
       }
+      const bases = Object.entries(ts.airbases ?? {}).filter(([, n]) => n > 0);
+      if (bases.length) { c.font = '7px sans-serif'; c.fillStyle = colors[bases[0][0]] ?? '#fff'; c.strokeStyle = '#000'; c.lineWidth = 0.5; c.strokeText('✈', t.x + 12, t.y - 5); c.fillText('✈', t.x + 12, t.y - 5); }
+      if (ts.radars?.length) { c.font = '7px sans-serif'; c.fillStyle = ts.radars.some((r) => r.emitting) ? '#6effbe' : '#9ca3af'; c.fillText('◉', t.x + 12, t.y + 3); }
       if (Object.values(ts.bunkers).some((n) => n > 0)) { c.font = '6px sans-serif'; c.fillStyle = '#cbd5e1'; c.fillText('▣', t.x - 10, t.y - 10); }
       c.restore();
     }

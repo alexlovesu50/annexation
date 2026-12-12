@@ -9,6 +9,8 @@ import {
 import { beginCombatPhase, createOrJoinBattle } from './battle';
 import { independentsAct } from './independents';
 import { syncNukeOwnership } from './nukes';
+import { prepareAirDefense, resolveFlight } from './airdefense';
+import type { Altitude } from '../types';
 import { setSubphase, startEconomicPhase } from './economy';
 
 export function startMilitaryPhase(s: GameState) {
@@ -22,6 +24,7 @@ export function startMilitaryPhase(s: GameState) {
   s.movesThisTurn = 0;
   s.passesInRow = 0;
   for (const p of s.players) p.ready = false;
+  prepareAirDefense(s);
   log(s, `Military phase: ${getPlayer(s, s.moveCursor!).name} moves first.`);
   autoPassIdle(s);
 }
@@ -195,7 +198,7 @@ function bfs(s: GameState, from: number, dest: number, passable: (t: number) => 
 }
 
 // ---------- Move action ----------
-export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: number, raidTarget?: 'dev' | 'enrichment') {
+export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: number, raidTarget?: 'dev' | 'enrichment', altitude: Altitude = 'high') {
   const phase = s.phase;
   check(phase === 'mil_move' || phase === 'mil_noncombat', 'Units move during the military phase');
   check(!s.icbm, 'Resolve the ICBM launch first');
@@ -264,7 +267,14 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
     check(movers.every((u) => u.type === 'bomber' || u.type === 'fighter') && movers.some((u) => u.type === 'bomber'), 'Strategic raids are flown by bombers (with optional fighter escort)');
     check(isLand(dest) && unfriendlyOwners(s, dest, pid).some((o) => (s.tiles[dest].cities[o] ?? 0) > 0), 'Raids target a land tile with unfriendly cities');
   }
-  for (const { u, path, boosts } of plans) {
+  // aircraft on a combat move run the enemy's air defenses on the way (realism v2 §2)
+  if (phase === 'mil_move') {
+    const flights = new Map<number, Unit[]>();
+    for (const { u } of plans) if (domainOf(u.type) === 'air') flights.set(u.tile, [...(flights.get(u.tile) ?? []), u]);
+    for (const [from, planes] of flights) resolveFlight(s, pid, planes, from, dest, altitude === 'low' ? 'low' : 'high');
+  }
+  const survivors = plans.filter((x) => s.units[x.u.id]);
+  for (const { u, path, boosts } of survivors) {
     u.moveBonus += boosts * 2;
     if (path.unloadAll) u.moveUsed = totalMove(u);
     else u.moveUsed += path.cost;
@@ -277,7 +287,7 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
   }
   // board transports / carriers at sea
   if (isSea(dest)) {
-    for (const { u } of plans) {
+    for (const { u } of survivors) {
       const dom = domainOf(u.type);
       if (dom === 'land' && !u.carriedBy) {
         const t = unitsAt(s, dest).find((x) => x.type === 'transport' && welcomes(s, x.owner, pid, dest) && cargoOf(s, x.id).length < TRANSPORT_CAPACITY);
@@ -297,7 +307,7 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
   if (phase === 'mil_move') {
     s.movesThisTurn++;
     s.passesInRow = 0;
-    if (!isRaid) resolveArrival(s, pid, dest, plans.map((x) => x.u));
+    if (!isRaid && survivors.length) resolveArrival(s, pid, dest, survivors.map((x) => x.u));
   }
 }
 

@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { applyAction, createGame } from '../src/shared/engine';
+import { botAction } from '../src/shared/bot';
+import { STARTER_KITS } from '../src/shared/data';
+import { TILES } from '../src/shared/map';
+import { airRoute, bearing, distKm } from '../src/shared/engine/airdefense';
+import { canKill } from '../src/shared/engine/tactical';
+import { addUnit } from '../src/shared/engine/helpers';
+import type { Action, GameState, TPiece } from '../src/shared/types';
+
+function must(s: GameState, pid: string, a: Action): GameState {
+  const r = applyAction(s, pid, a);
+  if (!r.ok) throw new Error(`${a.t}: ${r.error}`);
+  return r.state;
+}
+
+/** Two AI nations played until the first military movement phase. */
+function toMilitary(seed: number) {
+  let s = createGame('g', 'p1', 'Host', seed);
+  s.players[0].isBot = true;
+  s = must(s, 'p1', { t: 'addBot' });
+  s = must(s, 'p1', { t: 'updateSettings', settings: { kit: structuredClone(STARTER_KITS[0]) } });
+  s = must(s, 'p1', { t: 'startGame' });
+  for (let i = 0; i < 20000 && s.phase !== 'mil_move'; i++) {
+    for (const p of s.players) {
+      if (!p.isBot) continue;
+      const a = botAction(s, p.id);
+      if (!a) continue;
+      const r = applyAction(s, p.id, a);
+      if (r.ok) { s = r.state; break; }
+    }
+  }
+  expect(s.phase).toBe('mil_move');
+  return s;
+}
+
+/** Defender ai1 with a strong air defense around its capital; attacker p1 gets a bomber strike lined up. */
+function defendedScenario(seed: number, policy: 'free' | 'tight' | 'hold' = 'tight') {
+  const s = structuredClone(toMilitary(seed));
+  const def = s.players.find((p) => p.id === 'ai1')!;
+  const att = s.players.find((p) => p.id === 'p1')!;
+  const cap = def.capitalTile!;
+  def.tech = { radar: 3, sam: 3, avionics: 1 };
+  def.airPolicy = policy;
+  s.tiles[cap].radars = [{ id: 'r1', owner: def.id, facing: 0, emitting: true }];
+  s.tiles[cap].airbases = { [def.id]: 1 };
+  for (let i = 0; i < 3; i++) { const u = addUnit(s, 'sam', def.id, cap); u.salvos = 4; }
+  addUnit(s, 'fighter', def.id, cap);
+  addUnit(s, 'aaa', def.id, cap);
+  // launch the strike from a tile three steps away
+  let from = cap;
+  for (let k = 0; k < 3; k++) from = TILES[from].neighbors.find((n) => !airRoute(n, cap).length || airRoute(n, cap).length > k) ?? from;
+  const planes = [addUnit(s, 'bomber', att.id, from), addUnit(s, 'bomber', att.id, from), addUnit(s, 'fighter', att.id, from)];
+  s.moveCursor = att.id;
+  s.movesThisTurn = 0;
+  att.res.oil = 50;
+  return { s, cap, planes, from };
+}
+
+describe('air defense', () => {
+  it('measures distance and bearing on the globe', () => {
+    const t = TILES.findIndex((x) => x.kind === 'land');
+    expect(distKm(t, t)).toBe(0);
+    for (const n of TILES[t].neighbors) {
+      const d = distKm(t, n);
+      expect(d).toBeGreaterThan(10);
+      expect(d).toBeLessThan(3000);
+      expect(bearing(t, n)).toBeGreaterThanOrEqual(0);
+      expect(bearing(t, n)).toBeLessThan(360);
+    }
+    expect(airRoute(t, t)).toEqual([]);
+    expect(airRoute(t, TILES[t].neighbors[0])).toEqual([TILES[t].neighbors[0]]);
+  });
+
+  it('only fighters, AA units and escort ships can kill aircraft on the board', () => {
+    const fighter: TPiece = { id: 'f', type: 'fighter', side: 'D', owner: 'b', r: 3, c: 3 };
+    const board = Array(64).fill(undefined);
+    for (const type of ['infantry', 'tank', 'artillery', 'mech', 'bomber'] as const) {
+      expect(canKill(board, { id: 'x', type, side: 'A', owner: 'a', r: 2, c: 2 }, fighter)).toBe(false);
+    }
+    for (const type of ['fighter', 'sam', 'aaa', 'destroyer'] as const) {
+      expect(canKill(board, { id: 'x', type, side: 'A', owner: 'a', r: 2, c: 2 }, fighter)).toBe(true);
+    }
+    const inf: TPiece = { id: 'i', type: 'infantry', side: 'D', owner: 'b', r: 3, c: 3 };
+    expect(canKill(board, { id: 'x', type: 'sam', side: 'A', owner: 'a', r: 2, c: 2 }, inf)).toBe(false);
+  });
+
+  it('detects, intercepts and shoots down raiders flying into a defended capital', () => {
+    let detected = 0, kills = 0, samShots = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { s, cap, planes } = defendedScenario(3);
+      s.rngState = seed * 7919;
+      const after = must(s, 'p1', { t: 'move', unitIds: planes.map((u) => u.id), dest: cap });
+      const ev = (after.airEvents ?? []).filter((e) => e.attacker === 'p1');
+      if (ev.some((e) => e.kind === 'detect')) detected++;
+      samShots += ev.filter((e) => e.kind === 'sam').length;
+      kills += planes.filter((u) => !after.units[u.id]).length;
+    }
+    expect(detected).toBeGreaterThanOrEqual(10);
+    expect(samShots).toBeGreaterThan(0);
+    expect(kills).toBeGreaterThan(0);
+  });
+
+  it('a nation on hold does not engage', () => {
+    const { s, cap, planes } = defendedScenario(3, 'hold');
+    const after = must(s, 'p1', { t: 'move', unitIds: planes.map((u) => u.id), dest: cap });
+    expect((after.airEvents ?? []).length).toBe(0);
+    expect(planes.every((u) => after.units[u.id])).toBe(true);
+  });
+
+  it('researches one tier per track per turn and gates SAMs and radars', () => {
+    let s = toMilitary(5);
+    s = structuredClone(s);
+    s.phase = 'econ_purchase';
+    const p = s.players.find((x) => x.id === 'p1')!;
+    p.res = { dev: 200, grain: 50, iron: 50, oil: 50, uranium: 0 };
+    const city = s.tiles.findIndex((t, i) => (t.cities.p1 ?? 0) > 0 && TILES[i].kind === 'land');
+    s.tiles[city].placedThisTurn = 0;
+    expect(applyAction(s, 'p1', { t: 'buy', item: 'sam', tile: city }).ok).toBe(false);
+    expect(applyAction(s, 'p1', { t: 'buy', item: 'radar', tile: city }).ok).toBe(false);
+    s = must(s, 'p1', { t: 'buyTech', track: 'radar' });
+    expect(applyAction(s, 'p1', { t: 'buyTech', track: 'radar' }).ok).toBe(false);
+    s = must(s, 'p1', { t: 'buyTech', track: 'sam' });
+    s = must(s, 'p1', { t: 'buy', item: 'radar', tile: city, facing: 90 });
+    s = must(s, 'p1', { t: 'buy', item: 'airbase', tile: city });
+    expect(s.tiles[city].radars?.[0].facing).toBe(90);
+    expect(s.tiles[city].airbases?.p1).toBe(1);
+    expect(s.players.find((x) => x.id === 'p1')!.tech).toEqual({ radar: 1, sam: 1 });
+  });
+});

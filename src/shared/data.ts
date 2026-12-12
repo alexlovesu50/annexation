@@ -23,11 +23,13 @@ export const UNITS: Record<UnitType, UnitSpec> = {
   submarine:  { name: 'Submarine',         domain: 'sea',  cost: { dev: 3,  grain: 0, iron: 1, oil: 2 }, move: 2, upkeep: 1, tactical: 'Blitz up to 2 straight. Armor piercing.' },
   transport:  { name: 'Transport',         domain: 'sea',  cost: { dev: 1,  grain: 1, iron: 1, oil: 0 }, move: 2, upkeep: 1, tactical: 'Does not fight. Carries 4 land units.' },
   fighter:    { name: 'Fighter',           domain: 'air',  cost: { dev: 10, grain: 1, iron: 2, oil: 7 }, move: 4, upkeep: 2, tactical: 'Queen. Flyby attack. Carries 1 infantry.' },
+  sam:        { name: 'SAM Battery',       domain: 'land', cost: { dev: 6,  grain: 0, iron: 2, oil: 1 }, move: 1, upkeep: 1, tactical: 'King move. Fires on aircraft within 2 squares without moving. Cannot attack ground units.' },
+  aaa:        { name: 'Anti-Air Gun',      domain: 'land', cost: { dev: 3,  grain: 1, iron: 1, oil: 0 }, move: 1, upkeep: 1, tactical: 'King move. Shoots down adjacent aircraft. Cannot attack ground units.' },
   bomber:     { name: 'Bomber',            domain: 'air',  cost: { dev: 5,  grain: 0, iron: 0, oil: 3 }, move: 6, upkeep: 2, tactical: 'Move 1 straight; hits every enemy in 3x3. Carries 1 land unit.' },
 };
 
 export const UNIT_ORDER: UnitType[] = [
-  'infantry', 'mech', 'tank', 'artillery', 'general',
+  'infantry', 'mech', 'tank', 'artillery', 'general', 'aaa', 'sam',
   'destroyer', 'cruiser', 'battleship', 'carrier', 'submarine', 'transport',
   'fighter', 'bomber',
 ];
@@ -35,13 +37,13 @@ export const UNIT_ORDER: UnitType[] = [
 export const UNIT_ABBR: Record<UnitType, string> = {
   infantry: 'INF', mech: 'MEC', general: 'GEN', tank: 'TNK', artillery: 'ART',
   cruiser: 'CRU', destroyer: 'DES', battleship: 'BAT', carrier: 'CV', submarine: 'SUB', transport: 'TRN',
-  fighter: 'FTR', bomber: 'BMB',
+  fighter: 'FTR', bomber: 'BMB', sam: 'SAM', aaa: 'AAA',
 };
 
 export const UNIT_GLYPH: Record<UnitType, string> = {
   infantry: '♟', mech: '♝', general: '♛', tank: '♜', artillery: '♞',
   cruiser: '⛴', destroyer: '⚓', battleship: '🛳', carrier: '🛫', submarine: '◒', transport: '⛵',
-  fighter: '✈', bomber: '✇',
+  fighter: '✈', bomber: '✇', sam: '⇡', aaa: '⁂',
 };
 
 export function cityCost(existing: number) {
@@ -67,6 +69,29 @@ export const ENRICH_TECH_COSTS = [
   { dev: 40, iron: 15, oil: 3 },
 ];
 export const NUKE_UPKEEP = 4;
+
+// ---------- Air defense (realism v2 §2) ----------
+export const AIRBASE_COST = { dev: 8, grain: 0, iron: 3, oil: 1 };
+export const RADAR_COST = { dev: 6, grain: 0, iron: 2, oil: 1 };
+export const MAX_AIRBASES = 3;
+export const MAX_RADARS = 2;            // per owner per tile
+export const AIRBASE_SORTIES = 4;       // interceptor sorties per airbase per turn
+export const SAM_SALVOS = 4;
+export const TECH_TRACKS = ['radar', 'sam', 'avionics', 'ecm', 'stealth'] as const;
+export const TECH_LABEL: Record<(typeof TECH_TRACKS)[number], string> = { radar: 'Radar', sam: 'SAM', avionics: 'Avionics', ecm: 'ECM (jamming)', stealth: 'Stealth' };
+export const TECH_MAX: Record<(typeof TECH_TRACKS)[number], number> = { radar: 3, sam: 3, avionics: 3, ecm: 3, stealth: 2 };
+export const TECH_COSTS = [
+  { dev: 12, grain: 0, iron: 4, oil: 2 },
+  { dev: 20, grain: 0, iron: 6, oil: 4 },
+  { dev: 32, grain: 0, iron: 8, oil: 6 },
+];
+export const RADAR_RANGE_KM = [0, 250, 400, 550];
+export const RADAR_ARC = [0, 120, 180, 360];
+export const RADAR_PD = [0, 0.55, 0.7, 0.85];
+export const SAM_PK = [0, 0.35, 0.5, 0.65];
+export const ECM_CUT = [0, 0.08, 0.15, 0.22];
+export const STEALTH_CUT = [0, 0.35, 0.55];
+export const INTERCEPT_RANGE_KM = (avionics: number) => 550 + 150 * avionics;
 export const MAX_CITIES = 6;
 export const MAX_BUNKERS = 3;
 export const BUNKER_CAPACITY = 4;

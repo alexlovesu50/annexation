@@ -12,6 +12,7 @@ import { actorFor, retreatTile } from '../engine/battle';
 import { allLegalMoves, applyTMove, autoPlacement } from '../engine/tactical';
 import { coastal, defenseOf, landDistance, movableUnits, reach, sourceCount, targetTiles } from './common';
 import { navalMove, navalPlan, navalPurchase } from './naval';
+import { airDefensePurchase, policyAction } from './air';
 import { VALUE, isTarget, judgeTrade, observe, params, styleOf, tradeOffer, wantsPeace } from './personality';
 
 export { VALUE };
@@ -27,6 +28,8 @@ export function botAction(s: GameState, id: string): Action | null {
   if (p.alive && !s.phase.startsWith('setup')) {
     const memo = observe(s, p);
     if (memo) return memo;
+    const pol = policyAction(p);
+    if (pol) return pol;
   }
   if (s.negotiation?.endsAt && p.alive && !s.negotiation.endVotes.includes(id)) return { t: 'endNegotiation' };
   const offer = s.trades.find((t) => t.to === id);
@@ -196,6 +199,9 @@ function purchaseAction(s: GameState, p: Player): Action {
     const a = navalPurchase(s, p, plan, land.length, (v) => canBuildVia(s, p, v));
     if (a) return a;
   }
+
+  const air = airDefensePurchase(s, p, (v) => canBuildVia(s, p, v));
+  if (air) return air;
 
   const buyUnit = (): Action | null => {
     const cap = income(s, p.id) * prm.upkeepShare;

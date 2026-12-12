@@ -100,6 +100,23 @@ const SHAPES: Record<UnitType, JSX.Element> = {
       <rect x="15.4" y="8.9" width="1.6" height="3" rx=".6" /><rect x="18.8" y="9.8" width="1.6" height="3" rx=".6" />
     </g>
   ),
+  // missile launcher on a truck, missiles angled up
+  sam: (
+    <g>
+      <rect x="2" y="15" width="16" height="3.5" rx="1" />
+      <circle cx="5.5" cy="19.6" r="1.8" /><circle cx="14.5" cy="19.6" r="1.8" />
+      <path d="M7 14.5l9.5-9 1.4 1.4-9.5 9z" /><path d="M9.5 14.5l9.5-9 1.4 1.4-9.5 9z" />
+      <path d="M17 4.8l2.8-1.3-1.3 2.8z" /><path d="M19.5 4.8l2.8-1.3-1.3 2.8z" />
+    </g>
+  ),
+  // twin-barrel flak gun on tracks
+  aaa: (
+    <g>
+      <rect x="3" y="15.5" width="18" height="4.5" rx="2.2" />
+      <path d="M7 15.5v-3.5h8v3.5z" />
+      <path d="M12 12.5l6.5-8 1.2 1-6.5 8z" /><path d="M10 12l6.5-8 1.2 1-6.5 8z" />
+    </g>
+  ),
 };
 
 /** Hidden sprite sheet; mount once near the app root. */

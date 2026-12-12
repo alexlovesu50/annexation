@@ -4,6 +4,7 @@ import {
   addBot, autoPlaceUnits, bindEconomy, confirmResources, placeCapital, placeCityStack, placeUnit, removeBot, rerollResources,
   setBotMemory, setBotStyle, startGame, updateSettings,
 } from './setup';
+import { buyTech, setAirPolicy, setRadar } from './airdefense';
 import { buy, buyEnrichTech, disband, fixCapital, raze, reconstitute, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
 import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp } from './battle';
@@ -48,6 +49,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'removeBot': return removeBot(s, pid, a.id);
     case 'setBotStyle': return setBotStyle(s, pid, a.id, a.style);
     case 'botMemory': return setBotMemory(s, pid, a);
+    case 'setAirPolicy': return setAirPolicy(s, pid, a.policy);
     case 'startGame': return startGame(s, pid);
     case 'rerollResources': return rerollResources(s, pid);
     case 'requestNegotiation': requireAlive(s, pid); return requestNegotiation(s, pid, now);
@@ -73,8 +75,10 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'disband': return disband(s, pid, a.unitIds);
     case 'buy': return buy(s, pid, a);
     case 'buyEnrichTech': return buyEnrichTech(s, pid);
+    case 'buyTech': return buyTech(s, pid, a.track);
+    case 'setRadar': return setRadar(s, pid, a.tile, a.radarId, a.facing, a.emitting);
     case 'fixCapital': return fixCapital(s, pid);
-    case 'move': return moveUnits(s, pid, a.unitIds, a.dest, a.raid);
+    case 'move': return moveUnits(s, pid, a.unitIds, a.dest, a.raid, a.altitude);
     case 'load': return loadCargo(s, pid, a.cargo, a.carrier);
     case 'unload': return unloadCargo(s, pid, a.cargo);
     case 'endMoveTurn': return endMoveTurn(s, pid);

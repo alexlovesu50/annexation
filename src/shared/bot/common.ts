@@ -54,6 +54,7 @@ export function movableUnits(s: GameState, p: Player, nonCombat = false): Unit[]
   const byTile = new Map<number, Unit[]>();
   for (const u of Object.values(s.units)) {
     if (u.owner !== p.id || domainOf(u.type) !== 'land' || u.carriedBy) continue;
+    if (u.type === 'sam' || u.type === 'aaa') { keepHome.add(u.id); continue; } // air defense stays put
     if (!byTile.has(u.tile)) byTile.set(u.tile, []);
     byTile.get(u.tile)!.push(u);
   }

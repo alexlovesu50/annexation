@@ -120,6 +120,23 @@ const builders: Record<UnitType, (c: THREE.Material) => THREE.Group> = {
     p(g, sph, glass, [0.14, 0.08, 0.08], [0.18, 0.06, 0]);
     return g;
   },
+  sam: (c) => {
+    const g = new THREE.Group();
+    p(g, box, c, [0.9, 0.22, 0.4], [0, 0.28, 0]);
+    wheels(g, [-0.3, 0, 0.3], 0.22, 0.1);
+    for (const z of [-0.09, 0.09]) for (const y of [0, 0.1]) p(g, cyl, steel, [0.07, 0.75, 0.07], [-0.05, 0.55 + y, z], [0, 0, -H + 0.7]);
+    p(g, box, dark, [0.18, 0.12, 0.3], [0.38, 0.44, 0]);
+    return g;
+  },
+  aaa: (c) => {
+    const g = new THREE.Group();
+    p(g, box, dark, [0.85, 0.16, 0.16], [0, 0.1, 0.22]); p(g, box, dark, [0.85, 0.16, 0.16], [0, 0.1, -0.22]);
+    p(g, box, c, [0.8, 0.18, 0.44], [0, 0.26, 0]);
+    p(g, box, c, [0.34, 0.2, 0.34], [-0.05, 0.45, 0]);
+    for (const z of [-0.07, 0.07]) p(g, cyl, steel, [0.035, 0.6, 0.035], [0.18, 0.66, z], [0, 0, -H + 0.8]);
+    p(g, cyl, steel, [0.2, 0.03, 0.2], [-0.15, 0.6, 0]);
+    return g;
+  },
   bomber: (c) => {
     const g = new THREE.Group();
     p(g, cyl, c, [0.17, 0.95, 0.17], [0, 0, 0], [0, 0, -H]);

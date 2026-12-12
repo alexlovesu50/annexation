@@ -25,11 +25,22 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
   useEffect(() => {
     const g = scene.current;
     if (!g) return;
-    paintMap(g.canvas, { s, mode, ...sets });
+    paintMap(g.canvas, { s, mode, me, ...sets });
     g.textureChanged();
-  }, [s.tiles, s.players, s.units, mode, sets]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.tiles, s.players, s.units, mode, sets, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { scene.current?.setSelected(selected); }, [selected]);
+
+  // air war: animate events that arrived since the last state (never replay old ones on load)
+  const seenAir = useRef<number | null>(null);
+  useEffect(() => {
+    const evs = s.airEvents ?? [];
+    const last = evs.at(-1)?.id ?? 0;
+    if (seenAir.current === null) { seenAir.current = last; return; }
+    const fresh = evs.filter((e) => e.id > seenAir.current!);
+    seenAir.current = last;
+    fresh.forEach((e, i) => setTimeout(() => scene.current?.airEvent(e), i * 260));
+  }, [s.airEvents]);
 
   // first view: my capital
   const capital = s.players.find((p) => p.id === me)?.capitalTile ?? null;

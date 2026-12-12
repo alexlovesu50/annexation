@@ -7,7 +7,8 @@ export type SourceKey = 'grain' | 'iron' | 'oil';
 export type UnitType =
   | 'infantry' | 'mech' | 'general' | 'tank' | 'artillery'
   | 'cruiser' | 'destroyer' | 'battleship' | 'carrier' | 'submarine' | 'transport'
-  | 'fighter' | 'bomber';
+  | 'fighter' | 'bomber'
+  | 'sam' | 'aaa';
 
 export type Domain = 'land' | 'sea' | 'air';
 
@@ -50,6 +51,7 @@ export interface Unit {
   fought?: boolean;      // took part in combat this turn
   enteredFrom?: number;  // tile this unit came from on its last move
   raid?: boolean;        // bomber/fighter flying a strategic raid
+  salvos?: number;       // SAM missiles left this turn (refilled each military phase)
 }
 
 export interface Nuke {
@@ -69,6 +71,24 @@ export interface TileState {
   bunkers: Record<string, number>;    // owner -> bunker count
   placedThisTurn: number;             // items placed via this tile this turn
   razedThisTurn: Record<string, number>;
+  airbases?: Record<string, number>;  // owner -> airbase count
+  radars?: RadarSite[];
+  sorties?: Record<string, number>;   // owner -> interceptor sorties flown from this tile this turn
+}
+
+export interface RadarSite { id: string; owner: string; facing: number; emitting: boolean }
+export type TechTrack = 'radar' | 'sam' | 'avionics' | 'ecm' | 'stealth';
+export type AirPolicy = 'free' | 'tight' | 'hold';
+export type Altitude = 'high' | 'low';
+export type Weather = 'cloudy' | 'storm';
+export interface AirEvent {
+  id: number; turn: number;
+  kind: 'detect' | 'scramble' | 'dogfight' | 'sam' | 'aaa' | 'ground';
+  defender: string; attacker: string;
+  tile: number;          // where it happened (route segment)
+  from?: number;         // launch tile (radar / airbase / SAM site)
+  hit?: boolean;
+  victim?: UnitType;
 }
 
 export type Allegiance = 'hostile' | 'neutral' | 'allied';
@@ -98,6 +118,9 @@ export interface Player {
   capitalMovedThisTurn: boolean;
   alive: boolean;
   hasEnrichTech: boolean;
+  tech?: Partial<Record<TechTrack, number>>;
+  techTurn?: Partial<Record<TechTrack, number>>; // turn each track was last upgraded
+  airPolicy?: AirPolicy;
   ready: boolean;
   connected: boolean;
   isIndependent: boolean;
@@ -259,6 +282,9 @@ export interface GameState {
   raids: { tile: number; owner: string; target: 'dev' | 'enrichment' }[];
   icbm: IcbmState | null;
   enrichTechBuyers: string[];
+  weather?: Record<number, Weather>;  // tiles with bad weather this turn (absent = clear)
+  airEvents?: AirEvent[];
+  airEventSeq?: number;
   permissions: Record<string, Record<string, number[]>>; // granter -> grantee -> tiles
   trades: Trade[];
   negotiation: Negotiation | null;
@@ -285,10 +311,13 @@ export type Action =
   | { t: 'reconstitute'; tile: number; source: SourceKey }
   | { t: 'raze'; tile: number }
   | { t: 'disband'; unitIds: string[] }
-  | { t: 'buy'; item: BuyItem; tile: number; via?: number; nukeKind?: 'MRBM' | 'ICBM'; forIndependent?: string }
+  | { t: 'buy'; item: BuyItem; tile: number; via?: number; nukeKind?: 'MRBM' | 'ICBM'; forIndependent?: string; facing?: number }
   | { t: 'buyEnrichTech' }
+  | { t: 'buyTech'; track: TechTrack }
+  | { t: 'setAirPolicy'; policy: AirPolicy }
+  | { t: 'setRadar'; radarId: string; tile: number; facing?: number; emitting?: boolean }
   | { t: 'fixCapital' }
-  | { t: 'move'; unitIds: string[]; dest: number; raid?: 'dev' | 'enrichment' }
+  | { t: 'move'; unitIds: string[]; dest: number; raid?: 'dev' | 'enrichment'; altitude?: Altitude }
   | { t: 'load'; cargo: string[]; carrier: string }
   | { t: 'unload'; cargo: string[] }
   | { t: 'endMoveTurn' }
@@ -314,4 +343,4 @@ export type Action =
   | { t: 'endNegotiation' }
   | { t: 'chat'; text: string; to: string[] | null };
 
-export type BuyItem = UnitType | 'city' | 'enrichment' | 'bunker' | 'nuke';
+export type BuyItem = UnitType | 'city' | 'enrichment' | 'bunker' | 'nuke' | 'airbase' | 'radar';

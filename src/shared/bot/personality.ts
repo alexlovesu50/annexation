@@ -5,7 +5,7 @@ import { cityTotal } from '../engine/helpers';
 import { DEFAULT_BOT_STYLE } from './styles';
 
 export const VALUE: Record<UnitType, number> = {
-  infantry: 1, mech: 2, general: 3.5, tank: 3, artillery: 2.5,
+  infantry: 1, mech: 2, general: 3.5, tank: 3, artillery: 2.5, sam: 2.5, aaa: 1.5,
   cruiser: 3, destroyer: 2, battleship: 4, carrier: 1, submarine: 2.5, transport: 0.2,
   fighter: 3.5, bomber: 3,
 };

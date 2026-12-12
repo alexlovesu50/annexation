@@ -1,4 +1,5 @@
 // Economic phase, Manual 6.4.0 §II A / §III.
+import { buyAirStructure } from './airdefense';
 import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, NUKE_COST, UNITS, cityCost, sourceYield } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { Action, GameState, SourceKey, UnitType } from '../types';
@@ -199,6 +200,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     ts.placedThisTurn++;
     return;
   }
+  if (item === 'airbase' || item === 'radar') return buyAirStructure(s, pid, item, tile, a.facing);
   if (item === 'nuke') {
     check(p.hasEnrichTech, 'Requires Enrichment Technology');
     check(ownedEnrichment(s, pid) >= 2, 'Requires two uranium enrichment centers');
@@ -238,6 +240,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     return;
   }
   sourceTileOk(s, pid, via);
+  if (type === 'sam') check((p.tech?.sam ?? 0) > 0, 'Requires SAM 1 technology');
   if (spec.domain === 'sea') {
     check(isSea(tile), 'Sea units go in a sea tile');
     check(tdata.neighbors.includes(via), 'Sea units go in a sea tile adjacent to the producing city');

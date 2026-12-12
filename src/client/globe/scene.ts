@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
-import type { Unit, UnitType } from '../../shared/types';
+import type { AirEvent, Unit, UnitType } from '../../shared/types';
 import { arcPoint, frameAt, mapToVec, outlinePoints, pickTile, tileVec, uvToMap } from './geo';
 import { badge, buildUnit } from './models';
 import { Fx } from './fx';
@@ -15,6 +15,7 @@ const UNIT_SIZE = 0.015;
 
 export interface Move { ids: string[]; from: number; to: number; owner: string; type: UnitType; count: number }
 interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number }
+interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Sprite; color: number; done: () => void }
 interface Flyer { obj: THREE.Object3D; c: THREE.Vector3; e: THREE.Vector3; n: THREE.Vector3; r: number; ph: number; alt: number }
 
 export class GlobeScene {
@@ -29,6 +30,7 @@ export class GlobeScene {
   private units = new THREE.Group();
   private movers: Mover[] = [];
   private flyers: Flyer[] = [];
+  private shots: Shot[] = [];
   private bobbers: { obj: THREE.Object3D; base: THREE.Vector3; up: THREE.Vector3; ph: number }[] = [];
   private fx = new Fx();
   private hoverLine?: THREE.LineSegments;
@@ -280,6 +282,48 @@ export class GlobeScene {
     this.fx.flash(p.clone().multiplyScalar(1.004), 3, new THREE.Color(color).getHex());
   }
 
+  /** Visualise one air-defense event: radar lock, scramble, missile, flak, dogfight. */
+  airEvent(e: AirEvent) {
+    const at = tileVec(e.tile, 1.002);
+    const from = e.from !== undefined ? tileVec(e.from, 1.002) : at;
+    const lift = (k: number) => 0.02 + from.angleTo(at) * k;
+    switch (e.kind) {
+      case 'detect':
+        this.fx.shockwave(at, 0.1, 1.2, 0xffd54f);
+        if (e.from !== undefined && e.from !== e.tile) this.shoot(from, at, 0.01, 0.6, 0x6effbe, () => this.fx.shockwave(at, 0.05, 0.6, 0xffd54f));
+        break;
+      case 'scramble':
+        this.shoot(from, at, lift(0.3), 1.2, 0x7fb2ff, () => this.fx.flash(at.clone().multiplyScalar(1.01), 1.5, 0x9cc8ff));
+        break;
+      case 'sam':
+        this.shoot(from.clone().multiplyScalar(1.001), at.clone().multiplyScalar(1.012), lift(0.25), 0.9, 0xffffff, () => {
+          const p = at.clone().multiplyScalar(1.012);
+          if (e.hit) { this.fx.explode(p, 0.5); this.fx.shockwave(at, 0.06, 0.8, 0xff7043); } else this.fx.flash(p, 1, 0xfff3c4);
+        }, true);
+        break;
+      case 'aaa':
+        for (let i = 0; i < 6; i++) setTimeout(() => this.fx.flash(jitter(at.clone().multiplyScalar(1.008), 0.012), 0.6, 0xffe082), i * 70);
+        if (e.hit) setTimeout(() => this.fx.explode(at.clone().multiplyScalar(1.01), 0.4), 450);
+        break;
+      case 'dogfight':
+        for (let i = 0; i < 4; i++) setTimeout(() => this.fx.flash(jitter(at.clone().multiplyScalar(1.015), 0.015), 0.7, 0xffffff), i * 90);
+        if (e.hit) setTimeout(() => this.fx.explode(at.clone().multiplyScalar(1.015), 0.45), 380);
+        break;
+      case 'ground':
+        this.fx.flash(at.clone().multiplyScalar(1.006), 0.6);
+        if (e.hit) setTimeout(() => this.fx.explode(at.clone().multiplyScalar(1.008), 0.35), 200);
+        break;
+    }
+  }
+
+  private shoot(a: THREE.Vector3, b: THREE.Vector3, lift: number, dur: number, color: number, done: () => void, smoky = false) {
+    const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    head.scale.setScalar(0.012);
+    head.userData.smoky = smoky;
+    this.scene.add(head);
+    this.shots.push({ a: a.clone().normalize(), b: b.clone().normalize(), lift: lift + (b.length() - 1), t: 0, dur, head, color, done });
+  }
+
   setBattles(tiles: Set<number>) {
     for (const [t, m] of this.battleRings) if (!tiles.has(t)) { this.scene.remove(m); this.battleRings.delete(t); }
     for (const t of tiles) {
@@ -334,6 +378,20 @@ export class GlobeScene {
     }
     if (this.unitsDirty) this.rebuildUnits();
 
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const sh = this.shots[i];
+      sh.t += dt / sh.dur;
+      const p = arcPoint(sh.a, sh.b, Math.min(1, sh.t), sh.lift);
+      if (sh.t >= 1) p.setLength(1 + (sh.lift > 0 ? 0.012 : 0.002));
+      sh.head.position.copy(p);
+      if (sh.head.userData.smoky) this.fx.smoke(p, 0.18);
+      else if (Math.random() < 0.5) this.fx.flash(p, 0.35, sh.color);
+      if (sh.t >= 1) {
+        this.scene.remove(sh.head); (sh.head.material as THREE.SpriteMaterial).dispose();
+        this.shots.splice(i, 1);
+        sh.done();
+      }
+    }
     for (const f of this.flyers) {
       const a = time * 0.9 + f.ph;
       const pos = f.c.clone().addScaledVector(f.e, Math.cos(a) * f.r).addScaledVector(f.n, Math.sin(a) * f.r).setLength(1 + f.alt);
@@ -383,6 +441,18 @@ function orient(obj: THREE.Object3D, p: THREE.Vector3, fwd: THREE.Vector3) {
 
 function jitter(c: THREE.Vector3, r: number) {
   return c.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2 * r, (Math.random() - 0.5) * 2 * r, (Math.random() - 0.5) * 2 * r)).setLength(c.length());
+}
+
+let glow: THREE.Texture | null = null;
+function glowTexture() {
+  if (glow) return glow;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+  const c = cv.getContext('2d')!;
+  const g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 32, 32);
+  glow = new THREE.CanvasTexture(cv);
+  return glow;
 }
 
 function stars() {
