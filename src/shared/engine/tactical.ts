@@ -302,11 +302,17 @@ export function sameMove(a: TMove, b: TMove) {
 export function applyTMove(battle: Battle, mv: TMove): string[] {
   const legal = allLegalMoves(battle, battle.turn).find((m) => sameMove(m, mv));
   if (!legal) throw new Error('Illegal tactical move');
-  const kills = new Set(legal.kills);
+  // dug-in pieces lose their positions instead of dying; the attacker cannot take their square
+  const held = battle.pieces.filter((p) => p.shield && legal.kills.includes(p.id));
+  for (const p of held) p.shield = false;
+  const killed = legal.kills.filter((id) => !held.some((p) => p.id === id));
+  const kills = new Set(killed);
   battle.pieces = battle.pieces.filter((p) => !kills.has(p.id));
   const piece = battle.pieces.find((p) => p.id === legal.pieceId)!;
-  if (!legal.stay) { piece.r = legal.to[0]; piece.c = legal.to[1]; }
-  return legal.kills;
+  const blocked = held.some((p) => p.r === legal.to[0] && p.c === legal.to[1]);
+  if (!legal.stay && !blocked) { piece.r = legal.to[0]; piece.c = legal.to[1]; }
+  battle.lastShieldHit = held.length > 0;
+  return killed;
 }
 
 /** Pieces within two king moves of the side's general (including the general). */

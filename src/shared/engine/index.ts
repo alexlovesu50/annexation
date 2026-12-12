@@ -5,6 +5,7 @@ import {
   setBotMemory, setBotStyle, startGame, updateSettings,
 } from './setup';
 import { buyTech, setAirPolicy, setRadar } from './airdefense';
+import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, reconstitute, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
 import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp } from './battle';
@@ -50,6 +51,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'setBotStyle': return setBotStyle(s, pid, a.id, a.style);
     case 'botMemory': return setBotMemory(s, pid, a);
     case 'setAirPolicy': return setAirPolicy(s, pid, a.policy);
+    case 'deploy': requireAlive(s, pid); return deploy(s, pid, a);
     case 'startGame': return startGame(s, pid);
     case 'rerollResources': return rerollResources(s, pid);
     case 'requestNegotiation': requireAlive(s, pid); return requestNegotiation(s, pid, now);

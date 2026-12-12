@@ -8,12 +8,14 @@ import {
   pay, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, welcomes, withinCapitalReach,
 } from './helpers';
 import { checkVictory } from './victory';
+import { digIn, placeNew } from './deploy';
 
 export function startEconomicPhase(s: GameState, first = false) {
   if (!first) s.turn++;
   s.negotiationsThisTurn = 0;
   s.trades = [];
   for (const t of s.tiles) { t.placedThisTurn = 0; t.razedThisTurn = {}; }
+  digIn(s);
   for (const u of Object.values(s.units)) {
     u.moveUsed = 0; u.moveBonus = 0; u.fought = false; u.battle = undefined; u.raid = false; u.enteredFrom = undefined;
   }
@@ -249,7 +251,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     check(tile === via, 'Land and air units are placed in the producing city tile');
   }
   pay(p, spec.cost, spec.name);
-  addUnit(s, type, pid, tile);
+  placeNew(s, addUnit(s, type, pid, tile));
   s.tiles[via].placedThisTurn++;
 }
 

@@ -13,6 +13,7 @@ import { allLegalMoves, applyTMove, autoPlacement } from '../engine/tactical';
 import { coastal, defenseOf, landDistance, movableUnits, reach, sourceCount, targetTiles } from './common';
 import { navalMove, navalPlan, navalPurchase } from './naval';
 import { airDefensePurchase, policyAction } from './air';
+import { autoDeployPlan } from '../engine/deploy';
 import { VALUE, isTarget, judgeTrade, observe, params, styleOf, tradeOffer, wantsPeace } from './personality';
 
 export { VALUE };
@@ -30,6 +31,8 @@ export function botAction(s: GameState, id: string): Action | null {
     if (memo) return memo;
     const pol = policyAction(p);
     if (pol) return pol;
+    const myMove = s.phase === 'mil_move' && s.moveCursor === id;
+    if ((s.phase === 'econ_purchase' || s.phase === 'mil_noncombat' || myMove) && autoDeployPlan(s, id).length) return { t: 'deploy', auto: true };
   }
   if (s.negotiation?.endsAt && p.alive && !s.negotiation.endVotes.includes(id)) return { t: 'endNegotiation' };
   const offer = s.trades.find((t) => t.to === id);

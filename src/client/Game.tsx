@@ -12,6 +12,7 @@ import { GlobeView } from './globe/GlobeView';
 import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
 import { AirDefensePanel, TileAirPanel } from './AirPanel';
+import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
 
 const PHASE_LABEL: Record<GameState['phase'], string> = {
@@ -406,11 +407,12 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim }:
               <div key={u.id} className={'unitrow' + (selUnits.has(u.id) ? ' sel' : '')} onClick={() => toggle(u.id)}>
                 <input type="checkbox" readOnly checked={selUnits.has(u.id)} />
                 <UnitIcon type={u.type} size={18} color={p.color} />
-                <span className="grow">{UNITS[u.type].name}{u.carriedBy ? ` (on ${UNITS[s.units[u.carriedBy]?.type ?? 'transport'].name})` : ''}{u.id === p.capitalGeneral ? ' ★' : ''}</span>
+                <span className="grow">{UNITS[u.type].name}{u.carriedBy ? ` (on ${UNITS[s.units[u.carriedBy]?.type ?? 'transport'].name})` : ''}{u.id === p.capitalGeneral ? ' ★' : ''}<span className="muted" style={{ fontSize: 11 }}>{u.facing !== undefined && UNITS[u.type].domain !== 'air' ? ` · ${compass(u.facing)}` : ''}{u.stance === 'entrenched' ? ' · entrenched' : u.stance === 'mobile' ? ' · mobile' : ''}{digLabel(u)}</span></span>
                 <span className="cost">{u.battle ? '⚔' : u.raid ? 'raid' : `${movesLeft(u)} mp`}{u.fought ? ' · fought' : ''}</span>
               </div>))}
           </div>
           <UnitActions s={s} p={p} tile={tile} sel={selList} raid={raid} setRaid={setRaid} />
+          <DeployControls s={s} p={p} tile={tile} sel={selList} />
         </div>
       )}
 
@@ -549,6 +551,7 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
         <span style={{ fontSize: 13 }}>Capital: {cap !== null ? TILES[cap].name : '—'}{p.capitalGeneral ? ' (floating on a general)' : ''}</span>
         <span style={{ fontSize: 13 }}>Upkeep next turn: {upkeepOf(s, p.id)} dev · Pending bombing loss: {p.pendingDevLoss}</span>
       </div>
+      <div className="section"><h3>Deployment</h3><AutoDeployButton s={s} p={p} /></div>
       <AirDefensePanel s={s} p={p} />
       <div className="section"><h3>Nations</h3>
         {s.players.map((x) => (

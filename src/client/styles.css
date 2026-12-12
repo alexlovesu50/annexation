@@ -200,3 +200,15 @@ h1, h2, h3 { margin: 0; }
 .lineup-row .piece { width: 40px; height: 40px; box-shadow: 0 6px 8px rgba(0,0,0,.6); }
 .lineup-row .piece svg { width: 60%; height: 60%; }
 @keyframes march { from { opacity: 0; transform: rotateX(18deg) translateY(30px) scale(.9); } }
+
+/* ---- realism v2 §1: deployment ---- */
+.deploy { display: flex; gap: 10px; align-items: flex-start; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.06); }
+.compass { display: grid; grid-template-columns: repeat(3, 26px); gap: 2px; }
+.compass button { padding: 0; height: 24px; font-size: 13px; }
+.compass button.on { background: var(--accent, #f5b62a); color: #111; }
+.exposure { margin-left: 8px; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 800; letter-spacing: .08em; animation: exposurePulse 1.2s ease-in-out infinite; }
+.exposure.flank { background: #b45309; color: #fff; }
+.exposure.rear { background: #b91c1c; color: #fff; }
+@keyframes exposurePulse { 50% { filter: brightness(1.5); } }
+.token.dug::after { content: ''; position: absolute; left: 6%; right: 6%; bottom: 2%; height: 22%; border-radius: 40% 40% 6px 6px;
+  background: repeating-linear-gradient(90deg, #8b7355 0 18%, #6b5841 18% 20%); box-shadow: 0 -1px 0 #a68a64 inset, 0 2px 3px rgba(0,0,0,.5); pointer-events: none; }

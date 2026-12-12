@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
 import type { AirEvent, Unit, UnitType } from '../../shared/types';
-import { arcPoint, frameAt, mapToVec, outlinePoints, pickTile, tileVec, uvToMap } from './geo';
+import { arcPoint, frameAt, mapToVec, outlinePoints, pickTile, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit } from './models';
 import { Fx } from './fx';
 import { TEX_H, TEX_W } from './paint';
@@ -199,12 +199,20 @@ export class GlobeScene {
     for (const c of [...this.units.children]) this.units.remove(c);
     this.flyers = []; this.bobbers = [];
     const byTile = new Map<number, Map<string, number>>();
+    const where = new Map<string, { u: number; v: number; fx: number; fy: number; n: number }>();
     for (const u of Object.values(this.lastUnits)) {
       if (u.carriedBy || this.moving.has(u.id)) continue;
       if (!byTile.has(u.tile)) byTile.set(u.tile, new Map());
       const m = byTile.get(u.tile)!;
       const k = `${u.owner}|${u.type}`;
       m.set(k, (m.get(k) ?? 0) + 1);
+      // realism v2 §1: stacks stand where their units were deployed, facing their average heading
+      if (u.pos && UNITS[u.type].domain !== 'air') {
+        const w = where.get(u.tile + '|' + k) ?? { u: 0, v: 0, fx: 0, fy: 0, n: 0 };
+        const f = ((u.facing ?? 90) * Math.PI) / 180;
+        w.u += u.pos.u; w.v += u.pos.v; w.fx += Math.sin(f); w.fy += Math.cos(f); w.n++;
+        where.set(u.tile + '|' + k, w);
+      }
     }
     for (const [t, m] of byTile) {
       const entries = [...m.entries()].sort(([a], [b]) => {
@@ -216,19 +224,33 @@ export class GlobeScene {
       const { up, east, north } = frameAt(center);
       const cols = Math.ceil(Math.sqrt(entries.length));
       const sp = UNIT_SIZE * 1.5 * k;
+      const taken: THREE.Vector3[] = [];
       entries.forEach(([key, n], i) => {
         const [owner, type] = key.split('|') as [string, UnitType];
         const row = Math.floor(i / cols), col = i % cols;
         const inRow = Math.min(cols, entries.length - row * cols);
-        const pos = center.clone()
+        let pos = center.clone()
           .addScaledVector(east, (col - (inRow - 1) / 2) * sp)
           .addScaledVector(north, -row * sp);
+        let fwd = east;
+        const w = where.get(t + '|' + key);
+        if (w) {
+          const [mx, my] = tilePoint(t, { u: w.u / w.n, v: w.v / w.n });
+          pos = mapToVec(mx, my);
+          // nudge stacks that would stand on top of each other
+          for (let tries = 0; tries < 8 && taken.some((q) => q.distanceTo(pos) < sp * 0.8); tries++) {
+            const a = tries * 2.4;
+            pos = pos.clone().addScaledVector(east, Math.cos(a) * sp * 0.7).addScaledVector(north, Math.sin(a) * sp * 0.7).normalize();
+          }
+          if (Math.hypot(w.fx, w.fy) > 1e-3) fwd = east.clone().multiplyScalar(w.fx).addScaledVector(north, w.fy).normalize();
+        }
+        taken.push(pos.clone());
         const obj = this.makeUnit(type, owner, n, k);
         const air = UNITS[type].domain === 'air';
         if (air) {
           this.flyers.push({ obj, c: pos.clone().normalize(), e: east.clone(), n: north.clone(), r: sp * 0.6, ph: Math.random() * 6.28, alt: 0.012 * k });
         } else {
-          orient(obj, pos.normalize().multiplyScalar(1.0004), east);
+          orient(obj, pos.normalize().multiplyScalar(1.0004), fwd);
           if (UNITS[type].domain === 'sea') this.bobbers.push({ obj, base: obj.position.clone(), up: up.clone(), ph: Math.random() * 6.28 });
         }
         this.units.add(obj);

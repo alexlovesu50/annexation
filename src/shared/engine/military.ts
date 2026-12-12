@@ -10,6 +10,7 @@ import { beginCombatPhase, createOrJoinBattle } from './battle';
 import { independentsAct } from './independents';
 import { syncNukeOwnership } from './nukes';
 import { prepareAirDefense, resolveFlight } from './airdefense';
+import { leaveCost, placeOnArrival } from './deploy';
 import type { Altitude } from '../types';
 import { setSubphase, startEconomicPhase } from './economy';
 
@@ -277,9 +278,10 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
   for (const { u, path, boosts } of survivors) {
     u.moveBonus += boosts * 2;
     if (path.unloadAll) u.moveUsed = totalMove(u);
-    else u.moveUsed += path.cost;
+    else u.moveUsed += path.cost + leaveCost(u);
     if (u.carriedBy && s.units[u.carriedBy] && (domainOf(u.type) !== 'land' || isLand(dest) || s.units[u.carriedBy].tile !== dest)) u.carriedBy = undefined;
     u.tile = dest;
+    if (domainOf(u.type) !== 'air') placeOnArrival(u, path.from, dest);
     u.enteredFrom = path.from;
     if (isRaid) u.raid = true;
     for (const c of cargoOf(s, u.id)) { c.tile = dest; c.enteredFrom = path.from; }

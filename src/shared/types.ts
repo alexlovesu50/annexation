@@ -52,7 +52,13 @@ export interface Unit {
   enteredFrom?: number;  // tile this unit came from on its last move
   raid?: boolean;        // bomber/fighter flying a strategic raid
   salvos?: number;       // SAM missiles left this turn (refilled each military phase)
+  pos?: { u: number; v: number }; // 0..1 inside the tile's box (u east, v south)
+  facing?: number;       // degrees clockwise from north
+  stance?: Stance;
+  dig?: number;          // entrenchment 0..3, grows each turn spent in place
 }
+
+export type Stance = 'mobile' | 'defend' | 'entrenched';
 
 export interface Nuke {
   id: string;
@@ -177,6 +183,7 @@ export interface TPiece {
   owner: string;
   r: number;
   c: number;
+  shield?: boolean; // dug in: survives the first hit
 }
 
 export interface TMove {
@@ -209,6 +216,9 @@ export interface Battle {
   turn: Side;
   movesLeft: number;                    // moves remaining for current side this turn
   bonusReason?: string;
+  exposure?: 'front' | 'flank' | 'rear'; // how the attack caught the defenders
+  surpriseMoves?: number;               // attacker's extra moves on its first turn
+  lastShieldHit?: boolean;              // last move struck a dug-in piece instead of killing it
   consecutivePasses: number;
   retreating?: Side;                    // side that called retreat (opponent has free moves)
   generalFollowUp?: { side: Side; allowed: string[] };
@@ -315,6 +325,7 @@ export type Action =
   | { t: 'buyEnrichTech' }
   | { t: 'buyTech'; track: TechTrack }
   | { t: 'setAirPolicy'; policy: AirPolicy }
+  | { t: 'deploy'; unitIds?: string[]; facing?: number; stance?: Stance; auto?: boolean }
   | { t: 'setRadar'; radarId: string; tile: number; facing?: number; emitting?: boolean }
   | { t: 'fixCapital' }
   | { t: 'move'; unitIds: string[]; dest: number; raid?: 'dev' | 'enrichment'; altitude?: Altitude }

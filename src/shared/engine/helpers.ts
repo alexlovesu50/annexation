@@ -89,7 +89,9 @@ export function pay(p: Player, cost: Partial<Res>, what: string) {
 }
 
 export function totalMove(u: Unit) { return UNITS[u.type].move + u.moveBonus; }
-export function movesLeft(u: Unit) { return totalMove(u) - u.moveUsed; }
+/** Entrenched units spend a point climbing out of their positions (realism v2 §1). */
+export const leaveCost = (u: Unit) => (UNITS[u.type].domain === 'land' && u.stance === 'entrenched' && (u.dig ?? 0) > 0 ? 1 : 0);
+export function movesLeft(u: Unit) { return totalMove(u) - u.moveUsed - leaveCost(u); }
 
 /** Tile where the player's capital currently sits (fixed or on a general). */
 export function capitalLocation(s: GameState, p: Player): number | null {

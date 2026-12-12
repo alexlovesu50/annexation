@@ -50,6 +50,19 @@ export function tileGeoms(): TileGeom[] {
 }
 
 let pickCtx: CanvasRenderingContext2D | null = null;
+
+/** Map point for a unit's normalized in-tile position, pulled toward the centre until it lies inside the tile. */
+export function tilePoint(i: number, pos: { u: number; v: number }): [number, number] {
+  pickCtx ??= document.createElement('canvas').getContext('2d');
+  const g = tileGeoms()[i], t = TILES[i];
+  const [x0, y0, x1, y1] = g.box;
+  const tx = x0 + pos.u * (x1 - x0), ty = y0 + pos.v * (y1 - y0);
+  for (const k of [0.8, 0.6, 0.4, 0.2]) {
+    const x = t.x + (tx - t.x) * k, y = t.y + (ty - t.y) * k;
+    if (pickCtx!.isPointInPath(g.path, x, y)) return [x, y];
+  }
+  return [t.x, t.y];
+}
 export function pickTile(x: number, y: number): number | null {
   pickCtx ??= document.createElement('canvas').getContext('2d');
   const g = tileGeoms();

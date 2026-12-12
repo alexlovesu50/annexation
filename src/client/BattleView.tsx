@@ -50,6 +50,7 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
         <div className="bplace">
           <b>⚔ {TILES[b.tile].name}</b>
           <small>{b.domain} battle{b.mountain ? ' · mountains' : ''}{b.paratrooper ? ' · paratroopers' : ''}</small>
+          {b.exposure && b.exposure !== 'front' && <span className={`exposure ${b.exposure}`}>{b.exposure === 'rear' ? 'REAR ATTACK' : 'FLANK ATTACK'}</span>}
           {b.controller && Object.entries(b.controller).map(([o, h]) => <small key={o}>({name(o)} played by {name(h)})</small>)}
         </div>
       </header>
@@ -265,7 +266,7 @@ function Board({ flip, domain, render, pieces, color, selected }: {
         {pieces && color && (
           <div className="plane">
             {pieces.map((p) => (
-              <div key={p.id} className={`token ${p.id === selected ? 'sel' : ''}`} style={{ left: `${p.c * 12.5}%`, top: `${rows.indexOf(p.r) * 12.5}%` }}>
+              <div key={p.id} className={`token ${p.id === selected ? 'sel' : ''} ${p.shield ? 'dug' : ''}`} title={p.shield ? 'Dug in: survives the first hit' : undefined} style={{ left: `${p.c * 12.5}%`, top: `${rows.indexOf(p.r) * 12.5}%` }}>
                 <Piece type={p.type} color={color(p.owner)} />
               </div>
             ))}

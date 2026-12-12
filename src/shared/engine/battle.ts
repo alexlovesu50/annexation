@@ -10,6 +10,7 @@ import {
 import { allLegalMoves, applyTMove, generalCircle, inGeneralCircle, sideRows } from './tactical';
 import { afterCombat } from './military';
 import { checkVictory } from './victory';
+import { battleExposure, isShielded, logExposure } from './deploy';
 
 const other = (x: Side): Side => (x === 'A' ? 'D' : 'A');
 const sideOwner = (b: Battle, side: Side) => (side === 'A' ? b.attacker : b.defender);
@@ -190,16 +191,29 @@ function beginFight(s: GameState, b: Battle) {
     const placed = b.setup[owner];
     for (const [id, [r, c]] of Object.entries(placed)) {
       const u = s.units[id];
-      if (u) b.pieces.push({ id, type: u.type, side, owner, r, c });
+      if (u) b.pieces.push({ id, type: u.type, side, owner, r, c, ...(side === 'D' && isShielded(u) ? { shield: true } : {}) });
     }
     b.reserves[owner] = b.force[owner].filter((id) => !placed[id]);
   }
+  const ex = battleExposure(s, b);
+  b.exposure = ex.kind;
+  b.surpriseMoves = ex.kind === 'rear' ? 2 : ex.kind === 'flank' ? 1 : 0;
+  logExposure(s, b, ex.kind);
   b.turn = b.mountain ? 'D' : 'A';
   b.movesLeft = movesFor(b, b.turn);
   b.log.push(b.mountain ? 'Mountain battle: defender moves first.' : 'Attacker moves first.');
+  if (ex.kind !== 'front') b.log.push(ex.kind === 'rear' ? 'Rear attack! The attacker gets 2 extra moves on its first turn.' : 'Flank attack! The attacker gets 1 extra move on its first turn.');
+  const dug = b.pieces.filter((p) => p.shield).length;
+  if (dug) b.log.push(`${dug} defending unit${dug > 1 ? 's are' : ' is'} dug in and will survive the first hit.`);
 }
 
 function movesFor(b: Battle, side: Side) {
+  if (side === 'A' && b.surpriseMoves) {
+    const n = 1 + b.surpriseMoves;
+    b.surpriseMoves = 0;
+    b.bonusReason = `${b.exposure} attack: ${n} moves`;
+    return n;
+  }
   const opp = b.pieces.filter((p) => p.side !== side).length;
   if (opp === 1) { b.bonusReason = 'single piece: two moves'; return 2; }
   b.bonusReason = undefined;
@@ -223,7 +237,7 @@ export function battleMove(s: GameState, pid: string, battleId: string, mv: TMov
   try { kills = applyTMove(b, mv); } catch { fail('Illegal move'); }
   const piece = b.pieces.find((p) => p.id === mv.pieceId);
   const label = piece ? UNITS[piece.type].name : 'unit';
-  b.log.push(`${nameOf(s, sideOwner(b, side))}: ${label} → ${'abcdefgh'[mv.to[1]]}${mv.to[0] + 1}${kills.length ? ` (destroyed ${kills.length})` : ''}`);
+  b.log.push(`${nameOf(s, sideOwner(b, side))}: ${label} → ${'abcdefgh'[mv.to[1]]}${mv.to[0] + 1}${kills.length ? ` (destroyed ${kills.length})` : ''}${b.lastShieldHit ? ' — the target held its positions' : ''}`);
   for (const k of kills) removeUnit(s, k, 'its general was killed in battle');
   // cascading deaths (aircraft on sunk carriers, troops on downed planes)
   b.pieces = b.pieces.filter((p) => s.units[p.id]);
