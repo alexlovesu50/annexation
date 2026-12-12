@@ -218,3 +218,7 @@ h1, h2, h3 { margin: 0; }
 .bfield-gl { position: absolute; inset: 0; }
 .bfield-info { position: absolute; left: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: rgba(8,12,20,.72); font-size: 12px; max-width: 70%; }
 .bhead button.on { background: var(--accent, #f5b62a); color: #111; }
+
+.bfield-sky { position: absolute; right: 10px; top: 10px; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(8,12,20,.72); font-size: 12px; }
+.bfield-sky label { display: flex; gap: 6px; align-items: center; }
+.bfield-sky input[type=range] { width: 120px; }

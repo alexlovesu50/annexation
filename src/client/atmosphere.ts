@@ -1,0 +1,205 @@
+// Natural lighting for battlefields: physically based sky, sun from local time, image-based ambient light,
+// weather (overcast, rain, snow, fog, storms with lightning) and filmic post-processing.
+import * as THREE from 'three';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+export type Sky2 = 'clear' | 'haze' | 'overcast' | 'rain' | 'storm' | 'fog' | 'snow';
+export interface Conditions { hour: number; sky: Sky2; lat: number }
+export const SKY_LABEL: Record<Sky2, string> = { clear: 'Clear', haze: 'Hazy', overcast: 'Overcast', rain: 'Rain', storm: 'Thunderstorm', fog: 'Fog', snow: 'Snow' };
+
+interface Preset { turbidity: number; rayleigh: number; mie: number; sun: number; amb: number; fog: number; cloud: number; wet: number }
+const PRESET: Record<Sky2, Preset> = {
+  clear: { turbidity: 2.5, rayleigh: 1.4, mie: 0.004, sun: 1, amb: 0.55, fog: 0.012, cloud: 0.12, wet: 0 },
+  haze: { turbidity: 9, rayleigh: 2.2, mie: 0.012, sun: 0.75, amb: 0.7, fog: 0.03, cloud: 0.25, wet: 0 },
+  overcast: { turbidity: 14, rayleigh: 3, mie: 0.02, sun: 0.18, amb: 1.1, fog: 0.035, cloud: 0.85, wet: 0.2 },
+  rain: { turbidity: 18, rayleigh: 3.5, mie: 0.03, sun: 0.08, amb: 0.95, fog: 0.06, cloud: 0.95, wet: 1 },
+  storm: { turbidity: 20, rayleigh: 4, mie: 0.04, sun: 0.04, amb: 0.6, fog: 0.07, cloud: 1, wet: 1 },
+  fog: { turbidity: 12, rayleigh: 2, mie: 0.03, sun: 0.3, amb: 1.0, fog: 0.16, cloud: 0.4, wet: 0.4 },
+  snow: { turbidity: 16, rayleigh: 3, mie: 0.025, sun: 0.12, amb: 1.15, fog: 0.07, cloud: 0.9, wet: 0 },
+};
+
+/** Sun direction for a local solar hour at a latitude (equinox), y up, north = −z. */
+export function sunDirection(hour: number, lat: number) {
+  const H = ((hour - 12) / 24) * Math.PI * 2, L = (lat * Math.PI) / 180;
+  // east-north-up components of the sun vector
+  const up = Math.cos(L) * Math.cos(H);
+  const east = -Math.sin(H);
+  const north = Math.sin(L) * Math.cos(H) * (lat >= 0 ? -1 : -1);
+  return new THREE.Vector3(east, up, -north).normalize();
+}
+
+export class Atmosphere {
+  readonly sky = new Sky();
+  readonly sun = new THREE.DirectionalLight(0xffffff, 3);
+  readonly hemi = new THREE.HemisphereLight(0xbfd8ff, 0x5a4a38, 0.5);
+  readonly moon = new THREE.DirectionalLight(0x9fb4ff, 0);
+  private composer: EffectComposer;
+  private bloom: UnrealBloomPass;
+  private ao: GTAOPass;
+  private pmrem: THREE.PMREMGenerator;
+  private envRT: THREE.WebGLRenderTarget | null = null;
+  private clouds: THREE.Mesh;
+  private precip: THREE.Points | THREE.LineSegments | null = null;
+  private flash = 0;
+  private nextFlash = 3;
+  private cond: Conditions | null = null;
+  night = 0;
+  wet = 0;
+
+  constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, private camera: THREE.PerspectiveCamera, fieldSize: number) {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.sky.scale.setScalar(450);
+    scene.add(this.sky);
+    const half = fieldSize * 0.62;
+    this.sun.castShadow = true;
+    Object.assign(this.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.5, far: 80 });
+    this.sun.shadow.mapSize.set(4096, 4096);
+    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.02; this.sun.shadow.radius = 3;
+    scene.add(this.sun, this.sun.target, this.hemi, this.moon);
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.clouds = cloudLayer(fieldSize);
+    scene.add(this.clouds);
+    // post-processing: ambient occlusion grounds every object, bloom gives the sun and lights a glow
+    this.composer = new EffectComposer(renderer);
+    this.composer.addPass(new RenderPass(scene, camera));
+    this.ao = new GTAOPass(scene, camera, 1, 1);
+    this.ao.blendIntensity = 0.85;
+    this.ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 1.5, scale: 1 });
+    this.composer.addPass(this.ao);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.5, 2.5);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+  }
+
+  setSize(w: number, h: number) { this.composer.setSize(w, h); this.ao.setSize(w, h); this.bloom.setSize(w, h); }
+
+  set(c: Conditions) {
+    this.cond = c;
+    const p = PRESET[c.sky];
+    const dir = sunDirection(c.hour, c.lat);
+    const elev = Math.asin(Math.max(-1, Math.min(1, dir.y)));
+    const day = THREE.MathUtils.smoothstep(elev, -0.1, 0.12);          // 0 night … 1 day
+    const golden = 1 - THREE.MathUtils.smoothstep(elev, 0.02, 0.45);  // low sun → warm light
+    this.night = 1 - day;
+    this.wet = p.wet;
+    const u = this.sky.material.uniforms;
+    u.turbidity.value = p.turbidity; u.rayleigh.value = p.rayleigh * (0.6 + day * 0.4);
+    u.mieCoefficient.value = p.mie; u.mieDirectionalG.value = 0.8;
+    u.sunPosition.value.copy(dir.clone().multiplyScalar(400));
+    // direct sun: warm when low, dimmed by cloud
+    this.sun.position.copy(dir.clone().multiplyScalar(30));
+    this.sun.target.position.set(0, 0, 0);
+    this.sun.color.setRGB(1, 0.95 - golden * 0.42, 0.88 - golden * 0.7, THREE.SRGBColorSpace);
+    this.sun.intensity = 3.4 * p.sun * Math.max(day, Math.min(1, golden * 0.9) * THREE.MathUtils.smoothstep(elev, -0.05, 0.03));
+    this.sun.castShadow = p.sun * day > 0.05;
+    // moonlight at night
+    this.moon.position.set(-dir.x * 30, Math.max(8, -dir.y * 30), -dir.z * 30);
+    this.moon.intensity = 0.9 * this.night * (1 - p.cloud * 0.7);
+    // sky fill
+    this.hemi.intensity = p.amb * 0.4 * (0.15 + day * 0.85);
+    this.hemi.color.setHSL(0.6 - day * 0.02, 0.35 - p.cloud * 0.25 + this.night * 0.2, 0.75 * (0.35 + day * 0.65));
+    this.hemi.groundColor.setHSL(0.08, 0.3, 0.25 * (0.3 + day * 0.7));
+    // golden hour: warm bounce light from a low sun
+    if (day > 0.05) this.hemi.color.lerp(new THREE.Color(0xffb27a), golden * 0.45 * (1 - p.cloud));
+    // fog takes the colour of the horizon
+    const fogCol = new THREE.Color().setHSL(0.58 - golden * 0.5 * day * (1 - p.cloud), 0.25 * (1 - p.cloud * 0.6), (0.68 - p.cloud * 0.2) * (0.08 + day * 0.92));
+    if (golden > 0.3 && day > 0.05) fogCol.lerp(new THREE.Color(0xe39a6a), golden * 0.5 * (1 - p.cloud));
+    this.scene.fog = new THREE.FogExp2(fogCol, p.fog);
+    this.renderer.toneMappingExposure = 0.7 + day * 0.3;
+    (this.clouds.material as THREE.MeshLambertMaterial).opacity = p.cloud * 0.85;
+    (this.clouds.material as THREE.MeshLambertMaterial).color.setScalar(0.25 + day * 0.75 - (c.sky === 'storm' ? 0.35 : 0));
+    this.bloom.strength = 0.12 + this.night * 0.5;
+    this.bloom.threshold = this.night > 0.5 ? 0.6 : 2.5;
+    // image-based lighting from the sky itself
+    this.envRT?.dispose();
+    // calibrated low-dynamic-range sky for image-based light (the physical sky shader is far too bright for IBL)
+    const envScene = new THREE.Scene();
+    const zen = new THREE.Color().setHSL(0.6, 0.55 * (1 - p.cloud * 0.8), 0.55 * (0.06 + day * 0.94));
+    const hor = new THREE.Color().copy(fogCol);
+    const gnd = new THREE.Color().setHSL(0.09, 0.25, 0.22 * (0.1 + day * 0.9));
+    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: { zen: { value: zen }, hor: { value: hor }, gnd: { value: gnd }, sun: { value: dir }, sunCol: { value: this.sun.color.clone().multiplyScalar(p.sun * day * 3) } },
+      vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 zen, hor, gnd, sun, sunCol; varying vec3 d; void main(){ vec3 c = d.y > 0.0 ? mix(hor, zen, pow(d.y, 0.6)) : mix(hor, gnd, pow(-d.y, 0.4)); c += sunCol * pow(max(dot(d, sun), 0.0), 64.0); gl_FragColor = vec4(c, 1.0); }',
+    })));
+    this.envRT = this.pmrem.fromScene(envScene, 0.04);
+    this.scene.environment = this.envRT.texture;
+    this.scene.environmentIntensity = 0.5;
+    // precipitation
+    if (this.precip) { this.scene.remove(this.precip); this.precip.geometry.dispose(); this.precip = null; }
+    if (c.sky === 'rain' || c.sky === 'storm') this.precip = rain(c.sky === 'storm' ? 9000 : 6000);
+    if (c.sky === 'snow') this.precip = snow(7000);
+    if (this.precip) this.scene.add(this.precip);
+  }
+
+  /** Per-frame: drift clouds, animate rain/snow around the camera, lightning. */
+  render(dt: number) {
+    const c = this.cond;
+    this.clouds.position.x = (this.clouds.position.x + dt * 0.08) % 6;
+    if (this.precip) {
+      const pos = this.precip.geometry.attributes.position as THREE.BufferAttribute;
+      const snowy = c?.sky === 'snow', fall = snowy ? 0.9 : 14, step = this.precip instanceof THREE.LineSegments ? 2 : 1;
+      const cx = this.camera.position.x, cz = this.camera.position.z;
+      for (let i = 0; i < pos.count; i += step) {
+        let y = pos.getY(i) - fall * dt, x = pos.getX(i) + (snowy ? Math.sin(y * 3 + i) * dt * 0.3 : -dt * 1.2);
+        let z = pos.getZ(i);
+        if (y < -0.5) { y += 9; x = cx + (Math.random() - 0.5) * 16; z = cz + (Math.random() - 0.5) * 16; }
+        pos.setXYZ(i, x, y, z);
+        if (step === 2) pos.setXYZ(i + 1, x + 0.03, y + 0.22, z);
+      }
+      pos.needsUpdate = true;
+    }
+    if (c?.sky === 'storm') {
+      this.nextFlash -= dt;
+      if (this.nextFlash <= 0) { this.flash = 1; this.nextFlash = 2.5 + Math.random() * 6; }
+      this.flash = Math.max(0, this.flash - dt * 5);
+      const base = PRESET.storm.amb * 0.4 * (0.15 + (1 - this.night) * 0.85);
+      this.hemi.intensity = base + this.flash * this.flash * 4 * (Math.random() < 0.7 ? 1 : 0.3);
+    }
+    this.composer.render(dt);
+  }
+
+  dispose() { this.envRT?.dispose(); this.pmrem.dispose(); this.composer.dispose(); }
+}
+
+function cloudLayer(size: number) {
+  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const ctx = cv.getContext('2d')!;
+  for (let i = 0; i < 900; i++) {
+    const x = Math.random() * S, y = Math.random() * S, r = 10 + Math.random() * 60;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    for (const dx of [0, -S, S]) for (const dy of [0, -S, S]) { ctx.save(); ctx.translate(dx, dy); ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore(); }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size * 30, size * 30), new THREE.MeshLambertMaterial({ map: tex, alphaMap: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 40;
+  return m;
+}
+
+function rain(count: number) {
+  const pos = new Float32Array(count * 6);
+  for (let i = 0; i < count; i++) {
+    const x = (Math.random() - 0.5) * 16, y = Math.random() * 9, z = (Math.random() - 0.5) * 16;
+    pos.set([x, y, z, x + 0.03, y + 0.22, z], i * 6);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xaab8c8, transparent: true, opacity: 0.35, depthWrite: false }));
+}
+
+function snow(count: number) {
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) pos.set([(Math.random() - 0.5) * 16, Math.random() * 9, (Math.random() - 0.5) * 16], i * 3);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.035, transparent: true, opacity: 0.85, depthWrite: false }));
+}

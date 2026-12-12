@@ -95,7 +95,8 @@ export function buildTerrain(f: Battlefield) {
     if (slope > 0.3 && near !== Cover.Water) c = lerp3(c, BASE.rock, Math.min(1, (slope - 0.3) * 2.2));
     const alt = (h - minH) / relief;
     c = lerp3(c, [c[0] * 0.92 + 0.05, c[1] * 0.92 + 0.05, c[2] * 0.95 + 0.07], alt * 0.5);
-    col.set(c, k * 3);
+    // palette is authored in sRGB; lighting works in linear space
+    col.set([c[0] ** 2.2, c[1] ** 2.2, c[2] ** 2.2], k * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();

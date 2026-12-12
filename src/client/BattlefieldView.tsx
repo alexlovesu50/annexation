@@ -1,5 +1,5 @@
 // Realism v2 M4: 3D view of the real-geography battlefield with both armies at their starting positions.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { COVER_NAME, Cover, type Battlefield, cellOfPos, generateBattlefield } from '../shared/battlefield';
@@ -8,7 +8,9 @@ import { TILES } from '../shared/map';
 const TILES_NAME = (t: number) => TILES[t].name;
 import type { Battle, GameState, Unit } from '../shared/types';
 import { buildUnit } from './globe/models';
-import { buildScatter, buildSky, buildTerrain, buildWater } from './battlefield3d';
+import { buildScatter, buildTerrain, buildWater } from './battlefield3d';
+import { Atmosphere, SKY_LABEL, type Conditions, type Sky2 } from './atmosphere';
+import { hasProfile } from '../shared/battlefield';
 
 const KM = 1;                 // world units per km (12 km field)
 
@@ -19,7 +21,31 @@ export function attackOrigin(s: GameState, b: Battle) {
   return [...c.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
 }
 
+/**
+ * Local time and weather for a battle: the game's weather for the tile (realism v2 §2) refined by geography,
+ * and the hour from a turn clock shifted by the territory's longitude.
+ */
+export function battleConditions(s: GameState, tile: number): Conditions {
+  const t = TILES[tile], lat = 78 - t.y / 6, lon = -169 + t.x / 6;
+  const hash = ((tile * 2654435761) ^ (s.turn * 40503)) >>> 0;
+  const utc = (s.turn * 7 + 10) % 24;
+  const hour = (((utc + lon / 15) % 24) + 24) % 24;
+  const cold = Math.abs(lat) > 55 || (generateBattlefield(tile).cover.filter((c) => c === Cover.Snow).length > 2000);
+  const dry = generateBattlefield(tile).cover.filter((c) => c === Cover.Desert).length > 3000;
+  const w = s.weather?.[tile];
+  let sky: Sky2 = 'clear';
+  if (w === 'storm') sky = cold ? 'snow' : 'storm';
+  else if (w === 'cloudy') sky = cold ? (hash % 2 ? 'snow' : 'overcast') : dry ? 'haze' : hash % 3 === 0 ? 'rain' : 'overcast';
+  else if (dry) sky = 'haze';
+  else if (hour > 4 && hour < 9 && hash % 4 === 0 && hasProfile(tile)) sky = 'fog';
+  return { hour, sky, lat };
+}
+
 export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
+  const game = battleConditions(s, b.tile);
+  const [override, setOverride] = useState<Partial<Conditions>>({});
+  const cond: Conditions = { ...game, ...override };
+  const atmoRef = useRef<{ set: (c: Conditions) => void } | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const cities = Object.values(s.tiles[b.tile].cities).reduce((a, x) => a + x, 0);
   const from = attackOrigin(s, b);
@@ -28,26 +54,38 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
   useEffect(() => {
     const el = host.current!;
     const field = generateBattlefield(b.tile, { from, cities });
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-    renderer.shadowMap.enabled = true;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0xb4c6d6, 12, 42);
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 200);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 1000);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = 1.35; controls.minDistance = 1.5; controls.maxDistance = 26;
-    scene.add(new THREE.HemisphereLight(0xdfefff, 0x4a3f30, 0.9));
-    const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
-    sun.position.set(-8, 12, 6); sun.castShadow = true;
-    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
-    sun.shadow.mapSize.set(2048, 2048);
-    scene.add(sun);
-
-    scene.add(buildSky(sun.position));
+    const atmo = new Atmosphere(scene, renderer, camera, (field.n * field.cell) / 1000);
     const { terrain, heightAt, base, minH } = buildTerrain(field);
     scene.add(terrain);
+    // lit windows and street lamps: invisible by day, glowing at night
+    const lampPos: number[] = [];
+    for (let k = 0; k < field.cover.length; k++) if (field.cover[k] === Cover.Urban || (field.cover[k] === Cover.Road && k % 5 === 0)) {
+      const i = k % field.n, j = Math.floor(k / field.n), sz = (field.n * field.cell) / 1000;
+      for (let q = 0; q < (field.cover[k] === Cover.Urban ? 4 : 1); q++) {
+        const x = (i / (field.n - 1) - 0.5) * sz + (((k * 7 + q * 13) % 11) / 11 - 0.5) * 0.1, z = (j / (field.n - 1) - 0.5) * sz + (((k * 5 + q * 17) % 13) / 13 - 0.5) * 0.1;
+        lampPos.push(x, heightAt(x, z) + 0.02, z);
+      }
+    }
+    const lampGeo = new THREE.BufferGeometry(); lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lampPos, 3));
+    const lampMat = new THREE.PointsMaterial({ color: new THREE.Color(0xffc879).multiplyScalar(3), size: 0.05, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    scene.add(new THREE.Points(lampGeo, lampMat));
+    const terrainMat = terrain.material as THREE.MeshStandardMaterial;
+    const apply = (c: Conditions) => {
+      atmo.set(c);
+      lampMat.opacity = Math.min(1, atmo.night * 1.4);
+      terrainMat.roughness = 0.93 - atmo.wet * 0.45;
+      terrainMat.color.setScalar(1 - atmo.wet * 0.18);
+    };
+    apply(cond);
+    atmoRef.current = { set: apply };
+    if (import.meta.env.DEV) (window as unknown as { __bf: unknown }).__bf = { atmo, scene, renderer, camera };
     const water = buildWater(field, minH);
     scene.add(water.mesh);
     scene.add(buildScatter(field, heightAt));
@@ -87,16 +125,23 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
     camera.position.set(Math.sin(a) * 9, 7, -Math.cos(a) * 9);
     controls.target.set(0, base, 0);
 
-    const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); };
+    const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); atmo.setSize(w, h); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); };
     resize();
     const ro = new ResizeObserver(resize); ro.observe(el);
     let raf = 0;
     const t0 = performance.now();
-    const loop = () => { raf = requestAnimationFrame(loop); water.tick((performance.now() - t0) / 1000); controls.update(); renderer.render(scene, camera); };
+    let last = t0;
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+      water.tick((now - t0) / 1000); controls.update(); atmo.render(dt);
+    };
     loop();
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); renderer.dispose(); el.removeChild(renderer.domElement); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); atmo.dispose(); renderer.dispose(); el.removeChild(renderer.domElement); atmoRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b.tile, from, cities, unitKey]);
+
+  useEffect(() => { atmoRef.current?.set(cond); }, [cond.hour, cond.sky]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const field = generateBattlefield(b.tile, { from, cities });
   const shares = COVER_NAME.map((c, i) => [c, field.cover.filter((x) => x === i).length / field.cover.length] as const).filter(([, v]) => v > 0.02).sort((x, y) => y[1] - x[1]);
@@ -104,6 +149,14 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
   return (
     <div className="bfield">
       <div ref={host} className="bfield-gl" />
+      <div className="bfield-sky">
+        <label>🕐 <input type="range" min={0} max={23.75} step={0.25} value={cond.hour} onChange={(e) => setOverride((o) => ({ ...o, hour: Number(e.target.value) }))} />
+          <b>{String(Math.floor(cond.hour)).padStart(2, '0')}:{String(Math.round((cond.hour % 1) * 60)).padStart(2, '0')}</b></label>
+        <select value={cond.sky} onChange={(e) => setOverride((o) => ({ ...o, sky: e.target.value as Sky2 }))}>
+          {(Object.keys(SKY_LABEL) as Sky2[]).map((k) => <option key={k} value={k}>{SKY_LABEL[k]}</option>)}
+        </select>
+        {(override.hour !== undefined || override.sky) && <button className="small" onClick={() => setOverride({})} title="Back to the battle's actual time and weather">↺ Actual</button>}
+      </div>
       <div className="bfield-info">
         <b>12 × 12 km battlefield</b>
         <span>{shares.map(([c, v]) => `${c} ${Math.round(v * 100)}%`).join(' · ')}</span>
