@@ -86,6 +86,7 @@ describe('game flow', () => {
 
   it('moves, passes and triggers a battle', () => {
     let s = setupTwoPlayer();
+    s.settings.tactical = 'classic';
     for (const ph of [0, 1]) { void ph; s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
     expect(s.phase).toBe('mil_move');
     // teleport a p2 infantry next to a p1 infantry to set up a fight
@@ -115,6 +116,34 @@ describe('game flow', () => {
     expect(s.battles[0].stage).toBe('done');
     expect(s.phase).toBe('mil_noncombat');
     expect(s.units[mine.id].tile).not.toBe(nb);
+  });
+
+  it('fights a land battle with simultaneous orders (realism v2)', () => {
+    let s = setupTwoPlayer();
+    for (let i = 0; i < 2; i++) { s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
+    const mine = Object.values(s.units).find((u) => u.owner === s.moveCursor && u.type === 'infantry')!;
+    const enemyId = s.moveCursor === 'p1' ? 'p2' : 'p1';
+    const nb = TILES[mine.tile].neighbors.find((n) => TILES[n].kind === 'land')!;
+    const theirs = Object.values(s.units).find((u) => u.owner === enemyId && u.type === 'infantry')!;
+    s.units[theirs.id].tile = nb;
+    s = act(s, mine.owner, { t: 'move', unitIds: [mine.id], dest: nb });
+    for (let g = 0; g < 6 && s.phase === 'mil_move'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
+    const b0 = s.battles[0];
+    s = act(s, b0.attacker, { t: 'battlePeace', battleId: b0.id, agree: false });
+    let b = s.battles[0];
+    expect(b.stage).toBe('fight');
+    expect(b.wego?.units.length).toBeGreaterThanOrEqual(2);
+    // a side's orders alone do not run the round; both do
+    s = act(s, b.attacker, { t: 'wegoOrders', battleId: b.id, orders: { [mine.id]: { k: 'assault', to: [6000, 6000] } }, ready: true });
+    expect(s.battles[0].wego!.round).toBe(1);
+    expect(applyAction(s, b.attacker, { t: 'wegoOrders', battleId: b.id, orders: {}, ready: true }).ok).toBe(false);
+    s = act(s, b.defender, { t: 'wegoOrders', battleId: b.id, orders: {}, ready: true });
+    b = s.battles[0];
+    expect(b.wego!.round).toBe(2);
+    expect(Object.keys(b.wego!.track).length).toBeGreaterThan(0);
+    for (let r = 0; r < 12 && s.battles[0]?.stage === 'fight'; r++) for (const o of [b.attacker, b.defender]) if (s.battles[0]?.stage === 'fight') s = act(s, o, { t: 'wegoOrders', battleId: b.id, orders: {}, ready: true });
+    expect(s.battles[0].stage).toBe('done');
+    expect(s.phase).toBe('mil_noncombat');
   });
 
   it('annexes enemy cities with infantry', () => {

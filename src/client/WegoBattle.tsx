@@ -1,0 +1,437 @@
+// Realism v2 M6: WEGO battle screen. Plan orders on the real terrain, press Ready, then watch the round play out.
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { generateBattlefield } from '../shared/battlefield';
+import { UNITS } from '../shared/data';
+import type { Battle, GameState } from '../shared/types';
+import { MAX_ROUNDS, STEPS, bearing, stat, type Order, type WBattle, type WEvent, type WSide, type WUnit } from '../shared/wego/sim';
+import { battleConditions, SKY_LABEL } from '../shared/wego/conditions';
+import { createFieldScene } from './fieldScene';
+import { buildUnit } from './globe/models';
+import { act } from './net';
+
+type Mode = null | 'move' | 'fast' | 'careful' | 'assault' | 'overwatch' | 'fire' | 'smoke';
+const PLAY_S = 20;                     // seconds of playback for one 15-minute round
+const MODE_HELP: Record<Exclude<Mode, null>, string> = {
+  move: 'Click the ground to move there', fast: 'Click the ground: fast move (no firing on the way)', careful: 'Click the ground: careful move (harder to spot, fires on the way)',
+  assault: 'Click the ground: advance and stop to fight on contact', overwatch: 'Click the ground: watch that direction and fire first at anything entering it',
+  fire: 'Click the target area: shells land early next round', smoke: 'Click where to lay a smoke screen (blocks sight this round)',
+};
+
+export function orderLabel(o: Order, w: WBattle) {
+  switch (o.k) {
+    case 'move': return `${o.speed === 'fast' ? 'Fast move' : o.speed === 'careful' ? 'Careful move' : 'Move'}`;
+    case 'assault': return 'Assault';
+    case 'overwatch': return `Overwatch ${Math.round(o.bearing)}°`;
+    case 'target': { const t = w.units.find((u) => u.id === o.id); return `Target ${t ? UNITS[t.type].name : ''}`; }
+    case 'fire': return 'Fire mission';
+    case 'smoke': return 'Smoke';
+    case 'dig': return 'Dig in';
+    case 'retreat': return 'Retreat';
+    default: return 'Hold';
+  }
+}
+const STATE_ICON: Record<WUnit['state'], string> = { ok: '', pinned: 'PINNED', routed: 'ROUTED', gone: 'LEFT', dead: 'DESTROYED' };
+
+export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }) {
+  const w = b.wego!;
+  const actor = (o: string) => b.controller?.[o] ?? o;
+  const mySide: WSide | null = actor(b.attacker) === me ? 'A' : actor(b.defender) === me ? 'D' : null;
+  const myOwner = mySide === 'A' ? b.attacker : mySide === 'D' ? b.defender : null;
+  const ready = !!myOwner && !!b.wegoReady?.includes(myOwner);
+  const over = !!w.result || b.stage === 'done';
+  const color = (o: string) => s.players.find((p) => p.id === o)?.color ?? '#888';
+  const name = (o: string) => s.players.find((p) => p.id === o)?.name ?? o;
+  const cond = battleConditions(s, b.tile);
+
+  const [draft, setDraft] = useState<Record<string, Order>>({});
+  const [sel, setSel] = useState<string[]>([]);
+  const [mode, setMode] = useState<Mode>(null);
+  const [speed, setSpeed] = useState(1);
+  const [pbUi, setPbUi] = useState<{ playing: boolean; step: number }>({ playing: false, step: STEPS });
+  const host = useRef<HTMLDivElement>(null);
+  const live = useRef({ w, draft, sel, mode, mySide, speed, canOrder: false });
+  const canOrder = !!mySide && !ready && !over;
+  live.current = { w, draft, sel, mode, mySide, speed, canOrder };
+  const ctl = useRef<{ replay: () => void; skip: () => void; focus: (id: string) => void } | null>(null);
+
+  // apply a ground-click order to the selected units, spread in a small formation
+  const orderAt = (m: Mode, p: [number, number]) => {
+    const { w: W, sel: S } = live.current;
+    const units = S.map((id) => W.units.find((u) => u.id === id)!).filter(Boolean);
+    const next: Record<string, Order> = {};
+    units.forEach((u, i) => {
+      const st = stat(u);
+      const spot: [number, number] = [p[0] + ((i % 3) - 1) * 180 * (units.length > 1 ? 1 : 0), p[1] + Math.floor(i / 3) * 180];
+      if (m === 'fire' || m === 'smoke') { if (st.indirect) next[u.id] = { k: m, at: p }; return; }
+      if (st.indirect && m !== 'move' && m !== 'fast' && m !== 'careful') return;
+      if (m === 'overwatch') { if (st.weapon) next[u.id] = { k: 'overwatch', bearing: Math.round(bearing(u.x, u.y, p[0], p[1])), arc: 90, range: Math.min(st.weapon.range, Math.round(Math.hypot(p[0] - u.x, p[1] - u.y)) + 300) }; return; }
+      if (m === 'assault') { next[u.id] = { k: 'assault', to: spot }; return; }
+      next[u.id] = { k: 'move', to: spot, speed: m === 'fast' ? 'fast' : m === 'careful' ? 'careful' : 'normal' };
+    });
+    setDraft((d) => ({ ...d, ...next }));
+    setMode(null);
+  };
+  const orderAll = (o: Order) => setDraft((d) => ({ ...d, ...Object.fromEntries(sel.map((id) => [id, o])) }));
+  const orderAtRef = useRef(orderAt); orderAtRef.current = orderAt;
+
+  useEffect(() => {
+    const el = host.current!;
+    const field = generateBattlefield(b.tile, { from: w.from, cities: w.cities });
+    const fs = createFieldScene(el, field, cond);
+    const { scene, toWorld } = fs;
+    const unitsG = new THREE.Group(), ordersG = new THREE.Group(), fxG = new THREE.Group(), ghostsG = new THREE.Group();
+    scene.add(unitsG, ordersG, fxG, ghostsG);
+
+    // ---- unit models with strength labels and selection rings ----
+    interface Rec { g: THREE.Group; model: THREE.Object3D; label: THREE.Sprite; ring: THREE.Mesh; key: string }
+    const recs = new Map<string, Rec>();
+    const ringGeo = new THREE.RingGeometry(0.13, 0.16, 32); ringGeo.rotateX(-Math.PI / 2);
+    const ensure = (u: WUnit) => {
+      let r = recs.get(u.id);
+      if (r) return r;
+      const g = new THREE.Group();
+      const model = buildUnit(u.type, color(u.owner));
+      model.scale.setScalar(0.32);
+      model.traverse((o) => { o.castShadow = true; o.userData.unitId = u.id; });
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95, depthWrite: false }));
+      ring.position.y = 0.01; ring.visible = false;
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false }));
+      label.scale.set(0.085, 0.021, 1); label.position.y = 0.3; // constant size on screen label.renderOrder = 5;
+      g.add(model, ring, label);
+      unitsG.add(g);
+      r = { g, model, label, ring, key: '' };
+      recs.set(u.id, r);
+      return r;
+    };
+    const labelTex = (u: WUnit, mine: boolean) => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+      const x = c.getContext('2d')!;
+      x.fillStyle = 'rgba(8,12,20,.72)'; x.beginPath(); x.roundRect(0, 6, 256, 52, 12); x.fill();
+      x.strokeStyle = color(u.owner); x.lineWidth = 4; x.stroke();
+      for (let k = 0; k < 3; k++) { x.fillStyle = k < u.str ? color(u.owner) : 'rgba(255,255,255,.15)'; x.fillRect(14 + k * 26, 20, 20, 24); }
+      x.fillStyle = '#fff'; x.font = 'bold 22px system-ui'; x.textBaseline = 'middle';
+      const tag = STATE_ICON[u.state] || (u.dug ? '⛏'.repeat(Math.min(3, u.dug)) : mine ? '' : 'ENEMY');
+      x.fillStyle = u.state === 'routed' || u.state === 'pinned' ? '#ff8a65' : '#e8eef7';
+      x.fillText(tag, 98, 33);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+
+    // ---- effects ----
+    interface Fx { o: THREE.Object3D; ttl: number; life: number; tick?: (k: number) => void }
+    let fx: Fx[] = [];
+    const glow = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })();
+    const puff = (pos: THREE.Vector3, col: number, size: number, life: number, grow = 1.5, add = true, rise = 0) => {
+      const m = new THREE.SpriteMaterial({ map: glow, color: col, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+      const sp = new THREE.Sprite(m); sp.position.copy(pos); sp.scale.setScalar(size);
+      fxG.add(sp);
+      const y0 = pos.y;
+      fx.push({ o: sp, ttl: life, life, tick: (k) => { sp.scale.setScalar(size * (1 + (1 - k) * grow)); m.opacity = k * (add ? 1 : 0.7); sp.position.y = y0 + (1 - k) * rise; } });
+    };
+    const tracer = (a: THREE.Vector3, c: THREE.Vector3, col: number) => {
+      const geo = new THREE.BufferGeometry().setFromPoints([a, c]);
+      const m = new THREE.LineBasicMaterial({ color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      const l = new THREE.Line(geo, m); fxG.add(l);
+      fx.push({ o: l, ttl: 0.3, life: 0.3, tick: (k) => { m.opacity = k; } });
+    };
+    const smokeSprites: THREE.Sprite[] = [];
+    const smokeMat = new THREE.SpriteMaterial({ map: glow, color: 0xd8dde3, transparent: true, opacity: 0.55, depthWrite: false });
+    const drawSmokes = (list: WBattle['smokes']) => {
+      for (const sp of smokeSprites) fxG.remove(sp);
+      smokeSprites.length = 0;
+      for (const sm of list) for (let k = 0; k < 7; k++) {
+        const a = k * 0.9, r = (sm.r / 1000) * 0.6 * (k ? 1 : 0);
+        const sp = new THREE.Sprite(smokeMat); sp.position.copy(toWorld(sm.x + Math.sin(a) * r * 1000, sm.y + Math.cos(a) * r * 1000, 0.12)); sp.scale.setScalar(0.42);
+        fxG.add(sp); smokeSprites.push(sp);
+      }
+    };
+
+    // ---- playback of the last round ----
+    const pb = { round: w.round, t: STEPS as number, playing: false, next: 0, seen: new Set<string>(), killAt: new Map<string, number>() };
+    const startPlayback = () => {
+      const W = live.current.w;
+      if (!Object.keys(W.track).length) return;
+      pb.t = 0; pb.playing = true; pb.next = 0; pb.seen = new Set(); pb.killAt = new Map();
+      for (const e of W.events) if (e.k === 'kill' && e.b) pb.killAt.set(e.b, e.s);
+      for (const sp of smokeSprites) fxG.remove(sp);
+      smokeSprites.length = 0;
+    };
+    const posAt = (u: WUnit, t: number): [number, number, number] => {
+      const tr = live.current.w.track[u.id];
+      if (!tr || !pb.playing) return [u.x, u.y, u.facing];
+      const n = tr.length / 3, f = Math.max(0, Math.min(n - 1, t)), i = Math.floor(f), j = Math.min(n - 1, i + 1), q = f - i;
+      const da = ((tr[j * 3 + 2] - tr[i * 3 + 2] + 540) % 360) - 180;
+      return [tr[i * 3] + (tr[j * 3] - tr[i * 3]) * q, tr[i * 3 + 1] + (tr[j * 3 + 1] - tr[i * 3 + 1]) * q, tr[i * 3 + 2] + da * q];
+    };
+    const unitPos = (id: string | undefined, lift = 0.08) => {
+      const u = id && live.current.w.units.find((x) => x.id === id);
+      if (!u) return null;
+      const [x, y] = posAt(u, pb.t);
+      return toWorld(x, y, lift);
+    };
+    const playEvent = (e: WEvent) => {
+      const my = live.current.mySide;
+      switch (e.k) {
+        case 'fire': {
+          const a = unitPos(e.a, 0.1), c = unitPos(e.b, 0.06);
+          if (my && e.a) pb.seen.add(e.a); if (my && e.b) pb.seen.add(e.b);
+          if (a && c) { tracer(a, c, 0xffd27a); puff(a, 0xffc46b, 0.12, 0.18, 0.5); }
+          break;
+        }
+        case 'loss': case 'hit': { const c = unitPos(e.b, 0.08); if (c) puff(c, e.k === 'loss' ? 0xff7a30 : 0xfff0c0, e.k === 'loss' ? 0.3 : 0.14, 0.6, 1.2); break; }
+        case 'kill': { const c = unitPos(e.b, 0.05); if (c) { puff(c, 0xff5a1f, 0.45, 1.2, 1.5); puff(c, 0x2a2a2a, 0.5, 4, 1.5, false, 0.6); } break; }
+        case 'impact': {
+          const c = toWorld(e.x!, e.y!, 0.03);
+          puff(c, 0xffa040, 0.32, 0.5, 1); puff(c, 0x6b5a48, 0.35, 2.2, 1.2, false, 0.2);
+          break;
+        }
+        case 'smoke': drawSmokes([{ x: e.x!, y: e.y!, r: 220, ttl: 30 }]); break;
+        case 'strike': {
+          const c = toWorld(e.x!, e.y!, 0.05);
+          const plane = buildUnit(live.current.w.air.find((a) => a.id === e.a)?.type ?? 'fighter', color(live.current.w.air.find((a) => a.id === e.a)?.owner ?? ''));
+          plane.scale.setScalar(0.4); fxG.add(plane);
+          const from = c.clone().add(new THREE.Vector3(-3, 1.4, -1)), to = c.clone().add(new THREE.Vector3(3, 1.6, 1));
+          plane.lookAt(to);
+          fx.push({ o: plane, ttl: 1.6, life: 1.6, tick: (k) => { plane.position.lerpVectors(from, to, 1 - k); } });
+          setTimeout(() => { puff(c, 0xffa040, 0.5, 0.7, 1); puff(c, 0x4a4038, 0.6, 3, 1.2, false, 0.4); }, 700 / live.current.speed);
+          break;
+        }
+        case 'shotdown': { const a = unitPos(e.a, 0.1); if (a) { const top = a.clone().add(new THREE.Vector3(0.4, 1.4, 0.2)); tracer(a, top, 0xff6040); puff(top, 0xff5020, 0.4, 1, 1); } break; }
+        default: break;
+      }
+    };
+
+    // ---- order overlay ----
+    let ordersKey = '';
+    const drapeLine = (pts: [number, number][], col: number, dashed = false) => {
+      const v: THREE.Vector3[] = [];
+      for (let k = 0; k < pts.length - 1; k++) for (let q = 0; q < 12; q++) {
+        const t = q / 12;
+        v.push(toWorld(pts[k][0] + (pts[k + 1][0] - pts[k][0]) * t, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * t, 0.04));
+      }
+      v.push(toWorld(pts[pts.length - 1][0], pts[pts.length - 1][1], 0.04));
+      const geo = new THREE.BufferGeometry().setFromPoints(v);
+      const m = dashed ? new THREE.LineDashedMaterial({ color: col, dashSize: 0.06, gapSize: 0.04, depthTest: false, transparent: true }) : new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.9 });
+      const l = new THREE.Line(geo, m); l.renderOrder = 4;
+      if (dashed) l.computeLineDistances();
+      ordersG.add(l);
+    };
+    const disc = (x: number, y: number, r: number, col: number, op = 0.25) => {
+      const g = new THREE.CircleGeometry(r / 1000, 32); g.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, depthTest: false }));
+      m.position.copy(toWorld(x, y, 0.05)); m.renderOrder = 3; ordersG.add(m);
+    };
+    const fan = (u: WUnit, brg: number, arc: number, range: number) => {
+      const pts: [number, number][] = [[u.x, u.y]];
+      for (let k = 0; k <= 12; k++) { const a = ((brg - arc / 2 + (arc * k) / 12) * Math.PI) / 180; pts.push([u.x + Math.sin(a) * range, u.y - Math.cos(a) * range]); }
+      pts.push([u.x, u.y]);
+      drapeLine(pts, 0x7ad7ff);
+    };
+    const ORDER_COL: Record<string, number> = { move: 0x6fb6ff, fast: 0x37e0ff, careful: 0x7dff9a, assault: 0xff5a4a, retreat: 0xbbbbbb, fire: 0xffa040, smoke: 0xffffff, target: 0xff5a4a };
+    const rebuildOrders = () => {
+      const { w: W, draft: D, mySide: my } = live.current;
+      ordersG.clear();
+      if (!my || pb.playing) return;
+      for (const u of W.units) {
+        if (u.side !== my || (u.state !== 'ok' && u.state !== 'pinned')) continue;
+        const o = D[u.id] ?? u.order, pending = !!D[u.id];
+        if (o.k === 'move') drapeLine([[u.x, u.y], o.to], ORDER_COL[o.speed === 'fast' ? 'fast' : o.speed === 'careful' ? 'careful' : 'move'], !pending);
+        else if (o.k === 'assault') drapeLine([[u.x, u.y], o.to], ORDER_COL.assault, !pending);
+        else if (o.k === 'overwatch') fan(u, o.bearing, o.arc ?? 120, o.range ?? stat(u).weapon?.range ?? 1000);
+        else if (o.k === 'fire' || o.k === 'smoke') { drapeLine([[u.x, u.y], o.at], ORDER_COL[o.k], true); disc(o.at[0], o.at[1], o.k === 'fire' ? 200 : 220, ORDER_COL[o.k]); }
+        else if (o.k === 'target') { const t = W.units.find((x) => x.id === o.id); if (t) drapeLine([[u.x, u.y], [t.x, t.y]], ORDER_COL.target, true); }
+        else if (o.k === 'retreat') drapeLine([[u.x, u.y], [u.x, u.y]], ORDER_COL.retreat);
+      }
+      // pending artillery on its way
+      for (const p of W.pending) if (p.side === my) disc(p.at[0], p.at[1], 200, 0xffa040, 0.18);
+    };
+
+    // ---- per-frame update ----
+    let uiT = 0, ghostKey = '';
+    fs.onFrame((dt) => {
+      const L = live.current, W = L.w, my = L.mySide;
+      if (W.round !== pb.round) { pb.round = W.round; startPlayback(); }
+      if (pb.playing) {
+        pb.t += (dt * STEPS * L.speed) / PLAY_S;
+        while (pb.next < W.events.length && W.events[pb.next].s <= pb.t) playEvent(W.events[pb.next++]);
+        if (pb.t >= STEPS - 1) { pb.playing = false; pb.t = STEPS; drawSmokes(W.smokes); }
+      } else if (!smokeSprites.length && W.smokes.length) drawSmokes(W.smokes);
+      uiT += dt;
+      if (uiT > 0.2) { uiT = 0; setPbUi((p) => (p.playing === pb.playing && Math.abs(p.step - pb.t) < 0.5 ? p : { playing: pb.playing, step: pb.t })); }
+
+      for (const u of W.units) {
+        const r = ensure(u);
+        const mine = !my || u.side === my;
+        let vis = mine || W.visible[my!].includes(u.id) || (pb.playing && pb.seen.has(u.id));
+        if (u.state === 'gone') vis = pb.playing && vis;
+        if (u.state === 'dead') vis = pb.playing && vis && pb.t < (pb.killAt.get(u.id) ?? STEPS);
+        r.g.visible = vis;
+        if (!vis) continue;
+        const [x, y, f] = posAt(u, pb.t);
+        r.g.position.copy(toWorld(x, y, 0.02));
+        r.model.rotation.y = Math.PI / 2 - (f * Math.PI) / 180;
+        r.ring.visible = L.sel.includes(u.id);
+        const key = `${u.str}${u.state}${u.dug}${mine}`;
+        if (key !== r.key) { r.key = key; (r.label.material.map as THREE.Texture | null)?.dispose(); r.label.material.map = labelTex(u, mine); r.label.material.needsUpdate = true; }
+      }
+      // last-known positions of enemies out of sight
+      const gk = my && !pb.playing ? JSON.stringify([W.intel[my], W.visible[my], W.round]) : '';
+      if (gk !== ghostKey) { ghostKey = gk; for (const c of ghostsG.children) (c as THREE.Sprite).material.dispose(); ghostsG.clear(); }
+      if (my && gk && !ghostsG.children.length) for (const [id, [x, y, rd]] of Object.entries(W.intel[my])) {
+        const u = W.units.find((q) => q.id === id);
+        if (!u || W.visible[my].includes(id) || u.state === 'dead' || u.state === 'gone' || W.round - rd > 3) continue;
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xff4040, transparent: true, opacity: 0.55 - (W.round - rd) * 0.12, depthTest: false }));
+        sp.position.copy(toWorld(x, y, 0.12)); sp.scale.setScalar(0.18); ghostsG.add(sp);
+      }
+      const ok = JSON.stringify([L.draft, W.round, pb.playing, my, W.units.map((u) => u.state)]);
+      if (ok !== ordersKey) { ordersKey = ok; rebuildOrders(); }
+      fx = fx.filter((e) => {
+        e.ttl -= dt * Math.max(1, L.speed * 0.7);
+        if (e.ttl <= 0) { fxG.remove(e.o); return false; }
+        e.tick?.(e.ttl / e.life);
+        return true;
+      });
+    });
+
+    // ---- input ----
+    const dom = fs.renderer.domElement;
+    let down: [number, number] | null = null;
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    const unitUnder = (cx: number, cy: number) => {
+      const r = dom.getBoundingClientRect();
+      ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, fs.camera);
+      const hits = ray.intersectObjects([...recs.values()].filter((q) => q.g.visible).map((q) => q.model), true);
+      return hits[0]?.object.userData.unitId as string | undefined;
+    };
+    const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
+    const onUp = (e: PointerEvent) => {
+      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) { down = null; return; }
+      down = null;
+      const L = live.current, id = unitUnder(e.clientX, e.clientY);
+      const u = id ? L.w.units.find((q) => q.id === id) : undefined;
+      if (e.button === 2) {
+        if (!L.canOrder || !L.sel.length) return;
+        if (u && u.side !== L.mySide) { setDraft((d) => ({ ...d, ...Object.fromEntries(L.sel.filter((q) => stat(L.w.units.find((x) => x.id === q)!).weapon).map((q) => [q, { k: 'target', id: u.id } as Order])) })); return; }
+        const p = fs.pick(e.clientX, e.clientY);
+        if (p) orderAtRef.current('move', p);
+        return;
+      }
+      if (L.mode && L.canOrder) { const p = fs.pick(e.clientX, e.clientY); if (p) orderAtRef.current(L.mode, p); return; }
+      if (u && (!L.mySide || u.side === L.mySide)) setSel((sv) => (e.shiftKey ? (sv.includes(u.id) ? sv.filter((q) => q !== u.id) : [...sv, u.id]) : [u.id]));
+      else if (u && L.sel.length && L.canOrder) setDraft((d) => ({ ...d, ...Object.fromEntries(L.sel.filter((q) => stat(L.w.units.find((x) => x.id === q)!).weapon).map((q) => [q, { k: 'target', id: u.id } as Order])) }));
+      else if (!e.shiftKey) setSel([]);
+    };
+    const noMenu = (e: Event) => e.preventDefault();
+    dom.addEventListener('pointerdown', onDown); dom.addEventListener('pointerup', onUp); dom.addEventListener('contextmenu', noMenu);
+
+    ctl.current = {
+      replay: () => startPlayback(),
+      skip: () => { if (pb.playing) { while (pb.next < live.current.w.events.length) pb.next++; pb.t = STEPS; pb.playing = false; drawSmokes(live.current.w.smokes); } },
+      focus: (id) => { const u = live.current.w.units.find((q) => q.id === id); if (u) { const p = toWorld(u.x, u.y); const d = fs.camera.position.clone().sub(fs.controls.target); fs.controls.target.copy(p); fs.camera.position.copy(p).add(d.setLength(Math.min(d.length(), 4))); } },
+    };
+    if (w.round > 1) startPlayback(); // joined right after a round: show it
+    return () => { dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('contextmenu', noMenu); fs.dispose(); ctl.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [b.id, b.tile]);
+
+  // hotkeys
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT' || !live.current.canOrder) return;
+      const m: Record<string, Mode> = { m: 'move', f: 'fast', c: 'careful', a: 'assault', o: 'overwatch' };
+      if (m[e.key]) setMode(m[e.key]);
+      else if (e.key === 'h') orderAll({ k: 'hold' });
+      else if (e.key === 'd') orderAll({ k: 'dig' });
+      else if (e.key === 'Escape' && live.current.mode) { e.stopPropagation(); setMode(null); }
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  });
+
+  const my = w.units.filter((u) => u.side === mySide);
+  const selUnits = sel.map((id) => w.units.find((u) => u.id === id)!).filter(Boolean);
+  const hasArty = selUnits.some((u) => stat(u).indirect), hasGun = selUnits.some((u) => stat(u).weapon);
+  const strength = (side: WSide) => w.units.filter((u) => u.side === side && (u.state === 'ok' || u.state === 'pinned')).reduce((a, u) => a + u.str, 0);
+  const waitingFor = [b.attacker, b.defender].filter((o) => !b.wegoReady?.includes(o)).map(name);
+  const roundShown = over ? w.round - 1 : Math.min(w.round, MAX_ROUNDS);
+  const sendReady = () => { act({ t: 'wegoOrders', battleId: b.id, orders: draft, ready: true }).then((ok) => { if (ok) { setDraft({}); setMode(null); } }); };
+  const hh = `${String(Math.floor(cond.hour)).padStart(2, '0')}:${String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0')}`;
+
+  return (
+    <div className="wego">
+      <div className={'bfield wego-field' + (mode ? ' aiming' : '')}>
+        <div ref={host} className="bfield-gl" />
+        <div className="wego-top">
+          <b>{over ? `Ended after round ${roundShown}` : `Round ${roundShown} / ${MAX_ROUNDS}`}</b>
+          <span className="muted">{hh} · {SKY_LABEL[cond.sky]} · sight {Math.round(w.vis * 100)}%</span>
+          <span className="wego-str" style={{ color: color(b.attacker) }}>{name(b.attacker)} {strength('A')}</span>
+          <span className="wego-str" style={{ color: color(b.defender) }}>{name(b.defender)} {strength('D')}</span>
+        </div>
+        {pbUi.playing && <div className="wego-play">
+          <span>▶ Round {w.round - 1} · {Math.round((pbUi.step / STEPS) * 15)} min</span>
+          <div className="wego-bar"><i style={{ width: `${(pbUi.step / STEPS) * 100}%` }} /></div>
+          {[1, 2, 4].map((v) => <button key={v} className={'small' + (speed === v ? ' on' : '')} onClick={() => setSpeed(v)}>{v}×</button>)}
+          <button className="small" onClick={() => ctl.current?.skip()}>Skip ⏭</button>
+        </div>}
+        {mode && <div className="wego-hint">{MODE_HELP[mode]} · Esc to cancel</div>}
+        {over && <div className="wego-over"><b>{w.result ? (w.result.winner === 'A' ? name(b.attacker) : name(b.defender)) : b.result ? name(b.result.winner) : ''} wins</b><span>{w.result?.reason ?? b.result?.reason}</span></div>}
+      </div>
+      <aside className="wego-side col">
+        {mySide && !over && (
+          <div className="wego-ready">
+            {ready ? <span className="muted">Orders sent. Waiting for {waitingFor.join(', ')}…</span>
+              : <button className="primary" disabled={pbUi.playing} onClick={sendReady}>{pbUi.playing ? 'Watching the last round…' : <>Ready — play round {w.round} ▶</>}</button>}
+            {!ready && <small className="muted">Click a unit, pick an order, click the ground. Right-click: move / target. Shift-click: select more.</small>}
+          </div>
+        )}
+        {!mySide && !over && <span className="muted">Watching. Waiting for {waitingFor.join(', ')}…</span>}
+        {w.round > 1 && !pbUi.playing && <button className="small" onClick={() => ctl.current?.replay()}>⟲ Replay round {w.round - 1}</button>}
+        {canOrder && selUnits.length > 0 && (
+          <div className="wego-orders">
+            <div className="muted" style={{ fontSize: 12 }}>{selUnits.length} selected</div>
+            <div className="wego-btns">
+              <button className={mode === 'move' ? 'on' : ''} onClick={() => setMode('move')} title="M">Move</button>
+              <button className={mode === 'fast' ? 'on' : ''} onClick={() => setMode('fast')} title="F">Fast</button>
+              <button className={mode === 'careful' ? 'on' : ''} onClick={() => setMode('careful')} title="C">Careful</button>
+              {hasGun && <button className={mode === 'assault' ? 'on' : ''} onClick={() => setMode('assault')} title="A">Assault</button>}
+              {hasGun && <button className={mode === 'overwatch' ? 'on' : ''} onClick={() => setMode('overwatch')} title="O">Overwatch</button>}
+              <button onClick={() => orderAll({ k: 'hold' })} title="H">Hold</button>
+              <button onClick={() => orderAll({ k: 'dig' })} title="D">Dig in</button>
+              {hasArty && <button className={mode === 'fire' ? 'on' : ''} onClick={() => setMode('fire')}>Fire mission</button>}
+              {hasArty && <button className={mode === 'smoke' ? 'on' : ''} onClick={() => setMode('smoke')}>Smoke</button>}
+              <button className="danger" onClick={() => orderAll({ k: 'retreat' })}>Retreat</button>
+            </div>
+          </div>
+        )}
+        {mySide && (
+          <div className="wego-units">
+            {my.map((u) => {
+              const o = draft[u.id] ?? u.order;
+              return (
+                <div key={u.id} className={'wego-unit' + (sel.includes(u.id) ? ' sel' : '') + (u.state === 'dead' || u.state === 'gone' ? ' out' : '')}
+                  onClick={(e) => setSel((sv) => (e.shiftKey ? (sv.includes(u.id) ? sv.filter((q) => q !== u.id) : [...sv, u.id]) : [u.id]))}
+                  onDoubleClick={() => ctl.current?.focus(u.id)}>
+                  <span className="pips">{[0, 1, 2].map((k) => <i key={k} className={k < u.str ? 'on' : ''} style={{ background: k < u.str ? color(u.owner) : undefined }} />)}</span>
+                  <b>{UNITS[u.type].name}</b>
+                  <small className={u.state === 'ok' ? 'muted' : 'warn'}>{STATE_ICON[u.state] || orderLabel(o, w)}{draft[u.id] ? ' •' : ''}{u.dug ? ` ⛏${u.dug}` : ''}</small>
+                </div>
+              );
+            })}
+            {w.air.filter((a) => a.side === mySide).map((a) => <div key={a.id} className={'wego-unit' + (a.alive ? '' : ' out')}><span className="pips">✈</span><b>{UNITS[a.type].name}</b><small className="muted">{a.alive ? 'Air strike each round' : 'Shot down'}</small></div>)}
+          </div>
+        )}
+        <div className="wego-events">
+          {w.log.slice(-8).map((l, i) => <div key={i}>{l}</div>)}
+        </div>
+      </aside>
+    </div>
+  );
+}

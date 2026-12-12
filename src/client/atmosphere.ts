@@ -8,9 +8,8 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
-export type Sky2 = 'clear' | 'haze' | 'overcast' | 'rain' | 'storm' | 'fog' | 'snow';
-export interface Conditions { hour: number; sky: Sky2; lat: number }
-export const SKY_LABEL: Record<Sky2, string> = { clear: 'Clear', haze: 'Hazy', overcast: 'Overcast', rain: 'Rain', storm: 'Thunderstorm', fog: 'Fog', snow: 'Snow' };
+import type { Conditions, Sky2 } from '../shared/wego/conditions';
+export { SKY_LABEL, type Conditions, type Sky2 } from '../shared/wego/conditions';
 
 interface Preset { turbidity: number; rayleigh: number; mie: number; sun: number; amb: number; fog: number; cloud: number; wet: number }
 const PRESET: Record<Sky2, Preset> = {

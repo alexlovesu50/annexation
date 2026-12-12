@@ -8,7 +8,7 @@ import { buyTech, setAirPolicy, setRadar } from './airdefense';
 import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, reconstitute, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
-import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp } from './battle';
+import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoOrders } from './battle';
 import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
 import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
 import { resolveIndependentGifts } from './independents';
@@ -61,6 +61,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'battleSetup': return battleSetup(s, pid, a.battleId, a.placement);
     case 'battleMove': return battleMove(s, pid, a.battleId, a.move);
     case 'battlePass': return battlePass(s, pid, a.battleId);
+    case 'wegoOrders': return wegoOrders(s, pid, a.battleId, a.orders, a.ready);
     case 'battleRetreat': return battleRetreat(s, pid, a.battleId);
     case 'battleSkipFollowUp': return battleSkipFollowUp(s, pid, a.battleId);
     default: break;

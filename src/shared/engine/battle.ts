@@ -1,7 +1,10 @@
 // Strategic battle orchestration and strategic bombing. Manual 6.4.0 §IV B.
 import { MAX_TACTICAL_PIECES, UNITS } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
-import { pick, shuffle } from '../rng';
+import { pick, rand, shuffle } from '../rng';
+import { createWego, runRound, setOrders, survivors, type Order } from '../wego/sim';
+import { wegoInput } from '../wego/ai';
+import { battleConditions, visibility } from '../wego/conditions';
 import type { Battle, GameState, Side, TMove, Unit } from '../types';
 import {
   activeHumans, check, domainOf, fail, getPlayer, humans, isFriendlyTile, log, nameOf, newId,
@@ -155,7 +158,45 @@ function startSetup(s: GameState, b: Battle) {
   if (!aN || !dN) {
     b.stage = 'fight';
     finishBattle(s, b, !aN ? 'D' : 'A', !aN ? 'attacker had no combat units' : 'defender had no combat units');
+    return;
   }
+  if (b.domain === 'land' && s.settings.tactical !== 'classic') startWego(s, b);
+}
+
+// ---------- Realism v2: WEGO battle on the real terrain ----------
+function startWego(s: GameState, b: Battle) {
+  const cond = battleConditions(s, b.tile);
+  b.wego = createWego(wegoInput(s, b, Math.floor(rand(s) * 2 ** 31), visibility(cond)));
+  b.wegoReady = [];
+  b.stage = 'fight';
+  const hh = String(Math.floor(cond.hour)).padStart(2, '0') + ':' + String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0');
+  b.log.push(`Battle on the real ground of ${TILES[b.tile].name}, ${hh} local time, ${cond.sky}. Both sides give orders, then each 15-minute round plays out at once.`);
+  const hasA = b.wego.units.some((u) => u.side === 'A'), hasD = b.wego.units.some((u) => u.side === 'D');
+  if (!hasA || !hasD) finishBattle(s, b, hasA ? 'A' : 'D', 'no ground forces to contest the territory');
+}
+
+export function wegoOrders(s: GameState, pid: string, battleId: string, orders: Record<string, Order>, ready: boolean) {
+  const b = getBattle(s, battleId);
+  check(b.wego && b.stage === 'fight' && !b.result, 'No battle to give orders in');
+  const owner = [b.attacker, b.defender].find((o) => actorFor(s, b, o) === pid && !b.wegoReady!.includes(o));
+  check(owner, 'Your orders for this round are already in');
+  const side: Side = owner === b.attacker ? 'A' : 'D';
+  setOrders(b.wego!, side, orders);
+  if (!ready) return;
+  b.wegoReady!.push(owner);
+  if (!b.wegoReady!.includes(b.attacker) || !b.wegoReady!.includes(b.defender)) return;
+  b.wegoReady = [];
+  const w = b.wego!;
+  const before = w.log.length;
+  runRound(w);
+  for (const l of w.log.slice(before)) b.log.push(l);
+  if (!w.result) return;
+  const left = survivors(w);
+  let lost = 0;
+  for (const [id, str] of Object.entries(left)) if (str === 0 && s.units[id]) { removeUnit(s, id, 'destroyed in battle'); lost++; }
+  for (const o of [b.attacker, b.defender]) b.force[o] = (b.force[o] ?? []).filter((id) => s.units[id]);
+  if (lost) log(s, `Battle of ${TILES[b.tile].name}: ${lost} units destroyed.`);
+  finishBattle(s, b, w.result.winner, w.result.reason);
 }
 
 export function requiredPlacements(b: Battle, owner: string) {

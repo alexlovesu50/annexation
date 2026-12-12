@@ -222,3 +222,41 @@ h1, h2, h3 { margin: 0; }
 .bfield-sky { position: absolute; right: 10px; top: 10px; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(8,12,20,.72); font-size: 12px; }
 .bfield-sky label { display: flex; gap: 6px; align-items: center; }
 .bfield-sky input[type=range] { width: 120px; }
+
+/* ---- WEGO battle (realism v2 M6) ---- */
+.bcenter.wide { width: 100%; align-items: stretch; }
+.wego { display: grid; grid-template-columns: 1fr 300px; gap: 12px; width: 100%; height: 100%; min-height: 0; }
+.wego-field { width: 100%; height: 100%; min-height: 420px; }
+.wego-field.aiming .bfield-gl { cursor: crosshair; }
+.wego-top { position: absolute; left: 10px; top: 10px; display: flex; gap: 12px; align-items: baseline; padding: 6px 12px; border-radius: 8px; background: rgba(8,12,20,.72); font-size: 13px; }
+.wego-str { font-weight: 700; }
+.wego-play { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-radius: 8px; background: rgba(8,12,20,.8); font-size: 12px; }
+.wego-bar { width: 200px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
+.wego-bar i { display: block; height: 100%; background: #f2b632; }
+.wego-hint { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); padding: 5px 12px; border-radius: 6px; background: rgba(242,182,50,.92); color: #111; font-size: 12px; font-weight: 600; }
+.wego-over { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 28px; border-radius: 12px; background: rgba(8,12,20,.85); font-size: 22px; }
+.wego-over span { font-size: 13px; opacity: .8; }
+.wego-side { gap: 10px; min-height: 0; overflow: auto; }
+.wego-ready { display: flex; flex-direction: column; gap: 6px; }
+.wego-ready button { padding: 10px; font-size: 15px; }
+.wego-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.wego-btns button { font-size: 12px; padding: 6px 4px; }
+.wego-btns button.on { outline: 2px solid #f2b632; }
+.wego-btns button.danger { color: #ff8a80; }
+.wego-units { display: flex; flex-direction: column; gap: 3px; }
+.wego-unit { display: grid; grid-template-columns: 46px 1fr; grid-template-rows: auto auto; column-gap: 6px; padding: 5px 8px; border-radius: 6px; background: rgba(255,255,255,.04); cursor: pointer; font-size: 13px; }
+.wego-unit small { grid-column: 2; font-size: 11px; }
+.wego-unit .pips { grid-row: span 2; display: flex; gap: 2px; align-items: center; }
+.wego-unit .pips i { width: 10px; height: 14px; border-radius: 2px; background: rgba(255,255,255,.12); }
+.wego-unit.sel { background: rgba(242,182,50,.18); outline: 1px solid rgba(242,182,50,.6); }
+.wego-unit.out { opacity: .4; }
+.wego-unit .warn { color: #ff8a65; }
+.wego-events { font-size: 11px; opacity: .8; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 6px; }
+.bbody:has(> .bcenter.wide) { grid-template-columns: 1fr; }
+.bcenter.wide { padding: 8px 12px 12px; overflow: hidden; }
+@media (max-width: 1000px) {
+  .wego { grid-template-columns: 1fr; grid-template-rows: minmax(360px, 62vh) auto; height: auto; }
+  .wego-side { overflow: visible; }
+  .bcenter.wide { overflow: auto; }
+}
+.wego-top { flex-wrap: wrap; max-width: calc(100% - 20px); }

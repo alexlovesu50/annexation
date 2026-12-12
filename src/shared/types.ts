@@ -1,3 +1,4 @@
+import type { Order, WBattle } from './wego/sim';
 // Core data model for Annexation 6.4.0 (online edition).
 
 export type ResKey = 'dev' | 'grain' | 'iron' | 'oil' | 'uranium';
@@ -171,6 +172,7 @@ export interface GameSettings {
   resourcesPerType: number; // 6-9
   independents: number;
   negotiationSeconds: number;
+  tactical?: 'wego' | 'classic'; // land battles: realism v2 simultaneous orders (default) or the chess board
 }
 
 // ---------- Tactical ----------
@@ -224,6 +226,8 @@ export interface Battle {
   generalFollowUp?: { side: Side; allowed: string[] };
   log: string[];
   result?: { winner: string; loser: string; reason: string };
+  wego?: WBattle;                       // realism v2 battle on the real terrain (land battles)
+  wegoReady?: string[];                 // owners whose orders for this round are in
 }
 
 export interface Trade {
@@ -346,6 +350,7 @@ export type Action =
   | { t: 'battlePass'; battleId: string }
   | { t: 'battleRetreat'; battleId: string }
   | { t: 'battleSkipFollowUp'; battleId: string }
+  | { t: 'wegoOrders'; battleId: string; orders: Record<string, Order>; ready: boolean }
   | { t: 'proposeTrade'; to: string; give: TradeBundle; take: TradeBundle }
   | { t: 'respondTrade'; tradeId: string; accept: boolean }
   | { t: 'cancelTrade'; tradeId: string }

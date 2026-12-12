@@ -1,0 +1,114 @@
+// Shared 3D scene for the real-terrain battlefield: terrain, water, vegetation, towns, sky and weather, camera.
+// Used by the battlefield preview and by the WEGO battle screen.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Cover, type Battlefield } from '../shared/battlefield';
+import { buildScatter, buildTerrain, buildWater } from './battlefield3d';
+import { Atmosphere, type Conditions } from './atmosphere';
+
+export interface FieldScene {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+  renderer: THREE.WebGLRenderer;
+  atmo: Atmosphere;
+  size: number;                                       // field width in world units (km)
+  heightAt: (x: number, z: number) => number;
+  setConditions: (c: Conditions) => void;
+  /** Battle metres (x east, y south from the north-west corner) to a world point on the ground. */
+  toWorld: (x: number, y: number, lift?: number) => THREE.Vector3;
+  /** Ground point under the screen position, in battle metres. */
+  pick: (clientX: number, clientY: number) => [number, number] | null;
+  onFrame: (fn: (dt: number, t: number) => void) => void;
+  dispose: () => void;
+}
+
+export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Conditions): FieldScene {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  el.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 1000);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.maxPolarAngle = 1.35; controls.minDistance = 0.6; controls.maxDistance = 26;
+  const size = (field.n * field.cell) / 1000;
+  const atmo = new Atmosphere(scene, renderer, camera, size);
+  const { terrain, heightAt, base, minH } = buildTerrain(field);
+  scene.add(terrain);
+
+  // lit windows and street lamps: invisible by day, glowing at night
+  const lampPos: number[] = [];
+  for (let k = 0; k < field.cover.length; k++) if (field.cover[k] === Cover.Urban || (field.cover[k] === Cover.Road && k % 5 === 0)) {
+    const i = k % field.n, j = Math.floor(k / field.n);
+    for (let q = 0; q < (field.cover[k] === Cover.Urban ? 4 : 1); q++) {
+      const x = (i / (field.n - 1) - 0.5) * size + (((k * 7 + q * 13) % 11) / 11 - 0.5) * 0.1, z = (j / (field.n - 1) - 0.5) * size + (((k * 5 + q * 17) % 13) / 13 - 0.5) * 0.1;
+      lampPos.push(x, heightAt(x, z) + 0.02, z);
+    }
+  }
+  const lampGeo = new THREE.BufferGeometry(); lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lampPos, 3));
+  const lampMat = new THREE.PointsMaterial({ color: new THREE.Color(0xffc879).multiplyScalar(3), size: 0.05, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  scene.add(new THREE.Points(lampGeo, lampMat));
+  const terrainMat = terrain.material as THREE.MeshStandardMaterial;
+  const setConditions = (c: Conditions) => {
+    atmo.set(c);
+    lampMat.opacity = Math.min(1, atmo.night * 1.4);
+    terrainMat.roughness = 0.93 - atmo.wet * 0.45;
+    terrainMat.color.setScalar(1 - atmo.wet * 0.18);
+  };
+  setConditions(cond);
+  const water = buildWater(field, minH);
+  scene.add(water.mesh);
+  scene.add(buildScatter(field, heightAt));
+  if (field.entry) scene.add(entryStrip(field, size, heightAt));
+
+  const eb = ((field.entry?.bearing ?? 180) * Math.PI) / 180; // camera behind the attackers, looking at the defence
+  camera.position.set(Math.sin(eb) * 9, 7, -Math.cos(eb) * 9);
+  controls.target.set(0, base, 0);
+
+  const toWorld = (x: number, y: number, lift = 0) => {
+    const wx = x / 1000 - size / 2, wz = y / 1000 - size / 2;
+    return new THREE.Vector3(wx, heightAt(wx, wz) + lift, wz);
+  };
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const pick = (cx: number, cy: number): [number, number] | null => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(terrain, false)[0];
+    if (!hit) return null;
+    return [(hit.point.x + size / 2) * 1000, (hit.point.z + size / 2) * 1000];
+  };
+
+  const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); atmo.setSize(w, h); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); };
+  resize();
+  const ro = new ResizeObserver(resize); ro.observe(el);
+  const frames: ((dt: number, t: number) => void)[] = [];
+  let raf = 0;
+  const t0 = performance.now();
+  let last = t0;
+  const loop = () => {
+    raf = requestAnimationFrame(loop);
+    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const t = (now - t0) / 1000;
+    water.tick(t);
+    for (const f of frames) f(dt, t);
+    controls.update(); atmo.render(dt);
+  };
+  loop();
+  if (import.meta.env.DEV) (window as unknown as { __bf: unknown }).__bf = { atmo, scene, renderer, camera };
+  return {
+    scene, camera, controls, renderer, atmo, size, heightAt, setConditions, toWorld, pick,
+    onFrame: (fn) => frames.push(fn),
+    dispose: () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); atmo.dispose(); renderer.dispose(); el.removeChild(renderer.domElement); },
+  };
+}
+
+function entryStrip(f: Battlefield, size: number, heightAt: (x: number, z: number) => number) {
+  const half = size / 2, d = 1.2;
+  const side = f.entry!.side;
+  const w = side === 'N' || side === 'S' ? size : d, h = side === 'N' || side === 'S' ? d : size;
+  const x = side === 'E' ? half - d / 2 : side === 'W' ? -half + d / 2 : 0, z = side === 'S' ? half - d / 2 : side === 'N' ? -half + d / 2 : 0;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.18, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, heightAt(x, z) + 0.4, z);
+  return m;
+}

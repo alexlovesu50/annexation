@@ -107,6 +107,10 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
             Sources per resource <KitNum host={host} v={s.settings.resourcesPerType} on={(v) => act({ t: 'updateSettings', settings: { resourcesPerType: v } })} />
             Independent nations <KitNum host={host} v={s.settings.independents} on={(v) => act({ t: 'updateSettings', settings: { independents: v } })} />
             Negotiation (sec) <KitNum host={host} v={s.settings.negotiationSeconds} on={(v) => act({ t: 'updateSettings', settings: { negotiationSeconds: v } })} />
+            Land battles <select disabled={!host} value={s.settings.tactical ?? 'wego'} onChange={(e) => act({ t: 'updateSettings', settings: { tactical: e.target.value as 'wego' | 'classic' } })}>
+              <option value="wego">Real terrain, simultaneous orders</option>
+              <option value="classic">Classic chess board</option>
+            </select>
           </div>
         </div>
         {host

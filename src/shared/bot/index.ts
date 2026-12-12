@@ -1,3 +1,4 @@
+import { planOrders } from '../wego/ai';
 // Rule-based AI for computer-controlled nations. Pure: reads the state, returns the next action to take
 // (or null when it has nothing to do right now). The server applies one action at a time.
 // Personalities (personality.ts) decide who is an enemy, how hard to push, how to trade and talk.
@@ -73,6 +74,11 @@ export function botFallback(s: GameState, id: string): Action | null {
   if (offer) return { t: 'respondTrade', tradeId: offer.id, accept: false };
   if (s.phase === 'mil_combat') {
     for (const b of s.battles) {
+      if (b.stage === 'fight' && b.wego) {
+        const owner = [b.attacker, b.defender].find((o) => actorFor(s, b, o) === id && !b.wegoReady?.includes(o));
+        if (owner) return { t: 'wegoOrders', battleId: b.id, orders: {}, ready: true };
+        continue;
+      }
       if (b.stage === 'fight' && actorFor(s, b, sideOwner(b, b.turn)) === id) {
         return b.generalFollowUp?.side === b.turn ? { t: 'battleSkipFollowUp', battleId: b.id } : { t: 'battlePass', battleId: b.id };
       }
@@ -394,6 +400,13 @@ function battleAction(s: GameState, id: string): Action | null {
       const units = (b.force[owner] ?? []).map((uid) => s.units[uid]).filter(Boolean)
         .sort((a, c) => VALUE[c.type] - VALUE[a.type]).map((u) => ({ id: u.id, type: u.type }));
       return { t: 'battleSetup', battleId: b.id, placement: autoPlacement(units, side) };
+    }
+    if (b.stage === 'fight' && b.wego) {
+      const owner = [b.attacker, b.defender].find((o) => actorFor(s, b, o) === id && !b.wegoReady?.includes(o));
+      if (!owner) continue;
+      const side: Side = owner === b.attacker ? 'A' : 'D';
+      const style = s.players.find((p) => p.id === owner)?.botStyle ?? me.botStyle ?? 'neutral';
+      return { t: 'wegoOrders', battleId: b.id, orders: planOrders(b.wego, side, style), ready: true };
     }
     if (b.stage === 'fight' && actorFor(s, b, sideOwner(b, b.turn)) === id) return tacticalAction(s, b);
   }
