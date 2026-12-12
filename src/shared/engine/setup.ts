@@ -39,6 +39,29 @@ export function addPlayer(s: GameState, id: string, name: string) {
   systemChat(s, `${name} joined.`);
 }
 
+const BOT_NAMES = ['AI Atlas', 'AI Boreas', 'AI Ceres', 'AI Draco', 'AI Eos', 'AI Fornax', 'AI Gaia', 'AI Hydra'];
+
+export function addBot(s: GameState, pid: string) {
+  check(pid === s.hostId, 'Only the host can add AI players');
+  check(s.phase === 'lobby', 'Game already started');
+  let n = 1;
+  while (s.players.some((p) => p.id === `ai${n}`)) n++;
+  const used = new Set(s.players.map((p) => p.name));
+  const name = BOT_NAMES.find((x) => !used.has(x)) ?? `AI ${n}`;
+  addPlayer(s, `ai${n}`, name);
+  s.players[s.players.length - 1].isBot = true;
+}
+
+export function removeBot(s: GameState, pid: string, id: string) {
+  check(pid === s.hostId, 'Only the host can remove AI players');
+  check(s.phase === 'lobby', 'Game already started');
+  const p = s.players.find((x) => x.id === id);
+  check(p?.isBot, 'Not an AI player');
+  s.players = s.players.filter((x) => x.id !== id);
+  s.players.forEach((x, i) => { x.seat = i; });
+  systemChat(s, `${p.name} left.`);
+}
+
 export function updateSettings(s: GameState, pid: string, patch: Partial<GameSettings>) {
   check(pid === s.hostId, 'Only the host can change settings');
   check(s.phase === 'lobby', 'Settings are locked');

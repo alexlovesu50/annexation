@@ -56,10 +56,15 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
           <ul className="players" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
             {s.players.map((p) => (
               <li key={p.id}><span className="swatch" style={{ background: p.color }} />{p.name}
+                {p.isBot && <span className="chip" style={{ marginLeft: 6, fontSize: 11 }}>AI</span>}
                 {p.id === s.hostId && <span className="muted">(host)</span>}{p.id === me && <span className="muted">(you)</span>}
-                {!p.connected && <span className="muted">· offline</span>}</li>
+                {!p.connected && <span className="muted">· offline</span>}
+                {host && p.isBot && <button className="small" style={{ marginLeft: 8 }} onClick={() => act({ t: 'removeBot', id: p.id })}>Remove</button>}</li>
             ))}
           </ul>
+          {host && s.players.length < 8 && (
+            <button className="small" style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={() => act({ t: 'addBot' })}>+ Add AI player</button>
+          )}
         </div>
         <div className="section">
           <h3>Starter kit</h3>
@@ -96,7 +101,10 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
           </div>
         </div>
         {host
-          ? <button className="primary" disabled={s.players.length < 2} onClick={() => act({ t: 'startGame' })}>Start game</button>
+          ? <>
+              <button className="primary" disabled={s.players.length < 2} onClick={() => act({ t: 'startGame' })}>Start game</button>
+              {s.players.length < 2 && <p className="muted" style={{ fontSize: 12, margin: 0 }}>Need at least 2 players. Share the room code so friends can join, or add an AI player to play solo.</p>}
+            </>
           : <p className="muted">Waiting for the host to start…</p>}
         <p className="muted" style={{ fontSize: 12, margin: 0 }}>Lost connection? This device rejoins automatically. Rejoin link for another device: <span className="mono" style={{ wordBreak: 'break-all' }}>{rejoinLink()}</span></p>
       </div>

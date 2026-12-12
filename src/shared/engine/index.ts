@@ -1,7 +1,7 @@
 import type { Action, GameState } from '../types';
 import { RuleError, activeHumans, check, getPlayer, upkeepOf } from './helpers';
 import {
-  autoPlaceUnits, bindEconomy, confirmResources, placeCapital, placeCityStack, placeUnit, rerollResources, startGame, updateSettings,
+  addBot, autoPlaceUnits, bindEconomy, confirmResources, placeCapital, placeCityStack, placeUnit, removeBot, rerollResources, startGame, updateSettings,
 } from './setup';
 import { buy, buyEnrichTech, disband, fixCapital, raze, reconstitute, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
@@ -43,6 +43,8 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
   switch (a.t) {
     case 'chat': return chat(s, pid, a.text, a.to);
     case 'updateSettings': return updateSettings(s, pid, a.settings);
+    case 'addBot': return addBot(s, pid);
+    case 'removeBot': return removeBot(s, pid, a.id);
     case 'startGame': return startGame(s, pid);
     case 'rerollResources': return rerollResources(s, pid);
     case 'requestNegotiation': requireAlive(s, pid); return requestNegotiation(s, pid, now);

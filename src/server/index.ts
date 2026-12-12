@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { addPlayer, applyAction, createGame, redactFor, tick } from '../shared/engine';
+import { botAction, botFallback } from '../shared/bot';
 import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
 
@@ -27,6 +28,7 @@ function load() {
     // rooms saved on an older map layout cannot be resumed
     for (const [id, r] of Object.entries(raw)) if (r.state.tiles.length === TILES.length) rooms.set(id, r);
     console.log(`Loaded ${rooms.size} rooms`);
+    setTimeout(() => { for (const id of rooms.keys()) scheduleBots(id); }, 1000);
   } catch (e) { console.error('Could not load rooms', e); }
 }
 let saveTimer: NodeJS.Timeout | null = null;
@@ -60,6 +62,40 @@ function broadcast(roomId: string) {
     sock.emit('state', redactFor(room.state, sock.data.playerId));
   }
   save();
+  scheduleBots(roomId);
+}
+
+// ---------- AI players: one action per tick so humans can follow along ----------
+const botTimers = new Map<string, NodeJS.Timeout>();
+
+function botDelay(s: GameState) {
+  if (s.phase === 'mil_combat') return 450;
+  if (s.phase === 'mil_move') return 700;
+  return 150;
+}
+
+function scheduleBots(roomId: string) {
+  const room = rooms.get(roomId);
+  if (!room || botTimers.has(roomId) || !room.state.players.some((p) => p.isBot)) return;
+  botTimers.set(roomId, setTimeout(() => { botTimers.delete(roomId); runBots(roomId); }, botDelay(room.state)));
+}
+
+function runBots(roomId: string) {
+  const room = rooms.get(roomId);
+  if (!room) return;
+  for (const p of room.state.players) {
+    if (!p.isBot) continue;
+    let a: Action | null = null;
+    try { a = botAction(room.state, p.id); } catch (e) { console.error(`AI ${p.id} crashed`, e); }
+    if (!a) continue;
+    let r = applyAction(room.state, p.id, a);
+    if (!r.ok) {
+      console.warn(`AI ${p.id} ${a.t} rejected: ${r.error}`);
+      const fb = botFallback(room.state, p.id);
+      if (fb) r = applyAction(room.state, p.id, fb);
+    }
+    if (r.ok) { room.state = r.state; broadcast(roomId); return; }
+  }
 }
 
 function setConnected(roomId: string, pid: string, connected: boolean) {
@@ -92,7 +128,9 @@ io.on('connection', (sock) => {
     const room = rooms.get(String(roomId).toUpperCase());
     if (!room) return ack({ ok: false, error: 'Room not found' });
     if (room.state.phase !== 'lobby') return ack({ ok: false, error: 'Game already started — use your rejoin link' });
-    const pid = `p${room.state.players.length + 1}`;
+    let n = room.state.players.length + 1;
+    while (room.state.players.some((p) => p.id === `p${n}`)) n++;
+    const pid = `p${n}`;
     try { addPlayer(room.state, pid, String(name || 'Player')); } catch (e) { return ack({ ok: false, error: (e as Error).message }); }
     room.state.version++;
     const t = token();

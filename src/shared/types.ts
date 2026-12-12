@@ -87,6 +87,7 @@ export interface Player {
   ready: boolean;
   connected: boolean;
   isIndependent: boolean;
+  isBot?: boolean;                 // computer-controlled nation (played by the server)
   allegiance?: Record<string, Allegiance>; // independents only
   indepHome?: number;
   indepLostOutside?: boolean;
@@ -255,6 +256,8 @@ export interface GameState {
 export type Action =
   | { t: 'setReady'; ready: boolean }
   | { t: 'updateSettings'; settings: Partial<GameSettings> }
+  | { t: 'addBot' }
+  | { t: 'removeBot'; id: string }
   | { t: 'startGame' }
   | { t: 'rerollResources' }
   | { t: 'placeCapital'; tile: number }

@@ -539,7 +539,7 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
         {s.players.map((x) => (
           <div key={x.id} className="row" style={{ fontSize: 13 }}>
             <span className="swatch" style={{ background: x.color }} />
-            <span className="grow">{x.name}{x.isIndependent ? ` (independent: ${x.allegiance?.[p.id] ?? '?'})` : ''}{!x.alive ? ' ☠' : ''}{!x.connected && !x.isIndependent ? ' · offline' : ''}</span>
+            <span className="grow">{x.name}{x.isBot ? ' (AI)' : ''}{x.isIndependent ? ` (independent: ${x.allegiance?.[p.id] ?? '?'})` : ''}{!x.alive ? ' ☠' : ''}{!x.connected && !x.isIndependent ? ' · offline' : ''}</span>
             <span className="cost">{cityTotal(s, x.id)} cities · {Object.values(s.units).filter((u) => u.owner === x.id).length} units</span>
           </div>))}
       </div>
