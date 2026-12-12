@@ -1,0 +1,245 @@
+import { INDEPENDENT_COLOR, INDEPENDENT_PACKAGE, PLAYER_COLORS, STARTER_KITS, UNITS, kitStacks } from '../data';
+import { TILES, hexDistance, isLand, isSea } from '../map';
+import { pick, rand, randInt, shuffle } from '../rng';
+import type { GameSettings, GameState, Player, TileState, UnitType } from '../types';
+import { activeHumans, addUnit, check, fail, getPlayer, humans, log, ownCities, systemChat, totalCities } from './helpers';
+
+export function emptyTile(): TileState {
+  return { cities: {}, sources: { grain: 0, iron: 0, oil: 0 }, enrichment: 0, bunkers: {}, placedThisTurn: 0, razedThisTurn: {} };
+}
+
+export function createGame(id: string, hostId: string, hostName: string, seed = Date.now()): GameState {
+  const settings: GameSettings = { kit: structuredClone(STARTER_KITS[0]), resourcesPerType: 7, independents: 0, negotiationSeconds: 300 };
+  const s: GameState = {
+    id, version: 0, phase: 'lobby', turn: 0, settings, hostId,
+    players: [], tiles: TILES.map(() => emptyTile()), units: {}, nukes: {}, nextId: 1, rngState: seed | 0,
+    cityPlacementOrder: [], cityPlacementCursor: 0, stacksToPlace: {}, unitPool: {}, lastCityPlacer: null,
+    firstMover: null, moveCursor: null, movesThisTurn: 0, passesInRow: 0,
+    battles: [], raids: [], icbm: null, enrichTechBuyers: [], permissions: {}, trades: [],
+    negotiation: null, negotiationsThisTurn: 0, chat: [], log: [], winner: null, winReason: null,
+  };
+  addPlayer(s, hostId, hostName);
+  return s;
+}
+
+export function newPlayer(id: string, name: string, seat: number, color: string): Player {
+  return {
+    id, name, color, seat, res: { dev: 0, grain: 0, iron: 0, oil: 0, uranium: 0 },
+    capitalTile: null, capitalGeneral: null, capitalMovedThisTurn: false, alive: true, hasEnrichTech: false,
+    ready: false, connected: true, isIndependent: false, pendingDevLoss: 0, upkeepPaid: false,
+  };
+}
+
+export function addPlayer(s: GameState, id: string, name: string) {
+  check(s.phase === 'lobby', 'Game already started');
+  check(humans(s).length < 8, 'Room is full (8 players)');
+  const used = new Set(s.players.map((p) => p.color));
+  const color = PLAYER_COLORS.find((c) => !used.has(c)) ?? '#ffffff';
+  s.players.push(newPlayer(id, name.slice(0, 20) || 'Player', s.players.length, color));
+  systemChat(s, `${name} joined.`);
+}
+
+export function updateSettings(s: GameState, pid: string, patch: Partial<GameSettings>) {
+  check(pid === s.hostId, 'Only the host can change settings');
+  check(s.phase === 'lobby', 'Settings are locked');
+  if (patch.kit) s.settings.kit = patch.kit;
+  if (patch.resourcesPerType !== undefined) s.settings.resourcesPerType = Math.max(1, Math.min(20, patch.resourcesPerType | 0));
+  if (patch.independents !== undefined) s.settings.independents = Math.max(0, Math.min(12, patch.independents | 0));
+  if (patch.negotiationSeconds !== undefined) s.settings.negotiationSeconds = Math.max(30, Math.min(900, patch.negotiationSeconds | 0));
+}
+
+export function startGame(s: GameState, pid: string) {
+  check(pid === s.hostId, 'Only the host can start');
+  check(s.phase === 'lobby', 'Already started');
+  check(humans(s).length >= 2, 'Need at least 2 players');
+  const stacks = kitStacks(s.settings.kit);
+  const big = TILES.filter((t) => t.kind === 'land' && t.cap >= stacks[0]).length;
+  const any = TILES.filter((t) => t.kind === 'land' && t.cap >= stacks.at(-1)!).length;
+  const needBig = stacks.filter((n) => n === stacks[0]).length * humans(s).length;
+  check(needBig <= big && stacks.length * humans(s).length + s.settings.independents <= any,
+    'Starter kit needs more (or larger) territories than the map has. Pick a smaller kit.');
+  for (const p of humans(s)) {
+    p.res = { dev: 0, grain: s.settings.kit.res.grain, iron: s.settings.kit.res.iron, oil: s.settings.kit.res.oil, uranium: 0 };
+    s.stacksToPlace[p.id] = [...stacks];
+    s.unitPool[p.id] = { ...s.settings.kit.units };
+  }
+  distributeResources(s);
+  s.phase = 'setup_resources';
+  for (const p of s.players) p.ready = false;
+  log(s, 'Game started. Host: confirm the strategic resource layout.');
+}
+
+/** Balanced random distribution: each resource goes to territories whose deposit matches it
+ *  (richer ones are more likely), spread far apart. */
+export function distributeResources(s: GameState) {
+  for (const t of s.tiles) t.sources = { grain: 0, iron: 0, oil: 0 };
+  const land = TILES.filter((t) => isLand(t.id)).map((t) => t.id);
+  const used = new Set<number>();
+  for (const key of ['grain', 'iron', 'oil'] as const) {
+    const placed: number[] = [];
+    // weighted shuffle: matching deposit first, richness raises the odds
+    const weight = (t: number) => (TILES[t].deposit === key ? (TILES[t].richness ?? 1) * 2 : 0.15);
+    const candidates = land.map((t) => [t, Math.pow(rand(s) + 1e-9, 1 / weight(t))] as const)
+      .sort((a, b) => b[1] - a[1]).map(([t]) => t);
+    for (const t of candidates) {
+      if (placed.length >= s.settings.resourcesPerType) break;
+      if (used.has(t)) continue;
+      if (placed.some((p) => hexDistance(p, t, 4) < 4)) continue;
+      placed.push(t);
+      used.add(t);
+      s.tiles[t].sources[key] = 1;
+    }
+    // relax spacing if map too crowded
+    for (const t of candidates) {
+      if (placed.length >= s.settings.resourcesPerType) break;
+      if (used.has(t)) continue;
+      placed.push(t); used.add(t); s.tiles[t].sources[key] = 1;
+    }
+  }
+}
+
+export function rerollResources(s: GameState, pid: string) {
+  check(pid === s.hostId, 'Only the host can re-roll');
+  check(s.phase === 'setup_resources', 'Not in resource setup');
+  distributeResources(s);
+}
+
+export function confirmResources(s: GameState) {
+  s.phase = 'setup_capitals';
+  for (const p of s.players) p.ready = false;
+  log(s, 'Place your capital: click a free land tile for your largest city stack.');
+}
+
+function canHoldStack(s: GameState, tile: number, size: number) {
+  return isLand(tile) && totalCities(s, tile) === 0 && size <= TILES[tile].cap;
+}
+
+export function placeCapital(s: GameState, pid: string, tile: number) {
+  check(s.phase === 'setup_capitals', 'Not capital placement');
+  const p = getPlayer(s, pid);
+  check(p.capitalTile === null, 'Capital already placed');
+  const size = s.stacksToPlace[pid][0];
+  check(canHoldStack(s, tile, size), `Your capital needs an empty territory that holds ${size} cities (Large or Huge)`);
+  s.tiles[tile].cities[pid] = size;
+  s.stacksToPlace[pid].shift();
+  p.capitalTile = tile;
+  log(s, `${p.name} founded their capital in ${TILES[tile].name}.`);
+  if (humans(s).every((h) => h.capitalTile !== null)) {
+    const order = shuffle(s, humans(s).map((h) => h.id));
+    // clockwise from a random first player
+    const first = order[0];
+    const hs = humans(s).map((h) => h.id);
+    const i = hs.indexOf(first);
+    s.cityPlacementOrder = [...hs.slice(i), ...hs.slice(0, i)];
+    s.cityPlacementCursor = 0;
+    s.phase = 'setup_cities';
+    advanceCityCursor(s);
+    log(s, `City placement begins with ${getPlayer(s, s.cityPlacementOrder[0]).name}.`);
+  }
+}
+
+function currentCityPlacer(s: GameState) {
+  return s.cityPlacementOrder[s.cityPlacementCursor % s.cityPlacementOrder.length];
+}
+
+function advanceCityCursor(s: GameState) {
+  for (let k = 0; k < s.cityPlacementOrder.length; k++) {
+    const pid = currentCityPlacer(s);
+    if (s.stacksToPlace[pid].length > 0) return;
+    s.cityPlacementCursor++;
+  }
+  // everyone done
+  finishCityPlacement(s);
+}
+
+export function placeCityStack(s: GameState, pid: string, tile: number) {
+  check(s.phase === 'setup_cities', 'Not city placement');
+  check(currentCityPlacer(s) === pid, 'Not your turn to place cities');
+  const size = s.stacksToPlace[pid][0];
+  check(canHoldStack(s, tile, size), `Needs an empty territory that holds ${size} cities (this one holds ${TILES[tile].cap})`);
+  s.tiles[tile].cities[pid] = size;
+  s.stacksToPlace[pid].shift();
+  s.lastCityPlacer = pid;
+  s.cityPlacementCursor++;
+  advanceCityCursor(s);
+}
+
+function finishCityPlacement(s: GameState) {
+  spawnIndependents(s);
+  s.phase = 'setup_units';
+  for (const p of s.players) p.ready = false;
+  log(s, 'Place your starting units in your cities (sea units in adjacent sea tiles).');
+  if (activeHumans(s).every((p) => poolEmpty(s, p.id))) beginFirstTurn(s);
+}
+
+function poolEmpty(s: GameState, pid: string) {
+  return Object.values(s.unitPool[pid] ?? {}).every((n) => !n);
+}
+
+export function validUnitPlacement(s: GameState, pid: string, type: UnitType, tile: number) {
+  const dom = UNITS[type].domain;
+  if (dom === 'sea') return isSea(tile) && TILES[tile].neighbors.some((n) => ownCities(s, n, pid) > 0);
+  return ownCities(s, tile, pid) > 0;
+}
+
+export function placeUnit(s: GameState, pid: string, type: UnitType, tile: number) {
+  check(s.phase === 'setup_units', 'Not unit placement');
+  const pool = s.unitPool[pid];
+  check((pool[type] ?? 0) > 0, `No ${type} left to place`);
+  check(validUnitPlacement(s, pid, type, tile), UNITS[type].domain === 'sea' ? 'Sea units go in a sea tile next to your city' : 'Units go in your city tiles');
+  addUnit(s, type, pid, tile);
+  pool[type]! -= 1;
+  if (activeHumans(s).every((p) => poolEmpty(s, p.id))) beginFirstTurn(s);
+}
+
+export function autoPlaceUnits(s: GameState, pid: string) {
+  check(s.phase === 'setup_units', 'Not unit placement');
+  const pool = s.unitPool[pid];
+  const cityTiles = s.tiles.map((t, i) => [i, t.cities[pid] ?? 0] as const).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([i]) => i);
+  const seaTiles = TILES.filter((t) => validUnitPlacement(s, pid, 'destroyer', t.id)).map((t) => t.id);
+  let k = 0;
+  for (const type of Object.keys(pool) as UnitType[]) {
+    while ((pool[type] ?? 0) > 0) {
+      const list = UNITS[type].domain === 'sea' ? seaTiles : cityTiles;
+      if (!list.length) fail(`No legal tile for ${type}`);
+      placeUnit(s, pid, type, list[k++ % list.length]);
+      if (s.phase !== 'setup_units') return;
+    }
+  }
+}
+
+export function beginFirstTurn(s: GameState) {
+  s.turn = 1;
+  // first mover = the player who placed cities last
+  s.firstMover = s.lastCityPlacer ?? humans(s)[0].id;
+  for (const p of humans(s)) p.res.dev = s.settings.kit.res.dev;
+  // eslint-disable-next-line @typescript-eslint/no-use-before-define
+  startEconomicPhase(s, true);
+}
+
+let startEconomicPhase: (s: GameState, first?: boolean) => void = () => {};
+export function bindEconomy(fn: (s: GameState, first?: boolean) => void) { startEconomicPhase = fn; }
+
+// ---------- Independent nations ----------
+export function spawnIndependents(s: GameState) {
+  const n = s.settings.independents;
+  if (!n) return;
+  const free = shuffle(s, TILES.filter((t) => isLand(t.id) && !t.desolate && totalCities(s, t.id) === 0
+    && t.neighbors.every((nb) => totalCities(s, nb) === 0)).map((t) => t.id));
+  for (let i = 0; i < n && i < free.length; i++) {
+    const tile = free[i];
+    const id = `ind${i + 1}`;
+    const names = ['Free State', 'Republic', 'Khanate', 'Commonwealth', 'Duchy', 'Sultanate', 'Confederacy', 'Principality', 'Emirate', 'Union', 'League', 'Dominion'];
+    const p = newPlayer(id, `${TILES[tile].name.split(' ')[0]} ${names[i % names.length]}`, s.players.length, INDEPENDENT_COLOR);
+    p.isIndependent = true;
+    p.indepHome = tile;
+    p.capitalTile = tile;
+    p.allegiance = {};
+    p.indepGifts = {};
+    for (const h of humans(s)) p.allegiance[h.id] = pick(s, ['hostile', 'neutral', 'allied'] as const);
+    s.players.push(p);
+    s.tiles[tile].cities[id] = 1 + randInt(s, 4);
+    for (const [type, count] of Object.entries(INDEPENDENT_PACKAGE)) for (let k = 0; k < count!; k++) addUnit(s, type as UnitType, id, tile);
+    log(s, `An independent nation, ${p.name}, appears in ${TILES[tile].name}.`);
+  }
+}

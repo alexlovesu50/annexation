@@ -1,0 +1,155 @@
+import type { Action, GameState } from '../types';
+import { RuleError, activeHumans, check, getPlayer, upkeepOf } from './helpers';
+import {
+  autoPlaceUnits, bindEconomy, confirmResources, placeCapital, placeCityStack, placeUnit, rerollResources, startGame, updateSettings,
+} from './setup';
+import { buy, buyEnrichTech, disband, fixCapital, raze, reconstitute, setSubphase, startEconomicPhase } from './economy';
+import { capitalToGeneral, endMoveTurn, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
+import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp } from './battle';
+import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
+import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
+import { resolveIndependentGifts } from './independents';
+
+bindEconomy(startEconomicPhase);
+
+export { RuleError };
+export { createGame, addPlayer } from './setup';
+
+export interface ApplyResult { ok: boolean; error?: string; state: GameState }
+
+/** Validates and applies an action on a copy of the state. The original is never mutated. */
+export function applyAction(state: GameState, pid: string, a: Action, now = Date.now()): ApplyResult {
+  const s = structuredClone(state);
+  try {
+    dispatch(s, pid, a, now);
+    tryAdvance(s, now);
+    s.version++;
+    return { ok: true, state: s };
+  } catch (e) {
+    if (e instanceof RuleError) return { ok: false, error: e.message, state };
+    console.error(e);
+    return { ok: false, error: (e as Error).message || 'Internal error', state };
+  }
+}
+
+function requireAlive(s: GameState, pid: string) {
+  const p = getPlayer(s, pid);
+  check(!p.isIndependent, 'Not a player');
+  check(p.alive || s.phase === 'mil_combat', 'Your nation has fallen');
+}
+
+function dispatch(s: GameState, pid: string, a: Action, now: number) {
+  check(s.phase !== 'gameover' || a.t === 'chat', 'The game is over');
+  switch (a.t) {
+    case 'chat': return chat(s, pid, a.text, a.to);
+    case 'updateSettings': return updateSettings(s, pid, a.settings);
+    case 'startGame': return startGame(s, pid);
+    case 'rerollResources': return rerollResources(s, pid);
+    case 'requestNegotiation': requireAlive(s, pid); return requestNegotiation(s, pid, now);
+    case 'endNegotiation': return endNegotiation(s, pid);
+    case 'grantPermission': requireAlive(s, pid); return grantPermission(s, pid, a.to, a.tile, a.grant);
+    case 'battlePeace': return battlePeace(s, pid, a.battleId, a.agree);
+    case 'battleSetup': return battleSetup(s, pid, a.battleId, a.placement);
+    case 'battleMove': return battleMove(s, pid, a.battleId, a.move);
+    case 'battlePass': return battlePass(s, pid, a.battleId);
+    case 'battleRetreat': return battleRetreat(s, pid, a.battleId);
+    case 'battleSkipFollowUp': return battleSkipFollowUp(s, pid, a.battleId);
+    default: break;
+  }
+  requireAlive(s, pid);
+  switch (a.t) {
+    case 'setReady': return setReady(s, pid, a.ready, now);
+    case 'placeCapital': return placeCapital(s, pid, a.tile);
+    case 'placeCityStack': return placeCityStack(s, pid, a.tile);
+    case 'placeUnit': return placeUnit(s, pid, a.unitType, a.tile);
+    case 'autoPlaceUnits': return autoPlaceUnits(s, pid);
+    case 'reconstitute': return reconstitute(s, pid, a.tile, a.source);
+    case 'raze': return raze(s, pid, a.tile);
+    case 'disband': return disband(s, pid, a.unitIds);
+    case 'buy': return buy(s, pid, a);
+    case 'buyEnrichTech': return buyEnrichTech(s, pid);
+    case 'fixCapital': return fixCapital(s, pid);
+    case 'move': return moveUnits(s, pid, a.unitIds, a.dest, a.raid);
+    case 'load': return loadCargo(s, pid, a.cargo, a.carrier);
+    case 'unload': return unloadCargo(s, pid, a.cargo);
+    case 'endMoveTurn': return endMoveTurn(s, pid);
+    case 'sack': return sackCapital(s, pid, a.unitId);
+    case 'capitalToGeneral': return capitalToGeneral(s, pid, a.generalId);
+    case 'launchMRBM': return launchMRBM(s, pid, a.nukeId, a.target);
+    case 'launchICBMs': return launchICBMs(s, pid, a.nukeIds);
+    case 'icbmRespond': return icbmRespond(s, pid, a.nukeIds);
+    case 'icbmMove': return icbmMove(s, pid, a.moves);
+    case 'moveNuke': return moveNuke(s, pid, a.nukeId, a.dest, a.subId);
+    case 'stealNuke': return stealNuke(s, pid, a.nukeId);
+    case 'proposeTrade': return proposeTrade(s, pid, a.to, a.give, a.take);
+    case 'respondTrade': return respondTrade(s, pid, a.tradeId, a.accept);
+    case 'cancelTrade': return cancelTrade(s, pid, a.tradeId);
+    default: throw new RuleError('Unknown action');
+  }
+}
+
+const SIMULTANEOUS = new Set(['econ_reconstitute', 'econ_upkeep', 'econ_purchase', 'mil_noncombat']);
+
+function setReady(s: GameState, pid: string, ready: boolean, now: number) {
+  const p = getPlayer(s, pid);
+  if (s.phase === 'setup_resources') {
+    check(pid === s.hostId, 'The host confirms the resource layout');
+    confirmResources(s);
+    return;
+  }
+  check(SIMULTANEOUS.has(s.phase), 'Nothing to ready up for right now');
+  if (s.phase === 'econ_upkeep' && ready && !p.upkeepPaid) {
+    const due = upkeepOf(s, pid);
+    check(p.res.dev >= due, `Upkeep is ${due} development — disband units first`);
+    p.res.dev -= due;
+    p.upkeepPaid = true;
+  }
+  p.ready = ready;
+  void now;
+}
+
+/** Advances simultaneous sub-phases once every surviving player is ready. */
+export function tryAdvance(s: GameState, now = Date.now()) {
+  for (let guard = 0; guard < 10; guard++) {
+    if (!SIMULTANEOUS.has(s.phase)) return;
+    if (negotiationActive(s, now)) return;
+    if (!activeHumans(s).every((p) => p.ready)) return;
+    switch (s.phase) {
+      case 'econ_reconstitute': setSubphase(s, 'econ_upkeep'); break;
+      case 'econ_upkeep': setSubphase(s, 'econ_purchase'); break;
+      case 'econ_purchase': resolveIndependentGifts(s); startMilitaryPhase(s); break;
+      case 'mil_noncombat': endNonCombat(s); break;
+      default: return;
+    }
+  }
+}
+
+/** Timer tick from the server: ends expired negotiation time. Returns true if state changed. */
+export function tick(state: GameState, now: number): GameState | null {
+  if (!state.negotiation?.endsAt || state.negotiation.endsAt > now) return null;
+  const s = structuredClone(state);
+  s.negotiation = null;
+  s.chat.push({ id: (s.chat.at(-1)?.id ?? 0) + 1, from: 'system', to: null, text: 'Negotiation time is over.', at: now });
+  tryAdvance(s, now);
+  s.version++;
+  return s;
+}
+
+/** Hide information a player should not see (opponents' hidden battle setups, others' private chat & trades). */
+export function redactFor(state: GameState, pid: string): GameState {
+  const s: GameState = { ...state };
+  s.chat = state.chat.filter((m) => !m.to || m.to.includes(pid));
+  s.trades = state.trades.filter((t) => t.from === pid || t.to === pid);
+  s.battles = state.battles.map((b) => {
+    if (b.stage !== 'setup') return b;
+    const setup: typeof b.setup = {};
+    for (const [o, v] of Object.entries(b.setup)) {
+      const actor = b.controller?.[o] ?? o;
+      setup[o] = actor === pid ? v : {};
+    }
+    return { ...b, setup };
+  });
+  return s;
+}
+
+export { startEconomicPhase, startMilitaryPhase };

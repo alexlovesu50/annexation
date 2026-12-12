@@ -1,0 +1,417 @@
+// Strategic battle orchestration and strategic bombing. Manual 6.4.0 §IV B.
+import { MAX_TACTICAL_PIECES, UNITS } from '../data';
+import { TILES, hexDistance, isLand, isSea } from '../map';
+import { pick, shuffle } from '../rng';
+import type { Battle, GameState, Side, TMove, Unit } from '../types';
+import {
+  activeHumans, check, domainOf, fail, getPlayer, humans, isFriendlyTile, log, nameOf, newId,
+  removeUnit, totalMove, unfriendlyOwners, unitsAt,
+} from './helpers';
+import { allLegalMoves, applyTMove, generalCircle, inGeneralCircle, sideRows } from './tactical';
+import { afterCombat } from './military';
+import { checkVictory } from './victory';
+
+const other = (x: Side): Side => (x === 'A' ? 'D' : 'A');
+const sideOwner = (b: Battle, side: Side) => (side === 'A' ? b.attacker : b.defender);
+
+export function createOrJoinBattle(
+  s: GameState, pid: string, tile: number, enemies: string[], movers: Unit[],
+  opts: { mountain: boolean; paratrooper: boolean },
+) {
+  let b = s.battles.find((x) => x.tile === tile && x.domain !== 'air' && x.stage !== 'done');
+  if (b) {
+    if (![b.attacker, b.defender, ...b.pool].includes(pid)) b.pool.push(pid);
+    for (const e of enemies) if (![b.attacker, b.defender, ...b.pool].includes(e)) b.pool.push(e);
+  } else {
+    b = newBattle(s, tile, isLand(tile) ? 'land' : 'sea', pid, enemies[0]);
+    b.pool = enemies.slice(1);
+    b.mountain = opts.mountain;
+    b.paratrooper = opts.paratrooper;
+    b.noAttackerRetreat = opts.paratrooper;
+    s.battles.push(b);
+    log(s, `${nameOf(s, pid)} attacks ${enemies.map((e) => nameOf(s, e)).join(', ')} in ${TILES[tile].name}${opts.mountain ? ' across the mountains' : ''}.`);
+  }
+  for (const e of enemies) {
+    const ep = getPlayer(s, e);
+    if (ep.isIndependent) { ep.allegiance![pid] = 'hostile'; if (ep.indepHome === tile) ep.indepFoughtHome = true; }
+  }
+  // lock every unit of every participant in the tile; land/sea units lose their extra movement
+  const parts = new Set([b.attacker, b.defender, ...b.pool]);
+  for (const u of unitsAt(s, tile)) {
+    if (!parts.has(u.owner) || u.raid) continue;
+    u.battle = b.id;
+    if (domainOf(u.type) !== 'air') u.moveUsed = Math.max(u.moveUsed, totalMove(u));
+  }
+  void movers;
+}
+
+function newBattle(s: GameState, tile: number, domain: Battle['domain'], attacker: string, defender: string): Battle {
+  return {
+    id: newId(s, 'b'), tile, domain, attacker, defender, pool: [], force: {},
+    stage: 'peace', peaceVotes: [], mountain: false, paratrooper: false, noAttackerRetreat: false,
+    setup: {}, setupDone: [], pieces: [], reserves: {}, turn: 'A', movesLeft: 1, consecutivePasses: 0, log: [],
+  };
+}
+
+/** Human who plays a side: the owner, or a random uninvolved human for independents. */
+export function actorFor(s: GameState, b: Battle, owner: string): string {
+  return b.controller?.[owner] ?? owner;
+}
+
+function assignControllers(s: GameState, b: Battle) {
+  b.controller = {};
+  for (const o of [b.attacker, b.defender]) {
+    if (getPlayer(s, o).isIndependent) {
+      const busy = new Set([b.attacker, b.defender]);
+      const free = activeHumans(s).filter((h) => !busy.has(h.id));
+      const pool = free.length ? free : humans(s).filter((h) => !busy.has(h.id));
+      b.controller[o] = pool.length ? pick(s, pool).id : humans(s)[0].id;
+    }
+  }
+}
+
+export function beginCombatPhase(s: GameState) {
+  s.phase = 'mil_combat';
+  resolveRaids(s);
+  for (const b of s.battles) {
+    if (b.stage === 'done') continue;
+    assignControllers(s, b);
+    // independents never accept peace
+    if ([b.attacker, b.defender].some((o) => getPlayer(s, o).isIndependent)) startSetup(s, b);
+  }
+  maybeFinishCombat(s);
+}
+
+function maybeFinishCombat(s: GameState) {
+  if (s.phase !== 'mil_combat') return;
+  if (s.battles.every((b) => b.stage === 'done')) afterCombat(s);
+}
+
+// ---------- Peace ----------
+export function battlePeace(s: GameState, pid: string, battleId: string, agree: boolean) {
+  const b = getBattle(s, battleId);
+  check(b.stage === 'peace', 'Too late to negotiate this battle');
+  check(pid === b.attacker || pid === b.defender, 'Only the two commanders decide');
+  if (!agree) { startSetup(s, b); return; }
+  if (!b.peaceVotes.includes(pid)) b.peaceVotes.push(pid);
+  if (b.peaceVotes.includes(b.attacker) && b.peaceVotes.includes(b.defender)) {
+    log(s, `${nameOf(s, b.attacker)} and ${nameOf(s, b.defender)} agree not to fight in ${TILES[b.tile].name}.`);
+    if (b.pool.length) {
+      // the remaining entrants still fight the attacker
+      b.defender = b.pool.shift()!;
+      b.peaceVotes = [];
+      return;
+    }
+    for (const u of Object.values(s.units)) if (u.battle === b.id) u.battle = undefined;
+    s.battles = s.battles.filter((x) => x.id !== b.id);
+    maybeFinishCombat(s);
+  }
+}
+
+function getBattle(s: GameState, id: string) {
+  const b = s.battles.find((x) => x.id === id);
+  if (!b) fail('Unknown battle');
+  return b;
+}
+
+// ---------- Setup ----------
+function eligible(s: GameState, b: Battle, owner: string): string[] {
+  if (b.domain === 'air') return (b.force[owner] ?? []).filter((id) => s.units[id]);
+  const out: string[] = [];
+  for (const u of unitsAt(s, b.tile, owner)) {
+    if (u.raid) continue;
+    const dom = domainOf(u.type);
+    const carrier = u.carriedBy ? s.units[u.carriedBy] : undefined;
+    if (b.domain === 'land') {
+      if (dom === 'air' && !carrier) out.push(u.id);
+      else if (dom === 'land') {
+        if (b.paratrooper && owner === b.attacker) {
+          if (u.type === 'infantry' && carrier && domainOf(carrier.type) === 'air') out.push(u.id);
+        } else if (!carrier || domainOf(carrier.type) === 'air' && u.type === 'infantry') out.push(u.id);
+      }
+    } else {
+      if (dom === 'sea' && u.type !== 'transport') out.push(u.id);
+      else if (dom === 'air') out.push(u.id);
+    }
+  }
+  return out;
+}
+
+function startSetup(s: GameState, b: Battle) {
+  b.stage = 'setup';
+  b.force = { ...b.force, [b.attacker]: eligible(s, b, b.attacker), [b.defender]: eligible(s, b, b.defender) };
+  b.setup = {};
+  b.setupDone = [];
+  b.pieces = [];
+  b.reserves = {};
+  b.consecutivePasses = 0;
+  b.retreating = undefined;
+  b.generalFollowUp = undefined;
+  b.result = undefined;
+  b.log = [`${nameOf(s, b.attacker)} (attacker) vs ${nameOf(s, b.defender)} (defender)`];
+  // a side with nothing that can fight loses immediately
+  const aN = b.force[b.attacker].length, dN = b.force[b.defender].length;
+  if (!aN || !dN) {
+    b.stage = 'fight';
+    finishBattle(s, b, !aN ? 'D' : 'A', !aN ? 'attacker had no combat units' : 'defender had no combat units');
+  }
+}
+
+export function requiredPlacements(b: Battle, owner: string) {
+  return Math.min(MAX_TACTICAL_PIECES, b.force[owner]?.length ?? 0);
+}
+
+export function battleSetup(s: GameState, pid: string, battleId: string, placement: Record<string, [number, number]>) {
+  const b = getBattle(s, battleId);
+  check(b.stage === 'setup', 'Battle is not in setup');
+  const owner = [b.attacker, b.defender].find((o) => actorFor(s, b, o) === pid && !b.setupDone.includes(o));
+  check(owner, 'You have no side to set up here');
+  const side: Side = owner === b.attacker ? 'A' : 'D';
+  const rows = sideRows(side);
+  const force = new Set(b.force[owner]);
+  const used = new Set<number>();
+  const entries = Object.entries(placement);
+  check(entries.length === requiredPlacements(b, owner), `Place exactly ${requiredPlacements(b, owner)} units`);
+  for (const [id, [r, c]] of entries) {
+    check(force.has(id), 'Unit is not part of this battle');
+    check(rows.includes(r) && c >= 0 && c < 8, 'Units go on your half of the board');
+    check(!used.has(r * 8 + c), 'Two units on one square');
+    used.add(r * 8 + c);
+  }
+  b.setup[owner] = placement;
+  b.setupDone.push(owner);
+  if (b.setupDone.includes(b.attacker) && b.setupDone.includes(b.defender)) beginFight(s, b);
+}
+
+function beginFight(s: GameState, b: Battle) {
+  b.stage = 'fight';
+  for (const owner of [b.attacker, b.defender]) {
+    const side: Side = owner === b.attacker ? 'A' : 'D';
+    const placed = b.setup[owner];
+    for (const [id, [r, c]] of Object.entries(placed)) {
+      const u = s.units[id];
+      if (u) b.pieces.push({ id, type: u.type, side, owner, r, c });
+    }
+    b.reserves[owner] = b.force[owner].filter((id) => !placed[id]);
+  }
+  b.turn = b.mountain ? 'D' : 'A';
+  b.movesLeft = movesFor(b, b.turn);
+  b.log.push(b.mountain ? 'Mountain battle: defender moves first.' : 'Attacker moves first.');
+}
+
+function movesFor(b: Battle, side: Side) {
+  const opp = b.pieces.filter((p) => p.side !== side).length;
+  if (opp === 1) { b.bonusReason = 'single piece: two moves'; return 2; }
+  b.bonusReason = undefined;
+  return 1;
+}
+
+// ---------- Fight ----------
+function actorSide(s: GameState, b: Battle, pid: string): Side {
+  check(b.stage === 'fight', 'Battle is not being fought');
+  const owner = sideOwner(b, b.turn);
+  check(actorFor(s, b, owner) === pid, 'Not your move in this battle');
+  return b.turn;
+}
+
+export function battleMove(s: GameState, pid: string, battleId: string, mv: TMove) {
+  const b = getBattle(s, battleId);
+  const side = actorSide(s, b, pid);
+  const followUp = b.generalFollowUp?.side === side ? b.generalFollowUp : undefined;
+  const circle = !followUp && inGeneralCircle(b, side, mv.pieceId) ? generalCircle(b, side, mv.pieceId) : [];
+  let kills: string[];
+  try { kills = applyTMove(b, mv); } catch { fail('Illegal move'); }
+  const piece = b.pieces.find((p) => p.id === mv.pieceId);
+  const label = piece ? UNITS[piece.type].name : 'unit';
+  b.log.push(`${nameOf(s, sideOwner(b, side))}: ${label} → ${'abcdefgh'[mv.to[1]]}${mv.to[0] + 1}${kills.length ? ` (destroyed ${kills.length})` : ''}`);
+  for (const k of kills) removeUnit(s, k, 'its general was killed in battle');
+  // cascading deaths (aircraft on sunk carriers, troops on downed planes)
+  b.pieces = b.pieces.filter((p) => s.units[p.id]);
+  for (const o of Object.keys(b.reserves)) b.reserves[o] = b.reserves[o].filter((id) => s.units[id]);
+  b.consecutivePasses = 0;
+  if (checkBoardEnd(s, b)) return;
+  if (followUp) { b.generalFollowUp = undefined; consumeMove(s, b); return; }
+  if (circle.length && b.pieces.some((p) => p.side === side && p.type === 'general')) {
+    const alive = circle.filter((id) => b.pieces.some((p) => p.id === id));
+    if (alive.length && allLegalMoves({ ...b, generalFollowUp: { side, allowed: alive } }, side).length) {
+      b.generalFollowUp = { side, allowed: alive };
+      return;
+    }
+  }
+  consumeMove(s, b);
+}
+
+export function battleSkipFollowUp(s: GameState, pid: string, battleId: string) {
+  const b = getBattle(s, battleId);
+  actorSide(s, b, pid);
+  check(b.generalFollowUp, 'No general follow-up pending');
+  b.generalFollowUp = undefined;
+  consumeMove(s, b);
+}
+
+function consumeMove(s: GameState, b: Battle) {
+  b.movesLeft--;
+  if (b.movesLeft > 0) return;
+  if (b.retreating) { finishRetreat(s, b); return; }
+  b.turn = other(b.turn);
+  b.movesLeft = movesFor(b, b.turn);
+}
+
+export function battlePass(s: GameState, pid: string, battleId: string) {
+  const b = getBattle(s, battleId);
+  actorSide(s, b, pid);
+  b.generalFollowUp = undefined;
+  b.log.push(`${nameOf(s, sideOwner(b, b.turn))} passes.`);
+  if (b.retreating) { consumeMove(s, b); return; }
+  b.consecutivePasses++;
+  if (b.consecutivePasses >= 4) { finishBattle(s, b, 'D', 'both sides passed twice — attacker withdraws'); return; }
+  b.movesLeft = 1;
+  consumeMove(s, b);
+}
+
+export function retreatTile(s: GameState, b: Battle, owner: string): number | null {
+  if (b.domain === 'air') return b.tile;
+  const units = unitsAt(s, b.tile, owner);
+  const needLand = b.domain === 'land';
+  const candidates = TILES[b.tile].neighbors.filter((n) => (needLand ? isLand(n) : isSea(n)) && isFriendlyTile(s, n, owner));
+  if (!candidates.length) return null;
+  // prefer the tile most units came from
+  const counts = new Map<number, number>();
+  for (const u of units) if (u.enteredFrom !== undefined && candidates.includes(u.enteredFrom)) counts.set(u.enteredFrom, (counts.get(u.enteredFrom) ?? 0) + 1);
+  const best = [...counts.entries()].sort((a, c) => c[1] - a[1])[0];
+  return best ? best[0] : candidates[0];
+}
+
+export function battleRetreat(s: GameState, pid: string, battleId: string) {
+  const b = getBattle(s, battleId);
+  const side = actorSide(s, b, pid);
+  check(!b.retreating, 'A retreat is already underway');
+  if (side === 'A') check(!b.noAttackerRetreat && b.domain !== 'air', 'The attacker cannot retreat from a paratrooper or air battle');
+  check(retreatTile(s, b, sideOwner(b, side)) !== null, 'No friendly or empty tile to retreat to');
+  b.generalFollowUp = undefined;
+  b.retreating = side;
+  b.turn = other(side);
+  b.movesLeft = 3;
+  b.log.push(`${nameOf(s, sideOwner(b, side))} retreats! ${nameOf(s, sideOwner(b, other(side)))} gets three moves.`);
+}
+
+function finishRetreat(s: GameState, b: Battle) {
+  const loser = b.retreating!;
+  finishBattle(s, b, other(loser), `${nameOf(s, sideOwner(b, loser))} retreated`);
+}
+
+function checkBoardEnd(s: GameState, b: Battle): boolean {
+  const a = b.pieces.some((p) => p.side === 'A');
+  const d = b.pieces.some((p) => p.side === 'D');
+  if (a && d) return false;
+  if (b.retreating && (a || d)) {
+    // retreating side wiped out during the free moves: still resolves as a retreat
+    finishBattle(s, b, other(b.retreating), 'retreating army destroyed');
+    return true;
+  }
+  finishBattle(s, b, a ? 'A' : 'D', a ? 'defender eliminated' : d ? 'attacker eliminated' : 'mutual annihilation');
+  return true;
+}
+
+function finishBattle(s: GameState, b: Battle, winnerSide: Side, reason: string) {
+  const winner = sideOwner(b, winnerSide);
+  const loser = sideOwner(b, other(winnerSide));
+  b.result = { winner, loser, reason };
+  b.log.push(`Result: ${nameOf(s, winner)} wins (${reason}).`);
+  log(s, `Battle of ${TILES[b.tile].name}: ${nameOf(s, winner)} defeats ${nameOf(s, loser)} — ${reason}.`);
+  for (const o of [winner, loser]) for (const id of b.force[o] ?? []) if (s.units[id]) s.units[id].fought = true;
+
+  if (b.domain === 'air') {
+    if (b.raid && winner === b.raid.owner) executeRaid(s, b.tile, b.raid.owner, b.raid.target, b.raid.victim);
+  } else {
+    const lp = getPlayer(s, loser);
+    if (lp.isIndependent && b.tile !== lp.indepHome) lp.indepLostOutside = true;
+    // losing side leaves the tile as one mass
+    const dest = retreatTile(s, b, loser);
+    const leaving = unitsAt(s, b.tile, loser).filter((u) => !u.raid);
+    if (dest === null) {
+      for (const u of leaving) removeUnit(s, u.id, 'its general was trapped');
+      if (leaving.length) log(s, `${nameOf(s, loser)} had nowhere to retreat and lost ${leaving.length} units.`);
+    } else {
+      for (const u of leaving) {
+        u.tile = dest;
+        u.battle = undefined;
+        for (const n of Object.values(s.nukes)) if (n.onSub === u.id) n.tile = dest;
+      }
+      if (leaving.length) log(s, `${nameOf(s, loser)} retreated ${leaving.length} units to ${TILES[dest].name}.`);
+    }
+    // multi-nation: winner faces the next combatant in the pool
+    if (b.pool.length) {
+      const next = b.pool.shift()!;
+      b.attacker = next;
+      b.defender = winner;
+      b.stage = 'peace';
+      b.peaceVotes = [];
+      b.mountain = false;
+      b.paratrooper = false;
+      b.noAttackerRetreat = false;
+      assignControllers(s, b);
+      if ([b.attacker, b.defender].some((o) => getPlayer(s, o).isIndependent)) startSetup(s, b);
+      checkVictory(s);
+      return;
+    }
+  }
+  b.stage = 'done';
+  for (const u of Object.values(s.units)) if (u.battle === b.id) u.battle = undefined;
+  if (checkVictory(s)) return;
+  maybeFinishCombat(s);
+}
+
+// ---------- Strategic bombing ----------
+function resolveRaids(s: GameState) {
+  const usedInterceptors = new Set<string>();
+  for (const raid of s.raids) {
+    const { tile, owner } = raid;
+    const raiders = unitsAt(s, tile, owner).filter((u) => u.raid);
+    const bombers = raiders.filter((u) => u.type === 'bomber');
+    const escorts = raiders.filter((u) => u.type === 'fighter');
+    if (!bombers.length) continue;
+    const victims = unfriendlyOwners(s, tile, owner).filter((o) => (s.tiles[tile].cities[o] ?? 0) > 0)
+      .sort((a, c) => (s.tiles[tile].cities[c] ?? 0) - (s.tiles[tile].cities[a] ?? 0));
+    const victim = victims[0];
+    if (!victim) continue;
+    // interceptors: victims' fighters within one tile of the target
+    const interceptors = Object.values(s.units).filter((u) => u.type === 'fighter' && victims.includes(u.owner)
+      && !u.battle && !u.raid && !usedInterceptors.has(u.id) && hexDistance(u.tile, tile, 1) <= 1);
+    interceptors.forEach((u) => usedInterceptors.add(u.id));
+    if (interceptors.length && escorts.length) {
+      const defender = interceptors[0].owner;
+      const b = newBattle(s, tile, 'air', owner, defender);
+      b.force = { [owner]: raiders.map((u) => u.id), [defender]: interceptors.filter((u) => u.owner === defender).map((u) => u.id) };
+      b.noAttackerRetreat = true;
+      b.raid = { owner, target: raid.target, victim };
+      s.battles.push(b);
+      for (const u of [...raiders, ...interceptors]) u.battle = b.id;
+      log(s, `Escorted raid over ${TILES[tile].name}: air battle against ${nameOf(s, defender)}'s interceptors.`);
+      startSetup(s, b);
+      continue;
+    }
+    const shot = Math.min(interceptors.length, bombers.length);
+    for (const bm of shuffle(s, bombers).slice(0, shot)) removeUnit(s, bm.id);
+    for (const f of interceptors) f.fought = true;
+    if (shot) log(s, `${nameOf(s, victim)}'s fighters shot down ${shot} bombers over ${TILES[tile].name}.`);
+    executeRaid(s, tile, owner, raid.target, victim);
+  }
+}
+
+function executeRaid(s: GameState, tile: number, owner: string, target: 'dev' | 'enrichment', victim: string) {
+  const bombers = unitsAt(s, tile, owner).filter((u) => u.raid && u.type === 'bomber');
+  if (!bombers.length) return;
+  const ts = s.tiles[tile];
+  if (target === 'enrichment' && ts.enrichment > 0) {
+    const n = Math.min(bombers.length, ts.enrichment);
+    ts.enrichment -= n;
+    log(s, `${nameOf(s, owner)}'s bombers destroyed ${n} enrichment center(s) in ${TILES[tile].name}.`);
+  } else {
+    const cap = 2 * (ts.cities[victim] ?? 0);
+    const loss = Math.min(cap, bombers.length * 8);
+    getPlayer(s, victim).pendingDevLoss += loss;
+    log(s, `${nameOf(s, owner)}'s bombers struck ${TILES[tile].name}: ${nameOf(s, victim)} loses ${loss} development next turn.`);
+  }
+  for (const u of bombers) u.fought = true;
+}

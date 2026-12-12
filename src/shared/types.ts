@@ -1,0 +1,296 @@
+// Core data model for Annexation 6.4.0 (online edition).
+
+export type ResKey = 'dev' | 'grain' | 'iron' | 'oil' | 'uranium';
+export type Res = Record<ResKey, number>;
+export type SourceKey = 'grain' | 'iron' | 'oil';
+
+export type UnitType =
+  | 'infantry' | 'mech' | 'general' | 'tank' | 'artillery'
+  | 'cruiser' | 'destroyer' | 'battleship' | 'carrier' | 'submarine' | 'transport'
+  | 'fighter' | 'bomber';
+
+export type Domain = 'land' | 'sea' | 'air';
+
+export type SizeClass = 'S' | 'M' | 'L' | 'XL';
+
+export interface MapTile {
+  id: number;
+  x: number;               // label / marker anchor (inside the territory)
+  y: number;
+  kind: 'land' | 'sea';
+  desolate: boolean;
+  name: string;
+  country?: string;
+  path: string;            // SVG path of the territory
+  area: number;            // relative to an average land territory (1.0)
+  size: SizeClass;
+  cap: number;             // max cities
+  deposit?: SourceKey;     // land: natural resource of the territory
+  richness?: number;       // 1-3
+  neighbors: number[];
+  mountains: number[];     // neighbor ids separated by a mountain border
+}
+
+export interface MapData {
+  width: number;
+  height: number;
+  mountainMarks: { x: number; y: number }[];
+  tiles: MapTile[];
+}
+
+export interface Unit {
+  id: string;
+  type: UnitType;
+  owner: string;
+  tile: number;
+  moveUsed: number;      // movement points spent this military phase
+  moveBonus: number;     // extra points bought with oil this phase
+  carriedBy?: string;    // transport / carrier / aircraft id
+  battle?: string;       // battle id this unit is locked into
+  fought?: boolean;      // took part in combat this turn
+  enteredFrom?: number;  // tile this unit came from on its last move
+  raid?: boolean;        // bomber/fighter flying a strategic raid
+}
+
+export interface Nuke {
+  id: string;
+  owner: string;
+  kind: 'MRBM' | 'ICBM';
+  tile: number;
+  onSub?: string;
+  launched?: boolean;
+  movedNonCombat?: boolean;
+}
+
+export interface TileState {
+  cities: Record<string, number>;     // owner -> city count
+  sources: Record<SourceKey, number>;
+  enrichment: number;                 // uranium enrichment centers
+  bunkers: Record<string, number>;    // owner -> bunker count
+  placedThisTurn: number;             // items placed via this tile this turn
+  razedThisTurn: Record<string, number>;
+}
+
+export type Allegiance = 'hostile' | 'neutral' | 'allied';
+
+export interface Player {
+  id: string;
+  name: string;
+  color: string;
+  seat: number;
+  res: Res;
+  capitalTile: number | null;      // fixed capital
+  capitalGeneral: string | null;   // floating capital (general unit id)
+  capitalMovedThisTurn: boolean;
+  alive: boolean;
+  hasEnrichTech: boolean;
+  ready: boolean;
+  connected: boolean;
+  isIndependent: boolean;
+  allegiance?: Record<string, Allegiance>; // independents only
+  indepHome?: number;
+  indepLostOutside?: boolean;
+  indepFoughtHome?: boolean;
+  indepGifts?: Record<string, number>;
+  pendingDevLoss: number;          // from strategic bombing, applied next collection
+  upkeepPaid: boolean;
+}
+
+export type Phase =
+  | 'lobby'
+  | 'setup_resources'
+  | 'setup_capitals'
+  | 'setup_cities'
+  | 'setup_units'
+  | 'econ_reconstitute'
+  | 'econ_upkeep'
+  | 'econ_purchase'
+  | 'mil_move'
+  | 'mil_combat'
+  | 'mil_aftermove'
+  | 'mil_noncombat'
+  | 'gameover';
+
+export interface StarterKit {
+  name: string;
+  units: Partial<Record<UnitType, number>>;
+  tier3: number;
+  tier2: number;
+  tier1: number;
+  res: { grain: number; iron: number; oil: number; dev: number };
+}
+
+export interface GameSettings {
+  kit: StarterKit;
+  resourcesPerType: number; // 6-9
+  independents: number;
+  negotiationSeconds: number;
+}
+
+// ---------- Tactical ----------
+export type Side = 'A' | 'D';
+
+export interface TPiece {
+  id: string;      // unit id
+  type: UnitType;
+  side: Side;
+  owner: string;
+  r: number;
+  c: number;
+}
+
+export interface TMove {
+  pieceId: string;
+  to: [number, number];
+  kind: 'move' | 'capture' | 'blitz' | 'jump' | 'flyby' | 'ranged' | 'bomb';
+  kills: string[];           // piece ids killed
+  stay?: boolean;            // ranged attack staying in place
+}
+
+export interface Battle {
+  id: string;
+  tile: number;
+  domain: 'land' | 'sea' | 'air';
+  attacker: string;
+  defender: string;
+  controller?: Record<string, string>; // side owner -> human controlling (independents)
+  pool: string[];                      // multi-nation queue of remaining combatants
+  force: Record<string, string[]>;     // owner -> unit ids eligible for this battle
+  raid?: { owner: string; target: 'dev' | 'enrichment'; victim: string };
+  stage: 'peace' | 'setup' | 'fight' | 'done';
+  peaceVotes: string[];
+  mountain: boolean;
+  paratrooper: boolean;
+  noAttackerRetreat: boolean;
+  setup: Record<string, Record<string, [number, number]>>; // owner -> unitId -> square
+  setupDone: string[];
+  pieces: TPiece[];
+  reserves: Record<string, string[]>;   // owner -> unit ids not on board
+  turn: Side;
+  movesLeft: number;                    // moves remaining for current side this turn
+  bonusReason?: string;
+  consecutivePasses: number;
+  retreating?: Side;                    // side that called retreat (opponent has free moves)
+  generalFollowUp?: { side: Side; allowed: string[] };
+  log: string[];
+  result?: { winner: string; loser: string; reason: string };
+}
+
+export interface Trade {
+  id: string;
+  from: string;
+  to: string;
+  give: TradeBundle;
+  take: TradeBundle;
+}
+
+export interface TradeBundle {
+  res: Partial<Record<'grain' | 'iron' | 'oil' | 'uranium', number>>;
+  units: string[];
+  cities: { tile: number; count: number }[];
+}
+
+export interface ChatMsg {
+  id: number;
+  from: string;     // player id or 'system'
+  to: string[] | null; // null = everyone
+  text: string;
+  at: number;
+}
+
+export interface IcbmState {
+  launcher: string;
+  order: string[];      // turn order starting with launcher
+  step: 'respond' | 'move1' | 'move2';
+  cursor: number;       // index into order for respond / move steps
+  launched: string[];   // nuke ids
+  origin: Record<string, number>;
+}
+
+export interface Negotiation {
+  requestedBy: string;
+  seconded: string | null;
+  endsAt: number | null;
+  endVotes: string[];
+}
+
+export interface GameState {
+  id: string;
+  version: number;
+  phase: Phase;
+  turn: number;
+  settings: GameSettings;
+  hostId: string;
+  players: Player[];
+  tiles: TileState[];
+  units: Record<string, Unit>;
+  nukes: Record<string, Nuke>;
+  nextId: number;
+  rngState: number;
+  // setup
+  cityPlacementOrder: string[];
+  cityPlacementCursor: number;
+  stacksToPlace: Record<string, number[]>;  // player -> remaining stack sizes (desc)
+  unitPool: Record<string, Partial<Record<UnitType, number>>>;
+  lastCityPlacer: string | null;
+  // military
+  firstMover: string | null;
+  moveCursor: string | null;
+  movesThisTurn: number;
+  passesInRow: number;
+  battles: Battle[];
+  raids: { tile: number; owner: string; target: 'dev' | 'enrichment' }[];
+  icbm: IcbmState | null;
+  enrichTechBuyers: string[];
+  permissions: Record<string, Record<string, number[]>>; // granter -> grantee -> tiles
+  trades: Trade[];
+  negotiation: Negotiation | null;
+  negotiationsThisTurn: number;
+  chat: ChatMsg[];
+  log: string[];
+  winner: string | null;
+  winReason: string | null;
+}
+
+export type Action =
+  | { t: 'setReady'; ready: boolean }
+  | { t: 'updateSettings'; settings: Partial<GameSettings> }
+  | { t: 'startGame' }
+  | { t: 'rerollResources' }
+  | { t: 'placeCapital'; tile: number }
+  | { t: 'placeCityStack'; tile: number }
+  | { t: 'placeUnit'; unitType: UnitType; tile: number }
+  | { t: 'autoPlaceUnits' }
+  | { t: 'reconstitute'; tile: number; source: SourceKey }
+  | { t: 'raze'; tile: number }
+  | { t: 'disband'; unitIds: string[] }
+  | { t: 'buy'; item: BuyItem; tile: number; via?: number; nukeKind?: 'MRBM' | 'ICBM'; forIndependent?: string }
+  | { t: 'buyEnrichTech' }
+  | { t: 'fixCapital' }
+  | { t: 'move'; unitIds: string[]; dest: number; raid?: 'dev' | 'enrichment' }
+  | { t: 'load'; cargo: string[]; carrier: string }
+  | { t: 'unload'; cargo: string[] }
+  | { t: 'endMoveTurn' }
+  | { t: 'sack'; unitId: string }
+  | { t: 'capitalToGeneral'; generalId: string }
+  | { t: 'launchMRBM'; nukeId: string; target: number }
+  | { t: 'launchICBMs'; nukeIds: string[] }
+  | { t: 'icbmRespond'; nukeIds: string[] }
+  | { t: 'icbmMove'; moves: Record<string, number> }
+  | { t: 'moveNuke'; nukeId: string; dest: number; subId?: string }
+  | { t: 'stealNuke'; nukeId: string }
+  | { t: 'battlePeace'; battleId: string; agree: boolean }
+  | { t: 'battleSetup'; battleId: string; placement: Record<string, [number, number]> }
+  | { t: 'battleMove'; battleId: string; move: TMove }
+  | { t: 'battlePass'; battleId: string }
+  | { t: 'battleRetreat'; battleId: string }
+  | { t: 'battleSkipFollowUp'; battleId: string }
+  | { t: 'proposeTrade'; to: string; give: TradeBundle; take: TradeBundle }
+  | { t: 'respondTrade'; tradeId: string; accept: boolean }
+  | { t: 'cancelTrade'; tradeId: string }
+  | { t: 'grantPermission'; to: string; tile: number; grant: boolean }
+  | { t: 'requestNegotiation' }
+  | { t: 'endNegotiation' }
+  | { t: 'chat'; text: string; to: string[] | null };
+
+export type BuyItem = UnitType | 'city' | 'enrichment' | 'bunker' | 'nuke';

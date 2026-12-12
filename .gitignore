@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# Runtime game state (rooms, player tokens)
+.data/
+.env*
+*.log
+.DS_Store

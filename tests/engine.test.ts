@@ -1,0 +1,236 @@
+import { describe, expect, it } from 'vitest';
+import { addPlayer, applyAction, createGame } from '../src/shared/engine';
+import { TILES } from '../src/shared/map';
+import type { Action, Battle, GameState, StarterKit, TPiece } from '../src/shared/types';
+import { allLegalMoves, autoPlacement, boardOf, canKill, legalMovesFor } from '../src/shared/engine/tactical';
+import { addUnit } from '../src/shared/engine/helpers';
+
+const smallKit: StarterKit = { name: 'test', units: { infantry: 3, tank: 1, destroyer: 1, fighter: 1 }, tier3: 2, tier2: 2, tier1: 4, res: { grain: 30, iron: 30, oil: 30, dev: 80 } };
+
+function act(s: GameState, pid: string, a: Action): GameState {
+  const r = applyAction(s, pid, a);
+  if (!r.ok) throw new Error(`${a.t}: ${r.error}`);
+  return r.state;
+}
+
+function coastalLand(s: GameState, exclude: Set<number>) {
+  return TILES.find((t) => t.kind === 'land' && t.cap >= 6 && !exclude.has(t.id)
+    && t.neighbors.some((n) => TILES[n].kind === 'sea')
+    && t.neighbors.every((n) => !exclude.has(n))
+    && Object.keys(s.tiles[t.id].cities).length === 0)!.id;
+}
+
+export function setupTwoPlayer(): GameState {
+  let s = createGame('g', 'p1', 'Alice', 42);
+  addPlayer(s, 'p2', 'Bob');
+  s = act(s, 'p1', { t: 'updateSettings', settings: { kit: smallKit } });
+  s = act(s, 'p1', { t: 'startGame' });
+  expect(s.phase).toBe('setup_resources');
+  s = act(s, 'p1', { t: 'setReady', ready: true });
+  expect(s.phase).toBe('setup_capitals');
+  const used = new Set<number>();
+  const c1 = coastalLand(s, used); used.add(c1);
+  s = act(s, 'p1', { t: 'placeCapital', tile: c1 });
+  const c2 = coastalLand(s, used); used.add(c2);
+  s = act(s, 'p2', { t: 'placeCapital', tile: c2 });
+  expect(s.phase).toBe('setup_cities');
+  for (let guard = 0; s.phase === 'setup_cities' && guard < 50; guard++) {
+    const pid = s.cityPlacementOrder[s.cityPlacementCursor % 2];
+    const size = s.stacksToPlace[pid][0];
+    const free = TILES.find((t) => t.kind === 'land' && t.cap >= size && Object.keys(s.tiles[t.id].cities).length === 0 && !used.has(t.id))!.id;
+    used.add(free);
+    s = act(s, pid, { t: 'placeCityStack', tile: free });
+  }
+  expect(s.phase).toBe('setup_units');
+  s = act(s, 'p1', { t: 'autoPlaceUnits' });
+  s = act(s, 'p2', { t: 'autoPlaceUnits' });
+  expect(s.phase).toBe('econ_reconstitute');
+  return s;
+}
+
+describe('game flow', () => {
+  it('runs setup and collects resources', () => {
+    const s = setupTwoPlayer();
+    const p1 = s.players[0];
+    // 80 starting dev + 2 per city (8 cities)
+    expect(p1.res.dev).toBe(80 + 16);
+    expect(Object.values(s.units).filter((u) => u.owner === 'p1')).toHaveLength(6);
+  });
+
+  it('advances through economic sub-phases and pays upkeep', () => {
+    let s = setupTwoPlayer();
+    s = act(s, 'p1', { t: 'setReady', ready: true });
+    s = act(s, 'p2', { t: 'setReady', ready: true });
+    expect(s.phase).toBe('econ_purchase'); // upkeep auto-paid
+    const p1 = s.players[0];
+    expect(p1.res.dev).toBe(96 - (5 * 1 + 2));
+    const cap = p1.capitalTile!;
+    s = act(s, 'p1', { t: 'buy', item: 'infantry', tile: cap });
+    expect(Object.values(s.units).filter((u) => u.owner === 'p1')).toHaveLength(7);
+    s = act(s, 'p1', { t: 'setReady', ready: true });
+    s = act(s, 'p2', { t: 'setReady', ready: true });
+    expect(s.phase).toBe('mil_move');
+  });
+
+  it('enforces the per-tile placement limit', () => {
+    let s = setupTwoPlayer();
+    s = act(s, 'p1', { t: 'setReady', ready: true });
+    s = act(s, 'p2', { t: 'setReady', ready: true });
+    // a 2-city tile can place only 2 items per turn
+    const small = s.tiles.findIndex((t) => t.cities.p1 === 2);
+    s = act(s, 'p1', { t: 'buy', item: 'infantry', tile: small });
+    s = act(s, 'p1', { t: 'buy', item: 'infantry', tile: small });
+    const r = applyAction(s, 'p1', { t: 'buy', item: 'infantry', tile: small });
+    expect(r.ok).toBe(false);
+  });
+
+  it('moves, passes and triggers a battle', () => {
+    let s = setupTwoPlayer();
+    for (const ph of [0, 1]) { void ph; s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
+    expect(s.phase).toBe('mil_move');
+    // teleport a p2 infantry next to a p1 infantry to set up a fight
+    const mine = Object.values(s.units).find((u) => u.owner === s.moveCursor && u.type === 'infantry')!;
+    const enemyId = s.moveCursor === 'p1' ? 'p2' : 'p1';
+    const nb = TILES[mine.tile].neighbors.find((n) => TILES[n].kind === 'land')!;
+    const theirs = Object.values(s.units).find((u) => u.owner === enemyId && u.type === 'infantry')!;
+    s.units[theirs.id].tile = nb;
+    s = act(s, mine.owner, { t: 'move', unitIds: [mine.id], dest: nb });
+    expect(s.battles).toHaveLength(1);
+    expect(s.units[mine.id].battle).toBeTruthy();
+    // both players pass until combat
+    for (let g = 0; g < 6 && s.phase === 'mil_move'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
+    expect(s.phase).toBe('mil_combat');
+    const b = s.battles[0];
+    s = act(s, b.attacker, { t: 'battlePeace', battleId: b.id, agree: false });
+    expect(s.battles[0].stage).toBe('setup');
+    for (const o of [b.attacker, b.defender]) {
+      const bb = s.battles[0];
+      const units = bb.force[o].map((id) => ({ id, type: s.units[id].type }));
+      s = act(s, o, { t: 'battleSetup', battleId: b.id, placement: autoPlacement(units, o === bb.attacker ? 'A' : 'D') });
+    }
+    expect(s.battles[0].stage).toBe('fight');
+    // attacker retreats; defender takes 3 moves (pass them)
+    s = act(s, b.attacker, { t: 'battleRetreat', battleId: b.id });
+    for (let i = 0; i < 3; i++) s = act(s, b.defender, { t: 'battlePass', battleId: b.id });
+    expect(s.battles[0].stage).toBe('done');
+    expect(s.phase).toBe('mil_noncombat');
+    expect(s.units[mine.id].tile).not.toBe(nb);
+  });
+
+  it('annexes enemy cities with infantry', () => {
+    let s = setupTwoPlayer();
+    const target = s.tiles.findIndex((t) => t.cities.p2 === 2);
+    for (const u of Object.values(s.units)) if (u.tile === target) delete s.units[u.id];
+    addUnit(s, 'infantry', 'p1', target);
+    // jump to the end of the turn
+    for (let i = 0; i < 2; i++) { s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
+    for (let g = 0; g < 6 && s.phase === 'mil_move'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
+    if (s.phase === 'mil_combat') return; // random collision, skip
+    s = act(s, 'p1', { t: 'setReady', ready: true });
+    s = act(s, 'p2', { t: 'setReady', ready: true });
+    expect(s.turn).toBe(2);
+    expect(s.tiles[target].cities.p1).toBe(2);
+    expect(s.tiles[target].cities.p2 ?? 0).toBe(0);
+  });
+});
+
+function battleWith(pieces: Omit<TPiece, 'owner'>[]): Battle {
+  return {
+    id: 'b', tile: 0, domain: 'land', attacker: 'a', defender: 'd', pool: [], force: {}, stage: 'fight', peaceVotes: [],
+    mountain: false, paratrooper: false, noAttackerRetreat: false, setup: {}, setupDone: [], reserves: {},
+    pieces: pieces.map((p) => ({ ...p, owner: p.side === 'A' ? 'a' : 'd' })), turn: 'A', movesLeft: 1, consecutivePasses: 0, log: [],
+  };
+}
+
+describe('territory map', () => {
+  it('has varied, connected territories with capacities and deposits', () => {
+    const land = TILES.filter((t) => t.kind === 'land');
+    expect(land.length).toBeGreaterThan(150);
+    expect(new Set(land.map((t) => t.size)).size).toBe(4);
+    expect(TILES.every((t) => t.neighbors.length > 0)).toBe(true);
+    expect(TILES.every((t) => t.neighbors.every((n) => TILES[n].neighbors.includes(t.id)))).toBe(true);
+    expect(land.every((t) => t.deposit && t.richness! >= 1 && t.richness! <= 3)).toBe(true);
+    const usa = land.filter((t) => t.country === 'USA');
+    expect(usa.length).toBeGreaterThan(2);
+  });
+
+  it('rich deposits yield more', async () => {
+    const { sourceYield } = await import('../src/shared/data');
+    expect(sourceYield('oil', 3, 'oil')).toBe(4);
+    expect(sourceYield('oil', 1, 'oil')).toBe(2);
+    expect(sourceYield('grain', 3, 'oil')).toBe(2);
+  });
+});
+
+describe('tactical rules', () => {
+  it('battleship armor needs support; submarines pierce it', () => {
+    const lone = battleWith([
+      { id: 'bs', type: 'battleship', side: 'D', r: 4, c: 4 },
+      { id: 'cr', type: 'cruiser', side: 'A', r: 0, c: 4 },
+    ]);
+    expect(canKill(boardOf(lone.pieces), lone.pieces[1], lone.pieces[0])).toBe(false);
+    const b = battleWith([
+      { id: 'bs', type: 'battleship', side: 'D', r: 4, c: 4 },
+      { id: 'sb', type: 'submarine', side: 'A', r: 4, c: 2 },
+    ]);
+    expect(legalMovesFor(boardOf(b.pieces), b.pieces[1], { mountain: false }).some((m) => m.kills.includes('bs'))).toBe(true);
+  });
+
+  it('support unlocks armored captures', () => {
+    const b = battleWith([
+      { id: 'bs', type: 'battleship', side: 'D', r: 4, c: 4 },
+      { id: 'cr', type: 'cruiser', side: 'A', r: 0, c: 4 },
+      { id: 'cr2', type: 'cruiser', side: 'A', r: 4, c: 0 },
+    ]);
+    const board = boardOf(b.pieces);
+    expect(canKill(board, b.pieces[1], b.pieces[0])).toBe(true);
+  });
+
+  it('tank is armored against unsupported infantry only', () => {
+    const b = battleWith([
+      { id: 't', type: 'tank', side: 'D', r: 4, c: 4 },
+      { id: 'i', type: 'infantry', side: 'A', r: 3, c: 3 },
+    ]);
+    const board = boardOf(b.pieces);
+    expect(canKill(board, b.pieces[1], b.pieces[0])).toBe(false);
+  });
+
+  it('tank blitz kills along the line and must end next to a friendly tank', () => {
+    const b = battleWith([
+      { id: 't1', type: 'tank', side: 'A', r: 0, c: 0 },
+      { id: 't2', type: 'tank', side: 'A', r: 3, c: 1 },
+      { id: 'e1', type: 'infantry', side: 'D', r: 2, c: 0 },
+    ]);
+    const blitz = allLegalMoves(b, 'A').filter((m) => m.pieceId === 't1' && m.kind === 'blitz');
+    expect(blitz.map((m) => m.to)).toEqual([[3, 0], [4, 0]]);
+    expect(blitz[0].kills).toEqual(['e1']);
+  });
+
+  it('bomber hits every enemy in the 3x3 around its new square', () => {
+    const b = battleWith([
+      { id: 'bm', type: 'bomber', side: 'A', r: 2, c: 2 },
+      { id: 'x', type: 'infantry', side: 'D', r: 4, c: 1 },
+      { id: 'y', type: 'infantry', side: 'D', r: 4, c: 3 },
+    ]);
+    const mv = allLegalMoves(b, 'A').find((m) => m.to[0] === 3 && m.to[1] === 2)!;
+    expect(mv.kind).toBe('bomb');
+    expect(mv.kills.sort()).toEqual(['x', 'y']);
+  });
+
+  it('mountain battles stop attacking land units one square past the midline', () => {
+    const b = battleWith([{ id: 'm', type: 'mech', side: 'A', r: 1, c: 0 }, { id: 'z', type: 'infantry', side: 'D', r: 7, c: 7 }]);
+    b.mountain = true;
+    const rows = allLegalMoves(b, 'A').map((m) => m.to[0]);
+    expect(Math.max(...rows)).toBe(4);
+  });
+
+  it('fighter flyby continues past the target', () => {
+    const b = battleWith([
+      { id: 'f', type: 'fighter', side: 'A', r: 0, c: 0 },
+      { id: 'e', type: 'infantry', side: 'D', r: 2, c: 2 },
+    ]);
+    const flyby = allLegalMoves(b, 'A').filter((m) => m.kind === 'flyby');
+    expect(flyby.length).toBe(5);
+    expect(flyby.every((m) => m.kills[0] === 'e')).toBe(true);
+  });
+});

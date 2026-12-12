@@ -1,0 +1,161 @@
+import { UNITS } from '../data';
+import { TILES } from '../map';
+import type { Domain, GameState, Player, Res, ResKey, Unit, UnitType } from '../types';
+
+export class RuleError extends Error {}
+export function fail(msg: string): never { throw new RuleError(msg); }
+export function check(cond: unknown, msg: string): asserts cond { if (!cond) fail(msg); }
+
+export function newId(s: GameState, prefix: string) { return `${prefix}${s.nextId++}`; }
+
+export function log(s: GameState, msg: string) {
+  s.log.push(`[T${s.turn}] ${msg}`);
+  if (s.log.length > 400) s.log.splice(0, s.log.length - 400);
+}
+
+export function systemChat(s: GameState, text: string, to: string[] | null = null) {
+  const id = (s.chat.at(-1)?.id ?? 0) + 1;
+  s.chat.push({ id, from: 'system', to, text, at: Date.now() });
+  if (s.chat.length > 300) s.chat.splice(0, s.chat.length - 300);
+}
+
+export function getPlayer(s: GameState, id: string): Player {
+  const p = s.players.find((x) => x.id === id);
+  if (!p) fail('Unknown player');
+  return p;
+}
+export const humans = (s: GameState) => s.players.filter((p) => !p.isIndependent);
+export const activeHumans = (s: GameState) => humans(s).filter((p) => p.alive);
+export const nameOf = (s: GameState, id: string) => s.players.find((p) => p.id === id)?.name ?? id;
+
+export const domainOf = (t: UnitType): Domain => UNITS[t].domain;
+
+export function unitsAt(s: GameState, tile: number, owner?: string): Unit[] {
+  const out: Unit[] = [];
+  for (const u of Object.values(s.units)) if (u.tile === tile && (!owner || u.owner === owner)) out.push(u);
+  return out;
+}
+
+export function ownCities(s: GameState, tile: number, pid: string) { return s.tiles[tile].cities[pid] ?? 0; }
+export function totalCities(s: GameState, tile: number) {
+  return Object.values(s.tiles[tile].cities).reduce((a, b) => a + b, 0);
+}
+export function cityOwners(s: GameState, tile: number) {
+  return Object.entries(s.tiles[tile].cities).filter(([, n]) => n > 0).map(([p]) => p);
+}
+export function contested(s: GameState, tile: number) { return cityOwners(s, tile).length > 1; }
+export function soleCityOwner(s: GameState, tile: number) {
+  const o = cityOwners(s, tile);
+  return o.length === 1 ? o[0] : null;
+}
+
+/** Does `other` treat `pid` as a friend on `tile` (permission or allied independent)? */
+export function welcomes(s: GameState, other: string, pid: string, tile: number) {
+  if (other === pid) return true;
+  const op = s.players.find((p) => p.id === other);
+  if (op?.isIndependent) return op.allegiance?.[pid] === 'allied';
+  return s.permissions[other]?.[pid]?.includes(tile) ?? false;
+}
+
+/** Owners present on a tile (units or cities) that are unfriendly to pid. */
+export function unfriendlyOwners(s: GameState, tile: number, pid: string, unitsOnly = false) {
+  const owners = new Set<string>();
+  for (const u of unitsAt(s, tile)) owners.add(u.owner);
+  if (!unitsOnly) for (const o of cityOwners(s, tile)) owners.add(o);
+  owners.delete(pid);
+  return [...owners].filter((o) => !welcomes(s, o, pid, tile));
+}
+
+export function isFriendlyTile(s: GameState, tile: number, pid: string) {
+  return unfriendlyOwners(s, tile, pid).length === 0;
+}
+
+/** A tile where pid has a presence (cities or units) and nobody unfriendly. */
+export function isOwnFriendlyTile(s: GameState, tile: number, pid: string) {
+  const present = ownCities(s, tile, pid) > 0 || unitsAt(s, tile, pid).length > 0 ||
+    Object.keys(s.tiles[tile].cities).some((o) => o !== pid && (s.tiles[tile].cities[o] ?? 0) > 0 && welcomes(s, o, pid, tile)) ||
+    unitsAt(s, tile).some((u) => u.owner !== pid && welcomes(s, u.owner, pid, tile));
+  return present && isFriendlyTile(s, tile, pid);
+}
+
+export function canPay(p: Player, cost: Partial<Res>) {
+  return (Object.keys(cost) as ResKey[]).every((k) => p.res[k] >= (cost[k] ?? 0));
+}
+export function pay(p: Player, cost: Partial<Res>, what: string) {
+  for (const k of Object.keys(cost) as ResKey[]) {
+    if (p.res[k] < (cost[k] ?? 0)) fail(`Not enough ${k} for ${what} (need ${cost[k]}, have ${p.res[k]})`);
+  }
+  for (const k of Object.keys(cost) as ResKey[]) p.res[k] -= cost[k] ?? 0;
+}
+
+export function totalMove(u: Unit) { return UNITS[u.type].move + u.moveBonus; }
+export function movesLeft(u: Unit) { return totalMove(u) - u.moveUsed; }
+
+/** Tile where the player's capital currently sits (fixed or on a general). */
+export function capitalLocation(s: GameState, p: Player): number | null {
+  if (p.capitalTile !== null) return p.capitalTile;
+  if (p.capitalGeneral) return s.units[p.capitalGeneral]?.tile ?? null;
+  return null;
+}
+
+/** Floating capital limits actions to the general's tile and its neighbours. */
+export function withinCapitalReach(s: GameState, p: Player, tile: number) {
+  if (p.capitalGeneral === null) return true;
+  const g = s.units[p.capitalGeneral];
+  if (!g) return false;
+  return g.tile === tile || TILES[g.tile].neighbors.includes(tile);
+}
+
+export function nextSeat(s: GameState, pid: string, dir: 1 | -1): string {
+  const hs = humans(s);
+  const i = hs.findIndex((p) => p.id === pid);
+  for (let k = 1; k <= hs.length; k++) {
+    const p = hs[(i + dir * k + hs.length * k) % hs.length];
+    if (p.alive) return p.id;
+  }
+  return pid;
+}
+
+export function cargoOf(s: GameState, carrierId: string) {
+  return Object.values(s.units).filter((u) => u.carriedBy === carrierId);
+}
+
+export function removeUnit(s: GameState, id: string, why?: string) {
+  const u = s.units[id];
+  if (!u) return;
+  for (const c of cargoOf(s, id)) removeUnit(s, c.id);
+  for (const n of Object.values(s.nukes)) if (n.onSub === id) delete s.nukes[n.id];
+  delete s.units[id];
+  const p = s.players.find((x) => x.id === u.owner);
+  if (p && p.capitalGeneral === id) {
+    p.capitalGeneral = null;
+    killCapital(s, p, why ?? 'its general was killed');
+  }
+}
+
+export function killCapital(s: GameState, p: Player, why: string) {
+  p.capitalTile = null;
+  p.capitalGeneral = null;
+  if (!p.isIndependent && p.alive) {
+    p.alive = false;
+    log(s, `${p.name}'s capital has fallen (${why}). ${p.name} is out of the game.`);
+    systemChat(s, `☠ ${p.name}'s capital has fallen — ${why}.`);
+  }
+}
+
+export function addUnit(s: GameState, type: UnitType, owner: string, tile: number): Unit {
+  const u: Unit = { id: newId(s, 'u'), type, owner, tile, moveUsed: 0, moveBonus: 0 };
+  s.units[u.id] = u;
+  return u;
+}
+
+export function upkeepOf(s: GameState, pid: string) {
+  let total = 0;
+  for (const u of Object.values(s.units)) if (u.owner === pid) total += UNITS[u.type].upkeep;
+  for (const n of Object.values(s.nukes)) if (n.owner === pid) total += 4;
+  return total;
+}
+
+export function cityTotal(s: GameState, pid: string) {
+  return s.tiles.reduce((a, t) => a + (t.cities[pid] ?? 0), 0);
+}

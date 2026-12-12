@@ -1,0 +1,280 @@
+// Economic phase, Manual 6.4.0 §II A / §III.
+import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, NUKE_COST, UNITS, cityCost, sourceYield } from '../data';
+import { TILES, hexDistance, isLand, isSea } from '../map';
+import type { Action, GameState, SourceKey, UnitType } from '../types';
+import {
+  activeHumans, addUnit, check, cityOwners, contested, getPlayer, killCapital, log, newId, ownCities,
+  pay, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, welcomes, withinCapitalReach,
+} from './helpers';
+import { checkVictory } from './victory';
+
+export function startEconomicPhase(s: GameState, first = false) {
+  if (!first) s.turn++;
+  s.negotiationsThisTurn = 0;
+  s.trades = [];
+  for (const t of s.tiles) { t.placedThisTurn = 0; t.razedThisTurn = {}; }
+  for (const u of Object.values(s.units)) {
+    u.moveUsed = 0; u.moveBonus = 0; u.fought = false; u.battle = undefined; u.raid = false; u.enteredFrom = undefined;
+  }
+  for (const p of s.players) { p.capitalMovedThisTurn = false; p.upkeepPaid = false; }
+  annexCities(s);
+  collectResources(s, first);
+  if (checkVictory(s)) return;
+  setSubphase(s, 'econ_reconstitute');
+}
+
+export function setSubphase(s: GameState, phase: GameState['phase']) {
+  s.phase = phase;
+  for (const p of s.players) p.ready = p.isIndependent || !p.alive;
+  if (phase === 'econ_upkeep') {
+    // pay automatically for everyone who can afford it
+    for (const p of activeHumans(s)) {
+      const due = upkeepOf(s, p.id);
+      if (p.res.dev >= due) { p.res.dev -= due; p.upkeepPaid = true; p.ready = true; }
+      else systemChat(s, `Upkeep due: ${due} development, you have ${p.res.dev}. Disband units until you can pay.`, [p.id]);
+    }
+  }
+}
+
+/** Infantry standing on a tile convert 2 enemy cities each (or have razed instead). */
+function annexCities(s: GameState) {
+  for (let tile = 0; tile < s.tiles.length; tile++) {
+    if (!isLand(tile)) continue;
+    const ts = s.tiles[tile];
+    const inf = unitsAt(s, tile).filter((u) => u.type === 'infantry' && !u.carriedBy);
+    if (!inf.length) continue;
+    const byOwner = new Map<string, number>();
+    for (const u of inf) byOwner.set(u.owner, (byOwner.get(u.owner) ?? 0) + 1);
+    for (const [pid, count] of byOwner) {
+      const pl = s.players.find((p) => p.id === pid);
+      if (!pl || pl.isIndependent || !pl.alive) continue;
+      // annexation only when no unfriendly units remain on the tile
+      if (unfriendlyOwners(s, tile, pid, true).length) continue;
+      let quota = count * 2;
+      const victims = cityOwners(s, tile).filter((o) => o !== pid && !welcomes(s, o, pid, tile))
+        .sort((a, b) => (ts.cities[b] ?? 0) - (ts.cities[a] ?? 0));
+      for (const v of victims) {
+        if (quota <= 0) break;
+        const take = Math.min(quota, ts.cities[v] ?? 0);
+        if (!take) continue;
+        ts.cities[v] -= take;
+        ts.cities[pid] = (ts.cities[pid] ?? 0) + take;
+        quota -= take;
+        log(s, `${getPlayer(s, pid).name} annexed ${take} ${take === 1 ? 'city' : 'cities'} of ${getPlayer(s, v).name} in ${TILES[tile].name}.`);
+        const vp = getPlayer(s, v);
+        if (vp.isIndependent && vp.indepHome === tile && (ts.cities[v] ?? 0) === 0) {
+          vp.allegiance![pid] = 'neutral';
+          vp.capitalTile = null;
+          vp.alive = false;
+          log(s, `${vp.name} has lost its capital and becomes passive.`);
+        }
+      }
+    }
+  }
+}
+
+function collectResources(s: GameState, first: boolean) {
+  for (const p of activeHumans(s)) {
+    if (!first) p.res.dev = 0;
+    let dev = 0, grain = 0, iron = 0, oil = 0, uranium = 0;
+    for (let tile = 0; tile < s.tiles.length; tile++) {
+      const ts = s.tiles[tile];
+      const mine = ts.cities[p.id] ?? 0;
+      if (!mine || contested(s, tile)) continue;
+      const t = TILES[tile];
+      dev += mine * 2;
+      grain += ts.sources.grain * sourceYield(t.deposit, t.richness, 'grain');
+      iron += ts.sources.iron * sourceYield(t.deposit, t.richness, 'iron');
+      oil += ts.sources.oil * sourceYield(t.deposit, t.richness, 'oil');
+      uranium += ts.enrichment;
+    }
+    dev = Math.max(0, dev - p.pendingDevLoss);
+    p.pendingDevLoss = 0;
+    p.res.dev += dev; p.res.grain += grain; p.res.iron += iron; p.res.oil += oil; p.res.uranium += uranium;
+  }
+}
+
+// ---------- Actions ----------
+export function reconstitute(s: GameState, pid: string, tile: number, source: SourceKey) {
+  check(s.phase === 'econ_reconstitute', 'Reconstituting happens in the reconstitution sub-phase');
+  const p = getPlayer(s, pid);
+  check(withinCapitalReach(s, p, tile), 'Your floating capital cannot reach that tile');
+  check(isLand(tile), 'Land tiles only');
+  check(!contested(s, tile), 'Tile is contested');
+  check(ownCities(s, tile, pid) >= 3, 'Needs 3 or more of your cities in the tile');
+  const ts = s.tiles[tile];
+  if (source === 'grain') {
+    check(ts.sources.grain === 0, 'Grain spreads to adjacent tiles, not the same tile');
+    check(TILES[tile].neighbors.some((n) => s.tiles[n].sources.grain > 0), 'Grain must be adjacent to an existing grain source');
+  } else {
+    check(ts.sources[source] > 0, `${source} only stacks on a tile that already has ${source}`);
+    check(ts.sources[source] < 4, `${source} stacks to a maximum of 4`);
+  }
+  ts.cities[pid] -= 2;
+  ts.sources[source] += 1;
+  log(s, `${p.name} reconstituted 2 cities in ${TILES[tile].name} into a ${source} source.`);
+}
+
+export function raze(s: GameState, pid: string, tile: number) {
+  check(s.phase === 'econ_reconstitute', 'Razing happens right after resource collection');
+  const ts = s.tiles[tile];
+  const inf = unitsAt(s, tile, pid).filter((u) => u.type === 'infantry' && !u.carriedBy).length;
+  check(inf > 0, 'Needs your infantry on the tile');
+  check((ts.razedThisTurn[pid] ?? 0) < inf, 'Each infantry razes one city per turn');
+  check(unfriendlyOwners(s, tile, pid, true).length === 0, 'Enemy units still hold the tile');
+  const victim = cityOwners(s, tile).find((o) => o !== pid && !welcomes(s, o, pid, tile));
+  check(victim, 'No enemy city to raze');
+  ts.cities[victim] -= 1;
+  ts.razedThisTurn[pid] = (ts.razedThisTurn[pid] ?? 0) + 1;
+  log(s, `${getPlayer(s, pid).name} razed a city of ${getPlayer(s, victim).name} in ${TILES[tile].name}.`);
+}
+
+export function disband(s: GameState, pid: string, ids: string[]) {
+  check(s.phase.startsWith('econ_'), 'Disband during the economic phase');
+  for (const id of ids) {
+    const u = s.units[id];
+    check(u && u.owner === pid, 'Not your unit');
+    removeUnit(s, id, 'its general was disbanded');
+  }
+  const p = getPlayer(s, pid);
+  if (s.phase === 'econ_upkeep' && !p.upkeepPaid) {
+    const due = upkeepOf(s, pid);
+    if (p.res.dev >= due) { p.res.dev -= due; p.upkeepPaid = true; p.ready = true; }
+  }
+}
+
+function sourceTileOk(s: GameState, pid: string, via: number) {
+  const p = getPlayer(s, pid);
+  check(ownCities(s, via, pid) > 0, 'Items are built from your cities');
+  check(!contested(s, via), 'Nothing can be produced in a contested tile');
+  check(unfriendlyOwners(s, via, pid, true).length === 0, 'Enemy units occupy that tile');
+  check(withinCapitalReach(s, p, via), 'Your floating capital limits building to the general\'s tile and its neighbours');
+  check(s.tiles[via].placedThisTurn < ownCities(s, via, pid), `This tile can place at most ${ownCities(s, via, pid)} items per turn`);
+}
+
+export function ownedEnrichment(s: GameState, pid: string) {
+  let n = 0;
+  for (let t = 0; t < s.tiles.length; t++) if (soleCityOwner(s, t) === pid) n += s.tiles[t].enrichment;
+  return n;
+}
+
+export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>) {
+  check(s.phase === 'econ_purchase', 'Purchasing happens in the purchasing sub-phase');
+  const p = getPlayer(s, pid);
+  const { item, tile } = a;
+  const tdata = TILES[tile];
+  check(tdata, 'Bad tile');
+
+  if (item === 'city') {
+    const via = a.via ?? tile;
+    sourceTileOk(s, pid, via);
+    const total = totalCities(s, tile);
+    if (via === tile) {
+      check(total < tdata.cap, tdata.desolate ? 'Desolate territories hold only 1 city' : `${tdata.name} holds at most ${tdata.cap} cities`);
+    } else {
+      check(tdata.neighbors.includes(via), 'New cities go in or adjacent to your city tile');
+      check(isLand(tile), 'Cities go on land');
+      check(total === 0 && unfriendlyOwners(s, tile, pid).length === 0, 'Adjacent target must be empty');
+    }
+    pay(p, cityCost(total), 'a city');
+    s.tiles[tile].cities[pid] = (s.tiles[tile].cities[pid] ?? 0) + 1;
+    s.tiles[via].placedThisTurn++;
+    return;
+  }
+  if (item === 'enrichment') {
+    check(p.hasEnrichTech, 'Requires Enrichment Technology');
+    sourceTileOk(s, pid, tile);
+    pay(p, ENRICHMENT_COST, 'an enrichment center');
+    s.tiles[tile].enrichment++;
+    s.tiles[tile].placedThisTurn++;
+    return;
+  }
+  if (item === 'bunker') {
+    sourceTileOk(s, pid, tile);
+    const ts = s.tiles[tile];
+    const total = Object.values(ts.bunkers).reduce((x, y) => x + y, 0);
+    check(total < MAX_BUNKERS, 'At most 3 bunkers per tile');
+    pay(p, BUNKER_COST, 'a bunker');
+    ts.bunkers[pid] = (ts.bunkers[pid] ?? 0) + 1;
+    ts.placedThisTurn++;
+    return;
+  }
+  if (item === 'nuke') {
+    check(p.hasEnrichTech, 'Requires Enrichment Technology');
+    check(ownedEnrichment(s, pid) >= 2, 'Requires two uranium enrichment centers');
+    check(a.nukeKind === 'MRBM' || a.nukeKind === 'ICBM', 'Choose MRBM or ICBM');
+    let onSub: string | undefined;
+    if (isSea(tile)) {
+      const sub = unitsAt(s, tile, pid).find((u) => u.type === 'submarine' && !Object.values(s.nukes).some((n) => n.onSub === u.id));
+      check(sub, 'Sea-based nukes need one of your submarines (without a nuke) in that tile');
+      check(tdata.neighbors.some((n) => ownCities(s, n, pid) > 0), 'Submarine must be adjacent to your cities');
+      onSub = sub.id;
+    } else {
+      check(ownCities(s, tile, pid) > 0, 'Land-based nukes go on a tile with your city');
+      check(withinCapitalReach(s, p, tile), 'Out of reach of your floating capital');
+    }
+    pay(p, NUKE_COST, 'a nuclear weapon');
+    const id = newId(s, 'n');
+    s.nukes[id] = { id, owner: pid, kind: a.nukeKind, tile, onSub };
+    log(s, `${p.name} built a nuclear weapon (${a.nukeKind}).`);
+    return;
+  }
+
+  // units
+  const type = item as UnitType;
+  const spec = UNITS[type];
+  check(spec, 'Unknown item');
+  const via = a.via ?? (spec.domain === 'sea' ? tdata.neighbors.find((n) => ownCities(s, n, pid) > 0 && !contested(s, n)) ?? tile : tile);
+  if (a.forIndependent) {
+    const ind = getPlayer(s, a.forIndependent);
+    check(ind.isIndependent && ind.alive && ind.indepHome !== undefined, 'Not an active independent nation');
+    sourceTileOk(s, pid, via);
+    check(spec.domain === 'land', 'Gift land units to independent nations');
+    check(hexDistance(via, ind.indepHome!, spec.move) <= spec.move, 'Your producing city must be within the unit\'s move distance of the nation');
+    pay(p, spec.cost, spec.name);
+    addUnit(s, type, ind.id, ind.indepHome!);
+    s.tiles[via].placedThisTurn++;
+    ind.indepGifts![pid] = (ind.indepGifts![pid] ?? 0) + 1;
+    return;
+  }
+  sourceTileOk(s, pid, via);
+  if (spec.domain === 'sea') {
+    check(isSea(tile), 'Sea units go in a sea tile');
+    check(tdata.neighbors.includes(via), 'Sea units go in a sea tile adjacent to the producing city');
+    check(unfriendlyOwners(s, tile, pid, true).length === 0, 'Enemy units are in that sea tile');
+  } else {
+    check(tile === via, 'Land and air units are placed in the producing city tile');
+  }
+  pay(p, spec.cost, spec.name);
+  addUnit(s, type, pid, tile);
+  s.tiles[via].placedThisTurn++;
+}
+
+export function buyEnrichTech(s: GameState, pid: string) {
+  check(s.phase === 'econ_purchase', 'Purchasing sub-phase only');
+  const p = getPlayer(s, pid);
+  check(!p.hasEnrichTech, 'Already researched');
+  const cost = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, ENRICH_TECH_COSTS.length - 1)];
+  pay(p, cost, 'Enrichment Technology');
+  p.hasEnrichTech = true;
+  s.enrichTechBuyers.push(pid);
+  log(s, `${p.name} acquired Enrichment Technology.`);
+  systemChat(s, `☢ ${p.name} acquired Enrichment Technology.`);
+}
+
+export function fixCapital(s: GameState, pid: string) {
+  check(s.phase === 'econ_purchase', 'The capital is re-fixed at the end of your economic turn');
+  const p = getPlayer(s, pid);
+  check(p.capitalGeneral, 'Your capital is not floating');
+  const g = s.units[p.capitalGeneral];
+  check(g, 'General missing');
+  check(ownCities(s, g.tile, pid) > 0, 'The general must stand on a tile with your cities');
+  p.capitalTile = g.tile;
+  p.capitalGeneral = null;
+  log(s, `${p.name} re-established their capital in ${TILES[g.tile].name}.`);
+}
+
+export function capitalAlive(s: GameState, pid: string) {
+  const p = getPlayer(s, pid);
+  if (p.capitalTile === null && p.capitalGeneral === null) killCapital(s, p, 'no capital');
+}

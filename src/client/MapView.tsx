@@ -1,0 +1,227 @@
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { MAP, TILES } from '../shared/map';
+import type { GameState, UnitType } from '../shared/types';
+import { UNITS, UNIT_ORDER } from '../shared/data';
+
+// terrain colours by natural deposit; richness makes the colour more vivid
+const DEPOSIT_FILL: Record<string, string[]> = {
+  grain: ['#4d6a2e', '#5f8a2c', '#76a92a'],
+  iron: ['#5b6170', '#6f7890', '#8792b3'],
+  oil: ['#4a3d33', '#5e4632', '#7a522c'],
+};
+const terrainFill = (t: (typeof TILES)[number]) =>
+  t.desolate ? '#5c5340' : DEPOSIT_FILL[t.deposit ?? 'grain'][(t.richness ?? 1) - 1];
+// marker scale: small territories get smaller markers
+const markerScale = (t: (typeof TILES)[number]) => Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(t.area) * 0.45));
+
+export interface MapProps {
+  s: GameState;
+  me: string;
+  selected: number | null;
+  highlight: Set<number>;
+  attackable: Set<number>;
+  boosted?: Set<number>; // reachable only by spending oil
+  mode: 'political' | 'terrain';
+  onTile: (tile: number) => void;
+  onHover?: (tile: number | null) => void;
+}
+
+const Base = memo(function Base() {
+  return (
+    <>
+      <defs>
+        <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="5" stroke="rgba(255,255,255,.18)" strokeWidth="1.4" />
+        </pattern>
+      </defs>
+      <rect x={-2000} y={-2000} width={MAP.width + 4000} height={MAP.height + 4000} fill="var(--sea)" />
+    </>
+  );
+});
+
+export function MapView({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover }: MapProps) {
+  const [vb, setVb] = useState({ x: 0, y: 0, w: MAP.width, h: MAP.height });
+  const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  // first view: fill the panel's height (the map is very wide) and center on the player's capital
+  const focusTile = s.players.find((p) => p.id === me)?.capitalTile ?? null;
+  const fitted = useRef(false);
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || (fitted.current && focusTile === null)) return;
+    if (fitted.current === true && focusTile !== null && fittedOn.current === focusTile) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const h = MAP.height * 0.9;
+    const w = Math.min(MAP.width, h * (r.width / r.height));
+    const cx = focusTile !== null ? TILES[focusTile].x : MAP.width / 2;
+    setVb({ x: Math.max(0, Math.min(MAP.width - w, cx - w / 2)), y: MAP.height * 0.05, w, h: w * (r.height / r.width) });
+    fitted.current = true;
+    fittedOn.current = focusTile;
+  }, [focusTile]);
+  const fittedOn = useRef<number | null>(null);
+  const colors = useMemo(() => Object.fromEntries(s.players.map((p) => [p.id, p.color])), [s.players]);
+
+  const toSvg = (cx: number, cy: number) => {
+    const r = svgRef.current!.getBoundingClientRect();
+    const scale = Math.max(vb.w / r.width, vb.h / r.height);
+    const ox = (r.width * scale - vb.w) / 2, oy = (r.height * scale - vb.h) / 2;
+    return { x: vb.x - ox + (cx - r.left) * scale, y: vb.y - oy + (cy - r.top) * scale, scale };
+  };
+
+  const zoomAt = (x: number, y: number, f: number) => setVb((v) => {
+    const w = Math.min(MAP.width * 1.5, Math.max(120, v.w * f));
+    const k = w / v.w;
+    return { x: x - (x - v.x) * k, y: y - (y - v.y) * k, w, h: v.h * k };
+  });
+  const onWheel = (e: React.WheelEvent) => {
+    const { x, y } = toSvg(e.clientX, e.clientY);
+    zoomAt(x, y, e.deltaY > 0 ? 1.25 : 0.8);
+  };
+  const zoomCenter = (f: number) => zoomAt(vb.x + vb.w / 2, vb.y + vb.h / 2, f);
+  const onDown = (e: React.PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moved: false }; };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || !(e.buttons & 1)) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) d.moved = true;
+    if (!d.moved) return;
+    const { scale } = toSvg(e.clientX, e.clientY);
+    setVb((v) => ({ ...v, x: d.vx - dx * scale, y: d.vy - dy * scale }));
+  };
+
+  // aggregate per-tile markers
+  // tile -> "owner|type" -> count, ordered by owner then unit order
+  const unitsByTile = useMemo(() => {
+    const m = new Map<number, Map<string, number>>();
+    for (const u of Object.values(s.units)) {
+      if (!m.has(u.tile)) m.set(u.tile, new Map());
+      const o = m.get(u.tile)!;
+      const k = `${u.owner}|${u.type}`;
+      o.set(k, (o.get(k) ?? 0) + 1);
+    }
+    const order = new Map(UNIT_ORDER.map((t, i) => [t, i]));
+    for (const [t, o] of m) {
+      m.set(t, new Map([...o.entries()].sort(([a], [b]) => {
+        const [oa, ta] = a.split('|'), [ob, tb] = b.split('|');
+        return oa === ob ? order.get(ta as UnitType)! - order.get(tb as UnitType)! : oa < ob ? -1 : 1;
+      })));
+    }
+    return m;
+  }, [s.units]);
+  const nukeTiles = useMemo(() => new Set(Object.values(s.nukes).map((n) => n.tile)), [s.nukes]);
+  const battleTiles = useMemo(() => new Set(s.battles.filter((b) => b.stage !== 'done').map((b) => b.tile)), [s.battles]);
+  const capitals = useMemo(() => {
+    const m = new Map<number, string>();
+    for (const p of s.players) {
+      const t = p.capitalTile ?? (p.capitalGeneral ? s.units[p.capitalGeneral]?.tile : undefined);
+      if (t !== undefined && t !== null) m.set(t, p.id);
+    }
+    return m;
+  }, [s.players, s.units]);
+
+  const zoomed = vb.w < MAP.width * 0.4;
+
+  return (
+    <>
+    <div style={{ position: 'absolute', right: 10, bottom: 10, display: 'flex', flexDirection: 'column', gap: 4, zIndex: 4 }}>
+      <button className="small" onClick={() => zoomCenter(0.7)}>＋</button>
+      <button className="small" onClick={() => zoomCenter(1.4)}>－</button>
+      <button className="small" onClick={() => setVb({ x: 0, y: 0, w: MAP.width, h: MAP.height })}>⤢</button>
+    </div>
+    <svg ref={svgRef} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} onWheel={onWheel}
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { setTimeout(() => { drag.current = null; }, 0); }}
+      onMouseLeave={() => onHover?.(null)}>
+      <Base />
+      {TILES.map((t) => {
+        const ts = s.tiles[t.id];
+        const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
+        let fill: string;
+        if (t.kind === 'sea') fill = t.id % 3 ? 'var(--sea)' : 'var(--sea2)';
+        else if (mode === 'political' && owners.length === 1) fill = colors[owners[0][0]] + 'b0';
+        else if (mode === 'political' && owners.length > 1) fill = '#6b7280';
+        else if (mode === 'political') fill = t.desolate ? '#4a4535' : '#33402f';
+        else fill = terrainFill(t);
+        return (
+          <g key={t.id} onClick={() => { if (!drag.current?.moved) onTile(t.id); }} onMouseEnter={() => onHover?.(t.id)}>
+            <path d={t.path} fill={fill} stroke={t.kind === 'land' ? 'rgba(10,14,20,.75)' : 'rgba(255,255,255,.07)'} strokeWidth={t.kind === 'land' ? 0.9 : 0.7} strokeLinejoin="round" />
+            {t.desolate && <path d={t.path} fill="url(#hatch)" pointerEvents="none" />}
+          </g>
+        );
+      })}
+      {/* highlight layer drawn above all territories so outlines are not covered by neighbours */}
+      <g pointerEvents="none">
+        {TILES.filter((t) => highlight.has(t.id) || attackable.has(t.id)).map((t) => {
+          const atk = attackable.has(t.id), oil = boosted?.has(t.id);
+          const c = atk ? '#ef4444' : oil ? '#eab308' : '#22c55e';
+          return <path key={t.id} d={t.path} fill={atk ? 'rgba(239,68,68,.16)' : oil ? 'rgba(234,179,8,.06)' : 'rgba(34,197,94,.14)'}
+            stroke={c} strokeWidth={oil ? 1.2 : 1.8} strokeDasharray={oil ? '4 3' : undefined} />;
+        })}
+        {selected !== null && <path d={TILES[selected].path} fill="none" stroke="var(--accent)" strokeWidth={2.6} />}
+      </g>
+      <g pointerEvents="none">
+        {MAP.mountainMarks.map((m, i) => <text key={i} x={m.x} y={m.y + 3} fontSize={9} textAnchor="middle" fill="#e2b77a" stroke="#2b1d0e" strokeWidth={0.6}>▲</text>)}
+      </g>
+      <g pointerEvents="none" fontFamily="Inter, sans-serif">
+        {TILES.map((t) => {
+          const ts = s.tiles[t.id];
+          const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
+          const units = unitsByTile.get(t.id);
+          const src = ts.sources;
+          const items: JSX.Element[] = [];
+          if (owners.length) {
+            owners.forEach(([o, n], i) => items.push(
+              <g key={'c' + o} transform={`translate(${t.x - 6 + i * 9},${t.y - 5})`}>
+                <rect x={-4.5} y={-4.5} width={9} height={9} rx={1.5} fill="#f8fafc" stroke={colors[o]} strokeWidth={1.6} />
+                <text x={0} y={3} fontSize={7} textAnchor="middle" fill="#111" fontWeight={700}>{n}</text>
+              </g>));
+          }
+          const res: [string, number, string, string][] = [];
+          if (src.grain) res.push(['G', src.grain, '#65a30d', '#fff']);
+          if (src.iron) res.push(['I', src.iron, '#cbd5e1', '#111']);
+          if (src.oil) res.push(['O', src.oil, '#0f0f0f', '#fbbf24']);
+          if (ts.enrichment) res.push(['U', ts.enrichment, '#facc15', '#111']);
+          res.forEach(([l, n, bg, fg], i) => items.push(
+            <g key={'r' + l} transform={`translate(${t.x - (res.length - 1) * 5 + i * 10},${t.y - (owners.length ? 15 : 6)})`}>
+              <rect x={-4.6} y={-4} width={9.2} height={8} rx={2} fill={bg} stroke="#000" strokeWidth={0.5} />
+              <text y={2.6} fontSize={6.2} textAnchor="middle" fill={fg} fontWeight={800}>{l}{n > 1 ? n : ''}</text>
+            </g>));
+          if (units) {
+            // icon grid: one chip per owner+type, count badge when more than one
+            const entries = [...units.entries()];
+            const S = 11.5, G = 1.4, perRow = Math.min(entries.length, entries.length > 6 ? 4 : 3);
+            const top = t.y + (owners.length ? 2 : -S / 2);
+            entries.forEach(([k, n], i) => {
+              const [o, type] = k.split('|');
+              const row = Math.floor(i / perRow), col = i % perRow;
+              const inRow = Math.min(perRow, entries.length - row * perRow);
+              const x = t.x - (inRow * (S + G) - G) / 2 + col * (S + G);
+              const y = top + row * (S + G);
+              items.push(
+                <g key={'u' + k} transform={`translate(${x},${y})`}>
+                  <rect x={-0.5} y={-0.5} width={S + 1} height={S + 1} rx={2.6} fill="#0b1220" />
+                  <rect width={S} height={S} rx={2.2} fill={colors[o]} stroke="#f8fafc" strokeWidth={0.7} />
+                  <use href={`#u-${type}`} x={1} y={1} width={S - 2} height={S - 2} />
+                  {n > 1 && <g transform={`translate(${S - 1},${S - 1})`}>
+                    <circle r={3.3} fill="#0b1220" stroke={colors[o]} strokeWidth={0.6} />
+                    <text y={1.9} fontSize={4.8} textAnchor="middle" fill="#fff" fontWeight={800}>{n}</text>
+                  </g>}
+                  <title>{`${n}× ${UNITS[type as UnitType].name}`}</title>
+                </g>);
+            });
+          }
+          if (capitals.has(t.id)) items.push(<text key="cap" x={t.x - 15} y={t.y - 1.5} fontSize={10} textAnchor="middle" fill={colors[capitals.get(t.id)!]} stroke="#000" strokeWidth={0.4}>★</text>);
+          if (battleTiles.has(t.id)) items.push(<text key="b" x={t.x - 9} y={t.y + 9} fontSize={9}>⚔</text>);
+          if (nukeTiles.has(t.id)) items.push(<text key="n" x={t.x + 8} y={t.y - 6} fontSize={8} fill="#facc15">☢</text>);
+          if (Object.values(ts.bunkers).some((n) => n > 0)) items.push(<text key="bk" x={t.x - 10} y={t.y - 5} fontSize={6} fill="#cbd5e1">▣</text>);
+          if (zoomed && t.kind === 'land' && !items.length) items.push(<text key="nm" x={t.x} y={t.y + 2} fontSize={6} textAnchor="middle" fill="rgba(255,255,255,.55)">{t.name.replace(' — ', ' ')}</text>);
+          if (!items.length) return null;
+          const k = markerScale(t);
+          return <g key={t.id} transform={`translate(${t.x},${t.y}) scale(${k}) translate(${-t.x},${-t.y})`}>{items}</g>;
+        })}
+      </g>
+      {void me}
+    </svg>
+    </>
+  );
+}

@@ -1,0 +1,106 @@
+import { io } from 'socket.io-client';
+import { useEffect, useState } from 'react';
+import type { Action, GameState } from '../shared/types';
+
+export const socket = io({ autoConnect: true });
+
+interface Session { roomId: string; token: string; playerId: string }
+const KEY = 'annexation-session';
+
+// Per-tab session first (so two tabs can be two players), then the device's last session.
+// An invite link (?join=) never auto-resumes an old session.
+export function loadSession(): Session | null {
+  try {
+    const tab = sessionStorage.getItem(KEY);
+    if (tab) return JSON.parse(tab);
+    if (new URLSearchParams(location.search).has('join')) return null;
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null');
+  } catch { return null; }
+}
+function saveSession(s: Session | null) {
+  try {
+    if (s) { const v = JSON.stringify(s); sessionStorage.setItem(KEY, v); localStorage.setItem(KEY, v); }
+    else { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
+  } catch { /* ignore */ }
+}
+
+let current: GameState | null = null;
+let me: string | null = null;
+const listeners = new Set<() => void>();
+const errorListeners = new Set<(e: string) => void>();
+const emit = () => listeners.forEach((l) => l());
+
+socket.on('state', (s: GameState) => { current = s; emit(); });
+socket.on('connect', () => {
+  const sess = loadSession();
+  const fromUrl = new URLSearchParams(location.search);
+  const room = fromUrl.get('room');
+  const tok = fromUrl.get('token');
+  const resume = room && tok ? { roomId: room, token: tok } : sess;
+  if (resume) {
+    socket.emit('resume', resume, (r: { ok: boolean; playerId?: string; roomId?: string; token?: string }) => {
+      if (r.ok) { me = r.playerId!; saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! }); emit(); }
+      else saveSession(null);
+    });
+  }
+});
+
+export function useGame() {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const l = () => force((x) => x + 1);
+    listeners.add(l);
+    return () => { listeners.delete(l); };
+  }, []);
+  return { state: current, me };
+}
+
+export function onError(fn: (e: string) => void) {
+  errorListeners.add(fn);
+  return () => { errorListeners.delete(fn); };
+}
+export function reportError(e: string) { errorListeners.forEach((f) => f(e)); }
+
+export function act(a: Action): Promise<boolean> {
+  return new Promise((resolve) => {
+    socket.emit('action', a, (r: { ok: boolean; error?: string }) => {
+      if (!r.ok && r.error) reportError(r.error);
+      resolve(r.ok);
+    });
+  });
+}
+
+export function createRoom(name: string) {
+  return new Promise<string | null>((resolve) => {
+    socket.emit('create', { name }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
+      if (!r.ok) { reportError(r.error ?? 'Failed'); return resolve(null); }
+      me = r.playerId!;
+      saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! });
+      emit();
+      resolve(r.roomId!);
+    });
+  });
+}
+
+export function joinRoom(roomId: string, name: string) {
+  return new Promise<boolean>((resolve) => {
+    socket.emit('join', { roomId, name }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
+      if (!r.ok) { reportError(r.error ?? 'Failed'); return resolve(false); }
+      me = r.playerId!;
+      saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! });
+      emit();
+      resolve(true);
+    });
+  });
+}
+
+// dev-only hook for automated testing in the browser
+if (import.meta.env.DEV) {
+  (window as unknown as Record<string, unknown>).__annex = { act, get state() { return current; }, get me() { return me; } };
+}
+
+export function leaveRoom() { saveSession(null); current = null; me = null; location.href = location.pathname; }
+export function rejoinLink() {
+  const s = loadSession();
+  return s ? `${location.origin}${location.pathname}?room=${s.roomId}&token=${s.token}` : '';
+}
