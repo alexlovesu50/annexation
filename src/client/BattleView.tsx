@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BattleFxCanvas, type FxHandle } from './BattleFx';
 import { UNITS, UNIT_ABBR } from '../shared/data';
 import { UnitIcon } from './icons';
 import { TILES } from '../shared/map';
 import { allLegalMoves, autoPlacement, sideRows } from '../shared/engine/tactical';
 import { requiredPlacements } from '../shared/engine/battle';
-import type { Battle, GameState, Side, TMove } from '../shared/types';
+import type { Battle, GameState, Side, TMove, TPiece } from '../shared/types';
 import { act } from './net';
 
 const KIND_LABEL: Record<TMove['kind'], string> = {
@@ -19,33 +20,63 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
   const name = (o: string) => s.players.find((p) => p.id === o)?.name ?? o;
   const flip = mySide !== 'D'; // my side at the bottom
 
+  const count = (side: Side) => {
+    const o = side === 'A' ? b.attacker : b.defender;
+    return b.stage === 'peace' || b.stage === 'setup' ? b.force[o]?.length ?? 0 : b.pieces.filter((p) => p.side === side).length + (b.reserves[o]?.length ?? 0);
+  };
+  const logRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [b.log.length]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+
   return (
-    <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="battle">
-        <div className="col">
-          <div className="row">
-            <h2 className="grow">⚔ Battle of {TILES[b.tile].name}</h2>
-            <span className="muted">{b.domain} battle{b.mountain ? ' · mountains' : ''}{b.paratrooper ? ' · paratroopers' : ''}</span>
+    <div className={`bscreen dom-${b.domain}`}>
+      <div className="bscenery" />
+      <Cinematic b={b} me={me} name={name} />
+      <header className="bhead">
+        <button className="small" onClick={onClose}>← Back to map</button>
+        <div className="bsides">
+          <div className="bside-card" style={{ ['--c' as string]: color(b.attacker) }}>
+            <b>{name(b.attacker)}</b><small>ATTACKER · {count('A')} units</small>
           </div>
-          <div className="row" style={{ fontSize: 14 }}>
-            <span className="swatch" style={{ background: color(b.attacker) }} /> {name(b.attacker)} <span className="muted">attacker</span>
-            <span className="muted">vs</span>
-            <span className="swatch" style={{ background: color(b.defender) }} /> {name(b.defender)} <span className="muted">defender</span>
-            {b.controller && Object.entries(b.controller).map(([o, h]) => <span key={o} className="muted">({name(o)} played by {name(h)})</span>)}
+          <div className="bvs">VS</div>
+          <div className="bside-card right" style={{ ['--c' as string]: color(b.defender) }}>
+            <b>{name(b.defender)}</b><small>DEFENDER · {count('D')} units</small>
           </div>
+        </div>
+        <div className="bplace">
+          <b>⚔ {TILES[b.tile].name}</b>
+          <small>{b.domain} battle{b.mountain ? ' · mountains' : ''}{b.paratrooper ? ' · paratroopers' : ''}</small>
+          {b.controller && Object.entries(b.controller).map(([o, h]) => <small key={o}>({name(o)} played by {name(h)})</small>)}
+        </div>
+      </header>
+      <div className="bbody">
+        <main className="bcenter">
+          {(b.stage === 'peace' || (b.stage === 'setup' && (!myOwner || b.setupDone.includes(myOwner)))) && (
+            <div className="lineup">
+              {[b.defender, b.attacker].map((o) => (
+                <div key={o} className="lineup-row">
+                  {(b.force[o] ?? []).map((id) => s.units[id] && <Piece key={id} type={s.units[id].type} color={color(o)} />)}
+                </div>
+              ))}
+            </div>
+          )}
           {b.stage === 'peace' && <Peace b={b} me={me} name={name} />}
           {b.stage === 'setup' && <Setup s={s} b={b} me={me} myOwner={myOwner} mySide={mySide} flip={flip} color={color} />}
           {(b.stage === 'fight' || b.stage === 'done') && <Fight s={s} b={b} mySide={mySide} flip={flip} color={color} name={name} />}
-        </div>
-        <div className="col">
-          <div className="row"><h3 className="grow">Battle log</h3><button className="small" onClick={onClose}>Close</button></div>
-          <div className="blog">{b.log.map((l, i) => <div key={i}>{l}</div>)}</div>
+        </main>
+        <aside className="bpanel col">
+          <h3>Battle log</h3>
+          <div className="blog" ref={logRef}>{b.log.map((l, i) => <div key={i}>{l}</div>)}</div>
           {b.stage !== 'setup' && Object.entries(b.reserves).map(([o, ids]) => ids.length > 0 && (
             <div key={o} className="col" style={{ gap: 4 }}><span className="muted" style={{ fontSize: 12 }}>{name(o)} reserves</span>
               <div className="reserve">{ids.map((id) => <span key={id} className="chip">{UNITS[s.units[id]?.type ?? 'infantry'].name}</span>)}</div></div>
           ))}
           <RulesHint />
-        </div>
+        </aside>
       </div>
     </div>
   );
@@ -98,7 +129,7 @@ function Setup({ s, b, me, myOwner, mySide, flip, color }: {
       <div className="reserve">
         {unplaced.map((id) => <span key={id} className={'chip' + (pick === id ? ' on' : '')} onClick={() => setPick(id)}><UnitIcon type={s.units[id].type} size={16} color={color(myOwner)} /> {UNITS[s.units[id].type].name}</span>)}
       </div>
-      <Board flip={flip} render={(r, c) => {
+      <Board flip={flip} domain={b.domain} render={(r, c) => {
         const id = at(r, c);
         const u = id ? s.units[id] : null;
         return { cls: rows.includes(r) ? 'mine' : '', content: u ? <Piece type={u.type} color={color(myOwner)} /> : null, onClick: () => clickSq(r, c) };
@@ -145,14 +176,12 @@ function Fight({ s, b, mySide, flip, color, name }: {
           </>
         )}
       </div>
-      <Board flip={flip} render={(r, c) => {
-        const p = pieceAt(r, c);
+      <Board flip={flip} domain={b.domain} pieces={b.pieces} color={color} selected={sel} render={(r, c) => {
         const opts = selMoves.filter((m) => m.to[0] === r && m.to[1] === c);
         const kill = opts.some((m) => m.kills.length > 0);
-        const isSel = p && p.id === sel;
         return {
-          cls: `${opts.length ? (kill ? 'kill' : 'target') : ''} ${isSel ? 'selected' : ''}`,
-          content: p ? <Piece type={p.type} color={color(p.owner)} /> : null,
+          cls: opts.length ? (kill ? 'kill' : 'target') : '',
+          content: null,
           onClick: () => clickSq(r, c),
         };
       }} />
@@ -174,16 +203,114 @@ function Fight({ s, b, mySide, flip, color, name }: {
   );
 }
 
-function Board({ flip, render }: { flip: boolean; render: (r: number, c: number) => { cls: string; content: React.ReactNode; onClick: () => void } }) {
+function Board({ flip, domain, render, pieces, color, selected }: {
+  flip: boolean; domain: Battle['domain'];
+  render: (r: number, c: number) => { cls: string; content: React.ReactNode; onClick: () => void };
+  pieces?: TPiece[]; color?: (o: string) => string; selected?: string | null;
+}) {
   const rows = flip ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+  const stage = useRef<HTMLDivElement>(null);
+  const fx = useRef<FxHandle>(null);
+  const [shake, setShake] = useState(0);
+  const prev = useRef<TPiece[] | undefined>(pieces);
+  // square centre in stage pixels (the board is tilted, so ask the DOM)
+  const at = (r: number, c: number) => {
+    const el = stage.current?.querySelector<HTMLElement>(`[data-sq="${r}-${c}"]`);
+    const sr = stage.current!.getBoundingClientRect();
+    const q = el!.getBoundingClientRect();
+    return { x: q.left + q.width / 2 - sr.left, y: q.top + q.height / 2 - sr.top };
+  };
+  useEffect(() => {
+    const before = prev.current;
+    prev.current = pieces;
+    if (!pieces || !before || before === pieces || !stage.current) return;
+    const now = new Map(pieces.map((p) => [p.id, p]));
+    const killed = before.filter((p) => !now.has(p.id));
+    const moved = pieces.filter((p) => { const o = before.find((q) => q.id === p.id); return o && (o.r !== p.r || o.c !== p.c); });
+    for (const m of moved) {
+      const o = before.find((q) => q.id === m.id)!;
+      const a = at(o.r, o.c);
+      fx.current?.dust(a.x, a.y);
+    }
+    if (!killed.length) return;
+    const timers: number[] = [];
+    timers.push(window.setTimeout(() => {
+      for (const k of killed) {
+        const hit = at(k.r, k.c);
+        const capturer = moved.find((m) => m.r === k.r && m.c === k.c);
+        if (!capturer) {
+          // ranged / flyby / bomb: trace from the nearest enemy piece
+          const sh = pieces.filter((p) => p.side !== k.side)
+            .sort((p, q) => Math.hypot(p.r - k.r, p.c - k.c) - Math.hypot(q.r - k.r, q.c - k.c))[0];
+          if (sh) { const f = at(sh.r, sh.c); fx.current?.tracer(f.x, f.y, hit.x, hit.y); }
+        }
+        const big = k.type === 'battleship' || k.type === 'carrier' || k.type === 'tank' || k.type === 'bomber';
+        timers.push(window.setTimeout(() => fx.current?.explode(hit.x, hit.y, big ? 1.3 : 1), capturer ? 0 : 160));
+      }
+      setShake((n) => n + 1);
+    }, moved.length ? 380 : 60));
+    return () => timers.forEach(clearTimeout);
+  }, [pieces]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div className="board">
-      {rows.map((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((c) => {
-        const x = render(r, c);
-        return <div key={`${r}-${c}`} className={`sq ${(r + c) % 2 ? 'dark' : 'light'} ${x.cls}`} onClick={x.onClick}
-          style={r === 3 ? { borderTop: flip ? '2px solid #3b2f1e' : undefined, borderBottom: flip ? undefined : '2px solid #3b2f1e' } : undefined}>{x.content}</div>;
-      }))}
+    <div ref={stage} className={`stage dom-${domain}`}>
+      <div key={shake} className={`tilt ${shake ? 'shake' : ''}`}>
+        <div className="board">
+          {rows.map((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((c) => {
+            const x = render(r, c);
+            return <div key={`${r}-${c}`} data-sq={`${r}-${c}`} className={`sq ${(r + c) % 2 ? 'dark' : 'light'} ${x.cls}`} onClick={x.onClick}
+              style={r === 3 ? { borderTop: flip ? '2px solid rgba(255,80,60,.55)' : undefined, borderBottom: flip ? undefined : '2px solid rgba(255,80,60,.55)' } : undefined}>{x.content}</div>;
+          }))}
+        </div>
+        {pieces && color && (
+          <div className="plane">
+            {pieces.map((p) => (
+              <div key={p.id} className={`token ${p.id === selected ? 'sel' : ''}`} style={{ left: `${p.c * 12.5}%`, top: `${rows.indexOf(p.r) * 12.5}%` }}>
+                <Piece type={p.type} color={color(p.owner)} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <BattleFxCanvas ref={fx} />
     </div>
+  );
+}
+
+/** Letterbox intro when the battle opens, a flash when fighting starts, and a banner when it ends. */
+function Cinematic({ b, me, name }: { b: Battle; me: string; name: (o: string) => string }) {
+  const [intro, setIntro] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setIntro(false), 2300); return () => clearTimeout(t); }, []);
+  const [engage, setEngage] = useState(false);
+  const lastStage = useRef(b.stage);
+  useEffect(() => {
+    const was = lastStage.current;
+    lastStage.current = b.stage;
+    if (was !== b.stage && b.stage === 'fight') {
+      setEngage(true);
+      const t = setTimeout(() => setEngage(false), 1400);
+      return () => clearTimeout(t);
+    }
+  }, [b.stage]);
+  const involved = me === b.attacker || me === b.defender;
+  const won = b.result?.winner === me;
+  return (
+    <>
+      {intro && (
+        <div className="cine">
+          <div className="bar top" /><div className="bar bot" />
+          <div className="cine-title">
+            <small>{b.domain === 'sea' ? 'NAVAL ENGAGEMENT' : b.domain === 'air' ? 'AIR BATTLE' : 'GROUND ASSAULT'}</small>
+            <b>BATTLE OF {TILES[b.tile].name.toUpperCase()}</b>
+            <span>{name(b.attacker)} <i>vs</i> {name(b.defender)}</span>
+          </div>
+        </div>
+      )}
+      {engage && <div className="cine-flash">ENGAGE!</div>}
+      {b.stage === 'done' && b.result && (
+        <div className={`cine-result ${involved ? (won ? 'win' : 'lose') : ''}`}>{involved ? (won ? 'VICTORY' : 'DEFEAT') : `${name(b.result.winner).toUpperCase()} WINS`}</div>
+      )}
+    </>
   );
 }
 

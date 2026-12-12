@@ -1,0 +1,417 @@
+// Three.js globe scene: textured earth, atmosphere, 3D unit models, animated moves and battle effects.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { TILES } from '../../shared/map';
+import { UNITS, UNIT_ORDER } from '../../shared/data';
+import type { Unit, UnitType } from '../../shared/types';
+import { arcPoint, frameAt, mapToVec, outlinePoints, pickTile, tileVec, uvToMap } from './geo';
+import { badge, buildUnit } from './models';
+import { Fx } from './fx';
+import { TEX_H, TEX_W } from './paint';
+
+const markerScale = (t: number) => Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(TILES[t].area) * 0.45));
+const ORDER = new Map(UNIT_ORDER.map((t, i) => [t, i]));
+const UNIT_SIZE = 0.015;
+
+export interface Move { ids: string[]; from: number; to: number; owner: string; type: UnitType; count: number }
+interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number }
+interface Flyer { obj: THREE.Object3D; c: THREE.Vector3; e: THREE.Vector3; n: THREE.Vector3; r: number; ph: number; alt: number }
+
+export class GlobeScene {
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+  canvas: HTMLCanvasElement;
+  tex: THREE.CanvasTexture;
+  private globe: THREE.Mesh;
+  private clouds: THREE.Mesh;
+  private units = new THREE.Group();
+  private movers: Mover[] = [];
+  private flyers: Flyer[] = [];
+  private bobbers: { obj: THREE.Object3D; base: THREE.Vector3; up: THREE.Vector3; ph: number }[] = [];
+  private fx = new Fx();
+  private hoverLine?: THREE.LineSegments;
+  private selLine?: THREE.LineSegments;
+  private battleRings = new Map<number, THREE.Mesh>();
+  private battleTimer = 0;
+  private moving = new Set<string>();
+  private lastUnits: Record<string, Unit> = {};
+  private colors: Record<string, string> = {};
+  private unitsDirty = false;
+  private fly?: { from: THREE.Vector3; to: THREE.Vector3; dist0: number; dist1: number; t: number; dur: number };
+  private raf = 0;
+  private clock = new THREE.Clock();
+  private ro: ResizeObserver;
+  private ray = new THREE.Raycaster();
+  onTile?: (t: number) => void;
+  onHover?: (t: number | null) => void;
+
+  constructor(private host: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    host.appendChild(this.renderer.domElement);
+    this.renderer.domElement.style.display = 'block';
+
+    this.camera = new THREE.PerspectiveCamera(38, 1, 0.005, 200);
+    this.camera.position.set(0, 0.6, 2.9);
+    this.scene.add(this.camera);
+    this.scene.background = new THREE.Color(0x02040a);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enablePan = false;
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.minDistance = 1.08;
+    this.controls.maxDistance = 4.5;
+    this.controls.zoomSpeed = 0.9;
+
+    // lights: key light rides with the camera so the visible side is always lit
+    this.scene.add(new THREE.AmbientLight(0xbfd4ff, 0.55));
+    const key = new THREE.DirectionalLight(0xfff4e0, 2.2);
+    key.position.set(1.5, 1.2, 2);
+    this.camera.add(key);
+    key.target.position.set(0, 0, -3);
+    this.camera.add(key.target);
+    const rim = new THREE.DirectionalLight(0x6fa8ff, 0.8);
+    rim.position.set(-2, -0.5, -1.5);
+    this.camera.add(rim);
+
+    // earth
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = TEX_W; this.canvas.height = TEX_H;
+    this.tex = new THREE.CanvasTexture(this.canvas);
+    this.tex.colorSpace = THREE.SRGBColorSpace;
+    this.tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    this.globe = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 128), new THREE.MeshStandardMaterial({ map: this.tex, roughness: 0.82, metalness: 0.05 }));
+    this.scene.add(this.globe);
+
+    // atmosphere glow
+    const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.05, 96, 64), new THREE.ShaderMaterial({
+      vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vP = mv.xyz; gl_Position = projectionMatrix*mv; }',
+      fragmentShader: 'varying vec3 vN; varying vec3 vP; void main(){ float f = pow(clamp(0.74 + dot(normalize(vP), vN), 0., 1.), 4.0); gl_FragColor = vec4(0.35,0.65,1.0,1.0)*f*1.1; }',
+      side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    }));
+    this.scene.add(atmo);
+    // inner rim (fresnel) on the globe itself
+    const rimMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0008, 96, 64), new THREE.ShaderMaterial({
+      vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vP = mv.xyz; gl_Position = projectionMatrix*mv; }',
+      fragmentShader: 'varying vec3 vN; varying vec3 vP; void main(){ float f = pow(1. - abs(dot(normalize(-vP), vN)), 4.0); gl_FragColor = vec4(0.4,0.7,1.0,1.0)*f*0.9; }',
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    }));
+    this.scene.add(rimMesh);
+
+    this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshStandardMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
+    this.scene.add(this.clouds);
+    this.scene.add(stars());
+    this.scene.add(this.units, this.fx.group);
+
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(host);
+    this.resize();
+    this.bindPointer();
+    this.loop();
+  }
+
+  private resize() {
+    const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private bindPointer() {
+    const el = this.renderer.domElement;
+    let down: { x: number; y: number } | null = null;
+    let hoverQueued = false, lastEv: PointerEvent | null = null;
+    el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; this.fly = undefined; });
+    el.addEventListener('pointerup', (e) => {
+      if (down && Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) < 6) {
+        const t = this.pick(e.clientX, e.clientY);
+        if (t !== null) this.onTile?.(t);
+      }
+      down = null;
+    });
+    el.addEventListener('pointermove', (e) => {
+      lastEv = e;
+      if (hoverQueued) return;
+      hoverQueued = true;
+      requestAnimationFrame(() => {
+        hoverQueued = false;
+        if (!lastEv || (down && lastEv.buttons)) return;
+        const t = this.pick(lastEv.clientX, lastEv.clientY);
+        this.setHover(t);
+        this.onHover?.(t);
+      });
+    });
+    el.addEventListener('pointerleave', () => { this.setHover(null); this.onHover?.(null); });
+  }
+
+  pick(cx: number, cy: number): number | null {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);
+    const hit = this.ray.intersectObject(this.globe)[0];
+    if (!hit?.uv) return null;
+    const { x, y } = uvToMap(hit.uv.x, hit.uv.y);
+    return pickTile(x, y);
+  }
+
+  textureChanged() { this.tex.needsUpdate = true; }
+
+  private outline(t: number | null, prev: THREE.LineSegments | undefined, color: number, width: number) {
+    if (prev) { this.scene.remove(prev); prev.geometry.dispose(); }
+    if (t === null) return undefined;
+    const g = new THREE.BufferGeometry().setFromPoints(outlinePoints(t, 1.002 + width * 0.0005));
+    const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: true }));
+    this.scene.add(l);
+    return l;
+  }
+  private hoverT: number | null = null;
+  setHover(t: number | null) { if (t === this.hoverT) return; this.hoverT = t; this.hoverLine = this.outline(t, this.hoverLine, 0xffffff, 1); }
+  private selT: number | null = null;
+  setSelected(t: number | null) { if (t === this.selT) return; this.selT = t; this.selLine = this.outline(t, this.selLine, 0xf0b429, 2); }
+
+  /** Smoothly rotate the camera to look at a tile. */
+  flyTo(t: number, dist?: number) {
+    const to = tileVec(t);
+    const d0 = this.camera.position.length();
+    this.fly = { from: this.camera.position.clone().normalize(), to, dist0: d0, dist1: dist ?? Math.min(d0, 2.1), t: 0, dur: 1.4 };
+  }
+
+  zoom(f: number) {
+    const d = this.camera.position.length();
+    const alt = Math.min(this.controls.maxDistance - 1, Math.max(this.controls.minDistance - 1, (d - 1) * f));
+    const dir = this.camera.position.clone().normalize();
+    this.fly = { from: dir, to: dir.clone(), dist0: d, dist1: 1 + alt, t: 0, dur: 0.4 };
+  }
+
+  setUnits(units: Record<string, Unit>, colors: Record<string, string>) {
+    this.lastUnits = units; this.colors = colors; this.unitsDirty = true;
+  }
+
+  private rebuildUnits() {
+    this.unitsDirty = false;
+    for (const c of [...this.units.children]) this.units.remove(c);
+    this.flyers = []; this.bobbers = [];
+    const byTile = new Map<number, Map<string, number>>();
+    for (const u of Object.values(this.lastUnits)) {
+      if (u.carriedBy || this.moving.has(u.id)) continue;
+      if (!byTile.has(u.tile)) byTile.set(u.tile, new Map());
+      const m = byTile.get(u.tile)!;
+      const k = `${u.owner}|${u.type}`;
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    for (const [t, m] of byTile) {
+      const entries = [...m.entries()].sort(([a], [b]) => {
+        const [oa, ta] = a.split('|'), [ob, tb] = b.split('|');
+        return oa === ob ? ORDER.get(ta as UnitType)! - ORDER.get(tb as UnitType)! : oa < ob ? -1 : 1;
+      });
+      const k = markerScale(t);
+      const center = mapToVec(TILES[t].x, TILES[t].y + 5 * k);
+      const { up, east, north } = frameAt(center);
+      const cols = Math.ceil(Math.sqrt(entries.length));
+      const sp = UNIT_SIZE * 1.5 * k;
+      entries.forEach(([key, n], i) => {
+        const [owner, type] = key.split('|') as [string, UnitType];
+        const row = Math.floor(i / cols), col = i % cols;
+        const inRow = Math.min(cols, entries.length - row * cols);
+        const pos = center.clone()
+          .addScaledVector(east, (col - (inRow - 1) / 2) * sp)
+          .addScaledVector(north, -row * sp);
+        const obj = this.makeUnit(type, owner, n, k);
+        const air = UNITS[type].domain === 'air';
+        if (air) {
+          this.flyers.push({ obj, c: pos.clone().normalize(), e: east.clone(), n: north.clone(), r: sp * 0.6, ph: Math.random() * 6.28, alt: 0.012 * k });
+        } else {
+          orient(obj, pos.normalize().multiplyScalar(1.0004), east);
+          if (UNITS[type].domain === 'sea') this.bobbers.push({ obj, base: obj.position.clone(), up: up.clone(), ph: Math.random() * 6.28 });
+        }
+        this.units.add(obj);
+      });
+    }
+  }
+
+  private makeUnit(type: UnitType, owner: string, n: number, k: number) {
+    const g = new THREE.Group();
+    const m = buildUnit(type, this.colors[owner] ?? '#888');
+    m.scale.setScalar(UNIT_SIZE * k);
+    g.add(m);
+    if (n > 1) {
+      const b = badge(n, this.colors[owner] ?? '#888');
+      b.scale.setScalar(UNIT_SIZE * 0.85 * k);
+      b.position.set(UNIT_SIZE * 0.45 * k, UNIT_SIZE * 1.0 * k, 0);
+      g.add(b);
+    }
+    return g;
+  }
+
+  /** Animate groups of units travelling between tiles. */
+  animateMoves(moves: Move[]) {
+    for (const mv of moves) {
+      const air = UNITS[mv.type].domain === 'air';
+      const a = tileVec(mv.from), b = tileVec(mv.to);
+      const ang = a.angleTo(b);
+      const lift = air ? 0.02 + ang * 0.35 : UNITS[mv.type].domain === 'sea' ? 0.0004 : 0.002 + ang * 0.05;
+      const dur = Math.min(3.2, 1.1 + ang * 9);
+      const obj = this.makeUnit(mv.type, mv.owner, mv.count, 1);
+      this.units.add(obj);
+      // glowing trail along the path
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 48; i++) pts.push(arcPoint(a, b, i / 48, lift + 0.002));
+      const trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineDashedMaterial({ color: this.colors[mv.owner] ?? '#fff', dashSize: 0.006, gapSize: 0.004, transparent: true, opacity: 0.9 }));
+      trail.computeLineDistances();
+      this.scene.add(trail);
+      for (const id of mv.ids) this.moving.add(id);
+      this.movers.push({ obj, a, b, lift, t: 0, dur, ids: mv.ids, trail, air, to: mv.to });
+    }
+    if (moves.length) this.unitsDirty = true;
+  }
+
+  /** Units destroyed on a tile. */
+  boom(t: number, k = 1) { this.fx.explode(tileVec(t, 1.001), k); }
+  /** Tile changed hands. */
+  capture(t: number, color: string) {
+    const p = tileVec(t, 1.001);
+    this.fx.shockwave(p, 0.12, 1.4, new THREE.Color(color).getHex());
+    this.fx.flash(p.clone().multiplyScalar(1.004), 3, new THREE.Color(color).getHex());
+  }
+
+  setBattles(tiles: Set<number>) {
+    for (const [t, m] of this.battleRings) if (!tiles.has(t)) { this.scene.remove(m); this.battleRings.delete(t); }
+    for (const t of tiles) {
+      if (this.battleRings.has(t)) continue;
+      const k = markerScale(t);
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const up = tileVec(t);
+      m.position.copy(up).multiplyScalar(1.0012);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), up);
+      m.userData.k = 0.035 * k;
+      this.scene.add(m);
+      this.battleRings.set(t, m);
+      this.fx.shockwave(up, 0.12 * k, 1, 0xff4040);
+    }
+  }
+
+  private loop = () => {
+    this.raf = requestAnimationFrame(this.loop);
+    const dt = Math.min(0.05, this.clock.getDelta());
+    const time = this.clock.elapsedTime;
+    const dist = this.camera.position.length();
+    this.controls.rotateSpeed = Math.max(0.05, (dist - 1) * 0.55);
+    this.controls.zoomSpeed = Math.max(0.3, (dist - 1) * 0.8);
+
+    if (this.fly) {
+      const f = this.fly;
+      f.t += dt / f.dur;
+      const e = f.t >= 1 ? 1 : 1 - Math.pow(1 - f.t, 3);
+      const p = arcPoint(f.from, f.to, e, 0).setLength(f.dist0 + (f.dist1 - f.dist0) * e);
+      this.camera.position.copy(p);
+      if (f.t >= 1) this.fly = undefined;
+    }
+    this.controls.update();
+
+    for (let i = this.movers.length - 1; i >= 0; i--) {
+      const m = this.movers[i];
+      m.t += dt / m.dur;
+      const e = m.t >= 1 ? 1 : m.t < 0.5 ? 2 * m.t * m.t : 1 - Math.pow(-2 * m.t + 2, 2) / 2;
+      const p = arcPoint(m.a, m.b, e, m.lift).multiplyScalar(1.0004);
+      const ahead = arcPoint(m.a, m.b, Math.min(1, e + 0.01), m.lift).multiplyScalar(1.0004);
+      orient(m.obj, p, ahead.sub(p));
+      (m.trail.material as THREE.LineDashedMaterial).opacity = 0.9 * (1 - Math.max(0, m.t - 0.6) / 0.4);
+      if (Math.random() < dt * 8) this.fx.smoke(p, 0.25);
+      if (m.t >= 1) {
+        this.units.remove(m.obj);
+        this.scene.remove(m.trail); m.trail.geometry.dispose();
+        for (const id of m.ids) this.moving.delete(id);
+        this.movers.splice(i, 1);
+        this.fx.shockwave(m.b, 0.04, 0.6, 0xaad4ff);
+        this.unitsDirty = true;
+      }
+    }
+    if (this.unitsDirty) this.rebuildUnits();
+
+    for (const f of this.flyers) {
+      const a = time * 0.9 + f.ph;
+      const pos = f.c.clone().addScaledVector(f.e, Math.cos(a) * f.r).addScaledVector(f.n, Math.sin(a) * f.r).setLength(1 + f.alt);
+      const fwd = f.e.clone().multiplyScalar(-Math.sin(a)).addScaledVector(f.n, Math.cos(a));
+      orient(f.obj, pos, fwd);
+      f.obj.rotateX(-0.35);
+    }
+    for (const b of this.bobbers) b.obj.position.copy(b.base).addScaledVector(b.up, Math.sin(time * 2 + b.ph) * 0.0003);
+
+    // battles: pulsing rings, gunfire and the odd explosion
+    this.battleTimer += dt;
+    for (const [t, m] of this.battleRings) {
+      const s = m.userData.k * (1 + 0.15 * Math.sin(time * 5));
+      m.scale.setScalar(s);
+      (m.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(time * 5);
+      const c = tileVec(t, 1.002);
+      if (Math.random() < dt * 6) this.fx.flash(jitter(c, m.userData.k * 0.8), 0.8);
+      if (Math.random() < dt * 1.2) this.fx.explode(jitter(c, m.userData.k * 0.7), 0.3);
+      if (Math.random() < dt * 3) this.fx.smoke(jitter(c, m.userData.k * 0.5), 0.6);
+    }
+
+    this.clouds.rotation.y += dt * 0.004;
+    (this.clouds.material as THREE.MeshStandardMaterial).opacity = Math.min(0.35, Math.max(0, (dist - 1.35) * 0.4));
+    this.fx.update(dt);
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    this.ro.disconnect();
+    this.controls.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+}
+
+/** Place obj at surface point p with its +X axis pointing along `fwd` (tangent). */
+function orient(obj: THREE.Object3D, p: THREE.Vector3, fwd: THREE.Vector3) {
+  const up = p.clone().normalize();
+  const x = fwd.clone().addScaledVector(up, -fwd.dot(up));
+  if (x.lengthSq() < 1e-12) x.set(1, 0, 0).addScaledVector(up, -up.x);
+  x.normalize();
+  const z = x.clone().cross(up);
+  obj.position.copy(p);
+  obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, z));
+}
+
+function jitter(c: THREE.Vector3, r: number) {
+  return c.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2 * r, (Math.random() - 0.5) * 2 * r, (Math.random() - 0.5) * 2 * r)).setLength(c.length());
+}
+
+function stars() {
+  const n = 4000, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3().randomDirection().multiplyScalar(60 + Math.random() * 40);
+    pos.set([v.x, v.y, v.z], i * 3);
+    const c = new THREE.Color().setHSL(0.55 + Math.random() * 0.15, 0.4, 0.6 + Math.random() * 0.4);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ size: 0.25, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: 0.9 }));
+}
+
+function cloudTexture() {
+  const W = 1024, H = 512;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d')!;
+  for (let i = 0; i < 1400; i++) {
+    const x = Math.random() * W, y = H * (0.1 + 0.8 * Math.random());
+    const r = 6 + Math.random() * 28;
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,255,255,${0.05 + Math.random() * 0.12})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.beginPath(); c.ellipse(x, y, r * 2.2, r, 0, 0, Math.PI * 2); c.fill();
+    if (x < 60) { c.beginPath(); c.ellipse(x + W, y, r * 2.2, r, 0, 0, Math.PI * 2); c.fill(); }
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

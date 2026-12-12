@@ -8,6 +8,7 @@ import { validUnitPlacement } from '../shared/engine/setup';
 import { styleLabel } from '../shared/bot/styles';
 import type { BuyItem, GameState, Player, Unit, UnitType } from '../shared/types';
 import { MapView } from './MapView';
+import { GlobeView } from './globe/GlobeView';
 import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
 import { act, leaveRoom, rejoinLink } from './net';
@@ -31,6 +32,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [selUnits, setSelUnits] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState<Tab>('command');
   const [mode, setMode] = useState<'political' | 'terrain'>('political');
+  const [view, setView] = useState<'globe' | 'flat'>(() => (localStorage.getItem('annex.view') === 'flat' ? 'flat' : 'globe'));
+  useEffect(() => { localStorage.setItem('annex.view', view); }, [view]);
   const [placing, setPlacing] = useState<UnitType | null>(null);
   const [raid, setRaid] = useState<'dev' | 'enrichment' | null>(null);
   const [aim, setAim] = useState<Aim>(null);
@@ -141,8 +144,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       <TopBar s={s} p={p} />
       <div className="main">
         <div className="mapwrap">
-          <MapView s={s} me={me} selected={sel} mode={mode}
-            highlight={aim ? aimSet : placeable.size ? placeable : reach.ok} attackable={aim ? new Set() : reach.atk} boosted={aim ? new Set() : reach.boosted} onTile={onTile} onHover={setHover} />
+          {(() => { const MapC = view === 'globe' ? GlobeView : MapView; return <MapC key={view} s={s} me={me} selected={sel} mode={mode}
+            highlight={aim ? aimSet : placeable.size ? placeable : reach.ok} attackable={aim ? new Set() : reach.atk} boosted={aim ? new Set() : reach.boosted} onTile={onTile} onHover={setHover} />; })()}
           <Banner s={s} me={me} placing={placing} aim={aim} />
           {selUnits.size > 0 && (
             <div className="movebar">
@@ -157,6 +160,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             </div>
           )}
           <div className="mapctl">
+            <button className="small" onClick={() => setView(view === 'globe' ? 'flat' : 'globe')}>{view === 'globe' ? '2D map' : '3D globe'}</button>
             <button className="small" onClick={() => setMode(mode === 'political' ? 'terrain' : 'political')}>{mode === 'political' ? 'Terrain view' : 'Political view'}</button>
           </div>
           <div className="legend">
@@ -179,7 +183,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
                 <PhasePanel s={s} p={p} placing={placing} setPlacing={setPlacing} setOpenBattle={setOpenBattle}
                   icbmTargets={icbmTargets} setIcbmTargets={setIcbmTargets} setAim={setAim} />
                 {sel !== null && <TilePanel s={s} p={p} tile={sel} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} />}
-                {sel === null && <p className="muted" style={{ fontSize: 13 }}>Click a tile to inspect it. Scroll to zoom, drag to pan.</p>}
+                {sel === null && <p className="muted" style={{ fontSize: 13 }}>Click a tile to inspect it. Scroll to zoom, drag to rotate.</p>}
               </>
             )}
             {tab === 'nation' && <NationPanel s={s} p={p} />}

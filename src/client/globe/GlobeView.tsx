@@ -1,0 +1,91 @@
+import { useEffect, useMemo, useRef } from 'react';
+import type { Unit } from '../../shared/types';
+import type { MapProps } from '../MapView';
+import { GlobeScene, type Move } from './scene';
+import { paintMap } from './paint';
+
+const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '');
+
+export function GlobeView({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover }: MapProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const scene = useRef<GlobeScene | null>(null);
+  const prev = useRef<{ units: Record<string, Unit>; cities: Record<number, string>; battles: Set<string> } | null>(null);
+
+  useEffect(() => {
+    const g = new GlobeScene(host.current!);
+    scene.current = g;
+    if (import.meta.env.DEV) (window as unknown as { __globe: GlobeScene }).__globe = g; // debugging hook
+    return () => { g.dispose(); scene.current = null; };
+  }, []);
+  useEffect(() => { if (scene.current) { scene.current.onTile = onTile; scene.current.onHover = onHover; } });
+
+  // repaint the texture only when something drawn on it changed
+  const hk = key(highlight), ak = key(attackable), bk = key(boosted);
+  const sets = useMemo(() => ({ highlight, attackable, boosted }), [hk, ak, bk]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const g = scene.current;
+    if (!g) return;
+    paintMap(g.canvas, { s, mode, ...sets });
+    g.textureChanged();
+  }, [s.tiles, s.players, s.units, mode, sets]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { scene.current?.setSelected(selected); }, [selected]);
+
+  // first view: my capital
+  const capital = s.players.find((p) => p.id === me)?.capitalTile ?? null;
+  const flown = useRef(false);
+  useEffect(() => {
+    if (capital === null || flown.current || !scene.current) return;
+    flown.current = true;
+    scene.current.flyTo(capital, 2.2);
+  }, [capital]);
+
+  // units, moves, deaths, captures, battles
+  useEffect(() => {
+    const g = scene.current;
+    if (!g) return;
+    const colors = Object.fromEntries(s.players.map((p) => [p.id, p.color]));
+    const cities: Record<number, string> = {};
+    s.tiles.forEach((t, i) => {
+      const o = Object.entries(t.cities).filter(([, n]) => n > 0);
+      if (o.length === 1) cities[i] = o[0][0];
+    });
+    const live = s.battles.filter((b) => b.stage !== 'done');
+    const battleIds = new Set(live.map((b) => b.id));
+    const p = prev.current;
+    if (p) {
+      const groups = new Map<string, Move>();
+      const deaths = new Map<number, number>();
+      for (const u of Object.values(s.units)) {
+        const o = p.units[u.id];
+        if (!o || o.tile === u.tile || u.carriedBy) continue;
+        const k = `${o.tile}|${u.tile}|${u.owner}|${u.type}`;
+        const m = groups.get(k) ?? { ids: [], from: o.tile, to: u.tile, owner: u.owner, type: u.type, count: 0 };
+        m.ids.push(u.id); m.count++;
+        groups.set(k, m);
+      }
+      if (s.phase.startsWith('mil')) {
+        for (const o of Object.values(p.units)) if (!s.units[o.id] && !o.carriedBy) deaths.set(o.tile, (deaths.get(o.tile) ?? 0) + 1);
+      }
+      g.animateMoves([...groups.values()]);
+      for (const [t, n] of deaths) g.boom(t, Math.min(1.6, 0.6 + n * 0.25));
+      for (const [t, o] of Object.entries(cities)) if (p.cities[+t] && p.cities[+t] !== o) g.capture(+t, colors[o] ?? '#fff');
+      const mine = live.find((b) => !p.battles.has(b.id) && (b.attacker === me || b.defender === me));
+      if (mine) g.flyTo(mine.tile, 1.6);
+    }
+    g.setUnits(s.units, colors);
+    g.setBattles(new Set(live.map((b) => b.tile)));
+    prev.current = { units: s.units, cities, battles: battleIds };
+  }, [s.units, s.players, s.tiles, s.battles, s.phase, me]);
+
+  return (
+    <>
+      <div ref={host} style={{ position: 'absolute', inset: 0 }} />
+      <div style={{ position: 'absolute', right: 10, bottom: 10, display: 'flex', flexDirection: 'column', gap: 4, zIndex: 4 }}>
+        <button className="small" onClick={() => scene.current?.zoom(0.75)}>＋</button>
+        <button className="small" onClick={() => scene.current?.zoom(1.33)}>－</button>
+        <button className="small" title="Center on capital" onClick={() => capital !== null && scene.current?.flyTo(capital, 2.2)}>⌂</button>
+      </div>
+    </>
+  );
+}
