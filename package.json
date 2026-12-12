@@ -35,6 +35,7 @@
     "concurrently": "^9.1.0",
     "d3-delaunay": "^6.0.4",
     "d3-geo": "^3.1.1",
+    "jpeg-js": "^0.4.4",
     "polygon-clipping": "^0.15.7",
     "topojson-client": "^3.1.0",
     "typescript": "^5.7.2",

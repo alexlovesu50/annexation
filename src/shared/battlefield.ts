@@ -1,6 +1,7 @@
 // Realism v2 §3.1: deterministic battlefields built from each territory's real geography.
 // Pure and shared — the server (battle engine) and the client (rendering) build the exact same field.
 import { TILES, isSea } from './map';
+import realProfiles from './terrain-profiles.json';
 
 export const FIELD_N = 96;          // cells per side
 export const CELL_M = 125;          // metres per cell → 12 km square
@@ -19,6 +20,7 @@ export interface TerrainProfile {
   elev: number[];                                // 8×8 metres, row-major from the north-west corner
   cover: Partial<Record<CoverName, number>>;     // fractions of the land area
   coast?: number;                                // bearing toward the sea if the area touches it
+  rough?: number;                                // std-dev of elevation within ~40 km (metres): local ruggedness the coarse grid smooths out
 }
 
 export interface Battlefield {
@@ -92,7 +94,7 @@ function bearing(x0: number, y0: number, x1: number, y1: number) {
 }
 const sideOf = (b: number): 'N' | 'E' | 'S' | 'W' => (['N', 'E', 'S', 'W'] as const)[Math.round(b / 90) % 4];
 
-let profiles: Record<number, TerrainProfile> = {};
+let profiles: Record<number, TerrainProfile> = realProfiles as unknown as Record<number, TerrainProfile>;
 /** Install preprocessed profiles (from public data or a bundled JSON). */
 export function setTerrainProfiles(p: Record<number, TerrainProfile>) { profiles = p; cache.clear(); }
 export const hasProfile = (tile: number) => !!profiles[tile];
@@ -115,7 +117,7 @@ export function generateBattlefield(tile: number, opts: { from?: number; cities?
 
   // relief: bilinear macro grid + fractal detail scaled by local relief
   const E = prof.elev, en = Math.round(Math.sqrt(E.length));
-  const minE = Math.min(...E), maxE = Math.max(...E), relief = Math.max(30, maxE - minE);
+  const minE = Math.min(...E), maxE = Math.max(...E), relief = Math.max(30, maxE - minE, (prof.rough ?? 0) * 2.2);
   const macro = (u: number, v: number) => {
     const x = u * (en - 1), y = v * (en - 1), x0 = Math.min(en - 2, Math.floor(x)), y0 = Math.min(en - 2, Math.floor(y));
     const fx = x - x0, fy = y - y0, at = (i: number, j: number) => E[j * en + i];
@@ -168,7 +170,12 @@ export function generateBattlefield(tile: number, opts: { from?: number; cities?
   const total = order.reduce((a, c) => a + (prof.cover[c] ?? 0), 0) || 1;
   const cuts: [CoverName, number][] = [];
   let acc = 0;
-  for (const c of order) { acc += (prof.cover[c] ?? 0) / total; cuts.push([c, acc]); }
+  // noise field biased so forest climbs the hills and farmland keeps to the flats; cut by quantiles so area shares match the data
+  const mval = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) mval[j * n + i] = mix(i / 14, j / 14) * 0.85 + detail(i / 4, j / 4) * 0.15 - ((height[j * n + i] - minE) / relief) * 0.12;
+  const sorted = Float32Array.from(mval).sort();
+  for (const c of order) { acc += (prof.cover[c] ?? 0) / total; cuts.push([c, sorted[Math.min(sorted.length - 1, Math.floor(acc * (sorted.length - 1)))]]); }
+  if (cuts.length) cuts[cuts.length - 1][1] = Infinity;
   const snowLine = Math.max(minE + relief * 0.82, 2600);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const k = j * n + i;
@@ -177,7 +184,7 @@ export function generateBattlefield(tile: number, opts: { from?: number; cities?
     const sx = i > 0 && i < n - 1 ? (height[k + 1] - height[k - 1]) / (2 * CELL_M) : 0;
     const sy = j > 0 && j < n - 1 ? (height[k + n] - height[k - n]) / (2 * CELL_M) : 0;
     const slope = Math.hypot(sx, sy);
-    const m = mix(i / 14, j / 14) * 0.85 + detail(i / 4, j / 4) * 0.15;
+    const m = mval[k];
     let c: CoverName = cuts.find(([, x]) => m <= x)?.[0] ?? 'open';
     if (c === 'wetland' && wet(i / 10, j / 10) < 0.45) c = 'open';
     if (slope > 0.5) c = 'rock';

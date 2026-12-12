@@ -8,13 +8,9 @@ import { TILES } from '../shared/map';
 const TILES_NAME = (t: number) => TILES[t].name;
 import type { Battle, GameState, Unit } from '../shared/types';
 import { buildUnit } from './globe/models';
+import { buildScatter, buildSky, buildTerrain, buildWater } from './battlefield3d';
 
-const COLORS: Record<string, [number, number, number]> = {
-  water: [0.12, 0.3, 0.45], open: [0.55, 0.6, 0.38], farm: [0.62, 0.62, 0.32], forest: [0.16, 0.3, 0.14], urban: [0.5, 0.48, 0.45],
-  desert: [0.83, 0.71, 0.5], wetland: [0.33, 0.42, 0.3], snow: [0.93, 0.95, 0.98], rock: [0.48, 0.45, 0.42], road: [0.36, 0.33, 0.3],
-};
 const KM = 1;                 // world units per km (12 km field)
-const VZ = 1.6 / 1000;        // vertical exaggeration: world units per metre
 
 /** Where the attack came from: the tile most attacking units entered from. */
 export function attackOrigin(s: GameState, b: Battle) {
@@ -38,8 +34,7 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9fb8d0);
-    scene.fog = new THREE.Fog(0x9fb8d0, 14, 40);
+    scene.fog = new THREE.Fog(0xb4c6d6, 12, 42);
     const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 200);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = 1.35; controls.minDistance = 1.5; controls.maxDistance = 26;
@@ -50,9 +45,11 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
     sun.shadow.mapSize.set(2048, 2048);
     scene.add(sun);
 
-    const { terrain, heightAt, base } = buildTerrain(field);
+    scene.add(buildSky(sun.position));
+    const { terrain, heightAt, base, minH } = buildTerrain(field);
     scene.add(terrain);
-    scene.add(buildWater(field, base));
+    const water = buildWater(field, minH);
+    scene.add(water.mesh);
     scene.add(buildScatter(field, heightAt));
     if (field.entry) scene.add(entryStrip(field, heightAt));
 
@@ -94,7 +91,8 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
     resize();
     const ro = new ResizeObserver(resize); ro.observe(el);
     let raf = 0;
-    const loop = () => { raf = requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); };
+    const t0 = performance.now();
+    const loop = () => { raf = requestAnimationFrame(loop); water.tick((performance.now() - t0) / 1000); controls.update(); renderer.render(scene, camera); };
     loop();
     return () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); renderer.dispose(); el.removeChild(renderer.domElement); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -113,80 +111,6 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
       </div>
     </div>
   );
-}
-
-function buildTerrain(f: Battlefield) {
-  const size = (f.n * f.cell) / 1000 * KM;
-  const g = new THREE.PlaneGeometry(size, size, f.n - 1, f.n - 1);
-  g.rotateX(-Math.PI / 2);
-  const minH = Math.min(...f.height);
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  const col = new Float32Array(pos.count * 3);
-  for (let k = 0; k < pos.count; k++) {
-    const h = (f.height[k] - minH) * VZ;
-    pos.setY(k, h);
-    const c = COLORS[COVER_NAME[f.cover[k]]];
-    const jitter = 0.9 + ((k * 2654435761) % 1000) / 5000;
-    const shade = 0.85 + Math.min(0.3, h * 0.25);
-    col[k * 3] = c[0] * jitter * shade; col[k * 3 + 1] = c[1] * jitter * shade; col[k * 3 + 2] = c[2] * jitter * shade;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  const terrain = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: false }));
-  terrain.receiveShadow = true;
-  const heightAt = (x: number, z: number) => {
-    const i = Math.max(0, Math.min(f.n - 1, Math.round((x / size + 0.5) * (f.n - 1))));
-    const j = Math.max(0, Math.min(f.n - 1, Math.round((z / size + 0.5) * (f.n - 1))));
-    return (f.height[j * f.n + i] - minH) * VZ;
-  };
-  const dry = [...f.height].filter((_, k) => f.cover[k] !== Cover.Water);
-  const base = dry.length ? (dry.reduce((a, x) => a + x, 0) / dry.length - minH) * VZ : 0;
-  return { terrain, heightAt, base };
-}
-
-function buildWater(f: Battlefield, _base: number) {
-  const size = (f.n * f.cell) / 1000 * KM;
-  const minH = Math.min(...f.height);
-  // sea surface: just under the lowest dry ground (rivers are painted into the terrain colours)
-  const dry = [...f.height].filter((_, k) => f.cover[k] !== Cover.Water);
-  const lowDry = dry.length ? Math.min(...dry) : minH;
-  const sea = f.height.some((h, k) => f.cover[k] === Cover.Water && h < lowDry - 3);
-  const water = sea ? [1] : [];
-  const level = (lowDry - minH - 2) * VZ;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ color: 0x2a5d80, roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.82 }));
-  m.rotation.x = -Math.PI / 2; m.position.y = level;
-  m.visible = water.length > 0;
-  return m;
-}
-
-function buildScatter(f: Battlefield, heightAt: (x: number, z: number) => number) {
-  const size = (f.n * f.cell) / 1000 * KM, g = new THREE.Group();
-  const trees: THREE.Matrix4[] = [], houses: THREE.Matrix4[] = [];
-  const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-  let r = f.tile * 9301 + 49297;
-  const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
-  for (let j = 0; j < f.n; j++) for (let i = 0; i < f.n; i++) {
-    const c = f.cover[j * f.n + i];
-    const x = (i / (f.n - 1) - 0.5) * size, z = (j / (f.n - 1) - 0.5) * size;
-    if (c === Cover.Forest) for (let t = 0; t < 2; t++) {
-      const tx = x + (rnd() - 0.5) * 0.12, tz = z + (rnd() - 0.5) * 0.12, h = 0.06 + rnd() * 0.05;
-      trees.push(new THREE.Matrix4().compose(p.set(tx, heightAt(tx, tz) + h / 2, tz), q.identity(), s.set(h * 0.45, h, h * 0.45)));
-    }
-    if (c === Cover.Urban) for (let t = 0; t < 3; t++) {
-      const hx = x + (rnd() - 0.5) * 0.11, hz = z + (rnd() - 0.5) * 0.11, h = 0.025 + rnd() * rnd() * 0.12;
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 0.4);
-      houses.push(new THREE.Matrix4().compose(p.set(hx, heightAt(hx, hz) + h / 2, hz), q.clone(), s.set(0.035 + rnd() * 0.03, h, 0.035 + rnd() * 0.03)));
-    }
-  }
-  const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, list: THREE.Matrix4[]) => {
-    const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
-    list.forEach((x, i) => m.setMatrixAt(i, x));
-    m.count = list.length; m.castShadow = true; m.receiveShadow = true;
-    return m;
-  };
-  g.add(inst(new THREE.ConeGeometry(0.5, 1, 6), new THREE.MeshStandardMaterial({ color: 0x1f3d1c, roughness: 0.9 }), trees));
-  g.add(inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xb8b0a4, roughness: 0.8 }), houses));
-  return g;
 }
 
 function entryStrip(f: Battlefield, heightAt: (x: number, z: number) => number) {

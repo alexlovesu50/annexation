@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TILES } from '../src/shared/map';
 import { COVER_NAME, Cover, FIELD_N, generateBattlefield } from '../src/shared/battlefield';
+import profiles from '../src/shared/terrain-profiles.json';
 
 const byName = (re: RegExp) => TILES.findIndex((t) => t.kind === 'land' && re.test(t.name));
 const share = (f: ReturnType<typeof generateBattlefield>, c: number) => f.cover.filter((x) => x === c).length / f.cover.length;
@@ -25,12 +26,13 @@ describe('battlefield generation', () => {
 
   it('deserts are mostly desert, mountains are rugged, towns appear', () => {
     const desert = generateBattlefield(byName(/Egypt|Libya|Algeria|Sahara/));
-    const mountain = TILES.findIndex((t) => t.kind === 'land' && t.mountains.length >= 2);
-    const flat = TILES.findIndex((t) => t.kind === 'land' && !t.mountains.length && !t.desolate);
+    // real data: the most and least rugged territories
+    const ranked = Object.entries(profiles as Record<string, { rough: number }>).sort((a, b) => b[1].rough - a[1].rough);
+    const mountain = Number(ranked[0][0]), flat = Number(ranked.at(-1)![0]);
     const relief = (f: ReturnType<typeof generateBattlefield>) => Math.max(...f.height) - Math.min(...f.height);
-    if (TILES[byName(/Egypt|Libya|Algeria|Sahara/)].desolate) expect(share(desert, Cover.Desert)).toBeGreaterThan(0.4);
+    expect(share(desert, Cover.Desert)).toBeGreaterThan(0.4);
     expect(relief(generateBattlefield(mountain))).toBeGreaterThan(relief(generateBattlefield(flat)));
-    const town = generateBattlefield(flat, { cities: 4 });
+    const town = generateBattlefield(byName(/France|Germany|Poland/), { cities: 4 });
     expect(share(town, Cover.Urban)).toBeGreaterThan(0.005);
     expect(COVER_NAME[town.cover[0]]).toBeTruthy();
   });
