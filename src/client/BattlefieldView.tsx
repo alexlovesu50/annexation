@@ -14,12 +14,8 @@ import { hasProfile } from '../shared/battlefield';
 
 const KM = 1;                 // world units per km (12 km field)
 
-/** Where the attack came from: the tile most attacking units entered from. */
-export function attackOrigin(s: GameState, b: Battle) {
-  const c = new Map<number, number>();
-  for (const id of b.force[b.attacker] ?? []) { const f = s.units[id]?.enteredFrom; if (f !== undefined && f !== b.tile) c.set(f, (c.get(f) ?? 0) + 1); }
-  return [...c.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
-}
+export { attackOrigin } from '../shared/wego/ai';
+import { attackOrigin } from '../shared/wego/ai';
 
 /**
  * Local time and weather for a battle: the game's weather for the tile (realism v2 §2) refined by geography,
