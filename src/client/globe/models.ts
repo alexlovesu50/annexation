@@ -1,6 +1,7 @@
 // Procedural low-poly unit models. Built facing +X, standing on y=0, about 1 unit long.
 import * as THREE from 'three';
 import type { UnitType } from '../../shared/types';
+import { realUnit } from './assets';
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
@@ -150,7 +151,7 @@ const builders: Record<UnitType, (c: THREE.Material) => THREE.Group> = {
 };
 
 export function buildUnit(type: UnitType, color: string) {
-  return builders[type](ownerMat(color));
+  return realUnit(type, color) ?? builders[type](ownerMat(color));
 }
 
 // count badge sprites

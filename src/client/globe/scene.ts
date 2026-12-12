@@ -7,6 +7,7 @@ import type { AirEvent, Unit, UnitType } from '../../shared/types';
 import { arcPoint, frameAt, mapToVec, outlinePoints, pickTile, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit } from './models';
 import { Fx } from './fx';
+import type { EarthImages } from './assets';
 import { TEX_H, TEX_W } from './paint';
 
 const markerScale = (t: number) => Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(TILES[t].area) * 0.45));
@@ -162,6 +163,18 @@ export class GlobeScene {
   }
 
   textureChanged() { this.tex.needsUpdate = true; }
+
+  /** Real relief and city lights once the optional earth textures are available. */
+  setEarth(e: EarthImages) {
+    const m = this.globe.material as THREE.MeshStandardMaterial;
+    if (e.bump) { m.bumpMap = e.bump; m.bumpScale = 2.5; }
+    if (e.night) { m.emissiveMap = e.night; m.emissive = new THREE.Color(0xffc477); m.emissiveIntensity = 0.35; }
+    if (e.color) { m.roughness = 0.9; }
+    m.needsUpdate = true;
+  }
+
+  /** Real unit models finished loading: rebuild the stacks with them. */
+  modelsChanged() { this.unitsDirty = true; }
 
   private outline(t: number | null, prev: THREE.LineSegments | undefined, color: number, width: number) {
     if (prev) { this.scene.remove(prev); prev.geometry.dispose(); }

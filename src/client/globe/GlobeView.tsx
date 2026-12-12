@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef , useState } from 'react';
 import type { Unit } from '../../shared/types';
 import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
 import { paintMap } from './paint';
+import { loadEarth, loadUnitModels } from './assets';
 
 const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '');
 
 export function GlobeView({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover }: MapProps) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<GlobeScene | null>(null);
+  const [earthImg, setEarthImg] = useState<HTMLImageElement | undefined>();
   const prev = useRef<{ units: Record<string, Unit>; cities: Record<number, string>; battles: Set<string> } | null>(null);
 
   useEffect(() => {
@@ -25,9 +27,17 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
   useEffect(() => {
     const g = scene.current;
     if (!g) return;
-    paintMap(g.canvas, { s, mode, me, ...sets });
+    paintMap(g.canvas, { s, mode, me, ...sets, earth: earthImg });
     g.textureChanged();
-  }, [s.tiles, s.players, s.units, mode, sets, me]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.tiles, s.players, s.units, mode, sets, me, earthImg]);
+
+  // optional high-fidelity assets (realism v2 M3)
+  useEffect(() => {
+    let live = true;
+    loadEarth().then((e) => { if (!live) return; scene.current?.setEarth(e); if (e.color) setEarthImg(e.color); });
+    loadUnitModels().then((n) => { if (live && n) scene.current?.modelsChanged(); });
+    return () => { live = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { scene.current?.setSelected(selected); }, [selected]);
 

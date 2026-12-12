@@ -17,6 +17,8 @@ const DEPOSIT_FILL: Record<string, string[]> = {
 export interface PaintInput {
   s: GameState; mode: 'political' | 'terrain'; me?: string;
   highlight: Set<number>; attackable: Set<number>; boosted?: Set<number>;
+  /** satellite imagery (equirectangular, whole planet); the political layer is tinted over it */
+  earth?: HTMLImageElement;
 }
 
 let bg: HTMLCanvasElement | null = null;
@@ -38,10 +40,12 @@ function background() {
   return bg;
 }
 
-export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attackable, boosted, me }: PaintInput) {
+export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attackable, boosted, me, earth }: PaintInput) {
   const c = canvas.getContext('2d')!;
   c.setTransform(1, 0, 0, 1, 0, 0);
-  c.drawImage(background(), 0, 0);
+  if (earth) c.drawImage(earth, 0, 0, TEX_W, TEX_H);
+  else c.drawImage(background(), 0, 0);
+  const sat = !!earth;
   const geoms = tileGeoms();
   const colors = Object.fromEntries(s.players.map((p) => [p.id, p.color]));
   const capitals = new Map<number, string>();
@@ -56,25 +60,28 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
     // sea cells: faint variation
     for (const t of TILES) {
       if (t.kind !== 'sea') continue;
-      c.fillStyle = t.id % 3 ? 'rgba(20,60,110,.18)' : 'rgba(40,90,150,.16)';
-      c.fill(geoms[t.id].path);
+      if (!sat) { c.fillStyle = t.id % 3 ? 'rgba(20,60,110,.18)' : 'rgba(40,90,150,.16)'; c.fill(geoms[t.id].path); }
       c.strokeStyle = 'rgba(160,200,255,.08)'; c.lineWidth = 0.6; c.stroke(geoms[t.id].path);
     }
     // coast glow
-    c.save(); c.shadowColor = 'rgba(120,200,255,.9)'; c.shadowBlur = 10 * S;
-    c.fillStyle = '#2c3a2a';
-    for (const t of TILES) if (t.kind === 'land') c.fill(geoms[t.id].path);
-    c.restore();
+    if (!sat) {
+      c.save(); c.shadowColor = 'rgba(120,200,255,.9)'; c.shadowBlur = 10 * S;
+      c.fillStyle = '#2c3a2a';
+      for (const t of TILES) if (t.kind === 'land') c.fill(geoms[t.id].path);
+      c.restore();
+    }
     for (const t of TILES) {
       if (t.kind !== 'land') continue;
       const ts = s.tiles[t.id];
       const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
       const terrain = t.desolate ? '#6b604a' : DEPOSIT_FILL[t.deposit ?? 'grain'][(t.richness ?? 1) - 1];
-      c.fillStyle = terrain; c.fill(geoms[t.id].path);
+      // with satellite imagery the real ground shows through: terrain view adds only a light resource tint
+      if (!sat) { c.fillStyle = terrain; c.fill(geoms[t.id].path); }
+      else if (mode === 'terrain') { c.fillStyle = terrain + '40'; c.fill(geoms[t.id].path); }
       if (mode === 'political') {
-        if (owners.length === 1) { c.fillStyle = colors[owners[0][0]] + 'c8'; c.fill(geoms[t.id].path); }
-        else if (owners.length > 1) { c.fillStyle = 'rgba(107,114,128,.85)'; c.fill(geoms[t.id].path); }
-        else { c.fillStyle = 'rgba(30,40,30,.45)'; c.fill(geoms[t.id].path); }
+        if (owners.length === 1) { c.fillStyle = colors[owners[0][0]] + (sat ? '78' : 'c8'); c.fill(geoms[t.id].path); }
+        else if (owners.length > 1) { c.fillStyle = sat ? 'rgba(107,114,128,.55)' : 'rgba(107,114,128,.85)'; c.fill(geoms[t.id].path); }
+        else if (!sat) { c.fillStyle = 'rgba(30,40,30,.45)'; c.fill(geoms[t.id].path); }
       }
       if (t.desolate) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fill(geoms[t.id].path); }
       c.strokeStyle = 'rgba(8,12,18,.8)'; c.lineWidth = 0.9; c.stroke(geoms[t.id].path);
