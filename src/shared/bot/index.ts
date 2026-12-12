@@ -1,7 +1,8 @@
 // Rule-based AI for computer-controlled nations. Pure: reads the state, returns the next action to take
 // (or null when it has nothing to do right now). The server applies one action at a time.
+// Personalities (personality.ts) decide who is an enemy, how hard to push, how to trade and talk.
 import { UNITS, cityCost } from '../data';
-import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../map';
+import { TILES, hexDistance, isLand, tilesWithin } from '../map';
 import type { Action, Battle, GameState, Player, Side, TMove, Unit, UnitType } from '../types';
 import {
   canPay, cityTotal, contested, domainOf, isFriendlyTile, movesLeft, ownCities, soleCityOwner,
@@ -9,14 +10,11 @@ import {
 } from '../engine/helpers';
 import { actorFor, retreatTile } from '../engine/battle';
 import { allLegalMoves, applyTMove, autoPlacement } from '../engine/tactical';
-import { findPath } from '../engine/military';
+import { coastal, defenseOf, landDistance, movableUnits, reach, sourceCount, targetTiles } from './common';
+import { navalMove, navalPlan, navalPurchase } from './naval';
+import { VALUE, isTarget, judgeTrade, observe, params, styleOf, tradeOffer, wantsPeace } from './personality';
 
-/** Rough fighting value of each unit, used for both strategic and tactical decisions. */
-export const VALUE: Record<UnitType, number> = {
-  infantry: 1, mech: 2, general: 3.5, tank: 3, artillery: 2.5,
-  cruiser: 3, destroyer: 2, battleship: 4, carrier: 1, submarine: 2.5, transport: 0.2,
-  fighter: 3.5, bomber: 3,
-};
+export { VALUE };
 
 const other = (x: Side): Side => (x === 'A' ? 'D' : 'A');
 const sideOwner = (b: Battle, side: Side) => (side === 'A' ? b.attacker : b.defender);
@@ -26,9 +24,13 @@ export function botAction(s: GameState, id: string): Action | null {
   const p = s.players.find((x) => x.id === id);
   if (!p?.isBot || s.phase === 'lobby' || s.phase === 'gameover') return null;
 
+  if (p.alive && !s.phase.startsWith('setup')) {
+    const memo = observe(s, p);
+    if (memo) return memo;
+  }
   if (s.negotiation?.endsAt && p.alive && !s.negotiation.endVotes.includes(id)) return { t: 'endNegotiation' };
   const offer = s.trades.find((t) => t.to === id);
-  if (offer) return { t: 'respondTrade', tradeId: offer.id, accept: false };
+  if (offer) return { t: 'respondTrade', tradeId: offer.id, accept: judgeTrade(s, p, offer) };
 
   // battles can involve a bot even after its nation has fallen, or as controller of an independent
   if (s.phase === 'mil_combat') return battleAction(s, id);
@@ -50,7 +52,7 @@ export function botAction(s: GameState, id: string): Action | null {
       return Object.values(s.unitPool[id] ?? {}).some((n) => n) ? { t: 'autoPlaceUnits' } : null;
     case 'econ_reconstitute': return p.ready ? null : reconstituteAction(s, p);
     case 'econ_upkeep': return upkeepAction(s, p);
-    case 'econ_purchase': return p.ready ? null : purchaseAction(s, p);
+    case 'econ_purchase': return p.ready ? null : (tradeOffer(s, p) ?? purchaseAction(s, p));
     case 'mil_move': return s.moveCursor === id ? moveAction(s, p) : null;
     case 'mil_noncombat': return p.ready ? null : nonCombatAction(s, p);
     default: return null;
@@ -61,6 +63,8 @@ export function botAction(s: GameState, id: string): Action | null {
 export function botFallback(s: GameState, id: string): Action | null {
   const p = s.players.find((x) => x.id === id);
   if (!p?.isBot) return null;
+  const offer = s.trades.find((t) => t.to === id);
+  if (offer) return { t: 'respondTrade', tradeId: offer.id, accept: false };
   if (s.phase === 'mil_combat') {
     for (const b of s.battles) {
       if (b.stage === 'fight' && actorFor(s, b, sideOwner(b, b.turn)) === id) {
@@ -81,8 +85,6 @@ export function botFallback(s: GameState, id: string): Action | null {
 
 // ---------------------------------------------------------------- setup
 
-const coastal = (t: number) => TILES[t].neighbors.some((n) => isSea(n));
-const sourceCount = (s: GameState, t: number) => s.tiles[t].sources.grain + s.tiles[t].sources.iron + s.tiles[t].sources.oil;
 const freeFor = (s: GameState, t: number, size: number) => isLand(t) && totalCities(s, t) === 0 && TILES[t].cap >= size;
 const kitHasSea = (s: GameState) => Object.entries(s.settings.kit.units).some(([u, n]) => n && UNITS[u as UnitType].domain === 'sea');
 
@@ -161,32 +163,14 @@ function income(s: GameState, pid: string) {
   return n;
 }
 
-/** Land distance from every tile to the nearest tile held by an opponent (players and hostile independents). */
-function enemyDistance(s: GameState, pid: string): Map<number, number> {
-  const isEnemy = (o: string) => {
-    if (o === pid) return false;
-    const op = s.players.find((x) => x.id === o);
-    if (!op) return false;
-    if (op.isIndependent) return op.alive && op.allegiance?.[pid] === 'hostile';
-    return op.alive;
-  };
-  const dist = new Map<number, number>();
-  let frontier: number[] = [];
+/** Land distance to anything unfriendly nearby (used for threat, not for choosing wars). */
+function threatDistance(s: GameState, p: Player) {
+  const seeds: number[] = [];
   for (let t = 0; t < s.tiles.length; t++) {
     if (!isLand(t)) continue;
-    const held = Object.entries(s.tiles[t].cities).some(([o, n]) => n > 0 && isEnemy(o)) || unitsAt(s, t).some((u) => isEnemy(u.owner));
-    if (held) { dist.set(t, 0); frontier.push(t); }
+    if (unitsAt(s, t).some((u) => u.owner !== p.id && unfriendlyOwners(s, t, p.id, true).includes(u.owner))) seeds.push(t);
   }
-  for (let d = 1; frontier.length; d++) {
-    const next: number[] = [];
-    for (const t of frontier) for (const n of TILES[t].neighbors) {
-      if (!isLand(n) || dist.has(n)) continue;
-      dist.set(n, d);
-      next.push(n);
-    }
-    frontier = next;
-  }
-  return dist;
+  return landDistance(seeds);
 }
 
 const LAND_MIX: [UnitType, number][] = [['infantry', 0.4], ['tank', 0.25], ['artillery', 0.13], ['mech', 0.08], ['bomber', 0.14]];
@@ -198,18 +182,29 @@ function purchaseAction(s: GameState, p: Player): Action {
   }
   const vias = s.tiles.map((_, i) => i).filter((i) => canBuildVia(s, p, i));
   if (!vias.length) return ready;
-  const dist = enemyDistance(s, p.id);
+  const prm = params(p);
+  const isTgt = (o: string) => isTarget(s, p, o);
+  const targets = targetTiles(s, isTgt);
+  const warDist = targets.length ? landDistance(targets) : new Map<number, number>();
+  const threat = threatDistance(s, p);
   const land = Object.values(s.units).filter((u) => u.owner === p.id && domainOf(u.type) !== 'sea');
-  const front = Math.min(...vias.map((v) => dist.get(v) ?? 99));
-  const threatened = front <= 2;
-  const wantUnits = land.length < Math.max(4, cityTotal(s, p.id) * (threatened ? 0.8 : 0.4));
+  const threatened = Math.min(...vias.map((v) => threat.get(v) ?? 99)) <= 2;
+  const wantUnits = land.length < Math.max(4, cityTotal(s, p.id) * (threatened ? Math.max(0.8, prm.unitShare) : prm.unitShare));
+
+  const plan = navalPlan(s, p, targets, land.filter((u) => domainOf(u.type) === 'land'));
+  if (plan) {
+    const a = navalPurchase(s, p, plan, land.length, (v) => canBuildVia(s, p, v));
+    if (a) return a;
+  }
 
   const buyUnit = (): Action | null => {
-    const cap = income(s, p.id) * 0.8;
+    const cap = income(s, p.id) * prm.upkeepShare;
     const counts = new Map<UnitType, number>();
     for (const u of land) counts.set(u.type, (counts.get(u.type) ?? 0) + 1);
     const order = [...LAND_MIX].sort((a, b) => (counts.get(a[0]) ?? 0) / a[1] - (counts.get(b[0]) ?? 0) / b[1]);
-    const via = [...vias].sort((a, b) => (dist.get(a) ?? 99) - (dist.get(b) ?? 99))[0];
+    // build where it is needed: the war front, else the most threatened tile, else the port
+    const front = (v: number) => (plan && v === plan.port ? -1 : Math.min(warDist.get(v) ?? 99, (threat.get(v) ?? 99) + 1));
+    const via = [...vias].sort((a, b) => front(a) - front(b))[0];
     for (const [type] of order) {
       if (upkeepOf(s, p.id) + UNITS[type].upkeep > cap) return null;
       if (canPay(p, UNITS[type].cost)) return { t: 'buy', item: type, tile: via };
@@ -244,36 +239,6 @@ function purchaseAction(s: GameState, p: Player): Action {
 
 // ---------------------------------------------------------------- movement
 
-function movableUnits(s: GameState, p: Player, nonCombat = false): Unit[] {
-  const keepHome = new Set<string>();
-  // leave the cheapest unit(s) behind on every own city tile (two on the capital)
-  const byTile = new Map<number, Unit[]>();
-  for (const u of Object.values(s.units)) {
-    if (u.owner !== p.id || domainOf(u.type) !== 'land' || u.carriedBy) continue;
-    if (!byTile.has(u.tile)) byTile.set(u.tile, []);
-    byTile.get(u.tile)!.push(u);
-  }
-  for (const [tile, list] of byTile) {
-    if (!ownCities(s, tile, p.id)) continue;
-    const keep = tile === p.capitalTile ? 2 : 1;
-    [...list].sort((a, b) => VALUE[a.type] - VALUE[b.type]).slice(0, keep).forEach((u) => keepHome.add(u.id));
-  }
-  return Object.values(s.units).filter((u) => u.owner === p.id && domainOf(u.type) === 'land' && !u.carriedBy && !u.battle && !u.raid
-    && isLand(u.tile) && movesLeft(u) > 0 && withinCapitalReach(s, p, u.tile) && !keepHome.has(u.id) && u.id !== p.capitalGeneral
-    && !(nonCombat && u.fought));
-}
-
-function reach(s: GameState, u: Unit, dest: number, budget = movesLeft(u)) {
-  const path = findPath(s, u, dest);
-  return !!path && !path.unloadAll && path.cost <= budget;
-}
-
-function defenseOf(s: GameState, tile: number, pid: string) {
-  let v = 0;
-  for (const o of unfriendlyOwners(s, tile, pid, true)) for (const u of unitsAt(s, tile, o)) if (!u.raid && domainOf(u.type) !== 'sea') v += VALUE[u.type];
-  return v;
-}
-
 function moveAction(s: GameState, p: Player): Action {
   // sack an enemy capital we fully hold
   for (const u of Object.values(s.units)) {
@@ -284,20 +249,35 @@ function moveAction(s: GameState, p: Player): Action {
   const extraCost = s.movesThisTurn > 0 ? 1 : 0;
   if (extraCost && (s.movesThisTurn >= 3 || p.res.oil < 6)) return { t: 'endMoveTurn' };
 
+  const prm = params(p);
+  const isTgt = (o: string) => isTarget(s, p, o);
   const movers = movableUnits(s, p);
   const air = Object.values(s.units).filter((u) => u.owner === p.id && domainOf(u.type) === 'air' && !u.battle && !u.raid && movesLeft(u) > 0
     && withinCapitalReach(s, p, u.tile) && !(u.carriedBy && s.units[u.carriedBy]?.type !== 'carrier'));
 
-  const attack = bestAttack(s, p, movers, air);
+  const attack = bestAttack(s, p, movers, air, isTgt);
   if (attack) return attack;
-  if (!extraCost || p.res.oil >= 15) {
-    const adv = advanceMove(s, p, movers);
-    if (adv) return adv;
+  const fort = fortifyMove(s, p, movers);
+  if (fort) return fort;
+  if (prm.advance && (!extraCost || p.res.oil >= 15)) {
+    const targets = targetTiles(s, isTgt);
+    const landUnits = Object.values(s.units).filter((u) => u.owner === p.id && domainOf(u.type) === 'land');
+    const plan = navalPlan(s, p, targets, landUnits);
+    if (plan) {
+      const nav = navalMove(s, p, plan, movers, isTgt);
+      if (nav) return nav;
+      const toPort = advanceMove(s, p, movers, plan.portDist, 0);
+      if (toPort) return toPort;
+    } else if (targets.length) {
+      const adv = advanceMove(s, p, movers, landDistance(targets), 1);
+      if (adv) return adv;
+    }
   }
   return { t: 'endMoveTurn' };
 }
 
-function bestAttack(s: GameState, p: Player, movers: Unit[], air: Unit[]): Action | null {
+function bestAttack(s: GameState, p: Player, movers: Unit[], air: Unit[], isTgt: (o: string) => boolean): Action | null {
+  const ratio = params(p).attackRatio;
   const targets = new Set<number>();
   for (const u of movers) for (const [t] of tilesWithin(u.tile, Math.min(3, movesLeft(u)))) {
     if (isLand(t) && unfriendlyOwners(s, t, p.id).length) targets.add(t);
@@ -305,8 +285,8 @@ function bestAttack(s: GameState, p: Player, movers: Unit[], air: Unit[]): Actio
   let best: { ids: string[]; dest: number; score: number } | null = null;
   for (const t of targets) {
     const foes = unfriendlyOwners(s, t, p.id);
-    const indepOnly = foes.every((o) => s.players.find((x) => x.id === o)?.isIndependent);
-    const passiveIndep = indepOnly && foes.some((o) => s.players.find((x) => x.id === o)?.allegiance?.[p.id] !== 'hostile');
+    // never drag a nation we are at peace with into the fight
+    if (!foes.every(isTgt)) continue;
     const enemyCities = foes.reduce((a, o) => a + (s.tiles[t].cities[o] ?? 0), 0);
     const capital = s.players.some((x) => x.capitalTile === t && foes.includes(x.id) && !x.isIndependent);
     const def = defenseOf(s, t, p.id);
@@ -322,32 +302,47 @@ function bestAttack(s: GameState, p: Player, movers: Unit[], air: Unit[]): Actio
       const flyers = air.filter((u) => reach(s, u, t, Math.floor(movesLeft(u) / 2)));
       const force = [...able, ...flyers];
       const atk = force.reduce((a, u) => a + VALUE[u.type], 0);
-      if (atk < def * (passiveIndep ? 2.2 : 1.4) + 1) continue;
+      if (atk < def * ratio + 1) continue;
       if (!able.some((u) => u.type === 'infantry') && enemyCities > 0 && atk < def * 2) continue;
       ids = force.map((u) => u.id);
     }
-    const score = enemyCities * 2 + sourceCount(s, t) * 6 + (capital ? 12 : 0) - def * 0.5 - (passiveIndep ? 4 : 0);
+    const score = enemyCities * 2 + sourceCount(s, t) * 6 + (capital ? 12 : 0) - def * 0.5;
     if (score > 0 && (!best || score > best.score)) best = { ids, dest: t, score };
   }
   return best ? { t: 'move', unitIds: best.ids, dest: best.dest } : null;
 }
 
-/** March idle units toward the nearest opponent over friendly or empty land. */
-function advanceMove(s: GameState, p: Player, movers: Unit[]): Action | null {
-  const dist = enemyDistance(s, p.id);
+/** Reinforce the own city tile facing the biggest unfriendly stack, using units from quiet tiles. */
+function fortifyMove(s: GameState, p: Player, movers: Unit[]): Action | null {
+  const pressure = (t: number) => TILES[t].neighbors.reduce((a, n) => a + (isLand(n) ? defenseOf(s, n, p.id) : 0), 0);
+  const held = (t: number) => unitsAt(s, t, p.id).reduce((a, u) => a + (domainOf(u.type) === 'land' ? VALUE[u.type] : 0), 0);
+  let best: { tile: number; gap: number } | null = null;
+  for (let t = 0; t < s.tiles.length; t++) {
+    if (!ownCities(s, t, p.id) || unfriendlyOwners(s, t, p.id, true).length) continue;
+    const gap = pressure(t) * 0.8 - held(t);
+    if (gap > 1 && (!best || gap > best.gap)) best = { tile: t, gap };
+  }
+  if (!best) return null;
+  const tile = best.tile;
+  const ids = movers.filter((u) => u.tile !== tile && pressure(u.tile) < pressure(tile) * 0.5 && reach(s, u, tile)).map((u) => u.id);
+  return ids.length ? { t: 'move', unitIds: ids, dest: tile } : null;
+}
+
+/** March idle units down a distance field (toward enemies, or toward the invasion port). */
+function advanceMove(s: GameState, p: Player, movers: Unit[], dist: Map<number, number>, minDist: number): Action | null {
   if (!dist.size) return null;
   let best: { ids: string[]; dest: number; score: number } | null = null;
   const dests = new Set<number>();
   for (const u of movers) for (const [t] of tilesWithin(u.tile, movesLeft(u))) {
-    if (isLand(t) && (dist.get(t) ?? 0) >= 1 && isFriendlyTile(s, t, p.id)) dests.add(t);
+    if (isLand(t) && dist.has(t) && dist.get(t)! >= minDist && isFriendlyTile(s, t, p.id)) dests.add(t);
   }
   for (const t of dests) {
     const d = dist.get(t)!;
-    // don't park a small group right next to a much stronger enemy stack
     const ids = movers.filter((u) => (dist.get(u.tile) ?? 99) > d && reach(s, u, t)).map((u) => u.id);
     if (!ids.length) continue;
+    // don't park a small group right next to a much stronger enemy stack
     const strength = ids.reduce((a, id) => a + VALUE[s.units[id].type], 0) + unitsAt(s, t, p.id).reduce((a, u) => a + VALUE[u.type], 0);
-    if (d === 1 && TILES[t].neighbors.some((n) => defenseOf(s, n, p.id) > strength * 1.5)) continue;
+    if (minDist >= 1 && d === 1 && TILES[t].neighbors.some((n) => defenseOf(s, n, p.id) > strength * 1.5)) continue;
     const score = -d * 3 + ids.length;
     if (!best || score > best.score) best = { ids, dest: t, score };
   }
@@ -373,14 +368,15 @@ function nonCombatAction(s: GameState, p: Player): Action {
 // ---------------------------------------------------------------- battles
 
 function battleAction(s: GameState, id: string): Action | null {
+  const me = s.players.find((x) => x.id === id)!;
   for (const b of s.battles) {
     if (b.stage === 'done') continue;
     if (b.stage === 'peace') {
       if ((b.attacker !== id && b.defender !== id) || b.peaceVotes.includes(id)) continue;
-      if (b.attacker === id) return { t: 'battlePeace', battleId: b.id, agree: false };
+      const foe = b.attacker === id ? b.defender : b.attacker;
       const mine = unitsAt(s, b.tile, id).reduce((a, u) => a + VALUE[u.type], 0);
-      const theirs = unitsAt(s, b.tile, b.attacker).reduce((a, u) => a + VALUE[u.type], 0);
-      return { t: 'battlePeace', battleId: b.id, agree: mine < theirs * 0.8 };
+      const theirs = unitsAt(s, b.tile, foe).reduce((a, u) => a + VALUE[u.type], 0);
+      return { t: 'battlePeace', battleId: b.id, agree: wantsPeace(s, me, mine, theirs, b.attacker === id) };
     }
     if (b.stage === 'setup') {
       const owner = [b.attacker, b.defender].find((o) => actorFor(s, b, o) === id && !b.setupDone.includes(o));
@@ -451,3 +447,5 @@ function tacticalAction(s: GameState, b: Battle): Action {
   if (!best || (!attacker && bestScore <= stayScore + 0.05) || (follow && bestScore <= stayScore)) return pass;
   return { t: 'battleMove', battleId: b.id, move: best };
 }
+
+export { styleOf };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { STARTER_KITS, UNITS, UNIT_ORDER, kitStacks } from '../shared/data';
-import type { GameState, StarterKit, UnitType } from '../shared/types';
+import type { BotStyle, GameState, StarterKit, UnitType } from '../shared/types';
+import { BOT_STYLES, DEFAULT_BOT_STYLE, styleLabel } from '../shared/bot/styles';
 import { act, createRoom, joinRoom, leaveRoom, onError, rejoinLink, useGame } from './net';
 import { Game } from './Game';
 import { UnitSymbols } from './icons';
@@ -59,7 +60,15 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
                 {p.isBot && <span className="chip" style={{ marginLeft: 6, fontSize: 11 }}>AI</span>}
                 {p.id === s.hostId && <span className="muted">(host)</span>}{p.id === me && <span className="muted">(you)</span>}
                 {!p.connected && <span className="muted">· offline</span>}
-                {host && p.isBot && <button className="small" style={{ marginLeft: 8 }} onClick={() => act({ t: 'removeBot', id: p.id })}>Remove</button>}</li>
+                {p.isBot && (host
+                  ? <select value={p.botStyle ?? DEFAULT_BOT_STYLE} style={{ marginLeft: 8, fontSize: 12 }}
+                      title={BOT_STYLES.find((x) => x.id === (p.botStyle ?? DEFAULT_BOT_STYLE))?.blurb}
+                      onChange={(e) => act({ t: 'setBotStyle', id: p.id, style: e.target.value as BotStyle })}>
+                      {BOT_STYLES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                    </select>
+                  : <span className="muted" style={{ marginLeft: 6 }}>· {styleLabel(p.botStyle)}</span>)}
+                {host && p.isBot && <button className="small" style={{ marginLeft: 8 }} onClick={() => act({ t: 'removeBot', id: p.id })}>Remove</button>}
+                {p.isBot && <div className="muted" style={{ fontSize: 11, margin: '2px 0 4px 20px' }}>{BOT_STYLES.find((x) => x.id === (p.botStyle ?? DEFAULT_BOT_STYLE))?.blurb}</div>}</li>
             ))}
           </ul>
           {host && s.players.length < 8 && (

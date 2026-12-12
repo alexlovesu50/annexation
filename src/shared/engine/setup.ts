@@ -1,8 +1,10 @@
 import { INDEPENDENT_COLOR, INDEPENDENT_PACKAGE, PLAYER_COLORS, STARTER_KITS, UNITS, kitStacks } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { pick, rand, randInt, shuffle } from '../rng';
-import type { GameSettings, GameState, Player, TileState, UnitType } from '../types';
+import type { Action, BotStyle, GameSettings, GameState, Player, TileState, UnitType } from '../types';
+import { DEFAULT_BOT_STYLE, isBotStyle } from '../bot/styles';
 import { activeHumans, addUnit, check, fail, getPlayer, humans, log, ownCities, systemChat, totalCities } from './helpers';
+import { chat, proposeTrade } from './diplomacy';
 
 export function emptyTile(): TileState {
   return { cities: {}, sources: { grain: 0, iron: 0, oil: 0 }, enrichment: 0, bunkers: {}, placedThisTurn: 0, razedThisTurn: {} };
@@ -41,15 +43,37 @@ export function addPlayer(s: GameState, id: string, name: string) {
 
 const BOT_NAMES = ['AI Atlas', 'AI Boreas', 'AI Ceres', 'AI Draco', 'AI Eos', 'AI Fornax', 'AI Gaia', 'AI Hydra'];
 
-export function addBot(s: GameState, pid: string) {
+export function addBot(s: GameState, pid: string, style?: BotStyle) {
   check(pid === s.hostId, 'Only the host can add AI players');
   check(s.phase === 'lobby', 'Game already started');
+  check(style === undefined || isBotStyle(style), 'Unknown AI personality');
   let n = 1;
   while (s.players.some((p) => p.id === `ai${n}`)) n++;
   const used = new Set(s.players.map((p) => p.name));
   const name = BOT_NAMES.find((x) => !used.has(x)) ?? `AI ${n}`;
   addPlayer(s, `ai${n}`, name);
-  s.players[s.players.length - 1].isBot = true;
+  const p = s.players[s.players.length - 1];
+  p.isBot = true;
+  p.botStyle = style ?? DEFAULT_BOT_STYLE;
+}
+
+export function setBotStyle(s: GameState, pid: string, id: string, style: BotStyle) {
+  check(pid === s.hostId, 'Only the host can change AI personalities');
+  check(s.phase === 'lobby', 'Game already started');
+  check(isBotStyle(style), 'Unknown AI personality');
+  const p = s.players.find((x) => x.id === id);
+  check(p?.isBot, 'Not an AI player');
+  p.botStyle = style;
+}
+
+/** AI bookkeeping: stores its memory and optionally speaks or offers a trade in the same step. */
+export function setBotMemory(s: GameState, pid: string, a: Extract<Action, { t: 'botMemory' }>) {
+  const p = getPlayer(s, pid);
+  check(p.isBot, 'Only AI players keep a memory');
+  check(a.memory && typeof a.memory === 'object', 'Bad memory');
+  p.botMemory = a.memory;
+  if (a.say) chat(s, pid, a.say, a.sayTo?.length ? a.sayTo : null);
+  if (a.trade) proposeTrade(s, pid, a.trade.to, a.trade.give, a.trade.take);
 }
 
 export function removeBot(s: GameState, pid: string, id: string) {

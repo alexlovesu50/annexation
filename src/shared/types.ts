@@ -73,6 +73,20 @@ export interface TileState {
 
 export type Allegiance = 'hostile' | 'neutral' | 'allied';
 
+export type BotStyle = 'neutral' | 'merchant' | 'opportunist' | 'expansionist' | 'dictator';
+
+/** What an AI nation remembers between turns. */
+export interface BotMemory {
+  grudges: Record<string, number>;   // player -> last turn they attacked us
+  proposed: Record<string, number>;  // player -> last turn we offered them a trade
+  turnSeen: number;                  // last turn the per-turn update ran
+  cities: number;                    // city count at that update
+  stability: number;                 // dictatorship: drops when the regime loses cities
+  enemy?: string;                    // dictatorship: current enemy of the state
+  enemySince?: number;
+  mood?: 'hostile' | 'cordial';      // dictatorship: current mood
+}
+
 export interface Player {
   id: string;
   name: string;
@@ -88,6 +102,8 @@ export interface Player {
   connected: boolean;
   isIndependent: boolean;
   isBot?: boolean;                 // computer-controlled nation (played by the server)
+  botStyle?: BotStyle;
+  botMemory?: BotMemory;
   allegiance?: Record<string, Allegiance>; // independents only
   indepHome?: number;
   indepLostOutside?: boolean;
@@ -256,8 +272,10 @@ export interface GameState {
 export type Action =
   | { t: 'setReady'; ready: boolean }
   | { t: 'updateSettings'; settings: Partial<GameSettings> }
-  | { t: 'addBot' }
+  | { t: 'addBot'; style?: BotStyle }
   | { t: 'removeBot'; id: string }
+  | { t: 'setBotStyle'; id: string; style: BotStyle }
+  | { t: 'botMemory'; memory: BotMemory; say?: string; sayTo?: string[]; trade?: { to: string; give: TradeBundle; take: TradeBundle } }
   | { t: 'startGame' }
   | { t: 'rerollResources' }
   | { t: 'placeCapital'; tile: number }
