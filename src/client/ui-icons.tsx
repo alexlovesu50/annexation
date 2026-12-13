@@ -6,13 +6,15 @@ import type { CSSProperties } from 'react';
 export type IconName =
   | 'dev' | 'grain' | 'iron' | 'oil' | 'uranium'
   | 'city' | 'upkeep' | 'people' | 'science' | 'shield'
-  | 'land' | 'sea' | 'air' | 'airdef' | 'missile' | 'satellite' | 'power' | 'eye';
+  | 'land' | 'sea' | 'air' | 'airdef' | 'missile' | 'satellite' | 'power' | 'eye'
+  | 'build' | 'trade' | 'battle' | 'log' | 'flag';
 
 const C: Record<IconName, string> = {
   dev: '#f5c542', grain: '#e8c06a', iron: '#a9b7c6', oil: '#8fd18a', uranium: '#c6f04a',
   city: '#90caf9', upkeep: '#ffb74d', people: '#f48fb1', science: '#b39ddb', shield: '#80cbc4',
   land: '#a5d6a7', sea: '#64b5f6', air: '#b3e5fc', airdef: '#ffcc80', missile: '#ef9a9a', satellite: '#80deea',
   power: '#ffd54f', eye: '#cfd8dc',
+  build: '#ffb74d', trade: '#81c784', battle: '#ef9a9a', log: '#bcaaa4', flag: '#fff176',
 };
 
 const P: Record<IconName, JSX.Element> = {
@@ -45,6 +47,15 @@ const P: Record<IconName, JSX.Element> = {
   missile: <><path d="M8 .8c1.4 1.3 2 3 2 5v5.4H6V5.8c0-2 .6-3.7 2-5z" /><path d="M6 8.5L3.6 11v1.6L6 11.6zM10 8.5l2.4 2.5v1.6L10 11.6z" /><path d="M6.8 12.6h2.4L8.8 15.2H7.2z" fill="#ff7043" /></>,
   satellite: <><rect x="6.2" y="6.2" width="3.6" height="3.6" rx=".6" transform="rotate(45 8 8)" /><path d="M1.2 4.6l2.6-2.6 3 3-2.6 2.6zM11.8 15.4l-3-3 2.6-2.6 3 3z" opacity=".85" /><path d="M10.6 5.4l2.4-2.4" stroke="currentColor" strokeWidth="1" /></>,
   power: <path d="M9.2 1L3 9.2h4.2L6.6 15l6.4-8.4H8.6z" />,
+  // hammer
+  build: <><path d="M2.2 13.3l6.4-6.4 1.5 1.5-6.4 6.4a1.06 1.06 0 0 1-1.5-1.5z" /><path d="M7.6 3.2l3-2 4.6 4.6-1.6 1.6-1.4-1.1-1.5 1.5-3-3 .9-.9z" /></>,
+  // two arrows swapping
+  trade: <path d="M2 5h9.2L9 2.8 10 1.8l4 4-4 4-1-1L11.2 6.6H2zM14 11H4.8L7 13.2 6 14.2l-4-4 4-4 1 1L4.8 9.4H14z" />,
+  // crossed swords
+  battle: <path d="M2 1.5l3.5.4 6.3 6.3-1.6 1.6-6.3-6.3zM14 1.5l-.4 3.5-3.4 3.4-1.6-1.6 3.4-3.4zM6.4 9.2l1.6 1.6-1.9 1.9 1.1 1.1-1 1-1.4-1.4L3.1 15 1.9 13.8l1.6-1.7L2.1 10.7l1-1 1.1 1.1zM9.6 9.2l2.2 1.5 1.1-1.1 1 1-1.4 1.4 1.6 1.7L12.9 15l-1.7-1.6-1.4 1.4-1-1 1.1-1.1-1.9-1.9z" />,
+  // scroll
+  log: <><path d="M4 2h8.5A1.5 1.5 0 0 1 14 3.5V5h-2v8.5A1.5 1.5 0 0 1 10.5 15H3.5A1.5 1.5 0 0 1 2 13.5V12h2z" /><path d="M5.8 5.5h4.4M5.8 8h4.4M5.8 10.5h3" stroke="#3e2723" strokeWidth="1" /></>,
+  flag: <><rect x="2.4" y="1.5" width="1.4" height="13.5" rx=".5" /><path d="M3.8 2.2h9.6l-2.4 3.4 2.4 3.4H3.8z" /></>,
   eye: <><path d="M8 3.5C4.4 3.5 1.6 6.5 1 8c.6 1.5 3.4 4.5 7 4.5s6.4-3 7-4.5c-.6-1.5-3.4-4.5-7-4.5z" /><circle cx="8" cy="8" r="2.2" fill="#263238" /></>,
 };
 

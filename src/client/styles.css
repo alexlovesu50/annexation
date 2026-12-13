@@ -333,3 +333,7 @@ button.cantpay { opacity: .55; }
 .power-table .bar { min-width: 16px; max-width: 90px; }
 @media (max-width: 760px) { .power-table .bar { display: none; } .power { padding: 12px; } }
 .power-card .fog { opacity: .6; margin-left: 2px; }
+
+.iconline { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.section h3 { display: flex; align-items: center; gap: 6px; }
+.section h3 .swatch { width: 10px; height: 10px; }

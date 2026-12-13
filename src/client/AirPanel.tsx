@@ -4,6 +4,8 @@ import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, TECH_COSTS, TECH_LABEL, TECH_MAX, TE
 import { TILES } from '../shared/map';
 import type { AirPolicy, GameState, Player } from '../shared/types';
 import { act } from './net';
+import { Icon } from './ui-icons';
+import { Cost } from './help';
 
 const POLICY: Record<AirPolicy, [string, string]> = {
   free: ['Weapons free', 'Engage every foreign aircraft your defenses detect.'],
@@ -17,7 +19,6 @@ const TECH_EFFECT: Record<string, (t: number) => string> = {
   ecm: (t) => (t ? `enemy detection and missiles −${[0, 8, 15, 22][t]}%` : 'none'),
   stealth: (t) => (t ? `detection −${[0, 35, 55][t]}% (bombers; half for mixed flights)` : 'none'),
 };
-const cost = (c: { dev: number; iron: number; oil: number }) => `${c.dev}D ${c.iron}I ${c.oil}O`;
 
 export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
   const policy = p.airPolicy ?? 'tight';
@@ -30,7 +31,7 @@ export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
   const events = (s.airEvents ?? []).filter((e) => e.defender === p.id || e.attacker === p.id).slice(-12).reverse();
   return (
     <>
-      <div className="section"><h3>Air defense</h3>
+      <div className="section"><h3><Icon n="airdef" size={14} />Air defense</h3>
         <div className="col" style={{ gap: 4 }}>
           {(Object.keys(POLICY) as AirPolicy[]).map((k) => (
             <label key={k} className="row" style={{ fontSize: 13, alignItems: 'flex-start' }}>
@@ -40,7 +41,7 @@ export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
         </div>
         <span className="muted" style={{ fontSize: 12 }}>{bases} airbase{bases === 1 ? '' : 's'} · {radars.length} radar{radars.length === 1 ? '' : 's'} · {sams} SAM · {aaa} AAA</span>
       </div>
-      <div className="section"><h3>Military research</h3>
+      <div className="section"><h3><Icon n="science" size={14} />Military research</h3>
         {TECH_TRACKS.map((tr) => {
           const tier = p.tech?.[tr] ?? 0, max = TECH_MAX[tr];
           const done = p.techTurn?.[tr] === s.turn;
@@ -49,7 +50,7 @@ export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
               <div className="row" style={{ fontSize: 13 }}>
                 <b className="grow">{TECH_LABEL[tr]} <span className="muted">{'●'.repeat(tier)}{'○'.repeat(max - tier)}</span></b>
                 {tier < max && <>
-                  <span className="cost">{cost(TECH_COSTS[tier])}</span>
+                  <Cost c={TECH_COSTS[tier]} have={p.res} />
                   <button className="small" disabled={!canResearch || done} title={!canResearch ? 'Research in the purchasing sub-phase' : done ? 'One upgrade per track per turn' : ''}
                     onClick={() => act({ t: 'buyTech', track: tr })}>→ {tier + 1}</button>
                 </>}
@@ -59,7 +60,7 @@ export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
         })}
       </div>
       {events.length > 0 && (
-        <div className="section"><h3>Air war</h3>
+        <div className="section"><h3><Icon n="air" size={14} />Air war</h3>
           <div className="blog" style={{ maxHeight: 180 }}>
             {events.map((e) => (
               <div key={e.id}>
@@ -87,7 +88,7 @@ export function TileAirPanel({ s, p, tile }: { s: GameState; p: Player; tile: nu
   const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
   const canAdjust = s.phase !== 'mil_move' && s.phase !== 'mil_combat';
   return (
-    <div className="section"><h3>Air installations</h3>
+    <div className="section"><h3><Icon n="airdef" size={14} />Air installations</h3>
       {bases.map(([o, n]) => <span key={o} style={{ fontSize: 13 }}>🛫 {name(o)}: {n} airbase{n > 1 ? 's' : ''}{o === p.id ? ` · ${ts.sorties?.[o] ?? 0}/${n * 4} sorties used` : ''}</span>)}
       {radars.map((r) => r.owner === p.id
         ? <RadarControl key={r.id} tile={tile} id={r.id} facing={r.facing} emitting={r.emitting} canAdjust={canAdjust} tier={p.tech?.radar ?? 1} />

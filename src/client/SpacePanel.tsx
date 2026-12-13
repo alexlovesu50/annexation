@@ -5,6 +5,7 @@ import { leoGround, nearestTile, orbitClock, satCoverage } from '../shared/engin
 import type { GameState, Player, Satellite } from '../shared/types';
 import { Cost, canAfford } from './help';
 import { act } from './net';
+import { Icon } from './ui-icons';
 
 export const SPACE_HELP = {
   tech: 'Space Launch lets you put satellites in orbit and fire anti-satellite missiles.',
@@ -25,7 +26,7 @@ export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
   const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
   return (
     <div className="section">
-      <h3>Space <span className="muted" style={{ textTransform: 'none', fontWeight: 400 }} data-tip={SPACE_HELP.tech}>ⓘ</span></h3>
+      <h3><Icon n="satellite" size={14} />Space <span className="muted" style={{ textTransform: 'none', fontWeight: 400 }} data-tip={SPACE_HELP.tech}>ⓘ</span></h3>
       {!p.hasSpace
         ? <div className="row"><button onClick={() => act({ t: 'researchSpace' })} data-tip={SPACE_HELP.tech}>Research Space Launch</button><Cost c={SPACE_TECH_COST} have={p.res} /></div>
         : <>
@@ -36,7 +37,7 @@ export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
             </div>
             <small className="muted">Geostationary satellites are aimed at a territory: select one on the map. {mine.length}/{MAX_SATELLITES} in orbit.</small>
           </>}
-      {mine.map((x) => <small key={x.id}>🛰 {x.kind === 'geo' ? 'Geostationary' : 'Low-orbit'} · {where(s, x)}{x.kind === 'geo' && x.aimedTurn === s.turn ? ' · aimed this turn' : ''}</small>)}
+      {mine.map((x) => <small key={x.id} className="iconline"><Icon n="satellite" size={13} /> {x.kind === 'geo' ? 'Geostationary' : 'Low-orbit'} · {where(s, x)}{x.kind === 'geo' && x.aimedTurn === s.turn ? ' · aimed this turn' : ''}</small>)}
       {others.length > 0 && <small className="muted">Other satellites: {others.map((x) => `${name(x.owner)} ${x.kind === 'geo' ? 'GEO' : 'LEO'} ${where(s, x)}`).join(' · ')}</small>}
     </div>
   );
@@ -54,7 +55,7 @@ export function SpaceTilePanel({ s, p, tile }: { s: GameState; p: Player; tile: 
   const name = (id: string) => s.players.find((q) => q.id === id)?.name ?? id;
   return (
     <div className="section">
-      <h3>Space</h3>
+      <h3><Icon n="satellite" size={14} />Space</h3>
       {polar ? <small className="muted">Geostationary satellites cannot see the polar regions.</small> : <>
         <div className="row" style={{ gap: 6, fontSize: 13 }}>
           <button className={'small' + (canAfford(SAT_COST.geo, p.res) ? '' : ' cantpay')} disabled={mine.length >= MAX_SATELLITES} data-tip={SPACE_HELP.geo}

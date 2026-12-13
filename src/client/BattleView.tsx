@@ -8,6 +8,7 @@ import { requiredPlacements } from '../shared/engine/battle';
 import type { Battle, GameState, Side, TMove, TPiece } from '../shared/types';
 import { act } from './net';
 import { WegoBattle } from './WegoBattle';
+import { Icon } from './ui-icons';
 
 const KIND_LABEL: Record<TMove['kind'], string> = {
   move: 'Move', capture: 'Capture', blitz: 'Blitz', jump: 'Supported jump', flyby: 'Flyby', ranged: 'Fire & stay', bomb: 'Bomb run',
@@ -75,7 +76,7 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
           {(b.stage === 'fight' || b.stage === 'done') && <Fight s={s} b={b} mySide={mySide} flip={flip} color={color} name={name} />}
         </>}</main>
         <aside className="bpanel col">
-          <h3>Battle log</h3>
+          <h3><Icon n="log" size={14} />Battle log</h3>
           <div className="blog" ref={logRef}>{b.log.map((l, i) => <div key={i}>{l}</div>)}</div>
           {b.stage !== 'setup' && Object.entries(b.reserves).map(([o, ids]) => ids.length > 0 && (
             <div key={o} className="col" style={{ gap: 4 }}><span className="muted" style={{ fontSize: 12 }}>{name(o)} reserves</span>
@@ -92,7 +93,7 @@ function Peace({ b, me, name }: { b: Battle; me: string; name: (o: string) => st
   const involved = me === b.attacker || me === b.defender;
   return (
     <div className="section">
-      <h3>Fight or coexist?</h3>
+      <h3><Icon n="battle" size={14} />Fight or coexist?</h3>
       <p style={{ margin: 0, fontSize: 14 }}>If both commanders agree, the armies share the tile peacefully.</p>
       {b.peaceVotes.length > 0 && <p className="muted" style={{ margin: 0 }}>{b.peaceVotes.map(name).join(', ')} offered peace.</p>}
       {involved && (
