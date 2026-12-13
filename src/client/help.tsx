@@ -1,0 +1,121 @@
+// Player guidance: explanations for every number and choice, and alerts when a resource runs short.
+import { useEffect, useState } from 'react';
+
+export type ResKey = 'dev' | 'grain' | 'iron' | 'oil' | 'uranium';
+
+export const RES_HELP: Record<ResKey, string> = {
+  dev: 'Development: money of the nation. Comes from your cities every turn. Pays for almost everything and for upkeep (each unit costs development every turn).',
+  grain: 'Grain: food. Collected from grain sources in territories you hold. Needed for infantry, artillery, generals and some ships.',
+  iron: 'Iron: steel for armour and guns. Collected from iron sources you hold. Needed for tanks, artillery, warships and buildings.',
+  oil: 'Oil: fuel. Collected from oil sources you hold. Needed for tanks, aircraft and submarines; during movement 1 oil buys an extra destination or +2 movement.',
+  uranium: 'Uranium: produced by enrichment centers (needs Enrichment Technology). Used for nuclear weapons.',
+};
+export const RES_SHORT: Record<ResKey, string> = { dev: 'D', grain: 'G', iron: 'I', oil: 'O', uranium: 'U' };
+
+export const HELP = {
+  cities: 'Cities you own in total. Each city produces development every turn and lets its territory place one purchase per turn.',
+  upkeep: 'Development you pay at the start of every turn to keep your units. If you cannot pay, you must disband units.',
+  ready: 'Press when you are done with this step. The game moves on once every player is ready.',
+  readyNow: 'Everyone else is ready: the game is waiting for you.',
+  endTurn: 'Finish your movement for this turn and pass to the next player.',
+  negotiate: 'Pause for timed talks and trades with the other players (twice per turn at most).',
+  placed: 'Purchases placed in this territory this turn / the most it may place (one per city you own here).',
+  sources: 'How many sources of each resource (grain, iron, oil) are spread over the map.',
+  independents: 'Neutral AI nations on the map. They defend themselves and can be won over with gifts.',
+  negotiationSec: 'Length of each negotiation pause, in seconds.',
+  tier: 'City stacks every player starts with: tier 3 = territories holding 3 cities, tier 2 = 2 cities, tier 1 = 1 city.',
+  startRes: 'Resources every player starts the game with.',
+  startUnits: 'Units every player places during setup.',
+  // battle
+  round: 'Each round is 15 minutes of battle. Both sides give orders, then the round plays out at the same time. At most 12 rounds.',
+  clock: 'Planning time left for this round. Orders not sent by then stand as they are; units keep doing what they were told last.',
+  sight: 'How far units can see compared with a clear day. Lower at dusk, night, fog and in rain or snow.',
+  strength: 'Total strength of the units still fighting (each unit has up to 3 points).',
+  strengthSeen: 'Strength of the enemy units your troops can see right now. There may be more out of sight.',
+  move: 'Move at normal speed along the best path (M).',
+  fast: 'Move as fast as possible. Units cannot fire while moving fast and are easy to spot (F).',
+  careful: 'Move slowly, using cover. Harder to spot, sees further, can stop to fire (C).',
+  assault: 'Advance on the enemy, stopping to fire whenever the weapon is ready (A).',
+  overwatch: 'Hold and watch an arc. The first enemy that enters it is fired on with an ambush bonus (O).',
+  hold: 'Stay in place and fire at anything in range (H).',
+  dig: 'Dig in where the unit stands. Each round of digging adds protection (up to 3 levels) (D).',
+  fire: 'Artillery fire mission on a point. The shells land early next round, so aim where the enemy will be.',
+  smoke: 'Artillery smoke screen on a point. Blocks line of sight for a while.',
+  retreat: 'Pull back to your own map edge. If every unit retreats, your side withdraws in good order and the battle ends.',
+} as const;
+
+// ---- resource shortage alerts ----
+type Short = { res: ResKey; need: number; at: number };
+const listeners = new Set<(s: Short) => void>();
+export function flashShort(res: ResKey, need: number) { const s = { res, need, at: Date.now() }; listeners.forEach((f) => f(s)); }
+
+/** Recognise the engine's "not enough" errors and point at the resource that ran short. */
+export function shortFromError(e: string) {
+  const keys = '(dev|development|grain|iron|oil|uranium)';
+  const norm = (k: string): ResKey => (k === 'development' ? 'dev' : k) as ResKey;
+  let m = e.match(new RegExp(`Not enough ${keys}.*need (\\d+), have (\\d+)`));
+  if (m) return flashShort(norm(m[1]), +m[2] - +m[3]);
+  m = e.match(new RegExp(`Needs (\\d+) ${keys}`));
+  if (m) return flashShort(norm(m[2]), +m[1]);
+  m = e.match(new RegExp(`Upkeep is (\\d+) ${keys}`));
+  if (m) return flashShort(norm(m[2]), +m[1]);
+  m = e.match(new RegExp(`lacks (\\d+) ${keys}`));
+  if (m) return flashShort(norm(m[2]), +m[1]);
+}
+
+/** The latest shortage per resource, cleared a few seconds after it was raised. */
+export function useShortages() {
+  const [shorts, setShorts] = useState<Partial<Record<ResKey, Short>>>({});
+  useEffect(() => {
+    const f = (s: Short) => {
+      setShorts((x) => ({ ...x, [s.res]: s }));
+      setTimeout(() => setShorts((x) => (x[s.res]?.at === s.at ? { ...x, [s.res]: undefined } : x)), 3500);
+    };
+    listeners.add(f);
+    return () => { listeners.delete(f); };
+  }, []);
+  return shorts;
+}
+
+/** A cost such as "4D 3I 1O" with the parts you cannot pay marked. */
+export function Cost({ c, have }: { c: Partial<Record<string, number>>; have?: Partial<Record<ResKey, number>> }) {
+  const parts = Object.entries(c).filter(([, v]) => v) as [ResKey, number][];
+  return (
+    <span className="cost">
+      {parts.map(([k, v], i) => {
+        const lack = have ? Math.max(0, v - (have[k] ?? 0)) : 0;
+        return <span key={k} className={lack ? 'lack' : ''} data-tip={`${v} ${k}${lack ? ` — you are ${lack} short` : ''}`}>{i ? ' ' : ''}{v}{RES_SHORT[k] ?? k}</span>;
+      })}
+    </span>
+  );
+}
+
+export const canAfford = (c: Partial<Record<string, number>>, have: Partial<Record<ResKey, number>>) =>
+  Object.entries(c).every(([k, v]) => (have[k as ResKey] ?? 0) >= (v ?? 0));
+
+/** One floating explanation for whatever element with `data-tip` is under the pointer (or focused); kept inside the window. */
+export function TipLayer() {
+  const [tip, setTip] = useState<{ text: string; x: number; y: number; above: boolean } | null>(null);
+  useEffect(() => {
+    let cur: Element | null = null;
+    const show = (el: Element | null) => {
+      const t = el?.closest('[data-tip]');
+      if (t === cur) return;
+      cur = t ?? null;
+      const text = t?.getAttribute('data-tip');
+      if (!t || !text) return setTip(null);
+      const r = t.getBoundingClientRect(), above = r.bottom + 120 > window.innerHeight;
+      setTip({ text, x: r.left + r.width / 2, y: above ? r.top - 8 : r.bottom + 8, above });
+    };
+    const over = (e: Event) => show(e.target as Element);
+    const hide = () => { cur = null; setTip(null); };
+    document.addEventListener('mouseover', over);
+    document.addEventListener('focusin', over);
+    document.addEventListener('scroll', hide, true);
+    document.addEventListener('pointerdown', hide);
+    return () => { document.removeEventListener('mouseover', over); document.removeEventListener('focusin', over); document.removeEventListener('scroll', hide, true); document.removeEventListener('pointerdown', hide); };
+  }, []);
+  if (!tip) return null;
+  const W = 280, x = Math.max(8 + W / 2, Math.min(window.innerWidth - 8 - W / 2, tip.x));
+  return <div className={'tipbubble' + (tip.above ? ' above' : '')} style={{ left: x - W / 2, top: tip.y, width: W }}><span>{tip.text}</span></div>;
+}

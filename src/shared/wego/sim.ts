@@ -241,6 +241,28 @@ function updateSpotting(b: WBattle, f: Battlefield, step = STEPS) {
 }
 
 // ---------- setup ----------
+function dryNear(f: Battlefield, x: number, y: number): [number, number] {
+  const k = cellIdx(f, x, y);
+  if (f.cover[k] !== Cover.Water) return [x, y];
+  let best = k, bd = Infinity;
+  for (let q = 0; q < f.cover.length; q++) if (f.cover[q] !== Cover.Water) { const [cx, cy] = cellCenter(f, q), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = q; } }
+  return cellCenter(f, best);
+}
+
+/** A third nation's unit joins a side mid-battle (realism v2 §6.2): aircraft fly strikes, artillery fires from that side's rear edge. It fights under the side's commander. */
+export function addSupport(b: WBattle, u: { id: string; owner: string; type: UnitType }, side: WSide) {
+  if (b.units.some((x) => x.id === u.id) || b.air.some((x) => x.id === u.id)) return;
+  if (AIR_STRIKE[u.type]) { b.air.push({ id: u.id, owner: u.owner, side, type: u.type, alive: true }); return; }
+  if (!WSTAT[u.type]) return;
+  const f = fieldOf(b), S = fieldSize(f);
+  const n = b.units.filter((x) => x.side === side).length;
+  const [ex, ey] = edgePoint(f, side, S * (0.3 + ((n * 0.618) % 1) * 0.4), S * (0.3 + ((n * 0.618) % 1) * 0.4));
+  const [x, y] = dryNear(f, ex, ey);
+  b.units.push({ id: u.id, owner: u.owner, side, type: u.type, x, y, facing: bearing(x, y, b.objective[0], b.objective[1]), str: 3, supp: 0, state: 'ok', dug: 0, order: { k: 'hold' }, moving: null, cd: 0, reveal: 0, ambush: true, moved: false });
+  b.start[side] += 3;
+  b.log.push(`R${b.round}: ${u.type} ${u.id} joins the ${side === 'A' ? 'attack' : 'defence'} in support`);
+}
+
 export function createWego(inp: WInput): WBattle {
   const b: WBattle = {
     tile: inp.tile, from: inp.from, cities: inp.cities ?? 0, seed: inp.seed, rng: inp.seed >>> 0, round: 1, vis: inp.vis ?? 1,
@@ -248,14 +270,7 @@ export function createWego(inp: WInput): WBattle {
     visible: { A: [], D: [] }, intel: { A: {}, D: {} }, start: { A: 0, D: 0 }, objective: [6000, 6000], track: {}, events: [], log: [],
   };
   const f = fieldOf(b), S = fieldSize(f);
-  const land = (x: number, y: number): [number, number] => { // nearest dry cell
-    let k = cellIdx(f, x, y);
-    if (f.cover[k] !== Cover.Water) return [x, y];
-    let best = k, bd = Infinity;
-    for (let q = 0; q < f.cover.length; q++) if (f.cover[q] !== Cover.Water) { const [cx, cy] = cellCenter(f, q), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = q; } }
-    k = best;
-    return cellCenter(f, k);
-  };
+  const land = (x: number, y: number) => dryNear(f, x, y);
   const into = (f.entry?.bearing ?? 180) + 180;
   // the field is centred on the defence (§3.1): defenders keep their layout, squeezed into a ~3 km position
   const defs = inp.units.filter((u) => u.owner !== inp.attacker && u.pos);

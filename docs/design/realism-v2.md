@@ -246,13 +246,13 @@ M1 and M2 sit on top of the existing game, so they can ship one at a time.
 
 ---
 
-## 6. Open questions (need decisions)
+## 6. Decisions (formerly open questions)
 
-1. **Planning time per battle round:** is 60 s right? (Battles in online games with many players could get long.)
-2. **Battle participation:** in battles other players are fighting, should a third party only spectate, or also be able to send support (air, artillery)?
-3. **Classic battle option:** keep it or remove it?
-4. **Weather and time of day:** use them as random elements (they affect spotting and air combat)?
-5. **Real weapon names:** use generic names (e.g. "MBT Mk.3") or allow real-weapon-style names?
+1. **Planning time per battle round:** 90 s, counted from the end of the last round (watching it included). Orders not sent stand as they are.
+2. **Battle participation:** a third nation may lend support to either side of a land battle: artillery from a neighbouring territory, fighters and bombers within flying range, up to 4 units per nation per battle. Lent units fight under that side's commander and their losses are the lender's; the lender watches from that side's view.
+3. **Classic battle option:** removed for land battles (always WEGO on the real terrain). Sea battles keep the board.
+4. **Weather and time of day:** random weather stays. Weather intelligence from satellites (geostationary and low-orbit) is proposed: see §8.
+5. **Weapon names:** generic for now.
 
 ---
 

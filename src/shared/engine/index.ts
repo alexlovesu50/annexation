@@ -8,7 +8,7 @@ import { buyTech, setAirPolicy, setRadar } from './airdefense';
 import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, reconstitute, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
-import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoOrders, wegoTick } from './battle';
+import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoOrders, wegoSupport, wegoTick } from './battle';
 import { redactLog, wegoView } from '../wego/view';
 import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
 import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
@@ -63,6 +63,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'battleMove': return battleMove(s, pid, a.battleId, a.move);
     case 'battlePass': return battlePass(s, pid, a.battleId);
     case 'wegoOrders': return wegoOrders(s, pid, a.battleId, a.orders, a.ready);
+    case 'wegoSupport': return wegoSupport(s, pid, a.battleId, a.unitIds, a.side);
     case 'battleRetreat': return battleRetreat(s, pid, a.battleId);
     case 'battleSkipFollowUp': return battleSkipFollowUp(s, pid, a.battleId);
     default: break;
@@ -162,7 +163,8 @@ export function redactFor(state: GameState, pid: string): GameState {
     if (b.wego) {
       // fog of war: each side gets only what its units have seen; outsiders see what both sides see of each other
       const actor = (o: string) => b.controller?.[o] ?? o;
-      const a = actor(b.attacker) === pid, d = actor(b.defender) === pid;
+      const lent = b.support?.find((x) => x.by === pid)?.side; // a supporter sees the side it fights for
+      const a = actor(b.attacker) === pid || lent === 'A', d = actor(b.defender) === pid || lent === 'D';
       if (a && d) return b;
       const view = wegoView(b.wego, a ? 'A' : d ? 'D' : null);
       const shown = new Set(view.units.map((u) => u.id));

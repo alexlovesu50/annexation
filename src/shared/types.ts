@@ -172,7 +172,6 @@ export interface GameSettings {
   resourcesPerType: number; // 6-9
   independents: number;
   negotiationSeconds: number;
-  tactical?: 'wego' | 'classic'; // land battles: realism v2 simultaneous orders (default) or the chess board
 }
 
 // ---------- Tactical ----------
@@ -228,6 +227,7 @@ export interface Battle {
   result?: { winner: string; loser: string; reason: string };
   wego?: WBattle;                       // realism v2 battle on the real terrain (land battles)
   wegoReady?: string[];                 // owners whose orders for this round are in
+  support?: { id: string; by: string; side: Side }[]; // third-nation units lent to a side of a WEGO battle
   wegoDue?: number;                     // ms epoch: orders not in by then stand as they are (planning timer)
 }
 
@@ -352,6 +352,7 @@ export type Action =
   | { t: 'battleRetreat'; battleId: string }
   | { t: 'battleSkipFollowUp'; battleId: string }
   | { t: 'wegoOrders'; battleId: string; orders: Record<string, Order>; ready: boolean }
+  | { t: 'wegoSupport'; battleId: string; unitIds: string[]; side: Side }
   | { t: 'proposeTrade'; to: string; give: TradeBundle; take: TradeBundle }
   | { t: 'respondTrade'; tradeId: string; accept: boolean }
   | { t: 'cancelTrade'; tradeId: string }

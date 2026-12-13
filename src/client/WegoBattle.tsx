@@ -10,6 +10,9 @@ import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
 import { buildUnit } from './globe/models';
 import { act } from './net';
+import { HELP } from './help';
+import { SUPPORT_MAX, supportCandidates } from '../shared/engine/battle';
+import { TILES } from '../shared/map';
 
 type Mode = null | 'move' | 'fast' | 'careful' | 'assault' | 'overwatch' | 'fire' | 'smoke';
 const PLAY_S = 20;                     // seconds of playback for one 15-minute round
@@ -34,11 +37,42 @@ export function orderLabel(o: Order, w: WBattle) {
 }
 const STATE_ICON: Record<WUnit['state'], string> = { ok: '', pinned: 'PINNED', routed: 'ROUTED', gone: 'LEFT', dead: 'DESTROYED' };
 
+/** Lend artillery next door or aircraft in range to one side of a battle you are not fighting. */
+function SupportPanel({ s, b, me, name }: { s: GameState; b: Battle; me: string; name: (o: string) => string }) {
+  const cands = supportCandidates(s, b, me);
+  const mine = b.support?.filter((x) => x.by === me) ?? [];
+  const [pick, setPick] = useState<string[]>([]);
+  if (!cands.length && !mine.length) return null;
+  const left = SUPPORT_MAX - mine.length;
+  const send = (side: WSide) => act({ t: 'wegoSupport', battleId: b.id, unitIds: pick, side }).then((ok) => ok && setPick([]));
+  return (
+    <div className="wego-support">
+      <b>Send support</b>
+      <small className="muted">Artillery in a neighbouring territory, or fighters and bombers within flying range, can join one side. They fight under that side's orders until the battle ends; losses are yours. Up to {SUPPORT_MAX} units.</small>
+      {mine.length > 0 && <small>Lent: {mine.map((x) => UNITS[s.units[x.id]?.type ?? 'artillery'].name).join(', ')} → {name(mine[0].side === 'A' ? b.attacker : b.defender)}</small>}
+      {left > 0 && cands.map((u) => (
+        <label key={u.id} className="wego-support-unit">
+          <input type="checkbox" checked={pick.includes(u.id)} disabled={!pick.includes(u.id) && pick.length >= left}
+            onChange={(e) => setPick((p) => (e.target.checked ? [...p, u.id] : p.filter((x) => x !== u.id)))} />
+          {UNITS[u.type].name} <span className="muted">· {TILES[u.tile].name}</span>
+        </label>
+      ))}
+      {left > 0 && cands.length > 0 && <div className="row" style={{ gap: 6 }}>
+        {(['A', 'D'] as WSide[]).filter((sd) => !mine.length || mine[0].side === sd).map((sd) => (
+          <button key={sd} className="small" disabled={!pick.length} onClick={() => send(sd)}>Support {name(sd === 'A' ? b.attacker : b.defender)} ({sd === 'A' ? 'attacker' : 'defender'})</button>
+        ))}
+      </div>}
+    </div>
+  );
+}
+
 export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }) {
   const w = b.wego!;
   const actor = (o: string) => b.controller?.[o] ?? o;
-  const mySide: WSide | null = actor(b.attacker) === me ? 'A' : actor(b.defender) === me ? 'D' : null;
-  const myOwner = mySide === 'A' ? b.attacker : mySide === 'D' ? b.defender : null;
+  const command: WSide | null = actor(b.attacker) === me ? 'A' : actor(b.defender) === me ? 'D' : null;
+  const lent = b.support?.find((x) => x.by === me)?.side ?? null; // a supporter watches from the side it helps
+  const mySide: WSide | null = command ?? lent;
+  const myOwner = command === 'A' ? b.attacker : command === 'D' ? b.defender : null;
   const ready = !!myOwner && !!b.wegoReady?.includes(myOwner);
   const over = !!w.result || b.stage === 'done';
   const color = (o: string) => s.players.find((p) => p.id === o)?.color ?? '#888';
@@ -52,7 +86,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
   const [pbUi, setPbUi] = useState<{ playing: boolean; step: number }>({ playing: false, step: STEPS });
   const host = useRef<HTMLDivElement>(null);
   const live = useRef({ w, draft, sel, mode, mySide, speed, canOrder: false });
-  const canOrder = !!mySide && !ready && !over;
+  const canOrder = !!command && !ready && !over;
   live.current = { w, draft, sel, mode, mySide, speed, canOrder };
   useEffect(() => { setDraft({}); setMode(null); }, [w.round]); // a round was fought (perhaps on the timer): start planning afresh
   const [now, setNow] = useState(() => Date.now());
@@ -384,11 +418,11 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       <div className={'bfield wego-field' + (mode ? ' aiming' : '')}>
         <div ref={host} className="bfield-gl" />
         <div className="wego-top">
-          <b>{shownOver ? `Ended after round ${roundShown}` : `Round ${roundShown} / ${MAX_ROUNDS}`}</b>
-          {!over && left !== null && <span className={'wego-clock' + (left <= 15 ? ' warn' : '')} title="Orders not sent by then stand as they are">⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
-          <span className="muted">{hh} · {SKY_LABEL[cond.sky]} · sight {Math.round(w.vis * 100)}%</span>
-          <span className="wego-str" style={{ color: color(b.attacker) }}>{name(b.attacker)} {strength('A')}{mySide === 'D' ? ' seen' : ''}</span>
-          <span className="wego-str" style={{ color: color(b.defender) }}>{name(b.defender)} {strength('D')}{mySide === 'A' ? ' seen' : ''}</span>
+          <b data-tip={HELP.round}>{shownOver ? `Ended after round ${roundShown}` : `Round ${roundShown} / ${MAX_ROUNDS}`}</b>
+          {!over && left !== null && <span className={'wego-clock' + (left <= 15 ? ' warn' : '')} data-tip={HELP.clock}>⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
+          <span className="muted">{hh} · {SKY_LABEL[cond.sky]} · <span data-tip={HELP.sight}>sight {Math.round(w.vis * 100)}%</span></span>
+          <span className="wego-str" data-tip={mySide === 'D' ? HELP.strengthSeen : HELP.strength} style={{ color: color(b.attacker) }}>{name(b.attacker)} {strength('A')}{mySide === 'D' ? ' seen' : ''}</span>
+          <span className="wego-str" data-tip={mySide === 'A' ? HELP.strengthSeen : HELP.strength} style={{ color: color(b.defender) }}>{name(b.defender)} {strength('D')}{mySide === 'A' ? ' seen' : ''}</span>
         </div>
         {pbUi.playing && <div className="wego-play">
           <span>▶ Round {w.round - 1} · {Math.round((pbUi.step / STEPS) * 15)} min</span>
@@ -400,29 +434,30 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         {shownOver && <div className="wego-over"><b>{w.result ? (w.result.winner === 'A' ? name(b.attacker) : name(b.defender)) : b.result ? name(b.result.winner) : ''} wins</b><span>{w.result?.reason ?? b.result?.reason}</span></div>}
       </div>
       <aside className="wego-side col">
-        {mySide && !over && (
+        {command && !over && (
           <div className="wego-ready">
             {ready ? <span className="muted">Orders sent. Waiting for {waitingFor.join(', ')}…</span>
-              : <button className="primary" disabled={pbUi.playing} onClick={sendReady}>{pbUi.playing ? 'Watching the last round…' : <>Ready — play round {w.round} ▶</>}</button>}
+              : <button className={'primary' + (pbUi.playing ? '' : ' pulse' + (waitingFor.length === 1 || (left !== null && left <= 15) ? ' urgent' : ''))} data-tip={HELP.clock} disabled={pbUi.playing} onClick={sendReady}>{pbUi.playing ? 'Watching the last round…' : <>Ready — play round {w.round} ▶</>}</button>}
             {!ready && <small className="muted">Click a unit, pick an order, click the ground. Right-click: move / target. Shift-click: select more.</small>}
           </div>
         )}
-        {!mySide && !over && <span className="muted">Watching. Waiting for {waitingFor.join(', ')}…</span>}
+        {!command && !over && <span className="muted">{lent ? `Your units fight for ${name(lent === 'A' ? b.attacker : b.defender)}, who gives their orders.` : 'Watching.'} Waiting for {waitingFor.join(', ')}…</span>}
+        {!command && !over && <SupportPanel s={s} b={b} me={me} name={name} />}
         {w.round > 1 && !pbUi.playing && <button className="small" onClick={() => ctl.current?.replay()}>⟲ Replay round {w.round - 1}</button>}
         {canOrder && selUnits.length > 0 && (
           <div className="wego-orders">
             <div className="muted" style={{ fontSize: 12 }}>{selUnits.length} selected</div>
             <div className="wego-btns">
-              <button className={mode === 'move' ? 'on' : ''} onClick={() => setMode('move')} title="M">Move</button>
-              <button className={mode === 'fast' ? 'on' : ''} onClick={() => setMode('fast')} title="F">Fast</button>
-              <button className={mode === 'careful' ? 'on' : ''} onClick={() => setMode('careful')} title="C">Careful</button>
-              {hasGun && <button className={mode === 'assault' ? 'on' : ''} onClick={() => setMode('assault')} title="A">Assault</button>}
-              {hasGun && <button className={mode === 'overwatch' ? 'on' : ''} onClick={() => setMode('overwatch')} title="O">Overwatch</button>}
-              <button onClick={() => orderAll({ k: 'hold' })} title="H">Hold</button>
-              <button onClick={() => orderAll({ k: 'dig' })} title="D">Dig in</button>
-              {hasArty && <button className={mode === 'fire' ? 'on' : ''} onClick={() => setMode('fire')}>Fire mission</button>}
-              {hasArty && <button className={mode === 'smoke' ? 'on' : ''} onClick={() => setMode('smoke')}>Smoke</button>}
-              <button className="danger" onClick={() => orderAll({ k: 'retreat' })}>Retreat</button>
+              <button className={mode === 'move' ? 'on' : ''} onClick={() => setMode('move')} data-tip={HELP.move}>Move</button>
+              <button className={mode === 'fast' ? 'on' : ''} onClick={() => setMode('fast')} data-tip={HELP.fast}>Fast</button>
+              <button className={mode === 'careful' ? 'on' : ''} onClick={() => setMode('careful')} data-tip={HELP.careful}>Careful</button>
+              {hasGun && <button className={mode === 'assault' ? 'on' : ''} onClick={() => setMode('assault')} data-tip={HELP.assault}>Assault</button>}
+              {hasGun && <button className={mode === 'overwatch' ? 'on' : ''} onClick={() => setMode('overwatch')} data-tip={HELP.overwatch}>Overwatch</button>}
+              <button onClick={() => orderAll({ k: 'hold' })} data-tip={HELP.hold}>Hold</button>
+              <button onClick={() => orderAll({ k: 'dig' })} data-tip={HELP.dig}>Dig in</button>
+              {hasArty && <button className={mode === 'fire' ? 'on' : ''} onClick={() => setMode('fire')} data-tip={HELP.fire}>Fire mission</button>}
+              {hasArty && <button className={mode === 'smoke' ? 'on' : ''} onClick={() => setMode('smoke')} data-tip={HELP.smoke}>Smoke</button>}
+              <button className="danger" data-tip={HELP.retreat} onClick={() => orderAll({ k: 'retreat' })}>Retreat</button>
             </div>
           </div>
         )}

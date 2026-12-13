@@ -86,7 +86,6 @@ describe('game flow', () => {
 
   it('moves, passes and triggers a battle', () => {
     let s = setupTwoPlayer();
-    s.settings.tactical = 'classic';
     for (const ph of [0, 1]) { void ph; s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
     expect(s.phase).toBe('mil_move');
     // teleport a p2 infantry next to a p1 infantry to set up a fight
@@ -103,16 +102,11 @@ describe('game flow', () => {
     expect(s.phase).toBe('mil_combat');
     const b = s.battles[0];
     s = act(s, b.attacker, { t: 'battlePeace', battleId: b.id, agree: false });
-    expect(s.battles[0].stage).toBe('setup');
-    for (const o of [b.attacker, b.defender]) {
-      const bb = s.battles[0];
-      const units = bb.force[o].map((id) => ({ id, type: s.units[id].type }));
-      s = act(s, o, { t: 'battleSetup', battleId: b.id, placement: autoPlacement(units, o === bb.attacker ? 'A' : 'D') });
-    }
     expect(s.battles[0].stage).toBe('fight');
-    // attacker retreats; defender takes 3 moves (pass them)
-    s = act(s, b.attacker, { t: 'battleRetreat', battleId: b.id });
-    for (let i = 0; i < 3; i++) s = act(s, b.defender, { t: 'battlePass', battleId: b.id });
+    // the attacker orders everyone back: an orderly withdrawal ends the battle as soon as the round is played
+    const retreat = Object.fromEntries(s.battles[0].wego!.units.filter((u) => u.side === 'A').map((u) => [u.id, { k: 'retreat' as const }]));
+    s = act(s, b.attacker, { t: 'wegoOrders', battleId: b.id, orders: retreat, ready: true });
+    s = act(s, b.defender, { t: 'wegoOrders', battleId: b.id, orders: {}, ready: true });
     expect(s.battles[0].stage).toBe('done');
     expect(s.phase).toBe('mil_noncombat');
     expect(s.units[mine.id].tile).not.toBe(nb);
@@ -133,6 +127,17 @@ describe('game flow', () => {
     let b = s.battles[0];
     expect(b.stage).toBe('fight');
     expect(b.wego?.units.length).toBeGreaterThanOrEqual(2);
+    // a third nation lends artillery from next door to the defender (realism v2 §6.2)
+    s.players.push({ ...structuredClone(s.players[1]), id: 'p3', name: 'Cleo' });
+    const nextDoor = TILES[b.tile].neighbors.find((n) => TILES[n].kind === 'land')!;
+    const gun = addUnit(s, 'artillery', 'p3', nextDoor);
+    expect(applyAction(s, b.attacker, { t: 'wegoSupport', battleId: b.id, unitIds: [gun.id], side: 'D' }).ok).toBe(false); // a party cannot "support"
+    s = act(s, 'p3', { t: 'wegoSupport', battleId: b.id, unitIds: [gun.id], side: 'D' });
+    expect(s.units[gun.id].battle).toBe(b.id);
+    expect(s.battles[0].wego!.units.find((u) => u.id === gun.id)?.side).toBe('D');
+    expect(applyAction(s, 'p3', { t: 'wegoSupport', battleId: b.id, unitIds: [gun.id], side: 'D' }).ok).toBe(false); // already lent
+    expect(redactFor(s, 'p3').battles[0].wego!.units.filter((u) => u.side === 'D').length).toBe(s.battles[0].wego!.units.filter((u) => u.side === 'D').length);
+    b = s.battles[0];
     // a side's orders alone do not run the round; both do
     s = act(s, b.attacker, { t: 'wegoOrders', battleId: b.id, orders: { [mine.id]: { k: 'assault', to: [6000, 6000] } }, ready: true });
     expect(s.battles[0].wego!.round).toBe(1);
@@ -156,6 +161,7 @@ describe('game flow', () => {
     for (let r = 0; r < 12 && s.battles[0]?.stage === 'fight'; r++) for (const o of [b.attacker, b.defender]) if (s.battles[0]?.stage === 'fight') s = act(s, o, { t: 'wegoOrders', battleId: b.id, orders: {}, ready: true });
     expect(s.battles[0].stage).toBe('done');
     expect(s.phase).toBe('mil_noncombat');
+    if (s.units[gun.id]) expect(s.units[gun.id].battle).toBeUndefined(); // the lent gun is released (or was lost)
   });
 
   it('annexes enemy cities with infantry', () => {

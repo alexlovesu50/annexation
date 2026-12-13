@@ -262,3 +262,31 @@ h1, h2, h3 { margin: 0; }
 .wego-top { flex-wrap: wrap; max-width: calc(100% - 20px); }
 .wego-clock { font-variant-numeric: tabular-nums; padding: 1px 8px; border-radius: 10px; background: rgba(255,255,255,.08); }
 .wego-clock.warn { color: #ffb74d; background: rgba(255,152,0,.18); }
+.wego-support { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: rgba(255,255,255,.04); }
+.wego-support-unit { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+
+/* ---- guidance: explanations on hover/focus ---- */
+span[data-tip], b[data-tip], h3 [data-tip] { cursor: help; text-decoration: underline dotted rgba(255,255,255,.35); text-underline-offset: 3px; }
+.tipbubble { position: fixed; z-index: 5000; pointer-events: none; display: flex; justify-content: center; animation: tipIn .12s ease-out; }
+.tipbubble.above { transform: translateY(-100%); }
+.tipbubble span { max-width: 100%; padding: 8px 10px; border-radius: 8px; background: #10161f; color: #e8eef7; border: 1px solid rgba(255,255,255,.16); box-shadow: 0 8px 24px rgba(0,0,0,.45); font: 400 12px/1.45 system-ui, sans-serif; text-align: left; }
+@keyframes tipIn { from { opacity: 0; } }
+/* ---- Ready / End turn breathe until pressed; faster when everyone waits for you ---- */
+button.pulse { animation: readyPulse 2.2s ease-in-out infinite; }
+button.pulse.urgent { animation: readyPulse .9s ease-in-out infinite, readyNudge 2.6s ease-in-out infinite; }
+button.pulse:disabled { animation: none; }
+@keyframes readyPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 196, 70, .55); } 50% { box-shadow: 0 0 0 7px rgba(255, 196, 70, 0); filter: brightness(1.12); } }
+@keyframes readyNudge { 0%, 88%, 100% { transform: none; } 91% { transform: translateX(-2px) rotate(-1deg); } 94% { transform: translateX(2px) rotate(1deg); } 97% { transform: translateX(-1px); } }
+@media (prefers-reduced-motion: reduce) { button.pulse, button.pulse.urgent { animation: none; outline: 2px solid var(--accent); } }
+/* ---- resource chips: alert when one runs short ---- */
+.reschip { position: relative; padding: 1px 6px; border-radius: 6px; transition: background .2s; }
+.reschip.low { background: rgba(255, 152, 0, .16); }
+.reschip.low b { color: #ffb74d; }
+.reschip.short { background: rgba(244, 67, 54, .25); animation: resShake .45s ease-in-out 2; }
+.reschip.short b { color: #ff6e5e; }
+.shortbubble { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); white-space: nowrap; font: 600 11px system-ui; font-style: normal;
+  background: #d84333; color: #fff; padding: 2px 7px; border-radius: 9px; z-index: 1001; animation: bubbleIn .2s ease-out; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+@keyframes resShake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes bubbleIn { from { opacity: 0; transform: translate(-50%, -4px); } }
+.cost .lack { color: #ff6e5e; font-weight: 700; }
+button.cantpay { opacity: .55; }

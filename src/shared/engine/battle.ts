@@ -2,7 +2,7 @@
 import { MAX_TACTICAL_PIECES, UNITS } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { pick, rand, shuffle } from '../rng';
-import { createWego, runRound, setOrders, survivors, type Order } from '../wego/sim';
+import { addSupport, createWego, runRound, setOrders, survivors, type Order } from '../wego/sim';
 import { wegoInput } from '../wego/ai';
 import { battleConditions, visibility } from '../wego/conditions';
 import type { Battle, GameState, Side, TMove, Unit } from '../types';
@@ -160,7 +160,7 @@ function startSetup(s: GameState, b: Battle) {
     finishBattle(s, b, !aN ? 'D' : 'A', !aN ? 'attacker had no combat units' : 'defender had no combat units');
     return;
   }
-  if (b.domain === 'land' && s.settings.tactical !== 'classic') startWego(s, b);
+  if (b.domain === 'land') startWego(s, b); // land battles are always fought on the real terrain (realism v2)
 }
 
 // ---------- Realism v2: WEGO battle on the real terrain ----------
@@ -186,6 +186,39 @@ export function wegoOrders(s: GameState, pid: string, battleId: string, orders: 
   b.wegoReady!.push(owner);
   if (!b.wegoReady!.includes(b.attacker) || !b.wegoReady!.includes(b.defender)) return;
   playWegoRound(s, b);
+}
+
+export const SUPPORT_MAX = 4; // units one nation may lend to one battle
+
+/** Units `pid` could lend to a WEGO battle it is not fighting: artillery next door, aircraft within flying range. */
+export function supportCandidates(s: GameState, b: Battle, pid: string): Unit[] {
+  if (!b.wego || b.stage !== 'fight' || b.result || b.wego.result) return [];
+  if ([b.attacker, b.defender].some((o) => o === pid || actorFor(s, b, o) === pid)) return [];
+  const p = s.players.find((x) => x.id === pid);
+  if (!p?.alive || p.isIndependent) return [];
+  return Object.values(s.units).filter((u) => u.owner === pid && !u.battle && !u.carriedBy && (
+    (u.type === 'artillery' && isLand(u.tile) && hexDistance(u.tile, b.tile) === 1)
+    || ((u.type === 'fighter' || u.type === 'bomber') && hexDistance(u.tile, b.tile) <= UNITS[u.type].move)));
+}
+
+export function wegoSupport(s: GameState, pid: string, battleId: string, unitIds: string[], side: Side) {
+  const b = getBattle(s, battleId);
+  check(side === 'A' || side === 'D', 'Pick a side to support');
+  const ok = new Set(supportCandidates(s, b, pid).map((u) => u.id));
+  check(unitIds.length > 0 && unitIds.every((id) => ok.has(id)), 'Those units cannot reach this battle');
+  const mine = b.support?.filter((x) => x.by === pid) ?? [];
+  check(!mine.length || mine[0].side === side, 'You already support the other side');
+  check(mine.length + unitIds.length <= SUPPORT_MAX, `At most ${SUPPORT_MAX} units can be lent to one battle`);
+  b.support ??= [];
+  for (const id of unitIds) {
+    const u = s.units[id];
+    u.battle = b.id;
+    b.support.push({ id, by: pid, side });
+    addSupport(b.wego!, u, side);
+  }
+  const helped = side === 'A' ? b.attacker : b.defender;
+  b.log.push(`${nameOf(s, pid)} sends ${unitIds.length} unit${unitIds.length > 1 ? 's' : ''} to support ${nameOf(s, helped)}.`);
+  log(s, `${nameOf(s, pid)} joins the battle of ${TILES[b.tile].name} in support of ${nameOf(s, helped)}.`);
 }
 
 /** Seconds each side gets to plan a round, counted from the moment the last one was fought (includes watching it). */
@@ -394,6 +427,9 @@ function finishBattle(s: GameState, b: Battle, winnerSide: Side, reason: string)
   const winner = sideOwner(b, winnerSide);
   const loser = sideOwner(b, other(winnerSide));
   b.result = { winner, loser, reason };
+  // lent units go home with the result (their losses were applied when the battle ended)
+  for (const x of b.support ?? []) if (s.units[x.id]) { s.units[x.id].battle = undefined; s.units[x.id].fought = true; }
+  b.support = undefined;
   b.log.push(`Result: ${nameOf(s, winner)} wins (${reason}).`);
   log(s, `Battle of ${TILES[b.tile].name}: ${nameOf(s, winner)} defeats ${nameOf(s, loser)} — ${reason}.`);
   for (const o of [winner, loser]) for (const id of b.force[o] ?? []) if (s.units[id]) s.units[id].fought = true;

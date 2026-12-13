@@ -7,7 +7,6 @@ import { allLegalMoves, autoPlacement, sideRows } from '../shared/engine/tactica
 import { requiredPlacements } from '../shared/engine/battle';
 import type { Battle, GameState, Side, TMove, TPiece } from '../shared/types';
 import { act } from './net';
-import { BattlefieldView } from './BattlefieldView';
 import { WegoBattle } from './WegoBattle';
 
 const KIND_LABEL: Record<TMove['kind'], string> = {
@@ -28,8 +27,6 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
     if (b.wego) return b.wego.units.filter((u) => u.side === side && (u.state === 'ok' || u.state === 'pinned')).length + b.wego.air.filter((a) => a.side === side && a.alive).length;
     return b.stage === 'peace' || b.stage === 'setup' ? b.force[o]?.length ?? 0 : b.pieces.filter((p) => p.side === side).length + (b.reserves[o]?.length ?? 0);
   };
-  const [terrain, setTerrain] = useState(() => localStorage.getItem('annex.bfield') === '1');
-  const toggleTerrain = () => setTerrain((v) => { localStorage.setItem('annex.bfield', v ? '0' : '1'); return !v; });
   const logRef = useRef<HTMLDivElement>(null);
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [b.log.length]);
   useEffect(() => {
@@ -45,7 +42,6 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
       <header className="bhead">
         <div className="col" style={{ gap: 4 }}>
           <button className="small" onClick={onClose}>← Back to map</button>
-          {b.domain === 'land' && !b.wego && <button className={'small' + (terrain ? ' on' : '')} onClick={toggleTerrain} title="3D view of the real terrain where this battle is fought">{terrain ? '♟ Board' : '🗺 Battlefield'}</button>}
         </div>
         <div className="bsides">
           <div className="bside-card" style={{ ['--c' as string]: color(b.attacker) }}>
@@ -64,7 +60,7 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
         </div>
       </header>
       {b.wego ? <div className="bbody"><main className="bcenter wide"><WegoBattle s={s} b={b} me={me} /></main></div> : <div className="bbody">
-        <main className="bcenter">{terrain && b.domain === 'land' ? <BattlefieldView s={s} b={b} /> : <>
+        <main className="bcenter">{<>
           {(b.stage === 'peace' || (b.stage === 'setup' && (!myOwner || b.setupDone.includes(myOwner)))) && (
             <div className="lineup">
               {[b.defender, b.attacker].map((o) => (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { STARTER_KITS, UNITS, UNIT_ORDER, kitStacks } from '../shared/data';
 import type { BotStyle, GameState, StarterKit, UnitType } from '../shared/types';
 import { BOT_STYLES, DEFAULT_BOT_STYLE, styleLabel } from '../shared/bot/styles';
+import { HELP, TipLayer } from './help';
 import { act, createRoom, joinRoom, leaveRoom, onError, rejoinLink, useGame } from './net';
 import { Game } from './Game';
 import { UnitSymbols } from './icons';
@@ -15,6 +16,7 @@ export function App() {
       <UnitSymbols />
       {!state || !me ? <Home /> : state.phase === 'lobby' ? <Lobby s={state} me={me} /> : <Game s={state} me={me} />}
       {err && <div className="toast">{err}</div>}
+      <TipLayer />
     </>
   );
 }
@@ -76,20 +78,20 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
           )}
         </div>
         <div className="section">
-          <h3>Starter kit</h3>
+          <h3>Starter kit <span className="muted" style={{ textTransform: 'none', fontWeight: 400 }} data-tip={HELP.startUnits}>ⓘ</span></h3>
           <div className="row">
             {STARTER_KITS.map((k) => (
               <button key={k.name} disabled={!host} className={k.name === kit.name ? 'primary' : ''} onClick={() => setKit(structuredClone(k))}>{k.name}</button>
             ))}
           </div>
           <div className="row muted" style={{ fontSize: 13 }}>
-            Cities: tier 3 <KitNum host={host} v={kit.tier3} on={(v) => setKit({ ...kit, name: 'Custom', tier3: v })} />
+            <span data-tip={HELP.tier}>Cities:</span> tier 3 <KitNum host={host} v={kit.tier3} on={(v) => setKit({ ...kit, name: 'Custom', tier3: v })} />
             tier 2 <KitNum host={host} v={kit.tier2} on={(v) => setKit({ ...kit, name: 'Custom', tier2: v })} />
             tier 1 <KitNum host={host} v={kit.tier1} on={(v) => setKit({ ...kit, name: 'Custom', tier1: v })} />
             → {stacks.length} tiles ({stacks.join(', ')})
           </div>
           <div className="row muted" style={{ fontSize: 13 }}>
-            Start: dev <KitNum host={host} v={kit.res.dev} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, dev: v } })} />
+            <span data-tip={HELP.startRes}>Start:</span> dev <KitNum host={host} v={kit.res.dev} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, dev: v } })} />
             grain <KitNum host={host} v={kit.res.grain} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, grain: v } })} />
             iron <KitNum host={host} v={kit.res.iron} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, iron: v } })} />
             oil <KitNum host={host} v={kit.res.oil} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, oil: v } })} />
@@ -104,13 +106,9 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
         <div className="section">
           <h3>Map & rules</h3>
           <div className="row" style={{ fontSize: 13 }}>
-            Sources per resource <KitNum host={host} v={s.settings.resourcesPerType} on={(v) => act({ t: 'updateSettings', settings: { resourcesPerType: v } })} />
-            Independent nations <KitNum host={host} v={s.settings.independents} on={(v) => act({ t: 'updateSettings', settings: { independents: v } })} />
-            Negotiation (sec) <KitNum host={host} v={s.settings.negotiationSeconds} on={(v) => act({ t: 'updateSettings', settings: { negotiationSeconds: v } })} />
-            Land battles <select disabled={!host} value={s.settings.tactical ?? 'wego'} onChange={(e) => act({ t: 'updateSettings', settings: { tactical: e.target.value as 'wego' | 'classic' } })}>
-              <option value="wego">Real terrain, simultaneous orders</option>
-              <option value="classic">Classic chess board</option>
-            </select>
+            <span data-tip={HELP.sources}>Sources per resource</span> <KitNum host={host} v={s.settings.resourcesPerType} on={(v) => act({ t: 'updateSettings', settings: { resourcesPerType: v } })} />
+            <span data-tip={HELP.independents}>Independent nations</span> <KitNum host={host} v={s.settings.independents} on={(v) => act({ t: 'updateSettings', settings: { independents: v } })} />
+            <span data-tip={HELP.negotiationSec}>Negotiation (sec)</span> <KitNum host={host} v={s.settings.negotiationSeconds} on={(v) => act({ t: 'updateSettings', settings: { negotiationSeconds: v } })} />
           </div>
         </div>
         {host

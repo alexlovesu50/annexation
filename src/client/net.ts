@@ -1,6 +1,7 @@
 import { io } from 'socket.io-client';
 import { useEffect, useState } from 'react';
 import type { Action, GameState } from '../shared/types';
+import { shortFromError } from './help';
 
 export const socket = io({ autoConnect: true });
 
@@ -59,7 +60,7 @@ export function onError(fn: (e: string) => void) {
   errorListeners.add(fn);
   return () => { errorListeners.delete(fn); };
 }
-export function reportError(e: string) { errorListeners.forEach((f) => f(e)); }
+export function reportError(e: string) { errorListeners.forEach((f) => f(e)); shortFromError(e); }
 
 export function act(a: Action): Promise<boolean> {
   return new Promise((resolve) => {

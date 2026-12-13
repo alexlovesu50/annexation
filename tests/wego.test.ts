@@ -118,3 +118,23 @@ describe('WEGO replay state', () => {
     expect(checked).toBeGreaterThan(0);
   });
 });
+
+describe('WEGO support from a third nation', () => {
+  it('lent artillery joins the chosen side at its rear edge and lent aircraft fly strikes for it', async () => {
+    const { addSupport } = await import('../src/shared/wego/sim');
+    const b = createWego(input(['infantry', 'infantry'], ['infantry', 'infantry']));
+    const startD = b.start.D;
+    addSupport(b, { id: 'X1', owner: 'X', type: 'artillery' }, 'D');
+    addSupport(b, { id: 'X2', owner: 'X', type: 'bomber' }, 'D');
+    addSupport(b, { id: 'X1', owner: 'X', type: 'artillery' }, 'D'); // twice is once
+    expect(b.units.filter((u) => u.id === 'X1')).toHaveLength(1);
+    expect(b.units.find((u) => u.id === 'X1')!.side).toBe('D');
+    expect(b.air.find((a) => a.id === 'X2')?.side).toBe('D');
+    expect(b.start.D).toBe(startD + 3);
+    // the defender's commander can order the lent gun
+    setOrders(b, 'D', { X1: { k: 'fire', at: [6000, 9000] } });
+    expect(b.orders.D.X1).toBeTruthy();
+    setOrders(b, 'A', { X1: { k: 'hold' } });
+    expect(b.orders.A.X1).toBeUndefined();
+  });
+});

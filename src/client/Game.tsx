@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, sourceYield } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { findPath } from '../shared/engine/military';
+import { supportCandidates } from '../shared/engine/battle';
 import { capitalLocation, cityTotal, isFriendlyTile, movesLeft, unfriendlyOwners, upkeepOf } from '../shared/engine/helpers';
 import { ownedEnrichment } from '../shared/engine/economy';
 import { validUnitPlacement } from '../shared/engine/setup';
@@ -15,6 +16,7 @@ import { TerrainPreview } from './BattlefieldView';
 import { AirDefensePanel, TileAirPanel } from './AirPanel';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
+import { Cost, HELP, RES_HELP, canAfford, useShortages, type ResKey } from './help';
 
 const PHASE_LABEL: Record<GameState['phase'], string> = {
   lobby: 'Lobby', setup_resources: 'Setup · Strategic resources', setup_capitals: 'Setup · Capitals', setup_cities: 'Setup · Cities',
@@ -225,27 +227,38 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
   const negLeft = neg?.endsAt ? Math.max(0, Math.round((neg.endsAt - now) / 1000)) : null;
   const waiting = s.players.filter((x) => !x.isIndependent && x.alive && !x.ready).map((x) => x.name);
+  const lastOne = !p.ready && waiting.length === 1; // everyone else is ready
+  const shorts = useShortages();
+  const dueNow = s.phase === 'econ_upkeep' && !p.upkeepPaid ? upkeepOf(s, p.id) : 0;
+  const resChip = (k: ResKey, label: string) => {
+    const sh = shorts[k], low = k === 'dev' && dueNow > p.res.dev;
+    return (
+      <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} data-tip={RES_HELP[k] + (low ? ` Upkeep due now: ${dueNow} — you are ${dueNow - p.res.dev} short.` : '')}>
+        {label} <b>{p.res[k]}</b>
+        {sh && <i key={sh.at} className="shortbubble">need {sh.need > 0 ? `+${sh.need}` : 'more'}</i>}
+      </span>
+    );
+  };
   return (
     <div className="topbar">
       <div className="phase">{PHASE_LABEL[s.phase]}<small>Turn {s.turn || '—'}</small></div>
       <div className="res">
-        <span>Dev <b>{p.res.dev}</b></span><span>Grain <b>{p.res.grain}</b></span><span>Iron <b>{p.res.iron}</b></span>
-        <span>Oil <b>{p.res.oil}</b></span><span>U <b>{p.res.uranium}</b></span>
-        <span className="muted">Cities {cityTotal(s, p.id)} · Upkeep {upkeepOf(s, p.id)}</span>
+        {resChip('dev', 'Dev')}{resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'U')}
+        <span className="muted"><span data-tip={HELP.cities}>Cities {cityTotal(s, p.id)}</span> · <span data-tip={HELP.upkeep}>Upkeep {upkeepOf(s, p.id)}</span></span>
       </div>
       <div className="grow" />
       {negLeft !== null && <span>🕊 Negotiation {Math.floor(negLeft / 60)}:{String(negLeft % 60).padStart(2, '0')} <button className="small" onClick={() => act({ t: 'endNegotiation' })}>Vote to end</button></span>}
       {neg && !neg.endsAt && <span className="muted">{s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate
         {neg.requestedBy !== p.id && <button className="small" onClick={() => act({ t: 'requestNegotiation' })}>Agree</button>}</span>}
-      {!neg && p.alive && s.phase !== 'gameover' && s.turn > 0 && <button className="small" disabled={s.negotiationsThisTurn >= 2} onClick={() => act({ t: 'requestNegotiation' })}>Call negotiation</button>}
+      {!neg && p.alive && s.phase !== 'gameover' && s.turn > 0 && <button className="small" data-tip={HELP.negotiate} disabled={s.negotiationsThisTurn >= 2} onClick={() => act({ t: 'requestNegotiation' })}>Call negotiation</button>}
       {simultaneous && p.alive && (
         <>
           {waiting.length > 0 && <span className="muted" style={{ fontSize: 12 }}>Waiting: {waiting.join(', ')}</span>}
-          <button className={p.ready ? '' : 'primary'} onClick={() => act({ t: 'setReady', ready: !p.ready })}>{p.ready ? 'Not ready' : 'Ready ✓'}</button>
+          <button className={p.ready ? '' : 'primary pulse' + (lastOne ? ' urgent' : '')} data-tip={p.ready ? undefined : lastOne ? HELP.readyNow : HELP.ready} onClick={() => act({ t: 'setReady', ready: !p.ready })}>{p.ready ? 'Not ready' : 'Ready ✓'}</button>
         </>
       )}
       {s.phase === 'mil_move' && s.moveCursor === p.id && !s.icbm && (
-        <button className="primary" onClick={() => act({ t: 'endMoveTurn' })}>{s.movesThisTurn ? 'End turn' : 'Pass'}</button>
+        <button className="primary pulse" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>{s.movesThisTurn ? 'End turn' : 'Pass'}</button>
       )}
       {s.phase === 'setup_resources' && s.hostId === p.id && (
         <><button onClick={() => act({ t: 'rerollResources' })}>Re-roll</button><button className="primary" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
@@ -309,7 +322,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
     const cost = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, 2)];
     parts.push(<div key="tech" className="section"><h3>Technology</h3>
       {p.hasEnrichTech ? <span style={{ fontSize: 13 }}>☢ Enrichment Technology acquired · {ownedEnrichment(s, p.id)} enrichment centers</span>
-        : <div className="row"><button onClick={() => act({ t: 'buyEnrichTech' })}>Research Enrichment Technology</button><span className="cost">{costStr(cost)}</span></div>}
+        : <div className="row"><button onClick={() => act({ t: 'buyEnrichTech' })}>Research Enrichment Technology</button><Cost c={cost} have={p.res} /></div>}
       {p.capitalGeneral && <button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button>}
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>Select a tile to build there. Each tile can place as many items per turn as it has cities.</p>
     </div>);
@@ -320,7 +333,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
       {s.battles.map((b) => (
         <div key={b.id} className="row" style={{ fontSize: 13 }}>
           <span className="grow">⚔ {TILES[b.tile].name} <span className="muted">({b.domain}) · {b.stage}{b.result ? ` · ${s.players.find((x) => x.id === b.result!.winner)?.name} won` : ''}</span></span>
-          <button className="small" onClick={() => setOpenBattle(b.id)}>{needsMe(s, b, p.id) ? 'Your move' : 'View'}</button>
+          <button className="small" onClick={() => setOpenBattle(b.id)} title={supportCandidates(s, b, p.id).length ? 'You have artillery or aircraft that can join this battle' : undefined}>{needsMe(s, b, p.id) ? 'Your move' : supportCandidates(s, b, p.id).length ? 'Support?' : 'View'}</button>
         </div>))}
     </div>);
   }
@@ -483,41 +496,41 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
   const t = TILES[tile];
   const mine = s.tiles[tile].cities[p.id] ?? 0;
   const contested = Object.keys(s.tiles[tile].cities).filter((o) => s.tiles[tile].cities[o] > 0).length > 1;
-  const items: { item: BuyItem; label: string; cost: string; via?: number; nukeKind?: 'MRBM' | 'ICBM' }[] = [];
+  const items: { item: BuyItem; label: string; cost: Partial<Record<string, number>>; via?: number; nukeKind?: 'MRBM' | 'ICBM' }[] = [];
   if (isLand(tile) && mine > 0 && !contested) {
-    for (const u of UNIT_ORDER) if (UNITS[u].domain !== 'sea' && (u !== 'sam' || p.tech?.sam)) items.push({ item: u, label: UNITS[u].name, cost: costStr(UNITS[u].cost) });
-    if (total < t.cap) items.push({ item: 'city', label: `City (#${total + 1})`, cost: costStr(cityCost(total)) });
-    items.push({ item: 'bunker', label: 'Bunker', cost: costStr(BUNKER_COST) });
-    items.push({ item: 'airbase', label: 'Airbase (interceptors scramble from here)', cost: costStr(AIRBASE_COST) });
-    if (p.tech?.radar) items.push({ item: 'radar', label: 'Radar site (aim it afterwards)', cost: costStr(RADAR_COST) });
-    if (p.hasEnrichTech) items.push({ item: 'enrichment', label: 'Enrichment center', cost: costStr(ENRICHMENT_COST) });
+    for (const u of UNIT_ORDER) if (UNITS[u].domain !== 'sea' && (u !== 'sam' || p.tech?.sam)) items.push({ item: u, label: UNITS[u].name, cost: UNITS[u].cost });
+    if (total < t.cap) items.push({ item: 'city', label: `City (#${total + 1})`, cost: cityCost(total) });
+    items.push({ item: 'bunker', label: 'Bunker', cost: BUNKER_COST });
+    items.push({ item: 'airbase', label: 'Airbase (interceptors scramble from here)', cost: AIRBASE_COST });
+    if (p.tech?.radar) items.push({ item: 'radar', label: 'Radar site (aim it afterwards)', cost: RADAR_COST });
+    if (p.hasEnrichTech) items.push({ item: 'enrichment', label: 'Enrichment center', cost: ENRICHMENT_COST });
     if (p.hasEnrichTech && ownedEnrichment(s, p.id) >= 2) {
-      items.push({ item: 'nuke', label: 'Nuke (MRBM, range 4)', cost: costStr(NUKE_COST), nukeKind: 'MRBM' });
-      items.push({ item: 'nuke', label: 'Nuke (ICBM, range 8)', cost: costStr(NUKE_COST), nukeKind: 'ICBM' });
+      items.push({ item: 'nuke', label: 'Nuke (MRBM, range 4)', cost: NUKE_COST, nukeKind: 'MRBM' });
+      items.push({ item: 'nuke', label: 'Nuke (ICBM, range 8)', cost: NUKE_COST, nukeKind: 'ICBM' });
     }
   }
   if (isSea(tile)) {
     const via = t.neighbors.find((n) => (s.tiles[n].cities[p.id] ?? 0) > 0);
     if (via !== undefined) {
-      for (const u of UNIT_ORDER) if (UNITS[u].domain === 'sea') items.push({ item: u, label: UNITS[u].name, cost: costStr(UNITS[u].cost), via });
-      if (p.hasEnrichTech && ownedEnrichment(s, p.id) >= 2) items.push({ item: 'nuke', label: 'Nuke on submarine (MRBM)', cost: costStr(NUKE_COST), nukeKind: 'MRBM' }, { item: 'nuke', label: 'Nuke on submarine (ICBM)', cost: costStr(NUKE_COST), nukeKind: 'ICBM' });
+      for (const u of UNIT_ORDER) if (UNITS[u].domain === 'sea') items.push({ item: u, label: UNITS[u].name, cost: UNITS[u].cost, via });
+      if (p.hasEnrichTech && ownedEnrichment(s, p.id) >= 2) items.push({ item: 'nuke', label: 'Nuke on submarine (MRBM)', cost: NUKE_COST, nukeKind: 'MRBM' }, { item: 'nuke', label: 'Nuke on submarine (ICBM)', cost: NUKE_COST, nukeKind: 'ICBM' });
     }
   }
   if (isLand(tile) && total === 0) {
     const via = t.neighbors.find((n) => (s.tiles[n].cities[p.id] ?? 0) > 0);
-    if (via !== undefined) items.push({ item: 'city', label: 'Found a city here', cost: costStr(cityCost(0)), via });
+    if (via !== undefined) items.push({ item: 'city', label: 'Found a city here', cost: cityCost(0), via });
   }
   const independents = s.players.filter((x) => x.isIndependent && x.alive);
   if (!items.length) return <div className="section"><h3>Build</h3><span className="muted" style={{ fontSize: 13 }}>Nothing can be built here. Select one of your uncontested city tiles, or a sea tile next to one.</span></div>;
   const viaTile = items[0].via ?? tile;
   return (
     <div className="section">
-      <h3>Build here <span className="muted" style={{ textTransform: 'none' }}>· {s.tiles[viaTile].placedThisTurn}/{s.tiles[viaTile].cities[p.id] ?? 0} placed</span></h3>
+      <h3>Build here <span className="muted" style={{ textTransform: 'none' }} data-tip={HELP.placed}>· {s.tiles[viaTile].placedThisTurn}/{s.tiles[viaTile].cities[p.id] ?? 0} placed</span></h3>
       <div className="buildgrid">
         {items.map((it, i) => (
           <div key={i} style={{ display: 'contents' }}>
-            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <span className="cost">{it.cost}</span></span>
-            <button className="small" onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via, nukeKind: it.nukeKind })}>Buy</button>
+            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <Cost c={it.cost} have={p.res} /></span>
+            <button className={'small' + (canAfford(it.cost, p.res) ? '' : ' cantpay')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via, nukeKind: it.nukeKind })}>Buy</button>
           </div>))}
       </div>
       {independents.length > 0 && isLand(tile) && mine > 0 && (
