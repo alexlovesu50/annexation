@@ -185,7 +185,29 @@ export function wegoOrders(s: GameState, pid: string, battleId: string, orders: 
   if (!ready) return;
   b.wegoReady!.push(owner);
   if (!b.wegoReady!.includes(b.attacker) || !b.wegoReady!.includes(b.defender)) return;
+  playWegoRound(s, b);
+}
+
+/** Seconds each side gets to plan a round, counted from the moment the last one was fought (includes watching it). */
+export const WEGO_PLAN_S = 90;
+
+/** Planning timer, from the server tick: starts the clock on a new round, and when it runs out plays the round with the orders that are in. */
+export function wegoTick(s: GameState, now: number): boolean {
+  let changed = false;
+  for (const b of s.battles) {
+    if (!b.wego || b.stage !== 'fight' || b.result || b.wego.result) continue;
+    if (!b.wegoDue) { b.wegoDue = now + WEGO_PLAN_S * 1000; changed = true; continue; }
+    if (now < b.wegoDue) continue;
+    for (const o of [b.attacker, b.defender]) if (!b.wegoReady!.includes(o)) b.log.push(`${s.players.find((p) => p.id === o)?.name ?? o} ran out of time: standing orders carry on.`);
+    playWegoRound(s, b);
+    changed = true;
+  }
+  return changed;
+}
+
+function playWegoRound(s: GameState, b: Battle) {
   b.wegoReady = [];
+  b.wegoDue = undefined;
   const w = b.wego!;
   const before = w.log.length;
   runRound(w);

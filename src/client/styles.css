@@ -260,3 +260,5 @@ h1, h2, h3 { margin: 0; }
   .bcenter.wide { overflow: auto; }
 }
 .wego-top { flex-wrap: wrap; max-width: calc(100% - 20px); }
+.wego-clock { font-variant-numeric: tabular-nums; padding: 1px 8px; border-radius: 10px; background: rgba(255,255,255,.08); }
+.wego-clock.warn { color: #ffb74d; background: rgba(255,152,0,.18); }

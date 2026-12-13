@@ -228,6 +228,7 @@ export interface Battle {
   result?: { winner: string; loser: string; reason: string };
   wego?: WBattle;                       // realism v2 battle on the real terrain (land battles)
   wegoReady?: string[];                 // owners whose orders for this round are in
+  wegoDue?: number;                     // ms epoch: orders not in by then stand as they are (planning timer)
 }
 
 export interface Trade {

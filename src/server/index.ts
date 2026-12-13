@@ -171,8 +171,10 @@ io.on('connection', (sock) => {
 setInterval(() => {
   const now = Date.now();
   for (const [id, room] of rooms) {
-    const next = tick(room.state, now);
-    if (next) { room.state = next; broadcast(id); }
+    try {
+      const next = tick(room.state, now);
+      if (next) { room.state = next; broadcast(id); }
+    } catch (e) { console.error(`tick failed in room ${id}:`, e); } // one broken room must not stop the server
   }
 }, 1000);
 

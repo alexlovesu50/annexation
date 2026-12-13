@@ -24,6 +24,7 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
 
   const count = (side: Side) => {
     const o = side === 'A' ? b.attacker : b.defender;
+    if (b.wego && side !== mySide) return b.force[o]?.length ?? 0; // fog of war: only the committed force is known, not what is left of it
     if (b.wego) return b.wego.units.filter((u) => u.side === side && (u.state === 'ok' || u.state === 'pinned')).length + b.wego.air.filter((a) => a.side === side && a.alive).length;
     return b.stage === 'peace' || b.stage === 'setup' ? b.force[o]?.length ?? 0 : b.pieces.filter((p) => p.side === side).length + (b.reserves[o]?.length ?? 0);
   };

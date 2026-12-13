@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addPlayer, applyAction, createGame } from '../src/shared/engine';
+import { addPlayer, applyAction, createGame, redactFor, tick } from '../src/shared/engine';
 import { TILES } from '../src/shared/map';
 import type { Action, Battle, GameState, StarterKit, TPiece } from '../src/shared/types';
 import { allLegalMoves, autoPlacement, boardOf, canKill, legalMovesFor } from '../src/shared/engine/tactical';
@@ -141,6 +141,18 @@ describe('game flow', () => {
     b = s.battles[0];
     expect(b.wego!.round).toBe(2);
     expect(Object.keys(b.wego!.track).length).toBeGreaterThan(0);
+    // planning timer: the server tick starts the clock, and when it runs out the round plays with the orders that are in
+    const t0 = 1_000_000;
+    s = tick(s, t0)!;
+    expect(s.battles[0].wegoDue).toBe(t0 + 90_000);
+    expect(tick(s, t0 + 1000)).toBeNull();
+    s = tick(s, t0 + 90_000)!;
+    expect(s.battles[0].wego!.round).toBe(3);
+    expect(s.battles[0].wegoDue).toBeUndefined();
+    // each player is sent only their side's picture of the battle
+    const va = redactFor(s, b.attacker).battles[0].wego!;
+    expect(va.rng).toBe(0);
+    expect(va.units.filter((u) => u.side === 'D').every((u) => u.order.k === 'hold' && !u.path)).toBe(true);
     for (let r = 0; r < 12 && s.battles[0]?.stage === 'fight'; r++) for (const o of [b.attacker, b.defender]) if (s.battles[0]?.stage === 'fight') s = act(s, o, { t: 'wegoOrders', battleId: b.id, orders: {}, ready: true });
     expect(s.battles[0].stage).toBe('done');
     expect(s.phase).toBe('mil_noncombat');

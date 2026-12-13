@@ -69,3 +69,52 @@ describe('WEGO battle (realism v2 M5)', () => {
     }
   });
 });
+
+describe('WEGO fog of war on the wire', () => {
+  it('a side sees only enemies it has spotted, without their orders, plans or the seed', async () => {
+    const { wegoView } = await import('../src/shared/wego/view');
+    const b = createWego(input(['infantry', 'infantry', 'tank', 'artillery'], ['infantry', 'infantry', 'tank', 'artillery']));
+    for (let r = 0; r < 3 && !b.result; r++) {
+      setOrders(b, 'A', planOrders(b, 'A')); setOrders(b, 'D', planOrders(b, 'D'));
+      setOrders(b, 'D', { D3: { k: 'fire', at: [6000, 9000] } });
+      runRound(b);
+      const v = wegoView(b, 'A');
+      const known = new Set([...b.visible.A, ...Object.keys(b.seen!.A)]);
+      for (const u of v.units) if (u.side === 'D') {
+        expect(known.has(u.id)).toBe(true);
+        expect(u.order).toEqual({ k: 'hold' });
+        expect(u.path).toBeUndefined();
+      }
+      expect(v.units.filter((u) => u.side === 'A').length).toBe(b.units.filter((u) => u.side === 'A').length);
+      const ids = new Set(v.units.map((u) => u.id));
+      for (const e of v.events) for (const id of [e.a, e.b]) if (id && id[0] === 'D') expect(ids.has(id)).toBe(true);
+      for (const id of Object.keys(v.track)) expect(ids.has(id)).toBe(true);
+      expect(v.rng).toBe(0); expect(v.seed).toBe(0);
+      expect(v.pending.every((p) => p.side === 'A')).toBe(true);
+      expect(v.orders.D).toEqual({}); expect(v.intel.D).toEqual({});
+      // the full battle is untouched
+      expect(b.units.length).toBe(8);
+    }
+  });
+});
+
+describe('WEGO replay state', () => {
+  it('a unit shows its start-of-round strength at the start of the replay and the result at the end', async () => {
+    const { frameOf } = await import('../src/shared/wego/view');
+    const b = createWego(input(['tank', 'tank', 'infantry', 'infantry'], ['infantry', 'infantry', 'tank']));
+    let checked = 0;
+    for (let r = 0; r < 8 && !b.result; r++) {
+      setOrders(b, 'A', planOrders(b, 'A')); setOrders(b, 'D', planOrders(b, 'D'));
+      runRound(b);
+      for (const u of b.units) {
+        const [str0, st0] = b.before![u.id];
+        expect(frameOf(b, u, -1, true)).toEqual({ str: str0, state: st0 });
+        const end = frameOf(b, u, 1e9, true);
+        expect(end.str).toBe(u.str);
+        if (u.state === 'dead' || u.state === 'gone' || u.state === 'routed') expect(end.state).toBe(u.state);
+        if (str0 !== u.str) checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});

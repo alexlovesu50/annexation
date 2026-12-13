@@ -67,6 +67,8 @@ export interface WBattle {
   objective: [number, number];                   // centre of the defended position
   track: Record<string, number[]>;               // last round, per unit: x, y, facing for each step
   events: WEvent[];                              // last round
+  seen?: Record<WSide, Record<string, number>>;  // last round, per side: the last step each enemy was seen
+  before?: Record<string, [number, WState]>;     // last round: strength and state at its start
   log: string[];
   result?: { winner: WSide; reason: string };
 }
@@ -222,7 +224,7 @@ const MOVE_SEEN: Record<Speed, number> = { fast: 1, normal: 0.9, careful: 0.7 };
 export function spotRange(b: WBattle, f: Battlefield, o: WUnit, e: WUnit) {
   return stat(o).spot * (0.4 + 0.6 * stat(e).size) * (1 - concealment(f, e)) * (e.moving ? MOVE_SEEN[e.moving] : 0.6) * (e.reveal > 0 ? 2.5 : 1) * (o.moving ? (o.moving === 'careful' ? 0.85 : 0.65) : 1) * b.vis;
 }
-function updateSpotting(b: WBattle, f: Battlefield) {
+function updateSpotting(b: WBattle, f: Battlefield, step = STEPS) {
   for (const side of ['A', 'D'] as WSide[]) {
     const eyes = b.units.filter((u) => u.side === side && present(u));
     const seen: string[] = [];
@@ -230,6 +232,7 @@ function updateSpotting(b: WBattle, f: Battlefield) {
       if (e.side === side || !present(e)) continue;
       if (eyes.some((o) => { const d = dist(o, e); return d <= spotRange(b, f, o, e) && lineOfSight(f, b.smokes, o.x, o.y, e.x, e.y); })) {
         seen.push(e.id);
+        if (b.seen) b.seen[side][e.id] = step;
         b.intel[side][e.id] = [Math.round(e.x), Math.round(e.y), b.round];
       }
     }
@@ -325,6 +328,7 @@ function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind 
   b.events.push({ s, k: 'fire', a: u.id, b: e.id });
   // the target's side now knows roughly where the fire came from
   if (!b.visible[e.side].includes(u.id)) b.visible[e.side].push(u.id);
+  if (b.seen) b.seen[e.side][u.id] = s;
   b.intel[e.side][u.id] = [Math.round(u.x), Math.round(u.y), b.round];
   if (rnd(b) < p) {
     e.supp = Math.min(1.2, e.supp + 0.3);
@@ -432,7 +436,12 @@ function moveStep(b: WBattle, f: Battlefield, u: WUnit) {
 export function runRound(b: WBattle) {
   if (b.result) return;
   const f = fieldOf(b);
-  b.events = []; b.track = {};
+  if (!b.objective) { // battles saved before M7
+    const d = b.units.filter((u) => u.side === 'D');
+    b.objective = d.length ? [d.reduce((a, u) => a + u.x, 0) / d.length, d.reduce((a, u) => a + u.y, 0) / d.length] : [6000, 6000];
+  }
+  b.events = []; b.track = {}; b.seen = { A: {}, D: {} };
+  b.before = Object.fromEntries(b.units.map((u) => [u.id, [u.str, u.state]]));
   for (const side of ['A', 'D'] as WSide[]) {
     for (const [id, o] of Object.entries(b.orders[side])) { const u = b.units.find((x) => x.id === id); if (u && active(u)) u.order = o; }
     b.orders[side] = {};
@@ -442,7 +451,7 @@ export function runRound(b: WBattle) {
     const act = b.units.filter((u) => u.side === side && active(u));
     if (act.length && act.every((u) => u.order.k === 'retreat')) {
       b.result = { winner: side === 'A' ? 'D' : 'A', reason: side === 'A' ? 'attacker withdrew' : 'defender withdrew' };
-      for (const u of act) u.state = 'gone';
+      for (const u of act) { u.state = 'gone'; b.events.push({ s: 0, k: 'gone', b: u.id }); }
       b.log.push(`Battle over: the ${side === 'A' ? 'attacker' : 'defender'} withdrew in good order`);
       b.round++;
       return;
@@ -459,7 +468,7 @@ export function runRound(b: WBattle) {
     }
   }
   for (let s = 0; s < STEPS; s++) {
-    if (s % 2 === 0) updateSpotting(b, f);
+    if (s % 2 === 0) updateSpotting(b, f, s);
     for (const u of b.units) if (present(u) && u.state !== 'dead') moveStep(b, f, u);
     if (s === 6) for (const m of b.pending.filter((p) => p.round === b.round)) impact(b, f, m, s);
     if (s === 20) airStrikes(b, f, s);

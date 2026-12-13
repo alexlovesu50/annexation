@@ -8,7 +8,8 @@ import { buyTech, setAirPolicy, setRadar } from './airdefense';
 import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, reconstitute, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
-import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoOrders } from './battle';
+import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoOrders, wegoTick } from './battle';
+import { redactLog, wegoView } from '../wego/view';
 import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
 import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
 import { resolveIndependentGifts } from './independents';
@@ -136,12 +137,17 @@ export function tryAdvance(s: GameState, now = Date.now()) {
   }
 }
 
-/** Timer tick from the server: ends expired negotiation time. Returns true if state changed. */
+/** Timer tick from the server: ends expired negotiation time and runs WEGO planning clocks. Returns the new state if anything changed. */
 export function tick(state: GameState, now: number): GameState | null {
-  if (!state.negotiation?.endsAt || state.negotiation.endsAt > now) return null;
+  const talk = !!state.negotiation?.endsAt && state.negotiation.endsAt <= now;
+  const wego = state.battles.some((b) => b.wego && b.stage === 'fight' && !b.result && !b.wego.result && (!b.wegoDue || b.wegoDue <= now));
+  if (!talk && !wego) return null;
   const s = structuredClone(state);
-  s.negotiation = null;
-  s.chat.push({ id: (s.chat.at(-1)?.id ?? 0) + 1, from: 'system', to: null, text: 'Negotiation time is over.', at: now });
+  if (talk) {
+    s.negotiation = null;
+    s.chat.push({ id: (s.chat.at(-1)?.id ?? 0) + 1, from: 'system', to: null, text: 'Negotiation time is over.', at: now });
+  }
+  if (wego) wegoTick(s, now);
   tryAdvance(s, now);
   s.version++;
   return s;
@@ -153,6 +159,16 @@ export function redactFor(state: GameState, pid: string): GameState {
   s.chat = state.chat.filter((m) => !m.to || m.to.includes(pid));
   s.trades = state.trades.filter((t) => t.from === pid || t.to === pid);
   s.battles = state.battles.map((b) => {
+    if (b.wego) {
+      // fog of war: each side gets only what its units have seen; outsiders see what both sides see of each other
+      const actor = (o: string) => b.controller?.[o] ?? o;
+      const a = actor(b.attacker) === pid, d = actor(b.defender) === pid;
+      if (a && d) return b;
+      const view = wegoView(b.wego, a ? 'A' : d ? 'D' : null);
+      const shown = new Set(view.units.map((u) => u.id));
+      const hidden = new Set(b.wego.units.filter((u) => !shown.has(u.id)).map((u) => u.id));
+      return { ...b, wego: view, log: redactLog(b.log, hidden) };
+    }
     if (b.stage !== 'setup') return b;
     const setup: typeof b.setup = {};
     for (const [o, v] of Object.entries(b.setup)) {
