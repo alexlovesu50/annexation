@@ -280,14 +280,14 @@ Personalities: merchant withdraws most and loses least; expansionist and dictato
 
 **Fog of war on the world map.** Other nations' units (and nukes) are sent to a player only where that player can see: territories with its cities or units and everything next to them, active battlefields, and satellite coverage. Cities and borders stay public. (Bots still read the full state.)
 
-**Space Launch** (technology, 40D 12I 10O) lets a nation launch satellites (max 4) and anti-satellite missiles, all in the purchase phase.
+**Space Launch** (technology, 18D 5I 2O) lets a nation launch satellites (max 4) and anti-satellite missiles, all in the purchase phase.
 
-| | Geostationary (30D 10I 8O) | Low-orbit (16D 6I 6O) |
+| | Geostationary (18D 4I 2O) | Low-orbit (12D 3I 1O) |
 |---|---|---|
 | Watches | one chosen territory + its neighbours, every phase; re-aim once per turn; not polar (>70°) | the territory under it + neighbours; its ground point moves every sub-phase (orbital clock), dotted track on the globe |
 | Fog | lifted there | lifted where it passes |
 | Weather | next turn's weather shown there (weather is now decided a turn ahead) | same, where it passes |
 | Battles there | weather costs your troops half as much sight | same, plus **recon**: enemy units in the open are spotted at the start of each round |
-| Vulnerable | no | anti-satellite missile (12D 4I 4O) from your city territory when it passes within 6 territories; 70% hit |
+| Vulnerable | no | anti-satellite missile (8D 2I 1O) from your city territory when it passes within 6 territories; 70% hit |
 
-Satellites of a fallen nation are lost.
+Satellites of a fallen nation are lost. Prices fit in one turn's development surplus, since development does not carry over; a nation that wants space keeps a smaller army.

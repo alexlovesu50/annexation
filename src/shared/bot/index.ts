@@ -15,6 +15,8 @@ import { coastal, defenseOf, landDistance, movableUnits, reach, sourceCount, tar
 import { navalMove, navalPlan, navalPurchase } from './naval';
 import { airDefensePurchase, policyAction } from './air';
 import { autoDeployPlan } from '../engine/deploy';
+import { redactFor } from '../engine';
+import { spaceAction, spaceGoal, supportAction } from './space';
 import { VALUE, isTarget, judgeTrade, observe, params, styleOf, tradeOffer, wantsPeace } from './personality';
 
 export { VALUE };
@@ -23,7 +25,9 @@ const other = (x: Side): Side => (x === 'A' ? 'D' : 'A');
 const sideOwner = (b: Battle, side: Side) => (side === 'A' ? b.attacker : b.defender);
 const ready: Action = { t: 'setReady', ready: true };
 
-export function botAction(s: GameState, id: string): Action | null {
+export function botAction(full: GameState, id: string): Action | null {
+  // same rules as a person: the bot decides from what its nation can see (fog of war, battle views)
+  const s = full.players.some((x) => x.id === id) && full.phase !== 'lobby' ? redactFor(full, id) : full;
   const p = s.players.find((x) => x.id === id);
   if (!p?.isBot || s.phase === 'lobby' || s.phase === 'gameover') return null;
 
@@ -209,20 +213,30 @@ function purchaseAction(s: GameState, p: Player): Action {
     if (a) return a;
   }
 
+  { // space even under threat: knowing where the enemy is matters most then
+    const sp = spaceAction(s, p);
+    if (sp) return sp;
+  }
+
   const air = airDefensePurchase(s, p, (v) => canBuildVia(s, p, v));
   if (air) return air;
 
   const buyUnit = (): Action | null => {
-    const cap = income(s, p.id) * prm.upkeepShare;
+    // a nation going to space keeps its army small enough to afford the launch from one turn's surplus
+    const goalDev = threatened ? 0 : spaceGoal(s, p)?.dev ?? 0;
+    const cap = Math.min(income(s, p.id) * prm.upkeepShare, income(s, p.id) - goalDev - 2);
     const counts = new Map<UnitType, number>();
     for (const u of land) counts.set(u.type, (counts.get(u.type) ?? 0) + 1);
     const order = [...LAND_MIX].sort((a, b) => (counts.get(a[0]) ?? 0) / a[1] - (counts.get(b[0]) ?? 0) / b[1]);
     // build where it is needed: the war front, else the most threatened tile, else the port
     const front = (v: number) => (plan && v === plan.port ? -1 : Math.min(warDist.get(v) ?? 99, (threat.get(v) ?? 99) + 1));
     const via = [...vias].sort((a, b) => front(a) - front(b))[0];
+    // saving for a satellite: in peacetime, keep the iron and oil it needs
+    const goal = threatened ? null : spaceGoal(s, p);
+    const keeps = (c: Partial<Record<string, number>>) => !goal || (['iron', 'oil'] as const).every((k) => (c[k] ?? 0) === 0 || p.res[k] - (c[k] ?? 0) >= (goal[k] ?? 0));
     for (const [type] of order) {
       if (upkeepOf(s, p.id) + UNITS[type].upkeep > cap) return null;
-      if (canPay(p, UNITS[type].cost)) return { t: 'buy', item: type, tile: via };
+      if (canPay(p, UNITS[type].cost) && keeps(UNITS[type].cost)) return { t: 'buy', item: type, tile: via };
     }
     return null;
   };
@@ -410,7 +424,7 @@ function battleAction(s: GameState, id: string): Action | null {
     }
     if (b.stage === 'fight' && actorFor(s, b, sideOwner(b, b.turn)) === id) return tacticalAction(s, b);
   }
-  return null;
+  return me.alive ? supportAction(s, me) : null;
 }
 
 const material = (b: Battle, side: Side) => b.pieces.filter((x) => x.side === side).reduce((a, x) => a + VALUE[x.type], 0);

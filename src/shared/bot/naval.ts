@@ -52,7 +52,7 @@ export function navalPlan(s: GameState, p: Player, targets: number[], landUnits:
 }
 
 const myTransports = (s: GameState, pid: string) => Object.values(s.units).filter((u) => u.owner === pid && u.type === 'transport' && isSea(u.tile));
-const landCargo = (s: GameState, t: Unit) => cargoOf(s, t.id).filter((c) => domainOf(c.type) === 'land');
+const landCargo = (s: GameState, t: Unit) => (t.battle ? [] : cargoOf(s, t.id).filter((c) => domainOf(c.type) === 'land' && !c.battle && !c.raid));
 
 export function navalMove(s: GameState, p: Player, plan: NavalPlan, movers: Unit[], isTgt: (o: string) => boolean): Action | null {
   const ratio = params(p).attackRatio;

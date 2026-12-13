@@ -89,3 +89,23 @@ describe('space (design §8)', () => {
     }
   });
 });
+
+describe('bots in space (same rules as people)', () => {
+  it('a bot researches space, launches, and decides only from its own fogged view', async () => {
+    const { botAction } = await import('../src/shared/bot');
+    const { spaceAction } = await import('../src/shared/bot/space');
+    let s = toPurchase();
+    const bot = s.players.find((p) => p.id === 'p2')!;
+    bot.isBot = true; bot.botStyle = 'merchant'; s.turn = 6;
+    const v = redactFor(s, 'p2');
+    expect(spaceAction(v, v.players.find((p) => p.id === 'p2')!)).toEqual({ t: 'researchSpace' });
+    s = act(s, 'p2', { t: 'researchSpace' });
+    const next = spaceAction(redactFor(s, 'p2'), redactFor(s, 'p2').players.find((p) => p.id === 'p2')!);
+    expect(next?.t).toBe('launchSatellite');
+    // a hidden enemy unit does not change what the bot sees
+    const far = farFrom(s, 'p2');
+    addUnit(s, 'p1', 'tank', far);
+    expect(Object.values(redactFor(s, 'p2').units).some((u) => u.tile === far)).toBe(false);
+    expect(botAction(s, 'p2')).toBeTruthy();
+  });
+});

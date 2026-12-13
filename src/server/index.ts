@@ -80,10 +80,13 @@ function scheduleBots(roomId: string) {
   botTimers.set(roomId, setTimeout(() => { botTimers.delete(roomId); runBots(roomId); }, botDelay(room.state)));
 }
 
+let botTurn = 0;
 function runBots(roomId: string) {
   const room = rooms.get(roomId);
   if (!room) return;
-  for (const p of room.state.players) {
+  // rotate who moves first, so a bot watching a battle gets a say between the fighters' moves (like a person would)
+  const ps = room.state.players, start = (botTurn = (botTurn + 1) % Math.max(1, ps.length));
+  for (const p of [...ps.slice(start), ...ps.slice(0, start)]) {
     if (!p.isBot) continue;
     let a: Action | null = null;
     try { a = botAction(room.state, p.id); } catch (e) { console.error(`AI ${p.id} crashed`, e); }

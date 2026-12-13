@@ -81,9 +81,10 @@ export const TECH_TRACKS = ['radar', 'sam', 'avionics', 'ecm', 'stealth'] as con
 export const TECH_LABEL: Record<(typeof TECH_TRACKS)[number], string> = { radar: 'Radar', sam: 'SAM', avionics: 'Avionics', ecm: 'ECM (jamming)', stealth: 'Stealth' };
 export const TECH_MAX: Record<(typeof TECH_TRACKS)[number], number> = { radar: 3, sam: 3, avionics: 3, ecm: 3, stealth: 2 };
 // ---- space (§8) ----
-export const SPACE_TECH_COST = { dev: 40, iron: 12, oil: 10 };
-export const SAT_COST = { geo: { dev: 30, iron: 10, oil: 8 }, leo: { dev: 16, iron: 6, oil: 6 } } as const;
-export const ASAT_COST = { dev: 12, iron: 4, oil: 4 };
+// development does not carry over between turns, so every price must fit in one turn's surplus
+export const SPACE_TECH_COST = { dev: 18, iron: 5, oil: 2 };
+export const SAT_COST = { geo: { dev: 18, iron: 4, oil: 2 }, leo: { dev: 12, iron: 3, oil: 1 } } as const;
+export const ASAT_COST = { dev: 8, iron: 2, oil: 1 };
 export const ASAT_RANGE = 6;       // hexes from the launch territory to the satellite's ground point
 export const ASAT_PK = 0.7;
 export const MAX_SATELLITES = 4;   // per nation
