@@ -7,6 +7,7 @@ export interface Weapon {
   soft: number;    // chance a hit on an unarmoured target costs a strength point
   rof: number;     // seconds between effective volleys of the formation
   acc: number;     // base hit chance at point-blank
+  atRange?: number; // beyond this, the anti-tank weapon is out of reach and only small arms hit (pen 10)
 }
 
 export interface WStat {
@@ -22,9 +23,9 @@ export interface WStat {
 }
 
 export const WSTAT: Partial<Record<UnitType, WStat>> = {
-  infantry:  { speed: [5, 4, 3],    armour: [0, 0, 0],      weapon: { range: 500, pen: 40, soft: 0.9, rof: 60, acc: 0.45 }, spot: 1200, size: 0.5, foot: true },
-  mech:      { speed: [60, 40, 15], armour: [30, 15, 10],   weapon: { range: 1500, pen: 45, soft: 0.8, rof: 60, acc: 0.4 }, spot: 1600, size: 0.8 },
-  tank:      { speed: [55, 35, 12], armour: [120, 50, 25],  weapon: { range: 2500, pen: 140, soft: 0.7, rof: 60, acc: 0.45 }, spot: 2000, size: 1 },
+  infantry:  { speed: [5, 4, 3],    armour: [0, 0, 0],      weapon: { range: 500, pen: 40, soft: 0.9, rof: 60, acc: 0.45, atRange: 300 }, spot: 1200, size: 0.5, foot: true },
+  mech:      { speed: [60, 40, 15], armour: [30, 15, 10],   weapon: { range: 1500, pen: 45, soft: 0.8, rof: 60, acc: 0.4 }, spot: 2000, size: 0.8 },
+  tank:      { speed: [55, 35, 12], armour: [120, 50, 25],  weapon: { range: 2500, pen: 140, soft: 0.8, rof: 60, acc: 0.45 }, spot: 2500, size: 1 },
   artillery: { speed: [40, 25, 8],  armour: [10, 5, 5],     indirect: { range: 15000, pen: 60 }, spot: 600, size: 0.9 },
   general:   { speed: [60, 40, 15], armour: [15, 10, 5],    spot: 2500, size: 0.6, aura: 1500 },
   sam:       { speed: [50, 30, 10], armour: [10, 5, 5],     spot: 1000, size: 0.9, aa: { range: 8000, pk: 0.45 } },

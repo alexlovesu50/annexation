@@ -64,6 +64,7 @@ export interface WBattle {
   visible: Record<WSide, string[]>;              // enemy ids each side can see now
   intel: Record<WSide, Record<string, [number, number, number]>>; // last known x, y, round
   start: Record<WSide, number>;                  // starting strength, for morale and AI
+  objective: [number, number];                   // centre of the defended position
   track: Record<string, number[]>;               // last round, per unit: x, y, facing for each step
   events: WEvent[];                              // last round
   log: string[];
@@ -109,7 +110,10 @@ export const active = (u: WUnit) => u.state === 'ok' || u.state === 'pinned';
 const present = (u: WUnit) => u.state !== 'dead' && u.state !== 'gone';
 
 /** Concealment of a unit where it stands: terrain plus its own digging. */
-export const concealment = (f: Battlefield, u: WUnit) => Math.min(0.85, coverAt(f, u.x, u.y) + 0.12 * u.dug);
+/** How hard a unit is to see where it stands: terrain, a little from digging (spoil and camouflage). */
+export const concealment = (f: Battlefield, u: WUnit) => Math.min(0.85, coverAt(f, u.x, u.y) + 0.05 * u.dug);
+/** How well a unit is protected from fire once seen: terrain plus its own digging. */
+export const protection = (f: Battlefield, u: WUnit) => Math.min(0.85, coverAt(f, u.x, u.y) + 0.08 * u.dug);
 
 /** Metres per second for a unit type entering a cell. 0 = impassable. */
 export function cellSpeed(st: WStat, f: Battlefield, k: number) {
@@ -216,7 +220,7 @@ export function lineOfSight(f: Battlefield, smokes: WBattle['smokes'], ax: numbe
 const MOVE_SEEN: Record<Speed, number> = { fast: 1, normal: 0.9, careful: 0.7 };
 /** How far `o` can spot `e`, in metres (§3.3). */
 export function spotRange(b: WBattle, f: Battlefield, o: WUnit, e: WUnit) {
-  return stat(o).spot * (0.4 + 0.6 * stat(e).size) * (1 - concealment(f, e)) * (e.moving ? MOVE_SEEN[e.moving] : 0.6) * (e.reveal > 0 ? 1.8 : 1) * b.vis;
+  return stat(o).spot * (0.4 + 0.6 * stat(e).size) * (1 - concealment(f, e)) * (e.moving ? MOVE_SEEN[e.moving] : 0.6) * (e.reveal > 0 ? 2.5 : 1) * (o.moving ? (o.moving === 'careful' ? 0.85 : 0.65) : 1) * b.vis;
 }
 function updateSpotting(b: WBattle, f: Battlefield) {
   for (const side of ['A', 'D'] as WSide[]) {
@@ -238,7 +242,7 @@ export function createWego(inp: WInput): WBattle {
   const b: WBattle = {
     tile: inp.tile, from: inp.from, cities: inp.cities ?? 0, seed: inp.seed, rng: inp.seed >>> 0, round: 1, vis: inp.vis ?? 1,
     attacker: inp.attacker, defender: inp.defender, units: [], air: [], orders: { A: {}, D: {} }, pending: [], smokes: [],
-    visible: { A: [], D: [] }, intel: { A: {}, D: {} }, start: { A: 0, D: 0 }, track: {}, events: [], log: [],
+    visible: { A: [], D: [] }, intel: { A: {}, D: {} }, start: { A: 0, D: 0 }, objective: [6000, 6000], track: {}, events: [], log: [],
   };
   const f = fieldOf(b), S = fieldSize(f);
   const land = (x: number, y: number): [number, number] => { // nearest dry cell
@@ -265,7 +269,7 @@ export function createWego(inp: WInput): WBattle {
       facing = u.facing ?? (f.entry?.bearing ?? 180);
       dug = Math.min(3, (u.dig ?? 0) + (u.stance === 'entrenched' ? 1 : 0));
     } else {
-      const i = ai++, along = (0.25 + ((i * 0.618) % 1) * 0.5) * S, depth = 2500 + (i % 3) * 400; // start line ~3 km from the defence
+      const i = ai++, along = (0.25 + ((i * 0.618) % 1) * 0.5) * S, depth = 3200 + (i % 3) * 300; // start line ~2 km from the defence
       const e = homeEdge(f, 'A');
       x = e === 'E' ? S - depth : e === 'W' ? depth : along;
       y = e === 'S' ? S - depth : e === 'N' ? depth : along;
@@ -275,6 +279,8 @@ export function createWego(inp: WInput): WBattle {
     b.units.push({ id: u.id, owner: u.owner, side, type: u.type, x, y, facing, str: 3, supp: 0, state: 'ok', dug, order: { k: 'hold' }, moving: null, cd: 0, reveal: 0, ambush: true, moved: false });
   }
   for (const u of b.units) b.start[u.side] += 3;
+  const defs2 = b.units.filter((u) => u.side === 'D');
+  b.objective = defs2.length ? [Math.round(defs2.reduce((q, u) => q + u.x, 0) / defs2.length), Math.round(defs2.reduce((q, u) => q + u.y, 0) / defs2.length)] : [S / 2, S / 2];
   updateSpotting(b, f);
   return b;
 }
@@ -292,7 +298,7 @@ function loseStrength(b: WBattle, e: WUnit, s: number, src?: string) {
   if (e.str <= 0) { e.state = 'dead'; b.events.push({ s, k: 'kill', a: src, b: e.id }); b.log.push(`R${b.round}: ${e.type} ${e.id} destroyed`); return; }
   b.events.push({ s, k: 'loss', a: src, b: e.id });
   if (e.supp >= 1 && e.state !== 'routed') {
-    const p = (e.str === 1 ? 0.6 : 0.3) * (nearGeneral(b, e) ? 0.5 : 1) * (e.dug > 0 ? 0.6 : 1);
+    const p = (e.str === 1 ? 0.5 : 0.2) * (nearGeneral(b, e) ? 0.5 : 1) * (e.dug > 0 ? 0.6 : 1);
     if (rnd(b) < p) { e.state = 'routed'; e.path = undefined; e.pathKey = undefined; b.events.push({ s, k: 'rout', b: e.id }); b.log.push(`R${b.round}: ${e.type} ${e.id} routs`); }
   }
 }
@@ -307,14 +313,14 @@ function penetrates(b: WBattle, armour: number, pen: number, soft: number) {
   return pen > armour ? true : pen > armour * 0.7 ? rnd(b) < 0.5 : false;
 }
 
-function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number) {
+function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind = false) {
   const w = stat(u).weapon!, r = dist(u, e), high = heightAt(f, u.x, u.y) - heightAt(f, e.x, e.y) > 20;
-  const cov = concealment(f, e) * (high ? 0.7 : 1);
-  const firstShot = u.ambush && (u.order.k === 'overwatch' || u.order.k === 'hold' || u.order.k === 'dig') ? 1.25 : 1;
+  const cov = protection(f, e) * (high ? 0.7 : 1);
+  const firstShot = u.ambush && u.order.k === 'overwatch' ? 1.3 : 1; // a prepared ambush
   // cover already hides the target from spotting; once seen it only partly protects
-  const p = w.acc * (1 - 0.7 * (r / w.range) ** 2) * (r < 250 ? 1.4 : 1) * (0.4 + 0.6 * stat(e).size) * (1 - cov * 0.7) * (u.moving ? 0.5 : 1) * (e.moving ? 0.8 : 1)
-    * (1 - u.supp * 0.5) * firstShot * (high ? 1.15 : 1) * (u.state === 'pinned' ? 0.4 : 1) * (0.4 + 0.2 * u.str);
-  u.ambush = false; u.reveal = 4; u.cd = w.rof;
+  const p = w.acc * (1 - 0.7 * (r / w.range) ** 2) * (r < 250 ? 1.8 : 1) * (0.4 + 0.6 * stat(e).size) * (1 - cov * 0.7) * (u.moving ? 0.5 : 1) * (e.moving ? 0.8 : 1)
+    * (1 - u.supp * 0.5) * firstShot * (high ? 1.15 : 1) * (u.state === 'pinned' ? 0.4 : 1) * (0.4 + 0.2 * u.str) * (blind ? 0.3 : 1);
+  u.ambush = false; u.reveal = 6; u.cd = w.rof;
   if (u.moving === null) u.facing = rotateToward(u.facing, bearing(u.x, u.y, e.x, e.y), 60);
   b.events.push({ s, k: 'fire', a: u.id, b: e.id });
   // the target's side now knows roughly where the fire came from
@@ -322,9 +328,9 @@ function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number) {
   b.intel[e.side][u.id] = [Math.round(u.x), Math.round(u.y), b.round];
   if (rnd(b) < p) {
     e.supp = Math.min(1.2, e.supp + 0.3);
-    if (penetrates(b, armourFacing(e, u.x, u.y), w.pen, w.soft)) loseStrength(b, e, s, u.id);
+    if (penetrates(b, armourFacing(e, u.x, u.y), w.atRange && r > w.atRange ? 10 : w.pen, w.soft)) loseStrength(b, e, s, u.id);
     else b.events.push({ s, k: 'hit', a: u.id, b: e.id });
-  } else { e.supp = Math.min(1.2, e.supp + 0.08); b.events.push({ s, k: 'miss', a: u.id, b: e.id }); }
+  } else { e.supp = Math.min(1.2, e.supp + 0.05); b.events.push({ s, k: 'miss', a: u.id, b: e.id }); }
 }
 const rotateToward = (from: number, to: number, max: number) => {
   const d = ((to - from + 540) % 360) - 180;
@@ -357,7 +363,7 @@ function impact(b: WBattle, f: Battlefield, m: WBattle['pending'][number], s: nu
       if (!present(e)) continue;
       const d = Math.hypot(e.x - x, e.y - y);
       if (d < 160) e.supp = Math.min(1.2, e.supp + 0.12);
-      if (d < 60 && rnd(b) < 0.5 * stat(e).size * (1 - concealment(f, e) * 0.6) && penetrates(b, stat(e).armour[2], 60, 0.8)) loseStrength(b, e, s, m.src);
+      if (d < 60 && rnd(b) < 0.5 * stat(e).size * (1 - protection(f, e) * 0.6) && penetrates(b, stat(e).armour[2], 60, 0.8)) loseStrength(b, e, s, m.src);
     }
   }
 }
@@ -379,19 +385,22 @@ function airStrikes(b: WBattle, f: Battlefield, s: number) {
     b.events.push({ s, k: 'strike', a: a.id, b: t.id, x: Math.round(t.x), y: Math.round(t.y) });
     for (let k = 0; k < spec.shots && present(t); k++) {
       t.supp = Math.min(1.2, t.supp + 0.2);
-      if (rnd(b) < spec.acc * stat(t).size * (1 - concealment(f, t) * 0.5) && penetrates(b, stat(t).armour[2], spec.pen, spec.soft)) loseStrength(b, t, s, a.id);
+      if (rnd(b) < spec.acc * stat(t).size * (1 - protection(f, t) * 0.5) && penetrates(b, stat(t).armour[2], spec.pen, spec.soft)) loseStrength(b, t, s, a.id);
     }
   }
 }
 
 // ---------- movement ----------
-const SPEED_MULT: Record<Speed, number> = { fast: 1, normal: 0.75, careful: 0.4 };
+const SPEED_MULT: Record<Speed, number> = { fast: 1, normal: 0.75, careful: 0.55 };
 function destination(b: WBattle, f: Battlefield, u: WUnit): { to: [number, number]; speed: Speed } | null {
   if (u.state === 'routed' || u.order.k === 'retreat') return { to: edgePoint(f, u.side, u.x, u.y), speed: 'fast' };
   if (u.order.k === 'move') return { to: u.order.to, speed: u.order.speed ?? 'normal' };
   if (u.order.k === 'assault') {
     const w = stat(u).weapon;
-    if (w && b.visible[u.side].some((id) => { const e = b.units.find((x) => x.id === id)!; return present(e) && dist(u, e) <= w.range * 0.8; })) return null; // contact: stop and fight
+    // fire and movement: halt to shoot when the gun is ready, close in while reloading, stop on top of the enemy
+    const seen = b.visible[u.side].map((id) => b.units.find((x) => x.id === id)!).filter((e) => present(e) && e.state !== 'routed');
+    if (w && seen.some((e) => dist(u, e) <= (stat(u).foot ? 150 : 450))) return null; // vehicles keep a stand-off distance
+    if (w && u.cd <= 0 && seen.some((e) => dist(u, e) <= w.range)) return null;
     return { to: u.order.to, speed: 'normal' };
   }
   return null;
@@ -428,6 +437,17 @@ export function runRound(b: WBattle) {
     for (const [id, o] of Object.entries(b.orders[side])) { const u = b.units.find((x) => x.id === id); if (u && active(u)) u.order = o; }
     b.orders[side] = {};
   }
+  // a side that orders every unit back disengages in good order: the battle ends before the round is fought
+  for (const side of ['A', 'D'] as WSide[]) {
+    const act = b.units.filter((u) => u.side === side && active(u));
+    if (act.length && act.every((u) => u.order.k === 'retreat')) {
+      b.result = { winner: side === 'A' ? 'D' : 'A', reason: side === 'A' ? 'attacker withdrew' : 'defender withdrew' };
+      for (const u of act) u.state = 'gone';
+      b.log.push(`Battle over: the ${side === 'A' ? 'attacker' : 'defender'} withdrew in good order`);
+      b.round++;
+      return;
+    }
+  }
   for (const u of b.units) {
     u.moved = false;
     if (!active(u) || !stat(u).indirect) continue;
@@ -449,6 +469,14 @@ export function runRound(b: WBattle) {
       if (u.cd > 0 || u.moving === 'fast') continue;
       const t = pickTarget(b, u);
       if (t) shoot(b, f, u, t, s);
+      else if (!u.moving && u.order.k !== 'overwatch') {
+        // suppressive fire into the spot an enemy was last seen in (this round or the last)
+        const w = stat(u).weapon!;
+        const sus = Object.entries(b.intel[u.side]).map(([id, v]) => ({ e: b.units.find((x) => x.id === id)!, v }))
+          .filter(({ e, v }) => e && present(e) && e.state !== 'routed' && b.round - v[2] <= 1 && Math.hypot(v[0] - u.x, v[1] - u.y) <= w.range && Math.hypot(v[0] - e.x, v[1] - e.y) < 150)
+          .sort((p, q) => Math.hypot(p.v[0] - u.x, p.v[1] - u.y) - Math.hypot(q.v[0] - u.x, q.v[1] - u.y))[0];
+        if (sus) shoot(b, f, u, sus.e, s, true);
+      }
     }
     for (const u of b.units) {
       if (!present(u)) continue;
@@ -469,12 +497,26 @@ export function runRound(b: WBattle) {
   const a = alive('A'), d = alive('D');
   if (!a) b.result = { winner: 'D', reason: b.units.some((u) => u.side === 'A' && u.state === 'gone') ? 'attacker withdrew' : 'attacker destroyed' };
   else if (!d) b.result = { winner: 'A', reason: b.units.some((u) => u.side === 'D' && u.state === 'gone') ? 'defender routed' : 'defender destroyed' };
-  else if (b.round >= MAX_ROUNDS) b.result = { winner: 'D', reason: 'defender held out' };
+  else {
+    // an army whose fighting strength falls below 30% of what it started with breaks (§3.3 morale, side-wide)
+    const ratio = (side: WSide) => sideStrength(b, side) / Math.max(1, b.start[side]);
+    const ra = ratio('A'), rd = ratio('D');
+    // the position: attackers on it and no defender left there
+    const near = (side: WSide) => b.units.filter((u) => u.side === side && active(u) && (stat(u).weapon || stat(u).indirect) && Math.hypot(u.x - b.objective[0], u.y - b.objective[1]) < 1200).reduce((q, u) => q + u.str, 0);
+    const took = near('A') >= 3 && near('D') === 0;
+    if (rd < 0.3 && rd <= ra) { b.result = { winner: 'A', reason: 'defence broke' }; breakSide(b, 'D'); }
+    else if (ra < 0.3) { b.result = { winner: 'D', reason: 'attack broke' }; breakSide(b, 'A'); }
+    else if (took && sideStrength(b, 'A') > sideStrength(b, 'D')) { b.result = { winner: 'A', reason: 'position taken' }; breakSide(b, 'D'); }
+    else if (b.round >= MAX_ROUNDS) b.result = took ? { winner: 'A', reason: 'position taken' } : { winner: 'D', reason: 'defender held out' };
+  }
   if (b.result) b.log.push(`Battle over: ${b.result.winner === 'A' ? 'attacker' : 'defender'} wins (${b.result.reason})`);
   b.round++;
 }
 
 /** Remaining strength of each unit after the battle (0 = destroyed). Routed units that left the field survive. */
 export const survivors = (b: WBattle) => Object.fromEntries([...b.units.map((u) => [u.id, u.state === 'dead' ? 0 : u.str] as const), ...b.air.map((a) => [a.id, a.alive ? 3 : 0] as const)]);
+
+/** The losing side falls back: everything still on the field counts as routed and leaves. */
+function breakSide(b: WBattle, side: WSide) { for (const u of b.units) if (u.side === side && active(u)) u.state = 'routed'; }
 
 export const sideStrength = (b: WBattle, side: WSide) => b.units.filter((u) => u.side === side && active(u)).reduce((a, u) => a + u.str, 0);

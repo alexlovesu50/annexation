@@ -253,3 +253,23 @@ M1 and M2 sit on top of the existing game, so they can ship one at a time.
 3. **Classic battle option:** keep it or remove it?
 4. **Weather and time of day:** use them as random elements (they affect spotting and air combat)?
 5. **Real weapon names:** use generic names (e.g. "MBT Mk.3") or allow real-weapon-style names?
+
+---
+
+## 7. Balance notes (M7, from `scripts/wego-balance.ts`)
+
+Changes made against the first-cut numbers in §3:
+- **Victory:** besides destroying the enemy, an army **breaks** below 30% of its starting strength; the attacker also wins by **taking the position** (on it with ≥3 strength, no defender within 1.2 km, stronger overall). A side ordering every unit back **withdraws in good order** (battle ends, units survive).
+- **Spotting:** a moving observer sees less (careful ×0.85, normal/fast ×0.65); firing reveals a unit ×2.5 for 6 steps; digging adds little concealment (5%/level) but real protection (8%/level).
+- **Fire:** assault is fire-and-move (halt when the gun is ready, close in while reloading; infantry close to 150 m, vehicles keep 450 m); suppressive fire at last-known positions (×0.3); close range (<250 m) ×1.8; ambush bonus only from overwatch (×1.3); infantry anti-tank weapons only within 300 m; tank/mech spotting 2500/2000 m.
+- **AI:** attackers concentrate on the nearest weak group, bound (half watch, half move) while searching, prepare with artillery for `patience` rounds, smoke infantry across open ground, spread to the flanks, lift artillery 350 m from own troops. Defenders take cover on high ground, dig, face the threat, counter-attack pinned/weak enemies (by style), pull back broken units.
+
+Targets reached (mixed forces, five terrain types):
+
+| Ratio | Attacker wins |
+|---|---|
+| 1:1 against a prepared defence | ~10% |
+| 1.5:1 | ~50% |
+| 2:1 | ~65% |
+
+Personalities: merchant withdraws most and loses least; expansionist and dictator never withdraw, finish fastest and lose most.
