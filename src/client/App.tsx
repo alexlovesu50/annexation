@@ -6,6 +6,7 @@ import { HELP, TipLayer } from './help';
 import { act, createRoom, joinRoom, leaveRoom, onError, rejoinLink, useGame } from './net';
 import { Game } from './Game';
 import { UnitSymbols } from './icons';
+import { InstallApp } from './InstallApp';
 
 export function App() {
   const { state, me } = useGame();
@@ -37,6 +38,7 @@ function Home() {
           <input placeholder="Room code" value={room} onChange={(e) => setRoom(e.target.value.toUpperCase())} style={{ width: 110 }} />
           <button disabled={!name || !room} onClick={() => { remember(); joinRoom(room, name); }}>Join</button>
         </div>
+        <InstallApp />
       </div>
     </div>
   );

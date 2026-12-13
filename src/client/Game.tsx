@@ -196,7 +196,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
                 <PhasePanel s={s} p={p} placing={placing} setPlacing={setPlacing} setOpenBattle={setOpenBattle}
                   icbmTargets={icbmTargets} setIcbmTargets={setIcbmTargets} setAim={setAim} />
                 {sel !== null && <TilePanel s={s} p={p} tile={sel} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} />}
-                {sel === null && <p className="muted" style={{ fontSize: 13 }}>Click a tile to inspect it. Scroll to zoom, drag to rotate.</p>}
+                {sel === null && <p className="muted" style={{ fontSize: 13 }}>{matchMedia('(pointer: coarse)').matches ? 'Tap a tile to inspect it. Pinch to zoom, drag to rotate.' : 'Click a tile to inspect it. Scroll to zoom, drag to rotate.'}</p>}
               </>
             )}
             {tab === 'nation' && <NationPanel s={s} p={p} />}
@@ -258,7 +258,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       {!neg && p.alive && s.phase !== 'gameover' && s.turn > 0 && <button className="small" data-tip={HELP.negotiate} disabled={s.negotiationsThisTurn >= 2} onClick={() => act({ t: 'requestNegotiation' })}>Call negotiation</button>}
       {simultaneous && p.alive && (
         <>
-          {waiting.length > 0 && <span className="muted" style={{ fontSize: 12 }}>Waiting: {waiting.join(', ')}</span>}
+          {waiting.length > 0 && <span className="muted waiting" style={{ fontSize: 12 }}>Waiting: {waiting.join(', ')}</span>}
           <button className={p.ready ? '' : 'primary pulse' + (lastOne ? ' urgent' : '')} data-tip={p.ready ? undefined : lastOne ? HELP.readyNow : HELP.ready} onClick={() => act({ t: 'setReady', ready: !p.ready })}>{p.ready ? 'Not ready' : 'Ready ✓'}</button>
         </>
       )}

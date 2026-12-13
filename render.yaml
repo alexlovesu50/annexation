@@ -1,0 +1,14 @@
+# Render blueprint: New → Blueprint → pick this repository.
+services:
+  - type: web
+    name: annexation
+    runtime: docker
+    plan: starter          # free plan sleeps after 15 min idle and forgets games on restart
+    healthCheckPath: /healthz
+    envVars:
+      - key: ANNEX_DATA_DIR
+        value: /data
+    disk:
+      name: games
+      mountPath: /data
+      sizeGB: 1

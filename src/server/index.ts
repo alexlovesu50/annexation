@@ -12,13 +12,14 @@ import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const DATA_DIR = join(ROOT, '.data');
+// hosting: point ANNEX_DATA_DIR at a persistent disk so games survive restarts and redeploys
+const DATA_DIR = process.env.ANNEX_DATA_DIR ?? join(ROOT, '.data');
 const DATA_FILE = join(DATA_DIR, 'rooms.json');
 // In dev (`--dev`) the Vite client owns PORT and proxies /socket.io to 3001.
 const DEV = process.argv.includes('--dev');
 const PORT = Number(DEV ? process.env.ANNEX_SERVER_PORT ?? 3001 : process.env.PORT ?? 3001);
 
-interface Room { state: GameState; tokens: Record<string, string> } // token -> playerId
+interface Room { state: GameState; tokens: Record<string, string>; seen?: number } // token -> playerId; seen = last time a person was there
 const rooms = new Map<string, Room>();
 
 function load() {
@@ -43,6 +44,7 @@ function save() {
 load();
 
 const app = express();
+app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
 const dist = join(ROOT, 'dist');
 if (existsSync(dist)) {
   app.use(express.static(dist));
@@ -59,6 +61,7 @@ function broadcast(roomId: string) {
   if (!room) return;
   for (const [, sock] of io.of('/').sockets) {
     if (sock.data.roomId !== roomId) continue;
+    room.seen = Date.now();
     sock.emit('state', redactFor(room.state, sock.data.playerId));
   }
   save();
@@ -180,5 +183,21 @@ setInterval(() => {
     } catch (e) { console.error(`tick failed in room ${id}:`, e); } // one broken room must not stop the server
   }
 }, 1000);
+
+// forget rooms nobody has opened for a week (finished games after a day), so a hosted server stays small
+const DAY = 86_400_000;
+function prune() {
+  const now = Date.now();
+  for (const [id, r] of rooms) {
+    r.seen ??= now; // rooms saved before this field existed get a fresh week
+    const limit = r.state.phase === 'gameover' ? DAY : 7 * DAY;
+    if (now - r.seen > limit && ![...io.of('/').sockets.values()].some((s) => s.data.roomId === id)) {
+      rooms.delete(id); botTimers.get(id) && clearTimeout(botTimers.get(id)); botTimers.delete(id);
+      console.log(`Pruned room ${id}`);
+    }
+  }
+  save();
+}
+setInterval(prune, 3_600_000);
 
 http.listen(PORT, () => console.log(`Annexation server on http://localhost:${PORT}`));
