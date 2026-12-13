@@ -110,7 +110,8 @@ export function reconstitute(s: GameState, pid: string, tile: number, source: So
     check(ts.sources.grain === 0, 'Grain spreads to adjacent tiles, not the same tile');
     check(TILES[tile].neighbors.some((n) => s.tiles[n].sources.grain > 0), 'Grain must be adjacent to an existing grain source');
   } else {
-    check(ts.sources[source] > 0, `${source} only stacks on a tile that already has ${source}`);
+    // new wells/mines may be opened on land holding that deposit; elsewhere only existing sources stack
+    check(ts.sources[source] > 0 || TILES[tile].deposit === source, `${source} needs an existing ${source} source or ${source}-rich land`);
     check(ts.sources[source] < 4, `${source} stacks to a maximum of 4`);
   }
   ts.cities[pid] -= 2;

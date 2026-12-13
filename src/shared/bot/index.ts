@@ -17,6 +17,7 @@ import { airDefensePurchase, policyAction } from './air';
 import { autoDeployPlan } from '../engine/deploy';
 import { redactFor } from '../engine';
 import { spaceAction, spaceGoal, supportAction } from './space';
+import { chatAction } from './chat';
 import { VALUE, isTarget, judgeTrade, observe, params, styleOf, tradeOffer, wantsPeace } from './personality';
 
 export { VALUE };
@@ -34,6 +35,8 @@ export function botAction(full: GameState, id: string): Action | null {
   if (p.alive && !s.phase.startsWith('setup')) {
     const memo = observe(s, p);
     if (memo) return memo;
+    const talk = chatAction(s, p);
+    if (talk) return talk;
     const pol = policyAction(p);
     if (pol) return pol;
     const myMove = s.phase === 'mil_move' && s.moveCursor === id;

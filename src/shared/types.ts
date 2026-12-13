@@ -125,6 +125,7 @@ export interface BotMemory {
   enemy?: string;                    // dictatorship: current enemy of the state
   enemySince?: number;
   mood?: 'hostile' | 'cordial';      // dictatorship: current mood
+  chatSeen?: number;                 // last chat message id read
 }
 
 export interface Player {

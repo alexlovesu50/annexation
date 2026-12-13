@@ -404,16 +404,21 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim }:
         <div className="row"><h3 className="grow" style={{ color: 'var(--text)', textTransform: 'none', fontSize: 15 }}>{t.name}</h3>
           <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${t.cap} ${t.cap === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.kind === 'land' && <button className="small" style={{ marginLeft: 6 }} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}{t.mountains.length ? ` · ${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}` : ''}</span></div>
         {t.kind === 'land' && t.deposit && (
-          <span style={{ fontSize: 13 }}>Natural resource: <b>{t.deposit}</b> {'★'.repeat(t.richness ?? 1)}<span className="muted">{'☆'.repeat(3 - (t.richness ?? 1))}</span>
-            <span className="muted"> · a {t.deposit} source here yields {sourceYield(t.deposit, t.richness, t.deposit)}/turn</span></span>
+          <span style={{ fontSize: 13 }}>Terrain: <b>{t.deposit}</b>-rich {'★'.repeat(t.richness ?? 1)}<span className="muted">{'☆'.repeat(3 - (t.richness ?? 1))}</span>
+            <span className="muted"> · boosts a {t.deposit} source here to {sourceYield(t.deposit, t.richness, t.deposit)}/turn{ts.sources[t.deposit as 'grain'] ? '' : ` (no ${t.deposit} source yet)`}</span></span>
         )}
         {capHere && <span style={{ fontSize: 13 }}>★ Capital of {capHere.name}</span>}
         {Object.entries(ts.cities).filter(([, n]) => n > 0).map(([o, n]) => (
           <span key={o} className="row" style={{ fontSize: 13, gap: 6 }}><span className="swatch" style={{ background: color(o) }} />{name(o)}: {n} {n === 1 ? 'city' : 'cities'}</span>))}
-        <span style={{ fontSize: 13 }}>
-          {ts.sources.grain > 0 && `Grain ×${ts.sources.grain} `}{ts.sources.iron > 0 && `Iron ×${ts.sources.iron} `}{ts.sources.oil > 0 && `Oil ×${ts.sources.oil} `}
+        {t.kind === 'land' && (['grain', 'iron', 'oil'] as const).some((k) => ts.sources[k] > 0) && (
+          <div style={{ fontSize: 13 }}>
+            <span className="row" style={{ gap: 8 }}>Produces:{(['grain', 'iron', 'oil'] as const).filter((k) => ts.sources[k] > 0).map((k) => (
+              <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} />+{ts.sources[k] * sourceYield(t.deposit, t.richness, k)}</span>))}</span>
+            <span className="muted" style={{ fontSize: 12 }}>{myCities === 0 ? 'Build or capture a city here to collect this.' : Object.values(ts.cities).filter((n) => n > 0).length > 1 ? 'Contested — nobody collects while rival cities share the tile.' : 'You collect this each turn.'}</span>
+          </div>)}
+        {(ts.enrichment > 0 || Object.values(ts.bunkers).some((n) => n)) && <span style={{ fontSize: 13 }}>
           {ts.enrichment > 0 && `Enrichment ×${ts.enrichment} `}{Object.entries(ts.bunkers).filter(([, n]) => n).map(([o, n]) => `${name(o)} bunkers ×${n} `)}
-        </span>
+        </span>}
         {others.length > 0 && <div style={{ fontSize: 13 }}>{summary(others).map(([k, n]) => {
           const [o, type] = k.split('|');
           return <div key={k} className="row" style={{ gap: 6 }}><UnitIcon type={type as UnitType} size={18} color={color(o)} />{n}× {UNITS[type as UnitType].name} <span className="muted">({name(o)})</span></div>;
@@ -455,7 +460,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim }:
 
       {s.phase === 'econ_reconstitute' && myCities >= 3 && (
         <div className="section"><h3><Icon n="build" size={14} />Reconstitute industry</h3>
-          <p className="muted" style={{ margin: 0, fontSize: 12 }}>Remove 2 cities to create a resource source. Grain: adjacent to existing grain. Iron/Oil: stack on an existing source (max 4).</p>
+          <p className="muted" style={{ margin: 0, fontSize: 12 }}>Remove 2 cities to create a resource source. Grain: adjacent to existing grain. Iron/Oil: on an existing source or on iron/oil-rich land (max 4).</p>
           <div className="row">{(['grain', 'iron', 'oil'] as const).map((k) => <button key={k} className="small" onClick={() => act({ t: 'reconstitute', tile, source: k })}>{k}</button>)}</div>
         </div>
       )}
