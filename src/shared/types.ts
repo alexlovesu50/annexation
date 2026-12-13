@@ -341,7 +341,7 @@ export type Action =
   | { t: 'placeCityStack'; tile: number }
   | { t: 'placeUnit'; unitType: UnitType; tile: number }
   | { t: 'autoPlaceUnits' }
-  | { t: 'reconstitute'; tile: number; source: SourceKey }
+  | { t: 'buildWell'; tile: number; source: SourceKey }
   | { t: 'raze'; tile: number }
   | { t: 'disband'; unitIds: string[] }
   | { t: 'buy'; item: BuyItem; tile: number; via?: number; nukeKind?: 'MRBM' | 'ICBM'; forIndependent?: string; facing?: number }

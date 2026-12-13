@@ -53,15 +53,31 @@ describe('AI chat', () => {
   });
 });
 
-describe('oil on oil-rich land', () => {
-  it('a new oil source can be opened on oil-rich land with 3 of your cities', () => {
-    const s = setupTwoPlayer();
-    const tile = TILES.find((t) => t.kind === 'land' && t.deposit === 'oil' && t.cap >= 3 && s.tiles[t.id].sources.oil === 0)!.id;
+describe('wells and mines', () => {
+  it('invests in oil wells up to the land richness, each dearer than the last', () => {
+    let s = setupTwoPlayer();
+    s = must(s, 'p1', { t: 'setReady', ready: true }); s = must(s, 'p2', { t: 'setReady', ready: true });
+    expect(s.phase).toBe('econ_purchase');
+    const tile = TILES.findIndex((t) => t.kind === 'land' && t.deposit === 'oil' && (t.richness ?? 1) >= 2 && s.tiles[t.id].sources.oil === 0);
     s.tiles[tile].cities = { p1: 3 };
-    const p = s.players[0];
-    p.capitalTile = tile;
-    const r = applyAction(s, 'p1', { t: 'reconstitute', tile, source: 'oil' });
-    expect(r.ok, r.ok ? '' : r.error).toBe(true);
-    if (r.ok) expect(r.state.tiles[tile].sources.oil).toBe(1);
+    s.players[0].capitalTile = tile;
+    const max = TILES[tile].richness!;
+    const dev0 = s.players[0].res.dev;
+    s = must(s, 'p1', { t: 'buildWell', tile, source: 'oil' });
+    s = must(s, 'p1', { t: 'buildWell', tile, source: 'oil' });
+    expect(s.tiles[tile].sources.oil).toBe(2);
+    expect(dev0 - s.players[0].res.dev).toBe(6 + 10);
+    if (max === 2) expect(applyAction(s, 'p1', { t: 'buildWell', tile, source: 'oil' }).ok).toBe(false);
+    // no iron in this ground
+    expect(applyAction(s, 'p1', { t: 'buildWell', tile, source: 'iron' }).ok).toBe(false);
+  });
+});
+
+describe('natural yield', () => {
+  it('oil-rich land with your city produces oil without a source', async () => {
+    const { tileYield } = await import('../src/shared/data');
+    expect(tileYield('oil', 2, 0, 'oil')).toBe(2);
+    expect(tileYield('oil', 2, 1, 'oil')).toBe(2 + 3);
+    expect(tileYield('grain', 3, 0, 'oil')).toBe(0);
   });
 });

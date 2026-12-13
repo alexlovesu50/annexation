@@ -58,6 +58,25 @@ export function sourceYield(deposit: string | undefined, richness: number | unde
   return deposit === key ? 1 + (richness ?? 1) : 2;
 }
 
+/** Natural yield: land rich in a resource gives its richness (1-3) per turn to a nation with a city there, no source needed. */
+export function depositYield(deposit: string | undefined, richness: number | undefined, key: string) {
+  return deposit === key ? (richness ?? 1) : 0;
+}
+
+/** Everything one tile produces of a resource for a city owner: natural yield plus its sources. */
+export function tileYield(deposit: string | undefined, richness: number | undefined, sources: number, key: string) {
+  return depositYield(deposit, richness, key) + sources * sourceYield(deposit, richness, key);
+}
+
+/** Wells and mines: land rich in a resource takes as many as its richness (★). */
+export function maxWells(deposit: string | undefined, richness: number | undefined, key: string) {
+  return deposit === key ? (richness ?? 1) : 0;
+}
+/** Price of the n-th well/mine on a tile (n = 1, 2, 3): each one is deeper and dearer. */
+export function wellCost(n: number) {
+  return { dev: 6 + 4 * (n - 1), grain: 0, iron: 2 + (n - 1), oil: 0 };
+}
+
 export const SIZE_LABEL = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Huge' } as const;
 
 export const ENRICHMENT_COST = { dev: 20, grain: 0, iron: 10, oil: 0 };

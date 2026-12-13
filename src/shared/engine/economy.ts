@@ -1,6 +1,6 @@
 // Economic phase, Manual 6.4.0 §II A / §III.
 import { buyAirStructure } from './airdefense';
-import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, NUKE_COST, UNITS, cityCost, sourceYield } from '../data';
+import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, NUKE_COST, UNITS, cityCost, maxWells, tileYield, wellCost } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { Action, GameState, SourceKey, UnitType } from '../types';
 import {
@@ -86,9 +86,9 @@ function collectResources(s: GameState, first: boolean) {
       if (!mine || contested(s, tile)) continue;
       const t = TILES[tile];
       dev += mine * 2;
-      grain += ts.sources.grain * sourceYield(t.deposit, t.richness, 'grain');
-      iron += ts.sources.iron * sourceYield(t.deposit, t.richness, 'iron');
-      oil += ts.sources.oil * sourceYield(t.deposit, t.richness, 'oil');
+      grain += tileYield(t.deposit, t.richness, ts.sources.grain, 'grain');
+      iron += tileYield(t.deposit, t.richness, ts.sources.iron, 'iron');
+      oil += tileYield(t.deposit, t.richness, ts.sources.oil, 'oil');
       uranium += ts.enrichment;
     }
     dev = Math.max(0, dev - p.pendingDevLoss);
@@ -98,25 +98,20 @@ function collectResources(s: GameState, first: boolean) {
 }
 
 // ---------- Actions ----------
-export function reconstitute(s: GameState, pid: string, tile: number, source: SourceKey) {
-  check(s.phase === 'econ_reconstitute', 'Reconstituting happens in the reconstitution sub-phase');
+/** Invest in a well or mine on land rich in that resource (purchase step, uses a placement slot). */
+export function buildWell(s: GameState, pid: string, tile: number, source: SourceKey) {
+  check(s.phase === 'econ_purchase', 'Wells and mines are built in the purchasing step');
   const p = getPlayer(s, pid);
-  check(withinCapitalReach(s, p, tile), 'Your floating capital cannot reach that tile');
   check(isLand(tile), 'Land tiles only');
-  check(!contested(s, tile), 'Tile is contested');
-  check(ownCities(s, tile, pid) >= 3, 'Needs 3 or more of your cities in the tile');
-  const ts = s.tiles[tile];
-  if (source === 'grain') {
-    check(ts.sources.grain === 0, 'Grain spreads to adjacent tiles, not the same tile');
-    check(TILES[tile].neighbors.some((n) => s.tiles[n].sources.grain > 0), 'Grain must be adjacent to an existing grain source');
-  } else {
-    // new wells/mines may be opened on land holding that deposit; elsewhere only existing sources stack
-    check(ts.sources[source] > 0 || TILES[tile].deposit === source, `${source} needs an existing ${source} source or ${source}-rich land`);
-    check(ts.sources[source] < 4, `${source} stacks to a maximum of 4`);
-  }
-  ts.cities[pid] -= 2;
-  ts.sources[source] += 1;
-  log(s, `${p.name} reconstituted 2 cities in ${TILES[tile].name} into a ${source} source.`);
+  const t = TILES[tile], ts = s.tiles[tile];
+  const max = maxWells(t.deposit, t.richness, source);
+  check(max > 0, `${t.name} has no ${source} in the ground`);
+  check(ts.sources[source] < max, `${t.name} is fully developed for ${source} (${max} max)`);
+  sourceTileOk(s, pid, tile);
+  pay(p, wellCost(ts.sources[source] + 1), source === 'oil' ? 'an oil well' : source === 'iron' ? 'an iron mine' : 'farmland');
+  ts.sources[source]++;
+  ts.placedThisTurn++;
+  log(s, `${p.name} built ${source === 'oil' ? 'an oil well' : source === 'iron' ? 'an iron mine' : 'new farmland'} in ${t.name}.`);
 }
 
 export function raze(s: GameState, pid: string, tile: number) {

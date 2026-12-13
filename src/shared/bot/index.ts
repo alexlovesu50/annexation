@@ -2,7 +2,7 @@ import { planOrders } from '../wego/ai';
 // Rule-based AI for computer-controlled nations. Pure: reads the state, returns the next action to take
 // (or null when it has nothing to do right now). The server applies one action at a time.
 // Personalities (personality.ts) decide who is an enemy, how hard to push, how to trade and talk.
-import { UNITS, cityCost } from '../data';
+import { UNITS, cityCost, maxWells, wellCost } from '../data';
 import { TILES, hexDistance, isLand, tilesWithin } from '../map';
 import type { Action, Battle, GameState, Player, Side, TMove, Unit, UnitType } from '../types';
 import {
@@ -64,7 +64,7 @@ export function botAction(full: GameState, id: string): Action | null {
     }
     case 'setup_units':
       return Object.values(s.unitPool[id] ?? {}).some((n) => n) ? { t: 'autoPlaceUnits' } : null;
-    case 'econ_reconstitute': return p.ready ? null : reconstituteAction(s, p);
+    case 'econ_reconstitute': return p.ready ? null : ready;
     case 'econ_upkeep': return upkeepAction(s, p);
     case 'econ_purchase': return p.ready ? null : (tradeOffer(s, p) ?? purchaseAction(s, p));
     case 'mil_move': return s.moveCursor === id ? moveAction(s, p) : null;
@@ -146,23 +146,21 @@ function cheapestUnits(s: GameState, p: Player): Unit[] {
     .sort((a, b) => VALUE[a.type] / UNITS[a.type].upkeep - VALUE[b.type] / UNITS[b.type].upkeep);
 }
 
-/** Development resets every turn while strategic resources pile up, so a rich but resource-starved
- *  nation turns 2 cities into a new source (at most once per turn). */
-function reconstituteAction(s: GameState, p: Player): Action {
-  if (s.log.some((l) => l.startsWith(`[T${s.turn}] ${p.name} reconstituted`))) return ready;
-  if (income(s, p.id) < 40) return ready;
-  const keys = (['grain', 'iron', 'oil'] as const).filter((k) => p.res[k] < 15).sort((a, b) => p.res[a] - p.res[b]);
+/** Invest in a well or mine on rich land when a strategic resource runs low (at most one per turn). */
+function wellAction(s: GameState, p: Player): Action | null {
+  if (s.log.some((l) => l.startsWith(`[T${s.turn}] ${p.name} built `))) return null;
+  const keys = (['oil', 'iron', 'grain'] as const).filter((k) => p.res[k] < 25).sort((a, b) => p.res[a] - p.res[b]);
   for (const k of keys) {
     for (let t = 0; t < s.tiles.length; t++) {
-      const ts = s.tiles[t];
-      if (!isLand(t) || contested(s, t) || ownCities(s, t, p.id) < 3 || !withinCapitalReach(s, p, t)) continue;
-      const ok = k === 'grain'
-        ? ts.sources.grain === 0 && TILES[t].neighbors.some((n) => s.tiles[n].sources.grain > 0)
-        : ts.sources[k] > 0 && ts.sources[k] < 4;
-      if (ok) return { t: 'reconstitute', tile: t, source: k };
+      const ts = s.tiles[t], T = TILES[t];
+      if (T.deposit !== k || ts.sources[k] >= maxWells(T.deposit, T.richness, k)) continue;
+      if (!isLand(t) || contested(s, t) || ownCities(s, t, p.id) === 0 || !withinCapitalReach(s, p, t)) continue;
+      if (ts.placedThisTurn >= ownCities(s, t, p.id)) continue;
+      const c = wellCost(ts.sources[k] + 1);
+      if (p.res.dev >= c.dev + 8 && p.res.iron >= c.iron) return { t: 'buildWell', tile: t, source: k };
     }
   }
-  return ready;
+  return null;
 }
 
 function upkeepAction(s: GameState, p: Player): Action | null {
@@ -195,6 +193,8 @@ function threatDistance(s: GameState, p: Player) {
 const LAND_MIX: [UnitType, number][] = [['infantry', 0.4], ['tank', 0.25], ['artillery', 0.13], ['mech', 0.08], ['bomber', 0.14]];
 
 function purchaseAction(s: GameState, p: Player): Action {
+  const well = wellAction(s, p);
+  if (well) return well;
   if (p.capitalGeneral) {
     const g = s.units[p.capitalGeneral];
     if (g && ownCities(s, g.tile, p.id) > 0) return { t: 'fixCapital' };

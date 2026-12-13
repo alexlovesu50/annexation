@@ -6,7 +6,7 @@ import {
 } from './setup';
 import { buyTech, setAirPolicy, setRadar } from './airdefense';
 import { deploy } from './deploy';
-import { buy, buyEnrichTech, disband, fixCapital, raze, reconstitute, setSubphase, startEconomicPhase } from './economy';
+import { buy, buyEnrichTech, disband, fixCapital, raze, buildWell, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, setDoneMoving, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
 import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoOrders, wegoSupport, wegoTick } from './battle';
 import { redactLog, wegoView } from '../wego/view';
@@ -80,7 +80,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'placeCityStack': return placeCityStack(s, pid, a.tile);
     case 'placeUnit': return placeUnit(s, pid, a.unitType, a.tile);
     case 'autoPlaceUnits': return autoPlaceUnits(s, pid);
-    case 'reconstitute': return reconstitute(s, pid, a.tile, a.source);
+    case 'buildWell': requireAlive(s, pid); return buildWell(s, pid, a.tile, a.source);
     case 'raze': return raze(s, pid, a.tile);
     case 'disband': return disband(s, pid, a.unitIds);
     case 'buy': return buy(s, pid, a);

@@ -415,3 +415,4 @@ button.leave { border-color: rgba(244, 67, 54, .45); }
 .pname { font-weight: 600; }
 .pstyle { align-self: flex-start; max-width: 100%; font-size: 13px; margin-left: 20px; }
 .pblurb { font-size: 11.5px; margin-left: 20px; line-height: 1.35; }
+.wells { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,.08); font-size: 13px; }

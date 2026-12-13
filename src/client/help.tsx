@@ -6,9 +6,9 @@ export type ResKey = 'dev' | 'grain' | 'iron' | 'oil' | 'uranium';
 
 export const RES_HELP: Record<ResKey, string> = {
   dev: 'Development: money of the nation. Comes from your cities every turn. Pays for almost everything and for upkeep (each unit costs development every turn).',
-  grain: 'Grain: food. Collected from grain sources in territories you hold. Needed for infantry, artillery, generals and some ships.',
-  iron: 'Iron: steel for armour and guns. Collected from iron sources you hold. Needed for tanks, artillery, warships and buildings.',
-  oil: 'Oil: fuel. Collected from oil sources you hold. Needed for tanks, aircraft and submarines; during movement 1 oil buys an extra destination or +2 movement.',
+  grain: 'Grain: food. Every territory rich in grain gives it each turn (1-3 by ★) to a nation with a city there; grain sources add more. Needed for infantry, artillery, generals and some ships.',
+  iron: 'Iron: steel for armour and guns. Iron-rich territories where you have a city give 1-3 per turn (★); iron sources add more. Needed for tanks, artillery, warships and buildings.',
+  oil: 'Oil: fuel. Oil-rich territories where you have a city give 1-3 per turn (★); oil sources add more. Needed for tanks, aircraft and submarines; during movement 1 oil buys an extra destination or +2 movement.',
   uranium: 'Uranium: produced by enrichment centers (needs Enrichment Technology). Used for nuclear weapons.',
 };
 const RES_ICON = new Set<string>(['dev', 'grain', 'iron', 'oil', 'uranium']);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, sourceYield } from '../shared/data';
+import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { findPath } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
@@ -531,28 +531,18 @@ function recruitTiles(s: GameState, p: Player) {
 const SOURCES = ['grain', 'iron', 'oil'] as const;
 const DEPOSIT_NAME = { grain: 'Fertile farmland', iron: 'Iron ore', oil: 'Oil field' } as const;
 
-/** Why a source can (not) be built here right now; null = can build. */
-function sourceBlock(s: GameState, p: Player, tile: number, k: (typeof SOURCES)[number]): string | null {
-  const ts = s.tiles[tile];
-  if (k === 'grain') {
-    if (ts.sources.grain > 0) return 'grain spreads to neighbours, not the same tile';
-    if (!TILES[tile].neighbors.some((n) => s.tiles[n].sources.grain > 0)) return 'needs a neighbouring grain source';
-  } else {
-    if (ts.sources[k] >= 4) return 'already at the maximum of 4';
-    if (ts.sources[k] === 0 && TILES[tile].deposit !== k) return `needs ${k}-rich land or an existing ${k} source`;
-  }
-  return null;
-}
-
 function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
   const t = TILES[tile], ts = s.tiles[tile];
   if (t.kind === 'sea') return <div className="tileinfo"><span className="muted">Open sea · no resources. Ships are built here from a neighbouring city tile.</span></div>;
   const myCities = ts.cities[p.id] ?? 0;
   const owners = Object.values(ts.cities).filter((n) => n > 0).length;
-  const has = SOURCES.filter((k) => ts.sources[k] > 0);
+  const has = SOURCES.filter((k) => tileYield(t.deposit, t.richness, ts.sources[k], k) > 0);
   const collect = myCities === 0 ? 'Build or capture a city here to collect.' : owners > 1 ? 'Contested: nobody collects while rival cities share the tile.' : 'You collect this every turn.';
-  const canRecon = s.phase === 'econ_reconstitute' && myCities >= 3 && owners === 1 && withinCapitalReach(s, p, tile);
-  const buildable = SOURCES.filter((k) => !sourceBlock(s, p, tile, k));
+  const k = t.deposit, max = k ? maxWells(k, t.richness, k) : 0, built = k ? ts.sources[k] : 0;
+  const next = k && built < max ? wellCost(built + 1) : null;
+  const canBuild = !!next && s.phase === 'econ_purchase' && myCities > 0 && owners === 1 && withinCapitalReach(s, p, tile)
+    && ts.placedThisTurn < myCities;
+  const wellName = k === 'oil' ? 'oil well' : k === 'iron' ? 'iron mine' : 'farmland';
   return (
     <div className="tileinfo">
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -563,20 +553,24 @@ function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <span className="muted">Produces</span>
-        {has.length ? has.map((k) => <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} /><b>+{ts.sources[k] * sourceYield(t.deposit, t.richness, k)}</b>{ts.sources[k] > 1 && <span className="muted">({ts.sources[k]} sources)</span>}</span>)
+        {has.length ? has.map((k) => <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} /><b>+{tileYield(t.deposit, t.richness, ts.sources[k], k)}</b></span>)
           : <span>nothing yet</span>}
         <span className="row" style={{ gap: 3 }}><Icon n="dev" size={14} /><b>+2</b><span className="muted">per city</span></span>
         {ts.enrichment > 0 && <span className="row" style={{ gap: 3 }}><Icon n="uranium" size={14} /><b>+{ts.enrichment}</b></span>}
       </div>
-      <span className="muted" style={{ fontSize: 12 }}>{has.length || ts.enrichment ? collect : t.deposit ? `One ${t.deposit} source here would yield ${sourceYield(t.deposit, t.richness, t.deposit)}/turn.` : 'No resource sources on this tile.'}</span>
+      <span className="muted" style={{ fontSize: 12 }}>{has.length || ts.enrichment ? collect : 'No natural resources on this tile.'}</span>
       {Object.values(ts.bunkers).some((n) => n) && <span style={{ fontSize: 12 }}>{Object.entries(ts.bunkers).filter(([, n]) => n).map(([o, n]) => `${s.players.find((x) => x.id === o)?.name ?? o} bunkers ×${n} `)}</span>}
-      {canRecon && buildable.length > 0 && (
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
-          <span style={{ fontSize: 12 }}>Build a source (costs 2 cities):</span>
-          {buildable.map((k) => <button key={k} className="small primary pulse" onClick={() => act({ t: 'reconstitute', tile, source: k })}><Icon n={k} size={13} />{k}</button>)}
+      {k && max > 0 && (
+        <div className="wells">
+          <span className="row" style={{ gap: 4 }}><Icon n={k} size={13} />{wellName}s <b>{built}/{max}</b>
+            <span className="muted">· each adds +{sourceYield(k, t.richness, k)}/turn</span></span>
+          {next && (canBuild
+            ? <div className="row" style={{ gap: 6 }}>
+                <button className={'small' + (canAfford(next, p.res) ? ' primary pulse' : ' cantpay')} onClick={() => act({ t: 'buildWell', tile, source: k })}>Build {wellName}</button>
+                <Cost c={next} have={p.res} /></div>
+            : <span className="muted" style={{ fontSize: 12 }}>{myCities === 0 ? 'Hold a city here to invest.' : owners > 1 ? 'Contested tile.' : s.phase !== 'econ_purchase' ? 'Invest during the purchasing step.' : 'No placement slot left on this tile this turn.'} Next: <Cost c={next} have={p.res} /></span>)}
+          {!next && <span className="muted" style={{ fontSize: 12 }}>Fully developed.</span>}
         </div>)}
-      {!canRecon && myCities >= 3 && owners === 1 && buildable.length > 0 && (
-        <span className="muted" style={{ fontSize: 12 }}>You can turn 2 cities into a {buildable.join('/')} source here during the Collection &amp; reconstitution step.</span>)}
     </div>
   );
 }

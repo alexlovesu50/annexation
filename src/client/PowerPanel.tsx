@@ -2,7 +2,7 @@
 // Fair intelligence: the map (cities, resource sources), technology and satellites in orbit are public;
 // other nations' forces count only where you can see them (fog of war), marked "≥ seen".
 import { useEffect } from 'react';
-import { TECH_MAX, TECH_TRACKS, UNITS, sourceYield } from '../shared/data';
+import { TECH_MAX, TECH_TRACKS, UNITS, tileYield } from '../shared/data';
 import { TILES } from '../shared/map';
 import type { GameState, UnitType } from '../shared/types';
 import { contested } from '../shared/engine/helpers';
@@ -38,9 +38,9 @@ export function nationPower(s: GameState, me: string): NationPower[] {
       if (contested(s, t)) continue;
       const T = TILES[t];
       inc.dev += n * 2;
-      inc.grain += ts.sources.grain * sourceYield(T.deposit, T.richness, 'grain');
-      inc.iron += ts.sources.iron * sourceYield(T.deposit, T.richness, 'iron');
-      inc.oil += ts.sources.oil * sourceYield(T.deposit, T.richness, 'oil');
+      inc.grain += tileYield(T.deposit, T.richness, ts.sources.grain, 'grain');
+      inc.iron += tileYield(T.deposit, T.richness, ts.sources.iron, 'iron');
+      inc.oil += tileYield(T.deposit, T.richness, ts.sources.oil, 'oil');
       inc.uranium += ts.enrichment;
     }
     const units = Object.values(s.units).filter((u) => u.owner === p.id);
