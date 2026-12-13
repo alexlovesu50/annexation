@@ -3,6 +3,7 @@ import type { Unit } from '../../shared/types';
 import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
 import { paintMap } from './paint';
+import { observedTiles, orbitClock } from '../../shared/engine/space';
 import { loadEarth, loadUnitModels } from './assets';
 
 const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '');
@@ -29,7 +30,7 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
     if (!g) return;
     paintMap(g.canvas, { s, mode, me, ...sets, earth: earthImg });
     g.textureChanged();
-  }, [s.tiles, s.players, s.units, mode, sets, me, earthImg]);
+  }, [s.tiles, s.players, s.units, s.phase, s.satellites, s.weatherNext, s.battles, mode, sets, me, earthImg]);
 
   // optional high-fidelity assets (realism v2 M3)
   useEffect(() => {
@@ -86,7 +87,8 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
         groups.set(k, m);
       }
       if (s.phase.startsWith('mil')) {
-        for (const o of Object.values(p.units)) if (!s.units[o.id] && !o.carriedBy) deaths.set(o.tile, (deaths.get(o.tile) ?? 0) + 1);
+        const seen = me ? observedTiles(s, me) : null; // a unit that slipped into the fog did not die
+        for (const o of Object.values(p.units)) if (!s.units[o.id] && !o.carriedBy && (!seen || seen.has(o.tile))) deaths.set(o.tile, (deaths.get(o.tile) ?? 0) + 1);
       }
       g.animateMoves([...groups.values()]);
       for (const [t, n] of deaths) g.boom(t, Math.min(1.6, 0.6 + n * 0.25));
@@ -98,6 +100,11 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
     g.setBattles(new Set(live.map((b) => b.tile)));
     prev.current = { units: s.units, cities, battles: battleIds };
   }, [s.units, s.players, s.tiles, s.battles, s.phase, me]);
+
+  // satellites
+  useEffect(() => {
+    scene.current?.setSatellites(s.satellites ?? [], Object.fromEntries(s.players.map((p) => [p.id, p.color])), orbitClock(s), { turn: s.turn, phase: s.phase });
+  }, [s.satellites, s.turn, s.phase, s.players]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>

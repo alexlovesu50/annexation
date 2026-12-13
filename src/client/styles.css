@@ -290,3 +290,4 @@ button.pulse:disabled { animation: none; }
 @keyframes bubbleIn { from { opacity: 0; transform: translate(-50%, -4px); } }
 .cost .lack { color: #ff6e5e; font-weight: 700; }
 button.cantpay { opacity: .55; }
+.wego-sat { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: rgba(90,220,255,.14); color: #8ee6ff; }

@@ -55,6 +55,8 @@ export interface WBattle {
   seed: number; rng: number;
   round: number;
   vis: number;                                   // visibility factor from time of day and weather (1 = clear day)
+  visBy?: Partial<Record<WSide, number>>;        // per side, when satellite weather data softens the weather's effect
+  recon?: WSide[];                               // sides with a low-orbit satellite passing over the battle
   attacker: string; defender: string;
   units: WUnit[];
   air: WAir[];
@@ -222,7 +224,16 @@ export function lineOfSight(f: Battlefield, smokes: WBattle['smokes'], ax: numbe
 const MOVE_SEEN: Record<Speed, number> = { fast: 1, normal: 0.9, careful: 0.7 };
 /** How far `o` can spot `e`, in metres (§3.3). */
 export function spotRange(b: WBattle, f: Battlefield, o: WUnit, e: WUnit) {
-  return stat(o).spot * (0.4 + 0.6 * stat(e).size) * (1 - concealment(f, e)) * (e.moving ? MOVE_SEEN[e.moving] : 0.6) * (e.reveal > 0 ? 2.5 : 1) * (o.moving ? (o.moving === 'careful' ? 0.85 : 0.65) : 1) * b.vis;
+  return stat(o).spot * (0.4 + 0.6 * stat(e).size) * (1 - concealment(f, e)) * (e.moving ? MOVE_SEEN[e.moving] : 0.6) * (e.reveal > 0 ? 2.5 : 1) * (o.moving ? (o.moving === 'careful' ? 0.85 : 0.65) : 1) * (b.visBy?.[o.side] ?? b.vis);
+}
+/** A low-orbit satellite overhead: enemy units in the open are spotted for the coming round's planning. */
+export function satRecon(b: WBattle, f: Battlefield = fieldOf(b)) {
+  for (const side of b.recon ?? []) for (const e of b.units) {
+    if (e.side === side || !present(e) || coverAt(f, e.x, e.y) + 0.05 * e.dug > 0.2) continue;
+    if (!b.visible[side].includes(e.id)) b.visible[side].push(e.id);
+    b.intel[side][e.id] = [Math.round(e.x), Math.round(e.y), b.round];
+    if (b.seen) b.seen[side][e.id] = STEPS;
+  }
 }
 function updateSpotting(b: WBattle, f: Battlefield, step = STEPS) {
   for (const side of ['A', 'D'] as WSide[]) {
@@ -517,6 +528,7 @@ export function runRound(b: WBattle) {
   b.pending = b.pending.filter((p) => p.round > b.round);
   for (const u of b.units) if (active(u) && !u.moved && u.order.k === 'dig') u.dug = Math.min(3, u.dug + 1);
   updateSpotting(b, f);
+  satRecon(b, f);
   const alive = (side: WSide) => b.units.some((u) => u.side === side && active(u) && (stat(u).weapon || stat(u).indirect));
   const a = alive('A'), d = alive('D');
   if (!a) b.result = { winner: 'D', reason: b.units.some((u) => u.side === 'A' && u.state === 'gone') ? 'attacker withdrew' : 'attacker destroyed' };

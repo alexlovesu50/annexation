@@ -3,6 +3,7 @@ import { MAP, TILES } from '../../shared/map';
 import type { GameState } from '../../shared/types';
 import { RADAR_ARC, RADAR_RANGE_KM } from '../../shared/data';
 import { tileGeoms } from './geo';
+import { coveredBy, observedTiles } from '../../shared/engine/space';
 
 export const TEX_W = 4096, TEX_H = 2048;
 const S = TEX_W / MAP.width; // px per map unit
@@ -48,6 +49,9 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
   const sat = !!earth;
   const geoms = tileGeoms();
   const colors = Object.fromEntries(s.players.map((p) => [p.id, p.color]));
+  // fog of war: what this player can see, and what its satellites watch (§8)
+  const seen = me && s.phase !== 'lobby' && s.players.some((p) => p.id === me) ? observedTiles(s, me) : null;
+  const satView = me ? coveredBy(s, me) : new Set<number>();
   const capitals = new Map<number, string>();
   for (const p of s.players) {
     const t = p.capitalTile ?? (p.capitalGeneral ? s.units[p.capitalGeneral]?.tile : undefined);
@@ -85,6 +89,16 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       }
       if (t.desolate) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fill(geoms[t.id].path); }
       c.strokeStyle = 'rgba(8,12,18,.8)'; c.lineWidth = 0.9; c.stroke(geoms[t.id].path);
+    }
+    // fog: unseen territories are dimmed and hatched; satellite coverage gets a cyan rim
+    if (seen) for (const t of TILES) {
+      if (seen.has(t.id)) continue;
+      c.fillStyle = t.kind === 'land' ? 'rgba(6,10,18,.42)' : 'rgba(6,10,18,.22)';
+      c.fill(geoms[t.id].path);
+    }
+    for (const t of satView) {
+      c.strokeStyle = 'rgba(90,220,255,.85)'; c.lineWidth = 1.1; c.setLineDash([2.5, 2]);
+      c.stroke(geoms[t].path); c.setLineDash([]);
     }
     // reach highlights
     for (const t of TILES) {
@@ -161,6 +175,8 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       const bases = Object.entries(ts.airbases ?? {}).filter(([, n]) => n > 0);
       if (bases.length) { c.font = '7px sans-serif'; c.fillStyle = colors[bases[0][0]] ?? '#fff'; c.strokeStyle = '#000'; c.lineWidth = 0.5; c.strokeText('✈', t.x + 12, t.y - 5); c.fillText('✈', t.x + 12, t.y - 5); }
       if (ts.radars?.length) { c.font = '7px sans-serif'; c.fillStyle = ts.radars.some((r) => r.emitting) ? '#6effbe' : '#9ca3af'; c.fillText('◉', t.x + 12, t.y + 3); }
+      const fc = s.weatherNext?.[t.id];
+      if (fc) { c.font = '8px sans-serif'; c.fillStyle = fc === 'storm' ? '#ffd166' : '#e2e8f0'; c.strokeStyle = '#000'; c.lineWidth = 0.5; const g = fc === 'storm' ? '⛈' : '☁'; c.strokeText(g, t.x + 14, t.y + 10); c.fillText(g, t.x + 14, t.y + 10); }
       if (Object.values(ts.bunkers).some((n) => n > 0)) { c.font = '6px sans-serif'; c.fillStyle = '#cbd5e1'; c.fillText('▣', t.x - 10, t.y - 10); }
       c.restore();
     }

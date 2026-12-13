@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
-import type { AirEvent, Unit, UnitType } from '../../shared/types';
-import { arcPoint, frameAt, mapToVec, outlinePoints, pickTile, tilePoint, tileVec, uvToMap } from './geo';
+import type { AirEvent, Satellite, Unit, UnitType } from '../../shared/types';
+import { leoGround, satCoverage } from '../../shared/engine/space';
+import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit } from './models';
 import { Fx } from './fx';
 import type { EarthImages } from './assets';
@@ -37,6 +38,8 @@ export class GlobeScene {
   private hoverLine?: THREE.LineSegments;
   private selLine?: THREE.LineSegments;
   private battleRings = new Map<number, THREE.Mesh>();
+  private sats = new THREE.Group();
+  private satSpin: THREE.Object3D[] = [];
   private battleTimer = 0;
   private moving = new Set<string>();
   private lastUnits: Record<string, Unit> = {};
@@ -359,6 +362,55 @@ export class GlobeScene {
     this.shots.push({ a: a.clone().normalize(), b: b.clone().normalize(), lift: lift + (b.length() - 1), t: 0, dur, head, color, done });
   }
 
+/** Satellites in orbit (§8): geostationary high above their territory with a beam down, low-orbit close in with the next passes dotted. */
+  setSatellites(sats: Satellite[], colors: Record<string, string>, clock: number, phase: { turn: number; phase: string }) {
+    if (!this.sats.parent) this.scene.add(this.sats);
+    for (const c of [...this.sats.children]) { this.sats.remove(c); c.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); }
+    this.satSpin = [];
+    for (const sat of sats) {
+      const col = new THREE.Color(colors[sat.owner] ?? '#ffffff');
+      const body = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.022), new THREE.MeshStandardMaterial({ color: 0xd8dde6, metalness: 0.7, roughness: 0.35, emissive: col, emissiveIntensity: 0.35 }));
+      const panelMat = new THREE.MeshStandardMaterial({ color: 0x1d3f8a, metalness: 0.4, roughness: 0.3, emissive: 0x0a1a40, emissiveIntensity: 0.6, side: THREE.DoubleSide });
+      for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.012), panelMat); p.position.x = sx * 0.024; body.add(p); }
+      body.add(core);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.scale.setScalar(0.03); body.add(glow);
+      let pos: THREE.Vector3;
+      const cover = satCoverage(phase as never, sat);
+      if (sat.kind === 'geo') {
+        const up = tileVec(sat.tile ?? 0);
+        pos = up.clone().multiplyScalar(1.62);
+        // a faint beam to the territory it watches
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.6, 24, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        beam.position.copy(up.clone().multiplyScalar(1.31));
+        beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up.clone().normalize()); // apex at the satellite
+        this.sats.add(beam);
+      } else {
+        const g = leoGround(sat, clock);
+        pos = lonLatToVec(g.lon, g.lat, 1.13);
+        // where it will pass next: dotted ground track for the coming phases
+        const pts: THREE.Vector3[] = [];
+        for (let k = 0; k <= 24; k++) { const q = leoGround(sat, clock + k / 8); pts.push(lonLatToVec(q.lon, q.lat, 1.13)); }
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: col, dashSize: 0.012, gapSize: 0.01, transparent: true, opacity: 0.6 }));
+        line.computeLineDistances();
+        this.sats.add(line);
+      }
+      body.position.copy(pos);
+      body.lookAt(0, 0, 0);
+      this.sats.add(body);
+      this.satSpin.push(body);
+      // footprint on the ground
+      for (const t of cover.slice(0, 1)) {
+        const up = tileVec(t);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0x5adcff, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        ring.position.copy(up).multiplyScalar(1.002); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), up);
+        ring.scale.setScalar(sat.kind === 'geo' ? 0.12 : 0.09);
+        this.sats.add(ring);
+      }
+    }
+  }
+
   setBattles(tiles: Set<number>) {
     for (const [t, m] of this.battleRings) if (!tiles.has(t)) { this.scene.remove(m); this.battleRings.delete(t); }
     for (const t of tiles) {
@@ -378,6 +430,7 @@ export class GlobeScene {
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, this.clock.getDelta());
+    for (const b of this.satSpin) b.rotateZ(dt * 0.4);
     const time = this.clock.elapsedTime;
     const dist = this.camera.position.length();
     this.controls.rotateSpeed = Math.max(0.05, (dist - 1) * 0.55);

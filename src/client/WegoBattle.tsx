@@ -420,7 +420,9 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         <div className="wego-top">
           <b data-tip={HELP.round}>{shownOver ? `Ended after round ${roundShown}` : `Round ${roundShown} / ${MAX_ROUNDS}`}</b>
           {!over && left !== null && <span className={'wego-clock' + (left <= 15 ? ' warn' : '')} data-tip={HELP.clock}>⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
-          <span className="muted">{hh} · {SKY_LABEL[cond.sky]} · <span data-tip={HELP.sight}>sight {Math.round(w.vis * 100)}%</span></span>
+          <span className="muted">{hh} · {SKY_LABEL[cond.sky]} · <span data-tip={HELP.sight}>sight {Math.round((mySide ? w.visBy?.[mySide] ?? w.vis : w.vis) * 100)}%</span></span>
+          {mySide && w.visBy && (w.visBy[mySide] ?? w.vis) > w.vis && <span className="wego-sat" data-tip="Your satellite's weather data halves the weather's effect on your troops' sight here.">🛰 weather data</span>}
+          {mySide && w.recon?.includes(mySide) && <span className="wego-sat" data-tip="Your low-orbit satellite is passing over: enemy units in the open are spotted at the start of each round.">🛰 recon pass</span>}
           <span className="wego-str" data-tip={mySide === 'D' ? HELP.strengthSeen : HELP.strength} style={{ color: color(b.attacker) }}>{name(b.attacker)} {strength('A')}{mySide === 'D' ? ' seen' : ''}</span>
           <span className="wego-str" data-tip={mySide === 'A' ? HELP.strengthSeen : HELP.strength} style={{ color: color(b.defender) }}>{name(b.defender)} {strength('D')}{mySide === 'A' ? ' seen' : ''}</span>
         </div>

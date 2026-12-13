@@ -2,7 +2,8 @@
 import { MAX_TACTICAL_PIECES, UNITS } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { pick, rand, shuffle } from '../rng';
-import { addSupport, createWego, runRound, setOrders, survivors, type Order } from '../wego/sim';
+import { addSupport, createWego, runRound, satRecon, setOrders, survivors, type Order } from '../wego/sim';
+import { coveredBy, leoOver } from './space';
 import { wegoInput } from '../wego/ai';
 import { battleConditions, visibility } from '../wego/conditions';
 import type { Battle, GameState, Side, TMove, Unit } from '../types';
@@ -167,6 +168,11 @@ function startSetup(s: GameState, b: Battle) {
 function startWego(s: GameState, b: Battle) {
   const cond = battleConditions(s, b.tile);
   b.wego = createWego(wegoInput(s, b, Math.floor(rand(s) * 2 ** 31), visibility(cond)));
+  // satellites: weather data softens the weather for a side, a low-orbit pass spots enemies in the open (§8)
+  const satSide = (o: string) => coveredBy(s, o).has(b.tile);
+  if (satSide(b.attacker) || satSide(b.defender)) b.wego.visBy = { A: visibility(cond, satSide(b.attacker)), D: visibility(cond, satSide(b.defender)) };
+  const recon = (['A', 'D'] as const).filter((sd) => leoOver(s, sd === 'A' ? b.attacker : b.defender, b.tile));
+  if (recon.length) { b.wego.recon = [...recon]; satRecon(b.wego); }
   b.wegoReady = [];
   b.stage = 'fight';
   const hh = String(Math.floor(cond.hour)).padStart(2, '0') + ':' + String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0');

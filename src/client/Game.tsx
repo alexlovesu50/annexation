@@ -16,6 +16,7 @@ import { TerrainPreview } from './BattlefieldView';
 import { AirDefensePanel, TileAirPanel } from './AirPanel';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
+import { SpaceSection, SpaceTilePanel } from './SpacePanel';
 import { Cost, HELP, RES_HELP, canAfford, useShortages, type ResKey } from './help';
 
 const PHASE_LABEL: Record<GameState['phase'], string> = {
@@ -326,6 +327,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
       {p.capitalGeneral && <button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button>}
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>Select a tile to build there. Each tile can place as many items per turn as it has cities.</p>
     </div>);
+    parts.push(<SpaceSection key="space" s={s} p={p} />);
   }
   if (s.phase === 'mil_combat' || s.battles.some((b) => b.stage !== 'done')) {
     parts.push(<div key="bat" className="section"><h3>Battles</h3>
@@ -460,6 +462,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim }:
       )}
       <TileAirPanel s={s} p={p} tile={tile} />
       {s.phase === 'econ_purchase' && <BuildPanel s={s} p={p} tile={tile} total={total} />}
+      <SpaceTilePanel s={s} p={p} tile={tile} />
       {s.phase !== 'lobby' && s.turn > 0 && <PermissionPanel s={s} p={p} tile={tile} />}
     </>
   );

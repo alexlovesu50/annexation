@@ -61,6 +61,19 @@ export interface Unit {
 
 export type Stance = 'mobile' | 'defend' | 'entrenched';
 
+/** A satellite (§8): geostationary ones watch a fixed group of territories, low-orbit ones sweep the globe phase by phase. */
+export interface Satellite {
+  id: string;
+  owner: string;
+  kind: 'geo' | 'leo';
+  tile?: number;          // geo: the territory it looks at (plus its neighbours)
+  inc?: number;           // leo: orbital inclination, degrees
+  node?: number;          // leo: longitude of the ascending node at launch, degrees
+  phase?: number;         // leo: position along the orbit at launch, degrees
+  launched: number;       // orbital clock at launch
+  aimedTurn?: number;     // geo: turn it was last re-aimed
+}
+
 export interface Nuke {
   id: string;
   owner: string;
@@ -125,6 +138,7 @@ export interface Player {
   capitalMovedThisTurn: boolean;
   alive: boolean;
   hasEnrichTech: boolean;
+  hasSpace?: boolean;    // Space Launch researched: may launch satellites and anti-satellite missiles
   tech?: Partial<Record<TechTrack, number>>;
   techTurn?: Partial<Record<TechTrack, number>>; // turn each track was last upgraded
   airPolicy?: AirPolicy;
@@ -298,6 +312,8 @@ export interface GameState {
   icbm: IcbmState | null;
   enrichTechBuyers: string[];
   weather?: Record<number, Weather>;  // tiles with bad weather this turn (absent = clear)
+  weatherNext?: Record<number, Weather>; // next turn's weather, already decided: the satellite forecast reveals it
+  satellites?: Satellite[];
   airEvents?: AirEvent[];
   airEventSeq?: number;
   permissions: Record<string, Record<string, number[]>>; // granter -> grantee -> tiles
@@ -329,6 +345,10 @@ export type Action =
   | { t: 'buy'; item: BuyItem; tile: number; via?: number; nukeKind?: 'MRBM' | 'ICBM'; forIndependent?: string; facing?: number }
   | { t: 'buyEnrichTech' }
   | { t: 'buyTech'; track: TechTrack }
+  | { t: 'researchSpace' }
+  | { t: 'launchSatellite'; kind: 'geo' | 'leo'; tile: number }
+  | { t: 'aimSatellite'; satId: string; tile: number }
+  | { t: 'launchAsat'; satId: string; from: number }
   | { t: 'setAirPolicy'; policy: AirPolicy }
   | { t: 'deploy'; unitIds?: string[]; facing?: number; stance?: Stance; auto?: boolean }
   | { t: 'setRadar'; radarId: string; tile: number; facing?: number; emitting?: boolean }

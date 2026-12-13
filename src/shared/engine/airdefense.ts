@@ -7,6 +7,7 @@ import {
 import { TILES, isLand } from '../map';
 import { rand, shuffle } from '../rng';
 import type { AirEvent, AirPolicy, Altitude, GameState, Player, RadarSite, TechTrack, Unit } from '../types';
+import { pruneSatellites } from './space';
 import { check, contested, getPlayer, log, newId, ownCities, pay, removeUnit, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
 
 // ---------- geography ----------
@@ -66,13 +67,19 @@ const name = (s: GameState, id: string) => getPlayer(s, id).name;
 // ---------- per-turn upkeep ----------
 /** Start of each military phase: weather, SAM reloads, sortie counters. */
 export function prepareAirDefense(s: GameState) {
-  const w: GameState['weather'] = {};
-  for (let t = 0; t < s.tiles.length; t++) {
-    const r = rand(s);
-    if (r < 0.05) w[t] = 'storm';
-    else if (r < 0.22) w[t] = 'cloudy';
-  }
-  s.weather = w;
+  // this turn's weather was decided a turn ago (so satellites could forecast it); roll the next one
+  const roll = () => {
+    const w: GameState['weather'] = {};
+    for (let t = 0; t < s.tiles.length; t++) {
+      const r = rand(s);
+      if (r < 0.05) w[t] = 'storm';
+      else if (r < 0.22) w[t] = 'cloudy';
+    }
+    return w;
+  };
+  s.weather = s.weatherNext ?? roll();
+  s.weatherNext = roll();
+  pruneSatellites(s);
   for (const ts of s.tiles) if (ts.sorties) ts.sorties = {};
   for (const u of Object.values(s.units)) if (u.type === 'sam') u.salvos = SAM_SALVOS;
 }

@@ -138,3 +138,18 @@ describe('WEGO support from a third nation', () => {
     expect(b.orders.A.X1).toBeUndefined();
   });
 });
+
+describe('WEGO satellite effects (design §8)', () => {
+  it('a low-orbit pass spots enemies in the open; weather data lengthens sight', async () => {
+    const { satRecon, spotRange, coverAt } = await import('../src/shared/wego/sim');
+    const b = createWego(input(['infantry', 'infantry'], ['infantry', 'infantry', 'tank', 'artillery']));
+    const f = fieldOf(b);
+    b.visible.A = []; b.intel.A = {};
+    b.recon = ['A'];
+    satRecon(b, f);
+    for (const e of b.units.filter((u) => u.side === 'D')) expect(b.visible.A.includes(e.id)).toBe(coverAt(f, e.x, e.y) + 0.05 * e.dug <= 0.2);
+    const o = b.units.find((u) => u.side === 'A')!, e = b.units.find((u) => u.side === 'D')!;
+    b.vis = 0.5; const r0 = spotRange(b, f, o, e);
+    b.visBy = { A: 0.75 }; expect(spotRange(b, f, o, e)).toBeCloseTo(r0 * 1.5);
+  });
+});

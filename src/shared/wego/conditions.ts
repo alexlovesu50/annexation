@@ -28,8 +28,9 @@ export function battleConditions(s: Pick<GameState, 'turn' | 'weather'>, tile: n
 }
 
 const SKY_VIS: Record<Sky2, number> = { clear: 1, haze: 0.85, overcast: 0.9, rain: 0.7, storm: 0.55, fog: 0.4, snow: 0.6 };
-/** How far units can see, relative to a clear day (night, dusk and weather shorten it). */
-export function visibility(c: Conditions) {
+/** How far units can see, relative to a clear day (night, dusk and weather shorten it). With satellite weather data the weather costs half as much. */
+export function visibility(c: Conditions, satData = false) {
   const h = c.hour, light = h >= 6.5 && h <= 18 ? 1 : (h >= 5.5 && h < 6.5) || (h > 18 && h <= 19) ? 0.7 : 0.4;
-  return Math.round(light * SKY_VIS[c.sky] * 100) / 100;
+  const sky = satData ? 1 - (1 - SKY_VIS[c.sky]) / 2 : SKY_VIS[c.sky];
+  return Math.round(light * sky * 100) / 100;
 }

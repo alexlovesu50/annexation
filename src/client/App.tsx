@@ -29,7 +29,7 @@ function Home() {
     <div className="center">
       <div className="card col" style={{ gap: 16 }}>
         <div className="title">ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 14, letterSpacing: 0 }}>6.4.0 online</span></div>
-        <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on a chess board.</p>
+        <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on the real terrain.</p>
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
         <div className="row">
           <button className="primary" disabled={!name} onClick={() => { remember(); createRoom(name); }}>Create room</button>
