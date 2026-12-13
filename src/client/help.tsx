@@ -1,5 +1,6 @@
 // Player guidance: explanations for every number and choice, and alerts when a resource runs short.
 import { useEffect, useState } from 'react';
+import { Icon } from './ui-icons';
 
 export type ResKey = 'dev' | 'grain' | 'iron' | 'oil' | 'uranium';
 
@@ -10,6 +11,8 @@ export const RES_HELP: Record<ResKey, string> = {
   oil: 'Oil: fuel. Collected from oil sources you hold. Needed for tanks, aircraft and submarines; during movement 1 oil buys an extra destination or +2 movement.',
   uranium: 'Uranium: produced by enrichment centers (needs Enrichment Technology). Used for nuclear weapons.',
 };
+const RES_ICON = new Set<string>(['dev', 'grain', 'iron', 'oil', 'uranium']);
+const RES_NAME: Record<string, string> = { dev: 'development', grain: 'grain', iron: 'iron', oil: 'oil', uranium: 'uranium' };
 export const RES_SHORT: Record<ResKey, string> = { dev: 'D', grain: 'G', iron: 'I', oil: 'O', uranium: 'U' };
 
 export const HELP = {
@@ -84,7 +87,7 @@ export function Cost({ c, have }: { c: Partial<Record<string, number>>; have?: P
     <span className="cost">
       {parts.map(([k, v], i) => {
         const lack = have ? Math.max(0, v - (have[k] ?? 0)) : 0;
-        return <span key={k} className={lack ? 'lack' : ''} data-tip={`${v} ${k}${lack ? ` — you are ${lack} short` : ''}`}>{i ? ' ' : ''}{v}{RES_SHORT[k] ?? k}</span>;
+        return <span key={k} className={'costpart' + (lack ? ' lack' : '')} data-tip={`${v} ${RES_NAME[k] ?? k}${lack ? ` — you are ${lack} short` : ''}`}>{RES_ICON.has(k) ? <Icon n={k} size={13} /> : (RES_SHORT[k] ?? k)}{v}</span>;
       })}
     </span>
   );

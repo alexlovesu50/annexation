@@ -104,7 +104,7 @@ describe('bots in space (same rules as people)', () => {
     expect(next?.t).toBe('launchSatellite');
     // a hidden enemy unit does not change what the bot sees
     const far = farFrom(s, 'p2');
-    addUnit(s, 'p1', 'tank', far);
+    addUnit(s, 'tank', 'p1', far);
     expect(Object.values(redactFor(s, 'p2').units).some((u) => u.tile === far)).toBe(false);
     expect(botAction(s, 'p2')).toBeTruthy();
   });

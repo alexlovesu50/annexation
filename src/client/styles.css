@@ -291,3 +291,45 @@ button.pulse:disabled { animation: none; }
 .cost .lack { color: #ff6e5e; font-weight: 700; }
 button.cantpay { opacity: .55; }
 .wego-sat { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: rgba(90,220,255,.14); color: #8ee6ff; }
+
+/* ---- icons ---- */
+.ico { display: inline-block; vertical-align: -3px; flex: none; }
+.reschip { display: inline-flex; align-items: center; gap: 4px; }
+.reschip b { font-variant-numeric: tabular-nums; min-width: 1.4em; }
+.reschip.stat b { color: var(--muted, #9aa); font-weight: 600; }
+.cost { display: inline-flex; flex-wrap: wrap; gap: 2px 7px; align-items: center; }
+.costpart { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.costpart .ico { vertical-align: -2px; }
+.iconbtn { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ---- hard-power dashboard ---- */
+.modal-back { position: fixed; inset: 0; background: rgba(4, 8, 14, .62); display: flex; align-items: center; justify-content: center; z-index: 60; backdrop-filter: blur(2px); }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.5); max-height: 90vh; overflow: auto; }
+.power { width: min(1040px, 96vw); padding: 14px 18px 18px; }
+.power-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.power-head h2 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 7px; }
+.power-head .muted { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.power-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.power-card { position: relative; border: 1px solid var(--line); border-left: 4px solid; border-radius: 9px; padding: 8px 10px 9px; background: rgba(255,255,255,.025); }
+.power-card.me { background: rgba(255,255,255,.06); }
+.power-card .rank { position: absolute; top: 6px; right: 9px; font-size: 12px; opacity: .55; }
+.power-card .nm { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.power-card .cap { font-size: 11.5px; margin: 1px 0 6px; }
+.power-card .idx { display: flex; align-items: center; gap: 8px; }
+.power-card .idx b { font-size: 22px; font-variant-numeric: tabular-nums; min-width: 1.6em; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.power .bar { flex: 1; height: 6px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden; display: block; min-width: 40px; }
+.power .bar i { display: block; height: 100%; border-radius: 3px; transition: width .4s; }
+.power-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.power-table th { text-align: left; font-weight: 600; padding: 4px 8px; font-size: 12.5px; }
+.power-table td { padding: 4px 8px; border-top: 1px solid rgba(255,255,255,.05); }
+.power-table tr.grp td { border-top: none; padding-top: 12px; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; opacity: .85; }
+.power-table td.lbl { white-space: nowrap; width: 190px; }
+.power-table .cell { display: flex; align-items: center; gap: 8px; }
+.power-table .cell .v { min-width: 44px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; }
+.power-table td.lbl { width: 1%; padding-right: 14px; }
+.power-table .cell { gap: 6px; }
+.power-table .cell .v { min-width: 34px; }
+.power-table .bar { min-width: 16px; max-width: 90px; }
+@media (max-width: 760px) { .power-table .bar { display: none; } .power { padding: 12px; } }
+.power-card .fog { opacity: .6; margin-left: 2px; }

@@ -18,6 +18,8 @@ import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPan
 import { act, leaveRoom, rejoinLink } from './net';
 import { SpaceSection, SpaceTilePanel } from './SpacePanel';
 import { Cost, HELP, RES_HELP, canAfford, useShortages, type ResKey } from './help';
+import { Icon } from './ui-icons';
+import { PowerPanel } from './PowerPanel';
 
 const PHASE_LABEL: Record<GameState['phase'], string> = {
   lobby: 'Lobby', setup_resources: 'Setup · Strategic resources', setup_capitals: 'Setup · Capitals', setup_cities: 'Setup · Cities',
@@ -231,11 +233,12 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
   const lastOne = !p.ready && waiting.length === 1; // everyone else is ready
   const shorts = useShortages();
   const dueNow = s.phase === 'econ_upkeep' && !p.upkeepPaid ? upkeepOf(s, p.id) : 0;
+  const [power, setPower] = useState(false);
   const resChip = (k: ResKey, label: string) => {
     const sh = shorts[k], low = k === 'dev' && dueNow > p.res.dev;
     return (
-      <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} data-tip={RES_HELP[k] + (low ? ` Upkeep due now: ${dueNow} — you are ${dueNow - p.res.dev} short.` : '')}>
-        {label} <b>{p.res[k]}</b>
+      <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} aria-label={`${label} ${p.res[k]}`} data-tip={`${label}: ${RES_HELP[k]}` + (low ? ` Upkeep due now: ${dueNow} — you are ${dueNow - p.res.dev} short.` : '')}>
+        <Icon n={k} size={17} /><b>{p.res[k]}</b>
         {sh && <i key={sh.at} className="shortbubble">need {sh.need > 0 ? `+${sh.need}` : 'more'}</i>}
       </span>
     );
@@ -244,9 +247,12 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
     <div className="topbar">
       <div className="phase">{PHASE_LABEL[s.phase]}<small>Turn {s.turn || '—'}</small></div>
       <div className="res">
-        {resChip('dev', 'Dev')}{resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'U')}
-        <span className="muted"><span data-tip={HELP.cities}>Cities {cityTotal(s, p.id)}</span> · <span data-tip={HELP.upkeep}>Upkeep {upkeepOf(s, p.id)}</span></span>
+        {resChip('dev', 'Development')}{resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
+        <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b>{cityTotal(s, p.id)}</b></span>
+        <span className="reschip stat" data-tip={`Upkeep: ${HELP.upkeep}`}><Icon n="upkeep" size={17} /><b>{upkeepOf(s, p.id)}</b></span>
       </div>
+      <button className="small iconbtn" data-tip="Compare nations: economy, population, science and defence." onClick={() => setPower(true)}><Icon n="power" /> Power</button>
+      {power && <PowerPanel s={s} me={p.id} onClose={() => setPower(false)} />}
       <div className="grow" />
       {negLeft !== null && <span>🕊 Negotiation {Math.floor(negLeft / 60)}:{String(negLeft % 60).padStart(2, '0')} <button className="small" onClick={() => act({ t: 'endNegotiation' })}>Vote to end</button></span>}
       {neg && !neg.endsAt && <span className="muted">{s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate
