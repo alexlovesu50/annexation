@@ -137,6 +137,7 @@ export interface Player {
   capitalTile: number | null;      // fixed capital
   capitalGeneral: string | null;   // floating capital (general unit id)
   capitalMovedThisTurn: boolean;
+  doneMoving?: boolean;              // passes automatically for the rest of this movement sub-phase
   alive: boolean;
   hasEnrichTech: boolean;
   hasSpace?: boolean;    // Space Launch researched: may launch satellites and anti-satellite missiles
@@ -358,6 +359,7 @@ export type Action =
   | { t: 'load'; cargo: string[]; carrier: string }
   | { t: 'unload'; cargo: string[] }
   | { t: 'endMoveTurn' }
+  | { t: 'doneMoving'; done: boolean }
   | { t: 'sack'; unitId: string }
   | { t: 'capitalToGeneral'; generalId: string }
   | { t: 'launchMRBM'; nukeId: string; target: number }

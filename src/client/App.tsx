@@ -7,16 +7,21 @@ import { act, createRoom, joinRoom, leaveRoom, onError, rejoinLink, useGame } fr
 import { Game } from './Game';
 import { UnitSymbols } from './icons';
 import { InstallApp } from './InstallApp';
+import { Icon } from './ui-icons';
+import { useBackTrap } from './back';
 
 export function App() {
   const { state, me } = useGame();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => onError((e) => { setErr(e); setTimeout(() => setErr(null), 4000); }), []);
+  const [hint, setHint] = useState(false);
+  useBackTrap(!!state && !!me, () => { setHint(true); setTimeout(() => setHint(false), 2500); });
   return (
     <>
       <UnitSymbols />
       {!state || !me ? <Home /> : state.phase === 'lobby' ? <Lobby s={state} me={me} /> : <Game s={state} me={me} />}
       {err && <div className="toast">{err}</div>}
+      {hint && !err && <div className="toast info">Nothing to close. To quit, use the Leave button.</div>}
       <TipLayer />
     </>
   );
@@ -60,19 +65,23 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
           <h3>Players ({s.players.length}/8)</h3>
           <ul className="players" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
             {s.players.map((p) => (
-              <li key={p.id}><span className="swatch" style={{ background: p.color }} />{p.name}
-                {p.isBot && <span className="chip" style={{ marginLeft: 6, fontSize: 11 }}>AI</span>}
-                {p.id === s.hostId && <span className="muted">(host)</span>}{p.id === me && <span className="muted">(you)</span>}
-                {!p.connected && <span className="muted">· offline</span>}
+              <li key={p.id} className="prow">
+                <div className="prow-main">
+                  <span className="swatch" style={{ background: p.color }} />
+                  <span className="pname">{p.name}</span>
+                  {p.isBot && <span className="chip" style={{ fontSize: 11 }}>AI</span>}
+                  {p.id === s.hostId && <span className="muted">(host)</span>}{p.id === me && <span className="muted">(you)</span>}
+                  {!p.connected && !p.isBot && <span className="muted">· offline</span>}
+                  {host && p.isBot && <button className="small" style={{ marginLeft: 'auto' }} onClick={() => act({ t: 'removeBot', id: p.id })}>Remove</button>}
+                </div>
                 {p.isBot && (host
-                  ? <select value={p.botStyle ?? DEFAULT_BOT_STYLE} style={{ marginLeft: 8, fontSize: 12 }}
-                      title={BOT_STYLES.find((x) => x.id === (p.botStyle ?? DEFAULT_BOT_STYLE))?.blurb}
+                  ? <select className="pstyle" value={p.botStyle ?? DEFAULT_BOT_STYLE}
                       onChange={(e) => act({ t: 'setBotStyle', id: p.id, style: e.target.value as BotStyle })}>
                       {BOT_STYLES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                     </select>
-                  : <span className="muted" style={{ marginLeft: 6 }}>· {styleLabel(p.botStyle)}</span>)}
-                {host && p.isBot && <button className="small" style={{ marginLeft: 8 }} onClick={() => act({ t: 'removeBot', id: p.id })}>Remove</button>}
-                {p.isBot && <div className="muted" style={{ fontSize: 11, margin: '2px 0 4px 20px' }}>{BOT_STYLES.find((x) => x.id === (p.botStyle ?? DEFAULT_BOT_STYLE))?.blurb}</div>}</li>
+                  : <span className="muted" style={{ fontSize: 12 }}>{styleLabel(p.botStyle)}</span>)}
+                {p.isBot && <div className="muted pblurb">{BOT_STYLES.find((x) => x.id === (p.botStyle ?? DEFAULT_BOT_STYLE))?.blurb}</div>}
+              </li>
             ))}
           </ul>
           {host && s.players.length < 8 && (
@@ -86,48 +95,54 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
               <button key={k.name} disabled={!host} className={k.name === kit.name ? 'primary' : ''} onClick={() => setKit(structuredClone(k))}>{k.name}</button>
             ))}
           </div>
-          <div className="row muted" style={{ fontSize: 13 }}>
-            <span data-tip={HELP.tier}>Cities:</span> tier 3 <KitNum host={host} v={kit.tier3} on={(v) => setKit({ ...kit, name: 'Custom', tier3: v })} />
-            tier 2 <KitNum host={host} v={kit.tier2} on={(v) => setKit({ ...kit, name: 'Custom', tier2: v })} />
-            tier 1 <KitNum host={host} v={kit.tier1} on={(v) => setKit({ ...kit, name: 'Custom', tier1: v })} />
-            → {stacks.length} tiles ({stacks.join(', ')})
+          <div className="fieldlabel" data-tip={HELP.tier}>Starting cities → {stacks.length} tiles ({stacks.join(', ')})</div>
+          <div className="fields">
+            <Field label="Tier 3"><KitNum host={host} v={kit.tier3} on={(v) => setKit({ ...kit, name: 'Custom', tier3: v })} /></Field>
+            <Field label="Tier 2"><KitNum host={host} v={kit.tier2} on={(v) => setKit({ ...kit, name: 'Custom', tier2: v })} /></Field>
+            <Field label="Tier 1"><KitNum host={host} v={kit.tier1} on={(v) => setKit({ ...kit, name: 'Custom', tier1: v })} /></Field>
           </div>
-          <div className="row muted" style={{ fontSize: 13 }}>
-            <span data-tip={HELP.startRes}>Start:</span> dev <KitNum host={host} v={kit.res.dev} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, dev: v } })} />
-            grain <KitNum host={host} v={kit.res.grain} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, grain: v } })} />
-            iron <KitNum host={host} v={kit.res.iron} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, iron: v } })} />
-            oil <KitNum host={host} v={kit.res.oil} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, oil: v } })} />
+          <div className="fieldlabel" data-tip={HELP.startRes}>Starting resources</div>
+          <div className="fields four">
+            {(['dev', 'grain', 'iron', 'oil'] as const).map((k) => (
+              <Field key={k} label={<><Icon n={k} size={13} />{k}</>}><KitNum host={host} v={kit.res[k]} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, [k]: v } })} /></Field>))}
           </div>
-          <div className="row" style={{ fontSize: 13, gap: 4 }}>
-            {UNIT_ORDER.map((u: UnitType) => (
-              <span key={u} className="chip">{UNITS[u].name} <KitNum host={host} v={kit.units[u] ?? 0}
-                on={(v) => setKit({ ...kit, name: 'Custom', units: { ...kit.units, [u]: v } })} /></span>
-            ))}
-          </div>
+          <details className="kitunits">
+            <summary>Starting units ({UNIT_ORDER.reduce((n, u) => n + (kit.units[u] ?? 0), 0)})</summary>
+            <div className="fields">
+              {UNIT_ORDER.map((u: UnitType) => (
+                <Field key={u} label={UNITS[u].name}><KitNum host={host} v={kit.units[u] ?? 0} on={(v) => setKit({ ...kit, name: 'Custom', units: { ...kit.units, [u]: v } })} /></Field>))}
+            </div>
+          </details>
         </div>
         <div className="section">
           <h3>Map & rules</h3>
-          <div className="row" style={{ fontSize: 13 }}>
-            <span data-tip={HELP.sources}>Sources per resource</span> <KitNum host={host} v={s.settings.resourcesPerType} on={(v) => act({ t: 'updateSettings', settings: { resourcesPerType: v } })} />
-            <span data-tip={HELP.independents}>Independent nations</span> <KitNum host={host} v={s.settings.independents} on={(v) => act({ t: 'updateSettings', settings: { independents: v } })} />
-            <span data-tip={HELP.negotiationSec}>Negotiation (sec)</span> <KitNum host={host} v={s.settings.negotiationSeconds} on={(v) => act({ t: 'updateSettings', settings: { negotiationSeconds: v } })} />
+          <div className="fields">
+            <Field label={<span data-tip={HELP.sources}>Sources / resource</span>}><KitNum host={host} v={s.settings.resourcesPerType} on={(v) => act({ t: 'updateSettings', settings: { resourcesPerType: v } })} /></Field>
+            <Field label={<span data-tip={HELP.independents}>Independents</span>}><KitNum host={host} v={s.settings.independents} on={(v) => act({ t: 'updateSettings', settings: { independents: v } })} /></Field>
+            <Field label={<span data-tip={HELP.negotiationSec}>Negotiation (s)</span>}><KitNum host={host} v={s.settings.negotiationSeconds} on={(v) => act({ t: 'updateSettings', settings: { negotiationSeconds: v } })} /></Field>
           </div>
         </div>
-        {host
-          ? <>
-              <button className="primary" disabled={s.players.length < 2} onClick={() => act({ t: 'startGame' })}>Start game</button>
-              {s.players.length < 2 && <p className="muted" style={{ fontSize: 12, margin: 0 }}>Need at least 2 players. Share the room code so friends can join, or add an AI player to play solo.</p>}
-            </>
-          : <p className="muted">Waiting for the host to start…</p>}
+        <div className="startbar">
+          {host
+            ? <>
+                <button className="primary" disabled={s.players.length < 2} onClick={() => act({ t: 'startGame' })}>Start game</button>
+                {s.players.length < 2 && <p className="muted" style={{ fontSize: 12, margin: 0 }}>Need at least 2 players. Share the room code, or add an AI player to play solo.</p>}
+              </>
+            : <p className="muted" style={{ margin: 0 }}>Waiting for the host to start…</p>}
+        </div>
         <p className="muted" style={{ fontSize: 12, margin: 0 }}>Lost connection? This device rejoins automatically. Rejoin link for another device: <span className="mono" style={{ wordBreak: 'break-all' }}>{rejoinLink()}</span></p>
       </div>
     </div>
   );
 }
 
+function Field({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  return <label className="field"><span>{label}</span>{children}</label>;
+}
+
 function KitNum({ v, on, host }: { v: number; on: (v: number) => void; host: boolean }) {
   const [val, setVal] = useState(String(v));
   useEffect(() => setVal(String(v)), [v]);
   return <input type="number" min={0} disabled={!host} value={val} onChange={(e) => setVal(e.target.value)}
-    onBlur={() => { const n = Math.max(0, parseInt(val, 10) || 0); if (n !== v) on(n); }} style={{ width: 56, padding: '2px 4px' }} />;
+    inputMode="numeric" onFocus={(e) => e.target.select()} onBlur={() => { const n = Math.max(0, parseInt(val, 10) || 0); if (n !== v) on(n); }} />;
 }

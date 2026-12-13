@@ -245,3 +245,22 @@ describe('tactical rules', () => {
     expect(flyby.every((m) => m.kills[0] === 'e')).toBe(true);
   });
 });
+
+describe('done for this phase', () => {
+  it('a player who is done passes automatically on later rounds', () => {
+    let s = setupTwoPlayer();
+    for (const ph of [0, 1]) { void ph; s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
+    expect(s.phase).toBe('mil_move');
+    const first = s.moveCursor!, other = first === 'p1' ? 'p2' : 'p1';
+    // the other player marks done while waiting; the first mover moves a unit, so another round would follow
+    s = act(s, other, { t: 'doneMoving', done: true });
+    const u = Object.values(s.units).find((x) => x.owner === first && x.type === 'infantry' && !x.carriedBy)!;
+    const dest = TILES[u.tile].neighbors.find((n) => TILES[n].kind === 'land' && Object.keys(s.tiles[n].cities).every((o) => o === first))!;
+    s = act(s, first, { t: 'move', unitIds: [u.id], dest });
+    s = act(s, first, { t: 'endMoveTurn' });
+    // other auto-passed; back to first, who passes; other auto-passes again and the phase ends
+    expect(s.moveCursor).toBe(first);
+    s = act(s, first, { t: 'endMoveTurn' });
+    expect(s.phase).not.toBe('mil_move');
+  });
+});

@@ -24,7 +24,7 @@ export function startMilitaryPhase(s: GameState) {
   s.moveCursor = s.firstMover;
   s.movesThisTurn = 0;
   s.passesInRow = 0;
-  for (const p of s.players) p.ready = false;
+  for (const p of s.players) { p.ready = false; p.doneMoving = false; }
   prepareAirDefense(s);
   log(s, `Military phase: ${getPlayer(s, s.moveCursor!).name} moves first.`);
   autoPassIdle(s);
@@ -41,24 +41,33 @@ function hasMovableUnits(s: GameState, pid: string) {
 function autoPassIdle(s: GameState) {
   for (let guard = 0; guard < 20 && s.phase === 'mil_move'; guard++) {
     const pid = s.moveCursor!;
-    if (hasMovableUnits(s, pid)) return;
-    endMoveTurn(s, pid, true);
+    const done = getPlayer(s, pid).doneMoving;
+    if (!done && hasMovableUnits(s, pid)) return;
+    endMoveTurn(s, pid, true, done);
   }
 }
 
-export function endMoveTurn(s: GameState, pid: string, auto = false) {
+export function endMoveTurn(s: GameState, pid: string, auto = false, done = false) {
   check(s.phase === 'mil_move', 'Not the movement sub-phase');
   check(s.moveCursor === pid, 'Not your turn');
   check(!s.icbm, 'Resolve the ICBM launch first');
   if (s.movesThisTurn === 0) s.passesInRow++;
   else s.passesInRow = 0;
-  if (auto) log(s, `${getPlayer(s, pid).name} passes (nothing to move).`);
+  if (auto) log(s, `${getPlayer(s, pid).name} passes${done ? '' : ' (nothing to move)'}.`);
   s.movesThisTurn = 0;
   const p = getPlayer(s, pid);
   if (p.capitalMovedThisTurn) p.capitalMovedThisTurn = false;
   if (s.passesInRow >= activeHumans(s).length) { endMovement(s); return; }
   s.moveCursor = nextSeat(s, pid, 1);
   if (!auto) autoPassIdle(s);
+}
+
+/** "Done for this phase": pass now and on every later round of this movement sub-phase. */
+export function setDoneMoving(s: GameState, pid: string, done: boolean) {
+  check(s.phase === 'mil_move', 'Not the movement sub-phase');
+  const p = getPlayer(s, pid);
+  p.doneMoving = done;
+  if (done && s.moveCursor === pid && !s.icbm) endMoveTurn(s, pid);
 }
 
 function endMovement(s: GameState) {

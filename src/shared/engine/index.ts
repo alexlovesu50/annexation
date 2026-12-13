@@ -7,7 +7,7 @@ import {
 import { buyTech, setAirPolicy, setRadar } from './airdefense';
 import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, reconstitute, setSubphase, startEconomicPhase } from './economy';
-import { capitalToGeneral, endMoveTurn, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
+import { capitalToGeneral, endMoveTurn, setDoneMoving, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
 import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoOrders, wegoSupport, wegoTick } from './battle';
 import { redactLog, wegoView } from '../wego/view';
 import { aimSatellite, coveredBy, launchAsat, launchSatellite, observedTiles, researchSpace } from './space';
@@ -92,6 +92,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'load': return loadCargo(s, pid, a.cargo, a.carrier);
     case 'unload': return unloadCargo(s, pid, a.cargo);
     case 'endMoveTurn': return endMoveTurn(s, pid);
+    case 'doneMoving': requireAlive(s, pid); return setDoneMoving(s, pid, !!a.done);
     case 'sack': return sackCapital(s, pid, a.unitId);
     case 'capitalToGeneral': return capitalToGeneral(s, pid, a.generalId);
     case 'launchMRBM': return launchMRBM(s, pid, a.nukeId, a.target);

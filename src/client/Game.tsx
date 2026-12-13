@@ -3,7 +3,7 @@ import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COS
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { findPath } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
-import { capitalLocation, cityTotal, isFriendlyTile, movesLeft, unfriendlyOwners, upkeepOf } from '../shared/engine/helpers';
+import { capitalLocation, cityTotal, isFriendlyTile, movesLeft, unfriendlyOwners, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
 import { ownedEnrichment } from '../shared/engine/economy';
 import { validUnitPlacement } from '../shared/engine/setup';
 import { styleLabel } from '../shared/bot/styles';
@@ -20,6 +20,7 @@ import { SpaceSection, SpaceTilePanel } from './SpacePanel';
 import { Cost, HELP, RES_HELP, canAfford, useShortages, type ResKey } from './help';
 import { Icon } from './ui-icons';
 import { PowerPanel } from './PowerPanel';
+import { useBack } from './back';
 
 const PHASE_LABEL: Record<GameState['phase'], string> = {
   lobby: 'Lobby', setup_resources: 'Setup · Strategic resources', setup_capitals: 'Setup · Capitals', setup_cities: 'Setup · Cities',
@@ -47,6 +48,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [icbmTargets, setIcbmTargets] = useState<Record<string, number>>({});
   const [openBattle, setOpenBattle] = useState<string | null>(null);
   const [terrainTile, setTerrainTile] = useState<number | null>(null);
+  useEffect(() => { const h = (e: Event) => setSel((e as CustomEvent<number>).detail); window.addEventListener('annex:select', h); return () => window.removeEventListener('annex:select', h); }, []);
   useEffect(() => { const h = (e: Event) => setTerrainTile((e as CustomEvent<number>).detail); window.addEventListener('annex:terrain', h); return () => window.removeEventListener('annex:terrain', h); }, []);
   const [hover, setHover] = useState<number | null>(null);
   const [seenChat, setSeenChat] = useState(0);
@@ -126,6 +128,16 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   };
 
   const [pendingDest, setPendingDest] = useState<number | null>(null);
+  // phone Back: close the latest popup / selection instead of leaving the app
+  useBack(tab !== 'command', () => setTab('command'));
+  useBack(sel !== null, () => { setSel(null); setPendingDest(null); });
+  useBack(selUnits.size > 0, () => setSelUnits(new Set()));
+  useBack(placing !== null, () => setPlacing(null));
+  useBack(raid !== null, () => setRaid(null));
+  useBack(aim !== null, () => setAim(null));
+  useBack(pendingDest !== null, () => setPendingDest(null));
+  useBack(terrainTile !== null, () => setTerrainTile(null));
+  useBack(openBattle !== null, () => setOpenBattle(null));
   useEffect(() => { setPendingDest(null); }, [selUnits, s.phase, s.moveCursor]);
   const oilFor = (t: number) => {
     let oil = s.phase === 'mil_move' && s.movesThisTurn > 0 ? 1 : 0;
@@ -232,6 +244,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
   const shorts = useShortages();
   const dueNow = s.phase === 'econ_upkeep' && !p.upkeepPaid ? upkeepOf(s, p.id) : 0;
   const [power, setPower] = useState(false);
+  useBack(power, () => setPower(false));
   const resChip = (k: ResKey, label: string) => {
     const sh = shorts[k], low = k === 'dev' && dueNow > p.res.dev;
     return (
@@ -265,11 +278,14 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       {s.phase === 'mil_move' && s.moveCursor === p.id && !s.icbm && (
         <button className="primary pulse" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>{s.movesThisTurn ? 'End turn' : 'Pass'}</button>
       )}
+      {s.phase === 'mil_move' && p.alive && (
+        <button className={p.doneMoving ? 'on' : ''} data-tip={HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Auto-passing ✓' : 'Done for this phase'}</button>
+      )}
       {s.phase === 'setup_resources' && s.hostId === p.id && (
         <><button onClick={() => act({ t: 'rerollResources' })}>Re-roll</button><button className="primary" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
       )}
       <button className="small" title={rejoinLink()} onClick={() => { navigator.clipboard?.writeText(rejoinLink()); }}>Copy rejoin link</button>
-      <button className="small" onClick={() => { if (confirm('Leave this game on this device?')) leaveRoom(); }}>Leave</button>
+      <button className="small leave" onClick={() => { if (confirm('Leave this game on this device? You can rejoin with the rejoin link.')) leaveRoom(); }}>⏻ Leave</button>
     </div>
   );
 }
@@ -330,6 +346,15 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
         : <div className="row"><button onClick={() => act({ t: 'buyEnrichTech' })}>Research Enrichment Technology</button><Cost c={cost} have={p.res} /></div>}
       {p.capitalGeneral && <button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button>}
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>Select a tile to build there. Each tile can place as many items per turn as it has cities.</p>
+    </div>);
+    const ready = recruitTiles(s, p);
+    parts.push(<div key="recruit" className="section"><h3><Icon n="people" size={14} />Recruit</h3>
+      {ready.length ? <>
+        <span style={{ fontSize: 12 }}>You can afford new units. Pick a city tile:</span>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{ready.slice(0, 6).map(({ tile, left }) => (
+          <button key={tile} className="small primary pulse" onClick={() => { window.dispatchEvent(new CustomEvent('annex:select', { detail: tile })); setTimeout(() => document.querySelector('.tileinfo')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>{TILES[tile].name} <span style={{ opacity: .7 }}>· {left}</span></button>))}
+          {ready.length > 6 && <span className="muted" style={{ fontSize: 12 }}>+{ready.length - 6} more city tiles</span>}</div>
+      </> : <span className="muted" style={{ fontSize: 12 }}>{cheapestUnit(p) ? 'No free placement slots left this turn.' : 'Not enough resources for any unit this turn.'}</span>}
     </div>);
     parts.push(<SpaceSection key="space" s={s} p={p} />);
   }
@@ -403,22 +428,10 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim }:
       <div className="section">
         <div className="row"><h3 className="grow" style={{ color: 'var(--text)', textTransform: 'none', fontSize: 15 }}>{t.name}</h3>
           <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${t.cap} ${t.cap === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.kind === 'land' && <button className="small" style={{ marginLeft: 6 }} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}{t.mountains.length ? ` · ${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}` : ''}</span></div>
-        {t.kind === 'land' && t.deposit && (
-          <span style={{ fontSize: 13 }}>Terrain: <b>{t.deposit}</b>-rich {'★'.repeat(t.richness ?? 1)}<span className="muted">{'☆'.repeat(3 - (t.richness ?? 1))}</span>
-            <span className="muted"> · boosts a {t.deposit} source here to {sourceYield(t.deposit, t.richness, t.deposit)}/turn{ts.sources[t.deposit as 'grain'] ? '' : ` (no ${t.deposit} source yet)`}</span></span>
-        )}
         {capHere && <span style={{ fontSize: 13 }}>★ Capital of {capHere.name}</span>}
         {Object.entries(ts.cities).filter(([, n]) => n > 0).map(([o, n]) => (
           <span key={o} className="row" style={{ fontSize: 13, gap: 6 }}><span className="swatch" style={{ background: color(o) }} />{name(o)}: {n} {n === 1 ? 'city' : 'cities'}</span>))}
-        {t.kind === 'land' && (['grain', 'iron', 'oil'] as const).some((k) => ts.sources[k] > 0) && (
-          <div style={{ fontSize: 13 }}>
-            <span className="row" style={{ gap: 8 }}>Produces:{(['grain', 'iron', 'oil'] as const).filter((k) => ts.sources[k] > 0).map((k) => (
-              <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} />+{ts.sources[k] * sourceYield(t.deposit, t.richness, k)}</span>))}</span>
-            <span className="muted" style={{ fontSize: 12 }}>{myCities === 0 ? 'Build or capture a city here to collect this.' : Object.values(ts.cities).filter((n) => n > 0).length > 1 ? 'Contested — nobody collects while rival cities share the tile.' : 'You collect this each turn.'}</span>
-          </div>)}
-        {(ts.enrichment > 0 || Object.values(ts.bunkers).some((n) => n)) && <span style={{ fontSize: 13 }}>
-          {ts.enrichment > 0 && `Enrichment ×${ts.enrichment} `}{Object.entries(ts.bunkers).filter(([, n]) => n).map(([o, n]) => `${name(o)} bunkers ×${n} `)}
-        </span>}
+        <TileInfo s={s} p={p} tile={tile} />
         {others.length > 0 && <div style={{ fontSize: 13 }}>{summary(others).map(([k, n]) => {
           const [o, type] = k.split('|');
           return <div key={k} className="row" style={{ gap: 6 }}><UnitIcon type={type as UnitType} size={18} color={color(o)} />{n}× {UNITS[type as UnitType].name} <span className="muted">({name(o)})</span></div>;
@@ -458,12 +471,6 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim }:
         </div>
       )}
 
-      {s.phase === 'econ_reconstitute' && myCities >= 3 && (
-        <div className="section"><h3><Icon n="build" size={14} />Reconstitute industry</h3>
-          <p className="muted" style={{ margin: 0, fontSize: 12 }}>Remove 2 cities to create a resource source. Grain: adjacent to existing grain. Iron/Oil: on an existing source or on iron/oil-rich land (max 4).</p>
-          <div className="row">{(['grain', 'iron', 'oil'] as const).map((k) => <button key={k} className="small" onClick={() => act({ t: 'reconstitute', tile, source: k })}>{k}</button>)}</div>
-        </div>
-      )}
       {s.phase === 'econ_reconstitute' && mine.some((u) => u.type === 'infantry') && Object.keys(ts.cities).some((o) => o !== p.id && ts.cities[o] > 0) && (
         <div className="section"><h3><Icon n="flag" size={14} />Occupation</h3>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>Your infantry annexed 2 enemy cities each this turn. You may also raze one city per infantry.</p>
@@ -504,6 +511,76 @@ function UnitActions({ s, p, tile, sel, raid, setRaid }: { s: GameState; p: Play
   return <div className="row">{buttons}</div>;
 }
 
+/** Unit types the player can pay for right now (land/air built on land tiles). */
+function cheapestUnit(p: Player) {
+  return UNIT_ORDER.some((u) => UNITS[u].domain !== 'sea' && (u !== 'sam' || p.tech?.sam) && canAfford(UNITS[u].cost, p.res));
+}
+/** Own uncontested city tiles with free placement slots, when some unit is affordable. */
+function recruitTiles(s: GameState, p: Player) {
+  if (!cheapestUnit(p)) return [];
+  const out: { tile: number; left: number }[] = [];
+  s.tiles.forEach((ts, tile) => {
+    const mine = ts.cities[p.id] ?? 0;
+    if (!mine || Object.values(ts.cities).filter((n) => n > 0).length > 1) return;
+    const left = mine - ts.placedThisTurn;
+    if (left > 0) out.push({ tile, left });
+  });
+  return out.sort((a, b) => b.left - a.left);
+}
+
+const SOURCES = ['grain', 'iron', 'oil'] as const;
+const DEPOSIT_NAME = { grain: 'Fertile farmland', iron: 'Iron ore', oil: 'Oil field' } as const;
+
+/** Why a source can (not) be built here right now; null = can build. */
+function sourceBlock(s: GameState, p: Player, tile: number, k: (typeof SOURCES)[number]): string | null {
+  const ts = s.tiles[tile];
+  if (k === 'grain') {
+    if (ts.sources.grain > 0) return 'grain spreads to neighbours, not the same tile';
+    if (!TILES[tile].neighbors.some((n) => s.tiles[n].sources.grain > 0)) return 'needs a neighbouring grain source';
+  } else {
+    if (ts.sources[k] >= 4) return 'already at the maximum of 4';
+    if (ts.sources[k] === 0 && TILES[tile].deposit !== k) return `needs ${k}-rich land or an existing ${k} source`;
+  }
+  return null;
+}
+
+function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
+  const t = TILES[tile], ts = s.tiles[tile];
+  if (t.kind === 'sea') return <div className="tileinfo"><span className="muted">Open sea · no resources. Ships are built here from a neighbouring city tile.</span></div>;
+  const myCities = ts.cities[p.id] ?? 0;
+  const owners = Object.values(ts.cities).filter((n) => n > 0).length;
+  const has = SOURCES.filter((k) => ts.sources[k] > 0);
+  const collect = myCities === 0 ? 'Build or capture a city here to collect.' : owners > 1 ? 'Contested: nobody collects while rival cities share the tile.' : 'You collect this every turn.';
+  const canRecon = s.phase === 'econ_reconstitute' && myCities >= 3 && owners === 1 && withinCapitalReach(s, p, tile);
+  const buildable = SOURCES.filter((k) => !sourceBlock(s, p, tile, k));
+  return (
+    <div className="tileinfo">
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <span className="muted">Terrain</span>
+        {t.deposit ? <b className="row" style={{ gap: 3 }}><Icon n={t.deposit} size={14} />{DEPOSIT_NAME[t.deposit]} <span style={{ color: 'var(--accent)' }}>{'★'.repeat(t.richness ?? 1)}</span><span className="muted">{'☆'.repeat(3 - (t.richness ?? 1))}</span></b> : <b>Plain land</b>}
+        {t.desolate && <span className="muted">· desolate</span>}
+        {t.mountains.length > 0 && <span className="muted">· {t.mountains.length} mountain border{t.mountains.length > 1 ? 's' : ''}</span>}
+      </div>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <span className="muted">Produces</span>
+        {has.length ? has.map((k) => <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} /><b>+{ts.sources[k] * sourceYield(t.deposit, t.richness, k)}</b>{ts.sources[k] > 1 && <span className="muted">({ts.sources[k]} sources)</span>}</span>)
+          : <span>nothing yet</span>}
+        <span className="row" style={{ gap: 3 }}><Icon n="dev" size={14} /><b>+2</b><span className="muted">per city</span></span>
+        {ts.enrichment > 0 && <span className="row" style={{ gap: 3 }}><Icon n="uranium" size={14} /><b>+{ts.enrichment}</b></span>}
+      </div>
+      <span className="muted" style={{ fontSize: 12 }}>{has.length || ts.enrichment ? collect : t.deposit ? `One ${t.deposit} source here would yield ${sourceYield(t.deposit, t.richness, t.deposit)}/turn.` : 'No resource sources on this tile.'}</span>
+      {Object.values(ts.bunkers).some((n) => n) && <span style={{ fontSize: 12 }}>{Object.entries(ts.bunkers).filter(([, n]) => n).map(([o, n]) => `${s.players.find((x) => x.id === o)?.name ?? o} bunkers ×${n} `)}</span>}
+      {canRecon && buildable.length > 0 && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+          <span style={{ fontSize: 12 }}>Build a source (costs 2 cities):</span>
+          {buildable.map((k) => <button key={k} className="small primary pulse" onClick={() => act({ t: 'reconstitute', tile, source: k })}><Icon n={k} size={13} />{k}</button>)}
+        </div>)}
+      {!canRecon && myCities >= 3 && owners === 1 && buildable.length > 0 && (
+        <span className="muted" style={{ fontSize: 12 }}>You can turn 2 cities into a {buildable.join('/')} source here during the Collection &amp; reconstitution step.</span>)}
+    </div>
+  );
+}
+
 function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: number; total: number }) {
   const t = TILES[tile];
   const mine = s.tiles[tile].cities[p.id] ?? 0;
@@ -535,6 +612,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
   const independents = s.players.filter((x) => x.isIndependent && x.alive);
   if (!items.length) return <div className="section"><h3><Icon n="build" size={14} />Build</h3><span className="muted" style={{ fontSize: 13 }}>Nothing can be built here. Select one of your uncontested city tiles, or a sea tile next to one.</span></div>;
   const viaTile = items[0].via ?? tile;
+  const slotsLeft = (s.tiles[viaTile].cities[p.id] ?? 0) - s.tiles[viaTile].placedThisTurn;
   return (
     <div className="section">
       <h3><Icon n="build" size={14} />Build here <span className="muted" style={{ textTransform: 'none' }} data-tip={HELP.placed}>· {s.tiles[viaTile].placedThisTurn}/{s.tiles[viaTile].cities[p.id] ?? 0} placed</span></h3>
@@ -542,7 +620,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
         {items.map((it, i) => (
           <div key={i} style={{ display: 'contents' }}>
             <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <Cost c={it.cost} have={p.res} /></span>
-            <button className={'small' + (canAfford(it.cost, p.res) ? '' : ' cantpay')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via, nukeKind: it.nukeKind })}>Buy</button>
+            <button className={'small' + (!canAfford(it.cost, p.res) ? ' cantpay' : UNITS[it.item as UnitType] && slotsLeft > 0 ? ' primary pulse' : '')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via, nukeKind: it.nukeKind })}>Buy</button>
           </div>))}
       </div>
       {independents.length > 0 && isLand(tile) && mine > 0 && (

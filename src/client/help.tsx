@@ -20,6 +20,7 @@ export const HELP = {
   upkeep: 'Development you pay at the start of every turn to keep your units. If you cannot pay, you must disband units.',
   ready: 'Press when you are done with this step. The game moves on once every player is ready.',
   readyNow: 'Everyone else is ready: the game is waiting for you.',
+  doneMoving: 'Pass automatically on every remaining round of this movement step. Press again to take part again.',
   endTurn: 'Finish your movement for this turn and pass to the next player.',
   negotiate: 'Pause for timed talks and trades with the other players (twice per turn at most).',
   placed: 'Purchases placed in this territory this turn / the most it may place (one per city you own here).',
