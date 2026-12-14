@@ -275,5 +275,5 @@ export const KO: Record<string, string> = {
   'Anti-Air Gun': '대공포', 'Bomber': '폭격기', 'City': '도시', 'Airbase': '공군기지', 'Radar': '레이더', 'Radar site': '레이더 기지',
   'Oil well': '유정', 'Oil wells': '유정', 'Iron mine': '철광산', 'Iron mines': '철광산', 'Farmland': '농지', 'Farmlands': '농지',
   'Build Oil well': '유정 건설', 'Build Iron mine': '철광산 건설', 'Build Farmland': '농지 건설',
-  'Center on capital': '수도로 이동', 'Help': '도움말', 'Explain this screen again.': '이 화면 설명 다시 보기', 'cities': '도시', 'city': '도시', 'Small': '소형', 'Medium': '중형', 'Large': '대형', 'Huge': '초대형', 'Defence': '국방', 'Enrichment': '농축', 'Missiles': '미사일', 'Close': '닫기', 'Yes': '예', 'No': '아니요', 'OK': '확인',
+  'Center on capital': '수도로 이동', 'Help': '도움말', 'Explain this screen again.': '이 화면 설명 다시 보기', 'cities': '도시', 'city': '도시', 'Small': '소형', 'Medium': '중형', 'Large': '대형', 'Huge': '초대형', 'Defence': '국방', 'Enrichment': '농축', 'Missiles': '미사일', '🛬 Aircraft here land automatically at the end of the turn (friendly land). No button needed.': '🛬 이곳의 항공기는 턴이 끝날 때 자동으로 착륙해요(아군 땅). 따로 누를 버튼은 없어요.', 'Close': '닫기', 'Yes': '예', 'No': '아니요', 'OK': '확인',
 };

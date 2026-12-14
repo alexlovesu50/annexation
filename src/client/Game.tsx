@@ -485,6 +485,15 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
           <div className="row"><h3 className="grow">Your units ({mine.length})</h3>
             <button className="small" onClick={() => setSelUnits(new Set([...selUnits, ...mine.filter((u) => !u.carriedBy || !mine.some((m) => m.id === u.carriedBy)).map((u) => u.id)]))}>Select all</button>
             <button className="small" onClick={() => setSelUnits(new Set([...selUnits].filter((id) => s.units[id]?.tile !== tile)))}>None</button></div>
+          {mine.some((u) => UNITS[u.type].domain === 'air' && !(u.carriedBy && s.units[u.carriedBy]?.type === 'carrier')) && (() => {
+            const fought = new Set(s.battles.filter((b) => b.domain !== 'air').map((b) => b.tile));
+            const air = mine.filter((u) => UNITS[u.type].domain === 'air' && !(u.carriedBy && s.units[u.carriedBy]?.type === 'carrier'));
+            const ok = isLand(tile) && isFriendlyTile(s, tile, p.id);
+            const lost = air.filter((u) => !ok || (u.fought && fought.has(tile)));
+            return lost.length === 0
+              ? <div className="landok">🛬 Aircraft here land automatically at the end of the turn (friendly land). No button needed.</div>
+              : <div className="landbad">⚠ <span>{`${lost.length} aircraft cannot land here and will be lost at the end of the turn. In the regroup step, move them to your own land (or a carrier).`}</span></div>;
+          })()}
           <div className="unitlist">
             {mine.map((u) => (
               <div key={u.id} className={'unitrow' + (selUnits.has(u.id) ? ' sel' : '')} onClick={() => toggle(u.id)}>

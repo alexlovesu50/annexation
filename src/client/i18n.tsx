@@ -79,6 +79,7 @@ export function placeName(name: string, lang = getLang()) {
 // ---------- on-screen translation ----------
 const SIZE_KO: Record<string, string> = { Small: '소형', Medium: '중형', Large: '대형', Huge: '초대형' };
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
+  [/^(\d+) aircraft cannot land here and will be lost at the end of the turn\. In the regroup step, move them to your own land \(or a carrier\)\.$/, (_, n) => `항공기 ${n}대가 여기에 착륙할 수 없어 턴이 끝나면 잃어요. 재정비 단계에 내 땅(또는 항공모함)으로 옮기세요.`],
   [/^Turn (\d+)$/, (_, n) => `${n}턴`],
   [/^Capital of (.+)$/, (_, n) => `${n}의 수도`],
   [/^(.+): (\d+) cit(?:y|ies)$/, (_, n, k) => `${n}: 도시 ${k}개`],
