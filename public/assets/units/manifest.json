@@ -3,29 +3,37 @@
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1
+    "yaw": 90,
+    "size": 1,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "mech": {
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1
+    "yaw": 180,
+    "size": 1,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "tank": {
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1
+    "yaw": 90,
+    "size": 1,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "artillery": {
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1
+    "yaw": 90,
+    "size": 1,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "general": {
     "lods": [
@@ -52,8 +60,10 @@
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1.2
+    "yaw": 90,
+    "size": 1.2,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "cruiser": {
     "lods": [
@@ -73,15 +83,19 @@
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1.2
+    "yaw": -90,
+    "size": 1.2,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "submarine": {
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1.2
+    "yaw": 90,
+    "size": 1.2,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "transport": {
     "lods": [
@@ -94,14 +108,18 @@
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1
+    "yaw": 90,
+    "size": 1,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "bomber": {
     "lods": [
       "lod0.glb"
     ],
     "yaw": 0,
-    "size": 1
+    "size": 1,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   }
 }

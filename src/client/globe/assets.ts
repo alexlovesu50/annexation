@@ -5,7 +5,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { UnitType } from '../../shared/types';
 
 /** public/assets/units/manifest.json: { "tank": { "lods": ["lod0.glb", "lod1.glb"], "yaw": 0, "size": 1 } } */
-interface UnitEntry { lods: string[]; yaw?: number; size?: number; credit?: string }
+/** `paint`: for untextured models (no TeamColor material), wash every surface this much toward the owner's colour. */
+interface UnitEntry { lods: string[]; yaw?: number; size?: number; paint?: number; credit?: string }
+const entries = new Map<UnitType, UnitEntry>();
 const BASE = '/assets/';
 /** Players can keep the original procedural models (Settings: classic models). */
 export const classicModels = () => { try { return localStorage.getItem('annex.models') === 'classic'; } catch { return false; } };
@@ -62,6 +64,7 @@ export function loadUnitModels() {
       try {
         const lods = await Promise.all(e.lods.map((f) => loader.loadAsync(`${BASE}units/${id}/${f}`).then((g) => normalize(g.scene, e))));
         lodSets.set(id as UnitType, lods);
+        entries.set(id as UnitType, e);
       } catch (err) { console.warn(`[assets] ${id}: falling back to procedural model`, err); }
     }));
     return lodSets.size;
@@ -89,22 +92,26 @@ const tinted = new Map<string, THREE.Material>();
 /** Body paint that takes a wash of the owner's colour, so whose unit it is reads from afar. */
 const BODY = /^(hullgrey|olivegrey)/i;
 /** Materials named TeamColor (asset-spec §1) take the owner's colour; the main body paint is washed with it. */
-export function tint(obj: THREE.Object3D, color: string, wash = 0.6) {
+export function tint(obj: THREE.Object3D, color: string, wash = 0.6, all = false) {
   obj.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     const out = mats.map((mat) => {
       const team = /teamcolor/i.test(mat.name);
-      if (!team && !(wash > 0 && BODY.test(mat.name))) return mat;
-      const key = mat.uuid + color + wash;
+      if (!team && !(wash > 0 && (all || BODY.test(mat.name)))) return mat;
+      const key = mat.uuid + color + wash + all;
       let t = tinted.get(key);
       if (!t) {
         t = mat.clone();
         const std = t as THREE.MeshStandardMaterial;
         if (std.color) {
           if (team) { std.color.set(color); std.emissive?.set(color); std.emissiveIntensity = 0.18; }
-          else std.color.lerp(new THREE.Color(color), wash);
+          else if (all) {
+            // untextured sculpt: a painted, slightly worn vehicle finish in the owner's colour
+            std.color.setRGB(0.55, 0.57, 0.6).lerp(new THREE.Color(color), wash);
+            std.roughness = 0.62; std.metalness = 0.28;
+          } else std.color.lerp(new THREE.Color(color), wash);
         }
         tinted.set(key, t);
       }
@@ -122,9 +129,11 @@ const LOD_DIST = [0, 0.35, 1.1];
 export function realUnit(type: UnitType, color: string): THREE.Object3D | null {
   const lods = lodSets.get(type);
   if (!lods) return null;
-  if (lods.length === 1) return tint(lods[0].clone(true), color);
+  const e = entries.get(type);
+  const paint = (m: THREE.Object3D) => (e?.paint ? tint(m, color, e.paint, true) : tint(m, color));
+  if (lods.length === 1) return paint(lods[0].clone(true));
   const lod = new THREE.LOD();
-  lods.forEach((m, i) => lod.addLevel(tint(m.clone(true), color), LOD_DIST[Math.min(i, LOD_DIST.length - 1)] * (i >= LOD_DIST.length ? i : 1)));
+  lods.forEach((m, i) => lod.addLevel(paint(m.clone(true)), LOD_DIST[Math.min(i, LOD_DIST.length - 1)] * (i >= LOD_DIST.length ? i : 1)));
   return lod;
 }
 
