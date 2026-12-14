@@ -6,7 +6,8 @@
     "yaw": 90,
     "size": 1,
     "paint": 0.62,
-    "credit": "Tripo (image-to-3D), commissioned for this project"
+    "credit": "Tripo (image-to-3D), commissioned for this project",
+    "cutBelow": 0.072
   },
   "mech": {
     "lods": [
@@ -33,7 +34,8 @@
     "yaw": 90,
     "size": 1,
     "paint": 0.62,
-    "credit": "Tripo (image-to-3D), commissioned for this project"
+    "credit": "Tripo (image-to-3D), commissioned for this project",
+    "cutBelow": 0.027
   },
   "general": {
     "lods": [

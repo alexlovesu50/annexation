@@ -6,7 +6,8 @@ import type { UnitType } from '../../shared/types';
 
 /** public/assets/units/manifest.json: { "tank": { "lods": ["lod0.glb", "lod1.glb"], "yaw": 0, "size": 1 } } */
 /** `paint`: for untextured models (no TeamColor material), wash every surface this much toward the owner's colour. */
-interface UnitEntry { lods: string[]; yaw?: number; size?: number; paint?: number; credit?: string }
+/** `cutBelow`: drop every triangle lying wholly below this height (model units) — trims display bases off sculpts. */
+interface UnitEntry { lods: string[]; yaw?: number; size?: number; paint?: number; cutBelow?: number; credit?: string }
 const entries = new Map<UnitType, UnitEntry>();
 const BASE = '/assets/';
 /** Players can keep the original procedural models (Settings: classic models). */
@@ -74,6 +75,7 @@ export function loadUnitModels() {
 
 /** Rescale a model in metres to the procedural convention: ~`size` units long, standing on y=0, facing +X. */
 function normalize(root: THREE.Object3D, e: UnitEntry) {
+  if (e.cutBelow) cutBase(root, e.cutBelow);
   const wrap = new THREE.Group();
   root.rotation.y = ((e.yaw ?? 0) * Math.PI) / 180;
   wrap.add(root);
@@ -86,6 +88,35 @@ function normalize(root: THREE.Object3D, e: UnitEntry) {
   root.position.set(-c.x, -b2.min.y, -c.z);
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return wrap;
+}
+
+/** Remove the triangles that lie entirely below `y` (in the model's own space), e.g. a round display base. */
+function cutBase(root: THREE.Object3D, y: number) {
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    let g = m.geometry as THREE.BufferGeometry;
+    if (!g.index) { g = g.clone(); g.setIndex([...Array(g.attributes.position.count).keys()]); }
+    const pos = g.attributes.position, idx = g.index!.array;
+    const below = new Uint8Array(pos.count);
+    for (let i = 0; i < pos.count; i++) below[i] = v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).y < y ? 1 : 0;
+    const keep: number[] = [];
+    for (let t = 0; t < idx.length; t += 3) if (!(below[idx[t]] && below[idx[t + 1]] && below[idx[t + 2]])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+    // keep only the vertices still used, so bounds (and the ground line) follow the trimmed shape
+    const remap = new Map<number, number>();
+    const index = keep.map((i) => { let n = remap.get(i); if (n === undefined) { n = remap.size; remap.set(i, n); } return n; });
+    const out = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
+      const k = attr.itemSize, dst = new Float32Array(remap.size * k);
+      for (const [from, to] of remap) for (let c = 0; c < k; c++) dst[to * k + c] = attr.getComponent(from, c);
+      out.setAttribute(name, new THREE.BufferAttribute(dst, k));
+    }
+    out.setIndex(index);
+    out.computeBoundingBox(); out.computeBoundingSphere();
+    m.geometry = out;
+  });
 }
 
 const tinted = new Map<string, THREE.Material>();
