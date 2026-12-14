@@ -9,6 +9,7 @@ import type { GameState, UnitType } from '../shared/types';
 import { contested } from '../shared/engine/helpers';
 import { VALUE } from '../shared/bot/personality';
 import { Icon, type IconName } from './ui-icons';
+import { Bars, CityMap, Donut, Lines, Radar, powerHistory } from './charts';
 
 const LAND: UnitType[] = ['infantry', 'mech', 'tank', 'artillery', 'general'];
 const AIRDEF: UnitType[] = ['sam', 'aaa'];
@@ -23,6 +24,7 @@ export interface NationPower {
   military: number; // weighted strength of known forces
   fogged: boolean;  // forces counted only where seen
   index: number;    // 0-100 composite
+  parts: [number, number, number, number]; // economy, military, population, science, each 0-100 of the strongest
 }
 
 export function nationPower(s: GameState, me: string): NationPower[] {
@@ -58,13 +60,14 @@ export function nationPower(s: GameState, me: string): NationPower[] {
       land: count((t) => LAND.includes(t)), sea: count((t) => UNITS[t].domain === 'sea'), air: count((t) => UNITS[t].domain === 'air'),
       airdef: count((t) => AIRDEF.includes(t)), missiles, satellites,
       military: units.reduce((a, u) => a + VALUE[u.type], 0) + missiles * 6 + satellites * 3,
-      fogged: p.id !== me, index: 0,
+      fogged: p.id !== me, index: 0, parts: [0, 0, 0, 0],
     });
   }
   const max = (f: (n: NationPower) => number) => Math.max(1, ...out.map(f));
   const mE = max((n) => n.income.dev + n.income.grain + n.income.iron + n.income.oil), mP = max((n) => n.pop), mS = max((n) => n.science), mM = max((n) => n.military);
   for (const n of out) {
-    n.index = Math.round(100 * (0.35 * (n.income.dev + n.income.grain + n.income.iron + n.income.oil) / mE + 0.15 * n.pop / mP + 0.15 * n.science / mS + 0.35 * n.military / mM));
+    n.parts = [100 * (n.income.dev + n.income.grain + n.income.iron + n.income.oil) / mE, 100 * n.military / mM, 100 * n.pop / mP, 100 * n.science / mS];
+    n.index = Math.round(0.35 * n.parts[0] + 0.35 * n.parts[1] + 0.15 * n.parts[2] + 0.15 * n.parts[3]);
   }
   return out.sort((a, b) => b.index - a.index);
 }
@@ -111,16 +114,8 @@ export function PowerPanel({ s, me, onClose }: { s: GameState; me: string; onClo
           <div className="grow" />
           <button className="small" onClick={onClose}>Close ✕</button>
         </div>
-        <div className="power-cards">
-          {ns.map((n, i) => (
-            <div key={n.id} className={'power-card' + (n.me ? ' me' : '')} style={{ borderColor: n.color }} data-tip="Power index: economy 35%, military 35%, population 15%, science 15%, each against the strongest nation.">
-              <div className="rank">#{i + 1}</div>
-              <div className="nm"><span className="dot" style={{ background: n.color }} />{n.name}{n.me && <small> (you)</small>}</div>
-              <div className="cap muted">{n.capital}</div>
-              <div className="idx"><b>{n.index}</b>{n.fogged && <span className="fog" data-tip="Counts only the forces of theirs you can see — the real figure may be higher. Satellites over their territory reveal more."><Icon n="eye" size={12} /></span>}<span className="bar"><i style={{ width: `${n.index}%`, background: n.color }} /></span></div>
-            </div>
-          ))}
-        </div>
+        <PowerCharts s={s} ns={ns} />
+        <details className="power-details"><summary><Icon n="log" /> Details</summary>
         <div className="power-scroll"><table className="power-table">
           <thead><tr><th />{ns.map((n) => <th key={n.id} style={{ color: n.color }}>{n.name}</th>)}</tr></thead>
           {GROUPS.map((g) => (
@@ -145,8 +140,47 @@ export function PowerPanel({ s, me, onClose }: { s: GameState; me: string; onClo
               })}
             </tbody>
           ))}
-        </table></div>
+        </table></div></details>
       </div>
     </div>, document.body,
+  );
+}
+
+const sl = (n: NationPower, v: number) => ({ id: n.id, label: n.name, value: v, color: n.color, me: n.me });
+
+function PowerCharts({ s, ns }: { s: GameState; ns: NationPower[] }) {
+  const me = ns.find((n) => n.me);
+  const hist = powerHistory(s.id);
+  const gdp = (n: NationPower) => n.income.dev + n.income.grain + n.income.iron + n.income.oil;
+  return (
+    <div className="power-viz">
+      <div className="viz-card">
+        <h4><Icon n="power" /> Power share</h4>
+        <Donut data={ns.map((n) => sl(n, n.index))} center={me && <><b>#{ns.indexOf(me) + 1}</b><small>{me.index}</small></>} />
+        <Bars data={ns.map((n) => sl(n, n.index))} max={100} />
+      </div>
+      <div className="viz-card">
+        <h4><Icon n="shield" /> Profile</h4>
+        <Radar axes={['💰', '⚔️', '👥', '🔬']} series={ns.map((n) => ({ id: n.id, label: n.name, color: n.color, vals: n.parts, me: n.me }))} />
+        <div className="viz-legend">{ns.map((n) => <span key={n.id} className={n.me ? 'me' : ''}><i style={{ background: n.color }} />{n.name}</span>)}</div>
+      </div>
+      <div className="viz-card wide">
+        <h4><Icon n="dev" /> Power over time</h4>
+        <Lines firstTurn={hist.first} series={ns.map((n) => ({ id: n.id, label: n.name, color: n.color, me: n.me, pts: hist.byNation(n.id) }))} />
+      </div>
+      <div className="viz-card">
+        <h4><Icon n="dev" /> Output / turn</h4>
+        <Bars data={[...ns].sort((x, y) => gdp(y) - gdp(x)).map((n) => sl(n, gdp(n)))} />
+      </div>
+      <div className="viz-card">
+        <h4><Icon n="battle" /> Forces <Icon n="eye" size={12} style={{ opacity: 0.6 }} /></h4>
+        <Bars data={[...ns].sort((x, y) => y.military - x.military).map((n) => sl(n, n.military))} />
+      </div>
+      <div className="viz-card wide">
+        <h4><Icon n="city" /> Cities</h4>
+        <CityMap s={s} />
+        <Donut size={96} data={ns.map((n) => sl(n, n.cities))} center={<b>{ns.reduce((a, n) => a + n.cities, 0)}</b>} unit=" 🏙" />
+      </div>
+    </div>
   );
 }

@@ -19,7 +19,8 @@ import { act, leaveRoom, rejoinLink } from './net';
 import { SpaceSection, SpaceTilePanel } from './SpacePanel';
 import { Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey } from './help';
 import { Icon } from './ui-icons';
-import { PowerPanel } from './PowerPanel';
+import { PowerPanel, nationPower } from './PowerPanel';
+import { recordPower } from './charts';
 import { TurnGuide } from './TurnGuide';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
@@ -69,6 +70,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { const h = (e: Event) => { setMode((e as CustomEvent<MapMode>).detail); setFolded(true); }; window.addEventListener('annex:mapmode', h); return () => window.removeEventListener('annex:mapmode', h); }, []);
   const [view, setView] = useState<'globe' | 'flat'>(() => (localStorage.getItem('annex.view') === 'flat' ? 'flat' : 'globe'));
   useEffect(() => { localStorage.setItem('annex.view', view); }, [view]);
+  // one point a turn for the power-over-time chart
+  useEffect(() => { recordPower(s.id, s.turn, Object.fromEntries(nationPower(s, me).map((n) => [n.id, n.index]))); }, [s.id, s.turn]); // eslint-disable-line react-hooks/exhaustive-deps
   const [placing, setPlacing] = useState<UnitType | null>(null);
   const [raid, setRaid] = useState<RaidTarget | null>(null);
   const [altitude, setAltitude] = useState<'high' | 'low'>('high');

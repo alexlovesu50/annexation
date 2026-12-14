@@ -169,7 +169,7 @@ export const KO: Record<string, string> = {
   'Diplomacy chat': '외교 채팅', 'Write to everyone or pick recipients for a private message. AI nations answer in your language.': '모두에게 쓰거나 받는 사람을 골라 비밀 메시지를 보내세요. AI는 내 언어로 답해요.',
   'Ask them for peace, trades, an alliance or a joint attack ("let\'s attack X"). What they promise really changes how they act.': '평화·무역·동맹·공동 공격("X를 같이 치자")을 제안해 보세요. 약속은 실제 행동을 바꿔요.',
   'Your nation': '내 나라', 'Your cities, income, upkeep, technology and defences at a glance.': '도시·수입·유지비·기술·방어를 한눈에 봐요.',
-  'Hard power': '국력', 'Compare nations: economy, population, science and military.': '나라 비교: 경제, 인구, 과학, 군사.',
+  'Power share': '국력 비중', 'Profile': '국력 구성', 'Power over time': '국력 추이', 'Output / turn': '턴당 생산', 'Forces': '병력', 'Details': '자세히', 'Hard power': '국력', 'Compare nations: economy, population, science and military.': '나라 비교: 경제, 인구, 과학, 군사.',
   'Compare nations: economy, population, science and defence.': '나라 비교: 경제, 인구, 과학, 국방.',
   'Foreign numbers only include what you can see, so the real strength may be higher.': '다른 나라 수치는 내가 볼 수 있는 것만 포함해서 실제로는 더 강할 수 있어요.',
   'Fight or coexist?': '싸울까, 공존할까?', 'Before a battle, both commanders may agree to share the territory peacefully.': '전투 전에 양쪽 지휘관이 합의하면 영토를 평화롭게 나눌 수 있어요.',
