@@ -24,6 +24,7 @@ import { TurnGuide } from './TurnGuide';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
+import { LangToggle } from './i18n';
 
 const PHASE_LABEL: Record<GameState['phase'], string> = {
   lobby: 'Lobby', setup_resources: 'Setup · Strategic resources', setup_capitals: 'Setup · Capitals', setup_cities: 'Setup · Cities',
@@ -41,6 +42,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [sel, setSel] = useState<number | null>(null);
   const [selUnits, setSelUnits] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState<Tab>('command');
+  // the command panel can be lowered out of the way; it then shows only the chosen tile's essentials
+  const [folded, setFolded] = useState(() => localStorage.getItem('annex.fold') === '1');
+  useEffect(() => { localStorage.setItem('annex.fold', folded ? '1' : '0'); }, [folded]);
   const [mode, setMode] = useState<'political' | 'terrain'>('political');
   const [view, setView] = useState<'globe' | 'flat'>(() => (localStorage.getItem('annex.view') === 'flat' ? 'flat' : 'globe'));
   useEffect(() => { localStorage.setItem('annex.view', view); }, [view]);
@@ -224,7 +228,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {hover !== null && <span className="muted">· {TILES[hover].name}{TILES[hover].kind === 'land' ? ` · ${SIZE_LABEL[TILES[hover].size]}, ${TILES[hover].deposit} ${'★'.repeat(TILES[hover].richness ?? 1)}` : ''}</span>}
           </div>
         </div>
-        <div className="side">
+        <div className={'side' + (folded ? ' folded' : '')}>
+          <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Lower the command panel'} onClick={() => setFolded(!folded)}><span className="grip" />{folded ? '▴' : '▾'}</button>
+          {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
           <div className="tabs">
             {(['command', 'nation', 'trade', 'chat', 'log'] as Tab[]).map((t) => (
               <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? ` (${unreadChat})` : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
@@ -244,7 +250,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab === 'trade' && <TradePanel s={s} p={p} sel={sel} selUnits={selUnits} />}
             {tab === 'chat' && <ChatPanel s={s} me={me} />}
             {tab === 'log' && <div className="blog" style={{ maxHeight: 'none' }}>{[...s.log].reverse().map((l, i) => <div key={i}>{l}</div>)}</div>}
-          </div>
+          </div></>}
         </div>
       </div>
       <Tutorial id="welcome" />
@@ -318,6 +324,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         <><button onClick={() => act({ t: 'rerollResources' })}>Re-roll</button><button className="primary" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
       )}
       <button className="small iconbtn" data-tip="Explain this screen again." aria-label="Help" onClick={replayTutorial}>?</button>
+      <LangToggle className="small iconbtn" />
       <button className="small" title={rejoinLink()} aria-label="Copy rejoin link" onClick={() => { navigator.clipboard?.writeText(rejoinLink()); }}>🔗<span className="lbl"> Copy rejoin link</span></button>
       <button className="small leave" onClick={() => { if (confirm('Leave to the home screen? The game is saved: continue it any time from "Your games".')) leaveRoom(); }}>⏻<span className="lbl"> Leave</span></button>
     </div>
@@ -563,6 +570,30 @@ function recruitTiles(s: GameState, p: Player) {
 }
 
 const SOURCES = ['grain', 'iron', 'oil'] as const;
+
+/** Lowered command panel: just the chosen tile's owner, output and forces. */
+function MiniTile({ s, tile, onOpen }: { s: GameState; p: Player; tile: number | null; onOpen: () => void }) {
+  if (tile === null) return <div className="minitile muted" onClick={onOpen}><span>{PHASE_LABEL[s.phase]}</span><span>Tap a territory to see its resources and forces.</span></div>;
+  const t = TILES[tile], ts = s.tiles[tile];
+  const pl = (o: string) => s.players.find((x) => x.id === o);
+  const cities = Object.entries(ts.cities).filter(([, n]) => n > 0);
+  const out = t.kind === 'land' ? SOURCES.map((k) => [k, tileYield(t.deposit, t.richness, ts.sources[k], k)] as const).filter(([, n]) => n > 0) : [];
+  const forces = new Map<string, number>();
+  for (const u of Object.values(s.units)) if (u.tile === tile && !u.carriedBy) forces.set(`${u.owner}|${u.type}`, (forces.get(`${u.owner}|${u.type}`) ?? 0) + 1);
+  return (
+    <div className="minitile">
+      <div className="row" style={{ gap: 8 }}><b className="grow">{t.name}</b>
+        {cities.map(([o, n]) => <span key={o} className="row" style={{ gap: 3 }}><span className="swatch" style={{ background: pl(o)?.color }} /><Icon n="city" size={13} />{n}</span>)}
+        {!cities.length && <span className="muted">{t.kind === 'sea' ? 'sea' : 'no cities'}</span>}</div>
+      <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+        {out.map(([k, n]) => <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} /><b>+{n}</b></span>)}
+        {cities.length > 0 && <span className="row" style={{ gap: 3 }}><Icon n="dev" size={14} /><b>+{2 * cities.reduce((a, [, n]) => a + n, 0)}</b></span>}
+        {forces.size === 0 ? <span className="muted">No forces seen</span>
+          : [...forces.entries()].map(([k, n]) => { const [o, type] = k.split('|'); return <span key={k} className="row" style={{ gap: 2 }} data-tip={`${pl(o)?.name}: ${UNITS[type as UnitType].name}`}><UnitIcon type={type as UnitType} size={16} color={pl(o)?.color ?? '#999'} />{n}</span>; })}
+      </div>
+    </div>
+  );
+}
 const DEPOSIT_NAME = { grain: 'Fertile farmland', iron: 'Iron ore', oil: 'Oil field' } as const;
 
 function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {

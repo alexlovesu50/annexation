@@ -5,6 +5,8 @@ import { GlobeScene, type Move } from './scene';
 import { paintMap } from './paint';
 import { coveredBy, observedTiles, orbitClock } from '../../shared/engine/space';
 import { loadEarth, loadUnitModels } from './assets';
+import { TILES } from '../../shared/map';
+import { placeParts } from '../i18n';
 
 const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '');
 
@@ -59,6 +61,10 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { scene.current?.setSelected(selected); }, [selected]);
+  // place names, sharp at any zoom (land only; more show up as you zoom in)
+  useEffect(() => {
+    scene.current?.setLabels(TILES.filter((t) => t.kind === 'land').map((t) => { const p = placeParts(t.name); return { tile: t.id, text: p.main, sub: p.sub }; }));
+  }, []);
 
   // air war: animate events that arrived since the last state (never replay old ones on load)
   const seenAir = useRef<number | null>(null);

@@ -10,6 +10,7 @@ import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
 import { useBackTrap } from './back';
 import { Tutorial } from './tutorial';
+import { LangToggle } from './i18n';
 
 export function App() {
   const { state, me } = useGame();
@@ -36,6 +37,7 @@ function Home() {
     <div className="center">
       <div className="card col" style={{ gap: 16 }}>
         <div className="title">ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 14, letterSpacing: 0 }}>6.4.0 online</span></div>
+        <div style={{ position: 'absolute', top: 12, right: 12 }}><LangToggle /></div>
         <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on the real terrain.</p>
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
         <div className="row">

@@ -5,7 +5,7 @@ import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
 import type { AirEvent, Satellite, TileState, Unit, UnitType } from '../../shared/types';
 import { leoGround, satCoverage } from '../../shared/engine/space';
-import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tilePoint, tileVec, uvToMap } from './geo';
+import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit } from './models';
 import { Fx } from './fx';
 import { airbase, bunker, emptyAnim, enrichment, farm, mine, pumpjack, radar, type Animated } from './facilities';
@@ -54,6 +54,52 @@ export class GlobeScene {
   private clock = new THREE.Clock();
   private ro: ResizeObserver;
   private ray = new THREE.Raycaster();
+  // place names: crisp HTML text placed over the globe each frame, more appear as you zoom in
+  private labelHost = document.createElement('div');
+  private labels: { el: HTMLSpanElement; at: THREE.Vector3; w0: THREE.Vector3; w1: THREE.Vector3; area: number; on: boolean }[] = [];
+  private labelKey = '';
+  setLabels(items: { tile: number; text: string; sub?: string }[]) {
+    this.labelHost.textContent = '';
+    this.labels = items.map(({ tile, text, sub }) => {
+      const t = TILES[tile], [x0, , x1] = tileGeoms()[tile].box;
+      const el = document.createElement('span');
+      el.className = 'glabel';
+      el.textContent = text;
+      if (sub) { const s = document.createElement('small'); s.textContent = sub; el.appendChild(s); }
+      el.style.display = 'none';
+      this.labelHost.appendChild(el);
+      return { el, at: mapToVec(t.x, t.y, 1.004), w0: mapToVec(x0, t.y, 1.004), w1: mapToVec(x1, t.y, 1.004), area: t.area, on: false };
+    });
+    this.labelKey = '';
+  }
+  private placeLabels() {
+    const v = this.view, w = this.host.clientWidth, h = this.host.clientHeight;
+    const key = v.matrixWorld.elements.map((x) => x.toFixed(4)).join() + w + 'x' + h + this.labels.length;
+    if (key === this.labelKey) return;
+    this.labelKey = key;
+    const eye = v.position, p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+    const taken: [number, number, number, number][] = [];
+    const order = this.labels.map((_, i) => i).sort((i, j) => this.labels[j].area - this.labels[i].area);
+    for (const i of order) {
+      const L = this.labels[i];
+      let show = L.at.dot(p.copy(eye).sub(L.at)) > 0.02; // facing us
+      let x = 0, y = 0, bw = 0, bh = 0;
+      if (show) {
+        p.copy(L.at).project(v); a.copy(L.w0).project(v); b.copy(L.w1).project(v);
+        x = (p.x + 1) / 2 * w; y = (1 - p.y) / 2 * h;
+        const span = Math.abs(b.x - a.x) / 2 * w;               // how wide the territory looks on screen
+        show = p.z < 1 && x > -40 && x < w + 40 && y > -20 && y < h + 20 && span > 46;
+        if (show) {
+          bw = [...L.el.firstChild!.textContent!].reduce((s, ch) => s + (ch > '\u1100' ? 11.5 : 6.4), 10); bh = L.el.childElementCount ? 26 : 15;
+          const r: [number, number, number, number] = [x - bw / 2, y - bh / 2 + 13, x + bw / 2, y + bh / 2 + 13];
+          show = !taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+          if (show) taken.push(r);
+        }
+      }
+      if (show !== L.on) { L.on = show; L.el.style.display = show ? '' : 'none'; }
+      if (show) L.el.style.transform = `translate(${x.toFixed(1)}px, ${(y + 13).toFixed(1)}px) translate(-50%, -50%)`;
+    }
+  }
   onTile?: (t: number) => void;
   onHover?: (t: number | null) => void;
 
@@ -64,6 +110,8 @@ export class GlobeScene {
     this.renderer.toneMappingExposure = 1.15;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(this.renderer.domElement);
+    this.labelHost.className = 'glabels';
+    host.appendChild(this.labelHost);
     this.renderer.domElement.style.display = 'block';
 
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.005, 200);
@@ -578,6 +626,7 @@ export class GlobeScene {
     (this.clouds.material as THREE.MeshStandardMaterial).opacity = Math.min(0.35, Math.max(0, (dist - 1.35) * 0.4));
     this.fx.update(dt);
     this.renderer.render(this.scene, this.view);
+    this.placeLabels();
   };
 
   dispose() {
@@ -586,6 +635,7 @@ export class GlobeScene {
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
+    this.labelHost.remove();
   }
 }
 

@@ -145,10 +145,7 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
     for (const t of TILES) {
       const ts = s.tiles[t.id];
       const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
-      if (t.kind === 'land') {
-        c.font = '600 4.2px Inter, sans-serif'; c.fillStyle = 'rgba(255,255,255,.55)';
-        c.fillText(t.name.replace(' — ', ' '), t.x, t.y + 9);
-      }
+      // place names are drawn as sharp text over the globe (scene labels), not into the texture
       const k = Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(t.area) * 0.45));
       c.save(); c.translate(t.x, t.y); c.scale(k, k); c.translate(-t.x, -t.y);
       owners.forEach(([o, n], i) => {

@@ -1,0 +1,168 @@
+/** Language setting. The UI is written in English; in Korean, visible text is swapped through the
+ *  dictionary below as it appears on screen (text, tooltips, labels), and place names are translated. */
+import { useEffect, useState } from 'react';
+import { KO } from './i18n-ko';
+
+export type Lang = 'en' | 'ko';
+const KEY = 'annex.lang';
+
+export function getLang(): Lang {
+  const v = localStorage.getItem(KEY);
+  if (v === 'en' || v === 'ko') return v;
+  return navigator.language?.toLowerCase().startsWith('ko') ? 'ko' : 'en';
+}
+/** Switching reloads the page: every screen is redrawn in the new language and the game reconnects. */
+export function setLang(l: Lang) {
+  localStorage.setItem(KEY, l);
+  location.reload();
+}
+export function useLang(): Lang {
+  const [l] = useState(getLang);
+  return l;
+}
+
+// ---------- place names ----------
+const COUNTRY: Record<string, string> = {
+  Fiji: '피지', Tanzania: '탄자니아', 'W. Sahara': '서사하라', Canada: '캐나다', USA: '미국', Kazakhstan: '카자흐스탄', Uzbekistan: '우즈베키스탄',
+  'Papua New Guinea': '파푸아뉴기니', Indonesia: '인도네시아', Argentina: '아르헨티나', Chile: '칠레', 'DR Congo': '콩고민주공화국', Somalia: '소말리아',
+  Kenya: '케냐', Sudan: '수단', Chad: '차드', Haiti: '아이티', 'Dominican Rep.': '도미니카공화국', Russia: '러시아', Bahamas: '바하마', Falklands: '포클랜드',
+  Norway: '노르웨이', Greenland: '그린란드', Kerguelen: '케르겔렌', 'East Timor': '동티모르', 'South Africa': '남아공', Lesotho: '레소토', Mexico: '멕시코',
+  Uruguay: '우루과이', Brazil: '브라질', Bolivia: '볼리비아', Peru: '페루', Colombia: '콜롬비아', Panama: '파나마', 'Costa Rica': '코스타리카',
+  Nicaragua: '니카라과', Honduras: '온두라스', 'El Salvador': '엘살바도르', Guatemala: '과테말라', Belize: '벨리즈', Venezuela: '베네수엘라',
+  Guyana: '가이아나', Suriname: '수리남', France: '프랑스', Ecuador: '에콰도르', 'Puerto Rico': '푸에르토리코', Jamaica: '자메이카', Cuba: '쿠바',
+  Zimbabwe: '짐바브웨', Botswana: '보츠와나', Namibia: '나미비아', Senegal: '세네갈', Mali: '말리', Mauritania: '모리타니', Benin: '베냉', Niger: '니제르',
+  Nigeria: '나이지리아', Cameroon: '카메룬', Togo: '토고', Ghana: '가나', 'Ivory Coast': '코트디부아르', Guinea: '기니', 'Guinea-Bissau': '기니비사우',
+  Liberia: '라이베리아', 'Sierra Leone': '시에라리온', 'Burkina Faso': '부르키나파소', 'C. African Rep.': '중앙아프리카', Congo: '콩고', Gabon: '가봉',
+  'Eq. Guinea': '적도기니', Zambia: '잠비아', Malawi: '말라위', Mozambique: '모잠비크', eSwatini: '에스와티니', Angola: '앙골라', Burundi: '부룬디',
+  Israel: '이스라엘', Lebanon: '레바논', Madagascar: '마다가스카르', Gambia: '감비아', Tunisia: '튀니지', Algeria: '알제리', Jordan: '요르단',
+  'United Arab Emirates': '아랍에미리트', Qatar: '카타르', Kuwait: '쿠웨이트', Iraq: '이라크', Oman: '오만', Cambodia: '캄보디아', Thailand: '태국',
+  Laos: '라오스', Myanmar: '미얀마', Vietnam: '베트남', 'North Korea': '북한', 'South Korea': '한국', Mongolia: '몽골', India: '인도', Bangladesh: '방글라데시',
+  Bhutan: '부탄', Nepal: '네팔', Pakistan: '파키스탄', Afghanistan: '아프가니스탄', Tajikistan: '타지키스탄', Kyrgyzstan: '키르기스스탄',
+  Turkmenistan: '투르크메니스탄', Iran: '이란', Syria: '시리아', Armenia: '아르메니아', Sweden: '스웨덴', Belarus: '벨라루스', Ukraine: '우크라이나',
+  Poland: '폴란드', Austria: '오스트리아', Hungary: '헝가리', Moldova: '몰도바', Romania: '루마니아', Lithuania: '리투아니아', Latvia: '라트비아',
+  Estonia: '에스토니아', Germany: '독일', Bulgaria: '불가리아', Greece: '그리스', Turkey: '튀르키예', Albania: '알바니아', Croatia: '크로아티아',
+  Switzerland: '스위스', Belgium: '벨기에', Netherlands: '네덜란드', Portugal: '포르투갈', Spain: '스페인', Ireland: '아일랜드', 'New Caledonia': '뉴칼레도니아',
+  'Solomon Is.': '솔로몬 제도', 'New Zealand': '뉴질랜드', Australia: '호주', 'Sri Lanka': '스리랑카', China: '중국', Taiwan: '대만', Italy: '이탈리아',
+  Denmark: '덴마크', UK: '영국', Iceland: '아이슬란드', Azerbaijan: '아제르바이잔', Georgia: '조지아', Philippines: '필리핀', Malaysia: '말레이시아',
+  Brunei: '브루나이', Slovenia: '슬로베니아', Finland: '핀란드', Slovakia: '슬로바키아', Czechia: '체코', Eritrea: '에리트레아', Japan: '일본',
+  Paraguay: '파라과이', Yemen: '예멘', 'Saudi Arabia': '사우디아라비아', Morocco: '모로코', Egypt: '이집트', Libya: '리비아', Ethiopia: '에티오피아',
+  Djibouti: '지부티', Somaliland: '소말릴란드', Uganda: '우간다', Rwanda: '르완다', Bosnia: '보스니아', Macedonia: '북마케도니아', Serbia: '세르비아',
+  Montenegro: '몬테네그로', Kosovo: '코소보', 'South Sudan': '남수단',
+};
+const REGION: Record<string, string> = {
+  North: '북부', South: '남부', East: '동부', West: '서부', Central: '중부',
+  Northeast: '북동부', Northwest: '북서부', Southeast: '남동부', Southwest: '남서부',
+};
+const SEA: Record<string, string> = {
+  'Arctic Ocean': '북극해', 'North Pacific': '북태평양', 'Gulf of Alaska': '알래스카만', 'Hudson Bay': '허드슨만', 'North Atlantic': '북대서양',
+  'North Sea': '북해', 'Bering Sea': '베링해', 'Sea of Japan': '동해', 'Sea of Okhotsk': '오호츠크해', Mediterranean: '지중해', 'Red Sea': '홍해',
+  'Arabian Sea': '아라비아해', 'Bay of Bengal': '벵골만', 'South China Sea': '남중국해', Caribbean: '카리브해', 'Indian Ocean': '인도양',
+  'South Pacific': '남태평양', 'South Atlantic': '남대서양', 'Coral Sea': '산호해', 'Southern Ocean': '남극해', 'Tasman Sea': '태즈먼해',
+  'Caspian Sea': '카스피해', 'Baltic Sea': '발트해', 'Gulf of Mexico': '멕시코만', 'Yellow Sea': '황해',
+};
+
+/** A tile name split for display: the country (or sea) and the part of it. */
+export function placeParts(name: string, lang = getLang()): { main: string; sub?: string } {
+  const [country, part] = name.split(' — ');
+  if (lang !== 'ko') return { main: country, sub: part };
+  const sea = name.match(/^(.*?)(?: (\d+|[IVXL]+))?$/);
+  if (sea && SEA[sea[1]]) return { main: SEA[sea[1]] + (sea[2] ? ' ' + sea[2] : '') };
+  let sub: string | undefined;
+  if (part) { const m = part.match(/^(\w+)(?: (\d+))?$/); sub = m && REGION[m[1]] ? REGION[m[1]] + (m[2] ? ' ' + m[2] : '') : part; }
+  return { main: COUNTRY[country] ?? country, sub };
+}
+export function placeName(name: string, lang = getLang()) {
+  const { main, sub } = placeParts(name, lang);
+  return sub ? `${main} ${lang === 'ko' ? '' : '— '}${sub}`.replace('  ', ' ') : main;
+}
+
+// ---------- on-screen translation ----------
+const SIZE_KO: Record<string, string> = { Small: '소형', Medium: '중형', Large: '대형', Huge: '초대형' };
+const PATTERNS: [RegExp, (...m: string[]) => string][] = [
+  [/^Turn (\d+)$/, (_, n) => `${n}턴`],
+  [/^Capital of (.+)$/, (_, n) => `${n}의 수도`],
+  [/^(.+): (\d+) cit(?:y|ies)$/, (_, n, k) => `${n}: 도시 ${k}개`],
+  [/^(\d+) cit(?:y|ies) max$/, (_, k) => `최대 도시 ${k}개`],
+  [/^(Small|Medium|Large|Huge) · (\d+) cit(?:y|ies) max$/, (_, z, k) => `${SIZE_KO[z]} · 최대 도시 ${k}개`],
+  [/^City \(#(\d+)\)$/, (_, k) => `도시 (#${k})`],
+  [/^need \+(\d+)$/, (_, k) => `+${k} 필요`],
+  [/^(\d+) mountain borders?$/, (_, k) => `산맥 경계 ${k}`],
+  [/^Waiting for (.+) to answer…$/, (_, n) => `${n}의 답을 기다리는 중…`],
+  [/^(.+) refuses peace in (.+)\. The battle begins\.$/, (_, a, b) => `${a}이(가) ${tr(b)}에서 평화를 거절했어요. 전투가 시작됩니다.`],
+];
+
+function tr(text: string): string {
+  const hit = KO[text];
+  if (hit !== undefined) return hit;
+  for (const [re, f] of PATTERNS) { const m = text.match(re); if (m) return f(...m); }
+  if (/ — /.test(text) || COUNTRY[text] || SEA[text.replace(/ \d+$/, '')]) {
+    const p = placeName(text, 'ko');
+    if (p !== text) return p;
+  }
+  return text;
+}
+
+/** Translate one piece of on-screen text, keeping its surrounding spaces. */
+export function t(text: string): string {
+  if (getLang() !== 'ko') return text;
+  const m = text.match(/^(\s*)([\s\S]*?)(\s*)$/)!;
+  if (!m[2] || !/[A-Za-z]/.test(m[2])) return text;
+  const out = tr(m[2]);
+  return out === m[2] ? text : m[1] + out + m[3];
+}
+
+const ATTRS = ['data-tip', 'title', 'aria-label', 'placeholder'];
+const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE']);
+
+function doText(n: Text) {
+  const p = n.parentElement;
+  if (!p || SKIP.has(p.tagName) || p.closest('[data-notr]')) return;
+  const v = n.nodeValue ?? '';
+  const out = t(v);
+  if (out !== v) n.nodeValue = out;
+}
+function doEl(el: Element) {
+  if (SKIP.has(el.tagName) && el.tagName !== 'INPUT') return;
+  for (const a of ATTRS) {
+    const v = el.getAttribute(a);
+    if (v) { const out = t(v); if (out !== v) el.setAttribute(a, out); }
+  }
+}
+function walk(root: Node) {
+  if (root.nodeType === Node.TEXT_NODE) { doText(root as Text); return; }
+  if (root.nodeType !== Node.ELEMENT_NODE) return;
+  doEl(root as Element);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (n.nodeType === Node.TEXT_NODE) doText(n as Text); else doEl(n as Element);
+  }
+}
+
+let started = false;
+export function startTranslator() {
+  if (started || getLang() !== 'ko') return;
+  started = true;
+  document.documentElement.lang = 'ko';
+  walk(document.body);
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'characterData') doText(m.target as Text);
+      else if (m.type === 'attributes') doEl(m.target as Element);
+      else m.addedNodes.forEach(walk);
+    }
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  // native confirm/alert dialogs
+  const c = window.confirm.bind(window), al = window.alert.bind(window);
+  window.confirm = (msg?: string) => c(msg && t(msg));
+  window.alert = (msg?: string) => al(msg && t(msg));
+}
+
+export function LangToggle({ className = 'small' }: { className?: string }) {
+  const l = useLang();
+  useEffect(() => { startTranslator(); }, []);
+  return (
+    <button className={className} data-notr="" aria-label="Language / 언어" title="Language / 언어" onClick={() => setLang(l === 'ko' ? 'en' : 'ko')}>
+      {l === 'ko' ? 'EN' : '한국어'}
+    </button>
+  );
+}

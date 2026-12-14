@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 // Hard-power dashboard: compares nations on economy, population, science and defence.
 // Fair intelligence: the map (cities, resource sources), technology and satellites in orbit are public;
 // other nations' forces count only where you can see them (fog of war), marked "≥ seen".
@@ -100,8 +101,9 @@ export function PowerPanel({ s, me, onClose }: { s: GameState; me: string; onClo
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const ns = nationPower(s, me);
   const fogTip = 'Only forces you can see: your territory and units, battles, and your satellites. The real number may be higher.';
-  return (
-    <div className="modal-back" onClick={onClose}>
+  // portal: the top bar is frosted glass (backdrop-filter), which would trap a fixed overlay inside it
+  return createPortal(
+    <div className="modal-back power-back" onClick={onClose}>
       <div className="modal power" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Hard power">
         <div className="power-head">
           <h2><Icon n="power" size={20} /> Hard power</h2>
@@ -119,7 +121,7 @@ export function PowerPanel({ s, me, onClose }: { s: GameState; me: string; onClo
             </div>
           ))}
         </div>
-        <table className="power-table">
+        <div className="power-scroll"><table className="power-table">
           <thead><tr><th />{ns.map((n) => <th key={n.id} style={{ color: n.color }}>{n.name}</th>)}</tr></thead>
           {GROUPS.map((g) => (
             <tbody key={g.title}>
@@ -143,8 +145,8 @@ export function PowerPanel({ s, me, onClose }: { s: GameState; me: string; onClo
               })}
             </tbody>
           ))}
-        </table>
+        </table></div>
       </div>
-    </div>
+    </div>, document.body,
   );
 }
