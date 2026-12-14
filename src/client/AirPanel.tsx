@@ -1,6 +1,6 @@
 // Air defense UI: rules of engagement, research, radar controls and the air-war log.
 import { useState } from 'react';
-import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS } from '../shared/data';
+import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS , INTERCEPT_RANGE_KM } from '../shared/data';
 import { TILES } from '../shared/map';
 import type { AirPolicy, GameState, Player } from '../shared/types';
 import { act } from './net';
@@ -90,6 +90,20 @@ export function TileAirPanel({ s, p, tile }: { s: GameState; p: Player; tile: nu
   return (
     <div className="section"><h3><Icon n="airdef" size={14} />Air installations</h3>
       {bases.map(([o, n]) => <span key={o} style={{ fontSize: 13 }}>🛫 {name(o)}: {n} airbase{n > 1 ? 's' : ''}{o === p.id ? ` · ${ts.sorties?.[o] ?? 0}/${n * 4} sorties used` : ''}</span>)}
+      {(ts.airbases?.[p.id] ?? 0) > 0 && (() => {
+        const ready = Object.values(s.units).filter((u) => u.owner === p.id && u.tile === tile && u.type === 'fighter' && !u.carriedBy && !u.battle && !u.fought).length;
+        const km = INTERCEPT_RANGE_KM(p.tech?.avionics ?? 0);
+        return <>
+          <span className={ready ? 'landok' : 'landbad'}>{ready ? `✈ ${ready} fighter${ready > 1 ? 's' : ''} on alert here: scramble against detected enemy aircraft within ${km} km.` : 'No fighters here: this airbase cannot intercept. Move fighters onto this territory (they land here at the end of the turn).'}</span>
+          <details style={{ fontSize: 12 }}><summary className="muted">How interception works</summary>
+            <ul style={{ margin: '4px 0', paddingLeft: 18 }}>
+              <li>Only fighters standing on a territory with your airbase intercept. Bombers never intercept.</li>
+              <li>The enemy must be detected first: by a radar facing that way, a SAM on the route, or anti-air guns against low flights.</li>
+              <li>Each airbase allows 4 sorties per turn; up to 3 airbases per territory. Range grows with avionics research.</li>
+              <li>Your air-defence policy (Weapons free / tight / hold) decides whom they engage.</li>
+              <li>Interceptions cost nothing extra: a fighter's upkeep is the same whether it flies or waits.</li>
+            </ul></details></>;
+      })()}
       {radars.map((r) => r.owner === p.id
         ? <RadarControl key={r.id} tile={tile} id={r.id} facing={r.facing} emitting={r.emitting} canAdjust={canAdjust} tier={p.tech?.radar ?? 1} />
         : <span key={r.id} style={{ fontSize: 13 }}>📡 {name(r.owner)} radar · {r.emitting ? 'emitting' : 'silent'}</span>)}

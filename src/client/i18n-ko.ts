@@ -275,5 +275,12 @@ export const KO: Record<string, string> = {
   'Anti-Air Gun': '대공포', 'Bomber': '폭격기', 'City': '도시', 'Airbase': '공군기지', 'Radar': '레이더', 'Radar site': '레이더 기지',
   'Oil well': '유정', 'Oil wells': '유정', 'Iron mine': '철광산', 'Iron mines': '철광산', 'Farmland': '농지', 'Farmlands': '농지',
   'Build Oil well': '유정 건설', 'Build Iron mine': '철광산 건설', 'Build Farmland': '농지 건설',
-  'Center on capital': '수도로 이동', 'Help': '도움말', 'Explain this screen again.': '이 화면 설명 다시 보기', 'cities': '도시', 'city': '도시', 'Small': '소형', 'Medium': '중형', 'Large': '대형', 'Huge': '초대형', 'Defence': '국방', 'Enrichment': '농축', 'Missiles': '미사일', '🛬 Aircraft here land automatically at the end of the turn (friendly land). No button needed.': '🛬 이곳의 항공기는 턴이 끝날 때 자동으로 착륙해요(아군 땅). 따로 누를 버튼은 없어요.', 'Close': '닫기', 'Yes': '예', 'No': '아니요', 'OK': '확인',
+  'Center on capital': '수도로 이동', 'Help': '도움말', 'Explain this screen again.': '이 화면 설명 다시 보기', 'cities': '도시', 'city': '도시', 'Small': '소형', 'Medium': '중형', 'Large': '대형', 'Huge': '초대형', 'Defence': '국방', 'Enrichment': '농축', 'Missiles': '미사일', '🛬 Aircraft here land automatically at the end of the turn (friendly land). No button needed.': '🛬 이곳의 항공기는 턴이 끝날 때 자동으로 착륙해요(아군 땅). 따로 누를 버튼은 없어요.', 'No fighters here: this airbase cannot intercept. Move fighters onto this territory (they land here at the end of the turn).': '여기에 전투기가 없어 이 비행장은 요격할 수 없어요. 전투기를 이 영토로 옮기세요(턴이 끝날 때 여기에 착륙해요).',
+  'How interception works': '요격은 어떻게 하나요',
+  'Only fighters standing on a territory with your airbase intercept. Bombers never intercept.': '내 비행장이 있는 영토에 있는 전투기만 요격해요. 폭격기는 요격하지 않아요.',
+  'The enemy must be detected first: by a radar facing that way, a SAM on the route, or anti-air guns against low flights.': '먼저 적기를 탐지해야 해요: 그쪽을 향한 레이더, 경로 위의 SAM, 저고도 비행이면 대공포.',
+  'Each airbase allows 4 sorties per turn; up to 3 airbases per territory. Range grows with avionics research.': '비행장 하나당 턴마다 4회 출격, 영토당 비행장은 최대 3개. 항전 연구로 사거리가 늘어요.',
+  'Your air-defence policy (Weapons free / tight / hold) decides whom they engage.': '방공 방침(자유 교전 / 제한 교전 / 교전 안 함)에 따라 누구와 싸울지 정해져요.',
+  'Interceptions cost nothing extra: a fighter\'s upkeep is the same whether it flies or waits.': '요격에 추가 비용은 없어요. 전투기 유지비는 출격하든 대기하든 같아요.',
+  'Air installations': '항공 시설', 'Close': '닫기', 'Yes': '예', 'No': '아니요', 'OK': '확인',
 };
