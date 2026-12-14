@@ -267,8 +267,13 @@ export class GlobeScene {
     });
   }
 
+  private unitsKey = '';
   setUnits(units: Record<string, Unit>, colors: Record<string, string>) {
-    this.lastUnits = units; this.colors = colors; this.unitsDirty = true;
+    this.lastUnits = units; this.colors = colors;
+    // rebuild the 3D stacks only when what they show changed
+    let k = JSON.stringify(colors);
+    for (const u of Object.values(units)) k += `|${u.id},${u.tile},${u.owner},${u.type},${u.carriedBy ?? ''},${u.pos ? Math.round(u.pos.u * 50) + ',' + Math.round(u.pos.v * 50) : ''},${u.facing ?? ''}`;
+    if (k !== this.unitsKey) { this.unitsKey = k; this.unitsDirty = true; }
   }
 
   private rebuildUnits() {

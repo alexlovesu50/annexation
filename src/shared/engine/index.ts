@@ -28,6 +28,7 @@ export function applyAction(state: GameState, pid: string, a: Action, now = Date
   try {
     dispatch(s, pid, a, now);
     tryAdvance(s, now);
+    trimHistory(s);
     s.version++;
     return { ok: true, state: s };
   } catch (e) {
@@ -35,6 +36,13 @@ export function applyAction(state: GameState, pid: string, a: Action, now = Date
     console.error(e);
     return { ok: false, error: (e as Error).message || 'Internal error', state };
   }
+}
+
+/** Old log lines, chat and air reports are dropped so the state sent to every player stays small. */
+function trimHistory(s: GameState) {
+  if (s.log.length > 400) s.log = s.log.slice(-400);
+  if (s.chat.length > 300) s.chat = s.chat.slice(-300);
+  if (s.airEvents && s.airEvents.length > 150) s.airEvents = s.airEvents.slice(-150);
 }
 
 function requireAlive(s: GameState, pid: string) {

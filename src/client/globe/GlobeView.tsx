@@ -3,7 +3,7 @@ import type { Unit } from '../../shared/types';
 import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
 import { paintMap } from './paint';
-import { observedTiles, orbitClock } from '../../shared/engine/space';
+import { coveredBy, observedTiles, orbitClock } from '../../shared/engine/space';
 import { loadEarth, loadUnitModels } from './assets';
 
 const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '');
@@ -25,12 +25,30 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
   // repaint the texture only when something drawn on it changed
   const hk = key(highlight), ak = key(attackable), bk = key(boosted);
   const sets = useMemo(() => ({ highlight, attackable, boosted }), [hk, ak, bk]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The 4096×2048 texture is expensive to redraw and upload (worst on phones), so it is redrawn only when
+  // something it shows changed — ownership, fog, satellites, capitals, radars, weather — at most once a frame.
+  const paintKey = useMemo(() => {
+    const live = s.phase !== 'lobby' && !!me && s.players.some((p) => p.id === me);
+    return JSON.stringify([
+      s.tiles.map((t) => [t.cities, t.radars]),
+      live ? [...observedTiles(s, me!)].sort((a, b) => a - b) : null,
+      me ? [...coveredBy(s, me)] : null,
+      s.players.map((p) => [p.color, p.capitalTile, p.capitalGeneral ? s.units[p.capitalGeneral]?.tile : null, p.tech?.radar]),
+      s.weatherNext, s.phase === 'lobby',
+    ]);
+  }, [s.tiles, s.players, s.units, s.phase, s.satellites, s.weatherNext, me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const latest = useRef(s); latest.current = s;
+  const paintRaf = useRef(0);
   useEffect(() => {
-    const g = scene.current;
-    if (!g) return;
-    paintMap(g.canvas, { s, mode, me, ...sets, earth: earthImg });
-    g.textureChanged();
-  }, [s.tiles, s.players, s.units, s.phase, s.satellites, s.weatherNext, s.battles, mode, sets, me, earthImg]);
+    cancelAnimationFrame(paintRaf.current);
+    paintRaf.current = requestAnimationFrame(() => {
+      const g = scene.current;
+      if (!g) return;
+      paintMap(g.canvas, { s: latest.current, mode, me, ...sets, earth: earthImg });
+      g.textureChanged();
+    });
+    return () => cancelAnimationFrame(paintRaf.current);
+  }, [paintKey, mode, sets, me, earthImg]);
 
   // optional high-fidelity assets (realism v2 M3)
   useEffect(() => {

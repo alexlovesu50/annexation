@@ -39,7 +39,7 @@ function save() {
     saveTimer = null;
     if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
     writeFileSync(DATA_FILE, JSON.stringify(Object.fromEntries(rooms)));
-  }, 1000);
+  }, 3000); // writing every room blocks the server briefly, so not more often than this
 }
 load();
 
@@ -51,19 +51,34 @@ if (existsSync(dist)) {
   app.get('*', (_req, res) => res.sendFile(join(dist, 'index.html')));
 }
 const http = createServer(app);
-const io = new Server(http, { cors: { origin: true } });
+// compress state messages: they are large, repetitive JSON
+const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 2048 } });
 
 const code = () => randomBytes(3).toString('hex').toUpperCase();
 const token = () => randomBytes(16).toString('hex');
 
-function broadcast(roomId: string) {
+// Sending the whole state after every AI action floods phones late in the game (hundreds of units).
+// People's own actions go out at once; AI and timer updates are merged into at most ~3 sends a second.
+const SEND_GAP = 350;
+const lastSent = new Map<string, number>();
+const pendingSend = new Map<string, NodeJS.Timeout>();
+function sendState(roomId: string) {
   const room = rooms.get(roomId);
+  const t = pendingSend.get(roomId);
+  if (t) { clearTimeout(t); pendingSend.delete(roomId); }
   if (!room) return;
+  lastSent.set(roomId, Date.now());
   for (const [, sock] of io.of('/').sockets) {
     if (sock.data.roomId !== roomId) continue;
     room.seen = Date.now();
     sock.emit('state', redactFor(room.state, sock.data.playerId));
   }
+}
+function broadcast(roomId: string, now = false) {
+  if (!rooms.has(roomId)) return;
+  const since = Date.now() - (lastSent.get(roomId) ?? 0);
+  if (now || since >= SEND_GAP) sendState(roomId);
+  else if (!pendingSend.has(roomId)) pendingSend.set(roomId, setTimeout(() => sendState(roomId), SEND_GAP - since));
   save();
   scheduleBots(roomId);
 }
@@ -131,7 +146,7 @@ io.on('connection', (sock) => {
     rooms.set(roomId, { state: createGame(roomId, pid, String(name || 'Host')), tokens: { [t]: pid } });
     bind(sock, roomId, pid);
     ack({ ok: true, roomId, token: t, playerId: pid });
-    broadcast(roomId);
+    broadcast(roomId, true);
   });
 
   sock.on('join', ({ roomId, name }: { roomId: string; name: string }, ack: Ack) => {
@@ -147,7 +162,7 @@ io.on('connection', (sock) => {
     room.tokens[t] = pid;
     bind(sock, room.state.id, pid);
     ack({ ok: true, roomId: room.state.id, token: t, playerId: pid });
-    broadcast(room.state.id);
+    broadcast(room.state.id, true);
   });
 
   sock.on('resume', ({ roomId, token: t }: { roomId: string; token: string }, ack: Ack) => {
@@ -156,7 +171,7 @@ io.on('connection', (sock) => {
     if (!room || !pid) return ack({ ok: false, error: 'Session expired' });
     bind(sock, room.state.id, pid);
     ack({ ok: true, roomId: room.state.id, token: t, playerId: pid });
-    broadcast(room.state.id);
+    broadcast(room.state.id, true);
   });
 
   // the Home screen asks which of this device's saved games still exist (only with a valid seat token)
@@ -180,7 +195,7 @@ io.on('connection', (sock) => {
     if (!r.ok) return ack?.({ ok: false, error: r.error });
     room.state = r.state;
     ack?.({ ok: true });
-    broadcast(room.state.id);
+    broadcast(room.state.id, true);
   });
 
   sock.on('disconnect', () => {
