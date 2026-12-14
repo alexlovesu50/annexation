@@ -2,6 +2,7 @@
 // when a file is missing the game keeps using the procedural models and painted map.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { UnitType } from '../../shared/types';
 
 /** public/assets/units/manifest.json: { "tank": { "lods": ["lod0.glb", "lod1.glb"], "yaw": 0, "size": 1 } } */
@@ -172,9 +173,14 @@ export function realUnit(type: UnitType, color: string): THREE.Object3D | null {
 const structures = new Map<string, Promise<THREE.Object3D | null>>();
 const loadedStructures = new Map<string, THREE.Object3D>();
 /** Facing and trimming per structure model (same meaning as in the unit manifest). */
-const STRUCTURE: Record<string, UnitEntry> = {
+interface StructureEntry extends UnitEntry {
+  /** Split off everything above height `y` (normalized model, 1 unit long) as a part named Spin that turns about (x, z). */
+  spin?: { y: number; x: number; z: number };
+}
+const STRUCTURE: Record<string, StructureEntry> = {
   satellite: { lods: [] },
-  radar: { lods: [] },
+  // the dish and its yoke sit on a narrow pedestal neck: cut there and turn the dish about the neck
+  radar: { lods: [], spin: { y: 0.47, x: 0.007, z: -0.06 } },
   mrbm_launcher: { lods: [], yaw: 90 },
 };
 /** Bake rigged (skinned) meshes into plain meshes in their bind pose, so they clone and scale like any model. */
@@ -194,13 +200,50 @@ function bakeSkins(root: THREE.Object3D) {
     sm.parent!.add(m); sm.parent!.remove(sm);
   }
 }
+/** Split a model in two at height `cut.y`: the base, and a part named Spin on a pivot at (x, z) that can turn about Y.
+ *  Each triangle goes to the part its centre lies in; geometry is baked into the model's own space. */
+function splitSpin(root: THREE.Object3D, cut: { y: number; x: number; z: number }) {
+  root.updateMatrixWorld(true);
+  const out = new THREE.Group();
+  const spin = new THREE.Group(); spin.name = 'Spin'; spin.position.set(cut.x, 0, cut.z); out.add(spin);
+  const shift = new THREE.Matrix4().makeTranslation(-cut.x, 0, -cut.z);
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
+    const pos = g.attributes.position;
+    const parts = [[], []] as number[][];
+    for (let t = 0; t < pos.count; t += 3) {
+      const cy = (pos.getY(t) + pos.getY(t + 1) + pos.getY(t + 2)) / 3;
+      parts[cy > cut.y ? 1 : 0].push(t);
+    }
+    parts.forEach((tris, top) => {
+      if (!tris.length) return;
+      const arr = new Float32Array(tris.length * 9);
+      tris.forEach((t, k) => { for (let v = 0; v < 3; v++) { arr[k * 9 + v * 3] = pos.getX(t + v); arr[k * 9 + v * 3 + 1] = pos.getY(t + v); arr[k * 9 + v * 3 + 2] = pos.getZ(t + v); } });
+      let pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      pg = mergeVertices(pg); pg.computeVertexNormals();
+      if (top) pg.applyMatrix4(shift);
+      pg.computeBoundingBox(); pg.computeBoundingSphere();
+      const mesh = new THREE.Mesh(pg, m.material); mesh.castShadow = mesh.receiveShadow = true;
+      (top ? spin : out).add(mesh);
+    });
+  });
+  return out;
+}
 /** Loads one structure model; resolves null (and the procedural model stays) when it is missing. */
 export function loadStructure(id: string) {
   let p = structures.get(id);
   if (!p && classicModels()) { p = Promise.resolve(null); structures.set(id, p); }
   if (!p) {
     p = new GLTFLoader().loadAsync(`${BASE}structures/${id}/model.glb`)
-      .then((g) => { bakeSkins(g.scene); const m = normalize(g.scene, { size: 1, ...(STRUCTURE[id] ?? { lods: [] }) }); loadedStructures.set(id, m); return m; })
+      .then((g) => {
+        bakeSkins(g.scene);
+        const spec = STRUCTURE[id] ?? { lods: [] };
+        let m = normalize(g.scene, { size: 1, ...spec });
+        if (spec.spin) m = splitSpin(m, spec.spin);
+        loadedStructures.set(id, m); return m;
+      })
       .catch(() => null);
     structures.set(id, p);
   }

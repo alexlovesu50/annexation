@@ -303,7 +303,13 @@ export class GlobeScene {
       many(ts.sources.grain, () => farm(accent, a));
       many(ts.enrichment, () => enrichment(accent, a));
       for (const [o, n] of Object.entries(ts.airbases ?? {})) many(n, () => airbase(colors[o] ?? accent));
-      for (const r of ts.radars ?? []) items.push(realStructure('radar', colors[r.owner] ?? accent, 1, 0.3) ?? radar(colors[r.owner] ?? accent, r.emitting, a));
+      for (const r of ts.radars ?? []) {
+        const m = realStructure('radar', colors[r.owner] ?? accent, 1, 0.3);
+        // an emitting radar turns its dish
+        const dish = m?.getObjectByName('Spin');
+        if (dish && r.emitting) a.spin.push({ obj: dish, axis: 'y', speed: 0.9 });
+        items.push(m ?? radar(colors[r.owner] ?? accent, r.emitting, a));
+      }
       // nuclear missiles deployed here (not at sea, not in flight) stand on their launch trucks
       for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const m = realStructure('mrbm_launcher', colors[n.owner] ?? accent, n.kind === 'ICBM' ? 1.35 : 1.1, 0.55); if (m) items.push(m); }
       if (Object.values(ts.bunkers).some((n) => n > 0)) items.push(bunker());
