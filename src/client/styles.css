@@ -468,3 +468,11 @@ input, select { background: rgba(13, 21, 38, .8); }
 .savedhead { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .savedgame { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
 .savedgame small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- tablets held upright (Galaxy Tab etc.): full-width map with a bottom sheet, a bit more map than on phones ---- */
+@media (orientation: portrait) and (min-width: 601px) and (max-width: 1100px) {
+  .game { --side-w: 0px; --side-h: 40dvh; }
+  .main > .side { top: auto; left: 0; width: auto; height: var(--side-h); border-left: none; border-top: 1px solid rgba(255,255,255,.1); border-radius: 14px 14px 0 0; }
+  .game .tut { bottom: calc(var(--side-h) + 12px); }
+  .sidebody { padding: 12px 16px; }
+}
