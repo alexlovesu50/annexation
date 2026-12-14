@@ -573,3 +573,15 @@ table.mkt th { font-weight: 500; color: var(--muted, #94a3b8); }
 .tech.locked { opacity: .6; }
 .tech .teff { font-size: 12px; color: #cbd5e1; line-height: 1.35; }
 @media (max-width: 600px) { .side .tabs button { padding-left: 4px; padding-right: 4px; font-size: 12.5px; } }
+
+/* diplomacy */
+.subhead { font-size: 12px; font-weight: 700; opacity: .8; margin: 8px 0 4px; text-transform: uppercase; letter-spacing: .04em; }
+.motion { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px 8px; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; background: rgba(255,255,255,.03); }
+.motion.table { border-style: dashed; }
+.motion select { max-width: 100%; }
+.votes { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.vote { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.vote.yes { color: var(--ok, #4ade80); } .vote.no { color: #f87171; } .vote.none { opacity: .6; }
+.speech { font-size: 12px; font-style: italic; opacity: .9; border-left: 2px solid rgba(255,255,255,.2); padding-left: 6px; }
+.speech b { font-style: normal; }
+.res-row { display: flex; gap: 6px; align-items: center; font-size: 12.5px; padding: 2px 0; }

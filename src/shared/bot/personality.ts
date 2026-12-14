@@ -2,6 +2,7 @@
 // and talks. Pure functions over the game state.
 import type { Action, BotMemory, BotStyle, GameState, Player, Trade, TradeBundle, UnitType } from '../types';
 import { cityTotal } from '../engine/helpers';
+import { relationOf, sanctioned } from '../engine/worldrules';
 import { DEFAULT_BOT_STYLE } from './styles';
 
 export const VALUE: Record<UnitType, number> = {
@@ -78,7 +79,7 @@ export function isTarget(s: GameState, p: Player, o: string): boolean {
   switch (styleOf(p)) {
     case 'neutral': case 'merchant': return false;
     case 'expansionist': return true;
-    case 'opportunist': return strength(s, o) < strength(s, p.id) * 0.75 || atWarWithOthers(s, o, p.id);
+    case 'opportunist': return relationOf(s, p.id, o) < 40 && (strength(s, o) < strength(s, p.id) * 0.75 || atWarWithOthers(s, o, p.id) || relationOf(s, p.id, o) <= -60);
     case 'dictator':
       return o === mem?.enemy || (mem?.stability ?? 0) <= -2 || (mem?.mood === 'hostile' && whim(p.id, s.turn, o) < 0.25);
     default: return false;
@@ -192,9 +193,13 @@ export function explainTrade(s: GameState, p: Player, t: Trade): { accept: boole
   // soft power: a nation with far more culture is admired, and gets a little more slack (up to 10%)
   const from = s.players.find((x) => x.id === t.from);
   const admire = Math.max(0, Math.min(0.1, ((from?.culture ?? 0) - (p.culture ?? 0)) / 400));
-  const tol = params(p).generosity + admire;
+  // relations: friends give a little more slack, rivals want more (up to ±8%)
+  const rel = relationOf(s, p.id, t.from) / 1250;
+  const tol = params(p).generosity + admire + rel;
   const need = -tol * gives;
   if (admire >= 0.03) reasons.push('They admire your culture, which makes them a little more generous.');
+  if (rel >= 0.02) reasons.push('Good relations make them more generous.');
+  if (rel <= -0.02) reasons.push('Poor relations make them drive a harder bargain.');
   const accept = gets - gives >= need;
   reasons.push(`They value your side at ${gets.toFixed(1)} and their side at ${gives.toFixed(1)}.`);
   reasons.push(tol > 0 ? `As ${style === 'dictator' ? 'a cordial dictatorship' : 'a ' + style + ' nation'} they accept losing up to ${Math.round(tol * 100)}%.`
@@ -215,7 +220,7 @@ export function tradeOffer(s: GameState, p: Player): Action | null {
   const lack = [...RES_KEYS].sort((a, b) => p.res[a] - p.res[b])[0];
   if (surplus === lack || p.res[surplus] < 30 || p.res[lack] >= 15) return null;
   const partners = s.players.filter((x) => !x.isIndependent && x.alive && x.id !== p.id && mem.proposed[x.id] !== s.turn
-    && !isTarget(s, p, x.id) && x.res[lack] >= 12)
+    && !isTarget(s, p, x.id) && x.res[lack] >= 12 && !sanctioned(s, x.id) && !sanctioned(s, p.id))
     .sort((a, b) => b.res[lack] - a.res[lack]);
   const partner = partners[0];
   if (!partner) return null;

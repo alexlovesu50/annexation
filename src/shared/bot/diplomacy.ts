@@ -1,0 +1,161 @@
+/** AI nations in the World Assembly and in diplomacy: they table resolutions that suit their temperament,
+ *  vote by self-interest and friendship (with a short speech), open embassies, send aid, denounce rivals
+ *  and commission great works. */
+import type { Action, ArtKind, BotStyle, GameState, Player, Proposal, ResolutionKind, Vote } from '../types';
+import { has } from '../tech';
+import { canPay, priceOf } from '../engine/helpers';
+import { finOf, stabilityOf } from '../engine/finance';
+import { sessionOpen, embassyCost, worldOf, assemblyOf } from '../engine/assembly';
+import { ART, ART_ORDER, RESOLUTIONS, artCost, hasEmbassy, inForce, relationOf } from '../engine/worldrules';
+import { memoryOf, strength, styleOf, whim } from './personality';
+
+const alive = (s: GameState) => s.players.filter((x) => x.alive && !x.isIndependent);
+const attackedBy = (s: GameState, p: Player, o: string) => (memoryOf(p).grudges[o] ?? -99) >= s.turn - 3;
+const aggressor = (s: GameState, o: string) => s.battles.some((b) => b.attacker === o && !s.players.find((x) => x.id === b.defender)?.isIndependent);
+const hasNukes = (s: GameState, id: string) => Object.values(s.nukes).some((n) => n.owner === id);
+
+/** How much this AI likes a resolution (positive: vote yes). */
+export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind' | 'by' | 'target'>): number {
+  const st = styleOf(p);
+  const pick = (m: Partial<Record<BotStyle, number>>, d = 0) => m[st] ?? d;
+  const w = worldOf(s);
+  const me = p.id, t = r.target;
+  const enemy = t && t !== me && (attackedBy(s, p, t) || memoryOf(p).enemy === t);
+  const gdps = alive(s).map((x) => finOf(x).gdp).sort((a, b) => a - b);
+  const poor = finOf(p).gdp <= gdps[Math.floor(gdps.length / 2)];
+  const strongest = alive(s).every((x) => strength(s, x.id) <= strength(s, me));
+  let v = 0;
+  switch (r.kind) {
+    case 'world_expo': case 'olympics':
+      v = t === me ? 4 : 0.3 + relationOf(s, me, t!) / 40 + pick({ neutral: 0.5, merchant: 0.4 });
+      if (r.kind === 'olympics' && t !== me) v += pick({ expansionist: -0.6, dictator: -0.6 });
+      break;
+    case 'cultural_exchange': v = pick({ neutral: 1.5, merchant: 1, opportunist: 0.4, expansionist: 0, dictator: -0.8 }); break;
+    case 'climate_accord': v = pick({ neutral: 1.4, merchant: 0, opportunist: 0.2, expansionist: -0.5, dictator: -1 }) + (w.pollution - 35) / 25 - (finOf(p).lastOil ?? 0) / 30; break;
+    case 'reforestation': v = pick({ neutral: 1, merchant: 0.2 }, -0.2) + (w.pollution - 30) / 20; break;
+    case 'free_trade': v = pick({ merchant: 2.2, opportunist: 1, neutral: 0.8, expansionist: 0, dictator: -1.2 }); break;
+    case 'development_fund': v = (poor ? 2 : -1.2) + pick({ neutral: 0.6 }); break;
+    case 'pandemic_preparedness': v = pick({ neutral: 1.4, merchant: 0.6, opportunist: 0.3 }, 0) + (w.epidemic ? 1.5 : 0) - 0.3; break;
+    case 'global_vaccination': v = w.epidemic?.cases[me] !== undefined ? 4 : 1.5; break;
+    case 'sanctions': case 'condemn_aggression':
+      if (t === me) return -5;
+      v = (enemy ? 2.5 : 0) - relationOf(s, me, t!) / 25 + (aggressor(s, t!) ? pick({ neutral: 1.2, merchant: 0.6 }, 0.3) : -0.6);
+      if (r.kind === 'sanctions') v += pick({ merchant: -0.6, dictator: 0.3 });
+      if (r.kind === 'condemn_aggression') v += pick({ dictator: -0.8, expansionist: -0.4 });
+      break;
+    case 'arms_limitation': v = (strongest ? -2 : 1) + pick({ neutral: 1.5, merchant: 0.8, expansionist: -2, dictator: -2.5 }); break;
+    case 'nuclear_test_ban': v = (hasNukes(s, me) ? -2 : 0.8) + pick({ neutral: 1.8, merchant: 0.8, dictator: -2, expansionist: -0.6 }); break;
+  }
+  if (r.by !== me && r.by !== t) v += relationOf(s, me, r.by) / 60;
+  return v;
+}
+
+const SPEECH: Record<ResolutionKind, [string, string]> = {
+  world_expo: ['An Expo brings nations together and shows the best of what we make.', 'An Expo is a costly show; the money is needed at home.'],
+  cultural_exchange: ['Nations that know each other’s art and people rarely go to war.', 'Our culture is our own; we will not dilute it.'],
+  olympics: ['Let the world compete in stadiums, not on battlefields.', 'Games and truces only tie the hands of honest nations.'],
+  climate_accord: ['Pollution knows no borders. We must act together, now.', 'Our industry and oil feed our people; we will not cut them.'],
+  reforestation: ['Every tree planted is a harvest saved for our grandchildren.', 'We cannot afford new levies this year.'],
+  free_trade: ['Open markets make every nation richer.', 'Free trade only serves the richest nations.'],
+  sanctions: ['Aggression must have a price. No trade with the aggressor.', 'Sanctions punish ordinary people, not their rulers.'],
+  development_fund: ['A poorer neighbor is a dangerous neighbor. Let us share.', 'Each nation must stand on its own feet.'],
+  pandemic_preparedness: ['Disease does not wait. Preparation saves lives.', 'This is a needless expense in a healthy world.'],
+  global_vaccination: ['Vaccinate everyone, everywhere, or no one is safe.', 'We will manage our own health.'],
+  condemn_aggression: ['The world must name aggression for what it is.', 'We will not take sides in other nations’ quarrels.'],
+  arms_limitation: ['Fewer weapons, fewer wars.', 'Disarmament is surrender by another name.'],
+  nuclear_test_ban: ['Nuclear weapons threaten every nation on earth. Ban them.', 'Our deterrent keeps the peace. We will not give it up.'],
+};
+const SPEECH_SELF_TARGET = 'This resolution is an insult to our nation. We reject it.';
+const SPEECH_HOST = 'We would be honored to host the world.';
+
+function voteAction(s: GameState, p: Player): Action | null {
+  if (!sessionOpen(s)) return null;
+  const todo = assemblyOf(s).proposals.find((x) => !x.votes[p.id]);
+  if (!todo) return null;
+  const v = judgeResolution(s, p, todo);
+  const vote: Vote = v > 0.5 ? 'yes' : v < -0.5 ? 'no' : 'abstain';
+  // speak on about half the motions (always when it concerns us)
+  const concerns = todo.target === p.id;
+  const speak = concerns || whim(p.id, todo.id, 'speak') < 0.5;
+  let speech: string | undefined;
+  if (speak && vote !== 'abstain') {
+    speech = concerns ? (vote === 'yes' ? SPEECH_HOST : SPEECH_SELF_TARGET) : SPEECH[todo.kind][vote === 'yes' ? 0 : 1];
+  }
+  return { t: 'vote', proposalId: todo.id, vote, speech };
+}
+
+/** What this AI would table this session (null: nothing). */
+function proposalFor(s: GameState, p: Player): { kind: ResolutionKind; target?: string } | null {
+  const st = styleOf(p);
+  const w = worldOf(s);
+  const others = alive(s).filter((x) => x.id !== p.id);
+  const foe = others.find((o) => attackedBy(s, p, o.id) || memoryOf(p).enemy === o.id);
+  const ideas: { kind: ResolutionKind; target?: string }[] = [];
+  if (w.epidemic) ideas.push({ kind: 'global_vaccination' });
+  if (w.pollution > 45 && st !== 'dictator') ideas.push({ kind: 'climate_accord' }, { kind: 'reforestation' });
+  if (foe) {
+    if (st === 'neutral' || st === 'merchant') ideas.push({ kind: 'condemn_aggression', target: foe.id });
+    ideas.push({ kind: 'sanctions', target: foe.id });
+  }
+  const gdps = alive(s).map((x) => finOf(x).gdp).sort((a, b) => a - b);
+  const poor = finOf(p).gdp <= gdps[Math.floor(gdps.length / 2)];
+  switch (st) {
+    case 'merchant': ideas.push({ kind: 'free_trade' }, { kind: 'world_expo', target: p.id }); if (poor) ideas.push({ kind: 'development_fund' }); break;
+    case 'neutral': ideas.push({ kind: 'cultural_exchange' }, { kind: 'pandemic_preparedness' });
+      if (others.some((o) => hasNukes(s, o.id))) ideas.push({ kind: 'nuclear_test_ban' });
+      if (!others.every((o) => strength(s, o.id) <= strength(s, p.id))) ideas.push({ kind: 'arms_limitation' });
+      break;
+    case 'dictator': ideas.push({ kind: 'olympics', target: p.id }); break;
+    case 'expansionist': ideas.push({ kind: 'world_expo', target: p.id }); break;
+    case 'opportunist': if (poor) ideas.push({ kind: 'development_fund' }); ideas.push({ kind: 'free_trade' }); break;
+  }
+  const a = assemblyOf(s);
+  return ideas.find((i) => !inForce(s, i.kind, i.target) && !a.proposals.some((x) => x.kind === i.kind && x.target === i.target)
+    && (i.kind !== 'global_vaccination' || !!w.epidemic) && judgeResolution(s, p, { ...i, by: p.id }) > 0.5) ?? null;
+}
+
+/** Votes and speeches at any point of the economic phase on a session turn. */
+export function assemblyAction(s: GameState, p: Player): Action | null {
+
+  if (!s.phase.startsWith('econ_')) return null;
+  return voteAction(s, p);
+}
+
+/** In the purchasing step: table a resolution early; diplomacy and the arts late, from what the armies left over. */
+export function diplomacyAction(s: GameState, p: Player, threatened: boolean, stage: 'early' | 'late'): Action | null {
+
+  const st = styleOf(p);
+  if (sessionOpen(s) && !assemblyOf(s).proposals.some((x) => x.by === p.id) && whim(p.id, s.turn, 'table') < 0.7) {
+    const idea = proposalFor(s, p);
+    if (idea) return { t: 'propose', kind: idea.kind, target: idea.target };
+  }
+  if (threatened) return null;
+  const px = priceOf(p);
+  // early (before armies) only the cultured spend, and only from plenty; late, anyone spends what is left
+  const cultured = st === 'neutral' || st === 'merchant';
+  if (stage === 'early' && !cultured && p.res.dev < 40 * px) return null;
+  const keep = stage === 'early' ? 25 : 6;
+  const spare = (dev: number) => p.res.dev - dev * px >= keep * px;
+  // embassies: the sociable open them everywhere, the rest only with nations they do not hate
+  const peers = alive(s).filter((o) => o.id !== p.id && !hasEmbassy(p, o.id));
+  const want = peers.find((o) => (st === 'merchant' || st === 'neutral' || st === 'opportunist' || relationOf(s, p.id, o.id) > -10) && !attackedBy(s, p, o.id));
+  if (want && spare(embassyCost(p).dev) && canPay(p, embassyCost(p))) return { t: 'openEmbassy', nation: want.id };
+  // a dictator denounces the enemy of the state
+  const mem = memoryOf(p);
+  if (st === 'dictator' && mem.enemy && alive(s).some((o) => o.id === mem.enemy) && (p.denounced?.[mem.enemy] ?? -99) < s.turn - 3) return { t: 'denounce', nation: mem.enemy };
+  // aid: neutrals help friends struck by epidemics or disasters
+  if (st === 'neutral' && spare(6)) {
+    const sick = alive(s).find((o) => o.id !== p.id && worldOf(s).epidemic?.cases[o.id] !== undefined && relationOf(s, p.id, o.id) >= 0);
+    if (sick && whim(p.id, s.turn, sick.id, 'aid') < 0.5) return { t: 'sendAid', nation: sick.id, dev: Math.round(4 * px * 10) / 10 };
+  }
+  // great works: the cultured nations most, others when rich
+  if (!(p.works ?? []).some((w) => w.turn === s.turn)) {
+    const keen = st === 'neutral' || st === 'merchant' ? 1 : st === 'dictator' ? 0.6 : 0.35;
+    if (whim(p.id, s.turn, 'art') < keen) {
+      const kinds = ART_ORDER.filter((k) => has(p, ART[k].needs)).sort((a, b) => (ART[b].tourism + ART[b].culture) - (ART[a].tourism + ART[a].culture));
+      const k = kinds.find((x: ArtKind) => canPay(p, artCost(p, x)) && spare(artCost(p, x).dev));
+      if (k && stabilityOf(p) > 30) return { t: 'commissionWork', kind: k };
+    }
+  }
+  return null;
+}

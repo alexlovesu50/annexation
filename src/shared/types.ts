@@ -179,6 +179,11 @@ export interface Player {
   culturePerTurn?: number;
   /** public order 0-100: falls with defeats, default, extreme rates; rises with culture and victories */
   stability?: number;
+  works?: GreatWork[];             // great works of art
+  embassies?: string[];            // nations we have an embassy in
+  aidGiven?: number;               // development sent as aid (influence)
+  denounced?: Record<string, number>; // nation -> turn we last denounced it
+  boughtUnits?: number;            // new units this turn (arms limitation)
 }
 
 export interface Bond { id: string; amount: number; rate: number; issued: number; due: number }
@@ -197,6 +202,7 @@ export interface Finance {
   cityLoss?: number;      // cities lost last turn (for stability and markets)
   lastCities?: number;
   priceLevel?: number;    // 1 = prices at the start of the game
+  lastOil?: number;       // oil produced last turn (pollution)
   inflation?: number;     // annual rate, percent (4 turns = 1 year)
   creditSupport?: number; // money put into backing the credit market (fades by half each turn)
   qeThisTurn?: number;    // bonds the central bank bought back with new money this turn
@@ -300,6 +306,26 @@ export interface Trade {
   take: TradeBundle;
 }
 
+export type ResolutionKind =
+  | 'world_expo' | 'cultural_exchange' | 'olympics'
+  | 'climate_accord' | 'reforestation'
+  | 'free_trade' | 'sanctions' | 'development_fund'
+  | 'pandemic_preparedness' | 'global_vaccination'
+  | 'condemn_aggression' | 'arms_limitation' | 'nuclear_test_ban';
+export type Vote = 'yes' | 'no' | 'abstain';
+export interface Speech { by: string; stance: Vote; text: string }
+export interface Proposal { id: string; kind: ResolutionKind; by: string; target?: string; turn: number; votes: Record<string, Vote>; speeches: Speech[] }
+export interface Resolution { id: string; kind: ResolutionKind; by: string; target?: string; from: number; until: number }
+export interface AssemblyRecord { turn: number; kind: ResolutionKind; by: string; target?: string; passed: boolean; yes: number; no: number }
+export interface Assembly { proposals: Proposal[]; active: Resolution[]; history: AssemblyRecord[] }
+export interface WorldState {
+  pollution: number;                       // 0-100
+  epidemic?: { cases: Record<string, number>; recovered?: string[] }; // nation -> turn it fell ill; recovered nations are immune
+  events?: { turn: number; text: string }[];
+}
+export type ArtKind = 'literature' | 'music' | 'painting' | 'architecture' | 'film' | 'digital';
+export interface GreatWork { id: string; kind: ArtKind; title: string; turn: number }
+
 export interface TradeBundle {
   res: Partial<Record<'grain' | 'iron' | 'oil' | 'uranium', number>>;
   units: string[];
@@ -337,6 +363,9 @@ export interface GameState {
   turn: number;
   /** world gold price (development per tonne at par currency) and each nation's stock index */
   goldPrice?: number;
+  assembly?: Assembly;
+  world?: WorldState;
+  relations?: Record<string, number>;   // 'a|b' (ids sorted) -> -100..100
   markets?: Record<string, number>;
   settings: GameSettings;
   hostId: string;
@@ -405,6 +434,12 @@ export type Action =
   | { t: 'divest'; nation: string; shares: number }
   | { t: 'creditSupport'; dev: number }
   | { t: 'quantitativeEasing'; amount: number }
+  | { t: 'propose'; kind: ResolutionKind; target?: string }
+  | { t: 'vote'; proposalId: string; vote: Vote; speech?: string }
+  | { t: 'openEmbassy'; nation: string }
+  | { t: 'sendAid'; nation: string; dev: number }
+  | { t: 'denounce'; nation: string }
+  | { t: 'commissionWork'; kind: ArtKind }
   | { t: 'launchSatellite'; kind: 'geo' | 'leo'; tile: number }
   | { t: 'aimSatellite'; satId: string; tile: number }
   | { t: 'launchAsat'; satId: string; from: number }

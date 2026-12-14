@@ -26,6 +26,8 @@ import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
 import { LangToggle } from './i18n';
 import { PolicyPanel } from './PolicyPanel';
+import { AssemblyPanel } from './AssemblyPanel';
+import { sessionOpen } from '../shared/engine/assembly';
 import { has, unitCost } from '../shared/tech';
 import { CULTURAL_COST, canBuildCultural } from '../shared/engine/finance';
 import { AEGIS_HULLS } from '../shared/engine/airdefense';
@@ -37,7 +39,8 @@ const PHASE_LABEL: Record<GameState['phase'], string> = {
   mil_aftermove: 'Military · Further movement', mil_noncombat: 'Military · Non-combat movement', gameover: 'Game over',
 };
 
-type Tab = 'command' | 'nation' | 'policy' | 'trade' | 'chat' | 'log';
+type Tab = 'command' | 'nation' | 'policy' | 'assembly' | 'trade' | 'chat' | 'log';
+const TAB_LABEL: Record<Tab, string> = { command: 'Command', nation: 'Nation', policy: 'Policy', assembly: 'Diplomacy', trade: 'Trade', chat: 'Chat', log: 'Log' };
 type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | null;
 
 
@@ -175,6 +178,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
 
   const unreadChat = s.chat.filter((m) => m.id > seenChat && m.from !== me).length;
   const offersForMe = s.trades.filter((t) => t.to === me).length;
+  const agendaForMe = sessionOpen(s) ? (s.assembly?.proposals ?? []).filter((x) => !x.votes[me]).length : 0;
   // the right tab for what has to be done: a new step or a tapped territory brings Command forward
   useEffect(() => { setTab((t) => (t === 'chat' || t === 'trade' ? t : 'command')); }, [s.phase, s.turn]);
   useEffect(() => { if (sel !== null) setTab((t) => (t === 'trade' ? t : 'command')); }, [sel]);
@@ -237,8 +241,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Lower the command panel'} onClick={() => setFolded(!folded)}><span className="grip" />{folded ? '▴' : '▾'}</button>
           {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
           <div className="tabs">
-            {(['command', 'nation', 'policy', 'trade', 'chat', 'log'] as Tab[]).map((t) => (
-              <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? ` (${unreadChat})` : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
+            {(['command', 'nation', 'policy', 'assembly', 'trade', 'chat', 'log'] as Tab[]).map((t) => (
+              <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{TAB_LABEL[t]}{t === 'assembly' && agendaForMe > 0 && tab !== 'assembly' ? <i className="tabdot">{agendaForMe}</i> : ''}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? ` (${unreadChat})` : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
             ))}
           </div>
           <div className="sidebody">
@@ -253,6 +257,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             )}
             {tab === 'nation' && <NationPanel s={s} p={p} />}
             {tab === 'policy' && <PolicyPanel s={s} p={p} />}
+            {tab === 'assembly' && <AssemblyPanel s={s} p={p} />}
             {tab === 'trade' && <TradePanel s={s} p={p} sel={sel} selUnits={selUnits} />}
             {tab === 'chat' && <ChatPanel s={s} me={me} />}
             {tab === 'log' && <div className="blog" style={{ maxHeight: 'none' }}>{[...s.log].reverse().map((l, i) => <div key={i}>{l}</div>)}</div>}
@@ -262,7 +267,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       <Tutorial id="welcome" />
       {s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}
       {s.negotiation?.endsAt && <Tutorial id="negotiation" />}
-      {(tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'policy') && <Tutorial id={tab} />}
+      {(tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'policy' || tab === 'assembly') && <Tutorial id={tab} />}
       {terrainTile !== null && !battleToShow && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
       {battleToShow && <BattleView s={s} me={me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
     </div>
@@ -384,7 +389,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   }
   if (s.phase === 'econ_upkeep') {
     parts.push(<div key="up" className="section"><h3><Icon n="upkeep" size={14} />Upkeep</h3>
-      <p style={{ margin: 0, fontSize: 13 }}>{p.upkeepPaid ? `Paid. ` : `Due: ${upkeepOf(s, p.id)} development (you have ${p.res.dev}). Select units on the map and disband them until you can pay.`}</p></div>);
+      <p style={{ margin: 0, fontSize: 13 }}>{p.upkeepPaid ? 'Paid.' : `Due: ${upkeepOf(s, p.id)} development (you have ${p.res.dev}). Select units on the map and disband them until you can pay.`}</p></div>);
   }
   if (s.phase === 'econ_purchase') {
     const cost = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, 2)];

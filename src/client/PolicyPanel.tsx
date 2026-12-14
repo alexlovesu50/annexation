@@ -6,6 +6,7 @@ import {
   BOND_TERM, INFLATION_TARGET, TURNS_PER_YEAR, coupon, culturePerTurn, debtOf, defaulted, finOf, goldPriceFor, holdingValue, inflationDrivers,
   marketIndex, stabilityOf, yieldQuote,
 } from '../shared/engine/finance';
+import { ART, ART_ORDER, artCost, tourismOf } from '../shared/engine/worldrules';
 import { act } from './net';
 import { Cost, canAfford } from './help';
 import { Icon } from './ui-icons';
@@ -16,6 +17,7 @@ export function PolicyPanel({ s, p }: { s: GameState; p: Player }) {
     <>
       {!buying && <p className="muted" style={{ fontSize: 12.5, margin: '0 0 6px' }}>Research, bonds, gold and shares are traded in the purchasing step. You can look around now.</p>}
       <StatePanel s={s} p={p} />
+      <Arts s={s} p={p} buying={buying} />
       <Treasury s={s} p={p} buying={buying} />
       <ScienceTree p={p} buying={buying} />
     </>
@@ -41,6 +43,42 @@ function StatePanel({ s, p }: { s: GameState; p: Player }) {
         <b>{f.currency}</b>
       </div>
       <InflationWhy s={s} p={p} />
+    </div>
+  );
+}
+
+function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
+  const works = p.works ?? [];
+  const doneNow = works.some((w) => w.turn === s.turn);
+  const t = Math.round(tourismOf(s, p) * 10) / 10;
+  return (
+    <div className="section">
+      <h3><Icon n="people" size={14} />Arts</h3>
+      <div className="muted" style={{ fontSize: 12 }}>Commission great works: each adds culture every turn, draws tourists (development, more in peacetime) and raises your influence in the World Assembly. One a turn; each costs 15% more than the last.</div>
+      {works.length > 0 && <div className="kv" style={{ fontSize: 12.5 }}>
+        <span>Great works</span><b>{works.length}</b>
+        <span data-tip="Development a turn from visitors (in starting prices). Sanctions stop it; war halves it.">Tourism</span><b>{`+${t}/turn`}</b>
+      </div>}
+      <div className="techlist">
+        {ART_ORDER.map((k) => {
+          const a = ART[k], ok = has(p, a.needs), cost = artCost(p, k);
+          return (
+            <div key={k} className={'tech' + (ok ? ' open' : ' locked')}>
+              <div className="row" style={{ gap: 6 }}>
+                <b className="grow">{a.name}</b>
+                <button className={'small' + (ok && buying && !doneNow && canAfford(cost, p.res) ? ' primary' : '')} disabled={!ok || !buying || doneNow} onClick={() => act({ t: 'commissionWork', kind: k })}>Commission</button>
+              </div>
+              <span className="teff">{`Culture +${a.culture}/turn · tourism +${a.tourism}`}</span>
+              <div className="row" style={{ gap: 6, fontSize: 12 }}>
+                <Cost c={cost} have={p.res} />
+                {!ok && <span className="muted">{`needs ${TECH_BY_ID[a.needs].name}`}</span>}
+              </div>
+            </div>);
+        })}
+      </div>
+      {works.length > 0 && <details className="more"><summary>Your collection</summary>
+        {works.slice().reverse().map((w) => <div key={w.id} className="muted" style={{ fontSize: 12 }}><span>{w.title}</span> · <span>{ART[w.kind].name}</span> · <span>{`Turn ${w.turn}`}</span></div>)}
+      </details>}
     </div>
   );
 }

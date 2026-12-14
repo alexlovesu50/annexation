@@ -15,6 +15,7 @@ import { aimSatellite, coveredBy, launchAsat, launchSatellite, observedTiles, re
 import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
 import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
 import { resolveIndependentGifts } from './independents';
+import { commissionWork, denounce, openEmbassy, propose, resolveAssembly, sendAid, vote } from './assembly';
 
 bindEconomy(startEconomicPhase);
 
@@ -81,6 +82,12 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'tradeGold': requireAlive(s, pid); return tradeGold(s, pid, a.tonnes);
     case 'invest': requireAlive(s, pid); return invest(s, pid, a.nation, a.dev);
     case 'divest': requireAlive(s, pid); return divest(s, pid, a.nation, a.shares);
+    case 'propose': requireAlive(s, pid); return propose(s, pid, a.kind, a.target);
+    case 'vote': requireAlive(s, pid); return vote(s, pid, a.proposalId, a.vote, a.speech);
+    case 'openEmbassy': requireAlive(s, pid); return openEmbassy(s, pid, a.nation);
+    case 'sendAid': requireAlive(s, pid); return sendAid(s, pid, a.nation, a.dev);
+    case 'denounce': requireAlive(s, pid); return denounce(s, pid, a.nation);
+    case 'commissionWork': requireAlive(s, pid); return commissionWork(s, pid, a.kind);
     case 'creditSupport': requireAlive(s, pid); return creditSupport(s, pid, a.dev);
     case 'quantitativeEasing': requireAlive(s, pid); return quantitativeEasing(s, pid, a.amount);
     case 'launchSatellite': return launchSatellite(s, pid, a.kind, a.tile);
@@ -155,7 +162,7 @@ export function tryAdvance(s: GameState, now = Date.now()) {
     switch (s.phase) {
       case 'econ_reconstitute': setSubphase(s, 'econ_upkeep'); break;
       case 'econ_upkeep': setSubphase(s, 'econ_purchase'); break;
-      case 'econ_purchase': resolveIndependentGifts(s); startMilitaryPhase(s); break;
+      case 'econ_purchase': resolveIndependentGifts(s); resolveAssembly(s); startMilitaryPhase(s); break;
       case 'mil_noncombat': endNonCombat(s); break;
       default: return;
     }

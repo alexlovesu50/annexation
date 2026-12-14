@@ -20,6 +20,7 @@ import { spaceAction, spaceGoal, supportAction } from './space';
 import { chatAction } from './chat';
 import { governmentFirst, governmentLast } from './government';
 import { unitCost } from '../tech';
+import { assemblyAction, diplomacyAction } from './diplomacy';
 import { VALUE, isTarget, judgeTrade, observe, params, styleOf, tradeOffer, wantsPeace } from './personality';
 
 export { VALUE };
@@ -41,6 +42,8 @@ export function botAction(full: GameState, id: string): Action | null {
     if (talk) return talk;
     const pol = policyAction(p);
     if (pol) return pol;
+    const assembly = assemblyAction(s, p);
+    if (assembly) return assembly;
     const myMove = s.phase === 'mil_move' && s.moveCursor === id;
     if ((s.phase === 'econ_purchase' || s.phase === 'mil_noncombat' || myMove) && autoDeployPlan(s, id).length) return { t: 'deploy', auto: true };
   }
@@ -213,6 +216,8 @@ function purchaseAction(s: GameState, p: Player): Action {
   const wantUnits = land.length < Math.max(4, cityTotal(s, p.id) * (threatened ? Math.max(0.8, prm.unitShare) : prm.unitShare));
   const gov = governmentFirst(s, p, threatened);
   if (gov) return gov;
+  const dip = diplomacyAction(s, p, threatened, 'early');
+  if (dip) return dip;
 
   const plan = navalPlan(s, p, targets, land.filter((u) => domainOf(u.type) === 'land'));
   if (plan) {
@@ -270,7 +275,7 @@ function purchaseAction(s: GameState, p: Player): Action {
     const a = f();
     if (a) return a;
   }
-  return governmentLast(s, p, threatened) ?? ready;
+  return diplomacyAction(s, p, threatened, 'late') ?? governmentLast(s, p, threatened) ?? ready;
 }
 
 // ---------------------------------------------------------------- movement

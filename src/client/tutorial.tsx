@@ -52,6 +52,10 @@ export const TUTORIALS = {
     'Science: research technologies in six fields. Each one changes the rules: better radars, Aegis ships with SM missiles, cheaper ships, more income, more culture.',
     'Treasury: development left over is lost at the end of the turn. Keep value in gold or shares, and borrow by issuing bonds. Yields rise with debt, war, low stability and big issues at once.',
     'Culture steadies your nation. Stability below 50 cuts income and makes borrowing expensive.'] },
+  assembly: { prio: 1, title: 'Diplomacy', steps: [
+    'The World Assembly meets every 2 turns. Each nation may table one resolution on culture, the environment, the economy, health or security, and every nation votes.',
+    'Votes are weighted by influence: culture, great works, embassies and aid. A resolution passes with more votes for than against and at least 40% of all votes.',
+    'Relations: trade, aid, embassies and voting together warm them; attacks and denunciations sour them. Friends trade more generously and are slower to attack you.'] },
   power: { prio: 2, title: 'Hard power', steps: [
     'Compare nations: economy, population, science and military.',
     'Foreign numbers only include what you can see, so the real strength may be higher.'] },

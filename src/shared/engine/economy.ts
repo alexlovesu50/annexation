@@ -10,6 +10,8 @@ import {
 import { unitCost } from '../tech';
 import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier } from './finance';
 import { checkVictory } from './victory';
+import { countUnitBought, worldDevFactor, worldGrainFactor, worldOilFactor, worldTurn } from './assembly';
+import { inForce } from './worldrules';
 import { digIn, placeNew } from './deploy';
 
 export function startEconomicPhase(s: GameState, first = false) {
@@ -25,6 +27,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   annexCities(s);
   collectResources(s, first);
   financeTurn(s);
+  worldTurn(s);
   // combat supplies owed from last turn come out of the new income first
   for (const p of s.players) if (p.warDebt) { const pay = Math.min(p.res.dev, p.warDebt); p.res.dev = money(p.res.dev - pay); p.warDebt = money(p.warDebt - pay); if (!p.warDebt) p.warDebt = undefined; }
   if (checkVictory(s)) return;
@@ -100,8 +103,10 @@ function collectResources(s: GameState, first: boolean) {
       oil += tileYield(t.deposit, t.richness, ts.sources.oil, 'oil');
       uranium += ts.enrichment;
     }
-    dev = money(dev * devMultiplier(p) * priceOf(p)); grain = Math.floor(grain * grainMultiplier(p)); iron = Math.floor(iron * ironMultiplier(p));
+    dev = money(dev * devMultiplier(p) * worldDevFactor(s, p) * priceOf(p)); grain = Math.floor(grain * grainMultiplier(p) * worldGrainFactor(s)); iron = Math.floor(iron * ironMultiplier(p));
+    oil = Math.floor(oil * worldOilFactor(s));
     const f = finOf(p);
+    f.lastOil = oil;
     f.prevGdp = f.gdp; f.gdp = money(dev / priceOf(p) + (grain + iron + oil) / 2); // real output
     dev = money(Math.max(0, dev - p.pendingDevLoss * priceOf(p)));
     p.pendingDevLoss = 0;
@@ -229,6 +234,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     return;
   }
   if (item === 'enrichment') {
+    check(!inForce(s, 'nuclear_test_ban'), 'The Non-Proliferation Treaty forbids new nuclear weapons and enrichment');
     check(p.hasEnrichTech, 'Requires Enrichment Technology');
     sourceTileOk(s, pid, tile);
     pay(p, ENRICHMENT_COST, 'an enrichment center');
@@ -247,6 +253,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     return;
   }
   if (item === 'airbase' || item === 'radar') return buyAirStructure(s, pid, item, tile, a.facing);
+  if (item === 'nuke') check(!inForce(s, 'nuclear_test_ban'), 'The Non-Proliferation Treaty forbids new nuclear weapons and enrichment');
   if (item === 'nuke') {
     check(p.hasEnrichTech, 'Requires Enrichment Technology');
     check(ownedEnrichment(s, pid) >= 2, 'Requires two uranium enrichment centers');
@@ -279,6 +286,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     sourceTileOk(s, pid, via);
     check(spec.domain === 'land', 'Gift land units to independent nations');
     check(hexDistance(via, ind.indepHome!, spec.move) <= spec.move, 'Your producing city must be within the unit\'s move distance of the nation');
+    countUnitBought(s, p);
     pay(p, unitCost(p, type), spec.name);
     addUnit(s, type, ind.id, ind.indepHome!);
     s.tiles[via].placedThisTurn++;
@@ -286,6 +294,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     return;
   }
   sourceTileOk(s, pid, via);
+  countUnitBought(s, p);
   if (type === 'sam') check((p.tech?.sam ?? 0) > 0, 'Requires SAM 1 technology');
   if (spec.domain === 'sea') {
     check(isSea(tile), 'Sea units go in a sea tile');
@@ -303,6 +312,7 @@ export function buyEnrichTech(s: GameState, pid: string) {
   check(s.phase === 'econ_purchase', 'Purchasing sub-phase only');
   const p = getPlayer(s, pid);
   check(!p.hasEnrichTech, 'Already researched');
+  check(!inForce(s, 'nuclear_test_ban'), 'The Non-Proliferation Treaty forbids enrichment');
   const cost = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, ENRICH_TECH_COSTS.length - 1)];
   pay(p, cost, 'Enrichment Technology');
   p.hasEnrichTech = true;

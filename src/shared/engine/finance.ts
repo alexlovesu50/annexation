@@ -5,6 +5,7 @@
 import { rand } from '../rng';
 import { TECH_BY_ID, canResearch, has, researchCost, researchSlots, type TechId } from '../tech';
 import type { Finance, GameState, Player } from '../types';
+import { inForce, worksCulture } from './worldrules';
 import { activeHumans, check, cityTotal, getPlayer, log, money, newId, pay, payNominal, priceOf, systemChat } from './helpers';
 
 export const TURNS_PER_YEAR = 4;
@@ -52,7 +53,8 @@ export function yieldQuote(s: GameState, p: Player, amount = 0) {
   const size = 10 * Math.pow((f.issuedThisTurn + amount) / nominalGdp(p), 2);
   const backstop = Math.min(2, (6 * (f.creditSupport ?? 0)) / nominalGdp(p));
   const dflt = defaulted(s, p) ? 10 : 0;
-  return round1(Math.min(45, Math.max(0.25, base + risk + stab + war - goldCut + fx + infl + size - backstop + dflt)));
+  const politics = (inForce(s, 'sanctions', p.id) ? 2 : 0) + (inForce(s, 'condemn_aggression', p.id) ? 1.5 : 0);
+  return round1(Math.min(45, Math.max(0.25, base + risk + stab + war - goldCut + fx + infl + size - backstop + dflt + politics)));
 }
 /** Interest a bond pays each turn (a quarter of the yearly rate). */
 export const coupon = (amount: number, rate: number) => round2((amount * rate) / 100 / TURNS_PER_YEAR);
@@ -137,6 +139,7 @@ export function invest(s: GameState, pid: string, nation: string, dev: number) {
   const target = getPlayer(s, nation);
   check(target.alive && !target.isIndependent, 'That market is closed');
   check(amountOk(dev, 0.5, 1000), 'Invest at least 0.5');
+  check(nation === pid || !inForce(s, 'sanctions', nation), 'Sanctions forbid investing there');
   payNominal(p, { dev }, 'shares');
   const local = dev * fx(p, target) * (1 - TRADE_FEE);   // in their money
   f.stocks[nation] = round2((f.stocks[nation] ?? 0) + (local * 100) / marketIndex(s, nation));
@@ -205,6 +208,7 @@ export const ironMultiplier = (p: Player) => 1 + (has(p, 'metallurgy') ? 0.15 : 
 export function culturePerTurn(s: GameState, p: Player) {
   let c = Math.floor(cityTotal(s, p.id) / 8) + (has(p, 'printing') ? 1 : 0);
   for (const t of s.tiles) c += (t.cultural?.[p.id] ?? 0) * 2;
+  c += worksCulture(p);
   if (has(p, 'broadcasting')) c *= 1.5;
   if (has(p, 'internet')) c *= 1.5;
   return Math.floor(c);

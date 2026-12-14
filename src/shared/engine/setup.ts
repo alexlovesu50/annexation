@@ -4,6 +4,7 @@ import { pick, rand, randInt, shuffle } from '../rng';
 import type { Action, BotStyle, GameSettings, GameState, Player, TileState, UnitType } from '../types';
 import { DEFAULT_BOT_STYLE, isBotStyle } from '../bot/styles';
 import { activeHumans, addUnit, check, fail, getPlayer, humans, log, ownCities, systemChat, totalCities } from './helpers';
+import { sanctioned } from './worldrules';
 import { chat, proposeTrade } from './diplomacy';
 
 export function emptyTile(): TileState {
@@ -73,7 +74,8 @@ export function setBotMemory(s: GameState, pid: string, a: Extract<Action, { t: 
   check(a.memory && typeof a.memory === 'object', 'Bad memory');
   p.botMemory = a.memory;
   if (a.say) chat(s, pid, a.say, a.sayTo?.length ? a.sayTo : null);
-  if (a.trade) proposeTrade(s, pid, a.trade.to, a.trade.give, a.trade.take);
+  // a deal the AI talked itself into is dropped quietly if sanctions now forbid it
+  if (a.trade && !sanctioned(s, pid) && !sanctioned(s, a.trade.to)) proposeTrade(s, pid, a.trade.to, a.trade.give, a.trade.take);
 }
 
 export function removeBot(s: GameState, pid: string, id: string) {

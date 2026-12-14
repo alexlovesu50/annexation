@@ -1,0 +1,81 @@
+/** Rules other modules ask about: relations between nations, which World Assembly resolutions are in force,
+ *  influence (soft power) and great works of art. No turn processing here (see assembly.ts). */
+import { has, type TechId } from '../tech';
+import type { ArtKind, GameState, Player, ResolutionKind } from '../types';
+
+// ---------- relations ----------
+const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+export const relationOf = (s: GameState, a: string, b: string) => (a === b ? 100 : s.relations?.[key(a, b)] ?? 0);
+export function adjustRelation(s: GameState, a: string, b: string, d: number) {
+  if (a === b) return;
+  s.relations ??= {};
+  const k = key(a, b);
+  s.relations[k] = Math.round(Math.max(-100, Math.min(100, (s.relations[k] ?? 0) + d)));
+}
+export const hasEmbassy = (p: Player, other: string) => !!p.embassies?.includes(other);
+/** Where relations settle without new events: embassies on both or either side keep them warmer. */
+export const relationBaseline = (s: GameState, a: Player, b: Player) => (hasEmbassy(a, b.id) ? 8 : 0) + (hasEmbassy(b, a.id) ? 8 : 0);
+export function relationLabel(r: number) {
+  return r >= 50 ? 'Allied' : r >= 20 ? 'Friendly' : r > -20 ? 'Neutral' : r > -50 ? 'Tense' : 'Hostile';
+}
+
+// ---------- resolutions ----------
+export type Field = 'culture' | 'environment' | 'economy' | 'health' | 'military';
+export interface ResolutionSpec {
+  name: string;
+  field: Field;
+  target?: 'host' | 'nation';   // host: any nation (yourself too); nation: another nation
+  turns: number;               // how long it stays in force
+  text: string;
+}
+export const RESOLUTIONS: Record<ResolutionKind, ResolutionSpec> = {
+  world_expo: { name: 'World Expo', field: 'culture', target: 'host', turns: 4, text: 'The host pays 8 development and gains 3 culture, tourism income and a little stability each turn.' },
+  cultural_exchange: { name: 'Cultural Exchange Program', field: 'culture', turns: 8, text: 'Every nation gains 1 culture a turn for each nation it is at peace with; relations warm a little each turn.' },
+  olympics: { name: 'Olympic Games', field: 'culture', target: 'host', turns: 2, text: 'The host gains 10 culture and 5 stability. Olympic truce for 2 turns: an attacker loses 8 stability and the goodwill of every nation.' },
+  climate_accord: { name: 'Climate Accord', field: 'environment', turns: 8, text: 'Every nation produces 15% less oil; pollution builds up half as fast.' },
+  reforestation: { name: 'Reforestation Pact', field: 'environment', turns: 6, text: 'Every nation pays 1.5 development a turn; pollution falls by 3 a turn.' },
+  free_trade: { name: 'Free Trade Agreement', field: 'economy', turns: 8, text: 'Development income +4% for every nation not under sanctions; trades build twice the goodwill.' },
+  sanctions: { name: 'Economic Sanctions', field: 'economy', target: 'nation', turns: 6, text: 'The target earns 20% less development, cannot trade or take foreign investment, and pays 2 points more on its bonds.' },
+  development_fund: { name: 'Development Fund', field: 'economy', turns: 6, text: 'Each turn the richer half of nations pays 4% of its development income to the poorer half.' },
+  pandemic_preparedness: { name: 'Pandemic Preparedness', field: 'health', turns: 8, text: 'Every nation pays 1 development a turn; epidemics break out and spread half as often.' },
+  global_vaccination: { name: 'Global Vaccination Campaign', field: 'health', turns: 1, text: 'Every nation pays up to 3 development; the epidemic ends at once and stability rises by 3.' },
+  condemn_aggression: { name: 'Condemn Aggression', field: 'military', target: 'nation', turns: 4, text: 'The target loses 10 stability and the goodwill of those who voted for it, and pays 1.5 points more on its bonds.' },
+  arms_limitation: { name: 'Arms Limitation Treaty', field: 'military', turns: 8, text: 'No nation may build more than 3 new units a turn.' },
+  nuclear_test_ban: { name: 'Nuclear Non-Proliferation Treaty', field: 'military', turns: 12, text: 'No new nuclear weapons or enrichment. A nation that fires one is put under sanctions automatically.' },
+};
+export const RESOLUTION_ORDER = Object.keys(RESOLUTIONS) as ResolutionKind[];
+export const FIELD_NAME: Record<Field, string> = { culture: 'Culture', environment: 'Environment', economy: 'Economy', health: 'Health', military: 'Security' };
+
+export const inForce = (s: GameState, kind: ResolutionKind, target?: string) =>
+  !!s.assembly?.active.some((r) => r.kind === kind && r.until >= s.turn && (target === undefined || r.target === target));
+export const sanctioned = (s: GameState, pid: string) => inForce(s, 'sanctions', pid);
+
+// ---------- influence ----------
+/** Soft power: culture, great works, embassies and aid. It adds votes in the World Assembly. */
+export function influenceOf(p: Player) {
+  return Math.round((p.culture ?? 0) * 0.25 + (p.works?.length ?? 0) * 8 + (p.embassies?.length ?? 0) * 4 + (p.aidGiven ?? 0) * 0.5);
+}
+export function votesOf(p: Player) {
+  return Math.round((1 + Math.min(2, influenceOf(p) / 100) + (has(p, 'diplomatic_corps') ? 0.5 : 0)) * 10) / 10;
+}
+
+// ---------- great works ----------
+export interface ArtSpec { name: string; title: string; needs: TechId; cost: { dev: number; iron?: number; oil?: number }; culture: number; tourism: number }
+export const ART: Record<ArtKind, ArtSpec> = {
+  literature: { name: 'Literature', title: 'Novel', needs: 'printing', cost: { dev: 10 }, culture: 2, tourism: 0.3 },
+  music: { name: 'Music', title: 'Symphony', needs: 'philosophy', cost: { dev: 12 }, culture: 2, tourism: 0.4 },
+  painting: { name: 'Painting', title: 'Painting', needs: 'fine_arts', cost: { dev: 14 }, culture: 2, tourism: 0.6 },
+  architecture: { name: 'Architecture', title: 'Landmark', needs: 'architecture', cost: { dev: 20, iron: 3 }, culture: 3, tourism: 1.2 },
+  film: { name: 'Film', title: 'Film', needs: 'broadcasting', cost: { dev: 18, oil: 1 }, culture: 3, tourism: 0.6 },
+  digital: { name: 'Digital art', title: 'Digital work', needs: 'internet', cost: { dev: 22 }, culture: 4, tourism: 0.5 },
+};
+export const ART_ORDER = Object.keys(ART) as ArtKind[];
+/** Each further work costs 15% more than the last. */
+export const artCost = (p: Player, kind: ArtKind) => {
+  const c = ART[kind].cost, k = 1 + 0.15 * (p.works?.length ?? 0);
+  return { ...c, dev: Math.ceil(c.dev * k) };
+};
+export const worksCulture = (p: Player) => (p.works ?? []).reduce((a, w) => a + ART[w.kind].culture, 0);
+/** Tourism (development a turn, in starting prices) from great works; peace brings more visitors. */
+export const tourismOf = (s: GameState, p: Player) =>
+  sanctioned(s, p.id) ? 0 : (p.works ?? []).reduce((a, w) => a + ART[w.kind].tourism, 0) * (s.battles.length ? 1 : 1.5);

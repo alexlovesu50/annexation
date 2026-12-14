@@ -2,6 +2,7 @@
 import { TILES } from '../map';
 import type { GameState, TradeBundle } from '../types';
 import { activeHumans, check, getPlayer, log, nameOf, newId, systemChat } from './helpers';
+import { adjustRelation, inForce, sanctioned } from './worldrules';
 
 function validateBundle(s: GameState, owner: string, b: TradeBundle) {
   const p = getPlayer(s, owner);
@@ -40,6 +41,7 @@ export function proposeTrade(s: GameState, pid: string, to: string, give: TradeB
   check(to !== pid, 'Trade with someone else');
   const tp = getPlayer(s, to);
   check(!tp.isIndependent && tp.alive, 'Cannot trade with that nation');
+  check(!sanctioned(s, pid) && !sanctioned(s, to), 'Sanctions forbid this trade');
   validateBundle(s, pid, give);
   const t = { id: newId(s, 't'), from: pid, to, give, take };
   s.trades.push(t);
@@ -56,6 +58,7 @@ export function respondTrade(s: GameState, pid: string, tradeId: string, accept:
   validateBundle(s, t.to, t.take);
   transfer(s, t.from, t.to, t.give);
   transfer(s, t.to, t.from, t.take);
+  adjustRelation(s, t.from, t.to, inForce(s, 'free_trade') ? 8 : 4);
   log(s, `${nameOf(s, t.from)} and ${nameOf(s, t.to)} completed a trade.`);
   systemChat(s, `Trade accepted by ${nameOf(s, pid)}.`, [t.from, t.to]);
 }

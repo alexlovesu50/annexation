@@ -92,7 +92,27 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^The central bank can buy at most ([\d.-]+) this turn \(half a quarter's output\)$/, (_, n) => `이번 턴 중앙은행 매입 한도는 ${n}이에요(분기 생산의 절반).`],
   [/^([\d.]+) at ([\d.]+)% · due turn (\d+)$/, (_, a, r, d) => `${a} · 금리 ${r}% · ${d}턴 만기`],
   [/^Buy \(([\d.]+)\)$/, (_, n) => `매수 (${n})`], [/^Sell \(([\d.]+)\)$/, (_, n) => `매도 (${n})`],
-  [/^\+(\d+)\/turn$/, (_, n) => `+${n}/턴`], [/^· interest ([\d.]+)\/turn$/, (_, n) => `· 이자 ${n}/턴`],
+  [/^\+([\d.]+)\/turn$/, (_, n) => `+${n}/턴`], [/^· interest ([\d.]+)\/turn$/, (_, n) => `· 이자 ${n}/턴`],
+  [/^Next session: turn (\d+)\. The Assembly meets every (\d+) turns \(twice a year\)\.$/, (_, t, n) => `다음 회기: ${t}턴. 세계 회의는 ${n}턴마다(1년에 두 번) 열려요.`],
+  [/^([\d.]+) for · ([\d.]+) against$/, (_, y, n) => `찬성 ${y} · 반대 ${n}`],
+  [/^Tabled by (.+)\.$/, (_, n) => `${n} 발의.`],
+  [/^Lasts (\d+) turns?\.$/, (_, n) => `${n}턴 동안 유지돼요.`],
+  [/^until turn (\d+)$/, (_, n) => `${n}턴까지`],
+  [/^(.+): (yes|no|abstain|not voted yet) \(([\d.]+) votes\)$/, (_, n, v, w) => `${n}: ${({ yes: '찬성', no: '반대', abstain: '기권', 'not voted yet': '아직 투표 안 함' } as Record<string, string>)[v]} (${w}표)`],
+  [/^Aid ([\d.]+)$/, (_, n) => `원조 ${n}`],
+  [/^Culture \+(\d+)\/turn · tourism \+([\d.]+)$/, (_, c, t) => `문화 +${c}/턴 · 관광 +${t}`],
+  [/^(Novel|Symphony|Painting|Landmark|Film|Digital work) No\. (\d+)$/, (_, k, n) => `${({ Novel: '소설', Symphony: '교향곡', Painting: '회화', Landmark: '랜드마크', Film: '영화', 'Digital work': '디지털 작품' } as Record<string, string>)[k]} ${n}번`],
+  [/^🏛 Resolution adopted: (.+?)(?: \((.+)\))?\. (.+)$/, (_, n, t, d) => `🏛 결의 채택: ${KO[n] ?? n}${t ? ` (${t})` : ''}. ${KO[d] ?? d}`],
+  [/^🦠 An epidemic broke out in (.+)\.$/, (_, n) => `🦠 ${n}에서 전염병이 발생했어요.`],
+  [/^🦠 The epidemic reached (.+)\.$/, (_, n) => `🦠 전염병이 ${n}까지 퍼졌어요.`],
+  [/^A climate disaster struck (.+): harvests lost and people shaken\.$/, (_, n) => `${n}에 기후 재난: 수확을 잃고 민심이 흔들렸어요.`],
+  [/^(.+) broke the Olympic truce\.$/, (_, n) => `${n}이(가) 올림픽 휴전을 깼어요.`],
+  [/^🏛 (.+) broke the Non-Proliferation Treaty: it is under sanctions for 8 turns\.$/, (_, n) => `🏛 ${n}이(가) 핵확산금지조약을 어겨 8턴간 제재를 받아요.`],
+  [/^Requires (.+)$/, (_, n) => `${KO[n.replace(/\b\w/g, (x: string) => x.toUpperCase())] ?? n} 연구가 필요해요`],
+  [/^Upkeep of ([\d.]+) paid\.$/, (_, n) => `유지비 ${n} 납부 완료.`],
+  [/^Upkeep is ([\d.]+) development but you have ([\d.]+)\. Tap a territory, select units and Disband until you can pay\.$/, (_, d, h) => `유지비는 개발력 ${d}인데 ${h}밖에 없어요. 영토를 눌러 유닛을 고르고, 낼 수 있을 때까지 해산하세요.`],
+  [/^Due: ([\d.]+) development \(you have ([\d.]+)\)\. Select units on the map and disband them until you can pay\.$/, (_, d, h) => `납부액: 개발력 ${d} (보유 ${h}). 지도에서 유닛을 골라 낼 수 있을 때까지 해산하세요.`],
+  [/^Upkeep due: ([\d.]+) development, you have ([\d.]+)\. Disband units until you can pay\.$/, (_, d, h) => `유지비 ${d} 납부 필요, 보유 ${h}. 낼 수 있을 때까지 유닛을 해산하세요.`],
   [/^· ([\d.]+) per tonne$/, (_, n) => `· 톤당 ${n}`], [/^In default: no lending until turn (\d+)\.$/, (_, n) => `디폴트 상태: ${n}턴까지 차입 불가.`],
   [/^needs (.+)$/, (_, l) => '필요: ' + l.split(', ').map((x: string) => KO[x] ?? x).join(', ')],
   [/^· (\d+)\/(\d+) · (\d+) this turn$/, (_, a, b, c) => `· ${a}/${b} · 이번 턴 ${c}개`],
@@ -129,7 +149,7 @@ export function t(text: string): string {
   return out === m[2] ? text : m[1] + out + m[3];
 }
 
-const ATTRS = ['data-tip', 'title', 'aria-label', 'placeholder'];
+const ATTRS = ['data-tip', 'title', 'aria-label', 'placeholder', 'label'];
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE']);
 
 function doText(n: Text) {

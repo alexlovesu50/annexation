@@ -3,13 +3,14 @@
 import type { Player, UnitType } from './types';
 import { UNITS } from './data';
 
-export type TechField = 'science' | 'physics' | 'military' | 'naval' | 'economy' | 'culture';
+export type TechField = 'science' | 'physics' | 'military' | 'naval' | 'economy' | 'culture' | 'society';
 export type TechId =
   | 'scientific_method' | 'electromagnetism' | 'radio' | 'radar_theory' | 'computing' | 'phased_array'
   | 'rocketry' | 'guided_missiles' | 'metallurgy' | 'composite_armor'
   | 'naval_engineering' | 'aegis' | 'sm2' | 'sm6' | 'sm3'
   | 'industrialization' | 'green_revolution' | 'banking' | 'central_bank' | 'stock_exchange'
-  | 'printing' | 'philosophy' | 'fine_arts' | 'broadcasting' | 'internet';
+  | 'printing' | 'philosophy' | 'fine_arts' | 'broadcasting' | 'internet'
+  | 'public_health' | 'vaccines' | 'renewable_energy' | 'diplomatic_corps' | 'architecture';
 
 export interface TechNode {
   id: TechId;
@@ -23,6 +24,7 @@ export interface TechNode {
 export const TECH_FIELDS: { id: TechField; name: string }[] = [
   { id: 'science', name: 'Science' }, { id: 'physics', name: 'Physics & electronics' }, { id: 'military', name: 'Weapons' },
   { id: 'naval', name: 'Navy' }, { id: 'economy', name: 'Economy & finance' }, { id: 'culture', name: 'Culture & arts' },
+  { id: 'society', name: 'Health, environment & diplomacy' },
 ];
 
 export const TECH: TechNode[] = [
@@ -51,6 +53,11 @@ export const TECH: TechNode[] = [
   { id: 'philosophy', name: 'Philosophy', field: 'culture', requires: ['printing'], cost: { dev: 10 }, effect: 'Stability settles back to calm 50% faster after shocks.' },
   { id: 'fine_arts', name: 'Fine Arts', field: 'culture', requires: ['printing'], cost: { dev: 12 }, effect: 'Build cultural centers (museums, theatres) in your cities: +2 culture a turn each.' },
   { id: 'broadcasting', name: 'Broadcasting', field: 'culture', requires: ['radio', 'printing'], cost: { dev: 16, iron: 1 }, effect: 'Culture +50%.' },
+  { id: 'architecture', name: 'Architecture', field: 'culture', requires: ['fine_arts', 'industrialization'], cost: { dev: 18, iron: 3 }, effect: 'Commission landmark buildings: great works that also draw tourists.' },
+  { id: 'public_health', name: 'Public Health', field: 'society', requires: ['printing'], cost: { dev: 12, grain: 2 }, effect: 'Epidemics hit your nation half as hard and spread to it less.' },
+  { id: 'vaccines', name: 'Vaccines', field: 'society', requires: ['public_health', 'computing'], cost: { dev: 20, grain: 2 }, effect: 'Epidemics end in your nation after one turn.' },
+  { id: 'renewable_energy', name: 'Renewable Energy', field: 'society', requires: ['electromagnetism', 'industrialization'], cost: { dev: 20, iron: 3 }, effect: 'Your nation pollutes 60% less; development income +5%.' },
+  { id: 'diplomatic_corps', name: 'Diplomatic Corps', field: 'society', requires: ['printing'], cost: { dev: 10 }, effect: 'Embassies cost half; +0.5 vote in the World Assembly.' },
   { id: 'internet', name: 'Internet', field: 'culture', requires: ['computing', 'broadcasting'], cost: { dev: 22, iron: 2 }, effect: 'Culture +50% more; research 10% cheaper.' },
 ];
 export const TECH_BY_ID = Object.fromEntries(TECH.map((t) => [t.id, t])) as Record<TechId, TechNode>;

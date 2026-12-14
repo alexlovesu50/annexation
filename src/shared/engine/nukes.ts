@@ -7,6 +7,7 @@ import {
   activeHumans, check, cityOwners, domainOf, getPlayer, log, nameOf, removeUnit, systemChat, unfriendlyOwners, unitsAt,
 } from './helpers';
 import { checkVictory } from './victory';
+import { nuclearViolation, worldOf } from './assembly';
 
 function canFire(s: GameState, pid: string) {
   if (s.phase === 'mil_move') return s.moveCursor === pid;
@@ -21,6 +22,7 @@ export function launchMRBM(s: GameState, pid: string, nukeId: string, target: nu
   check(TILES[target], 'Bad target');
   check(hexDistance(n.tile, target, MRBM_RANGE) <= MRBM_RANGE, `MRBM range is ${MRBM_RANGE} tiles`);
   delete s.nukes[nukeId];
+  nuclearViolation(s, pid);
   systemChat(s, `☢ ${nameOf(s, pid)} fired an MRBM at ${TILES[target].name}!`);
   if (missileDefense(s, pid, n.tile, target)) return;
   detonate(s, target, pid);
@@ -39,6 +41,7 @@ export function launchICBMs(s: GameState, pid: string, nukeIds: string[]) {
   const hs = activeHumans(s).map((p) => p.id);
   const i = hs.indexOf(pid);
   const order = [...hs.slice(i), ...hs.slice(0, i)];
+  nuclearViolation(s, pid);
   s.icbm = { launcher: pid, order, step: 'respond', cursor: 1, launched: [], origin: {} };
   for (const id of nukeIds) { s.nukes[id].launched = true; s.icbm.launched.push(id); s.icbm.origin[id] = s.nukes[id].tile; }
   systemChat(s, `☢☢ ${nameOf(s, pid)} has launched ${nukeIds.length} ICBM(s)! Other nations may launch in response.`);
@@ -109,6 +112,7 @@ export function icbmMove(s: GameState, pid: string, moves: Record<string, number
 
 /** Effects of a nuclear explosion (all halves rounded down). */
 export function detonate(s: GameState, tile: number, by: string) {
+  const w = worldOf(s); w.pollution = Math.min(100, w.pollution + 6);
   const ts = s.tiles[tile];
   const parts: string[] = [];
   let citiesLost = 0;
