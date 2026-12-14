@@ -20,6 +20,7 @@ import { SpaceSection, SpaceTilePanel } from './SpacePanel';
 import { Cost, HELP, RES_HELP, canAfford, useShortages, type ResKey } from './help';
 import { Icon } from './ui-icons';
 import { PowerPanel } from './PowerPanel';
+import { TurnGuide } from './TurnGuide';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
 
@@ -158,6 +159,10 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   };
 
   const unreadChat = s.chat.filter((m) => m.id > seenChat && m.from !== me).length;
+  const offersForMe = s.trades.filter((t) => t.to === me).length;
+  // the right tab for what has to be done: a new step or a tapped territory brings Command forward
+  useEffect(() => { setTab((t) => (t === 'chat' || t === 'trade' ? t : 'command')); }, [s.phase, s.turn]);
+  useEffect(() => { if (sel !== null) setTab((t) => (t === 'trade' ? t : 'command')); }, [sel]);
   useEffect(() => { if (tab === 'chat') setSeenChat(s.chat.at(-1)?.id ?? 0); }, [tab, s.chat]);
 
   const battleToShow = openBattle ? s.battles.find((b) => b.id === openBattle) : undefined;
@@ -210,15 +215,16 @@ export function Game({ s, me }: { s: GameState; me: string }) {
         <div className="side">
           <div className="tabs">
             {(['command', 'nation', 'trade', 'chat', 'log'] as Tab[]).map((t) => (
-              <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? ` (${unreadChat})` : ''}</button>
+              <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? ` (${unreadChat})` : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
             ))}
           </div>
           <div className="sidebody">
             {tab === 'command' && (
               <>
+                <TurnGuide s={s} p={p} hasSel={sel !== null} />
+                {sel !== null && <TilePanel s={s} p={p} tile={sel} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
                 <PhasePanel s={s} p={p} placing={placing} setPlacing={setPlacing} setOpenBattle={setOpenBattle}
                   icbmTargets={icbmTargets} setIcbmTargets={setIcbmTargets} setAim={setAim} />
-                {sel !== null && <TilePanel s={s} p={p} tile={sel} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} />}
                 {sel === null && <p className="muted" style={{ fontSize: 13 }}>{matchMedia('(pointer: coarse)').matches ? 'Tap a tile to inspect it. Pinch to zoom, drag to rotate.' : 'Click a tile to inspect it. Scroll to zoom, drag to rotate.'}</p>}
               </>
             )}
@@ -277,13 +283,13 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b>{cityTotal(s, p.id)}</b></span>
         <span className="reschip stat" data-tip={`Upkeep: ${HELP.upkeep}`}><Icon n="upkeep" size={17} /><b>{upkeepOf(s, p.id)}</b></span>
       </div>
-      <button className="small iconbtn" data-tip="Compare nations: economy, population, science and defence." onClick={() => setPower(true)}><Icon n="power" /> Power</button>
+      <button className="small iconbtn" data-tip="Compare nations: economy, population, science and defence." onClick={() => setPower(true)}><Icon n="power" /><span className="lbl"> Power</span></button>
       {power && <><PowerPanel s={s} me={p.id} onClose={() => setPower(false)} /><Tutorial id="power" /></>}
       <div className="grow" />
       {negLeft !== null && <span>🕊 Negotiation {Math.floor(negLeft / 60)}:{String(negLeft % 60).padStart(2, '0')} <button className="small" onClick={() => act({ t: 'endNegotiation' })}>Vote to end</button></span>}
       {neg && !neg.endsAt && <span className="muted">{s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate
         {neg.requestedBy !== p.id && <button className="small" onClick={() => act({ t: 'requestNegotiation' })}>Agree</button>}</span>}
-      {!neg && p.alive && s.phase !== 'gameover' && s.turn > 0 && <button className="small" data-tip={HELP.negotiate} disabled={s.negotiationsThisTurn >= 2} onClick={() => act({ t: 'requestNegotiation' })}>Call negotiation</button>}
+      {!neg && p.alive && s.phase !== 'gameover' && s.turn > 0 && <button className="small" data-tip={HELP.negotiate} disabled={s.negotiationsThisTurn >= 2} onClick={() => act({ t: 'requestNegotiation' })}>🕊<span className="lbl"> Call negotiation</span></button>}
       {simultaneous && p.alive && (
         <>
           {waiting.length > 0 && <span className="muted waiting" style={{ fontSize: 12 }}>Waiting: {waiting.join(', ')}</span>}
@@ -300,8 +306,8 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         <><button onClick={() => act({ t: 'rerollResources' })}>Re-roll</button><button className="primary" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
       )}
       <button className="small iconbtn" data-tip="Explain this screen again." aria-label="Help" onClick={replayTutorial}>?</button>
-      <button className="small" title={rejoinLink()} onClick={() => { navigator.clipboard?.writeText(rejoinLink()); }}>Copy rejoin link</button>
-      <button className="small leave" onClick={() => { if (confirm('Leave to the home screen? The game is saved: continue it any time from "Your games".')) leaveRoom(); }}>⏻ Leave</button>
+      <button className="small" title={rejoinLink()} aria-label="Copy rejoin link" onClick={() => { navigator.clipboard?.writeText(rejoinLink()); }}>🔗<span className="lbl"> Copy rejoin link</span></button>
+      <button className="small leave" onClick={() => { if (confirm('Leave to the home screen? The game is saved: continue it any time from "Your games".')) leaveRoom(); }}>⏻<span className="lbl"> Leave</span></button>
     </div>
   );
 }
@@ -357,11 +363,10 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   }
   if (s.phase === 'econ_purchase') {
     const cost = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, 2)];
-    parts.push(<div key="tech" className="section"><h3><Icon n="science" size={14} />Technology</h3>
+    const techPart = (<div key="tech" className="section"><h3><Icon n="science" size={14} />Technology</h3>
       {p.hasEnrichTech ? <span style={{ fontSize: 13 }}>☢ Enrichment Technology acquired · {ownedEnrichment(s, p.id)} enrichment centers</span>
         : <div className="row"><button onClick={() => act({ t: 'buyEnrichTech' })}>Research Enrichment Technology</button><Cost c={cost} have={p.res} /></div>}
       {p.capitalGeneral && <button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button>}
-      <p className="muted" style={{ margin: 0, fontSize: 12 }}>Select a tile to build there. Each tile can place as many items per turn as it has cities.</p>
     </div>);
     const ready = recruitTiles(s, p);
     parts.push(<div key="recruit" className="section"><h3><Icon n="people" size={14} />Recruit</h3>
@@ -372,7 +377,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
           {ready.length > 6 && <span className="muted" style={{ fontSize: 12 }}>+{ready.length - 6} more city tiles</span>}</div>
       </> : <span className="muted" style={{ fontSize: 12 }}>{cheapestUnit(p) ? 'No free placement slots left this turn.' : 'Not enough resources for any unit this turn.'}</span>}
     </div>);
-    parts.push(<SpaceSection key="space" s={s} p={p} />);
+    parts.push(<details key="more" className="more"><summary>Technology &amp; space</summary>{techPart}<SpaceSection s={s} p={p} /></details>);
   }
   if (s.phase === 'mil_combat' || s.battles.some((b) => b.stage !== 'done')) {
     parts.push(<div key="bat" className="section"><h3><Icon n="battle" size={14} />Battles</h3>
@@ -415,9 +420,9 @@ function IcbmRespond({ ids, names }: { ids: string[]; names: string[] }) {
   );
 }
 
-function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim }: {
+function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, onClose }: {
   s: GameState; p: Player; tile: number; selUnits: Set<string>; setSelUnits: (x: Set<string>) => void;
-  raid: 'dev' | 'enrichment' | null; setRaid: (r: 'dev' | 'enrichment' | null) => void; setAim: (a: Aim) => void;
+  raid: 'dev' | 'enrichment' | null; setRaid: (r: 'dev' | 'enrichment' | null) => void; setAim: (a: Aim) => void; onClose: () => void;
 }) {
   const t = TILES[tile];
   const ts = s.tiles[tile];
@@ -441,8 +446,10 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim }:
 
   return (
     <>
-      <div className="section">
+      <div className="section tilehead">
         <div className="row"><h3 className="grow" style={{ color: 'var(--text)', textTransform: 'none', fontSize: 15 }}>{t.name}</h3>
+          <button className="small" aria-label="Close" onClick={onClose}>✕</button></div>
+        <div className="row">
           <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${t.cap} ${t.cap === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.kind === 'land' && <button className="small" style={{ marginLeft: 6 }} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}{t.mountains.length ? ` · ${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}` : ''}</span></div>
         {capHere && <span style={{ fontSize: 13 }}>★ Capital of {capHere.name}</span>}
         {Object.entries(ts.cities).filter(([, n]) => n > 0).map(([o, n]) => (

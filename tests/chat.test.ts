@@ -56,7 +56,6 @@ describe('AI chat', () => {
 describe('wells and mines', () => {
   it('invests in oil wells up to the land richness, each dearer than the last', () => {
     let s = setupTwoPlayer();
-    s = must(s, 'p1', { t: 'setReady', ready: true }); s = must(s, 'p2', { t: 'setReady', ready: true });
     expect(s.phase).toBe('econ_purchase');
     const tile = TILES.findIndex((t) => t.kind === 'land' && t.deposit === 'oil' && (t.richness ?? 1) >= 2 && s.tiles[t.id].sources.oil === 0);
     s.tiles[tile].cities = { p1: 3 };

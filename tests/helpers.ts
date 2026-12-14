@@ -44,7 +44,7 @@ export function setupTwoPlayer(): GameState {
   expect(s.phase).toBe('setup_units');
   s = act(s, 'p1', { t: 'autoPlaceUnits' });
   s = act(s, 'p2', { t: 'autoPlaceUnits' });
-  expect(s.phase).toBe('econ_reconstitute');
+  expect(s.phase).toBe('econ_purchase');
   return s;
 }
 

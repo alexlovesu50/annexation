@@ -17,15 +17,13 @@ describe('game flow', () => {
     const s = setupTwoPlayer();
     const p1 = s.players[0];
     // 80 starting dev + 2 per city (8 cities)
-    expect(p1.res.dev).toBe(80 + 16);
+    expect(p1.res.dev).toBe(80 + 16 - (5 * 1 + 2)); // upkeep is paid on the way to purchasing
     expect(Object.values(s.units).filter((u) => u.owner === 'p1')).toHaveLength(6);
   });
 
   it('advances through economic sub-phases and pays upkeep', () => {
     let s = setupTwoPlayer();
-    s = act(s, 'p1', { t: 'setReady', ready: true });
-    s = act(s, 'p2', { t: 'setReady', ready: true });
-    expect(s.phase).toBe('econ_purchase'); // upkeep auto-paid
+    expect(s.phase).toBe('econ_purchase'); // nothing to raze, upkeep auto-paid: straight to buying
     const p1 = s.players[0];
     expect(p1.res.dev).toBe(96 - (5 * 1 + 2));
     const cap = p1.capitalTile!;
@@ -38,8 +36,6 @@ describe('game flow', () => {
 
   it('enforces the per-tile placement limit', () => {
     let s = setupTwoPlayer();
-    s = act(s, 'p1', { t: 'setReady', ready: true });
-    s = act(s, 'p2', { t: 'setReady', ready: true });
     // a 2-city tile can place only 2 items per turn
     const small = s.tiles.findIndex((t) => t.cities.p1 === 2);
     s = act(s, 'p1', { t: 'buy', item: 'infantry', tile: small });
@@ -50,7 +46,7 @@ describe('game flow', () => {
 
   it('moves, passes and triggers a battle', () => {
     let s = setupTwoPlayer();
-    for (const ph of [0, 1]) { void ph; s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
+    for (const ph of [0]) { void ph; s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
     expect(s.phase).toBe('mil_move');
     // teleport a p2 infantry next to a p1 infantry to set up a fight
     const mine = Object.values(s.units).find((u) => u.owner === s.moveCursor && u.type === 'infantry')!;
@@ -78,7 +74,7 @@ describe('game flow', () => {
 
   it('fights a land battle with simultaneous orders (realism v2)', () => {
     let s = setupTwoPlayer();
-    for (let i = 0; i < 2; i++) { s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
+    for (let i = 0; i < 1; i++) { s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
     const mine = Object.values(s.units).find((u) => u.owner === s.moveCursor && u.type === 'infantry')!;
     const enemyId = s.moveCursor === 'p1' ? 'p2' : 'p1';
     const nb = TILES[mine.tile].neighbors.find((n) => TILES[n].kind === 'land')!;
@@ -134,7 +130,7 @@ describe('game flow', () => {
     for (const u of Object.values(s.units)) if (u.tile === target) delete s.units[u.id];
     addUnit(s, 'infantry', 'p1', target);
     // jump to the end of the turn
-    for (let i = 0; i < 2; i++) { s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
+    for (let i = 0; i < 1; i++) { s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
     for (let g = 0; g < 6 && s.phase === 'mil_move'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
     if (s.phase === 'mil_combat') return; // random collision, skip
     s = act(s, 'p1', { t: 'setReady', ready: true });
@@ -249,7 +245,7 @@ describe('tactical rules', () => {
 describe('done for this phase', () => {
   it('a player who is done passes automatically on later rounds', () => {
     let s = setupTwoPlayer();
-    for (const ph of [0, 1]) { void ph; s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
+    for (const ph of [0]) { void ph; s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
     expect(s.phase).toBe('mil_move');
     const first = s.moveCursor!, other = first === 'p1' ? 'p2' : 'p1';
     // the other player marks done while waiting; the first mover moves a unit, so another round would follow

@@ -29,6 +29,10 @@ export function startEconomicPhase(s: GameState, first = false) {
 export function setSubphase(s: GameState, phase: GameState['phase']) {
   s.phase = phase;
   for (const p of s.players) p.ready = p.isIndependent || !p.alive;
+  if (phase === 'econ_reconstitute') {
+    // only a player who can raze an occupied city has a decision here; everyone else moves straight on
+    for (const p of activeHumans(s)) if (!canRazeAnywhere(s, p.id)) p.ready = true;
+  }
   if (phase === 'econ_upkeep') {
     // pay automatically for everyone who can afford it
     for (const p of activeHumans(s)) {
@@ -112,6 +116,18 @@ export function buildWell(s: GameState, pid: string, tile: number, source: Sourc
   ts.sources[source]++;
   ts.placedThisTurn++;
   log(s, `${p.name} built ${source === 'oil' ? 'an oil well' : source === 'iron' ? 'an iron mine' : 'new farmland'} in ${t.name}.`);
+}
+
+/** Has this nation infantry standing on a tile with an enemy city it could raze? */
+export function canRazeAnywhere(s: GameState, pid: string) {
+  for (let tile = 0; tile < s.tiles.length; tile++) {
+    if (!isLand(tile)) continue;
+    const inf = unitsAt(s, tile, pid).filter((u) => u.type === 'infantry' && !u.carriedBy).length;
+    if (!inf || (s.tiles[tile].razedThisTurn[pid] ?? 0) >= inf) continue;
+    if (unfriendlyOwners(s, tile, pid, true).length) continue;
+    if (cityOwners(s, tile).some((o) => o !== pid && !welcomes(s, o, pid, tile))) return true;
+  }
+  return false;
 }
 
 export function raze(s: GameState, pid: string, tile: number) {
