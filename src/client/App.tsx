@@ -11,12 +11,14 @@ import { Icon } from './ui-icons';
 import { useBackTrap } from './back';
 import { Tutorial } from './tutorial';
 import { LangToggle } from './i18n';
+import { Emblem, Intro } from './Intro';
 
 export function App() {
   const { state, me } = useGame();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => onError((e) => { setErr(e); setTimeout(() => setErr(null), 4000); }), []);
   const [hint, setHint] = useState(false);
+  const [intro, setIntro] = useState(true);   // the opening title, once each time the app is opened
   useBackTrap(!!state && !!me, () => { setHint(true); setTimeout(() => setHint(false), 2500); });
   return (
     <>
@@ -25,6 +27,7 @@ export function App() {
       {err && <div className="toast">{err}</div>}
       {hint && !err && <div className="toast info">Nothing to close. To quit, use the Leave button.</div>}
       <TipLayer />
+      {intro && <Intro onDone={() => setIntro(false)} />}
     </>
   );
 }
@@ -36,7 +39,7 @@ function Home() {
   return (
     <div className="center">
       <div className="card col" style={{ gap: 16 }}>
-        <div className="title">ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 14, letterSpacing: 0 }}>6.4.0 online</span></div>
+        <div className="title"><Emblem size={34} className="title-emblem" />ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 14, letterSpacing: 0 }}>6.4.0 online</span></div>
         <div style={{ position: 'absolute', top: 12, right: 12 }}><LangToggle /></div>
         <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on the real terrain.</p>
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
