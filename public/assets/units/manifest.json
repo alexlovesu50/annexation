@@ -48,15 +48,20 @@
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1
+    "yaw": 90,
+    "size": 1,
+    "paint": 0.62,
+    "cutBelow": 0.022,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "aaa": {
     "lods": [
       "lod0.glb"
     ],
     "yaw": 0,
-    "size": 1
+    "size": 1,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "destroyer": {
     "lods": [
@@ -71,8 +76,10 @@
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1.2
+    "yaw": 90,
+    "size": 1.2,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "battleship": {
     "lods": [

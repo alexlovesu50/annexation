@@ -184,10 +184,10 @@ export function loadStructure(id: string) {
   return p;
 }
 /** A copy of a loaded structure, `length` world units long, in the owner's colour; null if not loaded. */
-export function realStructure(id: string, color: string, length: number) {
+export function realStructure(id: string, color: string, length: number, paint = 0) {
   const m = loadedStructures.get(id);
   if (!m) return null;
-  const c = tint(m.clone(true), color, 0);
+  const c = paint ? tint(m.clone(true), color, paint, true) : tint(m.clone(true), color, 0);
   c.scale.setScalar(length);
   return c;
 }

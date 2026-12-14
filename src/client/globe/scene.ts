@@ -485,8 +485,8 @@ export class GlobeScene {
     for (const sat of sats) {
       const col = new THREE.Color(colors[sat.owner] ?? '#ffffff');
       const body = new THREE.Group();
-      const model = realStructure('satellite', colors[sat.owner] ?? '#ffffff', 0.06);
-      if (model) { model.rotation.y = Math.PI / 2; model.traverse((o) => { o.userData.shared = true; }); body.add(model); } else {
+      const model = realStructure('satellite', colors[sat.owner] ?? '#ffffff', 0.06, 0.35);
+      if (model) { model.traverse((o) => { o.userData.shared = true; }); body.add(model); } else {
       const core = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.022), new THREE.MeshStandardMaterial({ color: 0xd8dde6, metalness: 0.7, roughness: 0.35, emissive: col, emissiveIntensity: 0.35 }));
       const panelMat = new THREE.MeshStandardMaterial({ color: 0x1d3f8a, metalness: 0.4, roughness: 0.3, emissive: 0x0a1a40, emissiveIntensity: 0.6, side: THREE.DoubleSide });
       for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.012), panelMat); p.position.x = sx * 0.024; body.add(p); }
