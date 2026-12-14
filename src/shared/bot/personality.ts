@@ -2,7 +2,7 @@
 // and talks. Pure functions over the game state.
 import type { Action, BotMemory, BotStyle, GameState, Player, Trade, TradeBundle, UnitType } from '../types';
 import { cityTotal } from '../engine/helpers';
-import { relationOf, sanctioned } from '../engine/worldrules';
+import { alliesOf, bound, relationOf, sanctioned } from '../engine/worldrules';
 import { DEFAULT_BOT_STYLE } from './styles';
 
 export const VALUE: Record<UnitType, number> = {
@@ -72,6 +72,7 @@ export function isTarget(s: GameState, p: Player, o: string): boolean {
     return op.allegiance?.[p.id] === 'hostile' && ['opportunist', 'expansionist', 'dictator'].includes(styleOf(p));
   }
   if (!op.alive) return false;
+  if (bound(s, p.id, o)) return false;   // a treaty in force: renounce it first
   if (grudge) return true;
   if (mem?.focus?.id === o && mem.focus.until >= s.turn) return true;
   // a promise made in talks holds for a couple of turns (a new attack voids it via the grudge above)
@@ -108,6 +109,14 @@ export function observe(s: GameState, p: Player): Action | null {
     if (style === 'dictator') says.push(`${name(b.attacker)} dares to strike the Motherland! They will be crushed.`);
     if (style === 'expansionist') says.push(`${name(b.attacker)} has chosen war. So be it.`);
   }
+  // allies stand together: whoever attacks an ally is our enemy too
+  for (const b of s.battles) {
+    if (b.attacker === p.id || mem.grudges[b.attacker] === s.turn || !alliesOf(s, p.id).includes(b.defender)) continue;
+    if (s.players.find((x) => x.id === b.attacker)?.isIndependent || bound(s, p.id, b.attacker)) continue;
+    const isNew = (mem.grudges[b.attacker] ?? -99) < s.turn - 3;
+    mem.grudges[b.attacker] = s.turn;
+    if (isNew) says.push(`${name(b.attacker)} attacked our ally ${name(b.defender)}. We stand with our ally.`);
+  }
   for (const r of s.raids) {
     if (r.owner === p.id || (s.tiles[r.tile].cities[p.id] ?? 0) === 0 || mem.grudges[r.owner] === s.turn) continue;
     mem.grudges[r.owner] = s.turn;
@@ -127,7 +136,7 @@ export function observe(s: GameState, p: Player): Action | null {
       const enemyGone = !mem.enemy || !rivals.some((x) => x.id === mem.enemy);
       const tenure = 2 + Math.floor(whim(p.id, 'tenure', mem.enemySince ?? 0) * 3);
       if (rivals.length && (enemyGone || s.turn - (mem.enemySince ?? 0) >= tenure)) {
-        const pool = rivals.filter((x) => x.id !== mem.enemy);
+        const pool = rivals.filter((x) => x.id !== mem.enemy && !alliesOf(s, p.id).includes(x.id));
         const next = (pool.length ? pool : rivals)[Math.floor(whim(p.id, 'enemy', s.turn) * (pool.length || rivals.length))];
         mem.enemy = next.id;
         mem.enemySince = s.turn;

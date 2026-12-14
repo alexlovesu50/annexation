@@ -323,6 +323,17 @@ export interface WorldState {
   epidemic?: { cases: Record<string, number>; recovered?: string[] }; // nation -> turn it fell ill; recovered nations are immune
   events?: { turn: number; text: string }[];
 }
+export type TreatyKind = 'peace' | 'non_aggression' | 'cooperation' | 'alliance';
+/** A handwritten signature (strokes of x,y points, 0-1000) or a typed electronic one. */
+export interface SignatureInput { method: 'drawn' | 'typed'; strokes?: number[][]; text?: string }
+export interface Signature extends SignatureInput { by: string; turn: number }
+export interface Treaty {
+  id: string; kind: TreatyKind; parties: string[]; by: string; turn: number;
+  signatures: Signature[];
+  status: 'draft' | 'in_force' | 'ended';
+  from?: number; until?: number;
+  ended?: { how: 'expired' | 'renounced' | 'declined' | 'lapsed'; by?: string; turn: number };
+}
 export type ArtKind = 'literature' | 'music' | 'painting' | 'architecture' | 'film' | 'digital';
 export interface GreatWork { id: string; kind: ArtKind; title: string; turn: number }
 
@@ -364,6 +375,9 @@ export interface GameState {
   /** world gold price (development per tonne at par currency) and each nation's stock index */
   goldPrice?: number;
   assembly?: Assembly;
+  treaties?: Treaty[];
+  marketHistory?: Record<string, number[]>;  // nation -> stock index, one point a turn (oldest first)
+  goldHistory?: number[];
   world?: WorldState;
   relations?: Record<string, number>;   // 'a|b' (ids sorted) -> -100..100
   markets?: Record<string, number>;
@@ -440,6 +454,10 @@ export type Action =
   | { t: 'sendAid'; nation: string; dev: number }
   | { t: 'denounce'; nation: string }
   | { t: 'commissionWork'; kind: ArtKind }
+  | { t: 'proposeTreaty'; kind: TreatyKind; with: string[]; signature: SignatureInput }
+  | { t: 'signTreaty'; treatyId: string; signature: SignatureInput }
+  | { t: 'declineTreaty'; treatyId: string }
+  | { t: 'renounceTreaty'; treatyId: string }
   | { t: 'launchSatellite'; kind: 'geo' | 'leo'; tile: number }
   | { t: 'aimSatellite'; satId: string; tile: number }
   | { t: 'launchAsat'; satId: string; from: number }

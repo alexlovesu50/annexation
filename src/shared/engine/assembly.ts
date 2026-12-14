@@ -10,7 +10,7 @@ import type { ArtKind, GameState, Player, Proposal, ResolutionKind, Vote } from 
 import { activeHumans, check, getPlayer, log, money, newId, pay, payNominal, priceOf, systemChat } from './helpers';
 import { finOf, stabilityOf } from './finance';
 import {
-  ART, RESOLUTIONS, adjustRelation, artCost, hasEmbassy, inForce, relationBaseline, relationOf, sanctioned, tourismOf, votesOf,
+  ART, RESOLUTIONS, adjustRelation, cooperationPartners, artCost, hasEmbassy, inForce, relationBaseline, relationOf, sanctioned, tourismOf, votesOf,
 } from './worldrules';
 
 export const SESSION_EVERY = 2;
@@ -143,6 +143,7 @@ export function worldDevFactor(s: GameState, p: Player) {
   if (sanctioned(s, p.id)) k *= 0.8;
   else if (inForce(s, 'free_trade')) k *= 1.04;
   if (has(p, 'renewable_energy')) k *= 1.05;
+  k *= 1 + 0.03 * Math.min(3, cooperationPartners(s, p.id));
   if (s.world?.epidemic?.cases[p.id] !== undefined) k *= has(p, 'public_health') ? 0.92 : 0.85;
   return k;
 }

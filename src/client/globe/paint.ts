@@ -4,6 +4,7 @@ import type { GameState } from '../../shared/types';
 import { RADAR_ARC, RADAR_RANGE_KM } from '../../shared/data';
 import { tileGeoms } from './geo';
 import { coveredBy, observedTiles } from '../../shared/engine/space';
+import { diploColor, type MapMode } from '../diplomap';
 
 export const TEX_W = 4096, TEX_H = 2048;
 const S = TEX_W / MAP.width; // px per map unit
@@ -16,7 +17,7 @@ const DEPOSIT_FILL: Record<string, string[]> = {
 };
 
 export interface PaintInput {
-  s: GameState; mode: 'political' | 'terrain'; me?: string;
+  s: GameState; mode: MapMode; me?: string;
   highlight: Set<number>; attackable: Set<number>; boosted?: Set<number>;
   /** satellite imagery (equirectangular, whole planet); the political layer is tinted over it */
   earth?: HTMLImageElement;
@@ -82,6 +83,11 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       // with satellite imagery the real ground shows through: terrain view adds only a light resource tint
       if (!sat) { c.fillStyle = terrain; c.fill(geoms[t.id].path); }
       else if (mode === 'terrain') { c.fillStyle = terrain + '40'; c.fill(geoms[t.id].path); }
+      if (mode === 'diplomacy') {
+        if (owners.length === 1) { c.fillStyle = diploColor(s, me, owners[0][0]) + (sat ? '90' : 'd8'); c.fill(geoms[t.id].path); }
+        else if (owners.length > 1) { c.fillStyle = 'rgba(107,114,128,.85)'; c.fill(geoms[t.id].path); }
+        else { c.fillStyle = 'rgba(20,24,30,.55)'; c.fill(geoms[t.id].path); }
+      }
       if (mode === 'political') {
         if (owners.length === 1) { c.fillStyle = colors[owners[0][0]] + (sat ? '78' : 'c8'); c.fill(geoms[t.id].path); }
         else if (owners.length > 1) { c.fillStyle = sat ? 'rgba(107,114,128,.55)' : 'rgba(107,114,128,.85)'; c.fill(geoms[t.id].path); }

@@ -1,6 +1,7 @@
 import { UNITS } from '../data';
 import { TILES } from '../map';
 import type { Domain, GameState, Player, RaidTarget, Res, ResKey, Unit, UnitType } from '../types';
+import { allied } from './worldrules';
 
 export class RuleError extends Error {}
 export function fail(msg: string): never { throw new RuleError(msg); }
@@ -54,6 +55,7 @@ export function welcomes(s: GameState, other: string, pid: string, tile: number)
   if (other === pid) return true;
   const op = s.players.find((p) => p.id === other);
   if (op?.isIndependent) return op.allegiance?.[pid] === 'allied';
+  if (allied(s, other, pid)) return true;   // allies share their territory
   return s.permissions[other]?.[pid]?.includes(tile) ?? false;
 }
 

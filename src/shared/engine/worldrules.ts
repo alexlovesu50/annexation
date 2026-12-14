@@ -1,7 +1,7 @@
 /** Rules other modules ask about: relations between nations, which World Assembly resolutions are in force,
  *  influence (soft power) and great works of art. No turn processing here (see assembly.ts). */
 import { has, type TechId } from '../tech';
-import type { ArtKind, GameState, Player, ResolutionKind } from '../types';
+import type { ArtKind, GameState, Player, ResolutionKind, TreatyKind } from '../types';
 
 // ---------- relations ----------
 const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -14,7 +14,7 @@ export function adjustRelation(s: GameState, a: string, b: string, d: number) {
 }
 export const hasEmbassy = (p: Player, other: string) => !!p.embassies?.includes(other);
 /** Where relations settle without new events: embassies on both or either side keep them warmer. */
-export const relationBaseline = (s: GameState, a: Player, b: Player) => (hasEmbassy(a, b.id) ? 8 : 0) + (hasEmbassy(b, a.id) ? 8 : 0);
+export const relationBaseline = (s: GameState, a: Player, b: Player) => (hasEmbassy(a, b.id) ? 8 : 0) + (hasEmbassy(b, a.id) ? 8 : 0) + treatyBaseline(s, a.id, b.id);
 export function relationLabel(r: number) {
   return r >= 50 ? 'Allied' : r >= 20 ? 'Friendly' : r > -20 ? 'Neutral' : r > -50 ? 'Tense' : 'Hostile';
 }
@@ -79,3 +79,24 @@ export const worksCulture = (p: Player) => (p.works ?? []).reduce((a, w) => a + 
 /** Tourism (development a turn, in starting prices) from great works; peace brings more visitors. */
 export const tourismOf = (s: GameState, p: Player) =>
   sanctioned(s, p.id) ? 0 : (p.works ?? []).reduce((a, w) => a + ART[w.kind].tourism, 0) * (s.battles.length ? 1 : 1.5);
+
+// ---------- treaties ----------
+export interface TreatySpec { name: string; turns: number; text: string; baseline: number }
+export const TREATIES: Record<TreatyKind, TreatySpec> = {
+  peace: { name: 'Peace Treaty', turns: 8, baseline: 5, text: 'The parties may not attack each other for 8 turns. Ongoing battles run their course.' },
+  non_aggression: { name: 'Non-Aggression Pact', turns: 12, baseline: 8, text: 'The parties may not attack each other for 12 turns.' },
+  cooperation: { name: 'Cooperation Agreement', turns: 12, baseline: 12, text: 'Economic and scientific cooperation for 12 turns: development income +3% per partner (up to +9%).' },
+  alliance: { name: 'Alliance', turns: 20, baseline: 22, text: 'A mutual defense alliance for 20 turns: the allies may not attack each other, share their territory (move, land and base in each other’s land), see what the other sees, and stand by each other in war and in the Assembly.' },
+};
+export const TREATY_ORDER = Object.keys(TREATIES) as TreatyKind[];
+export const treatiesOf = (s: GameState, a: string) => (s.treaties ?? []).filter((t) => t.status === 'in_force' && t.parties.includes(a));
+export const treatyBetween = (s: GameState, a: string, b: string, kinds?: TreatyKind[]) =>
+  (s.treaties ?? []).find((t) => t.status === 'in_force' && t.parties.includes(a) && t.parties.includes(b) && a !== b && (!kinds || kinds.includes(t.kind)));
+/** Bound not to attack each other. */
+export const bound = (s: GameState, a: string, b: string) => !!treatyBetween(s, a, b, ['peace', 'non_aggression', 'alliance']);
+export const allied = (s: GameState, a: string, b: string) => !!treatyBetween(s, a, b, ['alliance']);
+export const alliesOf = (s: GameState, a: string) => [...new Set(treatiesOf(s, a).filter((t) => t.kind === 'alliance').flatMap((t) => t.parties))].filter((x) => x !== a);
+export const cooperationPartners = (s: GameState, a: string) => [...new Set(treatiesOf(s, a).filter((t) => t.kind === 'cooperation').flatMap((t) => t.parties))].filter((x) => x !== a).length;
+/** Extra warmth relations settle toward because of treaties in force. */
+export const treatyBaseline = (s: GameState, a: string, b: string) =>
+  Math.max(0, ...(s.treaties ?? []).filter((t) => t.status === 'in_force' && t.parties.includes(a) && t.parties.includes(b)).map((t) => TREATIES[t.kind].baseline));

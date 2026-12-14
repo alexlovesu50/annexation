@@ -9,6 +9,7 @@ import {
 import { act } from './net';
 import { Cost, canAfford } from './help';
 import { Icon } from './ui-icons';
+import { RelationsWeb, TreatiesSection } from './TreatyPanel';
 
 const nameOf = (s: GameState, id?: string) => s.players.find((x) => x.id === id)?.name ?? '?';
 const nations = (s: GameState) => s.players.filter((x) => x.alive && !x.isIndependent);
@@ -18,9 +19,11 @@ const relColor = (r: number) => (r >= 20 ? 'var(--ok, #4ade80)' : r <= -20 ? '#f
 export function AssemblyPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
+      <TreatiesSection s={s} p={p} />
       <Session s={s} p={p} />
-      <World s={s} />
+      <RelationsWeb s={s} p={p} />
       <Relations s={s} p={p} />
+      <World s={s} />
       <History s={s} />
     </>
   );

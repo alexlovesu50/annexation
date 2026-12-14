@@ -79,6 +79,23 @@ export function placeName(name: string, lang = getLang()) {
 // ---------- on-screen translation ----------
 const SIZE_KO: Record<string, string> = { Small: '소형', Medium: '중형', Large: '대형', Huge: '초대형' };
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
+  [/^📜 (.+) proposes an? (.+) with (.+)\. Read and sign it in the Diplomacy tab\.$/, (_, a, k, w) => `📜 ${a}이(가) ${w} 사이의 ${tr(k)}을(를) 제안했어요. 외교 탭에서 읽고 서명하세요.`],
+  [/^📜 Signed: (.+) between (.+), in force until turn (\d+)\.$/, (_, k, w, n) => `📜 서명 완료: ${w}의 ${tr(k)}, ${n}턴까지 발효.`],
+  [/^📜 (.+) signed an? (.+) \(until turn (\d+)\)\.$/, (_, w, k, n) => `📜 ${w}이(가) ${tr(k)}에 서명했어요(${n}턴까지).`],
+  [/^📜 (.+) declined the (.+)\.$/, (_, a, k) => `📜 ${a}이(가) ${tr(k)}을(를) 거절했어요.`],
+  [/^📜 (.+) renounced the (.+) with (.+)\.$/, (_, a, k, w) => `📜 ${a}이(가) ${w}와(과)의 ${tr(k)}을(를) 파기했어요.`],
+  [/^📜 (.+) renounced the (.+)\.$/, (_, a, k) => `📜 ${a}이(가) ${tr(k)}을(를) 파기했어요.`],
+  [/^📜 The (.+) between (.+) has expired\. Sign a new one to renew it\.$/, (_, k, w) => `📜 ${w}의 ${tr(k)}이(가) 만료됐어요. 새로 서명하면 갱신돼요.`],
+  [/^🛡 Your ally (.+) was attacked by (.+)\.$/, (_, a, b) => `🛡 동맹국 ${a}이(가) ${b}의 공격을 받았어요.`],
+  [/^You have a treaty with (.+) — renounce it in the Diplomacy tab before attacking$/, (_, a) => `${a}와(과) 조약을 맺고 있어요. 공격하려면 먼저 외교 탭에서 파기하세요`],
+  [/^(.+) attacked our ally (.+)\. We stand with our ally\.$/, (_, a, b) => `${a}이(가) 우리 동맹국 ${b}을(를) 공격했다. 우리는 동맹과 함께한다.`],
+  [/^In force until turn (\d+)$/, (_, n) => `${n}턴까지 발효`],
+  [/^Renounced by (.+)$/, (_, a) => `${a}이(가) 파기`],
+  [/^Declined by (.+)$/, (_, a) => `${a}이(가) 거절`],
+  [/^Drafted by (.+) on turn (\d+)\.$/, (_, a, n) => `${n}턴에 ${a}이(가) 작성.`],
+  [/^ ?· turn (\d+)$/, (_, n) => ` · ${n}턴`],
+  [/^Other nations' treaties \((\d+)\)$/, (_, n) => `다른 나라들의 조약 (${n})`],
+  [/^At most (\d+) nations$/, (_, n) => `최대 ${n}개국`],
   [/^(\d+) aircraft cannot land here and will be lost at the end of the turn\. In the regroup step, move them to your own land \(or a carrier\)\.$/, (_, n) => `항공기 ${n}대가 여기에 착륙할 수 없어 턴이 끝나면 잃어요. 재정비 단계에 내 땅(또는 항공모함)으로 옮기세요.`],
   [/^✈ (\d+) fighters? on alert here: scramble against detected enemy aircraft within (\d+) km\.$/, (_, n, km) => `✈ 전투기 ${n}대 대기 중: 탐지된 적기가 ${km}km 안에 오면 출격해요.`],
   [/^([\d.]+) development owed for combat supplies: taken from next turn's income\.$/, (_, n) => `전투 보급 미납 개발력 ${n}: 다음 턴 수입에서 차감돼요.`],

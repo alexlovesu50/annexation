@@ -302,6 +302,15 @@ export function financeTurn(s: GameState) {
     f.lastYield = yieldQuote(s, p);
   }
   for (const p of s.players) if (!p.alive && s.markets[p.id]) s.markets[p.id] = round1(s.markets[p.id] * 0.3);
+  // price history for the charts (one point a turn, last 60)
+  s.marketHistory ??= {};
+  for (const p of s.players) {
+    if (p.isIndependent || s.markets[p.id] === undefined) continue;
+    const h = (s.marketHistory[p.id] ??= []);
+    h.push(s.markets[p.id]);
+    if (h.length > 60) h.splice(0, h.length - 60);
+  }
+  s.goldHistory = [...(s.goldHistory ?? []), s.goldPrice].slice(-60);
 }
 
 function defaultOn(s: GameState, p: Player, due: number) {

@@ -18,6 +18,7 @@ export function PolicyPanel({ s, p }: { s: GameState; p: Player }) {
       {!buying && <p className="muted" style={{ fontSize: 12.5, margin: '0 0 6px' }}>Research, bonds, gold and shares are traded in the purchasing step. You can look around now.</p>}
       <StatePanel s={s} p={p} />
       <Arts s={s} p={p} buying={buying} />
+      <Markets s={s} p={p} />
       <Treasury s={s} p={p} buying={buying} />
       <ScienceTree p={p} buying={buying} />
     </>
@@ -43,6 +44,53 @@ function StatePanel({ s, p }: { s: GameState; p: Player }) {
         <b>{f.currency}</b>
       </div>
       <InflationWhy s={s} p={p} />
+    </div>
+  );
+}
+
+/** Line chart of every nation's stock index (or the world gold price), one point a turn. */
+function Markets({ s, p }: { s: GameState; p: Player }) {
+  const [view, setView] = useState<'stocks' | 'gold'>('stocks');
+  const [only, setOnly] = useState<string | null>(null);
+  const hist = s.marketHistory ?? {};
+  const nations = s.players.filter((x) => !x.isIndependent && hist[x.id]?.length);
+  const series = view === 'gold'
+    ? [{ id: 'gold', name: 'Gold', color: '#eab308', pts: s.goldHistory ?? [] }]
+    : nations.filter((x) => !only || x.id === only).map((x) => ({ id: x.id, name: x.name, color: x.color, pts: hist[x.id] }));
+  const n = Math.max(0, ...series.map((x) => x.pts.length));
+  const all = series.flatMap((x) => x.pts);
+  const W = 300, H = 130, L = 30, B = 14;
+  const lo = all.length ? Math.min(...all) : 0, hi = all.length ? Math.max(...all) : 1;
+  const pad = (hi - lo) * 0.08 || 5, y0 = lo - pad, y1 = hi + pad;
+  const X = (i: number, len: number) => L + ((W - L - 4) * (i + (n - len))) / Math.max(1, n - 1);
+  const Y = (v: number) => 4 + (H - B - 8) * (1 - (v - y0) / (y1 - y0));
+  const firstTurn = s.turn - n + 1;
+  return (
+    <div className="section">
+      <h3><Icon n="dev" size={14} />Markets</h3>
+      <div className="row" style={{ gap: 4 }}>
+        <button className={'small' + (view === 'stocks' ? ' primary' : '')} onClick={() => setView('stocks')}>Stock indices</button>
+        <button className={'small' + (view === 'gold' ? ' primary' : '')} onClick={() => setView('gold')}>Gold price</button>
+      </div>
+      {n < 2 ? <div className="muted" style={{ fontSize: 12 }}>Charts appear after a couple of turns of trading.</div> : (
+        <svg viewBox={`0 0 ${W} ${H}`} className="mktchart">
+          {[0, 0.5, 1].map((f) => { const v = y0 + (y1 - y0) * f; return <g key={f}><line x1={L} x2={W - 4} y1={Y(v)} y2={Y(v)} stroke="rgba(255,255,255,.08)" /><text x={L - 3} y={Y(v) + 3} textAnchor="end" fontSize={8} fill="currentColor" opacity={0.6}>{Math.round(v)}</text></g>; })}
+          <text x={L} y={H - 2} fontSize={8} fill="currentColor" opacity={0.6}>{`T${firstTurn}`}</text>
+          <text x={W - 4} y={H - 2} fontSize={8} textAnchor="end" fill="currentColor" opacity={0.6}>{`T${s.turn}`}</text>
+          {series.map((x) => <polyline key={x.id} fill="none" stroke={x.color} strokeWidth={x.id === p.id ? 2.2 : 1.4} strokeLinejoin="round"
+            points={x.pts.map((v, i) => `${X(i, x.pts.length).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')} />)}
+        </svg>)}
+      <div className="legend-row">
+        {series.map((x) => {
+          const last = x.pts.at(-1) ?? 0, prev = x.pts.at(-2) ?? last;
+          const ch = prev ? ((last - prev) / prev) * 100 : 0;
+          return (
+            <span key={x.id} className={view === 'stocks' ? 'clickable' : ''} onClick={() => view === 'stocks' && setOnly(only === x.id ? null : x.id)} data-tip={view === 'stocks' ? 'Show only this market (click again for all)' : undefined}>
+              <i style={{ background: x.color }} />{x.name} <b>{last}</b> <small style={{ color: ch >= 0 ? 'var(--ok, #4ade80)' : '#f87171' }}>{`${ch >= 0 ? '+' : ''}${ch.toFixed(1)}%`}</small>
+            </span>);
+        })}
+        {only && <button className="small" onClick={() => setOnly(null)}>All</button>}
+      </div>
     </div>
   );
 }

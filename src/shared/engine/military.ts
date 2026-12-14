@@ -7,6 +7,7 @@ import {
   money, nextSeat, ownCities, priceOf, raidTargetsAt, removeUnit, soleCityOwner, systemChat, totalMove, unfriendlyOwners, unitsAt, welcomes, withinCapitalReach,
 } from './helpers';
 import { beginCombatPhase, createOrJoinBattle } from './battle';
+import { checkNotBound } from './treaties';
 import { independentsAct } from './independents';
 import { syncNukeOwnership } from './nukes';
 import { prepareAirDefense, resolveFlight } from './airdefense';
@@ -301,6 +302,7 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
     }
   }
 
+  if (!nonCombat) checkNotBound(s, pid, dest);
   // apply
   p.res.oil -= oilNeeded;
   const isRaid = !!raidTarget;

@@ -6,6 +6,7 @@ import { TILES, hexDistance } from '../map';
 import { rand } from '../rng';
 import type { GameState, Satellite } from '../types';
 import { check, getPlayer, log, newId, pay } from './helpers';
+import { alliesOf } from './worldrules';
 
 // ---------- the orbital clock ----------
 const SLOT: Partial<Record<GameState['phase'], number>> = {
@@ -58,8 +59,10 @@ export const leoOver = (s: GameState, pid: string, tile: number) =>
 
 // ---------- fog of war on the world map ----------
 /** Territories `pid` can see: its own, those its units stand in, everything next to them, active battlefields, satellite coverage. */
-export function observedTiles(s: GameState, pid: string): Set<number> {
+export function observedTiles(s: GameState, pid: string, withAllies = true): Set<number> {
   const seen = new Set<number>();
+  // allies see what the other sees
+  if (withAllies) for (const a of alliesOf(s, pid)) for (const t of observedTiles(s, a, false)) seen.add(t);
   const around = (t: number) => { seen.add(t); for (const n of TILES[t].neighbors) seen.add(n); };
   s.tiles.forEach((ts, t) => { if ((ts.cities[pid] ?? 0) > 0) around(t); });
   for (const u of Object.values(s.units)) if (u.owner === pid) around(u.tile);

@@ -15,6 +15,7 @@ import { aimSatellite, coveredBy, launchAsat, launchSatellite, observedTiles, re
 import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
 import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
 import { resolveIndependentGifts } from './independents';
+import { declineTreaty, proposeTreaty, renounceTreaty, signTreaty } from './treaties';
 import { commissionWork, denounce, openEmbassy, propose, resolveAssembly, sendAid, vote } from './assembly';
 
 bindEconomy(startEconomicPhase);
@@ -82,6 +83,10 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'tradeGold': requireAlive(s, pid); return tradeGold(s, pid, a.tonnes);
     case 'invest': requireAlive(s, pid); return invest(s, pid, a.nation, a.dev);
     case 'divest': requireAlive(s, pid); return divest(s, pid, a.nation, a.shares);
+    case 'proposeTreaty': requireAlive(s, pid); return proposeTreaty(s, pid, a.kind, a.with, a.signature);
+    case 'signTreaty': requireAlive(s, pid); return signTreaty(s, pid, a.treatyId, a.signature);
+    case 'declineTreaty': return declineTreaty(s, pid, a.treatyId);
+    case 'renounceTreaty': requireAlive(s, pid); return renounceTreaty(s, pid, a.treatyId);
     case 'propose': requireAlive(s, pid); return propose(s, pid, a.kind, a.target);
     case 'vote': requireAlive(s, pid); return vote(s, pid, a.proposalId, a.vote, a.speech);
     case 'openEmbassy': requireAlive(s, pid); return openEmbassy(s, pid, a.nation);

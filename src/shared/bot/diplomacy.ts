@@ -6,7 +6,7 @@ import { has } from '../tech';
 import { canPay, priceOf } from '../engine/helpers';
 import { finOf, stabilityOf } from '../engine/finance';
 import { sessionOpen, embassyCost, worldOf, assemblyOf } from '../engine/assembly';
-import { ART, ART_ORDER, RESOLUTIONS, artCost, hasEmbassy, inForce, relationOf } from '../engine/worldrules';
+import { ART, ART_ORDER, artCost, allied, hasEmbassy, inForce, relationOf } from '../engine/worldrules';
 import { memoryOf, strength, styleOf, whim } from './personality';
 
 const alive = (s: GameState) => s.players.filter((x) => x.alive && !x.isIndependent);
@@ -46,7 +46,8 @@ export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind
     case 'arms_limitation': v = (strongest ? -2 : 1) + pick({ neutral: 1.5, merchant: 0.8, expansionist: -2, dictator: -2.5 }); break;
     case 'nuclear_test_ban': v = (hasNukes(s, me) ? -2 : 0.8) + pick({ neutral: 1.8, merchant: 0.8, dictator: -2, expansionist: -0.6 }); break;
   }
-  if (r.by !== me && r.by !== t) v += relationOf(s, me, r.by) / 60;
+  if (r.by !== me && r.by !== t) v += relationOf(s, me, r.by) / 60 + (allied(s, me, r.by) ? 1.5 : 0);
+  if (t && t !== me && allied(s, me, t) && (r.kind === 'sanctions' || r.kind === 'condemn_aggression')) v -= 4;
   return v;
 }
 

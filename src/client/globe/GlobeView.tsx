@@ -37,8 +37,9 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
       me ? [...coveredBy(s, me)] : null,
       s.players.map((p) => [p.color, p.capitalTile, p.capitalGeneral ? s.units[p.capitalGeneral]?.tile : null, p.tech?.radar]),
       s.weatherNext, s.phase === 'lobby',
+      mode === 'diplomacy' ? [s.relations, (s.treaties ?? []).filter((t) => t.status === 'in_force').map((t) => t.id), s.battles.map((b) => b.attacker + b.defender)] : null,
     ]);
-  }, [s.tiles, s.players, s.units, s.phase, s.satellites, s.weatherNext, me]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.tiles, s.players, s.units, s.phase, s.satellites, s.weatherNext, me, mode, s.relations, s.treaties, s.battles]); // eslint-disable-line react-hooks/exhaustive-deps
   const latest = useRef(s); latest.current = s;
   const paintRaf = useRef(0);
   useEffect(() => {

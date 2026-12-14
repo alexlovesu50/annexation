@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { MAP, TILES } from '../shared/map';
 import type { GameState, UnitType } from '../shared/types';
 import { UNITS, UNIT_ORDER } from '../shared/data';
+import { diploColor, type MapMode } from './diplomap';
 
 // terrain colours by natural deposit; richness makes the colour more vivid
 const DEPOSIT_FILL: Record<string, string[]> = {
@@ -21,7 +22,7 @@ export interface MapProps {
   highlight: Set<number>;
   attackable: Set<number>;
   boosted?: Set<number>; // reachable only by spending oil
-  mode: 'political' | 'terrain';
+  mode: MapMode;
   onTile: (tile: number) => void;
   onHover?: (tile: number | null) => void;
 }
@@ -138,6 +139,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
         const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
         let fill: string;
         if (t.kind === 'sea') fill = t.id % 3 ? 'var(--sea)' : 'var(--sea2)';
+        else if (mode === 'diplomacy') fill = owners.length === 1 ? diploColor(s, me, owners[0][0]) + 'c0' : owners.length > 1 ? '#6b7280' : '#23282f';
         else if (mode === 'political' && owners.length === 1) fill = colors[owners[0][0]] + 'b0';
         else if (mode === 'political' && owners.length > 1) fill = '#6b7280';
         else if (mode === 'political') fill = t.desolate ? '#4a4535' : '#33402f';

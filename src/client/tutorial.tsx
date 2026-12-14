@@ -55,7 +55,8 @@ export const TUTORIALS = {
   assembly: { prio: 1, title: 'Diplomacy', steps: [
     'The World Assembly meets every 2 turns. Each nation may table one resolution on culture, the environment, the economy, health or security, and every nation votes.',
     'Votes are weighted by influence: culture, great works, embassies and aid. A resolution passes with more votes for than against and at least 40% of all votes.',
-    'Relations: trade, aid, embassies and voting together warm them; attacks and denunciations sour them. Friends trade more generously and are slower to attack you.'] },
+    'Relations: trade, aid, embassies and voting together warm them; attacks and denunciations sour them. Friends trade more generously and are slower to attack you.',
+    'Treaties: draft a peace treaty, non-aggression pact, cooperation agreement or alliance and sign it by hand or electronically. It comes into force when every party has signed; allies share vision and territory and defend each other. Open the diplomatic map to see who stands with whom.'] },
   power: { prio: 2, title: 'Hard power', steps: [
     'Compare nations: economy, population, science and military.',
     'Foreign numbers only include what you can see, so the real strength may be higher.'] },

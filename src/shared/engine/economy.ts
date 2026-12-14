@@ -12,6 +12,7 @@ import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, gra
 import { checkVictory } from './victory';
 import { countUnitBought, worldDevFactor, worldGrainFactor, worldOilFactor, worldTurn } from './assembly';
 import { inForce } from './worldrules';
+import { treatyTurn } from './treaties';
 import { digIn, placeNew } from './deploy';
 
 export function startEconomicPhase(s: GameState, first = false) {
@@ -28,6 +29,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   collectResources(s, first);
   financeTurn(s);
   worldTurn(s);
+  treatyTurn(s);
   // combat supplies owed from last turn come out of the new income first
   for (const p of s.players) if (p.warDebt) { const pay = Math.min(p.res.dev, p.warDebt); p.res.dev = money(p.res.dev - pay); p.warDebt = money(p.warDebt - pay); if (!p.warDebt) p.warDebt = undefined; }
   if (checkVictory(s)) return;

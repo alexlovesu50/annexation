@@ -27,6 +27,7 @@ import { useBack } from './back';
 import { LangToggle } from './i18n';
 import { PolicyPanel } from './PolicyPanel';
 import { AssemblyPanel } from './AssemblyPanel';
+import { DIPLO_LEGEND, type MapMode } from './diplomap';
 import { sessionOpen } from '../shared/engine/assembly';
 import { has, unitCost } from '../shared/tech';
 import { CULTURAL_COST, canBuildCultural } from '../shared/engine/finance';
@@ -53,7 +54,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   // the command panel can be lowered out of the way; it then shows only the chosen tile's essentials
   const [folded, setFolded] = useState(() => localStorage.getItem('annex.fold') === '1');
   useEffect(() => { localStorage.setItem('annex.fold', folded ? '1' : '0'); }, [folded]);
-  const [mode, setMode] = useState<'political' | 'terrain'>('political');
+  const [mode, setMode] = useState<MapMode>('political');
+  useEffect(() => { const h = (e: Event) => { setMode((e as CustomEvent<MapMode>).detail); setFolded(true); }; window.addEventListener('annex:mapmode', h); return () => window.removeEventListener('annex:mapmode', h); }, []);
   const [view, setView] = useState<'globe' | 'flat'>(() => (localStorage.getItem('annex.view') === 'flat' ? 'flat' : 'globe'));
   useEffect(() => { localStorage.setItem('annex.view', view); }, [view]);
   const [placing, setPlacing] = useState<UnitType | null>(null);
@@ -178,7 +180,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
 
   const unreadChat = s.chat.filter((m) => m.id > seenChat && m.from !== me).length;
   const offersForMe = s.trades.filter((t) => t.to === me).length;
-  const agendaForMe = sessionOpen(s) ? (s.assembly?.proposals ?? []).filter((x) => !x.votes[me]).length : 0;
+  const agendaForMe = (sessionOpen(s) ? (s.assembly?.proposals ?? []).filter((x) => !x.votes[me]).length : 0)
+    + (s.treaties ?? []).filter((t) => t.status === 'draft' && t.parties.includes(me) && !t.signatures.some((x) => x.by === me)).length;
   // the right tab for what has to be done: a new step or a tapped territory brings Command forward
   useEffect(() => { setTab((t) => (t === 'chat' || t === 'trade' ? t : 'command')); }, [s.phase, s.turn]);
   useEffect(() => { if (sel !== null) setTab((t) => (t === 'trade' ? t : 'command')); }, [sel]);
@@ -227,10 +230,12 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           )}
           <div className="mapctl">
             <button className="small" onClick={() => setView(view === 'globe' ? 'flat' : 'globe')}>{view === 'globe' ? '2D map' : '3D globe'}</button>
-            <button className="small" onClick={() => setMode(mode === 'political' ? 'terrain' : 'political')}>{mode === 'political' ? 'Terrain view' : 'Political view'}</button>
+            <button className="small" onClick={() => setMode(mode === 'terrain' ? 'political' : 'terrain')}>{mode === 'terrain' ? 'Political view' : 'Terrain view'}</button>
+            <button className={'small' + (mode === 'diplomacy' ? ' primary' : '')} onClick={() => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy')}>{mode === 'diplomacy' ? 'Political view' : 'Diplomatic map'}</button>
           </div>
           <div className="legend">
-            {s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: x.color }} />{x.name}{!x.alive && ' ☠'}</span>)}
+            {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: x.color }} />{x.name}{!x.alive && ' ☠'}</span>)}
+            {mode === 'diplomacy' && DIPLO_LEGEND.map(([c, l]) => <span key={l} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: c }} />{l}</span>)}
             {mode === 'terrain' && <span className="row" style={{ gap: 6 }}>
               <span className="swatch" style={{ background: '#76a92a' }} />grain <span className="swatch" style={{ background: '#8792b3' }} />iron
               <span className="swatch" style={{ background: '#7a522c' }} />oil <span className="muted">(brighter = richer)</span></span>}

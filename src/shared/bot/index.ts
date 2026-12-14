@@ -21,6 +21,7 @@ import { chatAction } from './chat';
 import { governmentFirst, governmentLast } from './government';
 import { unitCost } from '../tech';
 import { assemblyAction, diplomacyAction } from './diplomacy';
+import { treatyAction } from './treaties';
 import { VALUE, isTarget, judgeTrade, observe, params, styleOf, tradeOffer, wantsPeace } from './personality';
 
 export { VALUE };
@@ -44,6 +45,8 @@ export function botAction(full: GameState, id: string): Action | null {
     if (pol) return pol;
     const assembly = assemblyAction(s, p);
     if (assembly) return assembly;
+    const treaty = treatyAction(s, p);
+    if (treaty) return treaty;
     const myMove = s.phase === 'mil_move' && s.moveCursor === id;
     if ((s.phase === 'econ_purchase' || s.phase === 'mil_noncombat' || myMove) && autoDeployPlan(s, id).length) return { t: 'deploy', auto: true };
   }
@@ -159,7 +162,7 @@ function wellAction(s: GameState, p: Player): Action | null {
     for (let t = 0; t < s.tiles.length; t++) {
       const ts = s.tiles[t], T = TILES[t];
       if (T.deposit !== k || ts.sources[k] >= maxWells(T.deposit, T.richness, k)) continue;
-      if (!isLand(t) || contested(s, t) || ownCities(s, t, p.id) === 0 || !withinCapitalReach(s, p, t)) continue;
+      if (!isLand(t) || contested(s, t) || ownCities(s, t, p.id) === 0 || !withinCapitalReach(s, p, t) || unfriendlyOwners(s, t, p.id, true).length) continue;
       if (ts.placedThisTurn >= ownCities(s, t, p.id)) continue;
       const c = wellCost(ts.sources[k] + 1);
       if (p.res.dev >= c.dev + 8 && p.res.iron >= c.iron) return { t: 'buildWell', tile: t, source: k };
