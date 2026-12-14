@@ -7,6 +7,7 @@ import type { AirEvent, Satellite, TileState, Unit, UnitType } from '../../share
 import { leoGround, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit } from './models';
+import { realStructure } from './assets';
 import { Fx } from './fx';
 import { airbase, bunker, emptyAnim, enrichment, farm, mine, pumpjack, radar, type Animated } from './facilities';
 import type { EarthImages } from './assets';
@@ -479,15 +480,18 @@ export class GlobeScene {
 /** Satellites in orbit (§8): geostationary high above their territory with a beam down, low-orbit close in with the next passes dotted. */
   setSatellites(sats: Satellite[], colors: Record<string, string>, clock: number, phase: { turn: number; phase: string }) {
     if (!this.sats.parent) this.scene.add(this.sats);
-    for (const c of [...this.sats.children]) { this.sats.remove(c); c.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); }
+    for (const c of [...this.sats.children]) { this.sats.remove(c); c.traverse((o) => { if (o.userData.shared) return; const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); }
     this.satSpin = [];
     for (const sat of sats) {
       const col = new THREE.Color(colors[sat.owner] ?? '#ffffff');
       const body = new THREE.Group();
+      const model = realStructure('satellite', colors[sat.owner] ?? '#ffffff', 0.06);
+      if (model) { model.rotation.y = Math.PI / 2; model.traverse((o) => { o.userData.shared = true; }); body.add(model); } else {
       const core = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.022), new THREE.MeshStandardMaterial({ color: 0xd8dde6, metalness: 0.7, roughness: 0.35, emissive: col, emissiveIntensity: 0.35 }));
       const panelMat = new THREE.MeshStandardMaterial({ color: 0x1d3f8a, metalness: 0.4, roughness: 0.3, emissive: 0x0a1a40, emissiveIntensity: 0.6, side: THREE.DoubleSide });
       for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.012), panelMat); p.position.x = sx * 0.024; body.add(p); }
       body.add(core);
+      }
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
       glow.scale.setScalar(0.03); body.add(glow);
       let pos: THREE.Vector3;

@@ -1,0 +1,937 @@
+{
+  "project": "Annexation",
+  "version": "2.0",
+  "total_assets": 28,
+  "new_assets_in_v2": 23,
+  "coordinate_system": "+Y up, +X forward; units in meters",
+  "team_color_material": "TeamColor; pure magenta #FF00FF",
+  "nominal_size_adjustments": {
+    "mech": {
+      "before_m": 7.525,
+      "after_m": 8.0,
+      "scale_factor": 1.06315
+    },
+    "artillery": {
+      "before_m": 9.151,
+      "after_m": 11.0,
+      "scale_factor": 1.20201
+    },
+    "sam": {
+      "before_m": 8.8,
+      "after_m": 10.0,
+      "scale_factor": 1.13636
+    },
+    "aaa": {
+      "before_m": 6.772,
+      "after_m": 7.5,
+      "scale_factor": 1.10747
+    },
+    "pumpjack": {
+      "before_m": 13.898,
+      "after_m": 15.0,
+      "scale_factor": 1.07929
+    },
+    "mine": {
+      "before_m": 21.0,
+      "after_m": 25.0,
+      "scale_factor": 1.19048
+    },
+    "farm": {
+      "before_m": 26.0,
+      "after_m": 30.0,
+      "scale_factor": 1.15385
+    },
+    "radar": {
+      "before_m": 15.0,
+      "after_m": 20.0,
+      "scale_factor": 1.33333
+    },
+    "enrichment": {
+      "before_m": 35.0,
+      "after_m": 40.0,
+      "scale_factor": 1.14286
+    },
+    "bunker": {
+      "before_m": 10.605,
+      "after_m": 12.0,
+      "scale_factor": 1.13154
+    },
+    "capital": {
+      "before_m": 39.0,
+      "after_m": 60.0,
+      "scale_factor": 1.53846
+    }
+  },
+  "assets": [
+    {
+      "file": "aaa.glb",
+      "geometry_count": 49,
+      "vertex_count": 1072,
+      "triangle_count": 1948,
+      "extents_m": [
+        7.5,
+        4.405,
+        3.367
+      ],
+      "bounds_m": [
+        [
+          -3.655,
+          0.288,
+          -1.683
+        ],
+        [
+          3.845,
+          4.693,
+          1.683
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "Steel",
+        "TeamColor",
+        "TrackRubber"
+      ]
+    },
+    {
+      "file": "airbase.glb",
+      "geometry_count": 20,
+      "vertex_count": 478,
+      "triangle_count": 876,
+      "extents_m": [
+        60.0,
+        10.5,
+        25.5
+      ],
+      "bounds_m": [
+        [
+          -30.0,
+          0.0,
+          -12.75
+        ],
+        [
+          30.0,
+          10.5,
+          12.75
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "artillery.glb",
+      "geometry_count": 58,
+      "vertex_count": 980,
+      "triangle_count": 1728,
+      "extents_m": [
+        11.0,
+        4.677,
+        3.846
+      ],
+      "bounds_m": [
+        [
+          -4.508,
+          0.361,
+          -1.923
+        ],
+        [
+          6.492,
+          5.038,
+          1.923
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "Steel",
+        "TeamColor",
+        "TrackRubber"
+      ]
+    },
+    {
+      "file": "battleship.glb",
+      "geometry_count": 27,
+      "vertex_count": 1062,
+      "triangle_count": 2016,
+      "extents_m": [
+        260.0,
+        44.4,
+        34.0
+      ],
+      "bounds_m": [
+        [
+          -130.0,
+          0.0,
+          -17.0
+        ],
+        [
+          130.0,
+          44.4,
+          17.0
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "bomber.glb",
+      "geometry_count": 19,
+      "vertex_count": 1326,
+      "triangle_count": 2576,
+      "extents_m": [
+        48.0,
+        6.5,
+        32.0
+      ],
+      "bounds_m": [
+        [
+          -24.0,
+          -1.2,
+          -16.0
+        ],
+        [
+          24.0,
+          5.3,
+          16.0
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "bunker.glb",
+      "geometry_count": 17,
+      "vertex_count": 1730,
+      "triangle_count": 3392,
+      "extents_m": [
+        12.0,
+        4.752,
+        11.294
+      ],
+      "bounds_m": [
+        [
+          -5.941,
+          -0.113,
+          -5.647
+        ],
+        [
+          6.059,
+          4.639,
+          5.647
+        ]
+      ],
+      "materials": [
+        "Concrete",
+        "DarkMetal",
+        "EquipmentCanvas",
+        "HullGrey",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "capital.glb",
+      "geometry_count": 13,
+      "vertex_count": 956,
+      "triangle_count": 1860,
+      "extents_m": [
+        60.0,
+        33.846,
+        43.077
+      ],
+      "bounds_m": [
+        [
+          -30.0,
+          0.0,
+          -21.538
+        ],
+        [
+          30.0,
+          33.846,
+          21.538
+        ]
+      ],
+      "materials": [
+        "Concrete",
+        "HullGrey",
+        "OliveGrey",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "carrier.glb",
+      "geometry_count": 22,
+      "vertex_count": 214,
+      "triangle_count": 340,
+      "extents_m": [
+        330.0,
+        38.0,
+        42.0
+      ],
+      "bounds_m": [
+        [
+          -165.0,
+          0.0,
+          -21.0
+        ],
+        [
+          165.0,
+          38.0,
+          21.0
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "city_l.glb",
+      "geometry_count": 97,
+      "vertex_count": 776,
+      "triangle_count": 1164,
+      "extents_m": [
+        120.0,
+        92.82,
+        93.6
+      ],
+      "bounds_m": [
+        [
+          -60.0,
+          0.0,
+          -46.8
+        ],
+        [
+          60.0,
+          92.82,
+          46.8
+        ]
+      ],
+      "materials": [
+        "Concrete",
+        "DarkMetal",
+        "DisplayBase",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "city_m.glb",
+      "geometry_count": 41,
+      "vertex_count": 328,
+      "triangle_count": 492,
+      "extents_m": [
+        80.0,
+        32.82,
+        62.4
+      ],
+      "bounds_m": [
+        [
+          -40.0,
+          0.0,
+          -31.2
+        ],
+        [
+          40.0,
+          32.82,
+          31.2
+        ]
+      ],
+      "materials": [
+        "Concrete",
+        "DarkMetal",
+        "DisplayBase",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "city_s.glb",
+      "geometry_count": 25,
+      "vertex_count": 200,
+      "triangle_count": 300,
+      "extents_m": [
+        50.0,
+        17.82,
+        39.0
+      ],
+      "bounds_m": [
+        [
+          -25.0,
+          0.0,
+          -19.5
+        ],
+        [
+          25.0,
+          17.82,
+          19.5
+        ]
+      ],
+      "materials": [
+        "Concrete",
+        "DarkMetal",
+        "DisplayBase",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "cruiser.glb",
+      "geometry_count": 32,
+      "vertex_count": 608,
+      "triangle_count": 1088,
+      "extents_m": [
+        175.0,
+        34.0,
+        21.0
+      ],
+      "bounds_m": [
+        [
+          -87.5,
+          0.0,
+          -10.5
+        ],
+        [
+          87.5,
+          34.0,
+          10.5
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "destroyer.glb",
+      "geometry_count": 44,
+      "vertex_count": 652,
+      "triangle_count": 1128,
+      "extents_m": [
+        150.0,
+        28.0,
+        17.6
+      ],
+      "bounds_m": [
+        [
+          -75.0,
+          0.0,
+          -8.8
+        ],
+        [
+          75.0,
+          28.0,
+          8.8
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "enrichment.glb",
+      "geometry_count": 35,
+      "vertex_count": 848,
+      "triangle_count": 1556,
+      "extents_m": [
+        40.0,
+        15.914,
+        25.143
+      ],
+      "bounds_m": [
+        [
+          -20.0,
+          0.0,
+          -12.571
+        ],
+        [
+          20.0,
+          15.914,
+          12.571
+        ]
+      ],
+      "materials": [
+        "Concrete",
+        "DarkMetal",
+        "HazardBlack",
+        "HazardYellow",
+        "HullGrey",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "farm.glb",
+      "geometry_count": 17,
+      "vertex_count": 652,
+      "triangle_count": 1236,
+      "extents_m": [
+        30.0,
+        8.423,
+        26.538
+      ],
+      "bounds_m": [
+        [
+          -15.0,
+          0.0,
+          -13.269
+        ],
+        [
+          15.0,
+          8.423,
+          13.269
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "DisplayBase",
+        "HullGrey",
+        "MutedTerracotta",
+        "OliveGrey",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "fighter.glb",
+      "geometry_count": 20,
+      "vertex_count": 1616,
+      "triangle_count": 3152,
+      "extents_m": [
+        17.0,
+        3.33,
+        11.8
+      ],
+      "bounds_m": [
+        [
+          -8.5,
+          -0.58,
+          -5.9
+        ],
+        [
+          8.5,
+          2.75,
+          5.9
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "general.glb",
+      "geometry_count": 38,
+      "vertex_count": 1108,
+      "triangle_count": 2064,
+      "extents_m": [
+        6.92,
+        6.16,
+        3.1
+      ],
+      "bounds_m": [
+        [
+          -3.46,
+          0.0,
+          -1.55
+        ],
+        [
+          3.46,
+          6.16,
+          1.55
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor",
+        "TrackRubber"
+      ]
+    },
+    {
+      "file": "infantry.glb",
+      "geometry_count": 99,
+      "vertex_count": 3110,
+      "triangle_count": 5824,
+      "extents_m": [
+        3.0,
+        2.118,
+        3.0
+      ],
+      "bounds_m": [
+        [
+          -1.5,
+          -0.0,
+          -1.5
+        ],
+        [
+          1.5,
+          2.118,
+          1.5
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "DisplayBase",
+        "HullGrey",
+        "OliveGrey",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "mech.glb",
+      "geometry_count": 36,
+      "vertex_count": 926,
+      "triangle_count": 1708,
+      "extents_m": [
+        8.0,
+        3.228,
+        3.551
+      ],
+      "bounds_m": [
+        [
+          -3.891,
+          0.114,
+          -1.775
+        ],
+        [
+          4.109,
+          3.342,
+          1.775
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor",
+        "TrackRubber"
+      ]
+    },
+    {
+      "file": "mine.glb",
+      "geometry_count": 30,
+      "vertex_count": 1064,
+      "triangle_count": 2008,
+      "extents_m": [
+        25.0,
+        17.619,
+        17.857
+      ],
+      "bounds_m": [
+        [
+          -12.5,
+          -0.417,
+          -8.929
+        ],
+        [
+          12.5,
+          17.202,
+          8.929
+        ]
+      ],
+      "materials": [
+        "Concrete",
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "missile.glb",
+      "geometry_count": 6,
+      "vertex_count": 264,
+      "triangle_count": 504,
+      "extents_m": [
+        9.8,
+        1.04,
+        3.2
+      ],
+      "bounds_m": [
+        [
+          -5.4,
+          -0.52,
+          -1.6
+        ],
+        [
+          4.4,
+          0.52,
+          1.6
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "pumpjack.glb",
+      "geometry_count": 15,
+      "vertex_count": 558,
+      "triangle_count": 1056,
+      "extents_m": [
+        15.0,
+        10.215,
+        7.933
+      ],
+      "bounds_m": [
+        [
+          -8.041,
+          0.0,
+          -2.968
+        ],
+        [
+          6.959,
+          10.215,
+          4.965
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "radar.glb",
+      "geometry_count": 7,
+      "vertex_count": 708,
+      "triangle_count": 1388,
+      "extents_m": [
+        20.0,
+        13.2,
+        16.0
+      ],
+      "bounds_m": [
+        [
+          -10.0,
+          0.0,
+          -8.0
+        ],
+        [
+          10.0,
+          13.2,
+          8.0
+        ]
+      ],
+      "materials": [
+        "Concrete",
+        "DarkMetal",
+        "HullGrey",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "sam.glb",
+      "geometry_count": 31,
+      "vertex_count": 1402,
+      "triangle_count": 2680,
+      "extents_m": [
+        10.0,
+        5.145,
+        3.5
+      ],
+      "bounds_m": [
+        [
+          -5.0,
+          0.167,
+          -1.75
+        ],
+        [
+          5.0,
+          5.312,
+          1.75
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor",
+        "TrackRubber"
+      ]
+    },
+    {
+      "file": "satellite.glb",
+      "geometry_count": 16,
+      "vertex_count": 336,
+      "triangle_count": 608,
+      "extents_m": [
+        3.575,
+        2.2,
+        10.8
+      ],
+      "bounds_m": [
+        [
+          -1.3,
+          -1.1,
+          -5.4
+        ],
+        [
+          2.275,
+          1.1,
+          5.4
+        ]
+      ],
+      "materials": [
+        "GoldFoil",
+        "SolarPanel",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "submarine.glb",
+      "geometry_count": 14,
+      "vertex_count": 372,
+      "triangle_count": 688,
+      "extents_m": [
+        110.0,
+        12.21,
+        8.0
+      ],
+      "bounds_m": [
+        [
+          -55.0,
+          -4.0,
+          -4.0
+        ],
+        [
+          55.0,
+          8.21,
+          4.0
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "Steel",
+        "TeamColor"
+      ]
+    },
+    {
+      "file": "tank.glb",
+      "geometry_count": 112,
+      "vertex_count": 1870,
+      "triangle_count": 3292,
+      "extents_m": [
+        9.5,
+        3.25,
+        3.64
+      ],
+      "bounds_m": [
+        [
+          -3.675,
+          -0.0,
+          -1.82
+        ],
+        [
+          5.825,
+          3.25,
+          1.82
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor",
+        "TrackRubber"
+      ]
+    },
+    {
+      "file": "transport.glb",
+      "geometry_count": 18,
+      "vertex_count": 162,
+      "triangle_count": 252,
+      "extents_m": [
+        140.0,
+        17.5,
+        24.0
+      ],
+      "bounds_m": [
+        [
+          -70.0,
+          0.0,
+          -12.0
+        ],
+        [
+          70.0,
+          17.5,
+          12.0
+        ]
+      ],
+      "materials": [
+        "DarkMetal",
+        "HullGrey",
+        "OliveGrey",
+        "OpticGlass",
+        "Steel",
+        "TeamColor"
+      ]
+    }
+  ]
+}

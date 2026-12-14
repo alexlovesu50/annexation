@@ -7,6 +7,9 @@ import type { UnitType } from '../../shared/types';
 /** public/assets/units/manifest.json: { "tank": { "lods": ["lod0.glb", "lod1.glb"], "yaw": 0, "size": 1 } } */
 interface UnitEntry { lods: string[]; yaw?: number; size?: number; credit?: string }
 const BASE = '/assets/';
+/** Players can keep the original procedural models (Settings: classic models). */
+export const classicModels = () => { try { return localStorage.getItem('annex.models') === 'classic'; } catch { return false; } };
+export function setClassicModels(on: boolean) { try { localStorage.setItem('annex.models', on ? 'classic' : 'new'); } catch { /* private mode */ } location.reload(); }
 
 // ---------- earth imagery ----------
 export interface EarthImages { color?: HTMLImageElement; bump?: THREE.Texture; night?: THREE.Texture }
@@ -47,6 +50,7 @@ let units: Promise<number> | null = null;
 /** Loads every model listed in the manifest; resolves with how many unit types got a real model. */
 export function loadUnitModels() {
   units ??= (async () => {
+    if (classicModels()) return 0;
     let manifest: Record<string, UnitEntry>;
     try {
       const r = await fetch(BASE + 'units/manifest.json');
@@ -82,20 +86,26 @@ function normalize(root: THREE.Object3D, e: UnitEntry) {
 }
 
 const tinted = new Map<string, THREE.Material>();
-/** Materials named TeamColor (asset-spec §1) take the owner's colour. */
-function tint(obj: THREE.Object3D, color: string) {
+/** Body paint that takes a wash of the owner's colour, so whose unit it is reads from afar. */
+const BODY = /^(hullgrey|olivegrey)/i;
+/** Materials named TeamColor (asset-spec §1) take the owner's colour; the main body paint is washed with it. */
+export function tint(obj: THREE.Object3D, color: string, wash = 0.6) {
   obj.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     const out = mats.map((mat) => {
-      if (!/teamcolor/i.test(mat.name)) return mat;
-      const key = mat.uuid + color;
+      const team = /teamcolor/i.test(mat.name);
+      if (!team && !(wash > 0 && BODY.test(mat.name))) return mat;
+      const key = mat.uuid + color + wash;
       let t = tinted.get(key);
       if (!t) {
         t = mat.clone();
         const std = t as THREE.MeshStandardMaterial;
-        if (std.color) std.color.set(color);
+        if (std.color) {
+          if (team) { std.color.set(color); std.emissive?.set(color); std.emissiveIntensity = 0.18; }
+          else std.color.lerp(new THREE.Color(color), wash);
+        }
         tinted.set(key, t);
       }
       return t;
@@ -116,4 +126,28 @@ export function realUnit(type: UnitType, color: string): THREE.Object3D | null {
   const lod = new THREE.LOD();
   lods.forEach((m, i) => lod.addLevel(tint(m.clone(true), color), LOD_DIST[Math.min(i, LOD_DIST.length - 1)] * (i >= LOD_DIST.length ? i : 1)));
   return lod;
+}
+
+// ---------- other models (public/assets/structures/<id>/model.glb) ----------
+const structures = new Map<string, Promise<THREE.Object3D | null>>();
+const loadedStructures = new Map<string, THREE.Object3D>();
+/** Loads one structure model; resolves null (and the procedural model stays) when it is missing. */
+export function loadStructure(id: string) {
+  let p = structures.get(id);
+  if (!p && classicModels()) { p = Promise.resolve(null); structures.set(id, p); }
+  if (!p) {
+    p = new GLTFLoader().loadAsync(`${BASE}structures/${id}/model.glb`)
+      .then((g) => { const m = normalize(g.scene, { lods: [], size: 1 }); loadedStructures.set(id, m); return m; })
+      .catch(() => null);
+    structures.set(id, p);
+  }
+  return p;
+}
+/** A copy of a loaded structure, `length` world units long, in the owner's colour; null if not loaded. */
+export function realStructure(id: string, color: string, length: number) {
+  const m = loadedStructures.get(id);
+  if (!m) return null;
+  const c = tint(m.clone(true), color, 0);
+  c.scale.setScalar(length);
+  return c;
 }

@@ -28,6 +28,7 @@ import { LangToggle } from './i18n';
 import { PolicyPanel } from './PolicyPanel';
 import { AssemblyPanel } from './AssemblyPanel';
 import { DIPLO_LEGEND, type MapMode } from './diplomap';
+import { classicModels, setClassicModels } from './globe/assets';
 import { sessionOpen } from '../shared/engine/assembly';
 import { has, unitCost } from '../shared/tech';
 import { CULTURAL_COST, canBuildCultural } from '../shared/engine/finance';
@@ -232,6 +233,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             <button className="small" onClick={() => setView(view === 'globe' ? 'flat' : 'globe')}>{view === 'globe' ? '2D map' : '3D globe'}</button>
             <button className="small" onClick={() => setMode(mode === 'terrain' ? 'political' : 'terrain')}>{mode === 'terrain' ? 'Political view' : 'Terrain view'}</button>
             <button className={'small' + (mode === 'diplomacy' ? ' primary' : '')} onClick={() => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy')}>{mode === 'diplomacy' ? 'Political view' : 'Diplomatic map'}</button>
+            <button className="small" data-tip={classicModels() ? 'Switch to the detailed unit and satellite models' : 'Switch back to the original simple models'} onClick={() => setClassicModels(!classicModels())}>{classicModels() ? 'New models' : 'Classic models'}</button>
           </div>
           <div className="legend">
             {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: x.color }} />{x.name}{!x.alive && ' ☠'}</span>)}

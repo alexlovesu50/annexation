@@ -1,0 +1,107 @@
+{
+  "infantry": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1
+  },
+  "mech": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1
+  },
+  "tank": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1
+  },
+  "artillery": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1
+  },
+  "general": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1
+  },
+  "sam": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1
+  },
+  "aaa": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1
+  },
+  "destroyer": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1.2
+  },
+  "cruiser": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1.2
+  },
+  "battleship": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1.2
+  },
+  "carrier": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1.2
+  },
+  "submarine": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1.2
+  },
+  "transport": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1.2
+  },
+  "fighter": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1
+  },
+  "bomber": {
+    "lods": [
+      "lod0.glb"
+    ],
+    "yaw": 0,
+    "size": 1
+  }
+}

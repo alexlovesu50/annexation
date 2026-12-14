@@ -508,3 +508,8 @@ Object.assign(KO, {
   'Type your name to sign (up to 40 characters)': '서명할 이름을 입력하세요(40자까지)', 'Draw your signature': '서명을 그려 주세요',
   'Bad signature': '잘못된 서명', 'Your signature is too short — draw it': '서명이 너무 짧아요. 그려 주세요', 'Your signature is too long': '서명이 너무 길어요',
 });
+Object.assign(KO, {
+  'New models': '새 모델', 'Classic models': '기존 모델',
+  'Switch to the detailed unit and satellite models': '정교한 유닛·위성 모델로 바꿔요',
+  'Switch back to the original simple models': '예전의 단순한 모델로 되돌려요',
+});

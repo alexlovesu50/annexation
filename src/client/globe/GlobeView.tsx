@@ -4,7 +4,7 @@ import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
 import { paintMap } from './paint';
 import { coveredBy, observedTiles, orbitClock } from '../../shared/engine/space';
-import { loadEarth, loadUnitModels } from './assets';
+import { loadEarth, loadStructure, loadUnitModels } from './assets';
 import { TILES } from '../../shared/map';
 import { placeParts } from '../i18n';
 
@@ -58,6 +58,7 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
     let live = true;
     loadEarth().then((e) => { if (!live) return; scene.current?.setEarth(e); if (e.color) setEarthImg(e.color); });
     loadUnitModels().then((n) => { if (live && n) scene.current?.modelsChanged(); });
+    loadStructure('satellite').then((m) => { if (live && m) scene.current?.modelsChanged(); });
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
