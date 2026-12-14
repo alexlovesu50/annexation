@@ -17,7 +17,7 @@ import { AirDefensePanel, TileAirPanel } from './AirPanel';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
 import { SpaceSection, SpaceTilePanel } from './SpacePanel';
-import { Cost, HELP, RES_HELP, canAfford, useShortages, type ResKey } from './help';
+import { Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey } from './help';
 import { Icon } from './ui-icons';
 import { PowerPanel } from './PowerPanel';
 import { TurnGuide } from './TurnGuide';
@@ -43,6 +43,7 @@ type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } |
 
 export function Game({ s, me }: { s: GameState; me: string }) {
   const p = s.players.find((x) => x.id === me)!;
+  setPriceLevel(p?.fin?.priceLevel);
   const [sel, setSel] = useState<number | null>(null);
   const [selUnits, setSelUnits] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState<Tab>('command');

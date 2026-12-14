@@ -57,13 +57,13 @@ export function flashShort(res: ResKey, need: number) { const s = { res, need, a
 export function shortFromError(e: string) {
   const keys = '(dev|development|grain|iron|oil|uranium)';
   const norm = (k: string): ResKey => (k === 'development' ? 'dev' : k) as ResKey;
-  let m = e.match(new RegExp(`Not enough ${keys}.*need (\\d+), have (\\d+)`));
+  let m = e.match(new RegExp(`Not enough ${keys}.*need ([\\d.]+), have ([\\d.]+)`));
   if (m) return flashShort(norm(m[1]), +m[2] - +m[3]);
-  m = e.match(new RegExp(`Needs (\\d+) ${keys}`));
+  m = e.match(new RegExp(`Needs ([\\d.]+) ${keys}`));
   if (m) return flashShort(norm(m[2]), +m[1]);
-  m = e.match(new RegExp(`Upkeep is (\\d+) ${keys}`));
+  m = e.match(new RegExp(`Upkeep is ([\\d.]+) ${keys}`));
   if (m) return flashShort(norm(m[2]), +m[1]);
-  m = e.match(new RegExp(`lacks (\\d+) ${keys}`));
+  m = e.match(new RegExp(`lacks ([\\d.]+) ${keys}`));
   if (m) return flashShort(norm(m[2]), +m[1]);
 }
 
@@ -81,13 +81,19 @@ export function useShortages() {
   return shorts;
 }
 
-/** A cost such as "4D 3I 1O" with the parts you cannot pay marked. */
-export function Cost({ c, have }: { c: Partial<Record<string, number>>; have?: Partial<Record<ResKey, number>> }) {
+/** The viewing player's price level: development costs shown and checked here grow with it (set by Game each render). */
+let PRICE = 1;
+export const setPriceLevel = (x: number | undefined) => { PRICE = x ?? 1; };
+const real = (c: Partial<Record<string, number>>) => (c.dev ? { ...c, dev: Math.round(c.dev * PRICE * 10) / 10 } : c);
+
+/** A cost such as "4D 3I 1O" with the parts you cannot pay marked. Development is shown at today's prices. */
+export function Cost({ c: c0, have }: { c: Partial<Record<string, number>>; have?: Partial<Record<ResKey, number>> }) {
+  const c = real(c0);
   const parts = Object.entries(c).filter(([, v]) => v) as [ResKey, number][];
   return (
     <span className="cost">
       {parts.map(([k, v], i) => {
-        const lack = have ? Math.max(0, v - (have[k] ?? 0)) : 0;
+        const lack = have ? Math.round(Math.max(0, v - (have[k] ?? 0)) * 10) / 10 : 0;
         return <span key={k} className={'costpart' + (lack ? ' lack' : '')} data-tip={`${v} ${RES_NAME[k] ?? k}${lack ? ` — you are ${lack} short` : ''}`}>{RES_ICON.has(k) ? <Icon n={k} size={13} /> : (RES_SHORT[k] ?? k)}{v}</span>;
       })}
     </span>
@@ -95,7 +101,7 @@ export function Cost({ c, have }: { c: Partial<Record<string, number>>; have?: P
 }
 
 export const canAfford = (c: Partial<Record<string, number>>, have: Partial<Record<ResKey, number>>) =>
-  Object.entries(c).every(([k, v]) => (have[k as ResKey] ?? 0) >= (v ?? 0));
+  Object.entries(real(c)).every(([k, v]) => (have[k as ResKey] ?? 0) + 1e-9 >= (v ?? 0));
 
 /** One floating explanation for whatever element with `data-tip` is under the pointer (or focused); kept inside the window. */
 export function TipLayer() {

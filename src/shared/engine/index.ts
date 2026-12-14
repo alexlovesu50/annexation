@@ -1,11 +1,11 @@
 import type { Action, GameState } from '../types';
-import { RuleError, activeHumans, check, getPlayer, upkeepOf } from './helpers';
+import { RuleError, activeHumans, check, getPlayer, money, upkeepOf } from './helpers';
 import {
   addBot, autoPlaceUnits, bindEconomy, confirmResources, placeCapital, placeCityStack, placeUnit, removeBot, rerollResources,
   setBotMemory, setBotStyle, startGame, updateSettings,
 } from './setup';
 import { buyTech, setAirPolicy, setRadar } from './airdefense';
-import { divest, invest, issueBonds, repayBond, research, setPolicyRate, tradeGold } from './finance';
+import { creditSupport, quantitativeEasing, divest, invest, issueBonds, repayBond, research, setPolicyRate, tradeGold } from './finance';
 import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, buildWell, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, setDoneMoving, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
@@ -81,6 +81,8 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'tradeGold': requireAlive(s, pid); return tradeGold(s, pid, a.tonnes);
     case 'invest': requireAlive(s, pid); return invest(s, pid, a.nation, a.dev);
     case 'divest': requireAlive(s, pid); return divest(s, pid, a.nation, a.shares);
+    case 'creditSupport': requireAlive(s, pid); return creditSupport(s, pid, a.dev);
+    case 'quantitativeEasing': requireAlive(s, pid); return quantitativeEasing(s, pid, a.amount);
     case 'launchSatellite': return launchSatellite(s, pid, a.kind, a.tile);
     case 'aimSatellite': return aimSatellite(s, pid, a.satId, a.tile);
     case 'launchAsat': return launchAsat(s, pid, a.satId, a.from);
@@ -136,8 +138,8 @@ function setReady(s: GameState, pid: string, ready: boolean, now: number) {
   check(SIMULTANEOUS.has(s.phase), 'Nothing to ready up for right now');
   if (s.phase === 'econ_upkeep' && ready && !p.upkeepPaid) {
     const due = upkeepOf(s, pid);
-    check(p.res.dev >= due, `Upkeep is ${due} development — disband units first`);
-    p.res.dev -= due;
+    check(p.res.dev + 1e-9 >= due, `Upkeep is ${due} development — disband units first`);
+    p.res.dev = money(p.res.dev - due);
     p.upkeepPaid = true;
   }
   p.ready = ready;

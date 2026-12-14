@@ -196,6 +196,11 @@ export interface Finance {
   lastYield?: number;
   cityLoss?: number;      // cities lost last turn (for stability and markets)
   lastCities?: number;
+  priceLevel?: number;    // 1 = prices at the start of the game
+  inflation?: number;     // annual rate, percent (4 turns = 1 year)
+  creditSupport?: number; // money put into backing the credit market (fades by half each turn)
+  qeThisTurn?: number;    // bonds the central bank bought back with new money this turn
+  supportThisTurn?: number;
 }
 
 export type Phase =
@@ -398,6 +403,8 @@ export type Action =
   | { t: 'tradeGold'; tonnes: number }
   | { t: 'invest'; nation: string; dev: number }
   | { t: 'divest'; nation: string; shares: number }
+  | { t: 'creditSupport'; dev: number }
+  | { t: 'quantitativeEasing'; amount: number }
   | { t: 'launchSatellite'; kind: 'geo' | 'leo'; tile: number }
   | { t: 'aimSatellite'; satId: string; tile: number }
   | { t: 'launchAsat'; satId: string; from: number }

@@ -5,7 +5,7 @@ import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { Action, GameState, SourceKey, UnitType } from '../types';
 import {
   activeHumans, addUnit, check, cityOwners, domainOf, contested, getPlayer, killCapital, log, newId, ownCities,
-  pay, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, welcomes, withinCapitalReach,
+  money, pay, priceOf, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, welcomes, withinCapitalReach,
 } from './helpers';
 import { unitCost } from '../tech';
 import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier } from './finance';
@@ -26,7 +26,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   collectResources(s, first);
   financeTurn(s);
   // combat supplies owed from last turn come out of the new income first
-  for (const p of s.players) if (p.warDebt) { const pay = Math.min(p.res.dev, p.warDebt); p.res.dev -= pay; p.warDebt -= pay; if (!p.warDebt) p.warDebt = undefined; }
+  for (const p of s.players) if (p.warDebt) { const pay = Math.min(p.res.dev, p.warDebt); p.res.dev = money(p.res.dev - pay); p.warDebt = money(p.warDebt - pay); if (!p.warDebt) p.warDebt = undefined; }
   if (checkVictory(s)) return;
   setSubphase(s, 'econ_reconstitute');
 }
@@ -42,7 +42,7 @@ export function setSubphase(s: GameState, phase: GameState['phase']) {
     // pay automatically for everyone who can afford it
     for (const p of activeHumans(s)) {
       const due = upkeepOf(s, p.id);
-      if (p.res.dev >= due) { p.res.dev -= due; p.upkeepPaid = true; p.ready = true; }
+      if (p.res.dev + 1e-9 >= due) { p.res.dev = money(p.res.dev - due); p.upkeepPaid = true; p.ready = true; }
       else systemChat(s, `Upkeep due: ${due} development, you have ${p.res.dev}. Disband units until you can pay.`, [p.id]);
     }
   }
@@ -100,10 +100,10 @@ function collectResources(s: GameState, first: boolean) {
       oil += tileYield(t.deposit, t.richness, ts.sources.oil, 'oil');
       uranium += ts.enrichment;
     }
-    dev = Math.floor(dev * devMultiplier(p)); grain = Math.floor(grain * grainMultiplier(p)); iron = Math.floor(iron * ironMultiplier(p));
+    dev = money(dev * devMultiplier(p) * priceOf(p)); grain = Math.floor(grain * grainMultiplier(p)); iron = Math.floor(iron * ironMultiplier(p));
     const f = finOf(p);
-    f.prevGdp = f.gdp; f.gdp = dev + Math.floor((grain + iron + oil) / 2);
-    dev = Math.max(0, dev - p.pendingDevLoss);
+    f.prevGdp = f.gdp; f.gdp = money(dev / priceOf(p) + (grain + iron + oil) / 2); // real output
+    dev = money(Math.max(0, dev - p.pendingDevLoss * priceOf(p)));
     p.pendingDevLoss = 0;
     p.res.dev += dev; p.res.grain += grain; p.res.iron += iron; p.res.oil += oil; p.res.uranium += uranium;
   }
@@ -162,7 +162,7 @@ export function disband(s: GameState, pid: string, ids: string[]) {
   const p = getPlayer(s, pid);
   if (s.phase === 'econ_upkeep' && !p.upkeepPaid) {
     const due = upkeepOf(s, pid);
-    if (p.res.dev >= due) { p.res.dev -= due; p.upkeepPaid = true; p.ready = true; }
+    if (p.res.dev + 1e-9 >= due) { p.res.dev = money(p.res.dev - due); p.upkeepPaid = true; p.ready = true; }
   }
 }
 

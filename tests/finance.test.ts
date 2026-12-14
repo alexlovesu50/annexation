@@ -3,7 +3,8 @@ import { applyAction } from '../src/shared/engine';
 import { TILES, isSea } from '../src/shared/map';
 import type { Action, GameState } from '../src/shared/types';
 import { addUnit } from '../src/shared/engine/helpers';
-import { debtOf, financeTurn, finOf, yieldQuote } from '../src/shared/engine/finance';
+import { debtOf, financeTurn, finOf, inflationDrivers, yieldQuote } from '../src/shared/engine/finance';
+import { canPay, upkeepOf } from '../src/shared/engine/helpers';
 import { missileDefense } from '../src/shared/engine/airdefense';
 import { setupTwoPlayer } from './helpers';
 
@@ -67,5 +68,53 @@ describe('Aegis', () => {
     for (let i = 0; i < 40; i++) { s.rngState = (s.rngState ?? 1) + i * 7919; if (missileDefense(s, 'p1', target, target)) hits++; }
     expect(hits).toBeGreaterThan(10);   // two 40% shots: about 64%
     expect(hits).toBeLessThan(40);
+  });
+});
+
+describe('inflation and the central bank', () => {
+  it('prices rise with inflation; high inflation unsettles people', () => {
+    const s = setupTwoPlayer();
+    const p = me(s);
+    const f = finOf(p);
+    const up0 = upkeepOf(s, 'p1');
+    f.priceLevel = 1.5;
+    expect(upkeepOf(s, 'p1')).toBeCloseTo(up0 * 1.5, 0);
+    p.res.dev = 10;
+    expect(canPay(p, { dev: 8 })).toBe(false);          // 8 in starting prices is 12 now
+    // a steady 2% inflation for a year raises prices about 2%
+    f.priceLevel = 1; f.inflation = 2; p.stability = 70;
+    for (let i = 0; i < 4; i++) { p.res.dev = 100; financeTurn(s); }
+    expect(f.priceLevel).toBeGreaterThan(1.015);
+    expect(f.priceLevel).toBeLessThan(1.04);
+    const calm = p.stability!;
+    f.inflation = 9;
+    financeTurn(s);
+    expect(p.stability!).toBeLessThan(calm);
+  });
+
+  it('borrowing heavily and printing money heat prices; QE cuts debt; credit support lowers yields', () => {
+    let s = setupTwoPlayer();
+    const p = me(s);
+    p.research = ['banking', 'central_bank']; p.res.dev = 50; finOf(p).gdp = 30;
+    const calm = inflationDrivers(s, p);
+    s = must(s, 'p1', { t: 'issueBonds', amount: 30 });
+    expect(inflationDrivers(s, me(s)).borrowing).toBeGreaterThan(calm.borrowing + 5);
+    const y0 = yieldQuote(s, me(s));
+    s = must(s, 'p1', { t: 'creditSupport', dev: 10 });
+    expect(yieldQuote(s, me(s))).toBeLessThan(y0);
+    s = must(s, 'p1', { t: 'quantitativeEasing', amount: 10 });
+    expect(debtOf(me(s))).toBe(20);
+    expect(inflationDrivers(s, me(s)).money).toBeGreaterThan(1);
+    expect(applyAction(s, 'p1', { t: 'quantitativeEasing', amount: 10 }).ok).toBe(false);   // half a turn's output at most
+  });
+
+  it('big share purchases lift the market; decimals are kept', () => {
+    let s = setupTwoPlayer();
+    const p = me(s);
+    p.research = ['banking', 'stock_exchange']; p.res.dev = 50.5;
+    const before = s.markets?.p2 ?? 100;
+    s = must(s, 'p1', { t: 'invest', nation: 'p2', dev: 12.5 });
+    expect(s.markets!.p2).toBeGreaterThan(before);
+    expect(me(s).res.dev).toBe(38);
   });
 });

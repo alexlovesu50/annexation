@@ -78,14 +78,27 @@ export function isOwnFriendlyTile(s: GameState, tile: number, pid: string) {
   return present && isFriendlyTile(s, tile, pid);
 }
 
-export function canPay(p: Player, cost: Partial<Res>) {
-  return (Object.keys(cost) as ResKey[]).every((k) => p.res[k] >= (cost[k] ?? 0));
+// ---------- money ----------
+/** Money is counted to one decimal. Prices of everything made or kept (development costs, upkeep)
+ *  follow the nation's price level, which inflation pushes up every turn. */
+export const money = (x: number) => Math.round(x * 10) / 10;
+export const priceOf = (p: Pick<Player, 'fin'>) => p.fin?.priceLevel ?? 1;
+/** A cost in today's prices: the development part grows with the price level. */
+export function priced(p: Pick<Player, 'fin'>, cost: Partial<Res>): Partial<Res> {
+  return cost.dev ? { ...cost, dev: money(cost.dev * priceOf(p)) } : cost;
 }
-export function pay(p: Player, cost: Partial<Res>, what: string) {
+export function canPay(p: Player, cost: Partial<Res>) {
+  const c = priced(p, cost);
+  return (Object.keys(c) as ResKey[]).every((k) => p.res[k] + 1e-9 >= (c[k] ?? 0));
+}
+/** Pay a real cost (scaled by the price level). */
+export function pay(p: Player, cost: Partial<Res>, what: string) { payNominal(p, priced(p, cost), what); }
+/** Pay an amount already in today's money (bonds, gold, shares). */
+export function payNominal(p: Player, cost: Partial<Res>, what: string) {
   for (const k of Object.keys(cost) as ResKey[]) {
-    if (p.res[k] < (cost[k] ?? 0)) fail(`Not enough ${k} for ${what} (need ${cost[k]}, have ${p.res[k]})`);
+    if (p.res[k] + 1e-9 < (cost[k] ?? 0)) fail(`Not enough ${k} for ${what} (need ${cost[k]}, have ${p.res[k]})`);
   }
-  for (const k of Object.keys(cost) as ResKey[]) p.res[k] -= cost[k] ?? 0;
+  for (const k of Object.keys(cost) as ResKey[]) p.res[k] = k === 'dev' ? money(p.res[k] - (cost[k] ?? 0)) : p.res[k] - (cost[k] ?? 0);
 }
 
 export function totalMove(u: Unit) { return UNITS[u.type].move + u.moveBonus; }
@@ -155,7 +168,8 @@ export function upkeepOf(s: GameState, pid: string) {
   let total = 0;
   for (const u of Object.values(s.units)) if (u.owner === pid) total += UNITS[u.type].upkeep;
   for (const n of Object.values(s.nukes)) if (n.owner === pid) total += 4;
-  return total;
+  const p = s.players.find((x) => x.id === pid);
+  return p ? money(total * priceOf(p)) : total;
 }
 
 export function cityTotal(s: GameState, pid: string) {

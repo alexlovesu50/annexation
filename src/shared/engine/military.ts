@@ -4,7 +4,7 @@ import { TILES, isLand, isSea, mountainBetween } from '../map';
 import type { GameState, Unit } from '../types';
 import {
   activeHumans, cargoOf, check, domainOf, fail, getPlayer, isFriendlyTile, killCapital, log, movesLeft,
-  nextSeat, ownCities, raidTargetsAt, removeUnit, soleCityOwner, systemChat, totalMove, unfriendlyOwners, unitsAt, welcomes, withinCapitalReach,
+  money, nextSeat, ownCities, priceOf, raidTargetsAt, removeUnit, soleCityOwner, systemChat, totalMove, unfriendlyOwners, unitsAt, welcomes, withinCapitalReach,
 } from './helpers';
 import { beginCombatPhase, createOrJoinBattle } from './battle';
 import { independentsAct } from './independents';
@@ -126,10 +126,10 @@ export function chargeWarCosts(s: GameState) {
       p.res[k] -= take;
       short += used[k] - take;
     }
-    const dev = short * WAR_SHORT_DEV;
+    const dev = money(short * WAR_SHORT_DEV * priceOf(p));
     const now = Math.min(p.res.dev, dev);
-    p.res.dev -= now;
-    if (dev > now) p.warDebt = (p.warDebt ?? 0) + dev - now;
+    p.res.dev = money(p.res.dev - now);
+    if (dev > now) p.warDebt = money((p.warDebt ?? 0) + dev - now);
     p.lastWarCost = { units, grain: used.grain, iron: used.iron, oil: used.oil, dev };
     const parts = (['grain', 'iron', 'oil'] as const).filter((k) => used[k]).map((k) => `${used[k]} ${k}`);
     systemChat(s, `Combat supplies for ${units} unit${units > 1 ? 's' : ''} that fought: ${parts.join(', ')}${dev ? `; ${dev} development to cover what was missing${dev > now ? ` (${dev - now} taken from next turn's income)` : ''}` : ''}.`, [p.id]);

@@ -302,7 +302,6 @@ Object.assign(KO, {
     '공공질서 0~100. 도시를 잃거나, 디폴트, 극단적인 금리, 수도 상실 때 떨어지고 문화와 승리로 올라요. 50 아래면 수입이 줄고 국채 금리에도 영향을 줘요.',
   'Culture made each turn: 1 per 8 cities, printing, cultural centers (2 each); broadcasting and the internet raise it by half each. Culture steadies the nation and impresses other nations.':
     '매 턴 문화: 도시 8개당 1, 인쇄술, 문화 시설(각 2). 방송과 인터넷이 각각 50%씩 늘려요. 문화는 나라를 안정시키고 다른 나라에 영향을 줘요.',
-  'Output last turn: development plus half the raw resources.': '지난 턴 생산: 개발력 + 원자재의 절반.',
   'Value of your currency (100 = par). Gold reserves, higher rates and stability strengthen it; debt and default weaken it. A strong currency buys gold and foreign shares cheaply.':
     '통화 가치(100 = 기준). 금 보유·높은 금리·안정도가 강하게, 부채와 디폴트가 약하게 만들어요. 통화가 강하면 금과 외국 주식을 싸게 사요.',
   'Treasury': '재정', 'Research Banking to issue government bonds and hold gold. Development left unspent is lost at the end of each turn; gold and shares keep their value.':
@@ -350,4 +349,26 @@ Object.assign(KO, {
   'Culture +50%.': '문화 +50%.', 'Culture +50% more; research 10% cheaper.': '문화 +50% 추가, 연구 비용 -10%.',
   ' (Aegis)': ' (이지스)',
   'They admire your culture, which makes them a little more generous.': '당신의 문화를 동경해서 조금 더 너그러워요.',
+});
+
+Object.assign(KO, {
+  'Inflation': '물가 상승률',
+  'Rise in prices, per year (4 turns = 1 year). 2% is healthy. Above 3% it erodes stability; above 5% people are angry and lenders demand more. Every development cost and upkeep rises with the price level.': '1년(4턴) 동안 물가가 오른 비율이에요. 2%가 건강한 수준이에요. 3%를 넘으면 안정도가 깎이고, 5%를 넘으면 민심이 들끓고 채권자들이 더 높은 금리를 요구해요. 모든 개발력 비용과 유지비는 물가 수준을 따라 올라가요.',
+  'Real output last turn (in starting prices): development plus half the raw resources.': '지난 턴 실질 생산(시작 물가 기준): 개발력 + 원자재의 절반.',
+  'What moves inflation': '물가를 움직이는 요인', 'Target': '목표', 'Heading toward': '향하는 수준',
+  'Borrowing this turn': '이번 턴 차입', 'New money (bond buybacks)': '새로 찍은 돈(국채 매입)',
+  'War spending': '전쟁 지출', 'Weak currency': '약한 통화', 'Boom': '경기 과열',
+  'Inflation moves 40% of the way toward this mix each turn. Raise the policy rate to cool it, borrow less, and keep the currency strong.': '물가 상승률은 매 턴 이 합계 쪽으로 40%씩 움직여요. 식히려면 기준금리를 올리고, 덜 빌리고, 통화를 강하게 유지하세요.',
+  'What new bonds would pay now, per year. Rises with debt against your economy, low stability, war, inflation above 2%, a weak currency, and large issues at once; gold reserves and credit support lower it.': '지금 새 국채를 발행하면 내야 할 연 금리예요. 경제 규모 대비 부채, 낮은 안정도, 전쟁, 2%를 넘는 물가, 약한 통화, 한 번에 많이 발행할 때 올라가요. 금 보유와 신용 지원은 금리를 낮춰요.',
+  'Borrowed money can build (which heats prices), steady your markets, or be invested abroad.': '빌린 돈으로 새로 짓거나(물가 상승), 시장을 안정시키거나, 해외에 투자할 수 있어요.',
+  'Credit support': '신용시장 지원', 'Support': '지원',
+  'Spend money backing the credit market. Bond yields fall while it lasts (it fades by half each turn) and the public is calmer.': '돈을 들여 신용시장을 떠받쳐요. 효과가 남아 있는 동안 국채 금리가 내려가고(매 턴 절반씩 줄어요) 민심도 안정돼요.',
+  'Bond buyback (QE)': '국채 매입 (양적완화)', 'Buy back': '매입',
+  "The central bank buys back government bonds with newly created money. Debt and interest fall at once, but inflation rises and the currency weakens. At most half a turn's output each turn.": '중앙은행이 새로 찍은 돈으로 국채를 사들여요. 부채와 이자는 바로 줄지만 물가가 오르고 통화가 약해져요. 턴마다 분기 생산의 절반까지 가능해요.',
+  'Buying your own market props it up and calms the public.': '우리 시장을 사들이면 주가를 떠받치고 민심이 안정돼요.',
+  'Big orders move a market: buying lifts it, selling pushes it down. Foreign shares are priced in their currency.': '큰 주문은 시장을 움직여요: 사면 오르고 팔면 내려가요. 외국 주식은 그 나라 통화로 매겨져요.',
+  'Higher rates cool inflation and strengthen the currency but slow income (-1.5% per point above 3%). Lower rates speed income but heat prices and weaken the currency. Rates far from 3% unsettle the public.': '금리를 올리면 물가가 식고 통화가 강해지지만 수입이 줄어요(3%를 넘는 1%p마다 -1.5%). 내리면 수입이 늘지만 물가가 오르고 통화가 약해져요. 3%에서 멀어질수록 민심이 흔들려요.',
+  'Issue between 0.5 and 500': '0.5~500 사이로 발행하세요', 'Trade at least 0.1 tonnes': '최소 0.1톤부터 거래해요', 'Invest at least 0.5': '최소 0.5부터 투자해요', 'At least 0.5': '최소 0.5',
+  'Not that much debt to buy back': '사들일 국채가 그만큼 없어요',
+  'Requires a Central Bank': '중앙은행 연구가 필요해요', 'Requires Banking': '은행업 연구가 필요해요', 'Requires a Stock Exchange': '증권거래소 연구가 필요해요',
 });
