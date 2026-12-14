@@ -1,0 +1,151 @@
+// Procedural low-poly facilities shown on the globe: oil pumpjacks that nod, mine headframes with turning
+// wheels, farmland with a windmill, airbases, radars, enrichment plants and bunkers. Built facing +X,
+// standing on y=0, about 1 unit across. Moving parts are returned so the scene can animate them.
+import * as THREE from 'three';
+
+export interface Animated {
+  rock: { obj: THREE.Object3D; amp: number; speed: number; ph: number }[];   // rotate.z = sin(t·speed+ph)·amp
+  spin: { obj: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number }[];
+  smoke: THREE.Object3D[];                                                   // emit a puff from here now and then
+}
+export const emptyAnim = (): Animated => ({ rock: [], spin: [], smoke: [] });
+
+const box = new THREE.BoxGeometry(1, 1, 1);
+const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
+const sph = new THREE.SphereGeometry(0.5, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2); // dome
+const cone4 = new THREE.ConeGeometry(0.5, 1, 4);
+const torus = new THREE.TorusGeometry(0.5, 0.08, 6, 18);
+const tower = new THREE.LatheGeometry([0.5, 0.42, 0.33, 0.3, 0.32, 0.38].map((r, i) => new THREE.Vector2(r, i / 5)), 18);
+
+const mat = (color: number, rough = 0.7, metal = 0.2, emissive = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive });
+const M = {
+  dark: mat(0x2b2f36, 0.6, 0.4), steel: mat(0x8d97a8, 0.4, 0.7), rust: mat(0x8a4b2a, 0.8, 0.3), yellow: mat(0xe0a526, 0.5, 0.4),
+  concrete: mat(0xa3a39b, 0.9, 0.05), asphalt: mat(0x30343a, 0.95, 0), white: mat(0xf1f1ea, 0.6, 0), red: mat(0x9e2f25, 0.8, 0),
+  roof: mat(0x4a3b33, 0.9, 0), wood: mat(0x9b7a52, 0.9, 0), ore: mat(0x6b5b53, 1, 0), soil: mat(0x5d4128, 1, 0),
+  wheat: mat(0xd8b44a, 1, 0), green: mat(0x5f9a2f, 1, 0), green2: mat(0x7fb239, 1, 0), glass: mat(0x9fd8ff, 0.1, 0.3, 0x113344),
+};
+const owned = new Map<string, THREE.MeshStandardMaterial>();
+const ownerMat = (c: string) => { let m = owned.get(c); if (!m) { m = mat(new THREE.Color(c).getHex(), 0.55, 0.3, 0); owned.set(c, m); } return m; };
+
+function p(g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, s: [number, number, number], at: [number, number, number], rot: [number, number, number] = [0, 0, 0]) {
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.scale.set(...s); mesh.position.set(...at); mesh.rotation.set(...rot);
+  g.add(mesh);
+  return mesh;
+}
+
+/** Nodding-donkey pumpjack: the walking beam rocks while the crank turns. */
+export function pumpjack(accent: string, a: Animated, ph = Math.random() * 6) {
+  const g = new THREE.Group();
+  p(g, box, M.concrete, [1.1, 0.05, 0.36], [0, 0.025, 0]);
+  // samson post (A-frame)
+  for (const s of [-1, 1]) p(g, box, M.steel, [0.035, 0.62, 0.035], [0.02, 0.33, s * 0.09], [s * 0.22, 0, 0]);
+  p(g, box, M.steel, [0.035, 0.6, 0.035], [-0.1, 0.32, 0], [0, 0, -0.25]);
+  // walking beam on its pivot, horse head at the well end, tail bearing at the other
+  const beam = new THREE.Group(); beam.position.set(0.02, 0.63, 0); g.add(beam);
+  p(beam, box, ownerMat(accent), [0.95, 0.07, 0.07], [0, 0, 0]);
+  p(beam, box, M.yellow, [0.09, 0.26, 0.1], [0.48, -0.06, 0], [0, 0, 0.15]);
+  p(beam, box, M.dark, [0.05, 0.3, 0.03], [-0.42, -0.15, 0.06]);
+  p(beam, box, M.dark, [0.05, 0.3, 0.03], [-0.42, -0.15, -0.06]);
+  // polished rod + wellhead
+  p(g, cyl, M.steel, [0.015, 0.46, 0.015], [0.52, 0.27, 0]);
+  p(g, cyl, M.dark, [0.08, 0.09, 0.08], [0.52, 0.07, 0]);
+  p(g, box, M.rust, [0.05, 0.05, 0.05], [0.58, 0.07, 0]);
+  // gearbox, motor and turning crank with counterweights
+  p(g, box, M.dark, [0.16, 0.14, 0.18], [-0.38, 0.12, 0]);
+  p(g, box, M.steel, [0.12, 0.09, 0.1], [-0.52, 0.08, 0]);
+  const crank = new THREE.Group(); crank.position.set(-0.38, 0.2, 0); g.add(crank);
+  for (const s of [-1, 1]) {
+    p(crank, box, M.dark, [0.3, 0.05, 0.02], [0, 0, s * 0.11]);
+    p(crank, box, M.rust, [0.1, 0.14, 0.03], [-0.12, 0, s * 0.11]);
+  }
+  a.rock.push({ obj: beam, amp: 0.28, speed: 2.2, ph });
+  a.spin.push({ obj: crank, axis: 'z', speed: -2.2 });
+  return g;
+}
+
+/** Mine: steel headframe with a turning sheave wheel, winding house and an ore heap. */
+export function mine(accent: string, a: Animated) {
+  const g = new THREE.Group();
+  p(g, box, M.soil, [0.75, 0.02, 0.6], [0, 0.01, 0]);
+  for (const [x, z] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) p(g, box, M.rust, [0.035, 0.85, 0.035], [x * 0.8, 0.42, z * 0.8], [z * 0.15, 0, -x * 0.15]);
+  for (const y of [0.25, 0.5]) p(g, box, M.rust, [0.26, 0.025, 0.26], [0, y, 0]);
+  p(g, box, M.dark, [0.28, 0.05, 0.28], [0, 0.83, 0]);
+  const wheel = new THREE.Group(); wheel.position.set(0, 0.95, 0); g.add(wheel);
+  p(wheel, torus, M.steel, [0.22, 0.22, 0.22], [0, 0, 0]);
+  p(wheel, box, M.steel, [0.2, 0.015, 0.015], [0, 0, 0]);
+  p(wheel, box, M.steel, [0.015, 0.2, 0.015], [0, 0, 0]);
+  p(g, box, ownerMat(accent), [0.3, 0.2, 0.26], [-0.36, 0.1, 0.12]);
+  p(g, cone4, M.roof, [0.42, 0.12, 0.36], [-0.36, 0.26, 0.12], [0, Math.PI / 4, 0]);
+  p(g, cone4, M.ore, [0.4, 0.22, 0.4], [0.33, 0.11, 0.2]);
+  p(g, box, M.dark, [0.12, 0.06, 0.08], [0.3, 0.05, -0.22]);
+  a.spin.push({ obj: wheel, axis: 'z', speed: 1.6 });
+  return g;
+}
+
+/** Farmland: striped fields of wheat and green crops, a red barn and a turning windmill. */
+export function farm(accent: string, a: Animated) {
+  const g = new THREE.Group();
+  const fields: [number, number, THREE.Material][] = [[-0.3, -0.25, M.wheat], [0.15, -0.25, M.green], [-0.3, 0.2, M.green2], [0.15, 0.2, M.wheat]];
+  for (const [x, z, m] of fields) {
+    p(g, box, M.soil, [0.42, 0.02, 0.4], [x, 0.01, z]);
+    for (let i = 0; i < 5; i++) p(g, box, m, [0.4, 0.035, 0.05], [x, 0.03, z - 0.16 + i * 0.08]);
+  }
+  p(g, box, M.red, [0.18, 0.14, 0.14], [0.46, 0.07, -0.05]);
+  p(g, cone4, M.roof, [0.2, 0.09, 0.2], [0.46, 0.18, -0.05], [0, Math.PI / 4, 0]);
+  p(g, cyl, ownerMat(accent), [0.06, 0.2, 0.06], [0.46, 0.1, 0.12]);
+  // windmill
+  p(g, cyl, M.white, [0.05, 0.55, 0.05], [0.42, 0.28, 0.32]);
+  const rotor = new THREE.Group(); rotor.position.set(0.45, 0.55, 0.32); g.add(rotor);
+  for (let i = 0; i < 3; i++) {
+    const blade = new THREE.Group(); blade.rotation.x = (i * Math.PI * 2) / 3; rotor.add(blade);
+    p(blade, box, M.white, [0.015, 0.26, 0.035], [0, 0.13, 0]);
+  }
+  a.spin.push({ obj: rotor, axis: 'x', speed: 2.5 });
+  return g;
+}
+
+/** Airbase: runway with markings, hangar in the owner's colour and a control tower. */
+export function airbase(accent: string) {
+  const g = new THREE.Group();
+  p(g, box, M.asphalt, [1.3, 0.02, 0.22], [0, 0.01, 0]);
+  for (let i = -5; i <= 5; i++) p(g, box, M.white, [0.06, 0.025, 0.015], [i * 0.11, 0.012, 0]);
+  p(g, box, M.asphalt, [0.5, 0.02, 0.18], [0.1, 0.01, 0.25]);
+  const hangar = p(g, cyl, ownerMat(accent), [0.24, 0.3, 0.24], [-0.15, 0.0, 0.3], [0, 0, Math.PI / 2]);
+  hangar.scale.set(0.24, 0.3, 0.24);
+  p(g, box, M.dark, [0.02, 0.1, 0.18], [0.0, 0.05, 0.3]);
+  p(g, box, M.concrete, [0.07, 0.3, 0.07], [0.35, 0.15, 0.32]);
+  p(g, box, M.glass, [0.12, 0.07, 0.12], [0.35, 0.33, 0.32]);
+  return g;
+}
+
+/** Radar station: the dish turns while it emits. */
+export function radar(accent: string, emitting: boolean, a: Animated) {
+  const g = new THREE.Group();
+  p(g, box, M.concrete, [0.3, 0.08, 0.3], [0, 0.04, 0]);
+  p(g, cyl, M.steel, [0.05, 0.35, 0.05], [0, 0.25, 0]);
+  const head = new THREE.Group(); head.position.set(0, 0.45, 0); g.add(head);
+  p(head, box, ownerMat(accent), [0.06, 0.06, 0.06], [0, 0, 0]);
+  p(head, sph, M.white, [0.42, 0.12, 0.42], [0.06, 0.05, 0], [0, 0, -Math.PI / 2]);
+  if (emitting) a.spin.push({ obj: head, axis: 'y', speed: 1.8 });
+  return g;
+}
+
+/** Uranium enrichment: cooling tower that steams and a centrifuge hall. */
+export function enrichment(accent: string, a: Animated) {
+  const g = new THREE.Group();
+  p(g, tower, M.concrete, [0.36, 0.55, 0.36], [-0.12, 0, 0]);
+  p(g, box, ownerMat(accent), [0.42, 0.14, 0.26], [0.3, 0.07, 0.05]);
+  p(g, box, M.yellow, [0.06, 0.06, 0.006], [0.3, 0.08, 0.183]);
+  const vent = new THREE.Object3D(); vent.position.set(-0.12, 0.6, 0); g.add(vent);
+  a.smoke.push(vent);
+  return g;
+}
+
+/** Concrete bunker dome. */
+export function bunker() {
+  const g = new THREE.Group();
+  p(g, sph, M.concrete, [0.36, 0.2, 0.36], [0, 0, 0]);
+  p(g, box, M.dark, [0.12, 0.025, 0.02], [0.1, 0.07, 0.16]);
+  return g;
+}

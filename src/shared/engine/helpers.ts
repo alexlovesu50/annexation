@@ -1,6 +1,6 @@
 import { UNITS } from '../data';
 import { TILES } from '../map';
-import type { Domain, GameState, Player, Res, ResKey, Unit, UnitType } from '../types';
+import type { Domain, GameState, Player, RaidTarget, Res, ResKey, Unit, UnitType } from '../types';
 
 export class RuleError extends Error {}
 export function fail(msg: string): never { throw new RuleError(msg); }
@@ -161,3 +161,24 @@ export function upkeepOf(s: GameState, pid: string) {
 export function cityTotal(s: GameState, pid: string) {
   return s.tiles.reduce((a, t) => a + (t.cities[pid] ?? 0), 0);
 }
+
+/** What a strategic raid by `pid` could aim at on this tile: the cities themselves, or a facility there. */
+export function raidTargetsAt(s: GameState, tile: number, pid: string): RaidTarget[] {
+  const ts = s.tiles[tile];
+  const victims = unfriendlyOwners(s, tile, pid).filter((o) => (ts.cities[o] ?? 0) > 0);
+  if (!victims.length) return [];
+  const out: RaidTarget[] = ['dev'];
+  if (ts.sources.oil) out.push('oil');
+  if (ts.sources.iron) out.push('iron');
+  if (ts.sources.grain) out.push('grain');
+  if (ts.enrichment) out.push('enrichment');
+  if (victims.some((o) => (ts.airbases?.[o] ?? 0) > 0)) out.push('airbase');
+  if ((ts.radars ?? []).some((r) => victims.includes(r.owner))) out.push('radar');
+  if (victims.some((o) => (ts.bunkers[o] ?? 0) > 0)) out.push('bunker');
+  return out;
+}
+
+export const RAID_LABEL: Record<RaidTarget, string> = {
+  dev: 'the cities (development)', oil: 'oil wells', iron: 'iron mines', grain: 'farmland', enrichment: 'enrichment centers',
+  airbase: 'the airbase', radar: 'the radar', bunker: 'bunkers',
+};

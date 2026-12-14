@@ -500,3 +500,7 @@ details.more[open] > summary { margin-bottom: 8px; }
 .side .chip { background: rgba(28, 41, 72, .6); }
 .game > .topbar { background: rgba(14, 22, 38, .55); }
 @media (max-width: 600px) { .topbar .lbl { display: none; } }
+.tradeodds { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; padding: 8px 10px; border-radius: 8px; }
+.tradeodds.yes { background: rgba(34, 197, 94, .12); border: 1px solid rgba(34, 197, 94, .45); }
+.tradeodds.no { background: rgba(239, 68, 68, .12); border: 1px solid rgba(239, 68, 68, .45); }
+.tradehelp { margin: 0; padding-left: 18px; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; color: #c8d1e4; }

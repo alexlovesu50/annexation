@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
-import type { AirEvent, Satellite, Unit, UnitType } from '../../shared/types';
+import type { AirEvent, Satellite, TileState, Unit, UnitType } from '../../shared/types';
 import { leoGround, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit } from './models';
 import { Fx } from './fx';
+import { airbase, bunker, emptyAnim, enrichment, farm, mine, pumpjack, radar, type Animated } from './facilities';
 import type { EarthImages } from './assets';
 import { TEX_H, TEX_W } from './paint';
 
@@ -30,6 +31,9 @@ export class GlobeScene {
   private globe: THREE.Mesh;
   private clouds: THREE.Mesh;
   private units = new THREE.Group();
+  private facilities = new THREE.Group();
+  private facAnim: Animated = emptyAnim();
+  private facKey = '';
   private movers: Mover[] = [];
   private flyers: Flyer[] = [];
   private shots: Shot[] = [];
@@ -113,13 +117,34 @@ export class GlobeScene {
     this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshStandardMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
     this.scene.add(this.clouds);
     this.scene.add(stars());
-    this.scene.add(this.units, this.fx.group);
+    this.scene.add(this.units, this.facilities, this.fx.group);
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
     this.resize();
     this.bindPointer();
     this.loop();
+  }
+
+  /** What is drawn: the orbit camera, tilted toward the horizon when close to the ground so units and
+   *  buildings stand up in 3D. The spot under the orbit camera stays in the middle of the screen. */
+  private view = new THREE.PerspectiveCamera();
+  private updateView(dist: number) {
+    const v = this.view, cam = this.camera;
+    v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far;
+    v.updateProjectionMatrix();
+    const tilt = Math.max(0, Math.min(1, (1.6 - dist) / 0.5));
+    const ang = tilt * tilt * 0.95;
+    const s = cam.position.clone().normalize();          // ground point we look at
+    if (ang < 1e-3) { v.position.copy(cam.position); v.quaternion.copy(cam.quaternion); v.updateMatrixWorld(); return; }
+    const north = new THREE.Vector3(0, 1, 0).addScaledVector(s, -s.y);
+    if (north.lengthSq() < 1e-6) north.set(0, 0, 1);
+    north.normalize();
+    const h = dist - 1;
+    v.position.copy(s).addScaledVector(s, h * Math.cos(ang)).addScaledVector(north, -h * Math.sin(ang) * 1.0);
+    v.up.copy(s);
+    v.lookAt(s);
+    v.updateMatrixWorld();
   }
 
   private resize() {
@@ -158,7 +183,7 @@ export class GlobeScene {
 
   pick(cx: number, cy: number): number | null {
     const r = this.renderer.domElement.getBoundingClientRect();
-    this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);
+    this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.view);
     const hit = this.ray.intersectObject(this.globe)[0];
     if (!hit?.uv) return null;
     const { x, y } = uvToMap(hit.uv.x, hit.uv.y);
@@ -204,6 +229,42 @@ export class GlobeScene {
     const alt = Math.min(this.controls.maxDistance - 1, Math.max(this.controls.minDistance - 1, (d - 1) * f));
     const dir = this.camera.position.clone().normalize();
     this.fly = { from: dir, to: dir.clone(), dist0: d, dist1: 1 + alt, t: 0, dur: 0.4 };
+  }
+
+  /** Wells, mines, farmland, airbases, radars, enrichment plants and bunkers as little 3D models. */
+  setFacilities(tiles: TileState[], colors: Record<string, string>) {
+    const key = JSON.stringify(tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting]), t.bunkers, t.cities]));
+    if (key === this.facKey) return;
+    this.facKey = key;
+    for (const c of [...this.facilities.children]) this.facilities.remove(c);
+    this.facAnim = emptyAnim();
+    const a = this.facAnim;
+    // slots around the tile centre (map units), clear of the city badges and the unit stacks
+    const SLOTS: [number, number][] = [[-11, -1], [11, -1], [-12, 9], [12, 9], [0, -13], [-4, 15], [6, 15]];
+    tiles.forEach((ts, t) => {
+      const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
+      const accent = colors[owners[0]?.[0]] ?? '#9aa3b2';
+      const items: THREE.Object3D[] = [];
+      const many = (n: number, make: (i: number) => THREE.Object3D) => { for (let i = 0; i < Math.min(n, 3); i++) items.push(make(i)); };
+      many(ts.sources.oil, (i) => pumpjack(accent, a, i * 1.7 + t));
+      many(ts.sources.iron, () => mine(accent, a));
+      many(ts.sources.grain, () => farm(accent, a));
+      many(ts.enrichment, () => enrichment(accent, a));
+      for (const [o, n] of Object.entries(ts.airbases ?? {})) many(n, () => airbase(colors[o] ?? accent));
+      for (const r of ts.radars ?? []) items.push(radar(colors[r.owner] ?? accent, r.emitting, a));
+      if (Object.values(ts.bunkers).some((n) => n > 0)) items.push(bunker());
+      if (!items.length) return;
+      const k = markerScale(t);
+      items.forEach((obj, i) => {
+        const [dx, dy] = SLOTS[i % SLOTS.length];
+        const ring = Math.floor(i / SLOTS.length);
+        const pos = mapToVec(TILES[t].x + dx * k * (1 + ring * 0.5), TILES[t].y + dy * k * (1 + ring * 0.5));
+        const { east } = frameAt(pos);
+        obj.scale.setScalar(UNIT_SIZE * 1.25 * k);
+        orient(obj, pos.multiplyScalar(1.0003), east);
+        this.facilities.add(obj);
+      });
+    });
   }
 
   setUnits(units: Record<string, Unit>, colors: Record<string, string>) {
@@ -445,6 +506,7 @@ export class GlobeScene {
       if (f.t >= 1) this.fly = undefined;
     }
     this.controls.update();
+    this.updateView(dist);
 
     for (let i = this.movers.length - 1; i >= 0; i--) {
       const m = this.movers[i];
@@ -487,6 +549,12 @@ export class GlobeScene {
       orient(f.obj, pos, fwd);
       f.obj.rotateX(-0.35);
     }
+    for (const r of this.facAnim.rock) r.obj.rotation.z = Math.sin(time * r.speed + r.ph) * r.amp;
+    for (const sp of this.facAnim.spin) sp.obj.rotation[sp.axis] += dt * sp.speed;
+    if (this.facAnim.smoke.length && Math.random() < dt * 3) {
+      const v = this.facAnim.smoke[Math.floor(Math.random() * this.facAnim.smoke.length)];
+      this.fx.smoke(v.getWorldPosition(new THREE.Vector3()), 0.15);
+    }
     for (const b of this.bobbers) b.obj.position.copy(b.base).addScaledVector(b.up, Math.sin(time * 2 + b.ph) * 0.0003);
 
     // battles: pulsing rings, gunfire and the odd explosion
@@ -504,7 +572,7 @@ export class GlobeScene {
     this.clouds.rotation.y += dt * 0.004;
     (this.clouds.material as THREE.MeshStandardMaterial).opacity = Math.min(0.35, Math.max(0, (dist - 1.35) * 0.4));
     this.fx.update(dt);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.view);
   };
 
   dispose() {

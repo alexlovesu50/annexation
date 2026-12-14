@@ -157,27 +157,12 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
         roundRect(c, x - 4.5, y - 4.5, 9, 9, 1.5); c.fill(); c.stroke();
         c.fillStyle = '#111'; c.font = '700 7px Inter, sans-serif'; c.fillText(String(n), x, y + 0.5);
       });
-      const res: [string, number, string, string][] = [];
-      if (ts.sources.grain) res.push(['G', ts.sources.grain, '#65a30d', '#fff']);
-      if (ts.sources.iron) res.push(['I', ts.sources.iron, '#cbd5e1', '#111']);
-      if (ts.sources.oil) res.push(['O', ts.sources.oil, '#0f0f0f', '#fbbf24']);
-      if (ts.enrichment) res.push(['U', ts.enrichment, '#facc15', '#111']);
-      res.forEach(([l, n, b, f], i) => {
-        const x = t.x - (res.length - 1) * 5 + i * 10, y = t.y - (owners.length ? 15 : 6);
-        c.fillStyle = b; c.strokeStyle = '#000'; c.lineWidth = 0.5;
-        roundRect(c, x - 4.6, y - 4, 9.2, 8, 2); c.fill(); c.stroke();
-        c.fillStyle = f; c.font = '800 6.2px Inter, sans-serif'; c.fillText(l + (n > 1 ? n : ''), x, y + 0.4);
-      });
       if (capitals.has(t.id)) {
         c.font = '11px sans-serif'; c.fillStyle = colors[capitals.get(t.id)!]; c.strokeStyle = '#000'; c.lineWidth = 0.6;
         c.strokeText('★', t.x - 15, t.y - 5); c.fillText('★', t.x - 15, t.y - 5);
       }
-      const bases = Object.entries(ts.airbases ?? {}).filter(([, n]) => n > 0);
-      if (bases.length) { c.font = '7px sans-serif'; c.fillStyle = colors[bases[0][0]] ?? '#fff'; c.strokeStyle = '#000'; c.lineWidth = 0.5; c.strokeText('✈', t.x + 12, t.y - 5); c.fillText('✈', t.x + 12, t.y - 5); }
-      if (ts.radars?.length) { c.font = '7px sans-serif'; c.fillStyle = ts.radars.some((r) => r.emitting) ? '#6effbe' : '#9ca3af'; c.fillText('◉', t.x + 12, t.y + 3); }
       const fc = s.weatherNext?.[t.id];
       if (fc) { c.font = '8px sans-serif'; c.fillStyle = fc === 'storm' ? '#ffd166' : '#e2e8f0'; c.strokeStyle = '#000'; c.lineWidth = 0.5; const g = fc === 'storm' ? '⛈' : '☁'; c.strokeText(g, t.x + 14, t.y + 10); c.fillText(g, t.x + 14, t.y + 10); }
-      if (Object.values(ts.bunkers).some((n) => n > 0)) { c.font = '6px sans-serif'; c.fillStyle = '#cbd5e1'; c.fillText('▣', t.x - 10, t.y - 10); }
       c.restore();
     }
   }

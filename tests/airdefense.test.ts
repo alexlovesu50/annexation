@@ -128,3 +128,18 @@ describe('air defense', () => {
     expect(s.players.find((x) => x.id === 'p1')!.tech).toEqual({ radar: 1, sam: 1 });
   });
 });
+
+describe('facility strikes', () => {
+  it('bombers can aim at an oil well instead of the cities', () => {
+    const { s, cap, planes } = defendedScenario(4, 'hold');
+    s.tiles[cap].sources.oil = 2;
+    expect(applyAction(s, 'p1', { t: 'move', unitIds: planes.map((u) => u.id), dest: cap, raid: 'iron' }).ok).toBe(false); // no mine there
+    // bombers without escort: the interceptor downs one, the other gets through
+    let after = must(s, 'p1', { t: 'move', unitIds: planes.slice(0, 2).map((u) => u.id), dest: cap, raid: 'oil' });
+    expect(after.raids.at(-1)?.target).toBe('oil');
+    // end the movement step: the raid resolves before battles
+    for (let g = 0; g < 8 && after.phase === 'mil_move'; g++) after = must(after, after.moveCursor!, { t: 'endMoveTurn' });
+    expect(after.tiles[cap].sources.oil).toBeLessThan(2);
+    expect(after.log.some((l) => /destroyed \d oil well/.test(l))).toBe(true);
+  });
+});

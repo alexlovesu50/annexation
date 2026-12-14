@@ -3,11 +3,11 @@ import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COS
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { findPath } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
-import { capitalLocation, cityTotal, isFriendlyTile, movesLeft, unfriendlyOwners, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
+import { capitalLocation, cityTotal, isFriendlyTile, movesLeft, RAID_LABEL, raidTargetsAt, unfriendlyOwners, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
 import { ownedEnrichment } from '../shared/engine/economy';
 import { validUnitPlacement } from '../shared/engine/setup';
 import { styleLabel } from '../shared/bot/styles';
-import type { BuyItem, GameState, Player, Unit, UnitType } from '../shared/types';
+import type { BuyItem, GameState, Player, RaidTarget, Unit, UnitType } from '../shared/types';
 import { MapView } from './MapView';
 import { GlobeView } from './globe/GlobeView';
 import { UnitIcon } from './icons';
@@ -21,6 +21,7 @@ import { Cost, HELP, RES_HELP, canAfford, useShortages, type ResKey } from './he
 import { Icon } from './ui-icons';
 import { PowerPanel } from './PowerPanel';
 import { TurnGuide } from './TurnGuide';
+import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
 
@@ -44,7 +45,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [view, setView] = useState<'globe' | 'flat'>(() => (localStorage.getItem('annex.view') === 'flat' ? 'flat' : 'globe'));
   useEffect(() => { localStorage.setItem('annex.view', view); }, [view]);
   const [placing, setPlacing] = useState<UnitType | null>(null);
-  const [raid, setRaid] = useState<'dev' | 'enrichment' | null>(null);
+  const [raid, setRaid] = useState<RaidTarget | null>(null);
   const [altitude, setAltitude] = useState<'high' | 'low'>('high');
   const [aim, setAim] = useState<Aim>(null);
   const [icbmTargets, setIcbmTargets] = useState<Record<string, number>>({});
@@ -150,6 +151,11 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     }
     return oil;
   };
+  // bombers can aim at one facility instead of fighting for the whole territory
+  const strikeOptions: RaidTarget[] = pendingDest !== null && s.phase === 'mil_move' && movers.length > 0
+    && movers.every((u) => u.type === 'bomber' || u.type === 'fighter') && movers.some((u) => u.type === 'bomber')
+    ? raidTargetsAt(s, pendingDest, me) : [];
+  useEffect(() => { if (raid && !strikeOptions.includes(raid)) setRaid(null); }, [pendingDest]); // eslint-disable-line
   const doMove = async () => {
     if (pendingDest === null) return;
     const flying = [...selUnits].some((id) => s.units[id] && UNITS[s.units[id].type].domain === 'air');
@@ -190,11 +196,17 @@ export function Game({ s, me }: { s: GameState; me: string }) {
               <span>{selUnits.size} unit{selUnits.size > 1 ? 's' : ''} selected{new Set(movers.map((u) => u.tile)).size > 1 ? ` from ${new Set(movers.map((u) => u.tile)).size} tiles` : ''}</span>
               {pendingDest !== null && (
                 <>
-                  <span>→ <b>{TILES[pendingDest].name}</b>{reach.atk.has(pendingDest) ? ' ⚔ attack' : ''}{raid ? ' (strategic raid)' : ''}{oilFor(pendingDest) ? ` · ${oilFor(pendingDest)} oil` : ''}</span>
+                  <span>→ <b>{TILES[pendingDest].name}</b>{reach.atk.has(pendingDest) && !raid ? ' ⚔ attack' : ''}{oilFor(pendingDest) ? ` · ${oilFor(pendingDest)} oil` : ''}</span>
                   {s.phase === 'mil_move' && movers.some((u) => UNITS[u.type].domain === 'air') && (
                     <select value={altitude} onChange={(e) => setAltitude(e.target.value as 'high' | 'low')} style={{ fontSize: 12 }} title="High: safe from AA guns, easier for radar. Low: under the radar horizon, exposed to AA guns and small arms.">
                       <option value="high">High altitude</option><option value="low">Low altitude</option></select>)}
-                  <button className="primary small" onClick={doMove}>{reach.atk.has(pendingDest) ? 'Attack' : 'Move'}</button>
+                  {strikeOptions.length > 0 && (
+                    <label className="row" style={{ gap: 4, fontSize: 12 }}>Strike
+                      <select value={raid ?? ''} onChange={(e) => setRaid((e.target.value || null) as RaidTarget | null)} style={{ fontSize: 12 }}>
+                        <option value="">the whole territory (battle)</option>
+                        {strikeOptions.map((t) => <option key={t} value={t}>{RAID_LABEL[t]}</option>)}
+                      </select></label>)}
+                  <button className="primary small" onClick={doMove}>{raid ? 'Strike' : reach.atk.has(pendingDest) ? 'Attack' : 'Move'}</button>
                 </>
               )}
               <button className="small" onClick={() => { setSelUnits(new Set()); setPendingDest(null); }}>Clear</button>
@@ -422,7 +434,7 @@ function IcbmRespond({ ids, names }: { ids: string[]; names: string[] }) {
 
 function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, onClose }: {
   s: GameState; p: Player; tile: number; selUnits: Set<string>; setSelUnits: (x: Set<string>) => void;
-  raid: 'dev' | 'enrichment' | null; setRaid: (r: 'dev' | 'enrichment' | null) => void; setAim: (a: Aim) => void; onClose: () => void;
+  raid: RaidTarget | null; setRaid: (r: RaidTarget | null) => void; setAim: (a: Aim) => void; onClose: () => void;
 }) {
   const t = TILES[tile];
   const ts = s.tiles[tile];
@@ -507,7 +519,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
   );
 }
 
-function UnitActions({ s, p, tile, sel, raid, setRaid }: { s: GameState; p: Player; tile: number; sel: Unit[]; raid: 'dev' | 'enrichment' | null; setRaid: (r: 'dev' | 'enrichment' | null) => void }) {
+function UnitActions({ s, p, tile, sel, raid, setRaid }: { s: GameState; p: Player; tile: number; sel: Unit[]; raid: RaidTarget | null; setRaid: (r: RaidTarget | null) => void }) {
   if (!sel.length) return null;
   const ids = sel.map((u) => u.id);
   const buttons: JSX.Element[] = [];
@@ -522,8 +534,7 @@ function UnitActions({ s, p, tile, sel, raid, setRaid }: { s: GameState; p: Play
   }
   if (myTurn) {
     if (sel.every((u) => u.type === 'bomber' || u.type === 'fighter') && sel.some((u) => u.type === 'bomber')) {
-      buttons.push(<select key="r" value={raid ?? ''} onChange={(e) => setRaid((e.target.value || null) as 'dev' | null)} style={{ fontSize: 12 }}>
-        <option value="">Normal attack</option><option value="dev">Strategic raid: development</option><option value="enrichment">Strategic raid: enrichment</option></select>);
+      buttons.push(<span key="r" className="muted" style={{ fontSize: 12 }}>Bombers: pick an enemy territory, then choose what to strike (cities or a facility).</span>);
     }
     const inf = sel.find((u) => u.type === 'infantry');
     if (inf && s.players.some((x) => x.capitalTile === tile && x.id !== p.id && !x.isIndependent)) buttons.push(<button key="s" className="small danger" onClick={() => act({ t: 'sack', unitId: inf.id })}>Sack capital</button>);
@@ -735,6 +746,7 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
       <div className="section"><h3><Icon n="trade" size={14} />New offer</h3>
         {!open && <span className="muted" style={{ fontSize: 13 }}>Trading opens during the economic phase.</span>}
         <select value={to} onChange={(e) => setTo(e.target.value)}>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+        {(() => { const o = s.players.find((x) => x.id === to); return o ? <span className="muted iconline" style={{ fontSize: 12, gap: 8 }}>They hold: {(['grain', 'iron', 'oil', 'uranium'] as const).map((k) => <span key={k} className="iconline"><Icon n={k} />{o.res[k]}</span>)}</span> : null; })()}
         <div className="buildgrid">
           <b style={{ fontSize: 12 }}>You give</b><span />
           {(['grain', 'iron', 'oil', 'uranium'] as const).map((k) => <div key={k} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k}</span>
@@ -746,8 +758,31 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
           {(['grain', 'iron', 'oil', 'uranium'] as const).map((k) => <div key={k + 't'} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k}</span>
             <input type="number" min={0} value={take[k]} onChange={(e) => setTake({ ...take, [k]: Math.max(0, +e.target.value | 0) })} /></div>)}
         </div>
+        {(() => {
+          const ai = s.players.find((x) => x.id === to && x.isBot);
+          const strip = (o: typeof give) => Object.fromEntries(Object.entries(o).filter(([, v]) => v > 0));
+          const draft = { id: 'draft', from: p.id, to, give: { res: strip(give), units: withUnits ? [...selUnits] : [], cities: giveCities && sel !== null ? [{ tile: sel, count: giveCities }] : [] }, take: { res: strip(take), units: [], cities: [] } };
+          const empty = !Object.keys(draft.give.res).length && !draft.give.units.length && !draft.give.cities.length && !Object.keys(draft.take.res).length;
+          if (!ai || empty) return null;
+          const v = explainTrade(s, ai, draft);
+          return (
+            <div className={'tradeodds ' + (v.accept ? 'yes' : 'no')}>
+              <b>{v.accept ? '✓ ' + ai.name + ' would likely accept' : '✗ ' + ai.name + ' would likely refuse'}</b>
+              {v.reasons.map((r, i) => <span key={i}>{r}</span>)}
+            </div>
+          );
+        })()}
         <button className="primary" disabled={!open || !to} onClick={send}>Send offer</button>
         <span className="muted" style={{ fontSize: 12 }}>Development cannot be traded.</span>
+        <details className="more"><summary>How AI nations judge trades</summary>
+          <ul className="tradehelp">
+            <li>Each resource is worth 1 to them, up to 2 when they hold less than 20 of it. Uranium is worth 3, units twice their strength, a city 6.</li>
+            <li>Neutral states accept small losses (up to 25%). Opportunists want an even deal. Merchants want 10% profit, expansionists 30%.</li>
+            <li>Dictatorships swing with their mood: generous when cordial, demanding (50% profit) when hostile.</li>
+            <li>Nobody trades with a nation they are about to attack or that attacked them in the last 3 turns, except neutral states. Making peace in chat lifts this.</li>
+            <li>They must actually own what you ask for.</li>
+          </ul>
+        </details>
       </div>
     </>
   );

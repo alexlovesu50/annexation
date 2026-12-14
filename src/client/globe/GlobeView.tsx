@@ -97,6 +97,7 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
       if (mine) g.flyTo(mine.tile, 1.6);
     }
     g.setUnits(s.units, colors);
+    g.setFacilities(s.tiles, colors);
     g.setBattles(new Set(live.map((b) => b.tile)));
     prev.current = { units: s.units, cities, battles: battleIds };
   }, [s.units, s.players, s.tiles, s.battles, s.phase, me]);

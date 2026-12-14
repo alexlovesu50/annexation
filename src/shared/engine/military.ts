@@ -4,14 +4,14 @@ import { TILES, isLand, isSea, mountainBetween } from '../map';
 import type { GameState, Unit } from '../types';
 import {
   activeHumans, cargoOf, check, domainOf, fail, getPlayer, isFriendlyTile, killCapital, log, movesLeft,
-  nextSeat, ownCities, removeUnit, soleCityOwner, systemChat, totalMove, unfriendlyOwners, unitsAt, welcomes, withinCapitalReach,
+  nextSeat, ownCities, raidTargetsAt, removeUnit, soleCityOwner, systemChat, totalMove, unfriendlyOwners, unitsAt, welcomes, withinCapitalReach,
 } from './helpers';
 import { beginCombatPhase, createOrJoinBattle } from './battle';
 import { independentsAct } from './independents';
 import { syncNukeOwnership } from './nukes';
 import { prepareAirDefense, resolveFlight } from './airdefense';
 import { leaveCost, placeOnArrival } from './deploy';
-import type { Altitude } from '../types';
+import type { Altitude, RaidTarget } from '../types';
 import { setSubphase, startEconomicPhase } from './economy';
 
 export function startMilitaryPhase(s: GameState) {
@@ -208,7 +208,7 @@ function bfs(s: GameState, from: number, dest: number, passable: (t: number) => 
 }
 
 // ---------- Move action ----------
-export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: number, raidTarget?: 'dev' | 'enrichment', altitude: Altitude = 'high') {
+export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: number, raidTarget?: RaidTarget, altitude: Altitude = 'high') {
   const phase = s.phase;
   check(phase === 'mil_move' || phase === 'mil_noncombat', 'Units move during the military phase');
   check(!s.icbm, 'Resolve the ICBM launch first');
@@ -276,6 +276,7 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
     check(phase === 'mil_move', 'Raids are flown during the movement sub-phase');
     check(movers.every((u) => u.type === 'bomber' || u.type === 'fighter') && movers.some((u) => u.type === 'bomber'), 'Strategic raids are flown by bombers (with optional fighter escort)');
     check(isLand(dest) && unfriendlyOwners(s, dest, pid).some((o) => (s.tiles[dest].cities[o] ?? 0) > 0), 'Raids target a land tile with unfriendly cities');
+    check(raidTargetsAt(s, dest, pid).includes(raidTarget!), 'That facility is not there');
   }
   // aircraft on a combat move run the enemy's air defenses on the way (realism v2 §2)
   if (phase === 'mil_move') {

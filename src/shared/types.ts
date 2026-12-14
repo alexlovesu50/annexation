@@ -96,6 +96,9 @@ export interface TileState {
   sorties?: Record<string, number>;   // owner -> interceptor sorties flown from this tile this turn
 }
 
+/** What a strategic raid aims at: the cities (development) or one kind of facility. */
+export type RaidTarget = 'dev' | 'enrichment' | 'oil' | 'iron' | 'grain' | 'airbase' | 'radar' | 'bunker';
+
 export interface RadarSite { id: string; owner: string; facing: number; emitting: boolean }
 export type TechTrack = 'radar' | 'sam' | 'avionics' | 'ecm' | 'stealth';
 export type AirPolicy = 'free' | 'tight' | 'hold';
@@ -223,7 +226,7 @@ export interface Battle {
   controller?: Record<string, string>; // side owner -> human controlling (independents)
   pool: string[];                      // multi-nation queue of remaining combatants
   force: Record<string, string[]>;     // owner -> unit ids eligible for this battle
-  raid?: { owner: string; target: 'dev' | 'enrichment'; victim: string };
+  raid?: { owner: string; target: RaidTarget; victim: string };
   stage: 'peace' | 'setup' | 'fight' | 'done';
   peaceVotes: string[];
   peaceRefused?: string;               // who chose to fight
@@ -314,7 +317,7 @@ export interface GameState {
   movesThisTurn: number;
   passesInRow: number;
   battles: Battle[];
-  raids: { tile: number; owner: string; target: 'dev' | 'enrichment' }[];
+  raids: { tile: number; owner: string; target: RaidTarget }[];
   icbm: IcbmState | null;
   enrichTechBuyers: string[];
   weather?: Record<number, Weather>;  // tiles with bad weather this turn (absent = clear)
@@ -359,7 +362,7 @@ export type Action =
   | { t: 'deploy'; unitIds?: string[]; facing?: number; stance?: Stance; auto?: boolean }
   | { t: 'setRadar'; radarId: string; tile: number; facing?: number; emitting?: boolean }
   | { t: 'fixCapital' }
-  | { t: 'move'; unitIds: string[]; dest: number; raid?: 'dev' | 'enrichment'; altitude?: Altitude }
+  | { t: 'move'; unitIds: string[]; dest: number; raid?: RaidTarget; altitude?: Altitude }
   | { t: 'load'; cargo: string[]; carrier: string }
   | { t: 'unload'; cargo: string[] }
   | { t: 'endMoveTurn' }

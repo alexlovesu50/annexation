@@ -172,13 +172,32 @@ function canAfford(s: GameState, p: Player, b: TradeBundle) {
 }
 
 export function judgeTrade(s: GameState, p: Player, t: Trade): boolean {
-  if (!canAfford(s, p, t.take)) return false;
+  return explainTrade(s, p, t).accept;
+}
+
+/** How this AI judges an offer, in words a person can act on. */
+export function explainTrade(s: GameState, p: Player, t: Trade): { accept: boolean; reasons: string[]; gets: number; gives: number } {
   const style = styleOf(p);
-  if (style !== 'neutral' && isTarget(s, p, t.from)) return false;
-  if (style === 'dictator' && p.botMemory?.enemy === t.from) return false;
   const gets = bundleValue(s, p, t.give);
   const gives = bundleValue(s, p, t.take);
-  return gets - gives >= -params(p).generosity * gives;
+  const reasons: string[] = [];
+  if (!canAfford(s, p, t.take)) return { accept: false, gets, gives, reasons: ['They do not have what you ask for.'] };
+  if (style !== 'neutral' && isTarget(s, p, t.from)) {
+    const g = (p.botMemory?.grudges[t.from] ?? -99) >= s.turn - 3;
+    reasons.push(g ? 'You attacked them recently: they will not trade with you for a few turns (or until you make peace in chat).'
+      : 'They are planning war against you, so they refuse any deal. Promising peace in chat can change that.');
+    return { accept: false, gets, gives, reasons };
+  }
+  if (style === 'dictator' && p.botMemory?.enemy === t.from) return { accept: false, gets, gives, reasons: ['You are the declared enemy of their regime.'] };
+  const tol = params(p).generosity;
+  const need = -tol * gives;
+  const accept = gets - gives >= need;
+  reasons.push(`They value your side at ${gets.toFixed(1)} and their side at ${gives.toFixed(1)}.`);
+  reasons.push(tol > 0 ? `As ${style === 'dictator' ? 'a cordial dictatorship' : 'a ' + style + ' nation'} they accept losing up to ${Math.round(tol * 100)}%.`
+    : tol < 0 ? `As ${style === 'dictator' ? 'a hostile dictatorship' : 'a ' + style + ' nation'} they want at least ${Math.round(-tol * 100)}% profit.`
+    : 'They want an even deal.');
+  if (!accept) reasons.push(`Offer about ${Math.max(1, Math.ceil(gives + need - gets))} more value (a resource they are short of counts double).`);
+  return { accept, gets, gives, reasons };
 }
 
 /** Offers surplus for something we lack to a friendly nation (once per partner per turn). */

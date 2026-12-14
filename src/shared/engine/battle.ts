@@ -6,7 +6,7 @@ import { addSupport, createWego, runRound, satRecon, setOrders, survivors, type 
 import { coveredBy, leoOver } from './space';
 import { wegoInput } from '../wego/ai';
 import { battleConditions, visibility } from '../wego/conditions';
-import type { Battle, GameState, Side, TMove, Unit } from '../types';
+import type { Battle, GameState, RaidTarget, SourceKey, Side, TMove, Unit } from '../types';
 import {
   activeHumans, check, domainOf, fail, getPlayer, humans, isFriendlyTile, log, nameOf, newId,
   removeUnit, totalMove, unfriendlyOwners, unitsAt,
@@ -523,19 +523,30 @@ function resolveRaids(s: GameState) {
   }
 }
 
-function executeRaid(s: GameState, tile: number, owner: string, target: 'dev' | 'enrichment', victim: string) {
+function executeRaid(s: GameState, tile: number, owner: string, target: RaidTarget, victim: string) {
   const bombers = unitsAt(s, tile, owner).filter((u) => u.raid && u.type === 'bomber');
   if (!bombers.length) return;
   const ts = s.tiles[tile];
-  if (target === 'enrichment' && ts.enrichment > 0) {
-    const n = Math.min(bombers.length, ts.enrichment);
-    ts.enrichment -= n;
-    log(s, `${nameOf(s, owner)}'s bombers destroyed ${n} enrichment center(s) in ${TILES[tile].name}.`);
+  const n = bombers.length;
+  const who = nameOf(s, owner), where = TILES[tile].name;
+  const hit = (what: string, k: number) => log(s, `${who}'s bombers destroyed ${k} ${what} in ${where}.`);
+  if (target === 'enrichment' && ts.enrichment > 0) { const k = Math.min(n, ts.enrichment); ts.enrichment -= k; hit('enrichment center(s)', k); }
+  else if ((target === 'oil' || target === 'iron' || target === 'grain') && ts.sources[target as SourceKey] > 0) {
+    const k = Math.min(n, ts.sources[target as SourceKey]); ts.sources[target as SourceKey] -= k;
+    hit(target === 'oil' ? 'oil well(s)' : target === 'iron' ? 'iron mine(s)' : 'farmland(s)', k);
+  } else if (target === 'airbase' && (ts.airbases?.[victim] ?? 0) > 0) {
+    const k = Math.min(n, ts.airbases![victim]); ts.airbases![victim] -= k; hit(`of ${nameOf(s, victim)}'s airbase(s)`, k);
+  } else if (target === 'radar' && (ts.radars ?? []).some((r) => r.owner === victim)) {
+    let k = 0;
+    ts.radars = ts.radars!.filter((r) => { if (r.owner === victim && k < n) { k++; return false; } return true; });
+    hit(`of ${nameOf(s, victim)}'s radar(s)`, k);
+  } else if (target === 'bunker' && (ts.bunkers[victim] ?? 0) > 0) {
+    const k = Math.min(n, ts.bunkers[victim]); ts.bunkers[victim] -= k; hit(`of ${nameOf(s, victim)}'s bunker(s)`, k);
   } else {
     const cap = 2 * (ts.cities[victim] ?? 0);
-    const loss = Math.min(cap, bombers.length * 8);
+    const loss = Math.min(cap, n * 8);
     getPlayer(s, victim).pendingDevLoss += loss;
-    log(s, `${nameOf(s, owner)}'s bombers struck ${TILES[tile].name}: ${nameOf(s, victim)} loses ${loss} development next turn.`);
+    log(s, `${who}'s bombers struck ${where}: ${nameOf(s, victim)} loses ${loss} development next turn.`);
   }
   for (const u of bombers) u.fought = true;
 }
