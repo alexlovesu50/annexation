@@ -301,7 +301,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       )}
       <button className="small iconbtn" data-tip="Explain this screen again." aria-label="Help" onClick={replayTutorial}>?</button>
       <button className="small" title={rejoinLink()} onClick={() => { navigator.clipboard?.writeText(rejoinLink()); }}>Copy rejoin link</button>
-      <button className="small leave" onClick={() => { if (confirm('Leave this game on this device? You can rejoin with the rejoin link.')) leaveRoom(); }}>⏻ Leave</button>
+      <button className="small leave" onClick={() => { if (confirm('Leave to the home screen? The game is saved: continue it any time from "Your games".')) leaveRoom(); }}>⏻ Leave</button>
     </div>
   );
 }

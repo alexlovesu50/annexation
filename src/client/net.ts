@@ -18,7 +18,41 @@ export function loadSession(): Session | null {
     return JSON.parse(localStorage.getItem(KEY) ?? 'null');
   } catch { return null; }
 }
+// every game this device has a seat in, so Leave never loses a game
+const GAMES = 'annexation-games';
+export interface SavedGame extends Session { at: number; name?: string }
+export function savedGames(): SavedGame[] {
+  try { return JSON.parse(localStorage.getItem(GAMES) ?? '[]'); } catch { return []; }
+}
+function rememberGame(s: Session, name?: string) {
+  try {
+    const old = savedGames().find((g) => g.roomId === s.roomId && g.token === s.token);
+    const rest = savedGames().filter((g) => !(g.roomId === s.roomId && g.token === s.token));
+    localStorage.setItem(GAMES, JSON.stringify([{ ...s, at: Date.now(), name: name ?? old?.name }, ...rest].slice(0, 20)));
+  } catch { /* ignore */ }
+}
+export function forgetGame(roomId: string, token: string) {
+  try { localStorage.setItem(GAMES, JSON.stringify(savedGames().filter((g) => !(g.roomId === roomId && g.token === token)))); } catch { /* ignore */ }
+}
+export interface GameStatus { roomId: string; exists: boolean; phase?: GameState['phase']; turn?: number; alive?: boolean; name?: string; players?: string[]; winner?: string }
+/** Asks the server which saved games still exist, and how far along they are. */
+export function peekGames(list: SavedGame[]): Promise<GameStatus[]> {
+  return new Promise((resolve) => {
+    if (!list.length) return resolve([]);
+    const go = () => socket.emit('peek', list.map(({ roomId, token }) => ({ roomId, token })), resolve);
+    if (socket.connected) go(); else socket.once('connect', go);
+  });
+}
+/** Re-enters a saved game in this tab. */
+export function resumeGame(g: SavedGame) {
+  socket.emit('resume', { roomId: g.roomId, token: g.token }, (r: { ok: boolean; error?: string; playerId?: string; roomId?: string; token?: string }) => {
+    if (!r.ok) { forgetGame(g.roomId, g.token); reportError(r.error ?? 'That game no longer exists'); return; }
+    me = r.playerId!; saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! }); emit();
+  });
+}
+
 function saveSession(s: Session | null) {
+  if (s) rememberGame(s);
   try {
     if (s) { const v = JSON.stringify(s); sessionStorage.setItem(KEY, v); localStorage.setItem(KEY, v); }
     else { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
@@ -31,7 +65,13 @@ const listeners = new Set<() => void>();
 const errorListeners = new Set<(e: string) => void>();
 const emit = () => listeners.forEach((l) => l());
 
-socket.on('state', (s: GameState) => { current = s; emit(); });
+let named = '';
+socket.on('state', (s: GameState) => {
+  current = s;
+  const sess = loadSession(), mine = s.players.find((p) => p.id === me)?.name;
+  if (sess && mine && named !== sess.roomId + mine) { named = sess.roomId + mine; rememberGame(sess, mine); }
+  emit();
+});
 socket.on('connect', () => {
   const sess = loadSession();
   const fromUrl = new URLSearchParams(location.search);
@@ -41,7 +81,7 @@ socket.on('connect', () => {
   if (resume) {
     socket.emit('resume', resume, (r: { ok: boolean; playerId?: string; roomId?: string; token?: string }) => {
       if (r.ok) { me = r.playerId!; saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! }); emit(); }
-      else saveSession(null);
+      else { forgetGame(resume.roomId, resume.token); saveSession(null); }
     });
   }
 });
@@ -100,7 +140,12 @@ if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).__annex = { act, get state() { return current; }, get me() { return me; } };
 }
 
-export function leaveRoom() { saveSession(null); current = null; me = null; location.href = location.pathname; }
+/** Leaves the game on this device only: the game stays saved and can be continued from the home screen. */
+export function leaveRoom() {
+  const s = loadSession();
+  if (s) rememberGame(s);
+  try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch { /* ignore */ }
+  socket.disconnect(); current = null; me = null; location.href = location.pathname; }
 export function rejoinLink() {
   const s = loadSession();
   return s ? `${location.origin}${location.pathname}?room=${s.roomId}&token=${s.token}` : '';

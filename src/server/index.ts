@@ -159,6 +159,19 @@ io.on('connection', (sock) => {
     broadcast(room.state.id);
   });
 
+  // the Home screen asks which of this device's saved games still exist (only with a valid seat token)
+  sock.on('peek', (list: { roomId: string; token: string }[], ack: (r: unknown[]) => void) => {
+    if (!Array.isArray(list) || typeof ack !== 'function') return;
+    ack(list.slice(0, 20).map(({ roomId, token: t }) => {
+      const room = rooms.get(String(roomId).toUpperCase());
+      const pid = room?.tokens[String(t)];
+      if (!room || !pid) return { roomId, exists: false };
+      const s = room.state, me = s.players.find((p) => p.id === pid);
+      return { roomId, exists: true, phase: s.phase, turn: s.turn, alive: me?.alive ?? false, name: me?.name,
+        players: s.players.filter((p) => !p.isIndependent).map((p) => p.name), winner: s.winner ? s.players.find((p) => p.id === s.winner)?.name : undefined };
+    }));
+  });
+
   sock.on('action', (action: Action, ack: Ack) => {
     const { roomId, playerId } = sock.data as { roomId?: string; playerId?: string };
     const room = roomId ? rooms.get(roomId) : undefined;

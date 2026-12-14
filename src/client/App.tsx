@@ -3,7 +3,7 @@ import { STARTER_KITS, UNITS, UNIT_ORDER, kitStacks } from '../shared/data';
 import type { BotStyle, GameState, StarterKit, UnitType } from '../shared/types';
 import { BOT_STYLES, DEFAULT_BOT_STYLE, styleLabel } from '../shared/bot/styles';
 import { HELP, TipLayer } from './help';
-import { act, createRoom, joinRoom, leaveRoom, onError, rejoinLink, useGame } from './net';
+import { act, createRoom, forgetGame, joinRoom, leaveRoom, onError, peekGames, rejoinLink, resumeGame, savedGames, useGame, type GameStatus, type SavedGame } from './net';
 import { Game } from './Game';
 import { UnitSymbols } from './icons';
 import { InstallApp } from './InstallApp';
@@ -44,8 +44,48 @@ function Home() {
           <input placeholder="Room code" value={room} onChange={(e) => setRoom(e.target.value.toUpperCase())} style={{ width: 110 }} />
           <button disabled={!name || !room} onClick={() => { remember(); joinRoom(room, name); }}>Join</button>
         </div>
+        <SavedGames />
         <InstallApp />
       </div>
+    </div>
+  );
+}
+
+/** Games this device has a seat in: continue any of them. */
+function SavedGames() {
+  const [list, setList] = useState<SavedGame[]>(savedGames);
+  const [status, setStatus] = useState<Record<string, GameStatus>>({});
+  useEffect(() => {
+    let live = true;
+    peekGames(list).then((st) => {
+      if (!live) return;
+      // games the server no longer has are gone for good
+      st.filter((x) => !x.exists).forEach((x) => { const g = list.find((y) => y.roomId === x.roomId); if (g) forgetGame(g.roomId, g.token); });
+      setStatus(Object.fromEntries(st.map((x) => [x.roomId, x])));
+      setList(savedGames());
+    });
+    return () => { live = false; };
+  }, []); // eslint-disable-line
+  if (!list.length) return null;
+  const label = (st?: GameStatus) => !st ? 'Checking…' : st.phase === 'lobby' ? 'In the lobby'
+    : st.phase === 'gameover' ? `Finished${st.winner ? ` · ${st.winner} won` : ''}` : `Turn ${st.turn}${st.alive === false ? ' · your nation fell' : ''}`;
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <h3 className="savedhead">Your games</h3>
+      {list.map((g) => {
+        const st = status[g.roomId];
+        return (
+          <div key={g.roomId + g.token} className="savedgame">
+            <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
+              <b>{g.roomId}{st?.name || g.name ? <span className="muted" style={{ fontWeight: 400 }}> · as {st?.name ?? g.name}</span> : null}</b>
+              <small className="muted">{label(st)}{st?.players ? ` · ${st.players.join(', ')}` : ''}</small>
+            </div>
+            <button className="primary" onClick={() => resumeGame(g)}>Continue</button>
+            <button className="small" aria-label="Remove from this list" data-tip="Remove from this device's list (the game itself is not deleted)."
+              onClick={() => { forgetGame(g.roomId, g.token); setList(savedGames()); }}>✕</button>
+          </div>
+        );
+      })}
     </div>
   );
 }

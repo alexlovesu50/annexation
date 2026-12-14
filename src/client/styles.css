@@ -463,3 +463,8 @@ input, select { background: rgba(13, 21, 38, .8); }
 .refused { position: relative; z-index: 3; margin: 8px auto 0; padding: 8px 16px; border-radius: 10px; background: rgba(127, 29, 29, .8);
   border: 1px solid var(--danger); font-weight: 600; cursor: pointer; animation: refusedIn .25s ease-out; width: fit-content; }
 @keyframes refusedIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+/* ---- saved games on the home screen ---- */
+.savedhead { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.savedgame { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
+.savedgame small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
