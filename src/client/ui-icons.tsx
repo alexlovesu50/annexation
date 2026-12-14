@@ -69,3 +69,8 @@ export function Icon({ n, size = 15, style, title }: { n: IconName; size?: numbe
 }
 
 export const iconColor = (n: IconName) => C[n];
+
+/** A small ⓘ that explains on hover, focus or tap, in place of a paragraph of text. */
+export function Info({ text }: { text: string }) {
+  return <span className="info" tabIndex={0} role="note" aria-label={text} data-tip={text}>i</span>;
+}

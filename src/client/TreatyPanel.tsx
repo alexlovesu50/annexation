@@ -5,6 +5,7 @@ import type { GameState, Player, SignatureInput, Treaty, TreatyKind } from '../s
 import { TREATIES, TREATY_ORDER, alliesOf, relationOf } from '../shared/engine/worldrules';
 import { act } from './net';
 import { Icon } from './ui-icons';
+import { Info } from './ui-icons';
 
 const nameOf = (s: GameState, id: string) => s.players.find((x) => x.id === id)?.name ?? id;
 const colorOf = (s: GameState, id: string) => s.players.find((x) => x.id === id)?.color ?? '#888';
@@ -171,7 +172,7 @@ function Draft({ s, p }: { s: GameState; p: Player }) {
         <button className="small primary" disabled={!sig || !chosen.length} onClick={() => { if (sig) act({ t: 'proposeTreaty', kind, with: chosen, signature: sig }); setOpen(false); setWith([]); }}>Sign and send</button>
         <button className="small" onClick={() => setOpen(false)}>Cancel</button>
       </div>
-      <div className="muted" style={{ fontSize: 11.5 }}>The draft comes into force when every party has signed. Unsigned drafts lapse after 2 turns.</div>
+      <Info text={"The draft comes into force when every party has signed. Unsigned drafts lapse after 2 turns."} />
     </div>
   );
 }

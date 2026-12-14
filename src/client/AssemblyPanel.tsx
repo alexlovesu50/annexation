@@ -9,6 +9,7 @@ import {
 import { act } from './net';
 import { Cost, canAfford } from './help';
 import { Icon } from './ui-icons';
+import { Info } from './ui-icons';
 import { RelationsWeb, TreatiesSection } from './TreatyPanel';
 
 const nameOf = (s: GameState, id?: string) => s.players.find((x) => x.id === id)?.name ?? '?';
@@ -152,7 +153,7 @@ function Relations({ s, p }: { s: GameState; p: Player }) {
   return (
     <div className="section">
       <h3><Icon n="people" size={14} />Relations</h3>
-      <div className="muted" style={{ fontSize: 12 }}>Trade, aid, embassies and voting together warm relations; attacks and denunciations sour them. AI nations trade more generously with friends and are slower to attack them.</div>
+      <Info text="Trade, aid, embassies and voting together warm relations; attacks and denunciations sour them. AI nations trade more generously with friends and are slower to attack them." />
       <table className="mkt">
         <thead><tr><th /><th>Relation</th><th>Votes</th><th /></tr></thead>
         <tbody>

@@ -43,6 +43,7 @@ const PHASE_LABEL: Record<GameState['phase'], string> = {
 };
 
 type Tab = 'command' | 'nation' | 'policy' | 'assembly' | 'trade' | 'chat' | 'log';
+const TAB_ICON: Record<Tab, string> = { command: '⚡', nation: '🏛', policy: '🔬', assembly: '🕊', trade: '⇄', chat: '💬', log: '📜' };
 const TAB_LABEL: Record<Tab, string> = { command: 'Command', nation: 'Nation', policy: 'Policy', assembly: 'Diplomacy', trade: 'Trade', chat: 'Chat', log: 'Log' };
 type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | null;
 
@@ -264,7 +265,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
           <div className="tabs">
             {(['command', 'nation', 'policy', 'assembly', 'trade', 'chat', 'log'] as Tab[]).map((t) => (
-              <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{TAB_LABEL[t]}{t === 'assembly' && agendaForMe > 0 && tab !== 'assembly' ? <i className="tabdot">{agendaForMe}</i> : ''}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? ` (${unreadChat})` : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
+              <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}><span className="tabico" aria-hidden>{TAB_ICON[t]}</span>{TAB_LABEL[t]}{t === 'assembly' && agendaForMe > 0 && tab !== 'assembly' ? <i className="tabdot">{agendaForMe}</i> : ''}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? ` (${unreadChat})` : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
             ))}
           </div>
           <div className="sidebody">
@@ -348,13 +349,13 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         </>
       )}
       {s.phase === 'mil_move' && s.moveCursor === p.id && !s.icbm && (
-        <button className="primary pulse" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>{s.movesThisTurn ? 'End turn' : 'Pass'}</button>
+        <button className="primary pulse" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>⏭ {s.movesThisTurn ? 'End turn' : 'Pass'}</button>
       )}
       {s.phase === 'mil_move' && p.alive && (
-        <button className={p.doneMoving ? 'on' : ''} data-tip={HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Auto-passing ✓' : 'Done for this phase'}</button>
+        <button className={p.doneMoving ? 'on' : ''} data-tip={HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? '⏩ ✓' : '⏩'}<span className="lbl">{p.doneMoving ? ' Auto-passing' : ' Done for this phase'}</span></button>
       )}
       {s.phase === 'setup_resources' && s.hostId === p.id && (
-        <><button onClick={() => act({ t: 'rerollResources' })}>Re-roll</button><button className="primary" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
+        <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
       )}
       <button className="small iconbtn" data-tip="Explain this screen again." aria-label="Help" onClick={replayTutorial}>?</button>
       <LangToggle className="small iconbtn" />

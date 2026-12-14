@@ -706,3 +706,40 @@ button.danger { background: #b91c1c; color: #fff; }
 .viz-card .citymap { flex: 1 1 260px; min-width: 0; }
 .power-details { margin-top: 4px; } .power-details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; padding: 4px 0; }
 .power { max-height: 92vh; overflow-y: auto; }
+
+.info { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: italic 700 11px/1 Georgia, serif; color: #b8c4ff; cursor: help;
+  border: 1px solid rgba(140,160,255,.45); background: radial-gradient(circle, rgba(56,225,255,.18), rgba(56,225,255,0)); box-shadow: 0 0 8px rgba(56,225,255,.25); flex: none; }
+.info:hover, .info:focus { color: #fff; box-shadow: 0 0 12px rgba(56,225,255,.6); outline: none; }
+.section { position: relative; }
+.section > .info { position: absolute; top: 9px; right: 10px; }
+
+/* ---------- neon theme: gradients and glow on top of the base styles ---------- */
+:root { --neon1: #38e1ff; --neon2: #a78bfa; --neon3: #ff4fd8; --neon-line: rgba(140,160,255,.22); --line: #2a3560; }
+body { background: radial-gradient(120% 80% at 20% 0%, #121a3d 0%, #0b1220 55%, #070a16 100%); min-height: 100vh; }
+button { transition: border-color .15s, box-shadow .15s, background .15s; }
+button:hover:not(:disabled) { border-color: var(--neon1); box-shadow: 0 0 10px rgba(56,225,255,.28); }
+button.primary { background: linear-gradient(100deg, #22b8ff, #7c5cff 55%, #e040c8); color: #fff; border-color: transparent; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+  box-shadow: 0 0 12px rgba(124,92,255,.45), inset 0 1px 0 rgba(255,255,255,.25); }
+button.primary:hover:not(:disabled) { box-shadow: 0 0 18px rgba(124,92,255,.7), inset 0 1px 0 rgba(255,255,255,.3); border-color: transparent; filter: brightness(1.08); }
+input:focus, select:focus { outline: none; border-color: var(--neon1); box-shadow: 0 0 0 2px rgba(56,225,255,.18); }
+.card { background: linear-gradient(#111a2ef0, #0e1528f0) padding-box, linear-gradient(135deg, var(--neon1), var(--neon2) 50%, var(--neon3)) border-box;
+  border: 1.5px solid transparent; box-shadow: 0 0 40px rgba(124,92,255,.18), 0 20px 50px rgba(0,0,0,.4); }
+.title { background: linear-gradient(90deg, var(--neon1), var(--neon2) 50%, var(--neon3)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.title span { color: inherit; }
+.title .muted { -webkit-text-fill-color: var(--muted); }
+.topbar { border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, transparent, var(--neon1) 20%, var(--neon2) 50%, var(--neon3) 80%, transparent) 1; }
+.side { border-left-color: var(--neon-line) !important; }
+.tabs button.on { color: #fff; box-shadow: inset 0 -2px var(--neon1), 0 6px 12px -8px var(--neon1); }
+.section { background: linear-gradient(160deg, rgba(56,225,255,.05), rgba(28,40,68,.5) 40%, rgba(255,79,216,.04)); border-color: var(--neon-line); border-radius: 12px; }
+.section h3 { color: #b8c4ff; }
+.banner, .movebar { border-color: rgba(56,225,255,.6); box-shadow: 0 0 16px rgba(56,225,255,.25); background: rgba(10,16,34,.92); }
+.legend { border-color: var(--neon-line); }
+.toast { background: linear-gradient(90deg, #5b1030, #7f1d1d); box-shadow: 0 0 16px rgba(239,68,68,.4); }
+.toast.info { background: linear-gradient(90deg, #13306b, #3b1f73); border-color: var(--neon2); box-shadow: 0 0 16px rgba(124,92,255,.4); }
+.modal { border-color: var(--neon-line) !important; box-shadow: 0 0 40px rgba(124,92,255,.2), 0 20px 60px rgba(0,0,0,.5); }
+.tipbubble span { border: 1px solid rgba(56,225,255,.4); box-shadow: 0 0 14px rgba(56,225,255,.2); }
+.tipbubble span { white-space: pre-line; }
+.tabs button { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; flex: 1; line-height: 1.1; }
+.tabs .tabico { font-size: 15px; filter: saturate(.7); opacity: .75; }
+.tabs button.on .tabico { filter: drop-shadow(0 0 5px rgba(56,225,255,.8)); opacity: 1; }
+.tabs button { position: relative; } .tabs .tabdot { position: absolute; top: 3px; right: calc(50% - 22px); margin: 0; background: linear-gradient(90deg, var(--neon3), var(--neon2)); color: #fff; box-shadow: 0 0 8px var(--neon3); }

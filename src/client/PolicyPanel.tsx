@@ -10,6 +10,7 @@ import { ART, ART_ORDER, artCost, tourismOf } from '../shared/engine/worldrules'
 import { act } from './net';
 import { Cost, canAfford } from './help';
 import { Icon } from './ui-icons';
+import { Info } from './ui-icons';
 
 export function PolicyPanel({ s, p }: { s: GameState; p: Player }) {
   const buying = s.phase === 'econ_purchase';
@@ -102,7 +103,7 @@ function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
   return (
     <div className="section">
       <h3><Icon n="people" size={14} />Arts</h3>
-      <div className="muted" style={{ fontSize: 12 }}>Commission great works: each adds culture every turn, draws tourists (development, more in peacetime) and raises your influence in the World Assembly. One a turn; each costs 15% more than the last.</div>
+      <Info text="Commission great works: each adds culture every turn, draws tourists (development, more in peacetime) and raises your influence in the World Assembly. One a turn; each costs 15% more than the last." />
       {works.length > 0 && <div className="kv" style={{ fontSize: 12.5 }}>
         <span>Great works</span><b>{works.length}</b>
         <span data-tip="Development a turn from visitors (in starting prices). Sanctions stop it; war halves it.">Tourism</span><b>{`+${t}/turn`}</b>
@@ -148,7 +149,7 @@ function InflationWhy({ s, p }: { s: GameState; p: Player }) {
         <span>Heading toward</span><b>{`${(INFLATION_TARGET + rows.reduce((t, [, v]) => t + v, 0)).toFixed(1)}%`}</b>
         {rows.filter(([, v]) => Math.abs(v) >= 0.05).map(([k, v]) => <Frag key={k} k={k} v={`${pct(v)}%p`} />)}
       </div>
-      <div className="muted" style={{ fontSize: 12 }}>Inflation moves 40% of the way toward this mix each turn. Raise the policy rate to cool it, borrow less, and keep the currency strong.</div>
+      <Info text="Inflation moves 40% of the way toward this mix each turn. Raise the policy rate to cool it, borrow less, and keep the currency strong." />
     </details>
   );
 }
@@ -190,7 +191,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         <button className="small" disabled={!buying || defaulted(s, p)} onClick={() => act({ t: 'issueBonds', amount: amt })}>Issue</button>
       </div>
       {quote - yieldQuote(s, p) >= 2 && <div className="muted" style={{ fontSize: 12 }}>Issuing this much at once pushes the yield up sharply. Smaller issues over several turns are cheaper.</div>}
-      <div className="muted" style={{ fontSize: 12 }}>Borrowed money can build (which heats prices), steady your markets, or be invested abroad.</div>
+      <Info text="Borrowed money can build (which heats prices), steady your markets, or be invested abroad." />
       {f.bonds.length > 0 && <div className="bondlist">
         {f.bonds.map((b) => (
           <div key={b.id} className="row" style={{ gap: 6, fontSize: 12.5 }}>
@@ -253,7 +254,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         {has(p, 'stock_exchange')
           ? <div className="fin-row"><span>Invest per click</span><input type="number" min={0.5} step={0.5} value={inv} onChange={(e) => setInv(dec(e.target.value, 0.5))} /></div>
           : <div className="muted" style={{ fontSize: 12 }}>Research a Stock Exchange to buy shares. Markets rise with growth and stability, and crash with lost cities and default.</div>}
-        {has(p, 'stock_exchange') && <div className="muted" style={{ fontSize: 12 }}>Big orders move a market: buying lifts it, selling pushes it down. Foreign shares are priced in their currency.</div>}
+        {has(p, 'stock_exchange') && <Info text={"Big orders move a market: buying lifts it, selling pushes it down. Foreign shares are priced in their currency."} />}
       </details>
     </div>
   );
