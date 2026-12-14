@@ -7,7 +7,7 @@ import type { AirEvent, Nuke, Satellite, TileState, Unit, UnitType } from '../..
 import { leoGround, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit } from './models';
-import { realStructure } from './assets';
+import { realStructure, spinParts } from './assets';
 import { Fx } from './fx';
 import { airbase, bunker, emptyAnim, enrichment, farm, mine, pumpjack, radar, type Animated } from './facilities';
 import type { EarthImages } from './assets';
@@ -284,8 +284,8 @@ export class GlobeScene {
   /** Structure models arrived: rebuild the facilities with them. */
   structuresChanged() { this.facKey = ''; }
 
-  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = []) {
-    const key = JSON.stringify([tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched])]);
+  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = [], renewables: Record<number, string> = {}) {
+    const key = JSON.stringify([tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), renewables]);
     if (key === this.facKey) return;
     this.facKey = key;
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
@@ -306,12 +306,16 @@ export class GlobeScene {
       for (const r of ts.radars ?? []) {
         const m = realStructure('radar', colors[r.owner] ?? accent, 1, 0.3);
         // an emitting radar turns its dish
-        const dish = m?.getObjectByName('Spin');
-        if (dish && r.emitting) a.spin.push({ obj: dish, axis: 'y', speed: 0.9 });
+        if (m && r.emitting) for (const s of spinParts(m)) a.spin.push({ ...s, speed: 0.9 });
         items.push(m ?? radar(colors[r.owner] ?? accent, r.emitting, a));
       }
       // nuclear missiles deployed here (not at sea, not in flight) stand on their launch trucks
       for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const m = realStructure('mrbm_launcher', colors[n.owner] ?? accent, n.kind === 'ICBM' ? 1.35 : 1.1, 0.55); if (m) items.push(m); }
+      // a nation with renewable energy shows a wind and solar farm by its capital, turbines turning
+      if (renewables[t]) {
+        const m = realStructure('renewables', colors[renewables[t]] ?? accent, 1.3, 0.25);
+        if (m) { for (const s of spinParts(m)) a.spin.push({ ...s, speed: 2.4 }); items.push(m); }
+      }
       if (Object.values(ts.bunkers).some((n) => n > 0)) items.push(bunker());
       if (!items.length) return;
       const k = markerScale(t);
@@ -320,7 +324,7 @@ export class GlobeScene {
         const ring = Math.floor(i / SLOTS.length);
         const pos = mapToVec(TILES[t].x + dx * k * (1 + ring * 0.5), TILES[t].y + dy * k * (1 + ring * 0.5));
         const { east } = frameAt(pos);
-        obj.scale.setScalar(UNIT_SIZE * 1.25 * k);
+        obj.scale.multiplyScalar(UNIT_SIZE * 1.25 * k);
         orient(obj, pos.multiplyScalar(1.0003), east);
         this.facilities.add(obj);
       });

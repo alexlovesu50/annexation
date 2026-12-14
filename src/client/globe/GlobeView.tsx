@@ -61,7 +61,7 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
     loadEarth().then((e) => { if (!live) return; scene.current?.setEarth(e); if (e.color) setEarthImg(e.color); });
     loadUnitModels().then((n) => { if (live && n) scene.current?.modelsChanged(); });
     loadStructure('satellite').then((m) => { if (live && m) setSatModel(true); });
-    Promise.all(['radar', 'mrbm_launcher'].map(loadStructure)).then((ms) => { if (live && ms.some(Boolean)) { scene.current?.structuresChanged(); setStructModels(true); } });
+    Promise.all(['radar', 'mrbm_launcher', 'renewables'].map(loadStructure)).then((ms) => { if (live && ms.some(Boolean)) { scene.current?.structuresChanged(); setStructModels(true); } });
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -126,7 +126,8 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
       if (mine) g.flyTo(mine.tile, 1.6);
     }
     g.setUnits(s.units, colors);
-    g.setFacilities(s.tiles, colors, Object.values(s.nukes ?? {}));
+    g.setFacilities(s.tiles, colors, Object.values(s.nukes ?? {}),
+      Object.fromEntries(s.players.filter((pl) => pl.capitalTile != null && pl.research?.includes('renewable_energy')).map((pl) => [pl.capitalTile, pl.id])));
     g.setBattles(new Set(live.map((b) => b.tile)));
     prev.current = { units: s.units, cities, battles: battleIds };
   }, [s.units, s.players, s.tiles, s.battles, s.phase, me, s.nukes, structModels]);

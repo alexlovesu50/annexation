@@ -41,8 +41,10 @@
     "lods": [
       "lod0.glb"
     ],
-    "yaw": 0,
-    "size": 1
+    "yaw": 90,
+    "size": 0.6,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "sam": {
     "lods": [
@@ -85,7 +87,9 @@
       "lod0.glb"
     ],
     "yaw": 0,
-    "size": 1.2
+    "size": 1.25,
+    "paint": 0.62,
+    "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "carrier": {
     "lods": [

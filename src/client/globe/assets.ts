@@ -172,16 +172,28 @@ export function realUnit(type: UnitType, color: string): THREE.Object3D | null {
 // ---------- other models (public/assets/structures/<id>/model.glb) ----------
 const structures = new Map<string, Promise<THREE.Object3D | null>>();
 const loadedStructures = new Map<string, THREE.Object3D>();
-/** Facing and trimming per structure model (same meaning as in the unit manifest). */
-interface StructureEntry extends UnitEntry {
-  /** Split off everything above height `y` (normalized model, 1 unit long) as a part named Spin that turns about (x, z). */
-  spin?: { y: number; x: number; z: number };
+/** A moving part cut out of a structure model (normalized: 1 unit long, ground at y = 0). */
+interface SpinPart {
+  /** pivot it turns about, and the axis through it */
+  pivot: [number, number, number];
+  axis: 'x' | 'y' | 'z';
+  /** takes every triangle whose centre is above this height ... */
+  above?: number;
+  /** ... or the triangles connected to the pivot, within `radius` of it and between zMin and zMax */
+  radius?: number;
+  zMin?: number;
+  zMax?: number;
 }
+interface StructureEntry extends UnitEntry { spin?: SpinPart[] }
+const rotor = (x: number): SpinPart => ({ pivot: [x, 0.305, -0.19], axis: 'z', radius: 0.15, zMin: -0.206, zMax: -0.16 });
+/** Facing, trimming and moving parts per structure model. */
 const STRUCTURE: Record<string, StructureEntry> = {
   satellite: { lods: [] },
   // the dish and its yoke sit on a narrow pedestal neck: cut there and turn the dish about the neck
-  radar: { lods: [], spin: { y: 0.47, x: 0.007, z: -0.06 } },
+  radar: { lods: [], spin: [{ pivot: [0.007, 0, -0.06], axis: 'y', above: 0.47 }] },
   mrbm_launcher: { lods: [], yaw: 90 },
+  // four wind turbines along the back, rotors facing +Z in front of their nacelles
+  renewables: { lods: [], spin: [rotor(-0.397), rotor(-0.18), rotor(0.169), rotor(0.386)] },
 };
 /** Bake rigged (skinned) meshes into plain meshes in their bind pose, so they clone and scale like any model. */
 function bakeSkins(root: THREE.Object3D) {
@@ -200,36 +212,61 @@ function bakeSkins(root: THREE.Object3D) {
     sm.parent!.add(m); sm.parent!.remove(sm);
   }
 }
-/** Split a model in two at height `cut.y`: the base, and a part named Spin on a pivot at (x, z) that can turn about Y.
- *  Each triangle goes to the part its centre lies in; geometry is baked into the model's own space. */
-function splitSpin(root: THREE.Object3D, cut: { y: number; x: number; z: number }) {
+/** Cut moving parts out of a model: each becomes a group on its pivot with `userData.spin` = its axis, the rest stays.
+ *  Each triangle goes by its centre; geometry is baked into the model's own space. */
+function splitSpin(root: THREE.Object3D, specs: SpinPart[]) {
   root.updateMatrixWorld(true);
   const out = new THREE.Group();
-  const spin = new THREE.Group(); spin.name = 'Spin'; spin.position.set(cut.x, 0, cut.z); out.add(spin);
-  const shift = new THREE.Matrix4().makeTranslation(-cut.x, 0, -cut.z);
+  const groups = specs.map((s) => { const g = new THREE.Group(); g.name = 'Spin'; g.userData.spin = s.axis; g.position.set(...s.pivot); out.add(g); return g; });
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
-    const pos = g.attributes.position;
-    const parts = [[], []] as number[][];
-    for (let t = 0; t < pos.count; t += 3) {
-      const cy = (pos.getY(t) + pos.getY(t + 1) + pos.getY(t + 2)) / 3;
-      parts[cy > cut.y ? 1 : 0].push(t);
-    }
-    parts.forEach((tris, top) => {
-      if (!tris.length) return;
+    const pos = g.attributes.position, n = pos.count / 3;
+    const cen = (t: number) => new THREE.Vector3((pos.getX(3 * t) + pos.getX(3 * t + 1) + pos.getX(3 * t + 2)) / 3, (pos.getY(3 * t) + pos.getY(3 * t + 1) + pos.getY(3 * t + 2)) / 3, (pos.getZ(3 * t) + pos.getZ(3 * t + 1) + pos.getZ(3 * t + 2)) / 3);
+    const owner = new Int16Array(n).fill(-1);
+    // triangles sharing a corner, for growing a connected part out from its pivot
+    const key = (i: number) => `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+    let byCorner: Map<string, number[]> | null = null;
+    const corners = () => {
+      if (byCorner) return byCorner;
+      byCorner = new Map();
+      for (let i = 0; i < pos.count; i++) { const k = key(i), l = byCorner.get(k); if (l) l.push(Math.floor(i / 3)); else byCorner.set(k, [Math.floor(i / 3)]); }
+      return byCorner;
+    };
+    specs.forEach((s, si) => {
+      const p = new THREE.Vector3(...s.pivot);
+      if (s.above !== undefined) { for (let t = 0; t < n; t++) if (owner[t] < 0 && cen(t).y > s.above) owner[t] = si; return; }
+      const fits = (t: number) => { const c = cen(t); return owner[t] < 0 && c.z > s.zMin! && c.z < s.zMax! && Math.hypot(c.x - p.x, c.y - p.y) < s.radius!; };
+      const queue: number[] = [];
+      for (let t = 0; t < n; t++) if (fits(t) && Math.hypot(cen(t).x - p.x, cen(t).y - p.y) < 0.025) { owner[t] = si; queue.push(t); }
+      const cm = corners();
+      while (queue.length) {
+        const t = queue.pop()!;
+        for (let v = 0; v < 3; v++) for (const u of cm.get(key(3 * t + v))!) if (fits(u)) { owner[u] = si; queue.push(u); }
+      }
+    });
+    for (let part = -1; part < specs.length; part++) {
+      const tris: number[] = [];
+      for (let t = 0; t < n; t++) if (owner[t] === part) tris.push(t);
+      if (!tris.length) continue;
       const arr = new Float32Array(tris.length * 9);
-      tris.forEach((t, k) => { for (let v = 0; v < 3; v++) { arr[k * 9 + v * 3] = pos.getX(t + v); arr[k * 9 + v * 3 + 1] = pos.getY(t + v); arr[k * 9 + v * 3 + 2] = pos.getZ(t + v); } });
+      tris.forEach((t, k) => { for (let v = 0; v < 9; v++) arr[k * 9 + v] = pos.array[t * 9 + v]; });
       let pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       pg = mergeVertices(pg); pg.computeVertexNormals();
-      if (top) pg.applyMatrix4(shift);
+      if (part >= 0) pg.translate(-specs[part].pivot[0], -specs[part].pivot[1], -specs[part].pivot[2]);
       pg.computeBoundingBox(); pg.computeBoundingSphere();
       const mesh = new THREE.Mesh(pg, m.material); mesh.castShadow = mesh.receiveShadow = true;
-      (top ? spin : out).add(mesh);
-    });
+      (part >= 0 ? groups[part] : out).add(mesh);
+    }
   });
   return out;
+}
+/** Every moving part of a structure copy, with the axis it turns about. */
+export function spinParts(obj: THREE.Object3D) {
+  const parts: { obj: THREE.Object3D; axis: 'x' | 'y' | 'z' }[] = [];
+  obj.traverse((o) => { if (o.userData.spin) parts.push({ obj: o, axis: o.userData.spin }); });
+  return parts;
 }
 /** Loads one structure model; resolves null (and the procedural model stays) when it is missing. */
 export function loadStructure(id: string) {
