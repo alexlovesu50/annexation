@@ -4,11 +4,12 @@ import {
   AIRBASE_COST, AIRBASE_SORTIES, ECM_CUT, INTERCEPT_RANGE_KM, MAX_AIRBASES, MAX_RADARS, RADAR_ARC, RADAR_COST,
   RADAR_PD, RADAR_RANGE_KM, SAM_PK, SAM_SALVOS, STEALTH_CUT, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS,
 } from '../data';
-import { TILES, isLand } from '../map';
+import { TILES, hexDistance, isLand } from '../map';
+import { has } from '../tech';
 import { rand, shuffle } from '../rng';
 import type { AirEvent, AirPolicy, Altitude, GameState, Player, RadarSite, TechTrack, Unit } from '../types';
 import { pruneSatellites } from './space';
-import { check, contested, getPlayer, log, newId, ownCities, pay, removeUnit, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
+import { check, contested, getPlayer, log, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
 
 // ---------- geography ----------
 const K = 6, LON0 = -169, LAT_TOP = 78, R_EARTH = 6371;
@@ -81,7 +82,7 @@ export function prepareAirDefense(s: GameState) {
   s.weatherNext = roll();
   pruneSatellites(s);
   for (const ts of s.tiles) if (ts.sorties) ts.sorties = {};
-  for (const u of Object.values(s.units)) if (u.type === 'sam') u.salvos = SAM_SALVOS;
+  for (const u of Object.values(s.units)) if (u.type === 'sam') u.salvos = SAM_SALVOS; else if (AEGIS_HULLS.includes(u.type)) u.salvos = AEGIS_SALVOS;
 }
 
 // ---------- purchases & settings ----------
@@ -195,13 +196,14 @@ export function resolveFlight(s: GameState, pid: string, planes: Unit[], from: n
       if (!engages(s, d, pid, seg, dest)) continue;
       // 1. detection: radars, SAM fire-control radars in the tile, AAA spotters (low only)
       if (!tracked) {
-        const sensors: { tile: number; site: RadarSite | null; label: string }[] = radars.map((r) => ({ tile: r.tile, site: r.site, label: `radar in ${TILES[r.tile].name}` }));
+        const sensors: { tile: number; site: RadarSite | null; label: string; aegis?: boolean }[] = radars.map((r) => ({ tile: r.tile, site: r.site, label: `radar in ${TILES[r.tile].name}` }));
+        if (has(d, 'aegis')) for (const ship of aegisShips(s, d.id)) if (hexDistance(ship.tile, seg, 1) <= 1) sensors.push({ tile: ship.tile, site: null, label: `Aegis radar of a ${UNITS[ship.type].name.toLowerCase()}`, aegis: true });
         for (const u of unitsAt(s, seg, d.id)) {
           if (u.type === 'sam') sensors.push({ tile: seg, site: null, label: 'SAM fire-control radar' });
           if (u.type === 'aaa' && alt === 'low') sensors.push({ tile: seg, site: null, label: 'AAA spotters' });
         }
         for (const sn of sensors) {
-          const pd = detectionChance(s, d, att, sn.tile, sn.site, seg, alt, bombersOnly);
+          const pd = sn.aegis ? aegisDetection(s, d, att, seg, alt, bombersOnly) : Math.min(0.98, detectionChance(s, d, att, sn.tile, sn.site, seg, alt, bombersOnly) * (sn.site ? radarBonus(d) : 1));
           if (pd <= 0) continue;
           if (rand(s) < pd) {
             tracked = true;
@@ -245,12 +247,28 @@ export function resolveFlight(s: GameState, pid: string, planes: Unit[], from: n
           samFired.add(sam.id);
           sam.salvos = (sam.salvos ?? SAM_SALVOS) - 1;
           const tgt = targets[Math.floor(rand(s) * targets.length)];
-          const pk = SAM_PK[samTier] * (1 - ECM_CUT[techOf(att, 'ecm')]) * (alt === 'low' ? 0.6 : 1) * (tgt.type === 'fighter' ? 0.85 : 1);
+          const pk = (SAM_PK[samTier] + (has(d, 'guided_missiles') ? 0.1 : 0)) * (1 - ECM_CUT[techOf(att, 'ecm')]) * (alt === 'low' ? 0.6 : 1) * (tgt.type === 'fighter' ? 0.85 : 1);
           const p = 1 - (1 - pk) ** 2;
           const hit = rand(s) < p;
           event(s, { kind: 'sam', defender: d.id, attacker: pid, tile: seg, from: sam.tile, hit, victim: tgt.type });
           if (hit) down(tgt, d.id, `SAM salvo (${pct(p)})`, d);
           else log(s, `${d.name}'s SAM salvo missed ${att.name}'s ${UNITS[tgt.type].name} over ${TILES[seg].name} (${pct(p)}).`);
+        }
+      }
+      // 3b. Aegis ships: SM-2 (own and neighbouring tiles) or SM-6 (two tiles, full effect against low flights)
+      if (has(d, 'sm2')) {
+        const sm6 = has(d, 'sm6'), reachT = sm6 ? 2 : 1;
+        for (const ship of aegisShips(s, d.id).filter((u) => !samFired.has(u.id) && (u.salvos ?? AEGIS_SALVOS) > 0 && hexDistance(u.tile, seg, reachT) <= reachT)) {
+          const targets = alive();
+          if (!targets.length) return;
+          samFired.add(ship.id);
+          ship.salvos = (ship.salvos ?? AEGIS_SALVOS) - 1;
+          const tgt = targets[Math.floor(rand(s) * targets.length)];
+          const p = (sm6 ? 0.6 : 0.45) * (1 - ECM_CUT[techOf(att, 'ecm')]) * (alt === 'low' && !sm6 ? 0.6 : 1) * (tgt.type === 'fighter' ? 0.85 : 1);
+          const hit = rand(s) < p;
+          event(s, { kind: 'sam', defender: d.id, attacker: pid, tile: seg, from: ship.tile, hit, victim: tgt.type });
+          if (hit) down(tgt, d.id, `${sm6 ? 'SM-6' : 'SM-2'} from an Aegis ${UNITS[ship.type].name.toLowerCase()} (${pct(p)})`, d);
+          else log(s, `${d.name}'s ${sm6 ? 'SM-6' : 'SM-2'} missed ${att.name}'s ${UNITS[tgt.type].name} over ${TILES[seg].name} (${pct(p)}).`);
         }
       }
       // 4. AAA in the segment: low-altitude flights only
@@ -312,4 +330,39 @@ function dogfight(s: GameState, d: Player, att: Player, interceptors: Unit[], in
   }
   for (const f of interceptors) if (s.units[f.id]) s.units[f.id].fought = true;
   void shuffle;
+}
+
+// ---------- Aegis ships and missile defense ----------
+export const AEGIS_HULLS: string[] = ['destroyer', 'cruiser'];
+export const AEGIS_SALVOS = 2;
+/** Destroyers and cruisers of a nation with the Aegis Combat System. */
+export function aegisShips(s: GameState, pid: string) {
+  return Object.values(s.units).filter((u) => u.owner === pid && AEGIS_HULLS.includes(u.type) && !u.battle);
+}
+/** Better radio and radar science sharpens every radar site. */
+function radarBonus(p: Player) {
+  return 1 + (has(p, 'radio') ? 0.1 : 0) + (has(p, 'radar_theory') ? 0.1 : 0) + (has(p, 'phased_array') ? 0.15 : 0);
+}
+function aegisDetection(s: GameState, d: Player, att: Player, seg: number, alt: Altitude, bombersOnly: boolean) {
+  const stealth = STEALTH_CUT[techOf(att, 'stealth')] * (bombersOnly ? 1 : 0.5);
+  const wx = s.weather?.[seg] === 'storm' ? 0.8 : 1;
+  return 0.85 * (alt === 'low' ? 0.75 : 1) * (1 - stealth) * (1 - ECM_CUT[techOf(att, 'ecm')] * 0.6) * wx * (has(d, 'phased_array') ? 1.05 : 1);
+}
+/** SM-3: Aegis ships of other nations near the missile's path try to shoot it down (40% each, two ships at most). */
+export function missileDefense(s: GameState, launcher: string, from: number, target: number): boolean {
+  const path = [from, ...airRoute(from, target)];
+  const near = (u: Unit) => Math.min(...path.map((t) => hexDistance(u.tile, t, 2)));
+  const ships = Object.values(s.units)
+    .filter((u) => u.owner !== launcher && AEGIS_HULLS.includes(u.type) && !u.battle && has(s.players.find((p) => p.id === u.owner), 'sm3') && near(u) <= 2)
+    .sort((a, b) => hexDistance(a.tile, target, 9) - hexDistance(b.tile, target, 9)).slice(0, 2);
+  for (const ship of ships) {
+    const by = getPlayer(s, ship.owner);
+    if (rand(s) < 0.4) {
+      log(s, `🛡 ${by.name}'s Aegis ${UNITS[ship.type].name.toLowerCase()} shot down a nuclear missile bound for ${TILES[target].name} with an SM-3.`);
+      systemChat(s, `🛡 An SM-3 from ${by.name} intercepted a nuclear missile bound for ${TILES[target].name}.`);
+      return true;
+    }
+    log(s, `${by.name}'s SM-3 missed a nuclear missile bound for ${TILES[target].name} (40%).`);
+  }
+  return false;
 }

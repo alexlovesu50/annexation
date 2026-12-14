@@ -25,6 +25,10 @@ import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
 import { LangToggle } from './i18n';
+import { PolicyPanel } from './PolicyPanel';
+import { has, unitCost } from '../shared/tech';
+import { CULTURAL_COST, canBuildCultural } from '../shared/engine/finance';
+import { AEGIS_HULLS } from '../shared/engine/airdefense';
 
 const PHASE_LABEL: Record<GameState['phase'], string> = {
   lobby: 'Lobby', setup_resources: 'Setup · Strategic resources', setup_capitals: 'Setup · Capitals', setup_cities: 'Setup · Cities',
@@ -33,7 +37,7 @@ const PHASE_LABEL: Record<GameState['phase'], string> = {
   mil_aftermove: 'Military · Further movement', mil_noncombat: 'Military · Non-combat movement', gameover: 'Game over',
 };
 
-type Tab = 'command' | 'nation' | 'trade' | 'chat' | 'log';
+type Tab = 'command' | 'nation' | 'policy' | 'trade' | 'chat' | 'log';
 type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | null;
 
 
@@ -232,7 +236,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Lower the command panel'} onClick={() => setFolded(!folded)}><span className="grip" />{folded ? '▴' : '▾'}</button>
           {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
           <div className="tabs">
-            {(['command', 'nation', 'trade', 'chat', 'log'] as Tab[]).map((t) => (
+            {(['command', 'nation', 'policy', 'trade', 'chat', 'log'] as Tab[]).map((t) => (
               <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? ` (${unreadChat})` : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
             ))}
           </div>
@@ -247,6 +251,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
               </>
             )}
             {tab === 'nation' && <NationPanel s={s} p={p} />}
+            {tab === 'policy' && <PolicyPanel s={s} p={p} />}
             {tab === 'trade' && <TradePanel s={s} p={p} sel={sel} selUnits={selUnits} />}
             {tab === 'chat' && <ChatPanel s={s} me={me} />}
             {tab === 'log' && <div className="blog" style={{ maxHeight: 'none' }}>{[...s.log].reverse().map((l, i) => <div key={i}>{l}</div>)}</div>}
@@ -256,7 +261,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       <Tutorial id="welcome" />
       {s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}
       {s.negotiation?.endsAt && <Tutorial id="negotiation" />}
-      {(tab === 'trade' || tab === 'chat' || tab === 'nation') && <Tutorial id={tab} />}
+      {(tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'policy') && <Tutorial id={tab} />}
       {terrainTile !== null && !battleToShow && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
       {battleToShow && <BattleView s={s} me={me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
     </div>
@@ -661,6 +666,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
     items.push({ item: 'airbase', label: 'Airbase (interceptors scramble from here)', cost: AIRBASE_COST });
     if (p.tech?.radar) items.push({ item: 'radar', label: 'Radar site (aim it afterwards)', cost: RADAR_COST });
     if (p.hasEnrichTech) items.push({ item: 'enrichment', label: 'Enrichment center', cost: ENRICHMENT_COST });
+    if (canBuildCultural(s, p, tile)) items.push({ item: 'cultural', label: 'Cultural center (museum, theatre): +2 culture', cost: CULTURAL_COST });
     if (p.hasEnrichTech && ownedEnrichment(s, p.id) >= 2) {
       items.push({ item: 'nuke', label: 'Nuke (MRBM, range 4)', cost: NUKE_COST, nukeKind: 'MRBM' });
       items.push({ item: 'nuke', label: 'Nuke (ICBM, range 8)', cost: NUKE_COST, nukeKind: 'ICBM' });
@@ -669,7 +675,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
   if (isSea(tile)) {
     const via = t.neighbors.find((n) => (s.tiles[n].cities[p.id] ?? 0) > 0);
     if (via !== undefined) {
-      for (const u of UNIT_ORDER) if (UNITS[u].domain === 'sea') items.push({ item: u, label: UNITS[u].name, cost: UNITS[u].cost, via });
+      for (const u of UNIT_ORDER) if (UNITS[u].domain === 'sea') items.push({ item: u, label: UNITS[u].name + (has(p, 'aegis') && AEGIS_HULLS.includes(u) ? ' (Aegis)' : ''), cost: unitCost(p, u), via });
       if (p.hasEnrichTech && ownedEnrichment(s, p.id) >= 2) items.push({ item: 'nuke', label: 'Nuke on submarine (MRBM)', cost: NUKE_COST, nukeKind: 'MRBM' }, { item: 'nuke', label: 'Nuke on submarine (ICBM)', cost: NUKE_COST, nukeKind: 'ICBM' });
     }
   }

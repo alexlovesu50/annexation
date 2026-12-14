@@ -287,3 +287,67 @@ export const KO: Record<string, string> = {
   'Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in development (2 each).': '싸운 유닛(전투·폭격·요격)은 탄약·연료·식량을 소모하고, 턴이 끝날 때 차감돼요. 모자란 자원은 개발력으로 내요(1개당 2).',
   'Close': '닫기', 'Yes': '예', 'No': '아니요', 'OK': '확인',
 };
+
+// ---- government: science, treasury, culture ----
+Object.assign(KO, {
+  'Policy': '정책', 'Government': '정부',
+  'Science: research technologies in six fields. Each one changes the rules: better radars, Aegis ships with SM missiles, cheaper ships, more income, more culture.':
+    '과학: 여섯 분야의 기술을 연구해요. 기술마다 규칙이 바뀌어요: 더 좋은 레이더, SM 미사일을 단 이지스함, 싼 함선, 더 많은 수입과 문화.',
+  'Treasury: development left over is lost at the end of the turn. Keep value in gold or shares, and borrow by issuing bonds. Yields rise with debt, war, low stability and big issues at once.':
+    '재정: 남은 개발력은 턴이 끝나면 사라져요. 금이나 주식으로 가치를 보관하고, 국채를 발행해 빌릴 수 있어요. 부채·전쟁·낮은 안정도·한 번에 많은 발행은 금리를 올려요.',
+  'Culture steadies your nation. Stability below 50 cuts income and makes borrowing expensive.': '문화는 나라를 안정시켜요. 안정도가 50 아래면 수입이 줄고 빌리는 비용이 비싸져요.',
+  'Research, bonds, gold and shares are traded in the purchasing step. You can look around now.': '연구·국채·금·주식 거래는 구매 단계에 해요. 지금은 둘러볼 수 있어요.',
+  'State of the nation': '국가 현황', 'Stability': '안정도', 'Culture': '문화', 'Economy (GDP)': '경제 (GDP)', 'Currency': '통화 가치',
+  'Public order 0-100. Falls when cities are lost, on default, with extreme interest rates or a floating capital; culture and victories raise it. Below 50 it cuts income; it also moves bond yields.':
+    '공공질서 0~100. 도시를 잃거나, 디폴트, 극단적인 금리, 수도 상실 때 떨어지고 문화와 승리로 올라요. 50 아래면 수입이 줄고 국채 금리에도 영향을 줘요.',
+  'Culture made each turn: 1 per 8 cities, printing, cultural centers (2 each); broadcasting and the internet raise it by half each. Culture steadies the nation and impresses other nations.':
+    '매 턴 문화: 도시 8개당 1, 인쇄술, 문화 시설(각 2). 방송과 인터넷이 각각 50%씩 늘려요. 문화는 나라를 안정시키고 다른 나라에 영향을 줘요.',
+  'Output last turn: development plus half the raw resources.': '지난 턴 생산: 개발력 + 원자재의 절반.',
+  'Value of your currency (100 = par). Gold reserves, higher rates and stability strengthen it; debt and default weaken it. A strong currency buys gold and foreign shares cheaply.':
+    '통화 가치(100 = 기준). 금 보유·높은 금리·안정도가 강하게, 부채와 디폴트가 약하게 만들어요. 통화가 강하면 금과 외국 주식을 싸게 사요.',
+  'Treasury': '재정', 'Research Banking to issue government bonds and hold gold. Development left unspent is lost at the end of each turn; gold and shares keep their value.':
+    '은행업을 연구하면 국채를 발행하고 금을 보유할 수 있어요. 쓰지 않은 개발력은 턴이 끝나면 사라지지만, 금과 주식은 가치를 유지해요.',
+  'Bond yield': '국채 금리', 'What new bonds would pay now. Rises with debt against your economy, low stability, war, a weak currency, and large issues at once; gold reserves lower it.':
+    '지금 국채를 발행하면 낼 금리. 경제 대비 부채, 낮은 안정도, 전쟁, 약한 통화, 한 번에 많은 발행이 올리고 금 보유가 낮춰요.',
+  'Debt': '부채', 'Gold reserve': '금 보유', 'Gold keeps its value from turn to turn. Its price rises when the world is at war. It also lowers your bond yields and props up your currency.':
+    '금은 턴이 지나도 가치를 유지해요. 세계가 전쟁 중이면 가격이 올라요. 국채 금리를 낮추고 통화를 받쳐줘요.',
+  'Issue bonds': '국채 발행', 'Issue': '발행', 'Repay': '상환', 'Gold': '금', 't': '톤',
+  'Issuing this much at once pushes the yield up sharply. Smaller issues over several turns are cheaper.': '한 번에 이만큼 발행하면 금리가 크게 올라요. 여러 턴에 나눠 발행하는 게 싸요.',
+  'Policy rate': '기준금리', 'Research a Central Bank to set the policy interest rate.': '중앙은행을 연구하면 기준금리를 정할 수 있어요.',
+  'Higher rates strengthen the currency and raise bond yields but slow income (-1.5% per point above 3%). Lower rates speed income but weaken the currency. Rates far from 3% unsettle the public.':
+    '금리를 올리면 통화가 강해지고 국채 금리가 오르지만 수입이 줄어요(3% 초과 1포인트당 -1.5%). 내리면 수입이 늘지만 통화가 약해져요. 3%에서 많이 벗어나면 민심이 흔들려요.',
+  'Stock markets': '주식시장', 'Index': '지수', 'Held': '보유', 'Sell': '매도', 'Invest per click': '클릭당 투자액',
+  'Research a Stock Exchange to buy shares. Markets rise with growth and stability, and crash with lost cities and default.': '증권거래소를 연구하면 주식을 살 수 있어요. 성장과 안정에 오르고, 도시 상실과 디폴트에 폭락해요.',
+  'Science': '과학', 'Research': '연구',
+  'Physics & electronics': '물리·전자', 'Weapons': '무기', 'Navy': '해군', 'Economy & finance': '경제·금융', 'Culture & arts': '문화·예술',
+  'Cultural center (museum, theatre): +2 culture': '문화 시설 (박물관·극장): 문화 +2',
+  'Scientific Method': '과학적 방법론', 'Electromagnetism': '전자기학', 'Radio': '전파 통신', 'Radar Theory': '레이더 이론', 'Computing': '컴퓨터',
+  'Phased-Array Radar': '위상배열 레이더', 'Rocketry': '로켓 공학', 'Guided Missiles': '유도 미사일', 'Metallurgy': '야금학', 'Composite Armor': '복합 장갑',
+  'Naval Engineering': '함선 건조 기술', 'Aegis Combat System': '이지스 전투 체계', 'SM-2 Missile': 'SM-2 미사일', 'SM-6 Missile': 'SM-6 미사일', 'SM-3 Missile': 'SM-3 미사일',
+  'Industrialization': '산업화', 'Green Revolution': '녹색 혁명', 'Banking': '은행업', 'Central Bank': '중앙은행', 'Stock Exchange': '증권거래소',
+  'Printing Press': '인쇄술', 'Philosophy': '철학', 'Fine Arts': '순수 예술', 'Broadcasting': '방송', 'Internet': '인터넷',
+  'Research one more technology per turn.': '턴마다 기술을 하나 더 연구해요.',
+  'Foundation of electronics: leads to radio and computing.': '전자 기술의 기초: 전파 통신과 컴퓨터로 이어져요.',
+  'Radar sites detect 10% better. Leads to radar theory and broadcasting.': '레이더 기지 탐지 +10%. 레이더 이론과 방송으로 이어져요.',
+  'Radar sites detect another 10% better.': '레이더 기지 탐지 +10% 추가.',
+  'All research costs 10% less development.': '모든 연구의 개발력 비용 -10%.',
+  'Radar sites detect another 15% better. Needed for Aegis.': '레이더 기지 탐지 +15% 추가. 이지스에 필요해요.',
+  'Leads to guided missiles and the SM-3.': '유도 미사일과 SM-3로 이어져요.',
+  'SAM batteries hit 10% more often.': 'SAM 포대 명중률 +10%.',
+  'Iron income +15%.': '철 수입 +15%.',
+  'Tanks, mechanized infantry and artillery use half the combat supplies.': '전차·기계화 보병·포병의 전투 보급 소모가 절반이 돼요.',
+  'Ships cost 10% less development.': '함선의 개발력 비용 -10%.',
+  'Your destroyers and cruisers become Aegis ships: their radar spots aircraft over their own and neighbouring tiles.': '구축함과 순양함이 이지스함이 돼요: 자기 칸과 이웃 칸 위의 항공기를 레이더로 탐지해요.',
+  'Aegis ships fire SM-2 at aircraft over their own and neighbouring tiles (45% per salvo, 2 salvos a turn).': '이지스함이 자기 칸과 이웃 칸 위의 항공기에 SM-2를 쏴요(발사당 45%, 턴마다 2회).',
+  'Aegis salvos hit 60%, reach two tiles, and stay as deadly against low flights.': '이지스 발사 명중률 60%, 사거리 2칸, 저고도 비행에도 똑같이 치명적이에요.',
+  'Aegis ships can shoot down nuclear missiles (MRBM or ICBM) passing within two tiles: 40% per ship, two ships at most.': '이지스함이 2칸 안을 지나는 핵미사일(MRBM·ICBM)을 요격해요: 함선당 40%, 최대 2척.',
+  'Development income +10%.': '개발력 수입 +10%.', 'Grain income +20%.': '곡물 수입 +20%.',
+  'Issue government bonds and trade gold.': '국채를 발행하고 금을 거래할 수 있어요.',
+  'Set your policy interest rate. Bond yields 0.5 points lower.': '기준금리를 정할 수 있어요. 국채 금리 -0.5%p.',
+  'Invest in the stock markets of other nations (and your own).': '다른 나라(와 우리나라)의 주식시장에 투자해요.',
+  'Culture +1 a turn.': '문화 매 턴 +1.', 'Stability settles back to calm 50% faster after shocks.': '충격 후 안정도가 50% 더 빨리 회복돼요.',
+  'Build cultural centers (museums, theatres) in your cities: +2 culture a turn each.': '도시에 문화 시설(박물관·극장)을 지어요: 각각 매 턴 문화 +2.',
+  'Culture +50%.': '문화 +50%.', 'Culture +50% more; research 10% cheaper.': '문화 +50% 추가, 연구 비용 -10%.',
+  ' (Aegis)': ' (이지스)',
+  'They admire your culture, which makes them a little more generous.': '당신의 문화를 동경해서 조금 더 너그러워요.',
+});

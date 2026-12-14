@@ -13,6 +13,7 @@ import { prepareAirDefense, resolveFlight } from './airdefense';
 import { leaveCost, placeOnArrival } from './deploy';
 import type { Altitude, RaidTarget } from '../types';
 import { setSubphase, startEconomicPhase } from './economy';
+import { has } from '../tech';
 
 export function startMilitaryPhase(s: GameState) {
   s.phase = 'mil_move';
@@ -114,10 +115,11 @@ export function chargeWarCosts(s: GameState) {
     for (const u of Object.values(s.units)) {
       if (u.owner !== p.id || !u.fought) continue;
       units++;
-      const c = WAR_COST[u.type];
-      used.grain += c.grain ?? 0; used.iron += c.iron ?? 0; used.oil += c.oil ?? 0;
+      const c = WAR_COST[u.type], half = has(p, 'composite_armor') && ['tank', 'mech', 'artillery'].includes(u.type) ? 0.5 : 1;
+      used.grain += (c.grain ?? 0) * half; used.iron += (c.iron ?? 0) * half; used.oil += (c.oil ?? 0) * half;
     }
     if (!units) { p.lastWarCost = undefined; continue; }
+    for (const k of ['grain', 'iron', 'oil'] as const) used[k] = Math.ceil(used[k]);
     let short = 0;
     for (const k of ['grain', 'iron', 'oil'] as const) {
       const take = Math.min(p.res[k], used[k]);

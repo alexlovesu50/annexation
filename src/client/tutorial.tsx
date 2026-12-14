@@ -48,6 +48,10 @@ export const TUTORIALS = {
     'Write to everyone or pick recipients for a private message. AI nations answer in your language.',
     'Ask them for peace, trades, an alliance or a joint attack ("let\'s attack X"). What they promise really changes how they act.'] },
   nation: { prio: 1, title: 'Your nation', steps: ['Your cities, income, upkeep, technology and defences at a glance.'] },
+  policy: { prio: 1, title: 'Government', steps: [
+    'Science: research technologies in six fields. Each one changes the rules: better radars, Aegis ships with SM missiles, cheaper ships, more income, more culture.',
+    'Treasury: development left over is lost at the end of the turn. Keep value in gold or shares, and borrow by issuing bonds. Yields rise with debt, war, low stability and big issues at once.',
+    'Culture steadies your nation. Stability below 50 cuts income and makes borrowing expensive.'] },
   power: { prio: 2, title: 'Hard power', steps: [
     'Compare nations: economy, population, science and military.',
     'Foreign numbers only include what you can see, so the real strength may be higher.'] },

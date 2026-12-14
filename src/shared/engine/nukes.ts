@@ -1,5 +1,6 @@
 // Nuclear weapons, Manual 6.4.0 §VI.
 import { BUNKER_CAPACITY, ICBM_STEP, MRBM_RANGE, UNITS } from '../data';
+import { missileDefense } from './airdefense';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { GameState, Unit } from '../types';
 import {
@@ -21,6 +22,7 @@ export function launchMRBM(s: GameState, pid: string, nukeId: string, target: nu
   check(hexDistance(n.tile, target, MRBM_RANGE) <= MRBM_RANGE, `MRBM range is ${MRBM_RANGE} tiles`);
   delete s.nukes[nukeId];
   systemChat(s, `☢ ${nameOf(s, pid)} fired an MRBM at ${TILES[target].name}!`);
+  if (missileDefense(s, pid, n.tile, target)) return;
   detonate(s, target, pid);
   checkVictory(s);
 }
@@ -63,12 +65,13 @@ function skipIdleMovers(s: GameState) {
   }
   if (st.step === 'move1') { st.step = 'move2'; st.cursor = 0; skipIdleMovers(s); return; }
   // detonate everything
-  const ids = [...st.launched];
+  const ids = [...st.launched], origin = st.origin;
   s.icbm = null;
   for (const id of ids) {
     const n = s.nukes[id];
     if (!n) continue;
     delete s.nukes[id];
+    if (missileDefense(s, n.owner, origin[id] ?? n.tile, n.tile)) continue;
     detonate(s, n.tile, n.owner);
   }
   checkVictory(s);

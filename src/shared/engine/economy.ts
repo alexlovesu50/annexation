@@ -7,6 +7,8 @@ import {
   activeHumans, addUnit, check, cityOwners, domainOf, contested, getPlayer, killCapital, log, newId, ownCities,
   pay, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, welcomes, withinCapitalReach,
 } from './helpers';
+import { unitCost } from '../tech';
+import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier } from './finance';
 import { checkVictory } from './victory';
 import { digIn, placeNew } from './deploy';
 
@@ -22,6 +24,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   for (const p of s.players) { p.capitalMovedThisTurn = false; p.upkeepPaid = false; }
   annexCities(s);
   collectResources(s, first);
+  financeTurn(s);
   // combat supplies owed from last turn come out of the new income first
   for (const p of s.players) if (p.warDebt) { const pay = Math.min(p.res.dev, p.warDebt); p.res.dev -= pay; p.warDebt -= pay; if (!p.warDebt) p.warDebt = undefined; }
   if (checkVictory(s)) return;
@@ -97,6 +100,9 @@ function collectResources(s: GameState, first: boolean) {
       oil += tileYield(t.deposit, t.richness, ts.sources.oil, 'oil');
       uranium += ts.enrichment;
     }
+    dev = Math.floor(dev * devMultiplier(p)); grain = Math.floor(grain * grainMultiplier(p)); iron = Math.floor(iron * ironMultiplier(p));
+    const f = finOf(p);
+    f.prevGdp = f.gdp; f.gdp = dev + Math.floor((grain + iron + oil) / 2);
     dev = Math.max(0, dev - p.pendingDevLoss);
     p.pendingDevLoss = 0;
     p.res.dev += dev; p.res.grain += grain; p.res.iron += iron; p.res.oil += oil; p.res.uranium += uranium;
@@ -182,6 +188,16 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
   const tdata = TILES[tile];
   check(tdata, 'Bad tile');
 
+  if (item === 'cultural') {
+    check(isLand(tile), 'Cultural centers go in your cities');
+    sourceTileOk(s, pid, tile);
+    check(canBuildCultural(s, p, tile), 'Needs Fine Arts, and at most one cultural center per city here (3 max)');
+    pay(p, CULTURAL_COST, 'a cultural center');
+    (s.tiles[tile].cultural ??= {})[pid] = (s.tiles[tile].cultural?.[pid] ?? 0) + 1;
+    s.tiles[tile].placedThisTurn++;
+    log(s, `${p.name} opened a cultural center in ${tdata.name}.`);
+    return;
+  }
   if (item === 'city' && a.via === undefined && ownCities(s, tile, pid) === 0) {
     // a beachhead: troops holding empty land can found the first city there
     check(isLand(tile), 'Cities go on land');
@@ -263,7 +279,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     sourceTileOk(s, pid, via);
     check(spec.domain === 'land', 'Gift land units to independent nations');
     check(hexDistance(via, ind.indepHome!, spec.move) <= spec.move, 'Your producing city must be within the unit\'s move distance of the nation');
-    pay(p, spec.cost, spec.name);
+    pay(p, unitCost(p, type), spec.name);
     addUnit(s, type, ind.id, ind.indepHome!);
     s.tiles[via].placedThisTurn++;
     ind.indepGifts![pid] = (ind.indepGifts![pid] ?? 0) + 1;

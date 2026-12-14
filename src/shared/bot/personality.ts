@@ -189,8 +189,12 @@ export function explainTrade(s: GameState, p: Player, t: Trade): { accept: boole
     return { accept: false, gets, gives, reasons };
   }
   if (style === 'dictator' && p.botMemory?.enemy === t.from) return { accept: false, gets, gives, reasons: ['You are the declared enemy of their regime.'] };
-  const tol = params(p).generosity;
+  // soft power: a nation with far more culture is admired, and gets a little more slack (up to 10%)
+  const from = s.players.find((x) => x.id === t.from);
+  const admire = Math.max(0, Math.min(0.1, ((from?.culture ?? 0) - (p.culture ?? 0)) / 400));
+  const tol = params(p).generosity + admire;
   const need = -tol * gives;
+  if (admire >= 0.03) reasons.push('They admire your culture, which makes them a little more generous.');
   const accept = gets - gives >= need;
   reasons.push(`They value your side at ${gets.toFixed(1)} and their side at ${gives.toFixed(1)}.`);
   reasons.push(tol > 0 ? `As ${style === 'dictator' ? 'a cordial dictatorship' : 'a ' + style + ' nation'} they accept losing up to ${Math.round(tol * 100)}%.`

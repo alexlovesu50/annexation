@@ -1,0 +1,74 @@
+/** The science tree: nodes with prerequisites. Research happens in the purchasing step, at most
+ *  RESEARCH_PER_TURN nodes a turn (one more with the Scientific Method). Each node changes the rules a little. */
+import type { Player, UnitType } from './types';
+import { UNITS } from './data';
+
+export type TechField = 'science' | 'physics' | 'military' | 'naval' | 'economy' | 'culture';
+export type TechId =
+  | 'scientific_method' | 'electromagnetism' | 'radio' | 'radar_theory' | 'computing' | 'phased_array'
+  | 'rocketry' | 'guided_missiles' | 'metallurgy' | 'composite_armor'
+  | 'naval_engineering' | 'aegis' | 'sm2' | 'sm6' | 'sm3'
+  | 'industrialization' | 'green_revolution' | 'banking' | 'central_bank' | 'stock_exchange'
+  | 'printing' | 'philosophy' | 'fine_arts' | 'broadcasting' | 'internet';
+
+export interface TechNode {
+  id: TechId;
+  name: string;
+  field: TechField;
+  requires: TechId[];
+  cost: { dev: number; iron?: number; oil?: number; grain?: number };
+  effect: string;
+}
+
+export const TECH_FIELDS: { id: TechField; name: string }[] = [
+  { id: 'science', name: 'Science' }, { id: 'physics', name: 'Physics & electronics' }, { id: 'military', name: 'Weapons' },
+  { id: 'naval', name: 'Navy' }, { id: 'economy', name: 'Economy & finance' }, { id: 'culture', name: 'Culture & arts' },
+];
+
+export const TECH: TechNode[] = [
+  { id: 'scientific_method', name: 'Scientific Method', field: 'science', requires: [], cost: { dev: 12 }, effect: 'Research one more technology per turn.' },
+  { id: 'electromagnetism', name: 'Electromagnetism', field: 'physics', requires: [], cost: { dev: 10, iron: 1 }, effect: 'Foundation of electronics: leads to radio and computing.' },
+  { id: 'radio', name: 'Radio', field: 'physics', requires: ['electromagnetism'], cost: { dev: 12, iron: 2 }, effect: 'Radar sites detect 10% better. Leads to radar theory and broadcasting.' },
+  { id: 'radar_theory', name: 'Radar Theory', field: 'physics', requires: ['radio'], cost: { dev: 16, iron: 3 }, effect: 'Radar sites detect another 10% better.' },
+  { id: 'computing', name: 'Computing', field: 'physics', requires: ['electromagnetism'], cost: { dev: 18, iron: 2 }, effect: 'All research costs 10% less development.' },
+  { id: 'phased_array', name: 'Phased-Array Radar', field: 'physics', requires: ['radar_theory', 'computing'], cost: { dev: 24, iron: 4 }, effect: 'Radar sites detect another 15% better. Needed for Aegis.' },
+  { id: 'rocketry', name: 'Rocketry', field: 'military', requires: [], cost: { dev: 14, iron: 2, oil: 2 }, effect: 'Leads to guided missiles and the SM-3.' },
+  { id: 'guided_missiles', name: 'Guided Missiles', field: 'military', requires: ['rocketry', 'radio'], cost: { dev: 20, iron: 3, oil: 2 }, effect: 'SAM batteries hit 10% more often.' },
+  { id: 'metallurgy', name: 'Metallurgy', field: 'military', requires: [], cost: { dev: 12, iron: 4 }, effect: 'Iron income +15%.' },
+  { id: 'composite_armor', name: 'Composite Armor', field: 'military', requires: ['metallurgy', 'computing'], cost: { dev: 22, iron: 6 }, effect: 'Tanks, mechanized infantry and artillery use half the combat supplies.' },
+  { id: 'naval_engineering', name: 'Naval Engineering', field: 'naval', requires: [], cost: { dev: 14, iron: 4 }, effect: 'Ships cost 10% less development.' },
+  { id: 'aegis', name: 'Aegis Combat System', field: 'naval', requires: ['phased_array', 'guided_missiles', 'naval_engineering'], cost: { dev: 30, iron: 6, oil: 2 },
+    effect: 'Your destroyers and cruisers become Aegis ships: their radar spots aircraft over their own and neighbouring tiles.' },
+  { id: 'sm2', name: 'SM-2 Missile', field: 'naval', requires: ['aegis'], cost: { dev: 22, iron: 4, oil: 2 }, effect: 'Aegis ships fire SM-2 at aircraft over their own and neighbouring tiles (45% per salvo, 2 salvos a turn).' },
+  { id: 'sm6', name: 'SM-6 Missile', field: 'naval', requires: ['sm2', 'computing'], cost: { dev: 26, iron: 5, oil: 3 }, effect: 'Aegis salvos hit 60%, reach two tiles, and stay as deadly against low flights.' },
+  { id: 'sm3', name: 'SM-3 Missile', field: 'naval', requires: ['sm2', 'rocketry'], cost: { dev: 32, iron: 6, oil: 4 }, effect: 'Aegis ships can shoot down nuclear missiles (MRBM or ICBM) passing within two tiles: 40% per ship, two ships at most.' },
+  { id: 'industrialization', name: 'Industrialization', field: 'economy', requires: [], cost: { dev: 15, iron: 4 }, effect: 'Development income +10%.' },
+  { id: 'green_revolution', name: 'Green Revolution', field: 'economy', requires: ['industrialization'], cost: { dev: 14, grain: 2, oil: 2 }, effect: 'Grain income +20%.' },
+  { id: 'banking', name: 'Banking', field: 'economy', requires: [], cost: { dev: 10 }, effect: 'Issue government bonds and trade gold.' },
+  { id: 'central_bank', name: 'Central Bank', field: 'economy', requires: ['banking'], cost: { dev: 16 }, effect: 'Set your policy interest rate. Bond yields 0.5 points lower.' },
+  { id: 'stock_exchange', name: 'Stock Exchange', field: 'economy', requires: ['banking'], cost: { dev: 14 }, effect: 'Invest in the stock markets of other nations (and your own).' },
+  { id: 'printing', name: 'Printing Press', field: 'culture', requires: [], cost: { dev: 8 }, effect: 'Culture +1 a turn.' },
+  { id: 'philosophy', name: 'Philosophy', field: 'culture', requires: ['printing'], cost: { dev: 10 }, effect: 'Stability settles back to calm 50% faster after shocks.' },
+  { id: 'fine_arts', name: 'Fine Arts', field: 'culture', requires: ['printing'], cost: { dev: 12 }, effect: 'Build cultural centers (museums, theatres) in your cities: +2 culture a turn each.' },
+  { id: 'broadcasting', name: 'Broadcasting', field: 'culture', requires: ['radio', 'printing'], cost: { dev: 16, iron: 1 }, effect: 'Culture +50%.' },
+  { id: 'internet', name: 'Internet', field: 'culture', requires: ['computing', 'broadcasting'], cost: { dev: 22, iron: 2 }, effect: 'Culture +50% more; research 10% cheaper.' },
+];
+export const TECH_BY_ID = Object.fromEntries(TECH.map((t) => [t.id, t])) as Record<TechId, TechNode>;
+export const RESEARCH_PER_TURN = 1;
+
+export const has = (p: Pick<Player, 'research'> | undefined, id: TechId) => !!p?.research?.includes(id);
+export function researchCost(p: Player, id: TechId) {
+  const base = TECH_BY_ID[id].cost;
+  const cut = (has(p, 'computing') ? 0.1 : 0) + (has(p, 'internet') ? 0.1 : 0);
+  // science gets dearer the more a nation already knows
+  const climb = 1.6 + 0.2 * (p.research?.length ?? 0);
+  return { ...base, dev: Math.ceil(base.dev * climb * (1 - cut)) };
+}
+export const researchSlots = (p: Player) => RESEARCH_PER_TURN + (has(p, 'scientific_method') ? 1 : 0);
+export const canResearch = (p: Player, id: TechId) => !has(p, id) && TECH_BY_ID[id].requires.every((r) => has(p, r));
+
+/** What a unit costs this nation (Naval Engineering makes ships cheaper). */
+export function unitCost(p: Player, type: UnitType) {
+  const c = UNITS[type].cost;
+  return UNITS[type].domain === 'sea' && has(p, 'naval_engineering') ? { ...c, dev: Math.ceil(c.dev * 0.9) } : c;
+}

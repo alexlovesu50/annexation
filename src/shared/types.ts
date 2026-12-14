@@ -1,3 +1,4 @@
+import type { TechId } from './tech';
 import type { Order, WBattle } from './wego/sim';
 // Core data model for Annexation 6.4.0 (online edition).
 
@@ -85,6 +86,7 @@ export interface Nuke {
 }
 
 export interface TileState {
+  cultural?: Record<string, number>; // cultural centers (museums, theatres) by owner
   cities: Record<string, number>;     // owner -> city count
   sources: Record<SourceKey, number>;
   enrichment: number;                 // uranium enrichment centers
@@ -167,6 +169,33 @@ export interface Player {
   warDebt?: number;
   /** what last turn's fighting cost */
   lastWarCost?: { units: number; grain: number; iron: number; oil: number; dev: number };
+  /** science tree: researched technologies, and how many were researched this turn */
+  research?: TechId[];
+  researchedThisTurn?: number;
+  /** treasury, central bank and markets */
+  fin?: Finance;
+  /** accumulated culture (soft power) and what was made last turn */
+  culture?: number;
+  culturePerTurn?: number;
+  /** public order 0-100: falls with defeats, default, extreme rates; rises with culture and victories */
+  stability?: number;
+}
+
+export interface Bond { id: string; amount: number; rate: number; issued: number; due: number }
+export interface Finance {
+  gdp: number;            // output last turn, in development
+  prevGdp: number;
+  bonds: Bond[];
+  policyRate: number;     // central bank rate, percent
+  currency: number;       // value of the currency, 100 = par
+  gold: number;           // gold reserve, tonnes
+  stocks: Record<string, number>; // shares held in each nation's market
+  issuedThisTurn: number;
+  defaultedUntil?: number; // shut out of the bond market until this turn
+  lastCoupon?: number;
+  lastYield?: number;
+  cityLoss?: number;      // cities lost last turn (for stability and markets)
+  lastCities?: number;
 }
 
 export type Phase =
@@ -301,6 +330,9 @@ export interface GameState {
   version: number;
   phase: Phase;
   turn: number;
+  /** world gold price (development per tonne at par currency) and each nation's stock index */
+  goldPrice?: number;
+  markets?: Record<string, number>;
   settings: GameSettings;
   hostId: string;
   players: Player[];
@@ -359,6 +391,13 @@ export type Action =
   | { t: 'buyEnrichTech' }
   | { t: 'buyTech'; track: TechTrack }
   | { t: 'researchSpace' }
+  | { t: 'research'; tech: TechId }
+  | { t: 'issueBonds'; amount: number }
+  | { t: 'repayBond'; bondId: string }
+  | { t: 'setPolicyRate'; rate: number }
+  | { t: 'tradeGold'; tonnes: number }
+  | { t: 'invest'; nation: string; dev: number }
+  | { t: 'divest'; nation: string; shares: number }
   | { t: 'launchSatellite'; kind: 'geo' | 'leo'; tile: number }
   | { t: 'aimSatellite'; satId: string; tile: number }
   | { t: 'launchAsat'; satId: string; from: number }
@@ -395,4 +434,4 @@ export type Action =
   | { t: 'endNegotiation' }
   | { t: 'chat'; text: string; to: string[] | null };
 
-export type BuyItem = UnitType | 'city' | 'enrichment' | 'bunker' | 'nuke' | 'airbase' | 'radar';
+export type BuyItem = UnitType | 'city' | 'enrichment' | 'bunker' | 'nuke' | 'airbase' | 'radar' | 'cultural';

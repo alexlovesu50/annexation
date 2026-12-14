@@ -1,0 +1,65 @@
+/** AI nations run their science and treasury: research by temperament, borrow in danger,
+ *  keep leftover development in gold or shares (it would be lost at the end of the turn). */
+import type { Action, BotStyle, GameState, Player } from '../types';
+import { TECH, canResearch, has, researchCost, researchSlots, type TechId } from '../tech';
+import { canBuildCultural, CULTURAL_COST, debtOf, finOf, goldPriceFor, marketIndex, stabilityOf, yieldQuote } from '../engine/finance';
+import { canPay, contested, ownCities } from '../engine/helpers';
+import { styleOf } from './personality';
+
+const PRIORITY: Record<BotStyle, TechId[]> = {
+  expansionist: ['industrialization', 'metallurgy', 'banking', 'rocketry', 'electromagnetism', 'composite_armor', 'radio', 'guided_missiles', 'naval_engineering'],
+  dictator: ['metallurgy', 'industrialization', 'rocketry', 'electromagnetism', 'radio', 'guided_missiles', 'banking', 'composite_armor', 'naval_engineering', 'radar_theory'],
+  merchant: ['banking', 'industrialization', 'stock_exchange', 'central_bank', 'printing', 'green_revolution', 'fine_arts', 'naval_engineering', 'scientific_method'],
+  neutral: ['printing', 'banking', 'philosophy', 'electromagnetism', 'radio', 'radar_theory', 'industrialization', 'fine_arts', 'scientific_method', 'central_bank'],
+  opportunist: ['banking', 'industrialization', 'electromagnetism', 'scientific_method', 'radio', 'computing', 'metallurgy', 'central_bank', 'stock_exchange'],
+};
+
+/** Early in the purchasing step: raise money when threatened, research, steer the central bank. */
+export function governmentFirst(s: GameState, p: Player, threatened: boolean): Action | null {
+  const f = finOf(p);
+  if (threatened && p.res.dev < 12) {
+    if (f.gold > 0) return { t: 'tradeGold', tonnes: -Math.min(f.gold, Math.max(1, Math.ceil(12 / goldPriceFor(s, p)))) };
+    const held = Object.entries(f.stocks).find(([, n]) => n > 0);
+    if (held) return { t: 'divest', nation: held[0], shares: held[1] };
+    if (has(p, 'banking') && (p.fin?.defaultedUntil ?? 0) <= s.turn && f.issuedThisTurn === 0
+      && yieldQuote(s, p, 10) < 9 && debtOf(p) + 10 <= Math.max(10, f.gdp * 2)) return { t: 'issueBonds', amount: 10 };
+  }
+  if (has(p, 'central_bank')) {
+    const want = f.currency < 90 ? 5 : stabilityOf(p) > 65 && !threatened ? 2 : 3;
+    if (f.policyRate !== want) return { t: 'setPolicyRate', rate: want };
+  }
+  if ((p.researchedThisTurn ?? 0) < researchSlots(p)) {
+    const order = [...PRIORITY[styleOf(p)], ...TECH.map((t) => t.id)];
+    const next = order.find((id) => canResearch(p, id));
+    if (next) {
+      const c = researchCost(p, next);
+      // research only from a surplus: armies first when danger is near
+      if (canPay(p, c) && p.res.dev - c.dev >= (threatened ? 14 : 4)) return { t: 'research', tech: next };
+    }
+  }
+  return null;
+}
+
+/** End of the purchasing step: culture, repay dear debt, then store what is left. */
+export function governmentLast(s: GameState, p: Player, threatened: boolean): Action | null {
+  const f = finOf(p);
+  const style = styleOf(p);
+  if (style === 'neutral' || style === 'merchant') {
+    const tile = s.tiles.findIndex((t, i) => ownCities(s, i, p.id) > 0 && !contested(s, i) && t.placedThisTurn < ownCities(s, i, p.id) && canBuildCultural(s, p, i));
+    if (tile >= 0 && canPay(p, CULTURAL_COST)) return { t: 'buy', item: 'cultural', tile };
+  }
+  if (!threatened) {
+    const dear = [...f.bonds].sort((a, b) => b.rate - a.rate).find((b) => p.res.dev >= b.amount + 4);
+    if (dear) return { t: 'repayBond', bondId: dear.id };
+  }
+  if (has(p, 'stock_exchange') && (style === 'merchant' || style === 'opportunist') && p.res.dev >= 6) {
+    const markets = s.players.filter((x) => x.alive && !x.isIndependent);
+    const best = markets.sort((a, b) => (stabilityOf(b) + marketIndex(s, b.id) / 10) - (stabilityOf(a) + marketIndex(s, a.id) / 10))[0];
+    if (best) return { t: 'invest', nation: best.id, dev: Math.floor(p.res.dev / 2) };
+  }
+  if (has(p, 'banking')) {
+    const t = Math.floor(p.res.dev / (goldPriceFor(s, p) * 1.01));
+    if (t >= 1) return { t: 'tradeGold', tonnes: t };
+  }
+  return null;
+}

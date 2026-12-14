@@ -2,7 +2,7 @@ import { planOrders } from '../wego/ai';
 // Rule-based AI for computer-controlled nations. Pure: reads the state, returns the next action to take
 // (or null when it has nothing to do right now). The server applies one action at a time.
 // Personalities (personality.ts) decide who is an enemy, how hard to push, how to trade and talk.
-import { UNITS, cityCost, maxWells, wellCost } from '../data';
+import { UNITS, cityCost, maxWells, wellCost , WAR_COST, WAR_SHORT_DEV } from '../data';
 import { TILES, hexDistance, isLand, tilesWithin } from '../map';
 import type { Action, Battle, GameState, Player, Side, TMove, Unit, UnitType } from '../types';
 import {
@@ -18,6 +18,8 @@ import { autoDeployPlan } from '../engine/deploy';
 import { redactFor } from '../engine';
 import { spaceAction, spaceGoal, supportAction } from './space';
 import { chatAction } from './chat';
+import { governmentFirst, governmentLast } from './government';
+import { unitCost } from '../tech';
 import { VALUE, isTarget, judgeTrade, observe, params, styleOf, tradeOffer, wantsPeace } from './personality';
 
 export { VALUE };
@@ -209,6 +211,8 @@ function purchaseAction(s: GameState, p: Player): Action {
   const land = Object.values(s.units).filter((u) => u.owner === p.id && domainOf(u.type) !== 'sea');
   const threatened = Math.min(...vias.map((v) => threat.get(v) ?? 99)) <= 2;
   const wantUnits = land.length < Math.max(4, cityTotal(s, p.id) * (threatened ? Math.max(0.8, prm.unitShare) : prm.unitShare));
+  const gov = governmentFirst(s, p, threatened);
+  if (gov) return gov;
 
   const plan = navalPlan(s, p, targets, land.filter((u) => domainOf(u.type) === 'land'));
   if (plan) {
@@ -239,7 +243,7 @@ function purchaseAction(s: GameState, p: Player): Action {
     const keeps = (c: Partial<Record<string, number>>) => !goal || (['iron', 'oil'] as const).every((k) => (c[k] ?? 0) === 0 || p.res[k] - (c[k] ?? 0) >= (goal[k] ?? 0));
     for (const [type] of order) {
       if (upkeepOf(s, p.id) + UNITS[type].upkeep > cap) return null;
-      if (canPay(p, UNITS[type].cost) && keeps(UNITS[type].cost)) return { t: 'buy', item: type, tile: via };
+      if (canPay(p, unitCost(p, type)) && keeps(unitCost(p, type))) return { t: 'buy', item: type, tile: via };
     }
     return null;
   };
@@ -266,7 +270,7 @@ function purchaseAction(s: GameState, p: Player): Action {
     const a = f();
     if (a) return a;
   }
-  return ready;
+  return governmentLast(s, p, threatened) ?? ready;
 }
 
 // ---------------------------------------------------------------- movement
@@ -308,8 +312,23 @@ function moveAction(s: GameState, p: Player): Action {
   return { t: 'endMoveTurn' };
 }
 
+/** Resources a force would burn in one battle, and what that costs the nation (missing resources at 2 development). */
+function supplyCost(p: Player, units: Unit[], spent = { grain: 0, iron: 0, oil: 0 }) {
+  const need = { grain: 0, iron: 0, oil: 0 };
+  for (const u of units) { const c = WAR_COST[u.type]; need.grain += c.grain ?? 0; need.iron += c.iron ?? 0; need.oil += c.oil ?? 0; }
+  let short = 0, total = 0;
+  for (const k of ['grain', 'iron', 'oil'] as const) { total += need[k]; short += Math.max(0, need[k] - Math.max(0, p.res[k] - spent[k])); }
+  return { need, total, devShort: short * WAR_SHORT_DEV };
+}
+/** Supplies already committed this turn: own units standing where they will have to fight. */
+function committedSupplies(s: GameState, p: Player) {
+  const busy = Object.values(s.units).filter((u) => u.owner === p.id && isLand(u.tile) && unfriendlyOwners(s, u.tile, p.id, true).length > 0);
+  return supplyCost(p, busy).need;
+}
+
 function bestAttack(s: GameState, p: Player, movers: Unit[], air: Unit[], isTgt: (o: string) => boolean): Action | null {
   const ratio = params(p).attackRatio;
+  const spent = committedSupplies(s, p);
   const targets = new Set<number>();
   for (const u of movers) for (const [t] of tilesWithin(u.tile, Math.min(3, movesLeft(u)))) {
     if (isLand(t) && unfriendlyOwners(s, t, p.id).length) targets.add(t);
@@ -336,9 +355,19 @@ function bestAttack(s: GameState, p: Player, movers: Unit[], air: Unit[], isTgt:
       const atk = force.reduce((a, u) => a + VALUE[u.type], 0);
       if (atk < def * ratio + 1) continue;
       if (!able.some((u) => u.type === 'infantry') && enemyCities > 0 && atk < def * 2) continue;
-      ids = force.map((u) => u.id);
+      // send only what the fight needs: every unit that fights burns ammunition, fuel and rations
+      const want = def * ratio * 1.25 + 1;
+      const pick: Unit[] = [];
+      let got = 0;
+      const eff = (u: Unit) => VALUE[u.type] / (1 + Object.values(WAR_COST[u.type]).reduce((a, n) => a + (n ?? 0), 0));
+      for (const u of [...force].sort((a, b) => eff(b) - eff(a))) { if (got >= want && pick.some((x) => x.type === 'infantry')) break; pick.push(u); got += VALUE[u.type]; }
+      ids = pick.map((u) => u.id);
     }
-    const score = enemyCities * 2 + sourceCount(s, t) * 6 + (capital ? 12 : 0) - def * 0.5;
+    const sent = ids.map((id) => s.units[id]);
+    const cost = supplyCost(p, sent, spent);
+    // a war we cannot feed: missing supplies would eat the development we need for upkeep
+    if (cost.devShort > Math.max(0, p.res.dev - upkeepOf(s, p.id))) continue;
+    const score = enemyCities * 2 + sourceCount(s, t) * 6 + (capital ? 12 : 0) - def * 0.5 - cost.total * 0.35 - cost.devShort * 0.5;
     if (score > 0 && (!best || score > best.score)) best = { ids, dest: t, score };
   }
   return best ? { t: 'move', unitIds: best.ids, dest: best.dest } : null;
