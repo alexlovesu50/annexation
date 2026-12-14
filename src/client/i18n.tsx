@@ -55,10 +55,10 @@ const REGION: Record<string, string> = {
 };
 const SEA: Record<string, string> = {
   'Arctic Ocean': '북극해', 'North Pacific': '북태평양', 'Gulf of Alaska': '알래스카만', 'Hudson Bay': '허드슨만', 'North Atlantic': '북대서양',
-  'North Sea': '북해', 'Bering Sea': '베링해', 'Sea of Japan': '동해', 'Sea of Okhotsk': '오호츠크해', Mediterranean: '지중해', 'Red Sea': '홍해',
+  'North Sea': '북해', 'Bering Sea': '베링해', 'East Sea': '동해', 'Sea of Okhotsk': '오호츠크해', Mediterranean: '지중해', 'Red Sea': '홍해',
   'Arabian Sea': '아라비아해', 'Bay of Bengal': '벵골만', 'South China Sea': '남중국해', Caribbean: '카리브해', 'Indian Ocean': '인도양',
   'South Pacific': '남태평양', 'South Atlantic': '남대서양', 'Coral Sea': '산호해', 'Southern Ocean': '남극해', 'Tasman Sea': '태즈먼해',
-  'Caspian Sea': '카스피해', 'Baltic Sea': '발트해', 'Gulf of Mexico': '멕시코만', 'Yellow Sea': '황해',
+  'Caspian Sea': '카스피해', 'Baltic Sea': '발트해', 'Gulf of Mexico': '멕시코만', 'Yellow Sea': '서해',
 };
 
 /** A tile name split for display: the country (or sea) and the part of it. */

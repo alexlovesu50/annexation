@@ -384,7 +384,7 @@ function seaName(lon: number, lat: number) {
   const z: [string, number, number, number, number][] = [
     ['Mediterranean', 30, 46, -6, 37], ['Black Sea', 40, 47.5, 27, 42], ['Caspian Sea', 36, 48, 46, 56], ['Baltic Sea', 53, 66, 9, 31],
     ['North Sea', 50, 62, -5, 9], ['Red Sea', 12, 30, 32, 44], ['Persian Gulf', 23, 31, 47, 57], ['Hudson Bay', 51, 66, -96, -76],
-    ['Gulf of Mexico', 18, 31, -98, -80], ['Caribbean', 8, 22, -88, -60], ['Sea of Japan', 33, 52, 127, 142], ['Sea of Okhotsk', 44, 62, 135, 160],
+    ['Gulf of Mexico', 18, 31, -98, -80], ['Caribbean', 8, 22, -88, -60], ['East Sea', 33, 52, 127, 142], ['Sea of Okhotsk', 44, 62, 135, 160],
     ['South China Sea', 0, 24, 99, 121], ['Bay of Bengal', 5, 23, 79, 95], ['Arabian Sea', 5, 25, 50, 78], ['Yellow Sea', 30, 41, 117, 127],
     ['Bering Sea', 52, 66, 160, 200], ['Gulf of Alaska', 50, 62, -160, -130], ['Coral Sea', -30, -8, 145, 165], ['Tasman Sea', -47, -30, 148, 175],
   ];
