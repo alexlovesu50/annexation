@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
-import type { AirEvent, Satellite, TileState, Unit, UnitType } from '../../shared/types';
+import type { AirEvent, Nuke, Satellite, TileState, Unit, UnitType } from '../../shared/types';
 import { leoGround, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit } from './models';
@@ -281,8 +281,11 @@ export class GlobeScene {
   }
 
   /** Wells, mines, farmland, airbases, radars, enrichment plants and bunkers as little 3D models. */
-  setFacilities(tiles: TileState[], colors: Record<string, string>) {
-    const key = JSON.stringify(tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting]), t.bunkers, t.cities]));
+  /** Structure models arrived: rebuild the facilities with them. */
+  structuresChanged() { this.facKey = ''; }
+
+  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = []) {
+    const key = JSON.stringify([tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched])]);
     if (key === this.facKey) return;
     this.facKey = key;
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
@@ -300,7 +303,9 @@ export class GlobeScene {
       many(ts.sources.grain, () => farm(accent, a));
       many(ts.enrichment, () => enrichment(accent, a));
       for (const [o, n] of Object.entries(ts.airbases ?? {})) many(n, () => airbase(colors[o] ?? accent));
-      for (const r of ts.radars ?? []) items.push(radar(colors[r.owner] ?? accent, r.emitting, a));
+      for (const r of ts.radars ?? []) items.push(realStructure('radar', colors[r.owner] ?? accent, 1, 0.3) ?? radar(colors[r.owner] ?? accent, r.emitting, a));
+      // nuclear missiles deployed here (not at sea, not in flight) stand on their launch trucks
+      for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const m = realStructure('mrbm_launcher', colors[n.owner] ?? accent, n.kind === 'ICBM' ? 1.35 : 1.1, 0.55); if (m) items.push(m); }
       if (Object.values(ts.bunkers).some((n) => n > 0)) items.push(bunker());
       if (!items.length) return;
       const k = markerScale(t);

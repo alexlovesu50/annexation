@@ -171,13 +171,36 @@ export function realUnit(type: UnitType, color: string): THREE.Object3D | null {
 // ---------- other models (public/assets/structures/<id>/model.glb) ----------
 const structures = new Map<string, Promise<THREE.Object3D | null>>();
 const loadedStructures = new Map<string, THREE.Object3D>();
+/** Facing and trimming per structure model (same meaning as in the unit manifest). */
+const STRUCTURE: Record<string, UnitEntry> = {
+  satellite: { lods: [] },
+  radar: { lods: [] },
+  mrbm_launcher: { lods: [], yaw: 90 },
+};
+/** Bake rigged (skinned) meshes into plain meshes in their bind pose, so they clone and scale like any model. */
+function bakeSkins(root: THREE.Object3D) {
+  root.updateMatrixWorld(true);
+  const skinned: THREE.SkinnedMesh[] = [];
+  root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh); });
+  for (const sm of skinned) {
+    sm.skeleton.update();
+    const g = sm.geometry.clone();
+    const pos = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) { sm.applyBoneTransform(i, v.fromBufferAttribute(pos, i)); pos.setXYZ(i, v.x, v.y, v.z); }
+    g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight');
+    g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, sm.material);
+    m.position.copy(sm.position); m.quaternion.copy(sm.quaternion); m.scale.copy(sm.scale); m.name = sm.name;
+    sm.parent!.add(m); sm.parent!.remove(sm);
+  }
+}
 /** Loads one structure model; resolves null (and the procedural model stays) when it is missing. */
 export function loadStructure(id: string) {
   let p = structures.get(id);
   if (!p && classicModels()) { p = Promise.resolve(null); structures.set(id, p); }
   if (!p) {
     p = new GLTFLoader().loadAsync(`${BASE}structures/${id}/model.glb`)
-      .then((g) => { const m = normalize(g.scene, { lods: [], size: 1 }); loadedStructures.set(id, m); return m; })
+      .then((g) => { bakeSkins(g.scene); const m = normalize(g.scene, { size: 1, ...(STRUCTURE[id] ?? { lods: [] }) }); loadedStructures.set(id, m); return m; })
       .catch(() => null);
     structures.set(id, p);
   }
