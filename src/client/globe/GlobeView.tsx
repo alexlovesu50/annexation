@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef , useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Unit } from '../../shared/types';
 import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
@@ -11,6 +11,7 @@ import { placeParts } from '../i18n';
 const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '');
 
 export function GlobeView({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover }: MapProps) {
+  const [satModel, setSatModel] = useState(false);   // redraw satellites once their model has loaded
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<GlobeScene | null>(null);
   const [earthImg, setEarthImg] = useState<HTMLImageElement | undefined>();
@@ -58,7 +59,7 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
     let live = true;
     loadEarth().then((e) => { if (!live) return; scene.current?.setEarth(e); if (e.color) setEarthImg(e.color); });
     loadUnitModels().then((n) => { if (live && n) scene.current?.modelsChanged(); });
-    loadStructure('satellite').then((m) => { if (live && m) scene.current?.modelsChanged(); });
+    loadStructure('satellite').then((m) => { if (live && m) setSatModel(true); });
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -131,7 +132,7 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
   // satellites
   useEffect(() => {
     scene.current?.setSatellites(s.satellites ?? [], Object.fromEntries(s.players.map((p) => [p.id, p.color])), orbitClock(s), { turn: s.turn, phase: s.phase });
-  }, [s.satellites, s.turn, s.phase, s.players]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.satellites, s.turn, s.phase, s.players, satModel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>

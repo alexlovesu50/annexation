@@ -492,7 +492,7 @@ export class GlobeScene {
       for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.012), panelMat); p.position.x = sx * 0.024; body.add(p); }
       body.add(core);
       }
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
       glow.scale.setScalar(0.03); body.add(glow);
       let pos: THREE.Vector3;
       const cover = satCoverage(phase as never, sat);
