@@ -282,5 +282,5 @@ export const KO: Record<string, string> = {
   'Each airbase allows 4 sorties per turn; up to 3 airbases per territory. Range grows with avionics research.': '비행장 하나당 턴마다 4회 출격, 영토당 비행장은 최대 3개. 항전 연구로 사거리가 늘어요.',
   'Your air-defence policy (Weapons free / tight / hold) decides whom they engage.': '방공 방침(자유 교전 / 제한 교전 / 교전 안 함)에 따라 누구와 싸울지 정해져요.',
   'Interceptions cost nothing extra: a fighter\'s upkeep is the same whether it flies or waits.': '요격에 추가 비용은 없어요. 전투기 유지비는 출격하든 대기하든 같아요.',
-  'Air installations': '항공 시설', 'Close': '닫기', 'Yes': '예', 'No': '아니요', 'OK': '확인',
+'Close': '닫기', 'Yes': '예', 'No': '아니요', 'OK': '확인',
 };
