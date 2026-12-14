@@ -7,7 +7,7 @@ import {
 import { TILES, hexDistance, isLand } from '../map';
 import { has } from '../tech';
 import { rand, shuffle } from '../rng';
-import type { AirEvent, AirPolicy, Altitude, GameState, Player, RadarSite, TechTrack, Unit } from '../types';
+import type { AirEvent, AirPolicy, Altitude, GameState, Player, RadarMode, RadarSite, TechTrack, Unit } from '../types';
 import { pruneSatellites } from './space';
 import { check, contested, getPlayer, log, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
 
@@ -123,12 +123,13 @@ export function buyAirStructure(s: GameState, pid: string, item: 'airbase' | 'ra
   log(s, `${p.name} built ${item === 'airbase' ? 'an airbase' : 'a radar site'} in ${TILES[tile].name}.`);
 }
 
-export function setRadar(s: GameState, pid: string, tile: number, radarId: string, facing?: number, emitting?: boolean) {
+export function setRadar(s: GameState, pid: string, tile: number, radarId: string, facing?: number, emitting?: boolean, mode?: RadarMode) {
   check(s.phase !== 'mil_combat' && s.phase !== 'mil_move', 'Radars are adjusted outside combat movement');
   const r = s.tiles[tile]?.radars?.find((x) => x.id === radarId);
   check(r && r.owner === pid, 'Not your radar');
   if (facing !== undefined) r.facing = ((Math.round(facing) % 360) + 360) % 360;
   if (emitting !== undefined) r.emitting = emitting;
+  if (mode !== undefined) { check(mode === 'track' || mode === 'search', 'Unknown radar mode'); r.mode = mode; }
 }
 
 export function setAirPolicy(s: GameState, pid: string, policy: AirPolicy) {
@@ -159,15 +160,18 @@ function detectionChance(s: GameState, d: Player, att: Player, radarTile: number
   const range = site ? RADAR_RANGE_KM[tier] : 0;
   const dist = distKm(radarTile, seg);
   if (dist > range) return 0;
-  if (site && dist > 0 && RADAR_ARC[tier] < 360 && angleDiff(bearing(radarTile, seg), site.facing) > RADAR_ARC[tier] / 2) return 0;
+  const sweep = site?.mode === 'search' && RADAR_ARC[tier] < 360;
+  if (site && !sweep && dist > 0 && RADAR_ARC[tier] < 360 && angleDiff(bearing(radarTile, seg), site.facing) > RADAR_ARC[tier] / 2) return 0;
   const base = site ? RADAR_PD[tier] : 0.6;
   const altF = alt === 'high' ? 1 : dist > 80 ? 0.45 : 0.9;
   const stealth = STEALTH_CUT[techOf(att, 'stealth')] * (bombersOnly ? 1 : 0.5);
   const ecm = ECM_CUT[techOf(att, 'ecm')];
   const wx = s.weather?.[seg] === 'storm' ? 0.7 : s.weather?.[seg] === 'cloudy' ? 0.85 : 1;
   const emit = !site || site.emitting ? 1 : 0.15;
-  return base * altF * (1 - stealth) * (1 - ecm) * wx * emit;
+  return base * altF * (1 - stealth) * (1 - ecm) * wx * emit * (sweep ? searchFactor(tier) : 1);
 }
+/** A turning beam looks each way only part of the time: detection in search mode, relative to a held beam. */
+export const searchFactor = (tier: number) => 0.35 + 0.65 * Math.min(1, RADAR_ARC[tier] / 360);
 
 /**
  * Aircraft `planes` (owner `pid`) fly from `from` to `dest`. Enemy air defenses along the route may

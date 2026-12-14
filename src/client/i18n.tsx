@@ -79,6 +79,11 @@ export function placeName(name: string, lang = getLang()) {
 // ---------- on-screen translation ----------
 const SIZE_KO: Record<string, string> = { Small: '소형', Medium: '중형', Large: '대형', Huge: '초대형' };
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
+  [/^Radar · (\d+) km · 360°$/, (_, k) => `레이더 · ${k} km · 360°`],
+  [/^Radar · (\d+) km · 360° sweep$/, (_, k) => `레이더 · ${k} km · 360° 회전 수색`],
+  [/^Radar · (\d+) km · (\d+)° facing (\d+)°$/, (_, k, a, f) => `레이더 · ${k} km · ${a}° · 방향 ${f}°`],
+  [/^Turn the beam all the way round: every direction, at (\d+)% detection\.$/, (_, p) => `빔을 계속 돌려요: 모든 방향을 보지만 탐지율은 ${p}%.`],
+  [/^The dish turns: every direction is covered, at (\d+)% of the tracking detection\.$/, (_, p) => `접시가 돌아요: 모든 방향을 감시하지만 탐지율은 추적 모드의 ${p}%예요.`],
   [/^📜 (.+) proposes an? (.+) with (.+)\. Read and sign it in the Diplomacy tab\.$/, (_, a, k, w) => `📜 ${a}이(가) ${w} 사이의 ${tr(k)}을(를) 제안했어요. 외교 탭에서 읽고 서명하세요.`],
   [/^📜 Signed: (.+) between (.+), in force until turn (\d+)\.$/, (_, k, w, n) => `📜 서명 완료: ${w}의 ${tr(k)}, ${n}턴까지 발효.`],
   [/^📜 (.+) signed an? (.+) \(until turn (\d+)\)\.$/, (_, w, k, n) => `📜 ${w}이(가) ${tr(k)}에 서명했어요(${n}턴까지).`],

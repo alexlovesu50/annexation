@@ -124,6 +124,11 @@ describe('air defense', () => {
     s = must(s, 'p1', { t: 'buy', item: 'radar', tile: city, facing: 90 });
     s = must(s, 'p1', { t: 'buy', item: 'airbase', tile: city });
     expect(s.tiles[city].radars?.[0].facing).toBe(90);
+    // search mode: the beam turns all the way round
+    const rid = s.tiles[city].radars![0].id;
+    expect(applyAction(s, 'p1', { t: 'setRadar', tile: city, radarId: rid, mode: 'spin' as never }).ok).toBe(false);
+    s = must(s, 'p1', { t: 'setRadar', tile: city, radarId: rid, mode: 'search' });
+    expect(s.tiles[city].radars?.[0].mode).toBe('search');
     expect(s.tiles[city].airbases?.p1).toBe(1);
     expect(s.players.find((x) => x.id === 'p1')!.tech).toEqual({ radar: 1, sam: 1 });
   });

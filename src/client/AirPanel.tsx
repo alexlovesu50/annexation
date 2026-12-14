@@ -1,11 +1,12 @@
 // Air defense UI: rules of engagement, research, radar controls and the air-war log.
 import { useState } from 'react';
-import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS , INTERCEPT_RANGE_KM } from '../shared/data';
+import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS, INTERCEPT_RANGE_KM } from '../shared/data';
 import { TILES } from '../shared/map';
-import type { AirPolicy, GameState, Player } from '../shared/types';
+import type { AirPolicy, GameState, Player, RadarMode } from '../shared/types';
 import { act } from './net';
 import { Icon } from './ui-icons';
 import { Cost } from './help';
+import { searchFactor } from '../shared/engine/airdefense';
 
 const POLICY: Record<AirPolicy, [string, string]> = {
   free: ['Weapons free', 'Engage every foreign aircraft your defenses detect.'],
@@ -105,21 +106,29 @@ export function TileAirPanel({ s, p, tile }: { s: GameState; p: Player; tile: nu
             </ul></details></>;
       })()}
       {radars.map((r) => r.owner === p.id
-        ? <RadarControl key={r.id} tile={tile} id={r.id} facing={r.facing} emitting={r.emitting} canAdjust={canAdjust} tier={p.tech?.radar ?? 1} />
+        ? <RadarControl key={r.id} tile={tile} id={r.id} facing={r.facing} emitting={r.emitting} mode={r.mode ?? 'track'} canAdjust={canAdjust} tier={p.tech?.radar ?? 1} />
         : <span key={r.id} style={{ fontSize: 13 }}>📡 {name(r.owner)} radar · {r.emitting ? 'emitting' : 'silent'}</span>)}
     </div>
   );
 }
 
-function RadarControl({ tile, id, facing, emitting, canAdjust, tier }: { tile: number; id: string; facing: number; emitting: boolean; canAdjust: boolean; tier: number }) {
+function RadarControl({ tile, id, facing, emitting, mode, canAdjust, tier }: { tile: number; id: string; facing: number; emitting: boolean; mode: RadarMode; canAdjust: boolean; tier: number }) {
   const [f, setF] = useState(facing);
   const full = RADAR_ARC[tier] >= 360;
+  const search = !full && mode === 'search';
   return (
     <div className="col" style={{ gap: 4, fontSize: 13 }}>
-      <div className="row">📡 <span className="grow">Radar · {RADAR_RANGE_KM[tier]} km{full ? ' · 360°' : ` · ${RADAR_ARC[tier]}° facing ${f}°`}</span>
+      <div className="row">📡 <span className="grow">{full ? `Radar · ${RADAR_RANGE_KM[tier]} km · 360°` : search ? `Radar · ${RADAR_RANGE_KM[tier]} km · 360° sweep` : `Radar · ${RADAR_RANGE_KM[tier]} km · ${RADAR_ARC[tier]}° facing ${f}°`}</span>
         <button className="small" disabled={!canAdjust} onClick={() => act({ t: 'setRadar', tile, radarId: id, emitting: !emitting })}>{emitting ? 'Emitting · turn off' : 'Silent · turn on'}</button>
       </div>
-      {!full && <input type="range" min={0} max={359} step={5} value={f} disabled={!canAdjust}
+      {!full && <div className="row radarmode" style={{ gap: 4 }}>
+        <button className={'small' + (!search ? ' on' : '')} disabled={!canAdjust || !search} onClick={() => act({ t: 'setRadar', tile, radarId: id, mode: 'track' })}
+          title="Hold the beam on one bearing: full detection there, nothing elsewhere. For interception.">🎯 Track</button>
+        <button className={'small' + (search ? ' on' : '')} disabled={!canAdjust || search} onClick={() => act({ t: 'setRadar', tile, radarId: id, mode: 'search' })}
+          title={`Turn the beam all the way round: every direction, at ${Math.round(searchFactor(tier) * 100)}% detection.`}>🔄 Search</button>
+      </div>}
+      {search && <span className="muted" style={{ fontSize: 11 }}>{`The dish turns: every direction is covered, at ${Math.round(searchFactor(tier) * 100)}% of the tracking detection.`}</span>}
+      {!full && !search && <input type="range" min={0} max={359} step={5} value={f} disabled={!canAdjust}
         onChange={(e) => setF(Number(e.target.value))} onPointerUp={() => act({ t: 'setRadar', tile, radarId: id, facing: f })} onKeyUp={() => act({ t: 'setRadar', tile, radarId: id, facing: f })} />}
       {!canAdjust && <span className="muted" style={{ fontSize: 11 }}>Radars are adjusted outside combat movement.</span>}
     </div>

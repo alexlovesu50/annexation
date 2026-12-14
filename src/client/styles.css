@@ -619,3 +619,4 @@ table.mkt th { font-weight: 500; color: var(--muted, #94a3b8); }
 .legend-row .clickable { cursor: pointer; }
 .mktchart { width: 100%; height: auto; display: block; color: inherit; }
 button.danger { background: #b91c1c; color: #fff; }
+.radarmode button.on { background: var(--accent, #f5b62a); color: #111; opacity: 1; }

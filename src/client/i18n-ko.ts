@@ -227,7 +227,8 @@ export const KO: Record<string, string> = {
   'Engage every foreign aircraft your defenses detect.': '방공망이 탐지한 모든 외국 항공기와 교전해요.', 'Weapons tight': '제한 교전',
   'Engage only aircraft entering your territory or attacking your forces.': '내 영토에 들어오거나 내 병력을 공격하는 항공기만 교전해요.',
   'Never engage. Your defenses stay hidden.': '교전하지 않아요. 방공망이 숨겨진 채로 있어요.', 'Research in the purchasing sub-phase': '구매 단계에 연구',
-  'One upgrade per track per turn': '분야마다 턴당 한 단계', 'Emitting · turn off': '전파 발신 중 · 끄기', 'Silent · turn on': '침묵 · 켜기',
+  'One upgrade per track per turn': '분야마다 턴당 한 단계', 'Emitting · turn off': '전파 발신 중 · 끄기', '🎯 Track': '🎯 추적', '🔄 Search': '🔄 수색',
+  'Hold the beam on one bearing: full detection there, nothing elsewhere. For interception.': '빔을 한 방향에 고정: 그쪽은 최대 탐지, 다른 쪽은 못 봐요. 요격용.', 'Silent · turn on': '침묵 · 켜기',
   'Space': '우주', 'Research Space Launch': '우주 발사 연구', 'Launch low-orbit': '저궤도 발사', 'Geostationary satellites cannot see the polar regions.': '정지궤도 위성은 극지방을 볼 수 없어요.',
   'Space Launch lets you put satellites in orbit and fire anti-satellite missiles.': '우주 발사 기술로 위성을 궤도에 올리고 위성 요격 미사일을 쏠 수 있어요.',
   "Geostationary satellite: hangs over one territory and watches it and its neighbours every phase. Lifts the fog there, forecasts next turn's weather, and halves the weather's effect on your troops' sight in battles there. Can be re-aimed once per turn. Out of reach of anti-satellite missiles.":

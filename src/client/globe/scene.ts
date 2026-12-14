@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
-import type { AirEvent, Nuke, Satellite, TileState, Unit, UnitType } from '../../shared/types';
+import type { AirEvent, Nuke, RadarSite, Satellite, TileState, Unit, UnitType } from '../../shared/types';
 import { leoGround, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit } from './models';
 import { realStructure, spinParts } from './assets';
+import { animateRadars, rigRadar, type RadarRig } from './radar';
 import { Fx } from './fx';
 import { airbase, bunker, emptyAnim, enrichment, farm, mine, pumpjack, radar, type Animated } from './facilities';
 import type { EarthImages } from './assets';
@@ -34,6 +35,7 @@ export class GlobeScene {
   private units = new THREE.Group();
   private facilities = new THREE.Group();
   private facAnim: Animated = emptyAnim();
+  private radarRigs: RadarRig[] = [];
   private facKey = '';
   private movers: Mover[] = [];
   private flyers: Flyer[] = [];
@@ -284,13 +286,15 @@ export class GlobeScene {
   /** Structure models arrived: rebuild the facilities with them. */
   structuresChanged() { this.facKey = ''; }
 
-  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = [], renewables: Record<number, string> = {}) {
-    const key = JSON.stringify([tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), renewables]);
+  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = [], renewables: Record<number, string> = {}, view: { me: string | null; radarTier: number } = { me: null, radarTier: 0 }) {
+    const key = JSON.stringify([tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), renewables, view]);
     if (key === this.facKey) return;
     this.facKey = key;
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
     this.facAnim = emptyAnim();
+    this.radarRigs = [];
     const a = this.facAnim;
+    const radarOf = new Map<THREE.Object3D, { site: RadarSite; dish: THREE.Object3D | null }>();
     // slots around the tile centre (map units), clear of the city badges and the unit stacks
     const SLOTS: [number, number][] = [[-11, -1], [11, -1], [-12, 9], [12, 9], [0, -13], [-4, 15], [6, 15]];
     tiles.forEach((ts, t) => {
@@ -304,10 +308,10 @@ export class GlobeScene {
       many(ts.enrichment, () => enrichment(accent, a));
       for (const [o, n] of Object.entries(ts.airbases ?? {})) many(n, () => airbase(colors[o] ?? accent));
       for (const r of ts.radars ?? []) {
-        const m = realStructure('radar', colors[r.owner] ?? accent, 1, 0.3);
-        // an emitting radar turns its dish
-        if (m && r.emitting) for (const s of spinParts(m)) a.spin.push({ ...s, speed: 0.9 });
-        items.push(m ?? radar(colors[r.owner] ?? accent, r.emitting, a));
+        // dish and beam are aimed (or kept turning) once the station is placed, below
+        const m = realStructure('radar', colors[r.owner] ?? accent, 1, 0.3) ?? radar(colors[r.owner] ?? accent, false, a);
+        radarOf.set(m, { site: r, dish: spinParts(m)[0]?.obj ?? null });
+        items.push(m);
       }
       // nuclear missiles deployed here (not at sea, not in flight) stand on their launch trucks
       for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const m = realStructure('mrbm_launcher', colors[n.owner] ?? accent, n.kind === 'ICBM' ? 1.35 : 1.1, 0.55); if (m) items.push(m); }
@@ -322,11 +326,18 @@ export class GlobeScene {
       items.forEach((obj, i) => {
         const [dx, dy] = SLOTS[i % SLOTS.length];
         const ring = Math.floor(i / SLOTS.length);
-        const pos = mapToVec(TILES[t].x + dx * k * (1 + ring * 0.5), TILES[t].y + dy * k * (1 + ring * 0.5));
+        const mx = TILES[t].x + dx * k * (1 + ring * 0.5), my = TILES[t].y + dy * k * (1 + ring * 0.5);
+        const pos = mapToVec(mx, my);
         const { east } = frameAt(pos);
         obj.scale.multiplyScalar(UNIT_SIZE * 1.25 * k);
         orient(obj, pos.multiplyScalar(1.0003), east);
         this.facilities.add(obj);
+        const rd = radarOf.get(obj);
+        if (rd) {
+          const { rig, beam } = rigRadar(obj, rd.dish, mx, my, rd.site, view.radarTier, rd.site.owner === view.me);
+          this.radarRigs.push(rig);
+          if (beam) this.facilities.add(beam);
+        }
       });
     });
   }
@@ -623,6 +634,7 @@ export class GlobeScene {
     }
     for (const r of this.facAnim.rock) r.obj.rotation.z = Math.sin(time * r.speed + r.ph) * r.amp;
     for (const sp of this.facAnim.spin) sp.obj.rotation[sp.axis] += dt * sp.speed;
+    animateRadars(this.radarRigs, dt);
     if (this.facAnim.smoke.length && Math.random() < dt * 3) {
       const v = this.facAnim.smoke[Math.floor(Math.random() * this.facAnim.smoke.length)];
       this.fx.smoke(v.getWorldPosition(new THREE.Vector3()), 0.15);

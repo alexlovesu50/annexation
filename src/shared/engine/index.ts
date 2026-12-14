@@ -116,7 +116,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'buy': return buy(s, pid, a);
     case 'buyEnrichTech': return buyEnrichTech(s, pid);
     case 'buyTech': return buyTech(s, pid, a.track);
-    case 'setRadar': return setRadar(s, pid, a.tile, a.radarId, a.facing, a.emitting);
+    case 'setRadar': return setRadar(s, pid, a.tile, a.radarId, a.facing, a.emitting, a.mode);
     case 'fixCapital': return fixCapital(s, pid);
     case 'move': return moveUnits(s, pid, a.unitIds, a.dest, a.raid, a.altitude);
     case 'load': return loadCargo(s, pid, a.cargo, a.carrier);

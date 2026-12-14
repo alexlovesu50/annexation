@@ -101,7 +101,9 @@ export interface TileState {
 /** What a strategic raid aims at: the cities (development) or one kind of facility. */
 export type RaidTarget = 'dev' | 'enrichment' | 'oil' | 'iron' | 'grain' | 'airbase' | 'radar' | 'bunker';
 
-export interface RadarSite { id: string; owner: string; facing: number; emitting: boolean }
+/** A radar either holds its beam on one bearing (track: full strength there) or turns it all the way round (search: every direction, weaker). */
+export type RadarMode = 'track' | 'search';
+export interface RadarSite { id: string; owner: string; facing: number; emitting: boolean; mode?: RadarMode }
 export type TechTrack = 'radar' | 'sam' | 'avionics' | 'ecm' | 'stealth';
 export type AirPolicy = 'free' | 'tight' | 'hold';
 export type Altitude = 'high' | 'low';
@@ -463,7 +465,7 @@ export type Action =
   | { t: 'launchAsat'; satId: string; from: number }
   | { t: 'setAirPolicy'; policy: AirPolicy }
   | { t: 'deploy'; unitIds?: string[]; facing?: number; stance?: Stance; auto?: boolean }
-  | { t: 'setRadar'; radarId: string; tile: number; facing?: number; emitting?: boolean }
+  | { t: 'setRadar'; radarId: string; tile: number; facing?: number; emitting?: boolean; mode?: RadarMode }
   | { t: 'fixCapital' }
   | { t: 'move'; unitIds: string[]; dest: number; raid?: RaidTarget; altitude?: Altitude }
   | { t: 'load'; cargo: string[]; carrier: string }
