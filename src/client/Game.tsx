@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
-import { findPath } from '../shared/engine/military';
+import { reachAll, type PathResult } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
 import { capitalLocation, cityTotal, isFriendlyTile, movesLeft, RAID_LABEL, raidTargetsAt, unfriendlyOwners, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
 import { ownedEnrichment } from '../shared/engine/economy';
@@ -46,6 +46,16 @@ const TAB_LABEL: Record<Tab, string> = { command: 'Command', nation: 'Nation', p
 type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | null;
 
 
+/** Paths are searched once per game state (states are never changed in place on the client), unit kind, owner and tile. */
+const reachCache = new WeakMap<GameState, Map<string, Map<number, PathResult>>>();
+function reachOf(s: GameState, u: Unit) {
+  let m = reachCache.get(s);
+  if (!m) { m = new Map(); reachCache.set(s, m); }
+  const k = `${u.owner}|${u.tile}|${u.type}`;
+  let r = m.get(k);
+  if (!r) { r = reachAll(s, u); m.set(k, r); }
+  return r;
+}
 export function Game({ s, me }: { s: GameState; me: string }) {
   const p = s.players.find((x) => x.id === me)!;
   setPriceLevel(p?.fin?.priceLevel);
@@ -91,10 +101,12 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     const range = Math.min(14, Math.max(...top.map((u) => movesLeft(u) + oilPts)));
     const cand = new Set<number>();
     for (const tile of new Set(top.map((u) => u.tile))) for (const [t] of tilesWithin(tile, range)) cand.add(t);
+    // one search per unit kind and starting tile, shared by the whole stack
+    const reaches = top.map((u) => reachOf(s, u));
     for (const t of cand) {
       let needsOil = false;
-      if (top.every((u) => {
-        const path = findPath(s, u, t);
+      if (top.every((u, i) => {
+        const path = u.tile === t ? null : reaches[i].get(t) ?? null;
         if (path && !path.unloadAll && path.cost > movesLeft(u)) needsOil = true;
         return path && (path.unloadAll || path.cost <= movesLeft(u) + oilPts);
       })) {
@@ -161,7 +173,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     let oil = s.phase === 'mil_move' && s.movesThisTurn > 0 ? 1 : 0;
     for (const u of movers) {
       if (u.carriedBy && selUnits.has(u.carriedBy)) continue;
-      const path = findPath(s, u, t);
+      const path = u.tile === t ? null : reachOf(s, u).get(t) ?? null;
       if (path && !path.unloadAll && path.cost > movesLeft(u)) oil += Math.ceil((path.cost - movesLeft(u)) / 2);
     }
     return oil;

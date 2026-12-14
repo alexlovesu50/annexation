@@ -155,89 +155,96 @@ function regenerateIndependent(s: GameState, id: string) {
 }
 
 // ---------- Pathfinding ----------
-interface PathResult { cost: number; unloadAll: boolean; from: number }
+export interface PathResult { cost: number; unloadAll: boolean; from: number }
 
 function blockedFor(s: GameState, tile: number, pid: string) {
   return unfriendlyOwners(s, tile, pid, true).some((o) => unitsAt(s, tile, o).some((u) => !u.raid));
 }
 
-function ownTransportWithRoom(s: GameState, tile: number, pid: string, extra: Map<string, number>) {
-  return unitsAt(s, tile).some((t) => t.type === 'transport' && welcomes(s, t.owner, pid, tile)
-    && cargoOf(s, t.id).length + (extra.get(t.id) ?? 0) < TRANSPORT_CAPACITY);
-}
-
 export function findPath(s: GameState, u: Unit, dest: number): PathResult | null {
   if (u.tile === dest) return null;
-  const dom = domainOf(u.type);
-  const pid = u.owner;
-  if (dom === 'air') return bfs(s, u.tile, dest, () => true, () => false);
-  if (dom === 'sea') {
-    if (!isSea(dest)) return null;
-    return bfs(s, u.tile, dest, (t) => isSea(t), (t) => blockedFor(s, t, pid));
-  }
-  // land unit: 0-1 BFS with transport chains. state = tile; at sea costs 0 between transports
-  const none = new Map<string, number>();
-  const startAtSea = isSea(u.tile);
-  const dist = new Map<number, number>([[u.tile, 0]]);
-  const prev = new Map<number, number>();
-  const deque: number[] = [u.tile];
-  let best: PathResult | null = null;
-  while (deque.length) {
-    const t = deque.shift()!;
-    const d = dist.get(t)!;
-    for (const n of TILES[t].neighbors) {
-      let nd: number;
-      if (isLand(n)) {
-        if (isSea(t)) {
-          // disembark: ends the move, costs all remaining points
-          if (n === dest && (best === null || d < best.cost)) best = { cost: d, unloadAll: true, from: t };
-          continue;
-        }
-        nd = d + 1;
-        if (n !== dest && blockedFor(s, n, pid)) continue;
-      } else {
-        if (!ownTransportWithRoom(s, n, pid, none) && !(startAtSea && n === u.tile)) continue;
-        if (blockedFor(s, n, pid) && n !== dest) continue;
-        nd = d;
-      }
-      if (n === dest && isLand(n)) {
-        if (best === null || nd < best.cost) best = { cost: nd, unloadAll: false, from: t };
-        continue;
-      }
-      if (nd < (dist.get(n) ?? Infinity)) {
-        dist.set(n, nd);
-        prev.set(n, t);
-        if (nd === d) deque.unshift(n); else deque.push(n);
-      }
-    }
-  }
-  if (isSea(dest)) {
-    const d = dist.get(dest);
-    if (d === undefined) return null;
-    return { cost: d, unloadAll: false, from: prev.get(dest) ?? u.tile };
-  }
-  return best;
+  return reachAll(s, u).get(dest) ?? null;
 }
 
-function bfs(s: GameState, from: number, dest: number, passable: (t: number) => boolean, blocked: (t: number) => boolean): PathResult | null {
-  const dist = new Map([[from, 0]]);
-  const prev = new Map<number, number>();
-  let frontier = [from];
-  while (frontier.length) {
-    const next: number[] = [];
-    for (const t of frontier) {
-      for (const n of TILES[t].neighbors) {
-        if (dist.has(n) || !passable(n)) continue;
-        dist.set(n, dist.get(t)! + 1);
-        prev.set(n, t);
-        if (n === dest) return { cost: dist.get(n)!, unloadAll: false, from: t };
-        if (!blocked(n)) next.push(n);
+/** Who stands where, gathered in one pass over the units: tiles a player cannot pass through, and tiles with a
+ *  transport that would take more of their land units. */
+function occupancy(s: GameState, pid: string) {
+  const byTile = new Map<number, Unit[]>();
+  const cargo = new Map<string, number>();
+  for (const u of Object.values(s.units)) {
+    const l = byTile.get(u.tile); if (l) l.push(u); else byTile.set(u.tile, [u]);
+    if (u.carriedBy) cargo.set(u.carriedBy, (cargo.get(u.carriedBy) ?? 0) + 1);
+  }
+  const blocked = new Set<number>(), ferry = new Set<number>();
+  const welcome = new Map<string, boolean>();
+  for (const [t, us] of byTile) {
+    welcome.clear();
+    const ok = (o: string) => { let w = welcome.get(o); if (w === undefined) { w = welcomes(s, o, pid, t); welcome.set(o, w); } return w; };
+    // same rule as blockedFor: an unfriendly owner with a unit that is not a raider
+    const hostile = new Set<string>();
+    for (const x of us) if (x.owner !== pid && !ok(x.owner)) hostile.add(x.owner);
+    if (us.some((x) => hostile.has(x.owner) && !x.raid)) blocked.add(t);
+    if (us.some((x) => x.type === 'transport' && ok(x.owner) && (cargo.get(x.id) ?? 0) < TRANSPORT_CAPACITY)) ferry.add(t);
+  }
+  return { blocked, ferry };
+}
+
+/**
+ * Where unit `u` can go from where it stands: the cheapest path to every reachable tile, in one search.
+ * Land units walk (1 per step), ride own or welcoming transports at sea for free and land from them by using up the move;
+ * ships keep to the sea; aircraft fly anywhere. A tile with unfriendly units can be the end of a path, never a step on it.
+ */
+export function reachAll(s: GameState, u: Unit): Map<number, PathResult> {
+  const out = new Map<number, PathResult>();
+  const dom = domainOf(u.type);
+  const { blocked, ferry } = occupancy(s, u.owner);
+  if (dom === 'air' || dom === 'sea') {
+    const dist = new Map([[u.tile, 0]]);
+    let frontier = [u.tile];
+    while (frontier.length) {
+      const next: number[] = [];
+      for (const t of frontier) for (const n of TILES[t].neighbors) {
+        if (dist.has(n) || (dom === 'sea' && !isSea(n))) continue;
+        const d = dist.get(t)! + 1;
+        dist.set(n, d);
+        out.set(n, { cost: d, unloadAll: false, from: t });
+        if (dom === 'air' || !blocked.has(n)) next.push(n);
+      }
+      frontier = next;
+    }
+    return out;
+  }
+  // land unit: 0-1 search by cost layers (steps between transports at sea cost nothing)
+  const startAtSea = isSea(u.tile);
+  const dist = new Map<number, number>([[u.tile, 0]]);
+  const offer = (n: number, r: PathResult) => {
+    const o = out.get(n);
+    // cheapest wins; on a tie, walking in (which keeps the moves left) beats landing from a ship
+    if (!o || r.cost < o.cost || (r.cost === o.cost && o.unloadAll && !r.unloadAll)) out.set(n, r);
+  };
+  let cur = [u.tile], next: number[] = [], d = 0;
+  while (cur.length || next.length) {
+    if (!cur.length) { cur = next; next = []; d++; continue; }
+    const t = cur.pop()!;
+    if (dist.get(t) !== d) continue;
+    for (const n of TILES[t].neighbors) {
+      if (isLand(n)) {
+        if (isSea(t)) { offer(n, { cost: d, unloadAll: true, from: t }); continue; }   // disembark: ends the move
+        offer(n, { cost: d + 1, unloadAll: false, from: t });
+        if (blocked.has(n)) continue;
+        if (d + 1 < (dist.get(n) ?? Infinity)) { dist.set(n, d + 1); next.push(n); }
+      } else {
+        if (!ferry.has(n) && !(startAtSea && n === u.tile)) continue;
+        if (d < (dist.get(n) ?? Infinity)) {
+          dist.set(n, d);
+          offer(n, { cost: d, unloadAll: false, from: t });
+          if (!blocked.has(n)) cur.push(n);
+        }
       }
     }
-    frontier = next;
   }
-  void s;
-  return null;
+  out.delete(u.tile);
+  return out;
 }
 
 // ---------- Move action ----------
