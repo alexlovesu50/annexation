@@ -282,5 +282,8 @@ export const KO: Record<string, string> = {
   'Each airbase allows 4 sorties per turn; up to 3 airbases per territory. Range grows with avionics research.': '비행장 하나당 턴마다 4회 출격, 영토당 비행장은 최대 3개. 항전 연구로 사거리가 늘어요.',
   'Your air-defence policy (Weapons free / tight / hold) decides whom they engage.': '방공 방침(자유 교전 / 제한 교전 / 교전 안 함)에 따라 누구와 싸울지 정해져요.',
   'Interceptions cost nothing extra: a fighter\'s upkeep is the same whether it flies or waits.': '요격에 추가 비용은 없어요. 전투기 유지비는 출격하든 대기하든 같아요.',
-'Close': '닫기', 'Yes': '예', 'No': '아니요', 'OK': '확인',
+'Development you pay at the start of every turn to keep your units. If you cannot pay, you must disband units. Fighting costs extra: units that fought use up grain, iron or oil at the end of the turn.': '유닛을 유지하려고 매 턴 시작에 내는 개발력. 못 내면 유닛을 해산해야 해요. 전투는 추가 비용이 들어요: 싸운 유닛은 턴이 끝날 때 곡물·철·석유를 소모해요.',
+  'Your army costs development every turn. It is paid automatically if you can afford it; otherwise disband units first. Units that fought last turn also used up grain, iron or oil.': '군대는 매 턴 개발력을 소모해요. 감당할 수 있으면 자동으로 지불되고, 아니면 먼저 유닛을 해산해야 해요. 지난 턴에 싸운 유닛은 곡물·철·석유도 소모했어요.',
+  'Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in development (2 each).': '싸운 유닛(전투·폭격·요격)은 탄약·연료·식량을 소모하고, 턴이 끝날 때 차감돼요. 모자란 자원은 개발력으로 내요(1개당 2).',
+  'Close': '닫기', 'Yes': '예', 'No': '아니요', 'OK': '확인',
 };

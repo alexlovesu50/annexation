@@ -737,6 +737,8 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
       <div className="section"><h3><span className="swatch" style={{ background: p.color }} />{p.name}</h3>
         <span className="iconline"><Icon n="flag" /> Capital: {cap !== null ? TILES[cap].name : '—'}{p.capitalGeneral ? ' (floating on a general)' : ''}</span>
         <span className="iconline" data-tip={HELP.upkeep}><Icon n="upkeep" /> Upkeep next turn: <b>{upkeepOf(s, p.id)}</b> <Icon n="dev" size={13} /></span>
+        {(p.warDebt ?? 0) > 0 && <span className="iconline" style={{ color: '#ffb4a2' }}>{`${p.warDebt} development owed for combat supplies: taken from next turn's income.`}</span>}
+        {p.lastWarCost && <span className="iconline muted" style={{ fontSize: 12 }} data-tip="Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in development (2 each).">{`Last turn's fighting (${p.lastWarCost.units} units): ${(['grain', 'iron', 'oil'] as const).filter((k) => p.lastWarCost![k]).map((k) => `${p.lastWarCost![k]} ${k}`).join(', ')}${p.lastWarCost.dev ? ` + ${p.lastWarCost.dev} development` : ''}`}</span>}
         {p.pendingDevLoss > 0 && <span className="iconline" style={{ color: '#ff8a80' }}><Icon n="missile" /> Bombing will cost {p.pendingDevLoss} development next turn</span>}
       </div>
       <div className="section"><h3><Icon n="land" size={14} />Deployment</h3><AutoDeployButton s={s} p={p} /></div>

@@ -80,6 +80,14 @@ export function wellCost(n: number) {
 export const SIZE_LABEL = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Huge' } as const;
 
 export const ENRICHMENT_COST = { dev: 20, grain: 0, iron: 10, oil: 0 };
+/** Combat supplies: what each unit that fought this turn (battle, raid, interception) uses up.
+ *  Charged at the end of the turn; anything missing is paid in development (2 per unit of resource), or owed with next upkeep. */
+export const WAR_COST: Record<UnitType, { grain?: number; iron?: number; oil?: number }> = {
+  infantry: { grain: 1 }, general: { grain: 1 }, mech: { grain: 1, oil: 1 }, tank: { oil: 1, iron: 1 }, artillery: { iron: 2 },
+  sam: { iron: 1 }, aaa: { iron: 1 }, fighter: { oil: 2 }, bomber: { oil: 2, iron: 1 },
+  destroyer: { oil: 1, iron: 1 }, cruiser: { oil: 1, iron: 1 }, battleship: { oil: 2, iron: 2 }, carrier: { oil: 2 }, submarine: { oil: 1, iron: 1 }, transport: { oil: 1 },
+};
+export const WAR_SHORT_DEV = 2;
 export const BUNKER_COST = { dev: 20, grain: 4, iron: 4, oil: 4 };
 export const NUKE_COST = { dev: 12, uranium: 6 };
 export const ENRICH_TECH_COSTS = [

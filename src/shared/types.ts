@@ -163,6 +163,10 @@ export interface Player {
   indepGifts?: Record<string, number>;
   pendingDevLoss: number;          // from strategic bombing, applied next collection
   upkeepPaid: boolean;
+  /** combat supplies (ammunition, fuel, rations) the nation could not cover last turn, added to the next upkeep */
+  warDebt?: number;
+  /** what last turn's fighting cost */
+  lastWarCost?: { units: number; grain: number; iron: number; oil: number; dev: number };
 }
 
 export type Phase =

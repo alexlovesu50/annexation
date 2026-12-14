@@ -22,6 +22,8 @@ export function startEconomicPhase(s: GameState, first = false) {
   for (const p of s.players) { p.capitalMovedThisTurn = false; p.upkeepPaid = false; }
   annexCities(s);
   collectResources(s, first);
+  // combat supplies owed from last turn come out of the new income first
+  for (const p of s.players) if (p.warDebt) { const pay = Math.min(p.res.dev, p.warDebt); p.res.dev -= pay; p.warDebt -= pay; if (!p.warDebt) p.warDebt = undefined; }
   if (checkVictory(s)) return;
   setSubphase(s, 'econ_reconstitute');
 }

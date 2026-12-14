@@ -81,6 +81,9 @@ const SIZE_KO: Record<string, string> = { Small: '소형', Medium: '중형', Lar
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^(\d+) aircraft cannot land here and will be lost at the end of the turn\. In the regroup step, move them to your own land \(or a carrier\)\.$/, (_, n) => `항공기 ${n}대가 여기에 착륙할 수 없어 턴이 끝나면 잃어요. 재정비 단계에 내 땅(또는 항공모함)으로 옮기세요.`],
   [/^✈ (\d+) fighters? on alert here: scramble against detected enemy aircraft within (\d+) km\.$/, (_, n, km) => `✈ 전투기 ${n}대 대기 중: 탐지된 적기가 ${km}km 안에 오면 출격해요.`],
+  [/^(\d+) development owed for combat supplies: taken from next turn's income\.$/, (_, n) => `전투 보급 미납 개발력 ${n}: 다음 턴 수입에서 차감돼요.`],
+  [/^Last turn's fighting \((\d+) units\): (.*)$/, (_, n, r) => `지난 턴 전투(유닛 ${n}): ${r.replace(/grain/g, '곡물').replace(/iron/g, '철').replace(/oil/g, '석유').replace(/development/g, '개발력')}`],
+  [/^Combat supplies for (\d+) units? that fought: (.*)$/, (_, n, r) => `싸운 유닛 ${n}개의 전투 보급: ${r.replace(/grain/g, '곡물').replace(/iron/g, '철').replace(/oil/g, '석유').replace(/development to cover what was missing/, '개발력(부족분 대체)').replace(/taken from next turn's income/, '다음 턴 수입에서 차감')}`],
   [/^Turn (\d+)$/, (_, n) => `${n}턴`],
   [/^Capital of (.+)$/, (_, n) => `${n}의 수도`],
   [/^(.+): (\d+) cit(?:y|ies)$/, (_, n, k) => `${n}: 도시 ${k}개`],

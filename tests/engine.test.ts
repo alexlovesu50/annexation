@@ -273,3 +273,26 @@ describe('beachheads', () => {
     expect(s.tiles[far].cities.p1).toBe(1);
   });
 });
+
+describe('combat supplies', () => {
+  it('units that fought use up resources; shortfalls are paid in development or owed with upkeep', async () => {
+    const { chargeWarCosts } = await import('../src/shared/engine/military');
+    const { upkeepOf } = await import('../src/shared/engine/helpers');
+    const s = setupTwoPlayer();
+    const p = s.players.find((x) => x.id === 'p1')!;
+    const tile = Object.values(s.units).find((u) => u.owner === 'p1')!.tile;
+    const tank = addUnit(s, 'tank', 'p1', tile), inf = addUnit(s, 'infantry', 'p1', tile);
+    for (const u of Object.values(s.units)) u.fought = false;
+    tank.fought = true; inf.fought = true;
+    p.res.grain = 5; p.res.iron = 5; p.res.oil = 0; p.res.dev = 10;
+    const base = upkeepOf(s, 'p1');
+    chargeWarCosts(s);
+    expect(p.res.grain).toBe(4); expect(p.res.iron).toBe(4);   // rations + tank shells
+    expect(p.res.dev).toBe(8);                                 // 1 missing oil -> 2 development
+    expect(p.lastWarCost).toMatchObject({ units: 2, oil: 1, dev: 2 });
+    p.res.dev = 0; p.res.oil = 0;
+    chargeWarCosts(s);
+    expect(p.warDebt).toBe(2);
+    expect(upkeepOf(s, 'p1')).toBe(base);                      // never blocks upkeep: taken from the next income
+  });
+});

@@ -1,5 +1,5 @@
 // Military phase: movement, transports, aircraft, raids, sacking, non-combat. Manual 6.4.0 §II B, §IV A.
-import { CARRIER_CAPACITY, TRANSPORT_CAPACITY, UNITS } from '../data';
+import { CARRIER_CAPACITY, TRANSPORT_CAPACITY, UNITS, WAR_COST, WAR_SHORT_DEV } from '../data';
 import { TILES, isLand, isSea, mountainBetween } from '../map';
 import type { GameState, Unit } from '../types';
 import {
@@ -87,6 +87,7 @@ export function afterCombat(s: GameState) {
 
 /** End of turn: aircraft landing, independents regenerate, next economic phase. */
 export function endNonCombat(s: GameState) {
+  chargeWarCosts(s);
   const foughtTiles = new Set(s.battles.filter((b) => b.domain !== 'air').map((b) => b.tile));
   for (const u of Object.values(s.units)) {
     if (domainOf(u.type) !== 'air' || !s.units[u.id]) continue;
@@ -102,6 +103,35 @@ export function endNonCombat(s: GameState) {
   syncNukeOwnership(s);
   for (const p of s.players) if (p.isIndependent) regenerateIndependent(s, p.id);
   startEconomicPhase(s);
+}
+
+/** Units that fought this turn used up ammunition, fuel and rations. */
+export function chargeWarCosts(s: GameState) {
+  for (const p of s.players) {
+    if (p.isIndependent || !p.alive) continue;
+    const used = { grain: 0, iron: 0, oil: 0 };
+    let units = 0;
+    for (const u of Object.values(s.units)) {
+      if (u.owner !== p.id || !u.fought) continue;
+      units++;
+      const c = WAR_COST[u.type];
+      used.grain += c.grain ?? 0; used.iron += c.iron ?? 0; used.oil += c.oil ?? 0;
+    }
+    if (!units) { p.lastWarCost = undefined; continue; }
+    let short = 0;
+    for (const k of ['grain', 'iron', 'oil'] as const) {
+      const take = Math.min(p.res[k], used[k]);
+      p.res[k] -= take;
+      short += used[k] - take;
+    }
+    const dev = short * WAR_SHORT_DEV;
+    const now = Math.min(p.res.dev, dev);
+    p.res.dev -= now;
+    if (dev > now) p.warDebt = (p.warDebt ?? 0) + dev - now;
+    p.lastWarCost = { units, grain: used.grain, iron: used.iron, oil: used.oil, dev };
+    const parts = (['grain', 'iron', 'oil'] as const).filter((k) => used[k]).map((k) => `${used[k]} ${k}`);
+    systemChat(s, `Combat supplies for ${units} unit${units > 1 ? 's' : ''} that fought: ${parts.join(', ')}${dev ? `; ${dev} development to cover what was missing${dev > now ? ` (${dev - now} taken from next turn's income)` : ''}` : ''}.`, [p.id]);
+  }
 }
 
 function regenerateIndependent(s: GameState, id: string) {

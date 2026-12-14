@@ -17,7 +17,7 @@ export const RES_SHORT: Record<ResKey, string> = { dev: 'D', grain: 'G', iron: '
 
 export const HELP = {
   cities: 'Cities you own in total. Each city produces development every turn and lets its territory place one purchase per turn.',
-  upkeep: 'Development you pay at the start of every turn to keep your units. If you cannot pay, you must disband units.',
+  upkeep: 'Development you pay at the start of every turn to keep your units. If you cannot pay, you must disband units. Fighting costs extra: units that fought use up grain, iron or oil at the end of the turn.',
   ready: 'Press when you are done with this step. The game moves on once every player is ready.',
   readyNow: 'Everyone else is ready: the game is waiting for you.',
   doneMoving: 'Pass automatically on every remaining round of this movement step. Press again to take part again.',
