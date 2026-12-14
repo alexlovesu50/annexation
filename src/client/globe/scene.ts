@@ -30,6 +30,8 @@ export class GlobeScene {
   controls: OrbitControls;
   canvas: HTMLCanvasElement;
   tex: THREE.CanvasTexture;
+  baseCanvas: HTMLCanvasElement;
+  baseTex: THREE.CanvasTexture;
   private globe: THREE.Mesh;
   private clouds: THREE.Mesh;
   private units = new THREE.Group();
@@ -142,13 +144,30 @@ export class GlobeScene {
     this.camera.add(rim);
 
     // earth
-    this.canvas = document.createElement('canvas');
-    this.canvas.width = TEX_W; this.canvas.height = TEX_H;
-    this.tex = new THREE.CanvasTexture(this.canvas);
-    this.tex.colorSpace = THREE.SRGBColorSpace;
-    this.tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-    this.globe = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 128), new THREE.MeshStandardMaterial({ map: this.tex, roughness: 0.82, metalness: 0.05 }));
+    // two textures: the ground (painted once per map mode) and, over it, ownership, fog and markers
+    // (repainted as the game changes; clearing and redrawing only this layer keeps late-game updates cheap)
+    const canvasTex = (transparent: boolean) => {
+      const cv = document.createElement('canvas');
+      cv.width = TEX_W; cv.height = TEX_H;
+      const t = new THREE.CanvasTexture(cv);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      if (transparent) t.premultiplyAlpha = false;
+      return { cv, t };
+    };
+    const ground = canvasTex(false), over = canvasTex(true);
+    this.baseCanvas = ground.cv; this.baseTex = ground.t;
+    this.canvas = over.cv; this.tex = over.t;
+    const sphere = new THREE.SphereGeometry(1, 192, 128);
+    this.globe = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ map: this.baseTex, roughness: 0.82, metalness: 0.05 }));
     this.scene.add(this.globe);
+    const skin = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({
+      map: this.tex, transparent: true, depthWrite: false, roughness: 0.82, metalness: 0.05,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    }));
+    skin.renderOrder = -1;   // first of the see-through layers, right on the ground
+    skin.raycast = () => {};  // picking hits the globe itself
+    this.globe.add(skin);
 
     // atmosphere glow
     const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.05, 96, 64), new THREE.ShaderMaterial({
@@ -242,6 +261,7 @@ export class GlobeScene {
   }
 
   textureChanged() { this.tex.needsUpdate = true; }
+  baseChanged() { this.baseTex.needsUpdate = true; }
 
   /** Real relief and city lights once the optional earth textures are available. */
   setEarth(e: EarthImages) {

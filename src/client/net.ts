@@ -1,6 +1,7 @@
 import { io } from 'socket.io-client';
 import { useEffect, useState } from 'react';
 import type { Action, GameState } from '../shared/types';
+import { share } from './share';
 import { shortFromError } from './help';
 
 export const socket = io({ autoConnect: true });
@@ -67,7 +68,8 @@ const emit = () => listeners.forEach((l) => l());
 
 let named = '';
 socket.on('state', (s: GameState) => {
-  current = s;
+  // keep unchanged parts of the previous state, so the screen only redoes what actually changed
+  current = current && current.id === s.id ? share(current, s) : s;
   const sess = loadSession(), mine = s.players.find((p) => p.id === me)?.name;
   if (sess && mine && named !== sess.roomId + mine) { named = sess.roomId + mine; rememberGame(sess, mine); }
   emit();

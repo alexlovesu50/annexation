@@ -41,11 +41,53 @@ function background() {
   return bg;
 }
 
+/** The map is drawn twice, the second copy shifted one map width left, so territories cross the 180° seam.
+ *  A territory is drawn in a copy only if it (with its markers, `m` map units around it) lands on the canvas. */
+const onCanvas = (box: [number, number, number, number], dx: number, m = 0) => box[2] + dx > -m && box[0] + dx < MAP.width + m;
+
+/** The globe's own texture: everything that never changes during a game (sea, terrain, coast glow, mountains).
+ *  Painted once per map mode and imagery; ownership, fog and markers go on the overlay (paintMap). */
+export function paintBase(cv: HTMLCanvasElement, mode: MapMode, earth?: HTMLImageElement) {
+  const c = cv.getContext('2d')!;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  if (earth) c.drawImage(earth, 0, 0, TEX_W, TEX_H);
+  else { c.drawImage(background(), 0, 0); bg = null; }   // the speckled ocean lives on in this layer
+  const sat = !!earth;
+  const geoms = tileGeoms();
+  for (const dx of [OX, OX - MAP.width]) {
+    c.setTransform(S, 0, 0, S, dx * S, OY * S);
+    c.lineJoin = 'round';
+    // sea cells: faint variation
+    for (const t of TILES) {
+      if (t.kind !== 'sea' || !onCanvas(geoms[t.id].box, dx, 2)) continue;
+      if (!sat) { c.fillStyle = t.id % 3 ? 'rgba(20,60,110,.18)' : 'rgba(40,90,150,.16)'; c.fill(geoms[t.id].path); }
+      c.strokeStyle = 'rgba(160,200,255,.08)'; c.lineWidth = 0.6; c.stroke(geoms[t.id].path);
+    }
+    // coast glow
+    if (!sat) {
+      c.save(); c.shadowColor = 'rgba(120,200,255,.9)'; c.shadowBlur = 10 * S;
+      c.fillStyle = '#2c3a2a';
+      for (const t of TILES) if (t.kind === 'land' && onCanvas(geoms[t.id].box, dx, 12)) c.fill(geoms[t.id].path);
+      c.restore();
+    }
+    // ground: resource terrain (with satellite imagery only a light tint in terrain view)
+    for (const t of TILES) {
+      if (t.kind !== 'land' || !onCanvas(geoms[t.id].box, dx, 2)) continue;
+      const terrain = t.desolate ? '#6b604a' : DEPOSIT_FILL[t.deposit ?? 'grain'][(t.richness ?? 1) - 1];
+      if (!sat) { c.fillStyle = terrain; c.fill(geoms[t.id].path); }
+      else if (mode === 'terrain') { c.fillStyle = terrain + '40'; c.fill(geoms[t.id].path); }
+    }
+    // mountains
+    c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const m of MAP.mountainMarks) { if (m.x + dx < -5 || m.x + dx > MAP.width + 5) continue; c.fillStyle = '#e2b77a'; c.fillText('▲', m.x, m.y); }
+  }
+}
+
+/** The overlay over the globe (transparent): ownership, borders, fog, reach highlights and city markers. */
 export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attackable, boosted, me, earth }: PaintInput) {
   const c = canvas.getContext('2d')!;
   c.setTransform(1, 0, 0, 1, 0, 0);
-  if (earth) c.drawImage(earth, 0, 0, TEX_W, TEX_H);
-  else c.drawImage(background(), 0, 0);
+  c.clearRect(0, 0, canvas.width, canvas.height);
   const sat = !!earth;
   const geoms = tileGeoms();
   const colors = Object.fromEntries(s.players.map((p) => [p.id, p.color]));
@@ -61,27 +103,10 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
   for (const dx of [OX, OX - MAP.width]) {
     c.setTransform(S, 0, 0, S, dx * S, OY * S);
     c.lineJoin = 'round';
-    // sea cells: faint variation
     for (const t of TILES) {
-      if (t.kind !== 'sea') continue;
-      if (!sat) { c.fillStyle = t.id % 3 ? 'rgba(20,60,110,.18)' : 'rgba(40,90,150,.16)'; c.fill(geoms[t.id].path); }
-      c.strokeStyle = 'rgba(160,200,255,.08)'; c.lineWidth = 0.6; c.stroke(geoms[t.id].path);
-    }
-    // coast glow
-    if (!sat) {
-      c.save(); c.shadowColor = 'rgba(120,200,255,.9)'; c.shadowBlur = 10 * S;
-      c.fillStyle = '#2c3a2a';
-      for (const t of TILES) if (t.kind === 'land') c.fill(geoms[t.id].path);
-      c.restore();
-    }
-    for (const t of TILES) {
-      if (t.kind !== 'land') continue;
+      if (t.kind !== 'land' || !onCanvas(geoms[t.id].box, dx, 2)) continue;
       const ts = s.tiles[t.id];
       const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
-      const terrain = t.desolate ? '#6b604a' : DEPOSIT_FILL[t.deposit ?? 'grain'][(t.richness ?? 1) - 1];
-      // with satellite imagery the real ground shows through: terrain view adds only a light resource tint
-      if (!sat) { c.fillStyle = terrain; c.fill(geoms[t.id].path); }
-      else if (mode === 'terrain') { c.fillStyle = terrain + '40'; c.fill(geoms[t.id].path); }
       if (mode === 'diplomacy') {
         if (owners.length === 1) { c.fillStyle = diploColor(s, me, owners[0][0]) + (sat ? '90' : 'd8'); c.fill(geoms[t.id].path); }
         else if (owners.length > 1) { c.fillStyle = 'rgba(107,114,128,.85)'; c.fill(geoms[t.id].path); }
@@ -97,17 +122,18 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
     }
     // fog: unseen territories are dimmed and hatched; satellite coverage gets a cyan rim
     if (seen) for (const t of TILES) {
-      if (seen.has(t.id)) continue;
+      if (seen.has(t.id) || !onCanvas(geoms[t.id].box, dx, 2)) continue;
       c.fillStyle = t.kind === 'land' ? 'rgba(6,10,18,.42)' : 'rgba(6,10,18,.22)';
       c.fill(geoms[t.id].path);
     }
     for (const t of satView) {
+      if (!onCanvas(geoms[t].box, dx, 2)) continue;
       c.strokeStyle = 'rgba(90,220,255,.85)'; c.lineWidth = 1.1; c.setLineDash([2.5, 2]);
       c.stroke(geoms[t].path); c.setLineDash([]);
     }
     // reach highlights
     for (const t of TILES) {
-      if (!highlight.has(t.id) && !attackable.has(t.id)) continue;
+      if ((!highlight.has(t.id) && !attackable.has(t.id)) || !onCanvas(geoms[t.id].box, dx, 2)) continue;
       const atk = attackable.has(t.id), oil = boosted?.has(t.id);
       c.fillStyle = atk ? 'rgba(239,68,68,.28)' : oil ? 'rgba(234,179,8,.12)' : 'rgba(34,197,94,.24)';
       c.fill(geoms[t.id].path);
@@ -118,13 +144,13 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       c.setLineDash([]);
     }
     // radar coverage is drawn in 3D, at the station, turning with its dish (radar.ts)
-    // mountains
     c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (const m of MAP.mountainMarks) { c.fillStyle = '#e2b77a'; c.fillText('▲', m.x, m.y); }
     // names + markers
     for (const t of TILES) {
+      if (!onCanvas(geoms[t.id].box, dx, 25)) continue;
       const ts = s.tiles[t.id];
       const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
+      if (!owners.length && !capitals.has(t.id) && !s.weatherNext?.[t.id]) continue;
       // place names are drawn as sharp text over the globe (scene labels), not into the texture
       const k = Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(t.area) * 0.45));
       c.save(); c.translate(t.x, t.y); c.scale(k, k); c.translate(-t.x, -t.y);

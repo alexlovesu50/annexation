@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Unit } from '../../shared/types';
 import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
-import { paintMap } from './paint';
+import { paintBase, paintMap } from './paint';
 import { coveredBy, observedTiles, orbitClock } from '../../shared/engine/space';
 import { loadEarth, loadStructure, loadUnitModels } from './assets';
 import { TILES } from '../../shared/map';
@@ -30,18 +30,25 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
   const hk = key(highlight), ak = key(attackable), bk = key(boosted);
   const sets = useMemo(() => ({ highlight, attackable, boosted }), [hk, ak, bk]); // eslint-disable-line react-hooks/exhaustive-deps
   // The 4096×2048 texture is expensive to redraw and upload (worst on phones), so it is redrawn only when
-  // something it shows changed — ownership, fog, satellites, capitals, radars, weather — at most once a frame.
+  // something it shows changed — ownership, fog, satellites, capitals, weather — at most once a frame.
   const paintKey = useMemo(() => {
     const live = s.phase !== 'lobby' && !!me && s.players.some((p) => p.id === me);
     return JSON.stringify([
-      s.tiles.map((t) => [t.cities, t.radars]),
+      s.tiles.map((t) => t.cities),
       live ? [...observedTiles(s, me!)].sort((a, b) => a - b) : null,
       me ? [...coveredBy(s, me)] : null,
-      s.players.map((p) => [p.color, p.capitalTile, p.capitalGeneral ? s.units[p.capitalGeneral]?.tile : null, p.tech?.radar]),
+      s.players.map((p) => [p.color, p.capitalTile, p.capitalGeneral ? s.units[p.capitalGeneral]?.tile : null]),
       s.weatherNext, s.phase === 'lobby',
       mode === 'diplomacy' ? [s.relations, (s.treaties ?? []).filter((t) => t.status === 'in_force').map((t) => t.id), s.battles.map((b) => b.attacker + b.defender)] : null,
     ]);
   }, [s.tiles, s.players, s.units, s.phase, s.satellites, s.weatherNext, me, mode, s.relations, s.treaties, s.battles]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the ground under the overlay changes only with the map mode and the imagery
+  useEffect(() => {
+    const g = scene.current;
+    if (!g) return;
+    paintBase(g.baseCanvas, mode, earthImg);
+    g.baseChanged();
+  }, [mode, earthImg]);
   const latest = useRef(s); latest.current = s;
   const paintRaf = useRef(0);
   useEffect(() => {
