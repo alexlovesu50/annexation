@@ -4,7 +4,7 @@ import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, NUKE_COST
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { Action, GameState, SourceKey, UnitType } from '../types';
 import {
-  activeHumans, addUnit, check, cityOwners, contested, getPlayer, killCapital, log, newId, ownCities,
+  activeHumans, addUnit, check, cityOwners, domainOf, contested, getPlayer, killCapital, log, newId, ownCities,
   pay, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, welcomes, withinCapitalReach,
 } from './helpers';
 import { checkVictory } from './victory';
@@ -180,6 +180,20 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
   const tdata = TILES[tile];
   check(tdata, 'Bad tile');
 
+  if (item === 'city' && a.via === undefined && ownCities(s, tile, pid) === 0) {
+    // a beachhead: troops holding empty land can found the first city there
+    check(isLand(tile), 'Cities go on land');
+    check(totalCities(s, tile) === 0, 'Foreign cities here are annexed by your infantry at the start of each turn (2 per infantry)');
+    check(unfriendlyOwners(s, tile, pid, true).length === 0, 'Enemy units still hold this land');
+    check(unitsAt(s, tile, pid).some((u) => domainOf(u.type) === 'land' && !u.carriedBy), 'Your land units must hold this territory to found a city');
+    check(withinCapitalReach(s, p, tile), 'Your floating capital limits building to the general\'s tile and its neighbours');
+    check(s.tiles[tile].placedThisTurn === 0, 'One new settlement per territory per turn');
+    pay(p, cityCost(0), 'a city');
+    s.tiles[tile].cities[pid] = 1;
+    s.tiles[tile].placedThisTurn++;
+    log(s, `${p.name} founded a city in ${tdata.name}.`);
+    return;
+  }
   if (item === 'city') {
     const via = a.via ?? tile;
     sourceTileOk(s, pid, via);

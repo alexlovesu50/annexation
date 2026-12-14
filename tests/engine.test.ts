@@ -260,3 +260,16 @@ describe('done for this phase', () => {
     expect(s.phase).not.toBe('mil_move');
   });
 });
+
+describe('beachheads', () => {
+  it('troops holding empty land can found a city there, once per turn', () => {
+    let s = setupTwoPlayer();
+    expect(s.phase).toBe('econ_purchase');
+    const far = TILES.findIndex((t, i) => t.kind === 'land' && !Object.values(s.tiles[i].cities).some((n) => n > 0)
+      && !t.neighbors.some((n) => (s.tiles[n].cities.p1 ?? 0) > 0) && !Object.values(s.units).some((u) => u.tile === i));
+    expect(applyAction(s, 'p1', { t: 'buy', item: 'city', tile: far }).ok).toBe(false); // nobody there
+    addUnit(s, 'infantry', 'p1', far);
+    s = act(s, 'p1', { t: 'buy', item: 'city', tile: far });
+    expect(s.tiles[far].cities.p1).toBe(1);
+  });
+});
