@@ -97,7 +97,12 @@ export function battlePeace(s: GameState, pid: string, battleId: string, agree: 
   const b = getBattle(s, battleId);
   check(b.stage === 'peace', 'Too late to negotiate this battle');
   check(pid === b.attacker || pid === b.defender, 'Only the two commanders decide');
-  if (!agree) { startSetup(s, b); return; }
+  if (!agree) {
+    b.peaceRefused = pid;
+    log(s, `${nameOf(s, pid)} refuses peace in ${TILES[b.tile].name}. The battle begins.`);
+    startSetup(s, b);
+    return;
+  }
   if (!b.peaceVotes.includes(pid)) b.peaceVotes.push(pid);
   if (b.peaceVotes.includes(b.attacker) && b.peaceVotes.includes(b.defender)) {
     log(s, `${nameOf(s, b.attacker)} and ${nameOf(s, b.defender)} agree not to fight in ${TILES[b.tile].name}.`);

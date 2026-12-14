@@ -9,6 +9,7 @@ import type { Battle, GameState, Side, TMove, TPiece } from '../shared/types';
 import { act } from './net';
 import { WegoBattle } from './WegoBattle';
 import { Icon } from './ui-icons';
+import { Tutorial } from './tutorial';
 
 const KIND_LABEL: Record<TMove['kind'], string> = {
   move: 'Move', capture: 'Capture', blitz: 'Blitz', jump: 'Supported jump', flyby: 'Flyby', ranged: 'Fire & stay', bomb: 'Bomb run',
@@ -60,6 +61,8 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
           {b.controller && Object.entries(b.controller).map(([o, h]) => <small key={o}>({name(o)} played by {name(h)})</small>)}
         </div>
       </header>
+      <RefusedBanner b={b} me={me} name={name} />
+      {mySide && <Tutorial id={b.stage === 'peace' ? 'battle_peace' : b.wego ? 'battle_wego' : 'battle_tactical'} />}
       {b.wego ? <div className="bbody"><main className="bcenter wide"><WegoBattle s={s} b={b} me={me} /></main></div> : <div className="bbody">
         <main className="bcenter">{<>
           {(b.stage === 'peace' || (b.stage === 'setup' && (!myOwner || b.setupDone.includes(myOwner)))) && (
@@ -89,6 +92,15 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
   );
 }
 
+/** Says plainly that the other side turned down peace (shown for a few seconds once the fight starts). */
+function RefusedBanner({ b, me, name }: { b: Battle; me: string; name: (o: string) => string }) {
+  const [hidden, setHidden] = useState(false);
+  const show = !!b.peaceRefused && b.peaceRefused !== me && b.stage !== 'peace' && b.stage !== 'done' && (me === b.attacker || me === b.defender);
+  useEffect(() => { if (!show) return; setHidden(false); const t = setTimeout(() => setHidden(true), 6000); return () => clearTimeout(t); }, [show, b.id]);
+  if (!show || hidden) return null;
+  return <div className="refused" onClick={() => setHidden(true)}>✋ {name(b.peaceRefused!)} refused peace. The battle begins!</div>;
+}
+
 function Peace({ b, me, name }: { b: Battle; me: string; name: (o: string) => string }) {
   const involved = me === b.attacker || me === b.defender;
   return (
@@ -96,6 +108,7 @@ function Peace({ b, me, name }: { b: Battle; me: string; name: (o: string) => st
       <h3><Icon n="battle" size={14} />Fight or coexist?</h3>
       <p style={{ margin: 0, fontSize: 14 }}>If both commanders agree, the armies share the tile peacefully.</p>
       {b.peaceVotes.length > 0 && <p className="muted" style={{ margin: 0 }}>{b.peaceVotes.map(name).join(', ')} offered peace.</p>}
+      {involved && b.peaceVotes.includes(me) && <p className="waiting" style={{ margin: 0 }}>⏳ Waiting for {name(me === b.attacker ? b.defender : b.attacker)} to answer…</p>}
       {involved && (
         <div className="row">
           <button className="danger" onClick={() => act({ t: 'battlePeace', battleId: b.id, agree: false })}>Fight!</button>

@@ -72,6 +72,8 @@ function broadcast(roomId: string) {
 const botTimers = new Map<string, NodeJS.Timeout>();
 
 function botDelay(s: GameState) {
+  // an AI answering a peace offer should not keep a person waiting
+  if (s.battles.some((b) => b.stage === 'peace' && [b.attacker, b.defender].some((o) => s.players.find((p) => p.id === o)?.isBot && !b.peaceVotes.includes(o)))) return 60;
   if (s.phase === 'mil_combat') return 450;
   if (s.phase === 'mil_move') return 700;
   return 150;
@@ -89,7 +91,9 @@ function runBots(roomId: string) {
   if (!room) return;
   // rotate who moves first, so a bot watching a battle gets a say between the fighters' moves (like a person would)
   const ps = room.state.players, start = (botTurn = (botTurn + 1) % Math.max(1, ps.length));
-  for (const p of [...ps.slice(start), ...ps.slice(0, start)]) {
+  const owesPeace = (id: string) => room.state.battles.some((b) => b.stage === 'peace' && (b.attacker === id || b.defender === id) && !b.peaceVotes.includes(id));
+  const order = [...ps.slice(start), ...ps.slice(0, start)].sort((a, b) => Number(owesPeace(b.id)) - Number(owesPeace(a.id)));
+  for (const p of order) {
     if (!p.isBot) continue;
     let a: Action | null = null;
     try { a = botAction(room.state, p.id); } catch (e) { console.error(`AI ${p.id} crashed`, e); }

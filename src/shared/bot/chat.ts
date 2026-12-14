@@ -1,20 +1,27 @@
 // AI diplomacy talk: answers people who write to it, in the voice of its personality and according to
 // how it actually feels about them (grudges, targets, relative strength). Replies in Korean to Korean.
 import type { Action, BotStyle, ChatMsg, GameState, Player } from '../types';
-import { isTarget, memoryOf, strength, styleOf, whim } from './personality';
+import { isTarget, memoryOf, params, strength, styleOf, whim } from './personality';
+import { TILES } from '../map';
 
-type Intent = 'peace' | 'threat' | 'trade' | 'ally' | 'insult' | 'greet' | 'why' | 'other';
+type Intent = 'peace' | 'threat' | 'trade' | 'ally' | 'insult' | 'greet' | 'why' | 'other'
+  | 'sorry' | 'thanks' | 'strength' | 'yes' | 'no';
 type Mood = 'hostile' | 'wary' | 'friendly';
 
 const KW: [Intent, RegExp][] = [
   ['peace', /peace|truce|ceasefire|stop (the )?(war|attack|fight)|forgive|평화|휴전|정전|화해|그만|멈춰|용서/i],
+  ['sorry', /sorry|apolog|미안|죄송|사과할/i],
+  ['thanks', /thank|thx|고마|감사|땡큐/i],
   ['ally', /ally|alliance|together|team|join|partner|동맹|연합|같이|협력|손잡/i],
   ['threat', /attack|destroy|crush|invade|war|kill|nuke|surrender|die|공격|침공|전쟁|박살|없애|죽|항복|핵|쳐들어/i],
-  ['trade', /trade|deal|offer|buy|sell|oil|iron|grain|exchange|거래|무역|교환|팔|사|석유|철|곡물|자원/i],
-  ['insult', /stupid|idiot|weak|loser|dumb|바보|멍청|약해|약골|찌질|병신|ㅂㅅ|ㅋㅋ/i],
+  ['trade', /trade|deal|offer|buy|sell|oil|iron|grain|food|exchange|거래|무역|교환|팔|사|석유|기름|철|곡물|식량|자원/i],
+  ['insult', /stupid|idiot|weak|loser|dumb|바보|멍청|약해|약골|찌질|병신|ㅂㅅ/i],
+  ['strength', /army|troops|strong|how many|forces|military|군대|병력|강해|강하|전력|군사력/i],
   ['why', /why|what do you want|\?|왜|뭘 원|뭐 원|어떻게 생각|원하는/i],
   ['greet', /^(hi|hello|hey|greetings|yo)\b|안녕|반가|하이|ㅎㅇ/i],
 ];
+const YES = /^\s*(yes|yeah|yep|ok|okay|sure|deal|agreed|fine|좋아|좋습니다|좋다|그래|그러자|응|어|콜|오케이|ㅇㅋ|ㅇㅇ|수락|받을게|알겠)/i;
+const NO = /^\s*(no|nope|nah|never|싫|아니|안 ?돼|노|거절|ㄴㄴ|됐어)/i;
 
 export function intentOf(text: string): Intent {
   for (const [k, re] of KW) if (re.test(text)) return k;
@@ -178,7 +185,71 @@ function addressedTo(s: GameState, p: Player, m: ChatMsg): boolean {
 
 const fill = (t: string, n: string, me: string) => t.replaceAll('{n}', n).replaceAll('{me}', me);
 
-/** Reply to the oldest unanswered message from a person. Also records peace and grudges said in chat. */
+type R = 'grain' | 'iron' | 'oil';
+const RES: R[] = ['grain', 'iron', 'oil'];
+const RES_RE: Record<R, RegExp> = { oil: /oil|석유|기름/i, iron: /iron|철/i, grain: /grain|food|곡물|식량|밀/i };
+const RES_KO: Record<R, string> = { oil: '석유', iron: '철', grain: '곡물' };
+const GIVE_RE = /i('ll| will| can)? give|we('ll| will)? give|offer you|for you|줄게|줄께|드릴|드리|줄 수|줄테니|줄 테니|보내줄|넘겨/i;
+const ATTACK_RE = /attack|hit|invade|crush|war on|strike|destroy|공격|쳐|치자|칠래|침공|박살|밀어|없애/i;
+
+/** Things this AI knows about `o` that are worth bringing up. */
+function situation(s: GameState, p: Player, o: string, ko: boolean): string | null {
+  const plain = styleOf(p) === 'expansionist' || styleOf(p) === 'dictator';
+  // proud regimes speak down to people
+  const T = (k: string, e: string) => (ko ? (plain ? k.replace(/할 말입니까?/, '할 말이냐?').replace(/일입니다./, '일이다.').replace(/봤습니다./, '봤다.').replace(/않았습니다./, '않았다.').replace(/유효합니다./, '유효하다.').replace(/강하죠./, '강하다.').replace(/압니다./, '안다.') : k) : e);
+  const mem = p.botMemory;
+  const live = s.battles.filter((b) => b.stage !== 'done');
+  const theyHit = live.find((b) => b.attacker === o && (b.defender === p.id || b.pool.includes(p.id)));
+  if (theyHit) return T(`지금 ${TILES[theyHit.tile].name}에서 우리를 공격하고 있으면서 할 말입니까?`, `You are attacking us in ${TILES[theyHit.tile].name} right now, and you say this?`);
+  const weHit = live.find((b) => b.attacker === p.id && b.defender === o);
+  if (weHit) return T(`${TILES[weHit.tile].name}의 전투는 당신이 자초한 일입니다.`, `The battle in ${TILES[weHit.tile].name} is your own doing.`);
+  const g = mem?.grudges[o];
+  if (g !== undefined && g >= s.turn - 3) {
+    const ago = s.turn - g;
+    return ago === 0 ? T('이번 턴에 우리 땅을 친 걸 똑똑히 봤습니다.', 'We saw you strike our land this turn.')
+      : T(`${ago}턴 전에 우리를 공격한 건 잊지 않았습니다.`, `We have not forgotten your attack ${ago} turn${ago > 1 ? 's' : ''} ago.`);
+  }
+  if ((mem?.pacts?.[o] ?? -99) >= s.turn - 2) return T('지난번 약속은 아직 유효합니다.', 'Our last agreement still stands.');
+  if (styleOf(p) === 'dictator' && mem?.enemy && mem.enemy !== o) {
+    const e = s.players.find((x) => x.id === mem.enemy)?.name;
+    if (e) return T(`지금 조국의 적은 ${e}다.`, `The enemy of the people is ${e}.`);
+  }
+  const ratio = strength(s, p.id) / Math.max(1, strength(s, o));
+  if (styleOf(p) === 'opportunist' || styleOf(p) === 'expansionist') {
+    if (ratio > 1.4) return T('솔직히 우리 군이 훨씬 강하죠.', 'Frankly, our army is far stronger.');
+    if (ratio < 0.7) return T('당신 군대가 만만치 않다는 건 압니다.', 'We know your army is no joke.');
+  }
+  return null;
+}
+
+/** Someone we would happily see fought, other than `o`. */
+function favouriteTarget(s: GameState, p: Player, o: string): Player | undefined {
+  return s.players.filter((x) => x.alive && !x.isIndependent && x.id !== p.id && x.id !== o && isTarget(s, p, x.id))
+    .sort((a, b) => strength(s, a.id) - strength(s, b.id))[0];
+}
+
+/** A concrete swap: we give `give` of one resource for `take` of another. */
+function dealFor(p: Player, wantFromUs: R | null, offeredToUs: R | null) {
+  const res = p.res as Record<R, number>;
+  let give: R, take: R;
+  if (wantFromUs) {
+    give = wantFromUs;
+    take = offeredToUs && offeredToUs !== give ? offeredToUs : RES.filter((r) => r !== give).sort((a, b) => res[a] - res[b])[0];
+  } else if (offeredToUs) {
+    take = offeredToUs;
+    give = RES.filter((r) => r !== take).sort((a, b) => res[b] - res[a])[0];
+  } else {
+    give = [...RES].sort((a, b) => res[b] - res[a])[0];
+    take = RES.filter((r) => r !== give).sort((a, b) => res[a] - res[b])[0];
+  }
+  const rate = styleOf(p) === 'neutral' ? 0.75 : styleOf(p) === 'merchant' ? 1.25 : 1;
+  const giveN = Math.min(8, Math.floor(res[give] / 3));
+  return { give, take, giveN, takeN: Math.max(1, Math.round(giveN * rate)), stock: res[give] };
+}
+
+const pick = (pool: string[], ...seed: (string | number)[]) => pool[Math.floor(whim(...seed) * pool.length)];
+
+/** Reply to the oldest unanswered message from a person. Also records peace, pacts and grudges said in chat. */
 export function chatAction(s: GameState, p: Player): Action | null {
   const mem = memoryOf(p);
   const seen = mem.chatSeen ?? 0;
@@ -187,27 +258,152 @@ export function chatAction(s: GameState, p: Player): Action | null {
     && !s.players.find((x) => x.id === m.from)?.isBot);
   if (!msg) return null;
   mem.chatSeen = msg.id;
-  if (!addressedTo(s, p, msg)) return { t: 'botMemory', memory: mem };
+  const thread = (mem.talk ??= {})[msg.from] ?? { n: 0 };
+  const pending = thread.ask && thread.n > 0;
+  if (!addressedTo(s, p, msg) && !(pending && (msg.to?.includes(p.id) || !msg.to) && (YES.test(msg.text) || NO.test(msg.text)))) {
+    return { t: 'botMemory', memory: mem };
+  }
 
   const from = s.players.find((x) => x.id === msg.from)!;
-  const lang = hasHangul(msg.text) ? L.ko : L.en;
+  const ko = hasHangul(msg.text);
+  const T = (k: string, e: string) => (ko ? k : e);
+  const lang = ko ? L.ko : L.en;
   const style = styleOf(p);
+  const text = msg.text;
   let mood = moodToward(s, p, from.id);
-  let intent: Intent | 'peace_yes' | 'peace_no' = intentOf(msg.text);
+  const seed = [p.id, msg.id];
+  const parts: string[] = [];
+  let ask: typeof thread.ask;
+  let about: string | undefined;
+  let trade: Extract<Action, { t: 'botMemory' }>['trade'];
+  const voice = (k: Intent | 'peace_yes' | 'peace_no', m = mood) => {
+    const pool = lang[style][k]?.[m] ?? lang[style].other![m];
+    return fill(pick(pool, ...seed, 'v', thread.n), from.name, p.name);
+  };
+  const promise = () => { (mem.pacts ??= {})[from.id] = s.turn; delete mem.grudges[from.id]; if (mem.enemy === from.id) mem.enemy = undefined; mood = 'wary'; };
 
-  if (intent === 'peace') {
-    if (mood !== 'hostile') intent = 'peace_no';  // "no war between us"
-    else if (acceptsPeace(s, p, from.id)) { intent = 'peace_yes'; delete mem.grudges[from.id]; if (mem.enemy === from.id) mem.enemy = undefined; }
-    else intent = 'peace_no';
-  }
-  // threats and insults sour proud nations
-  if ((intent === 'threat' || intent === 'insult') && (style === 'dictator' || style === 'expansionist') && whim(p.id, msg.id) < 0.5) {
-    mem.grudges[from.id] = s.turn;
-    if (style === 'dictator') { mem.enemy = from.id; mem.enemySince = s.turn; }
-    mood = 'hostile';
+  // other nations named in the message
+  const others = s.players.filter((x) => x.id !== p.id && x.id !== from.id && !x.isIndependent && x.alive);
+  const named = others.find((x) => { const n = x.name.toLowerCase(); return text.toLowerCase().includes(n) || text.toLowerCase().includes(n.replace(/^ai\s+/, '')); });
+
+  let intent: Intent = intentOf(text);
+  if (pending && YES.test(text)) intent = 'yes';
+  else if (pending && NO.test(text)) intent = 'no';
+
+  // ---- a reply to something we asked
+  if (intent === 'yes' && thread.ask === 'trade') intent = 'trade';
+  else if (intent === 'yes' && thread.ask === 'peace') intent = 'peace';
+  else if (intent === 'yes' && thread.ask === 'join') {
+    const x = s.players.find((y) => y.id === thread.about);
+    if (x?.alive) {
+      mem.focus = { id: x.id, until: s.turn + 2 }; promise();
+      parts.push(T(`좋습니다. 함께 ${x.name}를 칩시다. 앞으로 두 턴, 당신과 싸울 일은 없습니다.`, `Good. Together against ${x.name}. For the next two turns we will not fight you.`));
+    } else parts.push(T('그 나라는 이미 끝났더군요. 다음 기회에.', 'That nation is already finished. Another time.'));
+    intent = 'other'; thread.ask = undefined;
+  } else if (intent === 'yes' || intent === 'no') {
+    parts.push(intent === 'no'
+      ? (mood === 'hostile' ? T('후회하게 될 겁니다.', 'You will regret that.') : T('아쉽군요. 마음이 바뀌면 말하십시오.', 'A pity. Tell us if you change your mind.'))
+      : T('좋습니다.', 'Good.'));
+    thread.ask = undefined;
   }
 
-  const pool = lang[style][intent]?.[mood] ?? lang[style].other![mood];
-  const say = fill(pool[Math.floor(whim(p.id, msg.id, 'line') * pool.length)], from.name, p.name);
-  return { t: 'botMemory', memory: mem, say, sayTo: msg.to ? [from.id] : undefined };
+  if (!parts.length && named && ATTACK_RE.test(text)) {
+    // ---- "let's attack X"
+    const x = named;
+    const ratio = strength(s, from.id) + strength(s, p.id) > strength(s, x.id) * 1.2;
+    if (style === 'neutral' || style === 'merchant') {
+      parts.push(style === 'merchant' ? T(`${x.name}와 전쟁하면 장사가 망합니다. 우린 빠지겠습니다.`, `War with ${x.name} is bad for business. Count us out.`)
+        : T(`${p.name}는 침략 전쟁에 끼지 않습니다. ${x.name}가 먼저 치지 않는 한.`, `${p.name} joins no war of aggression, unless ${x.name} strikes first.`));
+    } else if (mood === 'hostile') {
+      parts.push(T(`${x.name}보다 당신부터 걱정하시죠.`, `Worry about yourself before ${x.name}.`));
+    } else if (isTarget(s, p, x.id) || (mem.grudges[x.id] ?? -99) >= s.turn - 3 || (ratio && style !== 'dictator') || (style === 'dictator' && whim(p.id, msg.id, 'join') < 0.5)) {
+      mem.focus = { id: x.id, until: s.turn + 2 }; promise();
+      if (style === 'dictator') { mem.enemy = x.id; mem.enemySince = s.turn; }
+      parts.push(style === 'dictator' ? T(`좋다! ${x.name}는 이제 인민의 적이다! 우리 군이 움직인다.`, `Yes! ${x.name} is now an enemy of the people! Our army marches.`)
+        : style === 'expansionist' ? T(`${x.name}의 땅은 제국이 가져가겠다. 당신은 옆에서 거들어라.`, `The Empire will take ${x.name}'s land. You may help.`)
+        : T(`${x.name}라… 좋습니다. 우리도 두 턴 안에 칩니다. 그동안 당신과는 휴전입니다.`, `${x.name}... fine. We strike within two turns, and hold peace with you meanwhile.`));
+    } else {
+      parts.push(T(`${x.name}는 지금 건드리기엔 너무 강합니다. 더 약해지면 다시 얘기하죠.`, `${x.name} is too strong to touch right now. Ask again when they weaken.`));
+    }
+  } else if (!parts.length && named) {
+    // ---- "what about X?"
+    const x = named;
+    const g = mem.grudges[x.id];
+    const r = strength(s, x.id) / Math.max(1, strength(s, p.id));
+    if (g !== undefined && g >= s.turn - 3) parts.push(T(`${x.name}요? ${s.turn - g ? `${s.turn - g}턴 전에` : '이번 턴에'} 우리를 친 자들입니다. 믿지 마십시오.`, `${x.name}? They attacked us ${s.turn - g ? `${s.turn - g} turn(s) ago` : 'this turn'}. Do not trust them.`));
+    else if (style === 'dictator' && mem.enemy === x.id) parts.push(T(`${x.name}는 인민의 적이다!`, `${x.name} is an enemy of the people!`));
+    else if (isTarget(s, p, x.id) && style !== 'neutral') parts.push(style === 'expansionist' ? T(`${x.name}는 곧 제국의 일부가 될 것이다.`, `${x.name} will soon belong to the Empire.`) : T(`${x.name}요? 기회를 보고 있습니다.`, `${x.name}? We are watching for an opening.`));
+    else parts.push(T(`${x.name}와는 지금 문제 없습니다.`, `We have no quarrel with ${x.name} right now.`));
+    parts.push(r > 1.3 ? T(`군대는 우리보다 강하니 조심하시죠.`, `Their army is stronger than ours, so be careful.`)
+      : r < 0.7 ? T(`군대는 우리보다 약하더군요.`, `Their army looks weaker than ours.`) : T('군사력은 우리와 비슷합니다.', 'Their army is about as strong as ours.'));
+  } else if (!parts.length && intent === 'peace') {
+    // ---- peace
+    if (mood !== 'hostile') {
+      promise();
+      parts.push(voice('peace_no'), T('그래도 약속하죠. 앞으로 두 턴간 당신을 공격하지 않겠습니다.', 'Still, you have our word: no attack on you for two turns.'));
+    } else if (acceptsPeace(s, p, from.id)) {
+      promise();
+      parts.push(voice('peace_yes'), T('두 턴간 공격하지 않겠습니다. 전장에서 평화를 제안하면 받아들이죠.', 'We will not attack you for two turns, and will accept peace on the battlefield.'));
+    } else {
+      parts.push(voice('peace_no'));
+      const sit = situation(s, p, from.id, ko);
+      if (sit && sit !== thread.sit) { parts.push(sit); thread.sit = sit; }
+    }
+    thread.ask = undefined;
+  } else if (!parts.length && intent === 'trade') {
+    // ---- trade, with a real offer
+    const wants = RES.find((r) => RES_RE[r].test(text) && !GIVE_RE.test(text.split(RES_RE[r])[1] ?? '') && !GIVE_RE.test(text)) ?? null;
+    const offers = GIVE_RE.test(text) ? RES.find((r) => RES_RE[r].test(text)) ?? null : null;
+    if (mood === 'hostile' && style !== 'neutral') parts.push(voice('trade', 'hostile'));
+    else {
+      const d = dealFor(p, wants, offers);
+      const nm = (r: R) => (ko ? RES_KO[r] : r);
+      if (d.giveN < 2) parts.push(T(`${nm(d.give)}은 우리도 모자랍니다. 줄 게 없네요.`, `We are short of ${d.give} ourselves. Nothing to spare.`));
+      else if (!s.phase.startsWith('econ_')) {
+        parts.push(T(`${nm(d.give)} ${d.giveN}을 ${nm(d.take)} ${d.takeN}과 바꾸는 건 어떻습니까? 경제 단계가 되면 무역 창으로 보내주세요.`, `How about ${d.giveN} ${d.give} for ${d.takeN} ${d.take}? Send it in the Trade panel during the economic phase.`));
+      } else {
+        trade = { to: from.id, give: { res: { [d.give]: d.giveN }, units: [], cities: [] }, take: { res: { [d.take]: d.takeN }, units: [], cities: [] } };
+        parts.push(T(`${nm(d.give)} ${d.giveN}을 드리고 ${nm(d.take)} ${d.takeN}을 받겠습니다. 방금 제안을 보냈으니 무역 창에서 확인하세요.`, `We give ${d.giveN} ${d.give} for ${d.takeN} ${d.take}. Offer sent, check your Trade panel.`));
+      }
+    }
+    thread.ask = undefined;
+  } else if (!parts.length && intent === 'strength') {
+    const r = strength(s, p.id) / Math.max(1, strength(s, from.id));
+    parts.push(style === 'dictator' ? T('조국의 군대는 무적이다! 당신 군대 따위는 상대도 안 된다.', 'The army of the Motherland is invincible! Yours is nothing.')
+      : style === 'merchant' ? T('군대 얘기는 사양합니다. 다만 우리를 지킬 만큼은 있습니다.', 'We would rather not discuss armies. We have enough to defend ourselves.')
+      : style === 'neutral' ? T('지킬 만큼은 있습니다. 그 이상은 필요 없고요.', 'Enough to defend ourselves. No more is needed.')
+      : r > 1.3 ? T(`우리 군대가 당신보다 ${r >= 1.9 ? '두 배는' : '훨씬'} 강합니다.`, `Our army is ${r >= 1.9 ? 'twice' : 'well over'} yours.`)
+      : r < 0.75 ? T('수는 당신이 많을지 몰라도, 싸움은 수로 하는 게 아닙니다.', 'You may have more troops. Numbers are not everything.')
+      : T('비슷하죠. 그러니 서로 조심하는 게 좋겠습니다.', 'About even. Best we both stay careful.'));
+  } else if (!parts.length && intent === 'sorry') {
+    if (mood === 'hostile' && acceptsPeace(s, p, from.id)) { promise(); parts.push(T('사과는 받아들이겠습니다. 이번 한 번입니다.', 'Apology accepted. Once.')); }
+    else if (mood === 'hostile') parts.push(T('사과로는 부족합니다. 군대를 빼십시오.', 'An apology is not enough. Pull your army back.'));
+    else parts.push(T('사과할 일은 없었습니다.', 'There is nothing to apologise for.'));
+  } else if (!parts.length && intent === 'thanks') {
+    parts.push(mood === 'hostile' ? T('감사할 일은 없을 겁니다.', 'You will find little to thank us for.') : T('천만에요. 좋은 관계를 이어가죠.', 'You are welcome. Let us keep it that way.'));
+  } else if (!parts.length) {
+    // ---- greetings, threats, insults, questions: the nation's voice, then what is on its mind
+    if ((intent === 'threat' || intent === 'insult') && (style === 'dictator' || style === 'expansionist') && whim(p.id, msg.id) < 0.5) {
+      mem.grudges[from.id] = s.turn;
+      if (style === 'dictator') { mem.enemy = from.id; mem.enemySince = s.turn; }
+      mood = 'hostile';
+    }
+    parts.push(voice(intent));
+    const sit = situation(s, p, from.id, ko);
+    if (sit && sit !== thread.sit && whim(p.id, msg.id, 'sit') < 0.8) { parts.push(sit); thread.sit = sit; }
+  }
+
+  // ---- keep the conversation going: one question back, now and then
+  if (!thread.ask && !trade && parts.length < 3 && whim(p.id, msg.id, 'hook') < 0.6) {
+    const fav = favouriteTarget(s, p, from.id);
+    const d = dealFor(p, null, null);
+    if (mood === 'hostile' && acceptsPeace(s, p, from.id)) { ask = 'peace'; parts.push(T('끝낼 생각이 있다면 휴전을 받아들이겠습니다. 어떻습니까?', 'If you want this to end, we would accept a truce. Well?')); }
+    else if (mood !== 'hostile' && fav && style !== 'neutral' && style !== 'merchant') { ask = 'join'; about = fav.id; parts.push(T(`그건 그렇고, ${fav.name}를 같이 치는 건 어떻습니까?`, `By the way, how about we hit ${fav.name} together?`)); }
+    else if (mood !== 'hostile' && params(p).proposeTrades && d.giveN >= 3 && (p.res as Record<R, number>)[d.take] < 20) { ask = 'trade'; parts.push(T(`${RES_KO[d.take]}이 좀 필요한데, ${RES_KO[d.give]}과 바꾸시겠습니까?`, `We could use some ${d.take}. Swap for ${d.give}?`)); }
+  }
+
+  thread.n++;
+  if (ask) { thread.ask = ask; thread.about = about; }
+  mem.talk[from.id] = thread;
+  return { t: 'botMemory', memory: mem, say: parts.join(' '), sayTo: msg.to ? [from.id] : undefined, trade };
 }

@@ -416,3 +416,50 @@ button.leave { border-color: rgba(244, 67, 54, .45); }
 .pstyle { align-self: flex-start; max-width: 100%; font-size: 13px; margin-left: 20px; }
 .pblurb { font-size: 11.5px; margin-left: 20px; line-height: 1.35; }
 .wells { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,.08); font-size: 13px; }
+
+/* ---- see-through UI: the map runs under every panel, panels are frosted glass ---- */
+:root { --panel: rgba(17, 26, 44, .72); --panel2: rgba(28, 40, 68, .55); --glass: blur(10px) saturate(1.2); }
+.game { position: relative; --top-h: 0px; --side-w: 360px; --side-h: 0px; }
+.game > .topbar { grid-row: 1; grid-column: 1; z-index: 8; position: relative; backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass); }
+.game > .main { grid-row: 1 / span 2; grid-column: 1; position: relative; display: block; min-height: 0; }
+.main > .mapwrap { position: absolute; inset: 0; }
+.main > .side { position: absolute; right: 0; top: var(--top-h); bottom: 0; width: var(--side-w); z-index: 6;
+  backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass); border-left: 1px solid rgba(255,255,255,.08); }
+.mapwrap .mapctl { top: calc(var(--top-h) + 10px); right: calc(var(--side-w) + 10px); }
+.mapwrap .banner { top: calc(var(--top-h) + 10px); left: calc(50% - var(--side-w) / 2); }
+.mapwrap .movebar { bottom: calc(var(--side-h) + 48px); left: calc(50% - var(--side-w) / 2); }
+.mapwrap .legend { bottom: calc(var(--side-h) + 10px); background: rgba(17,26,44,.55); backdrop-filter: var(--glass); }
+.banner { background: rgba(17,26,44,.7); backdrop-filter: var(--glass); }
+.movebar { background: rgba(17,26,44,.75); backdrop-filter: var(--glass); }
+@media (max-width: 900px) {
+  .game { --side-w: 0px; --side-h: 46dvh; }
+  .main > .side { top: auto; left: 0; width: auto; height: var(--side-h); border-left: none; border-top: 1px solid rgba(255,255,255,.1); border-radius: 14px 14px 0 0; }
+}
+.modal-back { background: rgba(4, 8, 14, .3); backdrop-filter: none; }
+.modal { background: rgba(17, 26, 44, .74); backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass); }
+.card { backdrop-filter: var(--glass); }
+.startbar { backdrop-filter: var(--glass); }
+.overlay { background: rgba(5,8,15,.45); }
+.bpanel { background: rgba(10,16,30,.55); }
+.bscreen .section { background: rgba(10,16,30,.58); backdrop-filter: var(--glass); }
+input, select { background: rgba(13, 21, 38, .8); }
+
+/* ---- first-visit tutorials ---- */
+.tut { position: fixed; z-index: 4000; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(440px, calc(100vw - 20px)); background: rgba(14, 22, 40, .86); backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass);
+  border: 1px solid var(--accent); border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.5);
+  display: flex; flex-direction: column; gap: 8px; animation: tutIn .25s ease-out; }
+.tut p { margin: 0; font-size: 14px; line-height: 1.45; }
+.tut-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tut-foot { display: flex; align-items: center; gap: 6px; }
+.tut .linkish { background: none; border: none; color: var(--muted); padding-left: 0; }
+@keyframes tutIn { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.game .tut { left: calc(50% - var(--side-w) / 2); }
+@media (max-width: 900px) { .game .tut { bottom: calc(var(--side-h) + 12px); } }
+@media (prefers-reduced-motion: reduce) { .tut { animation: none; } }
+
+/* ---- battle peace feedback ---- */
+.waiting { color: var(--accent); font-size: 13px; }
+.refused { position: relative; z-index: 3; margin: 8px auto 0; padding: 8px 16px; border-radius: 10px; background: rgba(127, 29, 29, .8);
+  border: 1px solid var(--danger); font-weight: 600; cursor: pointer; animation: refusedIn .25s ease-out; width: fit-content; }
+@keyframes refusedIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }

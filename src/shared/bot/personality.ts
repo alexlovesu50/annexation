@@ -72,6 +72,9 @@ export function isTarget(s: GameState, p: Player, o: string): boolean {
   }
   if (!op.alive) return false;
   if (grudge) return true;
+  if (mem?.focus?.id === o && mem.focus.until >= s.turn) return true;
+  // a promise made in talks holds for a couple of turns (a new attack voids it via the grudge above)
+  if ((mem?.pacts?.[o] ?? -99) >= s.turn - 2) return false;
   switch (styleOf(p)) {
     case 'neutral': case 'merchant': return false;
     case 'expansionist': return true;

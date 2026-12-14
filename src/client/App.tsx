@@ -9,6 +9,7 @@ import { UnitSymbols } from './icons';
 import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
 import { useBackTrap } from './back';
+import { Tutorial } from './tutorial';
 
 export function App() {
   const { state, me } = useGame();
@@ -122,6 +123,7 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
             <Field label={<span data-tip={HELP.negotiationSec}>Negotiation (s)</span>}><KitNum host={host} v={s.settings.negotiationSeconds} on={(v) => act({ t: 'updateSettings', settings: { negotiationSeconds: v } })} /></Field>
           </div>
         </div>
+        <Tutorial id="lobby" />
         <div className="startbar">
           {host
             ? <>

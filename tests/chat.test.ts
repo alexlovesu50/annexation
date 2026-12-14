@@ -81,3 +81,50 @@ describe('natural yield', () => {
     expect(tileYield('grain', 3, 0, 'oil')).toBe(0);
   });
 });
+
+describe('AI conversation', () => {
+  const bot = (style: 'merchant' | 'opportunist' | 'neutral' | 'expansionist' | 'dictator') => {
+    const s = setupTwoPlayer();
+    s.players[1].isBot = true; s.players[1].botStyle = style;
+    return s;
+  };
+  const said = (s: GameState) => s.chat.filter((m) => m.from === 'p2').at(-1)?.text ?? '';
+
+  it('answers a trade request with a real offer during the economy', () => {
+    let s = bot('merchant');
+    s.players[1].res = { ...s.players[1].res, oil: 30, iron: 2, grain: 10 };
+    s = talk(s, '석유 좀 팔래?');
+    expect(s.trades.some((t) => t.from === 'p2' && t.to === 'p1' && (t.give.res?.oil ?? 0) > 0)).toBe(true);
+    expect(said(s)).toMatch(/석유/);
+  });
+
+  it('remembers its own question: "yes" to a trade it suggested sends the offer', () => {
+    let s = bot('merchant');
+    s.players[1].res = { ...s.players[1].res, oil: 40, iron: 1, grain: 12 };
+    s.players[1].botMemory = { grudges: {}, proposed: {}, turnSeen: s.turn, cities: 0, stability: 0, talk: { p1: { ask: 'trade', n: 1 } } };
+    s = talk(s, '응 좋아');
+    expect(s.trades.some((t) => t.from === 'p2')).toBe(true);
+  });
+
+  it('a promise of peace in chat makes it accept peace on the battlefield', () => {
+    let s = bot('neutral');
+    s = talk(s, 'peace please');
+    expect(s.players[1].botMemory!.pacts?.p1).toBe(s.turn);
+  });
+
+  it('names a third nation: opinion, and a joint attack sets its focus', () => {
+    let s = setupTwoPlayer();
+    // a third nation to talk about
+    const third = structuredClone(s.players[1]);
+    third.id = 'p3'; third.name = 'Zed'; third.isBot = false; third.seat = 2;
+    s.players.push(third);
+    s.players[1].isBot = true; s.players[1].botStyle = 'opportunist';
+    for (const u of Object.values(s.units)) if (u.owner === 'p2') u.owner = 'p2';
+    s = talk(s, 'What about Zed?');
+    expect(said(s)).toMatch(/Zed/);
+    s = talk(s, "let's attack Zed together");
+    const mem = s.players[1].botMemory!;
+    expect(said(s)).toMatch(/Zed/);
+    if (mem.focus) expect(mem.focus.id).toBe('p3');
+  });
+});

@@ -126,6 +126,9 @@ export interface BotMemory {
   enemySince?: number;
   mood?: 'hostile' | 'cordial';      // dictatorship: current mood
   chatSeen?: number;                 // last chat message id read
+  pacts?: Record<string, number>;    // player -> turn we promised peace (chat or battle)
+  focus?: { id: string; until: number }; // a war we agreed to wage together
+  talk?: Record<string, { ask?: 'trade' | 'join' | 'peace'; about?: string; sit?: string; n: number }>; // conversation thread per person
 }
 
 export interface Player {
@@ -223,6 +226,7 @@ export interface Battle {
   raid?: { owner: string; target: 'dev' | 'enrichment'; victim: string };
   stage: 'peace' | 'setup' | 'fight' | 'done';
   peaceVotes: string[];
+  peaceRefused?: string;               // who chose to fight
   mountain: boolean;
   paratrooper: boolean;
   noAttackerRetreat: boolean;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { findPath } from '../shared/engine/military';
@@ -20,6 +20,7 @@ import { SpaceSection, SpaceTilePanel } from './SpacePanel';
 import { Cost, HELP, RES_HELP, canAfford, useShortages, type ResKey } from './help';
 import { Icon } from './ui-icons';
 import { PowerPanel } from './PowerPanel';
+import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
 
 const PHASE_LABEL: Record<GameState['phase'], string> = {
@@ -161,8 +162,18 @@ export function Game({ s, me }: { s: GameState; me: string }) {
 
   const battleToShow = openBattle ? s.battles.find((b) => b.id === openBattle) : undefined;
 
+  // the map runs under the top bar: tell the layout how tall the bar is
+  const gameRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const g = gameRef.current, bar = g?.querySelector('.topbar');
+    if (!g || !bar) return;
+    const ro = new ResizeObserver(() => g.style.setProperty('--top-h', `${(bar as HTMLElement).offsetHeight}px`));
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
+
   return (
-    <div className="game">
+    <div className="game" ref={gameRef}>
       <TopBar s={s} p={p} />
       <div className="main">
         <div className="mapwrap">
@@ -218,6 +229,10 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           </div>
         </div>
       </div>
+      <Tutorial id="welcome" />
+      {s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}
+      {s.negotiation?.endsAt && <Tutorial id="negotiation" />}
+      {(tab === 'trade' || tab === 'chat' || tab === 'nation') && <Tutorial id={tab} />}
       {terrainTile !== null && !battleToShow && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
       {battleToShow && <BattleView s={s} me={me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
     </div>
@@ -263,7 +278,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         <span className="reschip stat" data-tip={`Upkeep: ${HELP.upkeep}`}><Icon n="upkeep" size={17} /><b>{upkeepOf(s, p.id)}</b></span>
       </div>
       <button className="small iconbtn" data-tip="Compare nations: economy, population, science and defence." onClick={() => setPower(true)}><Icon n="power" /> Power</button>
-      {power && <PowerPanel s={s} me={p.id} onClose={() => setPower(false)} />}
+      {power && <><PowerPanel s={s} me={p.id} onClose={() => setPower(false)} /><Tutorial id="power" /></>}
       <div className="grow" />
       {negLeft !== null && <span>🕊 Negotiation {Math.floor(negLeft / 60)}:{String(negLeft % 60).padStart(2, '0')} <button className="small" onClick={() => act({ t: 'endNegotiation' })}>Vote to end</button></span>}
       {neg && !neg.endsAt && <span className="muted">{s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate
@@ -284,6 +299,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       {s.phase === 'setup_resources' && s.hostId === p.id && (
         <><button onClick={() => act({ t: 'rerollResources' })}>Re-roll</button><button className="primary" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
       )}
+      <button className="small iconbtn" data-tip="Explain this screen again." aria-label="Help" onClick={replayTutorial}>?</button>
       <button className="small" title={rejoinLink()} onClick={() => { navigator.clipboard?.writeText(rejoinLink()); }}>Copy rejoin link</button>
       <button className="small leave" onClick={() => { if (confirm('Leave this game on this device? You can rejoin with the rejoin link.')) leaveRoom(); }}>⏻ Leave</button>
     </div>
