@@ -150,8 +150,18 @@ const builders: Record<UnitType, (c: THREE.Material) => THREE.Group> = {
   },
 };
 
+/** Relative length of each unit (its longest side; for aircraft usually the wingspan), so big and small
+ *  units read apart at a glance: a carrier is ~1.8 destroyers, a bomber spans twice a fighter, self-propelled
+ *  artillery is a tenth longer than a tank. Commissioned models are normalized to this in the unit manifest. */
+export const UNIT_LENGTH: Record<UnitType, number> = {infantry: 0.85, general: 0.6, mech: 1, tank: 1, artillery: 1.1, sam: 1.05, aaa: 0.9, fighter: 0.95, bomber: 1.9, submarine: 1.35, destroyer: 1.4, cruiser: 1.65, transport: 1.6, battleship: 2, carrier: 2.5};
+
 export function buildUnit(type: UnitType, color: string) {
-  return realUnit(type, color) ?? builders[type](ownerMat(color));
+  const real = realUnit(type, color);
+  if (real) return real;
+  const m = builders[type](ownerMat(color));
+  m.scale.multiplyScalar(UNIT_LENGTH[type]);
+  const g = new THREE.Group(); g.add(m);   // callers set the scale of what they get back
+  return g;
 }
 
 // count badge sprites

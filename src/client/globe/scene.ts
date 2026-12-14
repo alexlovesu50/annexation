@@ -6,7 +6,7 @@ import { UNITS, UNIT_ORDER } from '../../shared/data';
 import type { AirEvent, Nuke, RadarSite, Satellite, TileState, Unit, UnitType } from '../../shared/types';
 import { leoGround, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap } from './geo';
-import { badge, buildUnit } from './models';
+import { badge, buildUnit, UNIT_LENGTH } from './models';
 import { realStructure, spinParts } from './assets';
 import { animateRadars, rigRadar, type RadarRig } from './radar';
 import { Fx } from './fx';
@@ -17,6 +17,8 @@ import { TEX_H, TEX_W } from './paint';
 const markerScale = (t: number) => Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(TILES[t].area) * 0.45));
 const ORDER = new Map(UNIT_ORDER.map((t, i) => [t, i]));
 const UNIT_SIZE = 0.015;
+/** Units are drawn this much larger than the layout grid unit, so they can be told apart from orbit. */
+const MODEL = UNIT_SIZE * 1.8;
 
 export interface Move { ids: string[]; from: number; to: number; owner: string; type: UnitType; count: number }
 interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number }
@@ -349,7 +351,7 @@ export class GlobeScene {
         const mx = TILES[t].x + dx * k * (1 + ring * 0.5), my = TILES[t].y + dy * k * (1 + ring * 0.5);
         const pos = mapToVec(mx, my);
         const { east } = frameAt(pos);
-        obj.scale.multiplyScalar(UNIT_SIZE * 1.25 * k);
+        obj.scale.multiplyScalar(UNIT_SIZE * 1.6 * k);
         orient(obj, pos.multiplyScalar(1.0003), east);
         this.facilities.add(obj);
         const rd = radarOf.get(obj);
@@ -400,7 +402,9 @@ export class GlobeScene {
       const center = mapToVec(TILES[t].x, TILES[t].y + 5 * k);
       const { up, east, north } = frameAt(center);
       const cols = Math.ceil(Math.sqrt(entries.length));
-      const sp = UNIT_SIZE * 1.5 * k;
+      // room for the biggest unit standing here
+      const longest = Math.max(...entries.map(([key]) => UNIT_LENGTH[key.split('|')[1] as UnitType]));
+      const sp = Math.max(UNIT_SIZE * 1.5, MODEL * longest * 0.8) * k;
       const taken: THREE.Vector3[] = [];
       entries.forEach(([key, n], i) => {
         const [owner, type] = key.split('|') as [string, UnitType];
@@ -438,12 +442,12 @@ export class GlobeScene {
   private makeUnit(type: UnitType, owner: string, n: number, k: number) {
     const g = new THREE.Group();
     const m = buildUnit(type, this.colors[owner] ?? '#888');
-    m.scale.setScalar(UNIT_SIZE * k);
+    m.scale.setScalar(MODEL * k);
     g.add(m);
     if (n > 1) {
       const b = badge(n, this.colors[owner] ?? '#888');
-      b.scale.setScalar(UNIT_SIZE * 0.85 * k);
-      b.position.set(UNIT_SIZE * 0.45 * k, UNIT_SIZE * 1.0 * k, 0);
+      b.scale.setScalar(UNIT_SIZE * 1.1 * k);
+      b.position.set(MODEL * 0.3 * k * UNIT_LENGTH[type], MODEL * 0.75 * k, 0);
       g.add(b);
     }
     return g;
