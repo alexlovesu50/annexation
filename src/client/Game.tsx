@@ -638,7 +638,14 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
     if (via !== undefined) items.push({ item: 'city', label: 'Found a city here', cost: cityCost(0), via });
   }
   const independents = s.players.filter((x) => x.isIndependent && x.alive);
-  if (!items.length) return <div className="section"><h3><Icon n="build" size={14} />Build</h3><span className="muted" style={{ fontSize: 13 }}>Nothing can be built here. Select one of your uncontested city tiles, or a sea tile next to one.</span></div>;
+  if (!items.length) {
+    const why = isSea(tile)
+      ? 'Ships are built in a sea next to one of your city territories. None of your cities touch this sea: pick a sea beside your coast, then sail the ship here.'
+      : mine === 0 ? 'You have no city in this territory. Units are bought in territories where you hold a city.'
+      : contested ? 'Another nation also has cities here (contested), so nothing can be built. Pick a territory where only you have cities.'
+      : 'Nothing can be built here right now.';
+    return <div className="section"><h3><Icon n="build" size={14} />Build</h3><span className="muted" style={{ fontSize: 13 }}>{why}</span></div>;
+  }
   const viaTile = items[0].via ?? tile;
   const slotsLeft = (s.tiles[viaTile].cities[p.id] ?? 0) - s.tiles[viaTile].placedThisTurn;
   return (
