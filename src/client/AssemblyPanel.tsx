@@ -3,7 +3,7 @@
 import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player, Proposal, ResolutionKind, Vote } from '../shared/types';
-import { SESSION_EVERY, embassyCost, nextSession, sessionOpen, tally } from '../shared/engine/assembly';
+import { COUNCIL_FROM, SESSION_EVERY, councilOf, embassyCost, nextSession, sessionOpen, tally } from '../shared/engine/assembly';
 import {
   FIELD_NAME, RESOLUTIONS, RESOLUTION_ORDER, hasEmbassy, inForce, influenceOf, relationLabel, relationOf, sanctioned, votesOf, type Field,
 } from '../shared/engine/worldrules';
@@ -50,6 +50,11 @@ function Session({ s, p }: { s: GameState; p: Player }) {
         <span data-tip="Soft power: culture, great works of art, embassies and aid given.">Influence</span>
         <b>{influenceOf(p)}</b>
       </div>
+      <div className="council" data-tip="Permanent members of the Security Council can veto a new seat. The first members are the nations with the most votes at the first session from turn 10; more join by a two-thirds vote. A seat is lost under sanctions. Diplomatic victory needs one.">
+        <span>🛡 {'Security Council'}</span>
+        {councilOf(s).length ? councilOf(s).map((id) => { const n = s.players.find((x) => x.id === id); return n ? <span key={id} className="chip"><span className="swatch" style={{ background: n.color }} />{n.name}</span> : null; })
+          : <span className="muted">{`Founded on turn ${Math.max(COUNCIL_FROM, nextSession(s))}`}</span>}
+      </div>
       {agenda.map((x) => <Motion key={x.id} s={s} p={p} m={x} open={open} />)}
       {open && !mine && <Table s={s} p={p} />}
       {active.length > 0 && <>
@@ -78,6 +83,8 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
         <b className="grow"><span>{spec.name}</span>{m.target ? ` · ${nameOf(s, m.target)}` : ''}</b>
         <span className={t.passes ? 'landok' : 'landbad'} style={{ fontSize: 11.5 }}>{`${t.yes} for · ${t.no} against`}</span>
       </div>
+      {t.unanimous && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs every nation to vote for it.'}</div>}
+      {spec.veto && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; a permanent member can veto it.'}{t.vetoedBy?.length ? <b className="bad"> ⛔ {'Veto'}: {t.vetoedBy.map((id) => nameOf(s, id)).join(', ')}</b> : null}</div>}
       <div className="muted" style={{ fontSize: 12 }}><span>{`Tabled by ${nameOf(s, m.by)}.`}</span> <span>{spec.text}</span></div>
       <div className="votes">
         {nations(s).map((n) => {

@@ -57,9 +57,9 @@ describe('roads to victory need a world power', () => {
     finOf(a).gdp = 500;
     const mil = () => victoryProgress(s, a).find((v) => v.id === 'military')!;
     expect(mil().value).toBe(0);
-    a.record = { won: 7, lost: 3 };
+    a.record = { won: 9, lost: 3 };
     expect(mil().value).toBeLessThan(0.95);               // 70% won
-    a.record = { won: 9, lost: 1 };
+    a.record = { won: 11, lost: 1 };
     expect(mil().value).toBe(0.95);                       // reached: now it must be held
   });
 
@@ -73,5 +73,50 @@ describe('roads to victory need a world power', () => {
     s.assembly = { proposals: [], history: [], active: [{ id: 'r', kind: 'reserve_currency', by: a.id, target: a.id, from: s.turn, until: s.turn + 12 }] };
     expect(hegemony(s, a).reserve).toBe(true);
     expect(hegemony(s, b).reserve).toBe(false);
+  });
+});
+
+describe('security council, diplomacy and the press', () => {
+  it('a permanent member can veto a new seat; two thirds are needed otherwise', () => {
+    const s = purchase();
+    const [a, b] = s.players;
+    s.assembly = { proposals: [], history: [], active: [], council: [a.id] };
+    const p: Proposal = { id: 'r', kind: 'council_seat', by: b.id, target: b.id, turn: s.turn, votes: { [b.id]: 'yes', [a.id]: 'no' }, speeches: [] };
+    const t = tally(s, p);
+    expect(t.passes).toBe(false);
+    expect(t.vetoedBy).toEqual([a.id]);
+    p.votes[a.id] = 'abstain';
+    expect(tally(s, p).passes).toBe(false);              // b alone is short of two thirds
+    p.votes[a.id] = 'yes';
+    expect(tally(s, p).passes).toBe(true);
+  });
+
+  it('diplomacy lists every condition', async () => {
+    const { diploMarks } = await import('../src/shared/engine/victory');
+    const { societyOf } = await import('../src/shared/engine/society');
+    const s = purchase();
+    const [a] = s.players;
+    s.assembly = { proposals: [], history: [], active: [], council: [a.id] };
+    societyOf(a).press = 95; a.stability = 80;
+    a.works = Array.from({ length: 5 }, (_, i) => ({ id: 'w' + i, kind: 'architecture' as const, title: 'L', turn: 1 }));
+    const d = diploMarks(s, a);
+    expect(d.list.map((x) => x.id)).toEqual(['council', 'hostile', 'culture', 'military', 'landmarks', 'press', 'stability']);
+    expect(d.list.filter((x) => ['council', 'landmarks', 'press', 'stability', 'culture', 'military'].includes(x.id)).every((x) => x.ok)).toBe(true);
+    s.relations = { ...(s.relations ?? {}), [[a.id, s.players[1].id].sort().join('|')]: -60 };
+    expect(diploMarks(s, a).list.find((x) => x.id === 'hostile')!.ok).toBe(false);
+  });
+
+  it('a press crackdown hurts by how big the cut is', async () => {
+    const { societyOf } = await import('../src/shared/engine/society');
+    let s = purchase();
+    const pid = s.players[0].id;
+    societyOf(s.players[0]).press = 70; s.players[0].stability = 60;
+    let r = applyAction(s, pid, { t: 'setPress', level: 65 }); s = r.state;
+    const small = 60 - s.players[0].stability!;
+    s.players[0].stability = 60; societyOf(s.players[0]).repress = 0; societyOf(s.players[0]).press = 70;
+    r = applyAction(s, pid, { t: 'setPress', level: 30 }); s = r.state;
+    const big = 60 - s.players[0].stability!;
+    expect(big).toBeGreaterThan(small);
+    expect(societyOf(s.players[0]).repress).toBe(40);
   });
 });

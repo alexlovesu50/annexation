@@ -6,6 +6,9 @@ import { UNITS } from '../data';
 import { bondHoldings, marketIndex } from './finance';
 import { inForce } from './worldrules';
 import { activeHumans, log, soleCityOwner, systemChat } from './helpers';
+import { onCouncil } from './assembly';
+import { stabilityOf } from './finance';
+import { societyOf } from './society';
 
 export function checkVictory(s: GameState): boolean {
   if (s.phase === 'gameover') return true;
@@ -48,12 +51,38 @@ export function checkVictory(s: GameState): boolean {
 export const ECON_TURNS = 5;          // turns in a row holding all four marks of financial hegemony
 export const CULTURE_WIN = 600;
 export const CULTURE_LEAD = 2.5;   // times the next nation's culture
-export const RESOLUTIONS_WIN = 8;
+export const RESOLUTIONS_WIN = 6;
 /** A reached culture, diplomatic or science victory must be kept this many turns (the world is warned) before it counts. */
 export const HOLD_TURNS = 5;
-export const DIPLO_REL = 60;
+/** Diplomatic victory: a permanent Security Council member at peace with the world, a free and stable country, near the top
+ *  in culture and arms, with landmarks the world comes to see. */
+export const DIPLO = { hostile: -50, cultureRank: 2, milRank: 2, landmarks: 5, press: 90, stability: 70 };
+export function diploMarks(s: GameState, p: Player) {
+  const all = rivals(s), others = all.filter((x) => x.id !== p.id);
+  const rank = (f: (x: Player) => number) => [...all].sort((a, b) => f(b) - f(a)).findIndex((x) => x.id === p.id) + 1;
+  const hostile = others.filter((x) => relationOf(s, p.id, x.id) <= DIPLO.hostile
+    || s.battles.some((b) => (b.attacker === p.id && b.defender === x.id) || (b.attacker === x.id && b.defender === p.id)));
+  const landmarks = (p.works ?? []).filter((w) => w.kind === 'architecture').length;
+  const press = societyOf(p).press, stab = stabilityOf(p);
+  const cultureRank = rank((x) => x.culture ?? 0), milRank = rank((x) => milPower(s, x.id));
+  const list = [
+    { id: 'council', ok: onCouncil(s, p.id), v: '' },
+    { id: 'hostile', ok: !hostile.length, v: hostile.map((x) => x.name).join(', ') },
+    { id: 'culture', ok: cultureRank <= DIPLO.cultureRank, v: `#${cultureRank}` },
+    { id: 'military', ok: milRank <= DIPLO.milRank, v: `#${milRank}` },
+    { id: 'landmarks', ok: landmarks >= DIPLO.landmarks, v: `${landmarks}/${DIPLO.landmarks}` },
+    { id: 'press', ok: press >= DIPLO.press, v: `${Math.round(press)}/${DIPLO.press}` },
+    { id: 'stability', ok: stab >= DIPLO.stability, v: `${Math.round(stab)}/${DIPLO.stability}` },
+  ];
+  return { list, met: list.filter((x) => x.ok).length, all: list.every((x) => x.ok) };
+}
+/** The standing a road needs besides its own goals: diplomacy asks only for the economy (its own list covers arms). */
+export function standing(s: GameState, p: Player, road: string) {
+  const gp = greatPower(s, p);
+  return road === 'diplo' ? gp.econOk : gp.ok;
+}
 /** Military supremacy: the strongest armed forces, proven in battle. */
-export const MIL_BATTLES = 8;
+export const MIL_BATTLES = 12;   // battles against other nations
 export const MIL_WINRATE = 0.8;
 export const TECH_WIN = 30;
 const rivals = (s: GameState) => activeHumans(s);
@@ -81,7 +110,7 @@ export function trackVictory(s: GameState) {
     const k = p.id + ':' + v.id;
     if (v.id === 'econ') continue;                       // the economy already counts its own streak
     const was = hold[k] ?? 0;
-    hold[k] = v.value >= 1 && greatPower(s, p).ok ? was + 1 : 0;
+    hold[k] = v.value >= 1 && standing(s, p, v.id) ? was + 1 : 0;
     if (hold[k] === 1) { log(s, `⚠ ${p.name} has reached a ${v.label}: it wins if it keeps it for ${HOLD_TURNS} turns.`); systemChat(s, `⚠ ${p.name}: ${v.label} — ${HOLD_TURNS} turns to stop it.`); }
   }
 }
@@ -112,13 +141,13 @@ export function greatPower(s: GameState, p: Player) {
 /** How close a nation is to each victory (1 = won). Without great-power standing a road stops at 95%; with it, a reached
  *  culture, diplomatic or science victory climbs from 95% to 100% over the hold period. */
 export function victoryProgress(s: GameState, p: Player) {
-  const gp = greatPower(s, p);
   return rawProgress(s, p).map((v) => {
+    const ok = standing(s, p, v.id);
     const held = s.victoryTrack?.hold?.[p.id + ':' + v.id] ?? 0;
-    const reached = v.value >= 1 && gp.ok;
-    const value = v.id === 'econ' ? (gp.ok ? v.value : Math.min(v.value, 0.95))
+    const reached = v.value >= 1 && ok;
+    const value = v.id === 'econ' ? (ok ? v.value : Math.min(v.value, 0.95))
       : reached ? Math.min(1, 0.95 + 0.05 * held / HOLD_TURNS) : Math.min(v.value, 0.95);
-    return { ...v, value, blocked: v.value >= 1 && !gp.ok, holding: v.id !== 'econ' && reached ? held : undefined };
+    return { ...v, value, blocked: v.value >= 1 && !ok, holding: v.id !== 'econ' && reached ? held : undefined };
   });
 }
 function rawProgress(s: GameState, p: Player) {
@@ -126,7 +155,7 @@ function rawProgress(s: GameState, p: Player) {
   const many = rivals(s).length >= 3;
   const culture = p.culture ?? 0, rival = Math.max(0, ...others.map((x) => x.culture ?? 0));
   const passed = (s.assembly?.history ?? []).filter((h) => h.by === p.id && h.passed).length;
-  const rel = others.length ? others.reduce((a, x) => a + relationOf(s, p.id, x.id), 0) / others.length : 0;
+  const dm = diploMarks(s, p);
   const techs = p.research?.length ?? 0;
   const streak = s.victoryTrack?.econ[p.id] ?? 0;
   const h = hegemony(s, p);
@@ -145,8 +174,8 @@ function rawProgress(s: GameState, p: Player) {
       detail: `Culture ${Math.round(culture)}/${CULTURE_WIN}, and ${CULTURE_LEAD}× any other nation (${Math.round(rival)})`,
       value: min(culture / CULTURE_WIN, rival > 0 ? culture / (CULTURE_LEAD * rival) : 1) },
     { id: 'diplo', label: 'Diplomatic victory', reason: 'led the world through the Assembly',
-      detail: `${passed}/${RESOLUTIONS_WIN} of your resolutions passed · average relations ${Math.round(rel)}/${DIPLO_REL}`,
-      value: many ? min(passed / RESOLUTIONS_WIN, rel / DIPLO_REL) : 0 },
+      detail: `${passed}/${RESOLUTIONS_WIN} of your resolutions passed · ${dm.met}/${dm.list.length} conditions`,
+      value: many ? min(passed / RESOLUTIONS_WIN, dm.met / dm.list.length) : 0 },
     { id: 'science', label: 'Scientific victory', reason: 'mastered science and geostationary orbit',
       detail: `${techs}/${TECH_WIN} of ${TECH.length} technologies · geostationary orbit ${mastered(p, 'geo') ? '✓' : '✗'}`,
       value: min(techs / TECH_WIN, mastered(p, 'geo') ? 1 : 0.99) },

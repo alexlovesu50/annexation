@@ -439,7 +439,9 @@ function finishBattle(s: GameState, b: Battle, winnerSide: Side, reason: string)
   const winner = sideOwner(b, winnerSide);
   const loser = sideOwner(b, other(winnerSide));
   b.result = { winner, loser, reason };
-  for (const [id, k] of [[winner, 'won'], [loser, 'lost']] as const) { const q = s.players.find((x) => x.id === id); if (q) { q.record ??= { won: 0, lost: 0 }; q.record[k]++; } }
+  // the war record counts battles between nations (not against independent states)
+  const ps = [winner, loser].map((id) => s.players.find((x) => x.id === id));
+  if (ps.every((q) => q && !q.isIndependent)) ps.forEach((q, i) => { q!.record ??= { won: 0, lost: 0 }; q!.record[i ? 'lost' : 'won']++; });
   // lent units go home with the result (their losses were applied when the battle ended)
   for (const x of b.support ?? []) if (s.units[x.id]) { s.units[x.id].battle = undefined; s.units[x.id].fought = true; }
   b.support = undefined;

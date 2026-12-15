@@ -118,6 +118,12 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       return pick(c, { h: `Anti-war protests in ${A}` }, { h: `${A}에서 반전 시위` });
     case 'censorship':
       return us && c.paper.lean === 'state' ? null as unknown as H : pick(c, { h: us ? 'Press freedom curtailed' : `${A} tightens its grip on the press`, d: `Index now ${n}.` }, { h: us ? '언론 자유 위축' : `${A}, 언론 통제 강화`, d: `언론 자유 지수 ${n}.` });
+    case 'frenzy':
+      if (us) return c.paper.lean === 'state' ? null as unknown as H : pick(c, { h: 'Rumours run wild: the street boils over', d: 'Headlines outrun the facts; the government pleads for calm.' }, { h: '걷잡을 수 없는 소문, 거리가 들끓다', d: '사실보다 앞서간 헤드라인에 정부는 자제를 호소.' });
+      return pick(c, { h: `Media frenzy grips ${A}` }, { h: `${A}, 언론발 선동 열풍` });
+    case 'council':
+      return us ? pick(c, { h: 'A permanent seat on the Security Council!', d: 'A voice, and a veto, at the top table.' }, { h: '안보리 상임이사국 진출!', d: '세계 최고 무대에서 발언권과 거부권을 얻다.' })
+        : pick(c, { h: `${A} joins the Security Council` }, { h: `${A}, 안보리 상임이사국 진출` });
     case 'mobilise':
       if (it.tag === 'on') return us ? (ang === 'up' ? pick(c, { h: 'The nation answers the call to arms!' }, { h: '조국이 부른다, 총동원령!' }) : pick(c, { h: 'Mobilisation: factories lose their workers' }, { h: '동원령 발령, 공장은 일손 잃어' })) : pick(c, { h: `${A} mobilises`, d: 'Neighbours on alert.' }, { h: `${A} 총동원령`, d: '주변국 긴장.' });
       return pick(c, { h: us ? 'Troops come home as mobilisation ends' : `${A} stands down` }, { h: us ? '동원 해제, 장병들 귀가' : `${A} 동원 해제` });
@@ -184,7 +190,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
 }
 
 const WEIGHT: Record<string, number> = { default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
-  treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, immigration: 2, censorship: 3 };
+  treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
 
 function editorial(c: Ctx): string {
   const q = c.home.soc, f = c.home.fin, ko = c.lang === 'ko', lean = c.paper.lean;

@@ -9,7 +9,7 @@ import { NumInput } from './NumInput';
 import { has } from '../shared/tech';
 import { activeHumans, priceOf } from '../shared/engine/helpers';
 import { approvalDrivers, labour, societyOf } from '../shared/engine/society';
-import { greatPower, hegemony, HOLD_TURNS, victoryProgress } from '../shared/engine/victory';
+import { diploMarks, greatPower, hegemony, HOLD_TURNS, victoryProgress } from '../shared/engine/victory';
 import { OPS, OPS_PER_TURN, cyberCost, opBlock, opChance } from '../shared/engine/intel';
 import { MAX_TARIFF, tariffOn } from '../shared/engine/trade';
 import { OIL_BASE, PLANTS, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
@@ -52,7 +52,7 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
           { id: 'a', label: 'Approval', color: '#4ade80', pts: hist.map((h) => h.approval) },
           { id: 'w', label: 'War weariness', color: '#f87171', pts: hist.map((h) => h.weariness) },
         ]} />}
-        <div className="fin-row"><span data-tip="High: free debate and culture. Low (under 40): state media lift approval; under 25 elections are staged. Cutting it fast shakes the country.">{'Press freedom'}</span>
+        <div className="fin-row"><span data-tip="High: free debate and culture, but above 85 the press can whip up the public (a media frenzy costs stability). Low (under 40): state media lift approval; under 25 elections are staged. Every cut shakes the country by how big it is, and the shock lingers a few turns.">{'Press freedom'}</span>
           <NumInput min={0} max={100} step={5} decimals={0} value={press} onChange={setPress} />
           <button className="small" disabled={!econ(s) || press === q.press} onClick={() => act({ t: 'setPress', level: press })}>{'Set'}</button></div>
       </div>
@@ -89,10 +89,29 @@ export function VictoryPanel({ s, p }: { s: GameState; p: Player }) {
           <Meter v={x.value * 100} color={x.value >= 0.75 ? '#fbbf24' : '#7c5cff'} />
           <small className="muted">{x.detail}</small>
           {x.id === 'econ' && <EconMarks s={s} p={p} />}
+          {x.id === 'diplo' && <DiploMarks s={s} p={p} />}
           {x.holding !== undefined && <small className="good">⏳ {'Hold it'} {x.holding}/{HOLD_TURNS}</small>}
           {x.blocked && <small className="bad">{'Reached, but you are not yet a world power (see above).'}</small>}
         </div>))}
       <RivalsNear s={s} p={p} />
+    </div>
+  );
+}
+const DIPLO_TEXT: Record<string, string> = {
+  council: 'Permanent member of the Security Council',
+  hostile: 'No hostile nation (relations above −50, no war)',
+  culture: 'Culture: top two',
+  military: 'Military: top two',
+  landmarks: 'Landmarks (architecture works)',
+  press: 'Press freedom 90 or more',
+  stability: 'Stability 70 or more',
+};
+function DiploMarks({ s, p }: { s: GameState; p: Player }) {
+  const d = diploMarks(s, p);
+  return (
+    <div className="marks">
+      {d.list.map((x) => <div key={x.id} className="gprow"><span>{x.ok ? '✓' : '✗'}</span><span className="grow">{DIPLO_TEXT[x.id]}</span><b data-notr={x.id === 'hostile' ? '' : undefined}>{x.v}</b></div>)}
+      <small className="muted">{'Plus an economy in the top two (second within 30% of the first).'}</small>
     </div>
   );
 }

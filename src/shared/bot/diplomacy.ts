@@ -1,6 +1,7 @@
 /** AI nations in the World Assembly and in diplomacy: they table resolutions that suit their temperament,
  *  vote by self-interest and friendship (with a short speech), open embassies, send aid, denounce rivals
  *  and commission great works. */
+import { onCouncil } from '../engine/assembly';
 import { hegemony } from '../engine/victory';
 import type { Action, ArtKind, BotStyle, GameState, Player, Proposal, ResolutionKind, Vote } from '../types';
 import { has } from '../tech';
@@ -47,6 +48,13 @@ export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind
     case 'maritime_task_force': v = pick({ merchant: 2, neutral: 1.4, opportunist: 0.8, expansionist: 0.2, dictator: -0.5 }) + (p.lanes?.length ?? 0) * 0.5; break;
     case 'law_of_the_sea': v = pick({ neutral: 1.6, merchant: 1.2, opportunist: 0.4, expansionist: -0.8, dictator: -1 }); break;
     case 'arms_limitation': v = (strongest ? -2 : 1) + pick({ neutral: 1.5, merchant: 0.8, expansionist: -2, dictator: -2.5 }); break;
+    case 'council_seat': {
+      if (t === me) { v = 5; break; }
+      if (enemy) return -5;
+      // members guard their privilege; others welcome friends to the table
+      v = (relationOf(s, me, t!) - 20) / 15 + (allied(s, me, t!) ? 2 : 0) - (onCouncil(s, me) ? 1.2 : 0) + pick({ neutral: 0.6, merchant: 0.3, dictator: -0.8 });
+      break;
+    }
     case 'reserve_currency': {
       if (t === me) { v = 5; break; }
       if (enemy) return -5;
@@ -74,6 +82,7 @@ const SPEECH: Record<ResolutionKind, [string, string]> = {
   maritime_task_force: ['Pirates threaten all our ships; let our navies guard the sea lanes together.', 'Our navy answers to us alone.'],
   law_of_the_sea: ['The seas should be shared under law, not by force.', 'Our waters are ours; no convention will decide that.'],
   free_trade: ['Open markets make every nation richer.', 'Free trade only serves the richest nations.'],
+  council_seat: ['A nation that keeps the peace deserves a voice in keeping it.', 'More vetoes mean a Council that can decide nothing.'],
   reserve_currency: ['A trusted money everyone holds makes trade cheaper for all of us.', 'No single nation should print the world\'s money.'],
   sanctions: ['Aggression must have a price. No trade with the aggressor.', 'Sanctions punish ordinary people, not their rulers.'],
   development_fund: ['A poorer neighbor is a dangerous neighbor. Let us share.', 'Each nation must stand on its own feet.'],
@@ -127,6 +136,8 @@ function proposalFor(s: GameState, p: Player): { kind: ResolutionKind; target?: 
     case 'expansionist': ideas.push({ kind: 'world_expo', target: p.id }); break;
     case 'opportunist': if (poor) ideas.push({ kind: 'development_fund' }); ideas.push({ kind: 'free_trade' }); break;
   }
+  // a nation without a Council seat asks for one
+  if (s.assembly?.council && !onCouncil(s, p.id)) ideas.unshift({ kind: 'council_seat', target: p.id });
   // a nation with most of the marks of financial hegemony asks the world to adopt its money
   { const h = hegemony(s, p); if ([h.lowestYield, h.topIndex, h.allHold].filter(Boolean).length >= 2 && !inForce(s, 'reserve_currency', p.id)) ideas.unshift({ kind: 'reserve_currency', target: p.id }); }
   const a = assemblyOf(s);

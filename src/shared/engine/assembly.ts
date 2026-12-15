@@ -7,7 +7,7 @@
 import { rand } from '../rng';
 import { has } from '../tech';
 import type { ArtKind, GameState, Player, Proposal, ResolutionKind, Vote } from '../types';
-import { activeHumans, check, getPlayer, log, money, newId, pay, payNominal, priceOf, systemChat } from './helpers';
+import { activeHumans, check, getPlayer, log, money, newId, news, pay, payNominal, priceOf, systemChat } from './helpers';
 import { finOf, stabilityOf } from './finance';
 import {
   ART, RESOLUTIONS, adjustRelation, cooperationPartners, artCost, hasEmbassy, inForce, relationBaseline, relationOf, sanctioned, tourismOf, votesOf,
@@ -15,6 +15,11 @@ import {
 
 export const SESSION_EVERY = 2;
 export const ARMS_LIMIT = 3;
+/** The Security Council is founded at the first session from this turn: the nations with the most Assembly votes take permanent seats. */
+export const COUNCIL_FROM = 10;
+export const councilSeats = (n: number) => (n >= 5 ? 3 : 2);
+export const councilOf = (s: GameState) => s.assembly?.council ?? [];
+export const onCouncil = (s: GameState, pid: string) => councilOf(s).includes(pid);
 const EMBASSY_COST = { dev: 6 };
 
 export function assemblyOf(s: GameState) {
@@ -46,6 +51,7 @@ export function propose(s: GameState, pid: string, kind: ResolutionKind, target?
   } else target = undefined;
   check(!a.proposals.some((x) => x.kind === kind && x.target === target), 'That is already on the agenda');
   check(!inForce(s, kind, target), 'That resolution is already in force');
+  if (kind === 'council_seat') { check(!!s.assembly?.council, `The Security Council is founded at the first session from turn ${COUNCIL_FROM}`); check(!onCouncil(s, target!), 'Already a permanent member'); }
   if (kind === 'global_vaccination') check(Object.keys(worldOf(s).epidemic?.cases ?? {}).length > 0, 'There is no epidemic to fight');
   const p: Proposal = { id: newId(s, 'r'), kind, by: pid, target, turn: s.turn, votes: { [pid]: 'yes' }, speeches: [] };
   a.proposals.push(p);
@@ -77,14 +83,32 @@ export function tally(s: GameState, p: Proposal) {
     if (v === 'yes') yes += w; else if (v === 'no') no += w;
   }
   const r1 = (x: number) => Math.round(x * 10) / 10;
-  const unanimous = !!RESOLUTIONS[p.kind].unanimous;
-  const passes = unanimous ? nations(s).every((n) => p.votes[n.id] === 'yes') : yes > no && yes >= total * 0.4;
-  return { yes: r1(yes), no: r1(no), total: r1(total), passes, unanimous };
+  const spec = RESOLUTIONS[p.kind], unanimous = !!spec.unanimous;
+  const vetoedBy = spec.veto ? councilOf(s).filter((id) => p.votes[id] === 'no') : [];
+  const passes = unanimous ? nations(s).every((n) => p.votes[n.id] === 'yes')
+    : spec.veto ? !vetoedBy.length && yes >= total * (2 / 3) : yes > no && yes >= total * 0.4;
+  return { yes: r1(yes), no: r1(no), total: r1(total), passes, unanimous, vetoedBy };
+}
+
+/** Founding the Security Council, and seats lost under sanctions. */
+function councilTurn(s: GameState) {
+  const a = assemblyOf(s);
+  if (!a.council && s.turn >= COUNCIL_FROM) {
+    const all = nations(s);
+    a.council = [...all].sort((x, y) => votesOf(y) - votesOf(x) || (y.fin?.gdp ?? 0) - (x.fin?.gdp ?? 0)).slice(0, councilSeats(all.length)).map((x) => x.id);
+    log(s, `🏛 The Security Council is founded. Permanent members: ${a.council.map((id) => nameOf(s, id)).join(', ')}.`);
+    systemChat(s, `🏛 Security Council founded: ${a.council.map((id) => nameOf(s, id)).join(', ')}.`);
+  }
+  for (const id of [...(a.council ?? [])]) {
+    const p = s.players.find((x) => x.id === id);
+    if (!p?.alive || sanctioned(s, id)) { a.council = a.council!.filter((x) => x !== id); if (p) log(s, `🏛 ${p.name} lost its permanent seat on the Security Council.`); }
+  }
 }
 
 /** End of the purchasing step on a session turn: decide everything on the agenda. */
 export function resolveAssembly(s: GameState) {
   const a = assemblyOf(s);
+  if (sessionTurn(s.turn)) councilTurn(s);
   a.active = a.active.filter((r) => r.until >= s.turn);
   if (!sessionTurn(s.turn) || !a.proposals.length) { a.proposals = []; return; }
   for (const p of a.proposals) {
@@ -98,7 +122,7 @@ export function resolveAssembly(s: GameState) {
       if (p.target && p.target !== id && spec.target === 'nation') adjustRelation(s, id, p.target, v === 'yes' ? -8 : v === 'no' ? 4 : 0);
     }
     const what = `${spec.name}${p.target ? ` (${nameOf(s, p.target)})` : ''}`;
-    if (!t.passes) { log(s, `🏛 The Assembly rejected ${what}: ${t.yes} for, ${t.no} against.`); continue; }
+    if (!t.passes) { log(s, t.vetoedBy?.length ? `🏛 ${what} was vetoed by ${t.vetoedBy.map((id) => nameOf(s, id)).join(', ')}.` : `🏛 The Assembly rejected ${what}: ${t.yes} for, ${t.no} against.`); continue; }
     log(s, `🏛 The Assembly adopted ${what}: ${t.yes} for, ${t.no} against.`);
     systemChat(s, `🏛 Resolution adopted: ${what}. ${spec.text}`);
     if (p.kind === 'reserve_currency') a.active = a.active.filter((r) => r.kind !== 'reserve_currency');   // one reserve currency at a time
@@ -124,6 +148,9 @@ function adopt(s: GameState, p: Proposal) {
         n.stability = Math.min(100, stabilityOf(n) + 3);
       }
       if (s.world) s.world.epidemic = undefined;
+      break;
+    case 'council_seat':
+      if (target && !onCouncil(s, target.id)) { assemblyOf(s).council = [...councilOf(s), target.id]; news(s, { kind: 'council', a: target.id, tone: 1 }); }
       break;
     case 'condemn_aggression':
       if (target) target.stability = Math.max(5, stabilityOf(target) - 10);

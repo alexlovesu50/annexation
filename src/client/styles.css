@@ -923,3 +923,6 @@ input.switch:checked::after { transform: translateX(18px); }
 small.bad { color: #f87171; }
 small.good { color: #34d399; }
 .vic .marks { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; padding-left: 4px; border-left: 2px solid rgba(124,92,255,.35); }
+.council { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; margin: 6px 0; }
+.council .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 10px; background: rgba(255,255,255,.07); }
+b.bad { color: #f87171; }

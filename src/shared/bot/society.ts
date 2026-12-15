@@ -1,4 +1,5 @@
 // Bots and society: borders, the press, mobilisation, tariffs (tit for tat), and spies against their rivals.
+import { DIPLO, diploMarks } from '../engine/victory';
 import { has } from '../tech';
 import type { Action, GameState, MigrationPolicy, Player, PlantKind } from '../types';
 import { PLANTS, energyOf, oilPlan } from '../engine/energy';
@@ -15,7 +16,8 @@ export function societyAction(s: GameState, p: Player): Action | null {
   const q = p.soc, style = p.botStyle ?? 'neutral';
   const border: MigrationPolicy = q.foreign > 0.14 ? 'closed' : BORDERS[style] ?? 'managed';
   if (q.immigration !== border) return { t: 'setImmigration', policy: border };
-  const press = PRESS[style] ?? 70;
+  // a peaceful nation close to a diplomatic victory opens its press to the required level
+  const press = (style === 'neutral' || style === 'merchant') && diploMarks(s, p).met >= 5 ? DIPLO.press : PRESS[style] ?? 70;
   if (Math.abs(q.press - press) > 5) return { t: 'setPress', level: press };
   const fought = s.battles.filter((b) => b.attacker === p.id || b.defender === p.id).length;
   if (!q.mobilised && fought >= 2) return { t: 'setMobilisation', on: true };

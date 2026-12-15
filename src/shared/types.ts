@@ -224,6 +224,8 @@ export type Party = 'left' | 'centre' | 'right';
 export type MigrationPolicy = 'open' | 'managed' | 'closed';
 /** The people: how many, how old, where from, what they think of the government. */
 export interface Society {
+  repress?: number;       // the shock of recent press crackdowns (fades by half a turn)
+  frenzy?: number;        // turn of the last media frenzy
   pop: number;            // millions
   old: number;            // share aged 65+
   base: number;           // working-age people at the start (labour reference)
@@ -402,13 +404,13 @@ export type ResolutionKind =
   | 'free_trade' | 'sanctions' | 'development_fund'
   | 'pandemic_preparedness' | 'global_vaccination'
   | 'condemn_aggression' | 'arms_limitation' | 'nuclear_test_ban'
-  | 'reserve_currency';
+  | 'reserve_currency' | 'council_seat';
 export type Vote = 'yes' | 'no' | 'abstain';
 export interface Speech { by: string; stance: Vote; text: string }
 export interface Proposal { id: string; kind: ResolutionKind; by: string; target?: string; turn: number; votes: Record<string, Vote>; speeches: Speech[] }
 export interface Resolution { id: string; kind: ResolutionKind; by: string; target?: string; from: number; until: number }
 export interface AssemblyRecord { turn: number; kind: ResolutionKind; by: string; target?: string; passed: boolean; yes: number; no: number }
-export interface Assembly { proposals: Proposal[]; active: Resolution[]; history: AssemblyRecord[] }
+export interface Assembly { proposals: Proposal[]; active: Resolution[]; history: AssemblyRecord[]; council?: string[] }   // council: permanent Security Council members
 export interface WorldState {
   pollution: number;                       // 0-100
   epidemic?: { cases: Record<string, number>; recovered?: string[] }; // nation -> turn it fell ill; recovered nations are immune

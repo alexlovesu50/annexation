@@ -54,6 +54,8 @@ function fighting(s: GameState, id: string) {
 }
 
 /** What the public thinks, and why (points on a 0-100 scale). */
+/** Above this a free press can be whipped into a frenzy: (press − 85)/30 chance a turn of −3 stability and an angry public. */
+export const PRESS_AGITATION = 85;
 export function approvalDrivers(s: GameState, p: Player) {
   const q = societyOf(p), f = finOf(p);
   const growth = f.prevGdp > 0 ? (f.gdp - f.prevGdp) / f.prevGdp : 0;
@@ -66,7 +68,7 @@ export function approvalDrivers(s: GameState, p: Player) {
     war: -q.weariness * 0.3 - lost * 3 + (fought && !lost ? 2 : 0),
     hunger: p.hunger ? -8 : 0,
     migration: -Math.max(0, q.foreign - 0.1) * 60 * (q.party === 'right' ? 1.4 : 1),
-    media: q.press < 40 ? (40 - q.press) * 0.2 : 0,
+    media: (q.press < 40 ? (40 - q.press) * 0.2 : 0) - (q.repress ?? 0) * 0.25 - (q.frenzy === s.turn ? 5 : 0),
     mobilised: q.mobilised ? -3 : 0,
     season: near ? -2 : 0,
   };
@@ -123,6 +125,13 @@ export function societyTurn(s: GameState) {
     if (q.party === 'left') p.stability = Math.min(100, stabilityOf(p) + 0.5);
     if (q.party === 'right') p.stability = Math.max(5, stabilityOf(p) - 0.3);
     if (q.foreign > 0.15) p.stability = Math.max(5, stabilityOf(p) - (q.foreign - 0.15) * 10);
+    // the press: above PRESS_AGITATION a free press can whip up the public; crackdowns hurt by how hard they are, and linger
+    if (q.press > PRESS_AGITATION && rand(s) < (q.press - PRESS_AGITATION) / 30) {
+      q.frenzy = s.turn;
+      p.stability = Math.max(5, stabilityOf(p) - 3);
+      news(s, { kind: 'frenzy', a: p.id, tone: -1 });
+    }
+    if ((q.repress ?? 0) > 0) { p.stability = Math.max(5, stabilityOf(p) - q.repress! / 20); q.repress = q.repress! < 1 ? 0 : round(q.repress! * 0.5, 1); }
     p.stability = Math.round(stabilityOf(p));
     if (q.weariness >= 50 && fought) news(s, { kind: 'protest', a: p.id, n: Math.round(q.weariness), tone: -2 });
 
@@ -190,10 +199,13 @@ export function setPress(s: GameState, pid: string, level: number) {
   const p = getPlayer(s, pid), q = societyOf(p);
   const was = q.press;
   q.press = Math.round(level);
-  // a crackdown shakes the country and its friends abroad; opening up costs nothing but control
-  if (q.press < was - 10) {
-    p.stability = Math.max(5, stabilityOf(p) - Math.round((was - q.press) / 15));
-    news(s, { kind: 'censorship', a: pid, n: q.press, tone: -1 });
+  // any crackdown shakes the country, by how hard it is (not how low the press ends up), and the shock lingers
+  const cut = was - q.press;
+  if (cut > 0) {
+    p.stability = Math.max(5, stabilityOf(p) - Math.round(cut / 5));
+    q.repress = (q.repress ?? 0) + cut;
+    q.approval = Math.max(0, q.approval - cut / 4);
+    if (cut >= 5) news(s, { kind: 'censorship', a: pid, n: q.press, tone: -1 });
   }
 }
 export function setMobilisation(s: GameState, pid: string, on: boolean) {
