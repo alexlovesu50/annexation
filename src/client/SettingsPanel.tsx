@@ -1,0 +1,50 @@
+// Game settings (⚙ in the top bar): music and language. Saved on this device.
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { musicPrefs, onMusic, setMusic } from './music';
+import { getLang, setLang } from './i18n';
+
+export function SettingsButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="small iconbtn" data-tip="Game settings" aria-label="Settings" onClick={() => setOpen(true)}>⚙</button>
+      {open && createPortal(<SettingsModal onClose={() => setOpen(false)} />, document.body)}
+    </>
+  );
+}
+
+function SettingsModal({ onClose }: { onClose: () => void }) {
+  const [p, setP] = useState(musicPrefs());
+  useEffect(() => onMusic(() => setP(musicPrefs())), []);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+  const lang = getLang();
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal settings" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Game settings">
+        <div className="row"><h3 className="grow">⚙ {'Game settings'}</h3><button className="small" onClick={onClose} aria-label="Close">✕</button></div>
+
+        <section>
+          <h4>🎵 {'Music'}</h4>
+          <label className="setrow">
+            <span className="grow">{'Background music'}<small className="muted">{'Changes with the scene: running the nation, battle, diplomacy, the end of the game.'}</small></span>
+            <input type="checkbox" className="switch" checked={p.on} onChange={(e) => setMusic({ on: e.target.checked })} />
+          </label>
+          <label className={'setrow' + (p.on ? '' : ' off')}>
+            <span className="grow">{'Volume'}</span>
+            <input type="range" min={0} max={1} step={0.05} value={p.vol} disabled={!p.on} onChange={(e) => setMusic({ vol: +e.target.value })} />
+            <b className="vol">{Math.round(p.vol * 100)}%</b>
+          </label>
+        </section>
+
+        <section>
+          <h4>🌐 {'Language'}</h4>
+          <div className="seg">
+            <button className={lang === 'ko' ? 'on' : ''} onClick={() => lang !== 'ko' && setLang('ko')} data-notr>한국어</button>
+            <button className={lang === 'en' ? 'on' : ''} onClick={() => lang !== 'en' && setLang('en')} data-notr>English</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

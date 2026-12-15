@@ -606,6 +606,12 @@ export const KO: Record<string, string> = {
   "Stability −4, approval −5.": "안정도 −4, 지지율 −5.",
   "Spend 4 development: half the lost grain comes back.": "개발력 4 지출: 잃은 곡물의 절반을 되찾아요.",
   "Newspaper": "신문",
+  "Game settings": "게임 설정",
+  "Background music": "배경음악",
+  "Volume": "음량",
+  "Language": "언어",
+  "Settings": "설정",
+  "Changes with the scene: running the nation, battle, diplomacy, the end of the game.": "장면에 따라 바뀌어요: 국가 운영, 전투, 외교, 게임 종료.",
 };
 
 // ---- government: science, treasury, culture ----
