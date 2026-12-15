@@ -8,7 +8,7 @@ import { TILES, hexDistance, isLand } from '../map';
 import { has } from '../tech';
 import { rand, shuffle } from '../rng';
 import type { AirEvent, AirPolicy, Altitude, GameState, Player, RadarMode, RadarSite, TechTrack, Unit } from '../types';
-import { pruneSatellites } from './space';
+import { leoGround, nearestTile, orbitClock, pruneSatellites } from './space';
 import { check, contested, getPlayer, log, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
 
 // ---------- geography ----------
@@ -244,14 +244,14 @@ export function resolveFlight(s: GameState, pid: string, planes: Unit[], from: n
       const samTier = techOf(d, 'sam');
       if (samTier > 0) {
         const sams = Object.values(s.units).filter((u) => u.owner === d.id && u.type === 'sam' && !u.battle && !samFired.has(u.id)
-          && (u.salvos ?? SAM_SALVOS) > 0 && (u.tile === seg || (samTier >= 3 && TILES[u.tile].neighbors.includes(seg))));
+          && (u.salvos ?? SAM_SALVOS) > 0 && samCovers(d, u.tile, seg));
         for (const sam of sams) {
           const targets = alive();
           if (!targets.length) return;
           samFired.add(sam.id);
           sam.salvos = (sam.salvos ?? SAM_SALVOS) - 1;
           const tgt = targets[Math.floor(rand(s) * targets.length)];
-          const pk = (SAM_PK[samTier] + (has(d, 'guided_missiles') ? 0.1 : 0)) * (1 - ECM_CUT[techOf(att, 'ecm')]) * (alt === 'low' ? 0.6 : 1) * (tgt.type === 'fighter' ? 0.85 : 1);
+          const pk = (SAM_PK[samTier] + (has(d, 'guided_missiles') ? 0.1 : 0) + (has(d, 'guidance_control') ? 0.05 : 0)) * (1 - ECM_CUT[techOf(att, 'ecm')]) * (alt === 'low' ? 0.6 : 1) * (tgt.type === 'fighter' ? 0.85 : 1);
           const p = 1 - (1 - pk) ** 2;
           const hit = rand(s) < p;
           event(s, { kind: 'sam', defender: d.id, attacker: pid, tile: seg, from: sam.tile, hit, victim: tgt.type });
@@ -336,6 +336,20 @@ function dogfight(s: GameState, d: Player, att: Player, interceptors: Unit[], in
   void shuffle;
 }
 
+// ---------- SAM reach and ceiling (launch vehicle & control technology) ----------
+/** Extra reach of a nation's SAM batteries beyond their own territory, in km. */
+export function samReachKm(p: Player) {
+  return (techOf(p, 'sam') >= 3 ? 150 : 0) + (has(p, 'solid_rocket_motors') ? 250 : 0) + (has(p, 'guidance_control') ? 250 : 0);
+}
+/** How high a nation's SAM interceptors climb, in km (low orbit is ~400 km and up). */
+export function samCeilingKm(p: Player) {
+  return has(p, 'hit_to_kill') ? 600 : has(p, 'guidance_control') ? 100 : has(p, 'solid_rocket_motors') ? 40 : 25;
+}
+/** Does a battery in `from` cover airspace over `seg`? Its own territory, neighbours at SAM 3, and anything within its reach. */
+export function samCovers(p: Player, from: number, seg: number) {
+  return from === seg || (techOf(p, 'sam') >= 3 && TILES[from].neighbors.includes(seg)) || distKm(from, seg) <= samReachKm(p);
+}
+
 // ---------- Aegis ships and missile defense ----------
 export const AEGIS_HULLS: string[] = ['destroyer', 'cruiser'];
 export const AEGIS_SALVOS = 2;
@@ -369,4 +383,39 @@ export function missileDefense(s: GameState, launcher: string, from: number, tar
     log(s, `${by.name}'s SM-3 missed a nuclear missile bound for ${TILES[target].name} (40%).`);
   }
   return false;
+}
+
+// ---------- SAM against low-orbit satellites (Hit-to-Kill) ----------
+export const SAM_ASAT_PK = 0.55;
+/** A SAM battery fires an exo-atmospheric interceptor at an enemy low-orbit satellite passing within its reach. Uses a salvo. */
+export function samAsat(s: GameState, pid: string, samId: string, satId: string) {
+  check(s.phase !== 'gameover' && s.phase !== 'lobby', 'Not now');
+  const p = getPlayer(s, pid);
+  check(has(p, 'hit_to_kill'), 'Requires Hit-to-Kill Interceptors');
+  const sam = s.units[samId];
+  check(sam && sam.owner === pid && sam.type === 'sam', 'Pick one of your SAM batteries');
+  check(!sam!.battle, 'That battery is in combat');
+  check((sam!.salvos ?? SAM_SALVOS) > 0, 'That battery has no salvos left this turn');
+  const sat = (s.satellites ?? []).find((x) => x.id === satId);
+  check(sat && sat.owner !== pid, 'Pick a foreign satellite');
+  check(sat!.kind === 'leo', 'Geostationary satellites (36,000 km) are far above any interceptor');
+  const g = nearestTile(leoGround(sat!, orbitClock(s)));
+  check(g.deg < 10 && samCovers(p, sam!.tile, g.tile), 'The satellite is not passing within this battery\'s reach now');
+  sam!.salvos = (sam!.salvos ?? SAM_SALVOS) - 1;
+  const owner = getPlayer(s, sat!.owner).name;
+  const pk = SAM_ASAT_PK * (1 - ECM_CUT[techOf(getPlayer(s, sat!.owner), 'ecm')] * 0.5);
+  if (rand(s) < pk) {
+    s.satellites = s.satellites!.filter((x) => x.id !== satId);
+    log(s, `🛰💥 ${p.name}'s SAM battery in ${TILES[sam!.tile].name} shot down a low-orbit satellite of ${owner} (${pct(pk)}).`);
+    systemChat(s, `🛰💥 ${p.name} shot down a satellite of ${owner} with a ground-based interceptor.`);
+  } else log(s, `${p.name}'s interceptor from ${TILES[sam!.tile].name} missed a satellite of ${owner} (${pct(pk)}).`);
+}
+/** Low-orbit satellites of others that a battery could fire at right now. */
+export function samAsatTargets(s: GameState, pid: string, sam: Unit) {
+  const p = getPlayer(s, pid);
+  if (!has(p, 'hit_to_kill')) return [];
+  return (s.satellites ?? []).filter((x) => x.owner !== pid && x.kind === 'leo').filter((x) => {
+    const g = nearestTile(leoGround(x, orbitClock(s)));
+    return g.deg < 10 && samCovers(p, sam.tile, g.tile);
+  });
 }

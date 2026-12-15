@@ -3,7 +3,7 @@ import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COS
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { reachAll, type PathResult } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
-import { capitalLocation, cityTotal, isFriendlyTile, movesLeft, RAID_LABEL, raidTargetsAt, unfriendlyOwners, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
+import { capitalLocation, cityTotal, isFriendlyTile, movesLeft, reachLeft, RAID_LABEL, raidTargetsAt, unfriendlyOwners, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
 import { ownedEnrichment } from '../shared/engine/economy';
 import { validUnitPlacement } from '../shared/engine/setup';
 import { styleLabel } from '../shared/bot/styles';
@@ -13,7 +13,7 @@ import { GlobeView } from './globe/GlobeView';
 import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
 import { TerrainPreview } from './BattlefieldView';
-import { AirDefensePanel, TileAirPanel } from './AirPanel';
+import { AirDefensePanel, SamAsat, TileAirPanel } from './AirPanel';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
 import { SpaceSection, SpaceTilePanel } from './SpacePanel';
@@ -21,6 +21,7 @@ import { Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResK
 import { Icon } from './ui-icons';
 import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
+import { SeaLanes, SeaTile } from './SeaPanel';
 import { TurnGuide } from './TurnGuide';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
@@ -105,7 +106,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     if (!canMoveNow || !movers.length) return { ok, atk, boosted };
     const oilPts = s.phase === 'mil_move' ? p.res.oil * 2 : 0;
     const top = movers.filter((u) => !(u.carriedBy && selUnits.has(u.carriedBy)));
-    const range = Math.min(14, Math.max(...top.map((u) => movesLeft(u) + oilPts)));
+    const range = Math.min(14, Math.max(...top.map((u) => Math.min(reachLeft(u), movesLeft(u) + oilPts))));
     const cand = new Set<number>();
     for (const tile of new Set(top.map((u) => u.tile))) for (const [t] of tilesWithin(tile, range)) cand.add(t);
     // one search per unit kind and starting tile, shared by the whole stack
@@ -115,7 +116,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       if (top.every((u, i) => {
         const path = u.tile === t ? null : reaches[i].get(t) ?? null;
         if (path && !path.unloadAll && path.cost > movesLeft(u)) needsOil = true;
-        return path && (path.unloadAll || path.cost <= movesLeft(u) + oilPts);
+        return path && (path.unloadAll || path.cost <= Math.min(reachLeft(u), movesLeft(u) + oilPts));
       })) {
         const hostile = unfriendlyOwners(s, t, me, true).length > 0;
         if (hostile) { if (s.phase === 'mil_move') atk.add(t); } else ok.add(t);
@@ -519,6 +520,8 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
           return <div key={k} className="row" style={{ gap: 6 }}><UnitIcon type={type as UnitType} size={18} color={color(o)} />{n}× {UNITS[type as UnitType].name} <span className="muted">({name(o)})</span></div>;
         })}</div>}
       </div>
+      {t.kind === 'sea' && <SeaTile s={s} p={p} tile={tile} />}
+      <SamAsat s={s} p={p} tile={tile} />
 
       {mine.length > 0 && (
         <div className="section">
@@ -829,6 +832,7 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
   };
   return (
     <>
+      <SeaLanes s={s} p={p} />
       {s.trades.length > 0 && <div className="section"><h3><Icon n="trade" size={14} />Offers</h3>
         {s.trades.map((t) => (
           <div key={t.id} className="col" style={{ fontSize: 13, gap: 4 }}>

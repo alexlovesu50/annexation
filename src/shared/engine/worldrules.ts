@@ -41,6 +41,8 @@ export const RESOLUTIONS: Record<ResolutionKind, ResolutionSpec> = {
   global_vaccination: { name: 'Global Vaccination Campaign', field: 'health', turns: 1, text: 'Every nation pays up to 3 development; the epidemic ends at once and stability rises by 3.' },
   condemn_aggression: { name: 'Condemn Aggression', field: 'military', target: 'nation', turns: 4, text: 'The target loses 10 stability and the goodwill of those who voted for it, and pays 1.5 points more on its bonds.' },
   arms_limitation: { name: 'Arms Limitation Treaty', field: 'military', turns: 8, text: 'No nation may build more than 3 new units a turn.' },
+  maritime_task_force: { name: 'Combined Maritime Task Force', field: 'military', turns: 8, text: 'Every navy escorts every nation\'s merchant shipping, and patrols drive pirates out faster.' },
+  law_of_the_sea: { name: 'Law of the Sea Convention', field: 'economy', turns: 10, text: 'Disputed EEZs are shared in peace: working them no longer sours relations, and only a hostile navy can blockade sea facilities.' },
   nuclear_test_ban: { name: 'Nuclear Non-Proliferation Treaty', field: 'military', turns: 12, text: 'No new nuclear weapons or enrichment. A nation that fires one is put under sanctions automatically.' },
 };
 export const RESOLUTION_ORDER = Object.keys(RESOLUTIONS) as ResolutionKind[];

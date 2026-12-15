@@ -106,7 +106,7 @@ export const AIRBASE_SORTIES = 4;       // interceptor sorties per airbase per t
 export const SAM_SALVOS = 4;
 export const TECH_TRACKS = ['radar', 'sam', 'avionics', 'ecm', 'stealth'] as const;
 export const TECH_LABEL: Record<(typeof TECH_TRACKS)[number], string> = { radar: 'Radar', sam: 'SAM', avionics: 'Avionics', ecm: 'ECM (jamming)', stealth: 'Stealth' };
-export const TECH_MAX: Record<(typeof TECH_TRACKS)[number], number> = { radar: 3, sam: 3, avionics: 3, ecm: 3, stealth: 2 };
+export const TECH_MAX: Record<(typeof TECH_TRACKS)[number], number> = { radar: 5, sam: 3, avionics: 3, ecm: 3, stealth: 2 };
 // ---- space (§8) ----
 // development does not carry over between turns, so every price must fit in one turn's surplus
 export const SPACE_TECH_COST = { dev: 18, iron: 5, oil: 2 };
@@ -120,14 +120,24 @@ export const TECH_COSTS = [
   { dev: 12, grain: 0, iron: 4, oil: 2 },
   { dev: 20, grain: 0, iron: 6, oil: 4 },
   { dev: 32, grain: 0, iron: 8, oil: 6 },
+  { dev: 40, grain: 0, iron: 10, oil: 8 },   // radar 4: over-the-horizon class
+  { dev: 48, grain: 0, iron: 12, oil: 10 },  // radar 5: 1000 km early warning
 ];
-export const RADAR_RANGE_KM = [0, 250, 400, 550];
-export const RADAR_ARC = [0, 120, 180, 360];
-export const RADAR_PD = [0, 0.55, 0.7, 0.85];
+/** Radar tiers 4-5 are long-range early-warning sets (up to 1000 km); low flights still hide under the horizon. */
+export const RADAR_RANGE_KM = [0, 250, 400, 550, 750, 1000];
+export const RADAR_ARC = [0, 120, 180, 360, 360, 360];
+export const RADAR_PD = [0, 0.55, 0.7, 0.85, 0.88, 0.9];
 export const SAM_PK = [0, 0.35, 0.5, 0.65];
 export const ECM_CUT = [0, 0.08, 0.15, 0.22];
 export const STEALTH_CUT = [0, 0.35, 0.55];
 export const INTERCEPT_RANGE_KM = (avionics: number) => 550 + 150 * avionics;
+/** The farthest a unit can go in one turn (a quarter of a year), oil boosts included: foot soldiers march,
+ *  wheels and tracks drive, ships steam and aircraft fly — oil buys speed only up to what the vehicle can do. */
+export const MOVE_CAP: Record<UnitType, number> = {
+  infantry: 3, artillery: 3, sam: 3, aaa: 3, general: 5, mech: 5, tank: 4,
+  transport: 5, submarine: 5, battleship: 5, cruiser: 6, carrier: 6, destroyer: 7,
+  fighter: 8, bomber: 12,
+};
 export const MAX_CITIES = 6;
 export const MAX_BUNKERS = 3;
 export const BUNKER_CAPACITY = 4;

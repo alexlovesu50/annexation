@@ -144,6 +144,28 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       c.setLineDash([]);
     }
     // radar coverage is drawn in 3D, at the station, turning with its dish (radar.ts)
+    // the seas: my merchant lanes, pirate waters, fishing fleets and oil rigs
+    const lanes = me ? s.players.find((p) => p.id === me)?.lanes ?? [] : [];
+    c.setLineDash([3, 2.5]); c.lineWidth = 1.3;
+    for (const l of lanes) {
+      const pts = l.path.map((t) => TILES[t]);
+      c.strokeStyle = (l.suspendedUntil ?? -1) >= s.turn ? 'rgba(248,113,113,.85)' : 'rgba(56,225,255,.85)';
+      c.beginPath();
+      pts.forEach((t, i) => { if (i && Math.abs(t.x - pts[i - 1].x) > MAP.width / 2) c.moveTo(t.x, t.y); else if (i) c.lineTo(t.x, t.y); else c.moveTo(t.x, t.y); });
+      c.stroke();
+    }
+    c.setLineDash([]);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const t of TILES) {
+      if (t.kind !== 'sea' || !onCanvas(geoms[t.id].box, dx, 20)) continue;
+      const pr = s.piracy?.[t.id] ?? 0;
+      if (pr > 0.12) { c.font = `${8 + pr * 8}px sans-serif`; c.globalAlpha = 0.5 + pr * 0.6; c.fillStyle = '#f87171'; c.fillText('☠', t.x + 10, t.y - 8); c.globalAlpha = 1; }
+      const sites = s.tiles[t.id].marine;
+      if (sites?.length) {
+        c.font = '7px sans-serif';
+        sites.forEach((m, i) => { const x = t.x - 8 + i * 8, y = t.y + 8; c.fillStyle = colors[m.owner] ?? '#888'; c.beginPath(); c.arc(x, y, 3.6, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff'; c.fillText(m.kind === 'fishery' ? '≋' : '▮', x, y + 0.3); });
+      }
+    }
     c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     // names + markers
     for (const t of TILES) {

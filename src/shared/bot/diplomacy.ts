@@ -43,6 +43,8 @@ export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind
       if (r.kind === 'sanctions') v += pick({ merchant: -0.6, dictator: 0.3 });
       if (r.kind === 'condemn_aggression') v += pick({ dictator: -0.8, expansionist: -0.4 });
       break;
+    case 'maritime_task_force': v = pick({ merchant: 2, neutral: 1.4, opportunist: 0.8, expansionist: 0.2, dictator: -0.5 }) + (p.lanes?.length ?? 0) * 0.5; break;
+    case 'law_of_the_sea': v = pick({ neutral: 1.6, merchant: 1.2, opportunist: 0.4, expansionist: -0.8, dictator: -1 }); break;
     case 'arms_limitation': v = (strongest ? -2 : 1) + pick({ neutral: 1.5, merchant: 0.8, expansionist: -2, dictator: -2.5 }); break;
     case 'nuclear_test_ban': v = (hasNukes(s, me) ? -2 : 0.8) + pick({ neutral: 1.8, merchant: 0.8, dictator: -2, expansionist: -0.6 }); break;
   }
@@ -57,6 +59,8 @@ const SPEECH: Record<ResolutionKind, [string, string]> = {
   olympics: ['Let the world compete in stadiums, not on battlefields.', 'Games and truces only tie the hands of honest nations.'],
   climate_accord: ['Pollution knows no borders. We must act together, now.', 'Our industry and oil feed our people; we will not cut them.'],
   reforestation: ['Every tree planted is a harvest saved for our grandchildren.', 'We cannot afford new levies this year.'],
+  maritime_task_force: ['Pirates threaten all our ships; let our navies guard the sea lanes together.', 'Our navy answers to us alone.'],
+  law_of_the_sea: ['The seas should be shared under law, not by force.', 'Our waters are ours; no convention will decide that.'],
   free_trade: ['Open markets make every nation richer.', 'Free trade only serves the richest nations.'],
   sanctions: ['Aggression must have a price. No trade with the aggressor.', 'Sanctions punish ordinary people, not their rulers.'],
   development_fund: ['A poorer neighbor is a dangerous neighbor. Let us share.', 'Each nation must stand on its own feet.'],

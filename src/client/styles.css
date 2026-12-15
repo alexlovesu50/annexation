@@ -782,3 +782,15 @@ button.primary { background-origin: border-box; background-clip: border-box; }
   .topbar > .res { order: 2; }
   .topbar > :not(.phase):not(.negchip):not(.res) { order: 3; }
 }
+/* the seas (SeaPanel.tsx) */
+.seastats { display: flex; gap: 14px; font-size: 13px; }
+.seastats b { letter-spacing: 2px; color: #7dd3fc; font-weight: 600; }
+.seastats .pirate b { color: #fca5a5; letter-spacing: 0; } .seastats .pirate.hot b { color: #f87171; text-shadow: 0 0 6px #f87171; }
+.dispute { color: #fbbf24; font-weight: 600; }
+.lane { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 12.5px; }
+.lane .risk { font-variant-numeric: tabular-nums; } .lane .risk.warm { color: #fbbf24; } .lane .risk.hot { color: #f87171; font-weight: 700; }
+.lanepath { display: flex; gap: 2px; flex-wrap: wrap; }
+.lanepath i { width: 12px; height: 6px; border-radius: 3px; background: rgba(56,225,255,.35); cursor: pointer; }
+.lanepath i.warm { background: #f59e0b; } .lanepath i.hot { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+.lanepath i.esc { outline: 1.5px solid #a7f3d0; outline-offset: 1px; }
+.section .warn { color: #fca5a5; } .section .ok { color: #86efac; }

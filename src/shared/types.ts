@@ -63,6 +63,10 @@ export interface Unit {
 export type Stance = 'mobile' | 'defend' | 'entrenched';
 
 /** A satellite (§8): geostationary ones watch a fixed group of territories, low-orbit ones sweep the globe phase by phase. */
+export type MarineKind = 'fishery' | 'rig';
+/** A merchant sea lane from its owner's coast to another nation's ports. */
+export interface SeaLane { id: string; to: string; path: number[]; est: number; suspendedUntil?: number; attacks?: number }
+
 export interface Satellite {
   id: string;
   owner: string;
@@ -95,6 +99,7 @@ export interface TileState {
   razedThisTurn: Record<string, number>;
   airbases?: Record<string, number>;  // owner -> airbase count
   radars?: RadarSite[];
+  marine?: { owner: string; kind: MarineKind }[]; // fishing fleets and oil rigs (sea territories)
   sorties?: Record<string, number>;   // owner -> interceptor sorties flown from this tile this turn
 }
 
@@ -182,6 +187,8 @@ export interface Player {
   /** public order 0-100: falls with defeats, default, extreme rates; rises with culture and victories */
   stability?: number;
   works?: GreatWork[];             // great works of art
+  lanes?: SeaLane[];               // merchant sea lanes this nation runs
+  marineBlocked?: number[];        // sea territories where its facilities were blockaded this turn
   embassies?: string[];            // nations we have an embassy in
   aidGiven?: number;               // development sent as aid (influence)
   denounced?: Record<string, number>; // nation -> turn we last denounced it
@@ -309,6 +316,7 @@ export interface Trade {
 }
 
 export type ResolutionKind =
+  | 'maritime_task_force' | 'law_of_the_sea'
   | 'world_expo' | 'cultural_exchange' | 'olympics'
   | 'climate_accord' | 'reforestation'
   | 'free_trade' | 'sanctions' | 'development_fund'
@@ -406,6 +414,7 @@ export interface GameState {
   raids: { tile: number; owner: string; target: RaidTarget }[];
   icbm: IcbmState | null;
   enrichTechBuyers: string[];
+  piracy?: Record<number, number>;    // pirate activity by sea territory (0-1)
   weather?: Record<number, Weather>;  // tiles with bad weather this turn (absent = clear)
   weatherNext?: Record<number, Weather>; // next turn's weather, already decided: the satellite forecast reveals it
   satellites?: Satellite[];
@@ -462,6 +471,10 @@ export type Action =
   | { t: 'renounceTreaty'; treatyId: string }
   | { t: 'launchSatellite'; kind: 'geo' | 'leo'; tile: number }
   | { t: 'aimSatellite'; satId: string; tile: number }
+  | { t: 'buildMarine'; tile: number; kind: MarineKind }
+  | { t: 'establishLane'; to: string }
+  | { t: 'closeLane'; laneId: string }
+  | { t: 'samAsat'; samId: string; satId: string }
   | { t: 'launchAsat'; satId: string; from: number }
   | { t: 'setAirPolicy'; policy: AirPolicy }
   | { t: 'deploy'; unitIds?: string[]; facing?: number; stance?: Stance; auto?: boolean }

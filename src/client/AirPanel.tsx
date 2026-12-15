@@ -1,12 +1,13 @@
 // Air defense UI: rules of engagement, research, radar controls and the air-war log.
 import { useState } from 'react';
-import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS, INTERCEPT_RANGE_KM } from '../shared/data';
+import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, SAM_SALVOS, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS, INTERCEPT_RANGE_KM } from '../shared/data';
 import { TILES } from '../shared/map';
 import type { AirPolicy, GameState, Player, RadarMode } from '../shared/types';
 import { act } from './net';
 import { Icon } from './ui-icons';
 import { Cost } from './help';
-import { searchFactor } from '../shared/engine/airdefense';
+import { SAM_ASAT_PK, samAsatTargets, searchFactor } from '../shared/engine/airdefense';
+import { has } from '../shared/tech';
 
 const POLICY: Record<AirPolicy, [string, string]> = {
   free: ['Weapons free', 'Engage every foreign aircraft your defenses detect.'],
@@ -131,6 +132,23 @@ function RadarControl({ tile, id, facing, emitting, mode, canAdjust, tier }: { t
       {!full && !search && <input type="range" min={0} max={359} step={5} value={f} disabled={!canAdjust}
         onChange={(e) => setF(Number(e.target.value))} onPointerUp={() => act({ t: 'setRadar', tile, radarId: id, facing: f })} onKeyUp={() => act({ t: 'setRadar', tile, radarId: id, facing: f })} />}
       {!canAdjust && <span className="muted" style={{ fontSize: 11 }}>Radars are adjusted outside combat movement.</span>}
+    </div>
+  );
+}
+
+/** SAM batteries here that can reach an enemy low-orbit satellite passing overhead right now (Hit-to-Kill). */
+export function SamAsat({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
+  const sams = Object.values(s.units).filter((u) => u.tile === tile && u.owner === p.id && u.type === 'sam' && !u.battle && (u.salvos ?? SAM_SALVOS) > 0);
+  if (!sams.length || !has(p, 'hit_to_kill')) return null;
+  const sam = sams[0];
+  const targets = samAsatTargets(s, p.id, sam);
+  const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
+  return (
+    <div className="section">
+      <h3>🛰 {'Satellite intercept'}</h3>
+      {targets.length === 0 ? <div className="muted" style={{ fontSize: 12 }}>🛰 — </div>
+        : targets.map((x) => <button key={x.id} className="small danger" data-tip={`Hit-to-kill interceptor, ${Math.round(SAM_ASAT_PK * 100)}% · uses a salvo`}
+          onClick={() => act({ t: 'samAsat', samId: sam.id, satId: x.id })}>🚀 {name(x.owner)} 🛰</button>)}
     </div>
   );
 }

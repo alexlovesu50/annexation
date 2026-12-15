@@ -2,6 +2,7 @@ import { planOrders } from '../wego/ai';
 // Rule-based AI for computer-controlled nations. Pure: reads the state, returns the next action to take
 // (or null when it has nothing to do right now). The server applies one action at a time.
 // Personalities (personality.ts) decide who is an enemy, how hard to push, how to trade and talk.
+import { maritimeAction } from './maritime';
 import { UNITS, cityCost, maxWells, wellCost , WAR_COST, WAR_SHORT_DEV } from '../data';
 import { TILES, hexDistance, isLand, tilesWithin } from '../map';
 import type { Action, Battle, GameState, Player, Side, TMove, Unit, UnitType } from '../types';
@@ -235,6 +236,7 @@ function purchaseAction(s: GameState, p: Player): Action {
 
   const air = airDefensePurchase(s, p, (v) => canBuildVia(s, p, v));
   if (air) return air;
+  if (!threatened) { const sea = maritimeAction(s, p); if (sea) return sea; }
 
   const buyUnit = (): Action | null => {
     // a nation going to space keeps its army small enough to afford the launch from one turn's surplus

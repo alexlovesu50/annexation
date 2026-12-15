@@ -6,7 +6,7 @@ import { UNITS } from './data';
 export type TechField = 'science' | 'physics' | 'military' | 'naval' | 'economy' | 'culture' | 'society';
 export type TechId =
   | 'scientific_method' | 'electromagnetism' | 'radio' | 'radar_theory' | 'computing' | 'phased_array'
-  | 'rocketry' | 'guided_missiles' | 'metallurgy' | 'composite_armor'
+  | 'rocketry' | 'guided_missiles' | 'solid_rocket_motors' | 'guidance_control' | 'hit_to_kill' | 'metallurgy' | 'composite_armor'
   | 'naval_engineering' | 'aegis' | 'sm2' | 'sm6' | 'sm3'
   | 'industrialization' | 'green_revolution' | 'banking' | 'central_bank' | 'stock_exchange'
   | 'printing' | 'philosophy' | 'fine_arts' | 'broadcasting' | 'internet'
@@ -36,6 +36,9 @@ export const TECH: TechNode[] = [
   { id: 'phased_array', name: 'Phased-Array Radar', field: 'physics', requires: ['radar_theory', 'computing'], cost: { dev: 24, iron: 4 }, effect: 'Radar sites detect another 15% better. Needed for Aegis.' },
   { id: 'rocketry', name: 'Rocketry', field: 'military', requires: [], cost: { dev: 14, iron: 2, oil: 2 }, effect: 'Leads to guided missiles and the SM-3.' },
   { id: 'guided_missiles', name: 'Guided Missiles', field: 'military', requires: ['rocketry', 'radio'], cost: { dev: 20, iron: 3, oil: 2 }, effect: 'SAM batteries hit 10% more often.' },
+  { id: 'solid_rocket_motors', name: 'Solid Rocket Motors', field: 'military', requires: ['rocketry'], cost: { dev: 18, iron: 3, oil: 2 }, effect: 'Launch vehicles: SAM batteries reach 250 km farther and climb to 40 km.' },
+  { id: 'guidance_control', name: 'Guidance & Control', field: 'military', requires: ['guided_missiles', 'computing'], cost: { dev: 22, iron: 3, oil: 1 }, effect: 'Control: SAM batteries reach another 250 km, climb to 100 km and hit 5% more often.' },
+  { id: 'hit_to_kill', name: 'Hit-to-Kill Interceptors', field: 'military', requires: ['solid_rocket_motors', 'guidance_control'], cost: { dev: 30, iron: 5, oil: 3 }, effect: 'SAM interceptors climb out of the atmosphere (600 km): a battery can shoot down an enemy low-orbit satellite passing within its reach.' },
   { id: 'metallurgy', name: 'Metallurgy', field: 'military', requires: [], cost: { dev: 12, iron: 4 }, effect: 'Iron income +15%.' },
   { id: 'composite_armor', name: 'Composite Armor', field: 'military', requires: ['metallurgy', 'computing'], cost: { dev: 22, iron: 6 }, effect: 'Tanks, mechanized infantry and artillery use half the combat supplies.' },
   { id: 'naval_engineering', name: 'Naval Engineering', field: 'naval', requires: [], cost: { dev: 14, iron: 4 }, effect: 'Ships cost 10% less development.' },

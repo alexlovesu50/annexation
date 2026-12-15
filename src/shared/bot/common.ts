@@ -1,7 +1,7 @@
 // Map and unit helpers shared by the AI modules.
 import { TILES, isLand, isSea } from '../map';
 import type { GameState, Player, Unit } from '../types';
-import { domainOf, movesLeft, ownCities, unfriendlyOwners, unitsAt, withinCapitalReach } from '../engine/helpers';
+import { domainOf, movesLeft, reachLeft, ownCities, unfriendlyOwners, unitsAt, withinCapitalReach } from '../engine/helpers';
 import { findPath } from '../engine/military';
 import { VALUE } from './personality';
 
@@ -11,7 +11,7 @@ export const sourceCount = (s: GameState, t: number) => s.tiles[t].sources.grain
 /** Can `u` get to `dest` this turn without oil boosts (and without ending on a disembark, unless allowed)? */
 export function reach(s: GameState, u: Unit, dest: number, budget = movesLeft(u), allowDisembark = false) {
   const path = findPath(s, u, dest);
-  return !!path && (allowDisembark || !path.unloadAll) && path.cost <= budget;
+  return !!path && (allowDisembark || !path.unloadAll) && (path.unloadAll || path.cost <= Math.min(budget, reachLeft(u)));
 }
 
 /** Fighting value of unfriendly land/air units on a tile. */

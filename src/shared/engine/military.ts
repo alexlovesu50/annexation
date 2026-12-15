@@ -1,9 +1,9 @@
 // Military phase: movement, transports, aircraft, raids, sacking, non-combat. Manual 6.4.0 §II B, §IV A.
-import { CARRIER_CAPACITY, TRANSPORT_CAPACITY, UNITS, WAR_COST, WAR_SHORT_DEV } from '../data';
+import { CARRIER_CAPACITY, TRANSPORT_CAPACITY, UNITS, WAR_COST, WAR_SHORT_DEV, MOVE_CAP } from '../data';
 import { TILES, isLand, isSea, mountainBetween } from '../map';
 import type { GameState, Unit } from '../types';
 import {
-  activeHumans, cargoOf, check, domainOf, fail, getPlayer, isFriendlyTile, killCapital, log, movesLeft,
+  activeHumans, cargoOf, check, domainOf, fail, getPlayer, isFriendlyTile, killCapital, log, movesLeft, reachLeft,
   money, nextSeat, ownCities, priceOf, raidTargetsAt, removeUnit, soleCityOwner, systemChat, totalMove, unfriendlyOwners, unitsAt, welcomes, withinCapitalReach,
 } from './helpers';
 import { beginCombatPhase, createOrJoinBattle } from './battle';
@@ -280,6 +280,7 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
     const path = findPath(s, u, dest);
     check(path, `${UNITS[u.type].name} cannot reach ${TILES[dest].name}`);
     const left = movesLeft(u);
+    check(path.unloadAll || path.cost <= reachLeft(u), `${UNITS[u.type].name} can travel at most ${MOVE_CAP[u.type]} a turn — ${TILES[dest].name} is too far this turn`);
     let boosts = 0;
     if (!path.unloadAll && path.cost > left) {
       check(phase === 'mil_move', `${UNITS[u.type].name} is out of movement (oil boosts only during the movement sub-phase)`);

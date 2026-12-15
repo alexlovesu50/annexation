@@ -4,7 +4,8 @@ import {
   addBot, autoPlaceUnits, bindEconomy, confirmResources, placeCapital, placeCityStack, placeUnit, removeBot, rerollResources,
   setBotMemory, setBotStyle, startGame, updateSettings,
 } from './setup';
-import { buyTech, setAirPolicy, setRadar } from './airdefense';
+import { buyTech, samAsat, setAirPolicy, setRadar } from './airdefense';
+import { buildMarine, closeLane, establishLane } from './maritime';
 import { creditSupport, quantitativeEasing, divest, invest, issueBonds, repayBond, research, setPolicyRate, tradeGold } from './finance';
 import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, buildWell, setSubphase, startEconomicPhase } from './economy';
@@ -97,6 +98,10 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'quantitativeEasing': requireAlive(s, pid); return quantitativeEasing(s, pid, a.amount);
     case 'launchSatellite': return launchSatellite(s, pid, a.kind, a.tile);
     case 'aimSatellite': return aimSatellite(s, pid, a.satId, a.tile);
+    case 'buildMarine': requireAlive(s, pid); return buildMarine(s, pid, a.tile, a.kind);
+    case 'establishLane': requireAlive(s, pid); return establishLane(s, pid, a.to);
+    case 'closeLane': return closeLane(s, pid, a.laneId);
+    case 'samAsat': requireAlive(s, pid); return samAsat(s, pid, a.samId, a.satId);
     case 'launchAsat': return launchAsat(s, pid, a.satId, a.from);
     case 'wegoSupport': return wegoSupport(s, pid, a.battleId, a.unitIds, a.side);
     case 'battleRetreat': return battleRetreat(s, pid, a.battleId);
