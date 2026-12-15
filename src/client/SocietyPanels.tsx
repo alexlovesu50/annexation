@@ -210,7 +210,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
         <div className="kpis">
           <div className="kpi"><span className="k"><i style={{ background: '#fbbf24' }} />{'Demand'}</span><b>{energyDemand(p).toFixed(1)}</b></div>
           <div className="kpi" data-tip="Energy produced last turn"><span className="k"><i style={{ background: '#4ade80' }} />{'Generation'}</span><b>{l ? (l.demand * (1 - l.short)).toFixed(1) : '—'}</b></div>
-          <div className="kpi" data-tip="Oil in store, and how many turns it lasts at today's burn"><span className="k"><i style={{ background: '#38bdf8' }} />{'Oil reserve'}</span><b className={cover < 2 ? 'warnv' : ''}>{p.res.oil.toFixed(0)}</b><small className="muted">{cover >= 99 ? '∞' : `${cover.toFixed(1)} ${'turns'}`}</small></div>
+          <div className="kpi" data-tip="Oil in store, and how many turns it lasts at today's burn"><span className="k"><i style={{ background: '#38bdf8' }} />{'Oil reserve'}</span><b className={cover < 2 ? 'warnv' : ''}>{p.res.oil.toFixed(0)}</b><small className="muted">{cover >= 99 ? '∞' : cover.toFixed(1)} {'turns'}</small></div>
           <div className="kpi" data-tip={`World oil price per barrel (base ${OIL_BASE})`}><span className="k"><i style={{ background: '#f87171' }} />{'Oil price'}</span><b className={(s.oilPrice ?? OIL_BASE) > OIL_BASE * 1.8 ? 'warnv' : ''}>{(s.oilPrice ?? OIL_BASE).toFixed(2)}</b></div>
         </div>
         {l && l.short > 0 && <div className="warnbox">🔌 {'Shortage'}: {Math.round(l.short * 100)}% {'of demand unmet. Income falls next turn.'}</div>}

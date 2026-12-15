@@ -15,9 +15,10 @@ export function societyOf(p: Player): Society {
   if (!p.soc) {
     const pop = 6 + 3.5 * Math.max(1, p.capitalTile !== null ? 4 : 2);
     p.soc = {
-      pop, old: 0.12, base: pop * 0.7, births: 13, migrants: 0, foreign: 0.05, immigration: 'managed',
+      pop, old: 0.12, base: pop * 0.7, births: 13, migrants: 0, foreign: 0.05,
+      immigration: p.botStyle === 'merchant' ? 'open' : p.botStyle === 'dictator' ? 'closed' : 'managed',
       approval: 55, party: PARTIES[(p.seat ?? 0) % 3], nextElection: ELECTION_EVERY + 1 + (p.seat ?? 0) % 4,
-      weariness: 0, press: 70,
+      weariness: 0, press: p.botStyle === 'dictator' ? 20 : p.botStyle === 'expansionist' ? 45 : 70,
     };
   }
   return p.soc;
@@ -74,7 +75,8 @@ export function approvalDrivers(s: GameState, p: Player) {
 /** Once a turn, after the harvest: people, migrants, opinion, elections, war weariness. */
 export function societyTurn(s: GameState) {
   const all = activeHumans(s);
-  for (const p of all) societyOf(p);
+  // a society that starts in a game already under way votes in a year or two, not at once
+  for (const p of all) if (!p.soc) { societyOf(p).nextElection = Math.max(societyOf(p).nextElection, s.turn + ELECTION_EVERY / 2 + ((p.seat ?? 0) % 4)); }
   // migration: people move from where life is worse to where it is better (and refugees flee war and hunger)
   const flows = new Map<string, number>();
   for (const p of all) {
