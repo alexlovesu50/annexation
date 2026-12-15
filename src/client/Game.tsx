@@ -1,4 +1,6 @@
 import { NumInput } from './NumInput';
+import { MusicButton } from './MusicButton';
+import { armMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
 import { CrisisCards, IntelPanel, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -217,6 +219,11 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { if (tab === 'chat') setSeenChat(s.chat.at(-1)?.id ?? 0); }, [tab, s.chat]);
 
   const battleToShow = openBattle ? s.battles.find((b) => b.id === openBattle) : undefined;
+  // music follows the scene: war, the negotiating table, the end, or running the nation
+  const scene: Scene = s.phase === 'gameover' ? 'ending' : battleToShow || (s.phase === 'mil_combat' && s.battles.some((b) => b.stage !== 'done' && (b.attacker === me || b.defender === me))) ? 'battle'
+    : tab === 'assembly' || s.negotiation?.endsAt ? 'diplomacy' : 'nation';
+  useEffect(() => { setScene(scene); }, [scene]);
+  useEffect(() => { armMusic(); }, []);
 
   // the map runs under the top bar: tell the layout how tall the bar is
   const gameRef = useRef<HTMLDivElement>(null);
@@ -386,6 +393,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
       )}
       <button className="small iconbtn" data-tip="Explain this screen again." aria-label="Help" onClick={replayTutorial}>?</button>
+      <MusicButton />
       <LangToggle className="small iconbtn" />
       <button className="small" title={rejoinLink()} aria-label="Copy rejoin link" onClick={() => { navigator.clipboard?.writeText(rejoinLink()); }}>🔗<span className="lbl"> Copy rejoin link</span></button>
       <button className="small leave" onClick={() => { if (confirm('Leave to the home screen? The game is saved: continue it any time from "Your games".')) leaveRoom(); }} aria-label="Leave"><svg className="ico" viewBox="0 0 16 16" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M8 1.8v6" /><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0" /></svg><span className="lbl"> Leave</span></button>
