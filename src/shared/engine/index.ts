@@ -1,4 +1,9 @@
 import type { Action, GameState } from '../types';
+import { buildPlant, setEnergy } from './energy';
+import { setImmigration, setMobilisation, setPress } from './society';
+import { setTariff } from './trade';
+import { cyberDefense, spyOp } from './intel';
+import { respondCrisis } from './crises';
 import { RuleError, activeHumans, check, getPlayer, money, upkeepOf } from './helpers';
 import {
   addBot, autoPlaceUnits, bindEconomy, confirmResources, placeCapital, placeCityStack, placeUnit, removeBot, rerollResources,
@@ -60,6 +65,15 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
   check(s.phase !== 'gameover' || a.t === 'chat', 'The game is over');
   switch (a.t) {
     case 'chat': return chat(s, pid, a.text, a.to);
+    case 'setImmigration': requireAlive(s, pid); return setImmigration(s, pid, a.policy);
+    case 'setPress': requireAlive(s, pid); return setPress(s, pid, a.level);
+    case 'setMobilisation': requireAlive(s, pid); return setMobilisation(s, pid, a.on);
+    case 'setTariff': requireAlive(s, pid); return setTariff(s, pid, a.nation, a.rate);
+    case 'spyOp': requireAlive(s, pid); spyOp(s, pid, a.nation, a.op); return;
+    case 'cyberDefense': requireAlive(s, pid); return cyberDefense(s, pid);
+    case 'buildPlant': requireAlive(s, pid); return buildPlant(s, pid, a.kind);
+    case 'setEnergy': requireAlive(s, pid); return setEnergy(s, pid, a.reserveTurns, a.sell);
+    case 'respondCrisis': requireAlive(s, pid); return respondCrisis(s, pid, a.id, a.choice);
     case 'updateSettings': return updateSettings(s, pid, a.settings);
     case 'addBot': return addBot(s, pid, a.style);
     case 'removeBot': return removeBot(s, pid, a.id);

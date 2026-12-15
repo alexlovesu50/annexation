@@ -1,4 +1,5 @@
 /** Nation status, economy (treasury, banks, markets) and science panels. */
+import { EnergyPanel } from './SocietyPanels';
 import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player } from '../shared/types';
@@ -23,19 +24,20 @@ export function NationStatus({ s, p }: { s: GameState; p: Player }) {
   return <><StatePanel s={s} p={p} /><Arts s={s} p={p} buying={s.phase === 'econ_purchase'} /></>;
 }
 
-export type EconView = 'treasury' | 'bank' | 'markets';
+export type EconView = 'treasury' | 'bank' | 'markets' | 'energy';
 /** Economy tab: treasury (bonds, gold, central bank), banks and reserves, and the markets. */
 export function EconomyPanel({ s, p, view, setView }: { s: GameState; p: Player; view: EconView; setView: (v: EconView) => void }) {
   const buying = s.phase === 'econ_purchase';
   return (
     <>
       <div className="subtabs">
-        {([['treasury', '🏛', 'Treasury'], ['bank', '🏦', 'Banks'], ['markets', '📈', 'Markets']] as const).map(([k, ic, l]) => (
+        {([['treasury', '🏛', 'Treasury'], ['bank', '🏦', 'Banks'], ['markets', '📈', 'Markets'], ['energy', '⚡', 'Energy']] as const).map(([k, ic, l]) => (
           <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{ic} {l}</button>))}
       </div>
       <OnlyInPurchase s={s} what="Bonds, gold and shares are traded in the purchasing step. You can look around now." />
       {view === 'treasury' && <Treasury s={s} p={p} buying={buying} />}
       {view === 'bank' && <BankPanel s={s} p={p} />}
+      {view === 'energy' && <EnergyPanel s={s} p={p} />}
       {view === 'markets' && <><Markets s={s} p={p} /><StockTable s={s} p={p} buying={buying} /><SectorMarkets s={s} p={p} buying={buying} /></>}
     </>
   );

@@ -2,11 +2,14 @@
  *  One turn is one quarter (4 turns = 1 year): interest rates and inflation are quoted per year.
  *  Development is spent or lost every turn, so a treasury stores value in gold or shares, and borrows by issuing bonds.
  *  Money is counted to one decimal; the price level (1.00 at the start) scales every development cost and upkeep. */
+import { energyFactor, energyInflation } from './energy';
+import { societyFactor } from './society';
 import { rand } from '../rng';
 import { TECH_BY_ID, canResearch, has, researchCost, researchSlots, type TechId } from '../tech';
 import type { Bond, Finance, GameState, Player, Sector } from '../types';
 import { inForce, relationOf, worksCulture } from './worldrules';
 import { SECTORS, sectorIndex, sectorTurn } from './sectors';
+import { news } from './helpers';
 import { activeHumans, check, cityTotal, getPlayer, log, money, newId, pay, payNominal, priceOf, systemChat } from './helpers';
 
 export const TURNS_PER_YEAR = 4;
@@ -174,6 +177,7 @@ export function issueBonds(s: GameState, pid: string, amount: number) {
   f.issuedThisTurn = money(f.issuedThisTurn + Math.min(amount, home));
   p.res.dev = money(p.res.dev + amount);
   const buyers = Object.entries(held).map(([id, a]) => `${getPlayer(s, id).name} ${a}`);
+  if (amount >= f.gdp * 0.3) news(s, { kind: 'bonds', a: p.id, n: money(amount), m: rate, tone: -0.5 });
   log(s, `🏦 ${p.name} sold ${money(amount)} in government bonds at ${rate}% (bid-to-cover ${auc.cover}${buyers.length ? `; abroad: ${buyers.join(', ')}` : ''}).`);
 }
 
@@ -358,7 +362,7 @@ export function quantitativeEasing(s: GameState, pid: string, amount: number) {
 /** Multiplier on (real) development income: technology, the policy rate and public order. */
 export function devMultiplier(p: Player) {
   const st = stabilityOf(p);
-  return (1 + (has(p, 'industrialization') ? 0.1 : 0)) * (1 + (NEUTRAL_RATE - rateOf(p)) * 0.015) * (st >= 50 ? 1 : 0.6 + 0.008 * st);
+  return (1 + (has(p, 'industrialization') ? 0.1 : 0)) * (1 + (NEUTRAL_RATE - rateOf(p)) * 0.015) * (st >= 50 ? 1 : 0.6 + 0.008 * st) * societyFactor(p) * energyFactor(p);
 }
 export const grainMultiplier = (p: Player) => 1 + (has(p, 'green_revolution') ? 0.2 : 0);
 export const ironMultiplier = (p: Player) => 1 + (has(p, 'metallurgy') ? 0.15 : 0);
@@ -385,6 +389,8 @@ export function inflationDrivers(s: GameState, p: Player) {
     currency: (100 - f.currency) / 25,
     boom: Math.max(0, growth) * 3,
     credit: Math.max(-0.5, Math.min(1.5, (f.creditGrowth ?? 0) * 15)),   // households borrowing to spend
+    energy: energyInflation(s, p),
+    tariffs: f.trade && f.trade.m > 0 ? Math.min(2, (f.trade.tariffRev / f.trade.m) * 5) : 0,
   };
 }
 
@@ -479,7 +485,8 @@ export function financeTurn(s: GameState) {
     const res = reservesOf(s, p);
     const cover = res.total / Math.max(debt, gdpYear / 4);
     const target = 100 * (1 + 0.03 * (rate - NEUTRAL_RATE) - 0.02 * (f.inflation - INFLATION_TARGET) + Math.min(0.3, 0.25 * cover)
-      - 0.25 * (debt / gdpYear) + (p.stability - STABILITY_BASE) / 250 - (defaulted(s, p) ? 0.25 : 0));
+      - 0.25 * (debt / gdpYear) + (p.stability - STABILITY_BASE) / 250 - (defaulted(s, p) ? 0.25 : 0)
+      + Math.max(-0.12, Math.min(0.12, 0.5 * (f.trade?.ca ?? 0) / Math.max(1, f.gdp))));   // a current-account surplus lifts the currency
     // a central bank with big reserves sells them to slow a fall (up to half of it)
     const cushion = target < f.currency ? Math.min(0.5, res.total / Math.max(1, gdpYear)) : 0;
     f.currency = round1(Math.max(40, Math.min(180, f.currency + (target - f.currency) * 0.4 * (1 - cushion))));
@@ -506,6 +513,7 @@ function defaultOn(s: GameState, p: Player, due: number) {
   p.res.dev = 0;
   for (const b of f.bonds) { b.amount = money(b.amount / 2); for (const k of Object.keys(b.held ?? {})) b.held![k] = money(b.held![k] / 2); }
   f.defaultedUntil = s.turn + 5;
+  news(s, { kind: 'default', a: p.id, tone: -2 });
   p.stability = Math.max(5, stabilityOf(p) - 20);
   f.currency = round1(f.currency * 0.8);
   s.markets ??= {};

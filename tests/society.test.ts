@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { createElement } from 'react';
+import { applyAction } from '../src/shared/engine';
+import { finOf, inflationDrivers } from '../src/shared/engine/finance';
+import { exportsTo, tradeTurn } from '../src/shared/engine/trade';
+import { energyTurn, energyOf, oilPlan } from '../src/shared/engine/energy';
+import { societyOf, societyTurn, societyFactor } from '../src/shared/engine/society';
+import { opChance, opBlock } from '../src/shared/engine/intel';
+import { crisisTurn } from '../src/shared/engine/crises';
+import { victoryProgress } from '../src/shared/engine/victory';
+import { relationOf } from '../src/shared/engine/worldrules';
+import { unitCost } from '../src/shared/tech';
+import { UNITS } from '../src/shared/data';
+import type { Action, GameState } from '../src/shared/types';
+import { setupTwoPlayer } from './helpers';
+(globalThis as any).window ??= globalThis; (globalThis as any).localStorage = { getItem: () => 'en', setItem: () => {} };
+
+function act(s: GameState, pid: string, a: Action): GameState {
+  const r = applyAction(s, pid, a);
+  if (!r.ok) throw new Error(`${a.t}: ${r.error}`);
+  return r.state;
+}
+function toPurchase(): GameState {
+  let s = setupTwoPlayer();
+  for (let g = 0; g < 6 && s.phase !== 'econ_purchase'; g++) for (const p of ['p1', 'p2']) if (s.phase !== 'econ_purchase') { const r = applyAction(s, p, { t: 'setReady', ready: true }); if (r.ok) s = r.state; }
+  for (const p of s.players) { p.res = { dev: 100, grain: 100, iron: 100, oil: 100, uranium: 0 }; p.research = ['banking', 'central_bank', 'computing', 'electromagnetism', 'industrialization', 'power_grid']; finOf(p).gdp = 100; finOf(p).prevGdp = 100; }
+  return s;
+}
+
+describe('trade and tariffs', () => {
+  it('a tariff cuts the other nation\'s exports and sours relations; a weak currency exports more', () => {
+    let s = toPurchase();
+    const [a, b] = s.players;
+    const before = exportsTo(s, b, a), rel = relationOf(s, a.id, b.id);
+    s = act(s, a.id, { t: 'setTariff', nation: b.id, rate: 30 });
+    expect(exportsTo(s, s.players[1], s.players[0])).toBeLessThan(before * 0.65);
+    expect(relationOf(s, a.id, b.id)).toBeLessThan(rel);
+    const x0 = exportsTo(s, s.players[0], s.players[1]);
+    finOf(s.players[0]).currency = 80;
+    expect(exportsTo(s, s.players[0], s.players[1])).toBeGreaterThan(x0 * 1.2);
+    tradeTurn(s);
+    expect(finOf(s.players[0]).trade!.tariffRev).toBeGreaterThan(0);
+    expect(inflationDrivers(s, s.players[0]).tariffs).toBeGreaterThan(0);
+  });
+});
+
+describe('energy', () => {
+  it('a nation out of oil buys it abroad, dearly, and that feeds inflation; no oil anywhere means a shortage', () => {
+    const s = toPurchase();
+    const [a, b] = s.players;
+    a.res.oil = 0; b.res.oil = 200;
+    energyTurn(s);
+    const la = energyOf(a).last!, lb = energyOf(b).last!;
+    expect(la.bought).toBeGreaterThan(0);
+    expect(la.cost).toBeGreaterThan(0);
+    expect(lb.sold).toBeGreaterThan(0);
+    expect(la.short).toBe(0);
+    expect(inflationDrivers(s, a).energy).toBeGreaterThan(0);
+    // nobody has oil: factories stop
+    a.res.oil = 0; b.res.oil = 0;
+    energyTurn(s);
+    expect(energyOf(a).last!.short).toBeGreaterThan(0.5);
+    expect(s.oilPrice).toBeGreaterThan(4);
+  });
+  it('plants: thermal burns less oil; solar and nuclear need their technologies', () => {
+    let s = toPurchase();
+    const p = s.players[0];
+    const before = oilPlan(s, p).oil;
+    s = act(s, p.id, { t: 'buildPlant', kind: 'thermal' });
+    expect(oilPlan(s, s.players[0]).oil).toBeLessThan(before);
+    expect(applyAction(s, p.id, { t: 'buildPlant', kind: 'nuclear' }).ok).toBe(false);
+  });
+});
+
+describe('society', () => {
+  it('war weariness, mobilisation and the vote', () => {
+    let s = toPurchase();
+    const p = s.players[0], q = societyOf(p);
+    const f0 = societyFactor(p);
+    s = act(s, p.id, { t: 'setMobilisation', on: true });
+    const m = s.players[0];
+    expect(societyFactor(m)).toBeLessThan(f0);
+    expect(unitCost(m, 'tank').dev).toBe(UNITS.tank.cost.dev - 1);
+    m.soc!.approval = 20; m.soc!.nextElection = s.turn; void q;
+    const party = m.soc!.party;
+    societyTurn(s);
+    expect(m.soc!.elections?.length).toBe(1);
+    expect(m.soc!.party).not.toBe(party);       // voted out
+  });
+  it('open borders draw migrants from a poorer nation', () => {
+    const s = toPurchase();
+    const [a, b] = s.players;
+    societyOf(a).immigration = 'open'; finOf(a).gdp = 300; finOf(b).gdp = 60;
+    const pop = societyOf(b).pop;
+    societyTurn(s);
+    expect(a.soc!.migrants).toBeGreaterThan(0);
+    expect(b.soc!.pop).toBeLessThan(pop * 1.01);
+  });
+});
+
+describe('intelligence and crises', () => {
+  it('agents come first; cyber needs computing', () => {
+    let s = toPurchase();
+    const [a, b] = s.players;
+    expect(opBlock(s, a, b, 'steal_tech')).toMatch(/agents/);
+    s = act(s, a.id, { t: 'spyOp', nation: b.id, op: 'network' });
+    expect(s.players[0].intel!.ops!.length).toBe(1);
+    expect(opChance(s.players[0], s.players[1], 'cyber_grid')).toBeGreaterThan(0);
+  });
+  it('a crisis waits for an answer and falls back to the default', () => {
+    const s = toPurchase();
+    s.turn = 5;
+    for (let i = 0; i < 40 && !(s.world?.crises ?? []).length; i++) crisisTurn(s);
+    const c = s.world!.crises![0];
+    expect(c).toBeTruthy();
+    const pid = c.nations[0];
+    const r = applyAction(s, pid, { t: 'respondCrisis', id: c.id, choice: c.kind === 'oil_shock' ? 'release' : 'x' });
+    if (c.kind === 'oil_shock') expect(r.ok).toBe(true);
+    crisisTurn(s);   // next turn: everyone has an answer
+    expect(Object.keys(c.choices).length).toBe(c.nations.length);
+  });
+});
+
+describe('victory and the press', () => {
+  it('progress toward the other victories is reported', () => {
+    const s = toPurchase();
+    const v = victoryProgress(s, s.players[0]);
+    expect(v.map((x) => x.id)).toEqual(['econ', 'culture', 'diplo', 'science']);
+  });
+  it('papers slant the same battle differently', async () => {
+    const { Newspaper } = await import('../src/client/Newspaper');
+    const s = toPurchase();
+    const [a, b] = s.players;
+    societyOf(a).party = 'right'; societyOf(b).press = 10;
+    s.news = [{ turn: s.turn, kind: 'battle', a: b.id, b: a.id, tile: 0, tone: 1, tag: 'attack' }];
+    const left = renderToString(createElement(Newspaper, { s, me: a.id }));
+    expect(left).toContain('Tribune');
+    expect(left).toMatch(/Defeat at .*who answers/);           // a left paper blames the right government
+    const state = renderToString(createElement(Newspaper, { s, me: b.id }));
+    expect(state).toContain('State News');
+    expect(state).toMatch(/Glorious victory/);
+  }, 30000);
+});

@@ -200,3 +200,9 @@ export const RAID_LABEL: Record<RaidTarget, string> = {
   dev: 'the cities (development)', oil: 'oil wells', iron: 'iron mines', grain: 'farmland', enrichment: 'enrichment centers',
   airbase: 'the airbase', radar: 'the radar', bunker: 'bunkers',
 };
+
+/** A story for the newspapers (the client writes the headlines, each paper with its own slant). */
+export function news(s: GameState, item: Omit<import('../types').NewsItem, 'turn'>) {
+  (s.news ??= []).push({ turn: s.turn, ...item });
+  if (s.news.length > 300) s.news.splice(0, s.news.length - 300);
+}

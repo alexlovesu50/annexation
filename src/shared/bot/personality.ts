@@ -205,7 +205,7 @@ export function explainTrade(s: GameState, p: Player, t: Trade): { accept: boole
   const admire = Math.max(0, Math.min(0.1, ((from?.culture ?? 0) - (p.culture ?? 0)) / 400));
   // relations: friends give a little more slack, rivals want more (up to ±8%)
   const rel = relationOf(s, p.id, t.from) / 1250;
-  const tol = params(p).generosity + admire + rel;
+  const tol = params(p).generosity + 0.05 + admire + rel;   // every nation wants the market to work
   const need = -tol * gives;
   if (admire >= 0.03) reasons.push('They admire your culture, which makes them a little more generous.');
   if (rel >= 0.02) reasons.push('Good relations make them more generous.');

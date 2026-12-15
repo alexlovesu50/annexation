@@ -4,6 +4,7 @@ import { planOrders } from '../wego/ai';
 // Personalities (personality.ts) decide who is an enemy, how hard to push, how to trade and talk.
 import { maritimeAction } from './maritime';
 import { answerReferendumAction, callReferendumAction } from './referendum';
+import { societyAction } from './society';
 import { foodNeed } from '../engine/food';
 import { UNITS, cityCost, maxWells, wellCost , WAR_COST, WAR_SHORT_DEV } from '../data';
 import { TILES, hexDistance, isLand, tilesWithin } from '../map';
@@ -52,6 +53,8 @@ export function botAction(full: GameState, id: string): Action | null {
     if (treaty) return treaty;
     const vote = answerReferendumAction(s, p);
     if (vote) return vote;
+    const soc = societyAction(s, p);
+    if (soc) return soc;
     const myMove = s.phase === 'mil_move' && s.moveCursor === id;
     if ((s.phase === 'econ_purchase' || s.phase === 'mil_noncombat' || myMove) && autoDeployPlan(s, id).length) return { t: 'deploy', auto: true };
   }

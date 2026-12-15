@@ -1,0 +1,54 @@
+// Bots and society: borders, the press, mobilisation, tariffs (tit for tat), and spies against their rivals.
+import { has } from '../tech';
+import type { Action, GameState, MigrationPolicy, Player, PlantKind } from '../types';
+import { PLANTS, energyOf, oilPlan } from '../engine/energy';
+import { activeHumans, priceOf } from '../engine/helpers';
+import { relationOf } from '../engine/worldrules';
+import { OPS, cyberCost, opBlock } from '../engine/intel';
+import { tariffOn } from '../engine/trade';
+
+const PRESS: Record<string, number> = { dictator: 20, expansionist: 45 };
+const BORDERS: Record<string, MigrationPolicy> = { merchant: 'open', dictator: 'closed' };
+
+export function societyAction(s: GameState, p: Player): Action | null {
+  if (!s.phase.startsWith('econ_') || !p.soc) return null;
+  const q = p.soc, style = p.botStyle ?? 'neutral';
+  const border: MigrationPolicy = q.foreign > 0.14 ? 'closed' : BORDERS[style] ?? 'managed';
+  if (q.immigration !== border) return { t: 'setImmigration', policy: border };
+  const press = PRESS[style] ?? 70;
+  if (Math.abs(q.press - press) > 5) return { t: 'setPress', level: press };
+  const fought = s.battles.filter((b) => b.attacker === p.id || b.defender === p.id).length;
+  if (!q.mobilised && fought >= 2) return { t: 'setMobilisation', on: true };
+  if (q.mobilised && !fought && q.weariness < 10) return { t: 'setMobilisation', on: false };
+  const others = activeHumans(s).filter((o) => o.id !== p.id);
+  for (const o of others) {
+    const theirs = tariffOn(o, p.id), mine = tariffOn(p, o.id);
+    const want = theirs >= 5 ? theirs : relationOf(s, p.id, o.id) < -40 && (style === 'dictator' || style === 'expansionist') ? 15 : 0;
+    if (want !== mine) return { t: 'setTariff', nation: o.id, rate: want };
+  }
+  if (s.phase !== 'econ_purchase' || p.ready) return null;
+  const dev = p.res.dev, k = priceOf(p);
+  // power: plants when the grid burns too much oil (or runs short)
+  const e = energyOf(p), oil = oilPlan(s, p);
+  const plantFor = (kind: PlantKind) => has(p, PLANTS[kind].tech) && dev >= PLANTS[kind].cost.dev * k + 12 && p.res.iron >= PLANTS[kind].cost.iron + 2;
+  const total = e.plants.thermal + e.plants.renewable + e.plants.nuclear;
+  if (total < 4 && (oil.oil > 2 || (e.last?.short ?? 0) > 0)) {
+    if (plantFor('nuclear') && p.res.uranium >= 4) return { t: 'buildPlant', kind: 'nuclear' };
+    if (plantFor('renewable')) return { t: 'buildPlant', kind: 'renewable' };
+    if (plantFor('thermal') && e.plants.thermal * 6 < oil.rest) return { t: 'buildPlant', kind: 'thermal' };
+  }
+  const i = p.intel;
+  if (has(p, 'computing') && (i?.cyber ?? 0) < (i?.ops?.some((x) => x.by) ? 2 : 1) && dev >= cyberCost(i?.cyber ?? 0).dev * k + 20 && p.res.iron >= 3)
+    return { t: 'cyberDefense' };
+  if ((i?.opsTurn === s.turn ? i.opsCount ?? 0 : 0) >= 1 || dev < 25 * k) return null;
+  const rival = [...others].sort((a, b) => relationOf(s, p.id, a.id) - relationOf(s, p.id, b.id))[0];
+  if (!rival || relationOf(s, p.id, rival.id) > -10) return null;
+  const atWar = s.battles.some((b) => (b.attacker === p.id && b.defender === rival.id) || (b.attacker === rival.id && b.defender === p.id));
+  const plan = atWar ? ['cyber_grid', 'watch', 'network'] as const
+    : (rival.research?.length ?? 0) > (p.research?.length ?? 0) ? ['network', 'steal_tech'] as const : ['network'] as const;
+  for (const op of plan) {
+    if (op === 'network' && (i?.nets[rival.id] ?? 0) >= 1 && plan.length > 1 && !atWar) continue;
+    if (!opBlock(s, p, rival, op) && dev >= OPS[op].dev * k + 15) return { t: 'spyOp', nation: rival.id, op };
+  }
+  return null;
+}

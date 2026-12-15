@@ -10,7 +10,7 @@ export type TechId =
   | 'naval_engineering' | 'aegis' | 'sm2' | 'sm6' | 'sm3'
   | 'industrialization' | 'green_revolution' | 'banking' | 'central_bank' | 'stock_exchange'
   | 'printing' | 'philosophy' | 'fine_arts' | 'broadcasting' | 'internet'
-  | 'public_health' | 'vaccines' | 'renewable_energy' | 'diplomatic_corps' | 'architecture';
+  | 'public_health' | 'vaccines' | 'renewable_energy' | 'diplomatic_corps' | 'architecture' | 'power_grid' | 'nuclear_power';
 
 export interface TechNode {
   id: TechId;
@@ -59,7 +59,9 @@ export const TECH: TechNode[] = [
   { id: 'architecture', name: 'Architecture', field: 'culture', requires: ['fine_arts', 'industrialization'], cost: { dev: 18, iron: 3 }, effect: 'Commission landmark buildings: great works that also draw tourists.' },
   { id: 'public_health', name: 'Public Health', field: 'society', requires: ['printing'], cost: { dev: 12, grain: 2 }, effect: 'Epidemics hit your nation half as hard and spread to it less.' },
   { id: 'vaccines', name: 'Vaccines', field: 'society', requires: ['public_health', 'computing'], cost: { dev: 20, grain: 2 }, effect: 'Epidemics end in your nation after one turn.' },
-  { id: 'renewable_energy', name: 'Renewable Energy', field: 'society', requires: ['electromagnetism', 'industrialization'], cost: { dev: 20, iron: 3 }, effect: 'Your nation pollutes 60% less; development income +5%.' },
+  { id: 'power_grid', name: 'Power Grid', field: 'economy', requires: ['electromagnetism', 'industrialization'], cost: { dev: 14, iron: 3 }, effect: 'Build thermal power plants: they get 3 energy from each oil instead of 2.' },
+  { id: 'renewable_energy', name: 'Renewable Energy', field: 'society', requires: ['power_grid'], cost: { dev: 20, iron: 3 }, effect: 'Build solar and wind farms (energy without fuel, less in bad weather). Your nation pollutes 60% less; development income +5%.' },
+  { id: 'nuclear_power', name: 'Nuclear Power', field: 'physics', requires: ['power_grid', 'computing'], cost: { dev: 24, iron: 5 }, effect: 'Build nuclear power plants: 12 energy each from half a uranium a turn.' },
   { id: 'diplomatic_corps', name: 'Diplomatic Corps', field: 'society', requires: ['printing'], cost: { dev: 10 }, effect: 'Embassies cost half; +0.5 vote in the World Assembly.' },
   { id: 'internet', name: 'Internet', field: 'culture', requires: ['computing', 'broadcasting'], cost: { dev: 22, iron: 2 }, effect: 'Culture +50% more; research 10% cheaper.' },
 ];
@@ -80,5 +82,7 @@ export const canResearch = (p: Player, id: TechId) => !has(p, id) && TECH_BY_ID[
 /** What a unit costs this nation (Naval Engineering makes ships cheaper). */
 export function unitCost(p: Player, type: UnitType) {
   const c = UNITS[type].cost;
-  return UNITS[type].domain === 'sea' && has(p, 'naval_engineering') ? { ...c, dev: Math.ceil(c.dev * 0.9) } : c;
+  const base = UNITS[type].domain === 'sea' && has(p, 'naval_engineering') ? { ...c, dev: Math.ceil(c.dev * 0.9) } : c;
+  // a mobilised nation's land units are cheaper (conscripts, requisitioned factories)
+  return p.soc?.mobilised && UNITS[type].domain === 'land' && base.dev > 1 ? { ...base, dev: base.dev - 1 } : base;
 }

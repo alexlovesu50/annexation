@@ -1,4 +1,8 @@
 // Economic phase, Manual 6.4.0 §II A / §III.
+import { energyTurn } from './energy';
+import { societyTurn } from './society';
+import { tradeTurn } from './trade';
+import { crisisTurn } from './crises';
 import { buyAirStructure } from './airdefense';
 import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, NUKE_COST, UNITS, cityCost, maxWells, tileYield, wellCost } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
@@ -9,7 +13,7 @@ import {
 } from './helpers';
 import { unitCost } from '../tech';
 import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier } from './finance';
-import { checkVictory } from './victory';
+import { checkVictory, trackVictory } from './victory';
 import { clearMarineNotes, maritimeTurn } from './maritime';
 import { feedNations } from './food';
 import { referendumTurn } from './referendum';
@@ -32,13 +36,16 @@ export function startEconomicPhase(s: GameState, first = false) {
   collectResources(s, first);
   if (!first) feedNations(s);
   referendumTurn(s);
+  if (!first) { societyTurn(s); energyTurn(s); tradeTurn(s); }
   financeTurn(s);
   worldTurn(s);
+  if (!first) crisisTurn(s);
   clearMarineNotes(s);
   maritimeTurn(s);
   treatyTurn(s);
   // combat supplies owed from last turn come out of the new income first
   for (const p of s.players) if (p.warDebt) { const pay = Math.min(p.res.dev, p.warDebt); p.res.dev = money(p.res.dev - pay); p.warDebt = money(p.warDebt - pay); if (!p.warDebt) p.warDebt = undefined; }
+  trackVictory(s);
   if (checkVictory(s)) return;
   setSubphase(s, 'econ_reconstitute');
 }
@@ -313,7 +320,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
   } else {
     check(tile === via, 'Land and air units are placed in the producing city tile');
   }
-  pay(p, spec.cost, spec.name);
+  pay(p, unitCost(p, type), spec.name);
   placeNew(s, addUnit(s, type, pid, tile));
   s.tiles[via].placedThisTurn++;
 }

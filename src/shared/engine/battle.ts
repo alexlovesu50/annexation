@@ -11,6 +11,7 @@ import {
   activeHumans, check, domainOf, fail, getPlayer, humans, isFriendlyTile, log, nameOf, newId,
   removeUnit, totalMove, unfriendlyOwners, unitsAt,
 } from './helpers';
+import { news } from './helpers';
 import { allLegalMoves, applyTMove, generalCircle, inGeneralCircle, sideRows } from './tactical';
 import { afterCombat } from './military';
 import { checkVictory } from './victory';
@@ -443,6 +444,7 @@ function finishBattle(s: GameState, b: Battle, winnerSide: Side, reason: string)
   b.support = undefined;
   b.log.push(`Result: ${nameOf(s, winner)} wins (${reason}).`);
   log(s, `Battle of ${TILES[b.tile].name}: ${nameOf(s, winner)} defeats ${nameOf(s, loser)} — ${reason}.`);
+  news(s, { kind: 'battle', a: winner, b: loser, tile: b.tile, tone: 1, tag: b.domain === 'air' ? 'air' : b.attacker === winner ? 'attack' : 'defence' });
   for (const o of [winner, loser]) for (const id of b.force[o] ?? []) if (s.units[id]) s.units[id].fought = true;
 
   if (b.domain === 'air') {

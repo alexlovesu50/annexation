@@ -7,11 +7,11 @@ import { canPay, contested, money, ownCities, priceOf } from '../engine/helpers'
 import { styleOf } from './personality';
 
 const PRIORITY: Record<BotStyle, TechId[]> = {
-  expansionist: ['industrialization', 'metallurgy', 'banking', 'rocketry', 'electromagnetism', 'composite_armor', 'radio', 'guided_missiles', 'naval_engineering'],
-  dictator: ['metallurgy', 'industrialization', 'rocketry', 'electromagnetism', 'radio', 'guided_missiles', 'banking', 'composite_armor', 'naval_engineering', 'radar_theory'],
-  merchant: ['banking', 'industrialization', 'stock_exchange', 'central_bank', 'printing', 'green_revolution', 'fine_arts', 'naval_engineering', 'rocketry', 'scientific_method'],
-  neutral: ['printing', 'banking', 'philosophy', 'electromagnetism', 'radio', 'radar_theory', 'industrialization', 'rocketry', 'fine_arts', 'scientific_method', 'central_bank'],
-  opportunist: ['banking', 'industrialization', 'electromagnetism', 'scientific_method', 'radio', 'rocketry', 'computing', 'metallurgy', 'central_bank', 'stock_exchange'],
+  expansionist: ['industrialization', 'metallurgy', 'power_grid', 'banking', 'central_bank', 'rocketry', 'electromagnetism', 'composite_armor', 'radio', 'guided_missiles', 'naval_engineering'],
+  dictator: ['metallurgy', 'industrialization', 'power_grid', 'banking', 'central_bank', 'rocketry', 'electromagnetism', 'radio', 'guided_missiles', 'banking', 'composite_armor', 'naval_engineering', 'radar_theory'],
+  merchant: ['banking', 'industrialization', 'power_grid', 'stock_exchange', 'central_bank', 'printing', 'green_revolution', 'fine_arts', 'naval_engineering', 'rocketry', 'scientific_method'],
+  neutral: ['printing', 'banking', 'philosophy', 'electromagnetism', 'radio', 'radar_theory', 'industrialization', 'power_grid', 'rocketry', 'fine_arts', 'scientific_method', 'central_bank', 'renewable_energy'],
+  opportunist: ['banking', 'industrialization', 'electromagnetism', 'power_grid', 'scientific_method', 'radio', 'rocketry', 'computing', 'metallurgy', 'central_bank', 'stock_exchange'],
 };
 
 /** Early in the purchasing step: raise money when threatened, research, steer the central bank. */
@@ -29,7 +29,7 @@ export function governmentFirst(s: GameState, p: Player, threatened: boolean): A
   if (has(p, 'central_bank')) {
     // a simple rule: lean against inflation, defend a weak currency
     const infl = inflationOf(p);
-    let want = NEUTRAL_RATE + 1.5 * (infl - INFLATION_TARGET) + (f.currency < 90 ? 1 : 0) - (!threatened && stabilityOf(p) > 65 && infl < 2.5 ? 0.5 : 0);
+    let want = NEUTRAL_RATE + 1.5 * (infl - INFLATION_TARGET) + Math.max(0, 95 - f.currency) / 8 - (!threatened && stabilityOf(p) > 65 && infl < 2.5 ? 0.5 : 0);
     want = Math.round(Math.max(0, Math.min(12, want)) * 4) / 4;
     if (Math.abs(f.policyRate - want) >= 0.5) return { t: 'setPolicyRate', rate: want };
     // heavy interest while prices are calm: buy back the dearest bonds with new money

@@ -5,6 +5,7 @@
 import { TILES, isLand } from '../map';
 import { rand } from '../rng';
 import type { GameState, Player, Referendum } from '../types';
+import { news } from './helpers';
 import { capitalLocation, check, contested, getPlayer, log, newId, pay, systemChat } from './helpers';
 import { finOf, stabilityOf } from './finance';
 import { adjustRelation, influenceOf, relationOf } from './worldrules';
@@ -122,6 +123,7 @@ export function referendumTurn(s: GameState) {
     transferTerritory(s, r.tile, r.owner, r.by);
     by.stability = Math.min(100, stabilityOf(by) + 3);
     if (!owner.isIndependent) { adjustRelation(s, r.by, r.owner, -10); owner.stability = Math.max(5, stabilityOf(owner) - 4); }
+    news(s, { kind: 'referendum', a: r.by, b: r.owner, tile: r.tile, n: Math.round(result * 100), tone: 1 });
     log(s, `🗳 ${TILES[r.tile].name} voted to join ${by.name}: ${pctStr} yes. Its cities are now ${by.name}'s.`);
     systemChat(s, `🗳 ${TILES[r.tile].name} voted YES (${pctStr}) and joined ${by.name} peacefully.`);
   }

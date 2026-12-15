@@ -1,0 +1,290 @@
+// Panels for the people (Nation tab), victory roads, mobilisation and intelligence (Military tab), the trade
+// balance and tariffs (Trade tab), energy (Economy tab) and world crises (Command tab).
+import { useState } from 'react';
+import type { CrisisKind, GameState, MigrationPolicy, Player, PlantKind, SpyOp } from '../shared/types';
+import { act } from './net';
+import { Info } from './ui-icons';
+import { Lines, ShareBar } from './charts';
+import { NumInput } from './NumInput';
+import { has } from '../shared/tech';
+import { activeHumans, priceOf } from '../shared/engine/helpers';
+import { approvalDrivers, labour, societyOf } from '../shared/engine/society';
+import { victoryProgress } from '../shared/engine/victory';
+import { OPS, OPS_PER_TURN, cyberCost, opBlock, opChance } from '../shared/engine/intel';
+import { MAX_TARIFF, tariffOn } from '../shared/engine/trade';
+import { OIL_BASE, PLANTS, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
+import { CRISES } from '../shared/engine/crises';
+import { finOf } from '../shared/engine/finance';
+
+const PARTY: Record<string, string> = { left: 'Left', centre: 'Centre', right: 'Right' };
+const PARTY_C: Record<string, string> = { left: '#f472b6', centre: '#a78bfa', right: '#38bdf8' };
+const DRIVER: Record<string, string> = { stability: 'Stability', prices: 'Prices', growth: 'Growth', war: 'War', hunger: 'Hunger', migration: 'Immigration', media: 'State media', mobilised: 'Mobilisation', season: 'Campaign season' };
+const Row = ({ k, v, tip, warn }: { k: string; v: string; tip?: string; warn?: boolean }) => <><span data-tip={tip}>{k}</span><b className={warn ? 'warnv' : ''}>{v}</b></>;
+const Meter = ({ v, color, tip }: { v: number; color: string; tip?: string }) => (
+  <div className="meter" data-tip={tip}><b style={{ width: `${Math.max(1, Math.min(100, v))}%`, background: `linear-gradient(90deg, ${color}66, ${color})` }} /></div>
+);
+const econ = (s: GameState) => s.phase.startsWith('econ_');
+
+// ---------- Nation tab ----------
+export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
+  const q = societyOf(p);
+  const d = q.drivers ?? approvalDrivers(s, p);
+  const [press, setPress] = useState(q.press);
+  const left = q.nextElection - s.turn;
+  const hist = q.hist ?? [];
+  return (
+    <>
+      <div className="section soc">
+        <h3>🗳 {'Public opinion'}</h3>
+        <Info text="Approval moves every turn with stability, prices, growth, war, hunger and immigration. Every two years there is an election: below 50% the government falls, the opposition takes over (stability −4) and its platform changes the economy. Left: steadier society, slightly lower output. Right: more output, a little more unrest. With press freedom under 25 elections are staged: always won, but they cost stability. Approval feeds back into stability every turn: keep prices down (a firm policy rate, a sound currency, cheap energy) and the public stays with you." />
+        <div className="row" style={{ alignItems: 'center', gap: 10 }}>
+          <b style={{ fontSize: 24 }}>{q.approval.toFixed(0)}%</b>
+          <div className="grow"><Meter v={q.approval} color={q.approval >= 50 ? '#4ade80' : '#f87171'} tip="Approval of the government" /></div>
+        </div>
+        <div className="chips">{Object.entries(d).filter(([, v]) => Math.abs(v) >= 0.5).sort((a, b) => a[1] - b[1]).map(([k, v]) => (
+          <span key={k} className={'chip ' + (v > 0 ? 'pos' : 'neg')}>{DRIVER[k] ?? k} {v > 0 ? '+' : ''}{v.toFixed(1)}</span>))}</div>
+        <div className="kv">
+          <Row k="Governing party" v={PARTY[q.party]} />
+          <Row k="Next election" v={left <= 0 ? '—' : `${left}`} tip="Turns until the vote" warn={left <= 1 && q.approval < 50} />
+          {q.elections?.length ? <Row k="Last election" v={`${q.elections.at(-1)!.share.toFixed(0)}% · ${q.elections.at(-1)!.won ? '✓' : '✗'}`} /> : null}
+        </div>
+        {hist.length >= 2 && <Lines firstTurn={hist[0].turn} height={110} unit="" series={[
+          { id: 'a', label: 'Approval', color: '#4ade80', pts: hist.map((h) => h.approval) },
+          { id: 'w', label: 'War weariness', color: '#f87171', pts: hist.map((h) => h.weariness) },
+        ]} />}
+        <div className="fin-row"><span data-tip="High: free debate and culture. Low (under 40): state media lift approval; under 25 elections are staged. Cutting it fast shakes the country.">{'Press freedom'}</span>
+          <NumInput min={0} max={100} step={5} decimals={0} value={press} onChange={setPress} />
+          <button className="small" disabled={!econ(s) || press === q.press} onClick={() => act({ t: 'setPress', level: press })}>{'Set'}</button></div>
+      </div>
+      <div className="section soc">
+        <h3>👥 {'Population'}</h3>
+        <Info text="People work: income rises and falls with the working-age population. Births fall as the country ages; migrants arrive where incomes are higher and life is calm, and are mostly of working age. Too many newcomers at once (over 10-15% born abroad) strain stability and opinion, more so under a right-wing government. War and hunger drive refugees out." />
+        <div className="kv">
+          <Row k="Population" v={`${q.pop.toFixed(1)} M`} />
+          <Row k="Working age" v={`${labour(q).toFixed(1)} M`} tip="Income follows this against where you started" />
+          <Row k="Aged 65+" v={`${(q.old * 100).toFixed(1)}%`} warn={q.old > 0.2} />
+          <Row k="Births" v={`${q.births.toFixed(1)}‰`} tip="Per 1000 people a year" />
+          <Row k="Born abroad" v={`${(q.foreign * 100).toFixed(1)}%`} warn={q.foreign > 0.15} />
+          <Row k="Migrants last turn" v={`${q.migrants >= 0 ? '+' : ''}${(q.migrants * 1000).toFixed(0)}k`} />
+        </div>
+        <div className="seg">{(['open', 'managed', 'closed'] as MigrationPolicy[]).map((m) => (
+          <button key={m} className={q.immigration === m ? 'on' : ''} disabled={!econ(s)} onClick={() => act({ t: 'setImmigration', policy: m })}>
+            {m === 'open' ? '🚪' : m === 'managed' ? '🛂' : '🚫'} {m === 'open' ? 'Open borders' : m === 'managed' ? 'Managed' : 'Closed'}</button>))}</div>
+      </div>
+    </>
+  );
+}
+
+export function VictoryPanel({ s, p }: { s: GameState; p: Player }) {
+  const v = victoryProgress(s, p);
+  return (
+    <div className="section">
+      <h3>🏆 {'Roads to victory'}</h3>
+      <span style={{ fontSize: 12 }}>• {'Be the last nation with a capital.'}</span>
+      <span style={{ fontSize: 12 }}>• {'Fully annex every strategic resource tile.'}</span>
+      {v.map((x) => (
+        <div key={x.id} className="vic">
+          <div className="row"><span className="grow">{x.label}</span><b>{Math.round(x.value * 100)}%</b></div>
+          <Meter v={x.value * 100} color={x.value >= 0.75 ? '#fbbf24' : '#7c5cff'} />
+          <small className="muted">{x.detail}</small>
+        </div>))}
+      <RivalsNear s={s} p={p} />
+    </div>
+  );
+}
+function RivalsNear({ s, p }: { s: GameState; p: Player }) {
+  const near = activeHumans(s).filter((x) => x.id !== p.id).flatMap((x) => victoryProgress(s, x).filter((v) => v.value >= 0.6).map((v) => ({ x, v })));
+  if (!near.length) return null;
+  return <div className="warnbox">{near.map(({ x, v }) => <div key={x.id + v.id}>⚠ <b>{x.name}</b> · {v.label} {Math.round(v.value * 100)}%</div>)}</div>;
+}
+
+// ---------- Military tab ----------
+export function MobilisePanel({ s, p }: { s: GameState; p: Player }) {
+  const q = societyOf(p);
+  return (
+    <div className="section">
+      <h3>📯 {'Mobilisation'}</h3>
+      <Info text="General mobilisation: land units cost 1 development less, but factories lose workers (income −10%), energy demand rises 10%, approval drops 3 and war weariness grows every turn. War weariness builds with every battle and lost city and fades in peace; above 30 it erodes stability." />
+      <div className="kv">
+        <Row k="War weariness" v={`${q.weariness.toFixed(0)}`} warn={q.weariness > 30} />
+      </div>
+      <Meter v={q.weariness} color="#f87171" />
+      <button className={q.mobilised ? 'primary' : ''} disabled={!econ(s)} onClick={() => act({ t: 'setMobilisation', on: !q.mobilised })}>
+        {q.mobilised ? 'Stand down' : 'Order general mobilisation'}</button>
+    </div>
+  );
+}
+
+const OP_ORDER: SpyOp[] = ['network', 'watch', 'steal_tech', 'sabotage', 'meddle', 'cyber_bank', 'cyber_grid', 'cyber_air'];
+export function IntelPanel({ s, p }: { s: GameState; p: Player }) {
+  const others = activeHumans(s).filter((x) => x.id !== p.id);
+  const [target, setTarget] = useState(others[0]?.id ?? '');
+  const t = others.find((x) => x.id === target) ?? others[0];
+  const i = p.intel;
+  const used = i?.opsTurn === s.turn ? i.opsCount ?? 0 : 0;
+  const buying = s.phase === 'econ_purchase';
+  const lvl = i?.cyber ?? 0;
+  const against = (i?.ops ?? []).filter((o) => o.by).slice(-4).reverse();
+  const mine = (i?.ops ?? []).filter((o) => !o.by).slice(-5).reverse();
+  return (
+    <div className="section intel">
+      <h3>🕵 {'Intelligence'}</h3>
+      <Info text="Plant agents in a nation first (a network of up to 3); then you can watch its forces, steal technology, sabotage, or meddle in its politics. With Computing you can launch cyber attacks. Every operation may be caught: relations fall 20-30 and the target rallies. A failed operation burns agents." />
+      {t ? <>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{others.map((x) => (
+          <button key={x.id} className={'small' + (x.id === t.id ? ' on' : '')} onClick={() => setTarget(x.id)}>
+            <span className="swatch" style={{ background: x.color }} /> {x.name} <span className="dots">{'●'.repeat(i?.nets[x.id] ?? 0)}{'○'.repeat(3 - (i?.nets[x.id] ?? 0))}</span></button>))}</div>
+        <div className="muted" style={{ fontSize: 12 }}>{'Operations this turn'} {used}/{OPS_PER_TURN}</div>
+        <div className="ops">{OP_ORDER.map((op) => {
+          const spec = OPS[op], block = opBlock(s, p, t, op);
+          const ch = opChance(p, t, op);
+          return (
+            <div key={op} className={'op' + (block ? ' off' : '')} data-tip={spec.text}>
+              <span className="grow">{spec.cyber ? '💻' : '🕵'} {spec.name}</span>
+              <small className="muted">{block ?? `${Math.round(ch * 100)}%`}</small>
+              <button className="small" disabled={!buying || !!block || p.res.dev < spec.dev * priceOf(p)} onClick={() => act({ t: 'spyOp', nation: t.id, op })}>{(spec.dev * priceOf(p)).toFixed(1)}</button>
+            </div>);
+        })}</div>
+      </> : <span className="muted">—</span>}
+      <div className="fin-row"><span data-tip="Each level makes enemy operations against you less likely to work and more likely to be caught.">{'Cyber defence'} {lvl}/3</span>
+        <button className="small" disabled={!buying || lvl >= 3 || !has(p, 'computing')} onClick={() => act({ t: 'cyberDefense' })}>
+          {has(p, 'computing') ? (lvl >= 3 ? '✓' : `+1 · ${(cyberCost(lvl).dev * priceOf(p)).toFixed(1)}`) : 'Requires Computing'}</button></div>
+      {mine.length > 0 && <div className="oplog">{mine.map((o, k) => <div key={k}>{o.ok ? '✓' : '✗'} {OPS[o.op].name} → {s.players.find((x) => x.id === o.target)?.name}{o.caught ? ' · ' : ''}{o.caught && <b className="warnv">{'caught'}</b>} <small className="muted">T{o.turn}</small></div>)}</div>}
+      {against.length > 0 && <div className="oplog">{against.map((o, k) => <div key={k}>🚨 {s.players.find((x) => x.id === o.by)?.name}: {OPS[o.op].name} <small className="muted">T{o.turn}</small></div>)}</div>}
+    </div>
+  );
+}
+
+// ---------- Trade tab ----------
+export function TradeBalance({ s, p }: { s: GameState; p: Player }) {
+  const f = finOf(p), t = f.trade;
+  const others = activeHumans(s).filter((x) => x.id !== p.id);
+  const [rates, setRates] = useState<Record<string, number>>(() => Object.fromEntries(others.map((o) => [o.id, tariffOn(p, o.id)])));
+  const hist = f.tradeHist ?? [];
+  return (
+    <div className="section trade">
+      <h3>🚢 {'Trade balance'}</h3>
+      <Info text="Goods flow between nations every turn: big economies on good terms trade most, sea lanes add 30%, war and sanctions nearly stop it. A weaker currency sells more abroad. Trade adds income (more from exports). Tariffs keep a nation's goods out and earn revenue, but raise prices at home and sour relations every turn. Exports, imports, oil bought and sold, and income from foreign assets make the current account: a surplus lifts your currency, a deficit weakens it." />
+      {t ? <div className="kpis">
+        <div className="kpi"><span className="k"><i style={{ background: '#4ade80' }} />{'Exports'}</span><b>{t.x.toFixed(1)}</b></div>
+        <div className="kpi"><span className="k"><i style={{ background: '#f87171' }} />{'Imports'}</span><b>{t.m.toFixed(1)}</b></div>
+        <div className="kpi"><span className="k"><i style={{ background: '#fbbf24' }} />{'Trade balance'}</span><b className={t.nx < 0 ? 'warnv' : ''}>{t.nx >= 0 ? '+' : ''}{t.nx.toFixed(1)}</b></div>
+        <div className="kpi" data-tip="Trade balance plus income from foreign bonds minus interest paid abroad"><span className="k"><i style={{ background: '#a78bfa' }} />{'Current account'}</span><b className={t.ca < 0 ? 'warnv' : ''}>{t.ca >= 0 ? '+' : ''}{t.ca.toFixed(1)}</b></div>
+      </div> : <span className="muted" style={{ fontSize: 12 }}>{'Trade figures appear from next turn.'}</span>}
+      {hist.length >= 2 && <Lines firstTurn={hist[0].turn} height={110} series={[
+        { id: 'x', label: 'Exports', color: '#4ade80', pts: hist.map((h) => h.x) },
+        { id: 'm', label: 'Imports', color: '#f87171', pts: hist.map((h) => h.m) },
+      ]} />}
+      <table className="mkt">
+        <thead><tr><th /><th>{'Exports'}</th><th>{'Imports'}</th><th data-tip="Your tariff on their goods / theirs on yours">{'Tariff'}</th><th /></tr></thead>
+        <tbody>{others.map((o) => {
+          const pr = t?.partners[o.id];
+          return (
+            <tr key={o.id}>
+              <td><span className="swatch" style={{ background: o.color }} /> {o.name}</td>
+              <td>{pr ? pr.x.toFixed(1) : '—'}</td><td>{pr ? pr.m.toFixed(1) : '—'}</td>
+              <td><NumInput min={0} max={MAX_TARIFF} step={5} decimals={0} value={rates[o.id] ?? 0} onChange={(v) => setRates({ ...rates, [o.id]: v })} style={{ width: 52 }} />
+                <small className={tariffOn(o, p.id) ? 'warnv' : 'muted'}> / {tariffOn(o, p.id)}%</small></td>
+              <td><button className="small" disabled={!econ(s) || (rates[o.id] ?? 0) === tariffOn(p, o.id)} onClick={() => act({ t: 'setTariff', nation: o.id, rate: rates[o.id] ?? 0 })}>{'Set'}</button></td>
+            </tr>);
+        })}</tbody>
+      </table>
+    </div>
+  );
+}
+
+// ---------- Economy tab: energy ----------
+const PLANT_ORDER: PlantKind[] = ['thermal', 'renewable', 'nuclear'];
+export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
+  const e = energyOf(p), l = e.last, plan = oilPlan(s, p);
+  const [reserve, setReserve] = useState(e.reserveTurns);
+  const buying = s.phase === 'econ_purchase';
+  const cover = reserveCover(s, p);
+  const hist = e.hist ?? [];
+  const oilHist = s.oilHistory ?? [];
+  return (
+    <>
+      <div className="section energy">
+        <h3>⚡ {'Energy'}</h3>
+        <Info text="The economy runs on energy, and demand grows with output and industry. Solar and wind farms and nuclear plants cover part of it; the rest is oil, burned in thermal plants (3 energy an oil) or the old grid (2). Oil you lack is bought on the world market at whatever it costs, which pushes prices up. If the market has none or you cannot pay, factories stop: next turn's income falls and stability drops. Oil above your reserve is offered to the world. Oil is priced in world money: a weak currency makes every barrel dearer, so a sound currency (a firm policy rate, low debt, reserves, a current-account surplus) is energy security." />
+        <div className="kpis">
+          <div className="kpi"><span className="k"><i style={{ background: '#fbbf24' }} />{'Demand'}</span><b>{energyDemand(p).toFixed(1)}</b></div>
+          <div className="kpi" data-tip="Energy produced last turn"><span className="k"><i style={{ background: '#4ade80' }} />{'Generation'}</span><b>{l ? (l.demand * (1 - l.short)).toFixed(1) : '—'}</b></div>
+          <div className="kpi" data-tip="Oil in store, and how many turns it lasts at today's burn"><span className="k"><i style={{ background: '#38bdf8' }} />{'Oil reserve'}</span><b className={cover < 2 ? 'warnv' : ''}>{p.res.oil.toFixed(0)}</b><small className="muted">{cover >= 99 ? '∞' : `${cover.toFixed(1)} ${'turns'}`}</small></div>
+          <div className="kpi" data-tip={`World oil price per barrel (base ${OIL_BASE})`}><span className="k"><i style={{ background: '#f87171' }} />{'Oil price'}</span><b className={(s.oilPrice ?? OIL_BASE) > OIL_BASE * 1.8 ? 'warnv' : ''}>{(s.oilPrice ?? OIL_BASE).toFixed(2)}</b></div>
+        </div>
+        {l && l.short > 0 && <div className="warnbox">🔌 {'Shortage'}: {Math.round(l.short * 100)}% {'of demand unmet. Income falls next turn.'}</div>}
+        {l && <ShareBar total={Math.max(0.1, l.demand)} parts={[
+          { id: 'th', label: 'Oil (thermal & grid)', value: l.thermal, color: '#f97316' },
+          { id: 'rn', label: 'Solar & wind', value: l.renewable, color: '#4ade80' },
+          { id: 'nu', label: 'Nuclear', value: l.nuclear, color: '#a78bfa' },
+          ...(l.short > 0 ? [{ id: 'sh', label: 'Shortage', value: Math.round(l.short * l.demand * 10) / 10, color: '#ef4444', hatch: true }] : []),
+        ]} />}
+        <div className="kv">
+          <Row k="Oil burned per turn" v={plan.oil.toFixed(1)} />
+          <Row k="Oil produced last turn" v={`${finOf(p).lastIncome?.oil ?? 0}`} />
+          {l && l.bought > 0 && <Row k="Bought abroad" v={`${l.bought.toFixed(1)} · −${l.cost.toFixed(1)}`} warn />}
+          {l && l.sold > 0 && <Row k="Sold abroad" v={`${l.sold.toFixed(1)} · +${l.revenue.toFixed(1)}`} />}
+          {e.plants.nuclear > 0 && <Row k="Uranium per turn" v={`${Math.ceil(e.plants.nuclear / 2)} (${p.res.uranium})`} warn={p.res.uranium < Math.ceil(e.plants.nuclear / 2)} />}
+          {e.plants.renewable > 0 && <Row k="Weather for solar & wind" v={`${Math.round(weatherFactor(s, p) * 100)}%`} />}
+        </div>
+        <div className="fin-row"><span data-tip="Oil kept back; anything above it is offered on the world market">{'Reserve to keep (turns)'}</span>
+          <NumInput min={0} max={20} step={1} decimals={0} value={reserve} onChange={setReserve} />
+          <label className="row" style={{ gap: 4, fontSize: 12 }}><input type="checkbox" checked={e.sell} onChange={(x) => act({ t: 'setEnergy', reserveTurns: reserve, sell: x.target.checked })} />{'Sell surplus'}</label>
+          <button className="small" disabled={reserve === e.reserveTurns} onClick={() => act({ t: 'setEnergy', reserveTurns: reserve, sell: e.sell })}>{'Set'}</button></div>
+        {hist.length >= 2 && <Lines firstTurn={hist[0].turn} height={110} series={[
+          { id: 'd', label: 'Demand', color: '#fbbf24', pts: hist.map((h) => h.demand) },
+          { id: 'g', label: 'Supply', color: '#4ade80', pts: hist.map((h) => h.supply) },
+          { id: 'o', label: 'Oil stock', color: '#38bdf8', pts: hist.map((h) => h.stock) },
+        ]} />}
+        {oilHist.length >= 2 && <Lines firstTurn={s.turn - oilHist.length + 1} height={90} series={[{ id: 'p', label: 'Oil price', color: '#f87171', pts: oilHist }]} />}
+      </div>
+      <div className="section">
+        <h3>🏗 {'Power plants'}</h3>
+        {PLANT_ORDER.map((k) => {
+          const spec = PLANTS[k], ok = has(p, spec.tech);
+          return (
+            <div key={k} className="row plant" data-tip={spec.text}>
+              <span className="grow">{spec.icon} {spec.name} <b>×{e.plants[k]}</b></span>
+              {ok ? <button className="small" disabled={!buying || p.res.dev < spec.cost.dev * priceOf(p) || p.res.iron < spec.cost.iron} onClick={() => act({ t: 'buildPlant', kind: k })}>
+                + {(spec.cost.dev * priceOf(p)).toFixed(1)}💰 {spec.cost.iron}⛏</button>
+                : <small className="muted">{'Research'} {spec.tech === 'power_grid' ? 'Power Grid' : spec.tech === 'renewable_energy' ? 'Renewable Energy' : 'Nuclear Power'}</small>}
+            </div>);
+        })}
+      </div>
+      <EnergyWorld s={s} p={p} />
+    </>
+  );
+}
+function EnergyWorld({ s, p }: { s: GameState; p: Player }) {
+  const all = activeHumans(s);
+  return (
+    <div className="section">
+      <h3>🌍 {'World energy'}</h3>
+      <table className="mkt"><thead><tr><th /><th>{'Demand'}</th><th>{'Oil reserve'}</th><th>{'Net oil trade'}</th></tr></thead>
+        <tbody>{all.map((x) => { const l = x.energy?.last; return (
+          <tr key={x.id} className={x.id === p.id ? 'me' : ''}><td><span className="swatch" style={{ background: x.color }} /> {x.name}</td>
+            <td>{l ? l.demand.toFixed(1) : '—'}</td><td>{x.res.oil.toFixed(0)}</td>
+            <td className={l && l.bought > l.sold ? 'warnv' : ''}>{l ? (l.sold - l.bought >= 0 ? '+' : '') + (l.sold - l.bought).toFixed(1) : '—'}</td></tr>); })}</tbody></table>
+    </div>
+  );
+}
+
+// ---------- Command tab: crises to answer ----------
+export function CrisisCards({ s, p }: { s: GameState; p: Player }) {
+  const mine = (s.world?.crises ?? []).filter((c) => c.nations.includes(p.id));
+  if (!mine.length) return null;
+  return <>{mine.map((c) => {
+    const spec = CRISES[c.kind as CrisisKind], chosen = c.choices[p.id];
+    const origin = c.origin ? s.players.find((x) => x.id === c.origin)?.name : null;
+    return (
+      <div key={c.id} className="section crisis">
+        <h3>{spec.icon} {spec.name}{origin ? ` · ${origin}` : ''}</h3>
+        <span style={{ fontSize: 13 }}>{spec.text}</span>
+        {spec.choices.map((ch, k) => (
+          <button key={ch.id} className={'choice' + (chosen === ch.id ? ' on' : '')} disabled={!!chosen} onClick={() => act({ t: 'respondCrisis', id: c.id, choice: ch.id })}>
+            <b>{ch.name}</b>{k === 0 && !chosen ? <small className="muted"> ({'default'})</small> : null}<small>{ch.text}</small></button>))}
+        {!chosen && <small className="muted">{'If you do not answer this turn, the first option applies.'}</small>}
+      </div>);
+  })}</>;
+}

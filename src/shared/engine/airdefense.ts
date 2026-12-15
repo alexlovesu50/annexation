@@ -142,6 +142,7 @@ const ALT_LABEL: Record<Altitude, string> = { high: 'high altitude', low: 'low a
 
 function radarsOf(s: GameState, owner: string) {
   const out: { site: RadarSite; tile: number }[] = [];
+  if (s.players.find((x) => x.id === owner)?.intel?.airDown === s.turn) return out;   // blinded by a cyber attack
   s.tiles.forEach((ts, tile) => ts.radars?.forEach((site) => { if (site.owner === owner) out.push({ site, tile }); }));
   return out;
 }

@@ -203,6 +203,59 @@ export interface Player {
   aidGiven?: number;               // development sent as aid (influence)
   denounced?: Record<string, number>; // nation -> turn we last denounced it
   boughtUnits?: number;            // new units this turn (arms limitation)
+  soc?: Society;                   // people, opinion, elections, war weariness
+  intel?: Intel;                   // spy networks and cyber
+  tariffs?: Record<string, number>; // nation -> tariff on its goods, percent
+  energy?: Energy;
+}
+export type PlantKind = 'thermal' | 'renewable' | 'nuclear';
+/** Power: plants, how much oil to keep in reserve, and last turn's balance. */
+export interface Energy {
+  plants: Record<PlantKind, number>;
+  reserveTurns: number;     // turns of oil to keep before selling the rest on the world market
+  sell: boolean;            // offer oil above the reserve on the world market
+  last?: { demand: number; thermal: number; renewable: number; nuclear: number; oilBurned: number; uranium: number;
+    bought: number; cost: number; sold: number; revenue: number; short: number; price: number };
+  hist?: { turn: number; demand: number; supply: number; stock: number; price: number }[];
+}
+
+export type Party = 'left' | 'centre' | 'right';
+export type MigrationPolicy = 'open' | 'managed' | 'closed';
+/** The people: how many, how old, where from, what they think of the government. */
+export interface Society {
+  pop: number;            // millions
+  old: number;            // share aged 65+
+  base: number;           // working-age people at the start (labour reference)
+  births: number;         // per 1000 a year
+  migrants: number;       // net arrivals last turn, millions
+  foreign: number;        // share born abroad
+  immigration: MigrationPolicy;
+  approval: number;       // 0-100
+  drivers?: Record<string, number>;
+  party: Party;
+  nextElection: number;
+  elections?: { turn: number; party: Party; share: number; won: boolean; rigged?: boolean }[];
+  weariness: number;      // war weariness 0-100
+  mobilised?: boolean;
+  press: number;          // press freedom 0-100
+  cities?: number;
+  hist?: { turn: number; pop: number; approval: number; weariness: number; old: number }[];
+}
+export type SpyOp = 'network' | 'watch' | 'steal_tech' | 'sabotage' | 'meddle' | 'cyber_bank' | 'cyber_grid' | 'cyber_air';
+export interface Intel {
+  nets: Record<string, number>;      // agent network in each nation, 0-3
+  cyber: number;                      // cyber defence level 0-3
+  ops?: { turn: number; op: SpyOp; target: string; ok: boolean; caught: boolean; by?: string }[];
+  opsTurn?: number; opsCount?: number;
+  watch?: Record<string, number>;     // nation -> last turn we see its forces
+  gridDown?: boolean;                 // power grid hit: next income is lower
+  airDown?: number;                   // turn its radars are blinded
+}
+export type CrisisKind = 'oil_shock' | 'financial_crisis' | 'earthquake' | 'breakthrough' | 'refugees' | 'drought';
+export interface Crisis { id: string; kind: CrisisKind; turn: number; nations: string[]; origin?: string; choices: Record<string, string> }
+/** A story for the newspapers: who, what, and whether it is good (+) or bad (−) news for the subject. */
+export interface NewsItem {
+  turn: number; kind: string; a: string; b?: string; n?: number; m?: number; tone: number; tile?: number; tag?: string;
 }
 
 export type Sector = 'agri' | 'energy' | 'industry' | 'defense' | 'tech' | 'consumer';
@@ -226,6 +279,8 @@ export interface Finance {
   priceLevel?: number;    // 1 = prices at the start of the game
   lastOil?: number;       // oil produced last turn (pollution)
   lastIncome?: { grain: number; iron: number; oil: number; uranium: number };
+  trade?: { x: number; m: number; nx: number; tariffRev: number; income: number; ca: number; partners: Record<string, { x: number; m: number }> };
+  tradeHist?: { turn: number; x: number; m: number; ca: number }[];
   inflation?: number;     // annual rate, percent (4 turns = 1 year)
   creditSupport?: number; // money put into backing the credit market (fades by half each turn)
   qeThisTurn?: number;    // bonds the central bank bought back with new money this turn
@@ -356,6 +411,7 @@ export interface WorldState {
   pollution: number;                       // 0-100
   epidemic?: { cases: Record<string, number>; recovered?: string[] }; // nation -> turn it fell ill; recovered nations are immune
   events?: { turn: number; text: string }[];
+  crises?: Crisis[];
 }
 export type TreatyKind = 'peace' | 'non_aggression' | 'cooperation' | 'alliance';
 /** A handwritten signature (strokes of x,y points, 0-1000) or a typed electronic one. */
@@ -452,6 +508,11 @@ export interface GameState {
   negotiationsThisTurn: number;
   chat: ChatMsg[];
   log: string[];
+  news?: NewsItem[];
+  oilPrice?: number;        // world oil price, development per barrel-unit at par
+  oilHistory?: number[];
+  oilShockUntil?: number;
+  victoryTrack?: { econ: Record<string, number> };
   winner: string | null;
   winReason: string | null;
 }
@@ -538,6 +599,15 @@ export type Action =
   | { t: 'grantPermission'; to: string; tile: number; grant: boolean }
   | { t: 'requestNegotiation' }
   | { t: 'endNegotiation' }
-  | { t: 'chat'; text: string; to: string[] | null };
+  | { t: 'chat'; text: string; to: string[] | null }
+  | { t: 'setImmigration'; policy: MigrationPolicy }
+  | { t: 'setPress'; level: number }
+  | { t: 'setMobilisation'; on: boolean }
+  | { t: 'setTariff'; nation: string; rate: number }
+  | { t: 'spyOp'; nation: string; op: SpyOp }
+  | { t: 'cyberDefense' }
+  | { t: 'buildPlant'; kind: PlantKind }
+  | { t: 'setEnergy'; reserveTurns: number; sell: boolean }
+  | { t: 'respondCrisis'; id: string; choice: string };
 
 export type BuyItem = UnitType | 'city' | 'enrichment' | 'bunker' | 'nuke' | 'airbase' | 'radar' | 'cultural';

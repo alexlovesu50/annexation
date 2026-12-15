@@ -1,0 +1,271 @@
+// The newspapers (replace the plain log). Every nation has its own press: with a free press a left-leaning
+// and a right-leaning paper, with a restricted one a cautious daily and the state gazette, under censorship
+// only the state news agency. The same events get different headlines: a paper is kind to a government of
+// its own leaning and hard on the other, the state press praises its own government and buries bad news,
+// and every paper sees the world from its own country.
+import { useMemo, useState } from 'react';
+import { TILES } from '../shared/map';
+import type { GameState, NewsItem, Party, Player } from '../shared/types';
+import { activeHumans } from '../shared/engine/helpers';
+import { relationOf } from '../shared/engine/worldrules';
+import { getLang, placeName, t as tr } from './i18n';
+
+type Lean = 'left' | 'right' | 'centre' | 'state';
+interface Paper { id: string; nation: string; lean: Lean; en: string; ko: string }
+type L = 'en' | 'ko';
+
+export function papersOf(p: Player): Paper[] {
+  const press = p.soc?.press ?? 70, n = p.name;
+  const mk = (lean: Lean, en: string, ko: string): Paper => ({ id: `${p.id}.${lean}`, nation: p.id, lean, en, ko });
+  if (press >= 60) return [mk('left', `The ${n} Tribune`, `${n} 트리뷴`), mk('right', `The ${n} Herald`, `${n} 헤럴드`)];
+  if (press >= 25) return [mk('centre', `${n} Daily`, `${n} 데일리`), mk('state', `${n} Gazette`, `${n} 관보`)];
+  return [mk('state', `${n} State News`, `${n} 국영통신`)];
+}
+const LEAN: Record<Lean, [string, string]> = { left: ['Left-leaning', '진보 성향'], right: ['Right-leaning', '보수 성향'], centre: ['Centrist', '중도'], state: ['State-run', '관영'] };
+
+// ---------- deciding the slant ----------
+type Angle = 'up' | 'down' | 'flat';
+interface Ctx { s: GameState; paper: Paper; home: Player; lang: L; name: (id?: string) => string; place: (t?: number) => string }
+
+/** How good the story is for the paper's own country (+ good, − bad, 0 not about us). */
+function homeTone(it: NewsItem, home: string) {
+  if (it.a === home) return it.tone;
+  if (it.b === home) return it.kind === 'treaty' ? it.tone : -it.tone;
+  return 0;
+}
+function angleFor(c: Ctx, it: NewsItem): Angle | null {
+  const ht = homeTone(it, c.home.id), gov: Party = c.home.soc?.party ?? 'centre';
+  const lean = c.paper.lean;
+  if (ht === 0) {
+    // foreign news: the state press gloats over rivals' troubles
+    const rel = it.a && it.a !== 'world' ? relationOf(c.s, c.home.id, it.a) : 0;
+    if (lean === 'state' && rel < -15 && it.tone < 0) return 'down';
+    return 'flat';
+  }
+  if (lean === 'state') {
+    if (ht < 0 && ht <= -2 && (c.home.soc?.press ?? 70) < 25) return null;   // censored
+    return ht > 0 ? 'up' : 'flat';
+  }
+  // topics the two sides always see differently
+  if (it.kind === 'battle' || it.kind === 'mobilise') return lean === 'right' ? (ht > 0 ? 'up' : 'flat') : ht > 0 ? 'flat' : 'down';
+  if (it.kind === 'migration' || it.kind === 'immigration') return lean === 'right' ? 'down' : lean === 'left' ? 'up' : 'flat';
+  const friendly = lean === gov || lean === 'centre';
+  if (ht > 0) return friendly ? 'up' : 'flat';
+  return friendly ? 'flat' : 'down';
+}
+
+// ---------- the headlines ----------
+type H = { h: string; d?: string };
+const pick = (c: Ctx, en: H, ko: H) => (c.lang === 'ko' ? ko : en);
+const sgn = (x: number) => (x >= 0 ? '+' : '') + x;
+const OPNAME: Record<string, [string, string]> = {
+  network: ['planting agents', '요원 침투'], watch: ['spying on troops', '군사 동향 염탐'], steal_tech: ['stealing technology', '기술 탈취'],
+  sabotage: ['sabotage', '사보타주'], meddle: ['election meddling', '선거 개입'], cyber_bank: ['a bank hack', '은행 해킹'],
+  cyber_grid: ['a grid blackout', '전력망 공격'], cyber_air: ['blinding radars', '레이더 무력화'],
+};
+const CRISIS: Record<string, [string, string]> = {
+  oil_shock: ['Oil shock', '오일 쇼크'], financial_crisis: ['Financial crisis', '금융 위기'], earthquake: ['Earthquake', '대지진'],
+  breakthrough: ['Breakthrough', '과학 혁신'], refugees: ['Refugee crisis', '난민 위기'], drought: ['Drought', '가뭄'],
+};
+const PARTYN: Record<string, [string, string]> = { left: ['left', '진보'], centre: ['centrist', '중도'], right: ['right', '보수'] };
+const TREATY: Record<string, [string, string]> = { peace: ['peace treaty', '평화 조약'], non_aggression: ['non-aggression pact', '불가침 조약'], cooperation: ['cooperation agreement', '협력 협정'], alliance: ['alliance', '동맹'] };
+
+function write(c: Ctx, it: NewsItem, ang: Angle): H {
+  const A = c.name(it.a), B = c.name(it.b), P = c.place(it.tile), n = it.n ?? 0;
+  const ko = c.lang === 'ko', home = c.home.id;
+  const us = it.a === home, them = it.b === home;
+  const lx = (k: Record<string, [string, string]>, key?: string) => (key && k[key] ? k[key][ko ? 1 : 0] : key ?? '');
+  switch (it.kind) {
+    case 'battle':
+      if (us && ang === 'up') return pick(c, { h: `Glorious victory at ${P}!`, d: `Our forces crushed ${B}.` }, { h: `${P}에서 빛나는 승리!`, d: `우리 군이 ${B}을(를) 격파했다.` });
+      if (us && ang === 'down') return pick(c, { h: `Victory at ${P} — but at what cost?`, d: 'Families count the losses.' }, { h: `${P} 승전, 그러나 그 대가는?`, d: '유가족들은 희생을 헤아리고 있다.' });
+      if (them && ang === 'down') return pick(c, { h: `Defeat at ${P}: who answers for it?`, d: `${A} broke our lines.` }, { h: `${P} 패전, 책임은 누가 지나`, d: `${A}에 전선이 뚫렸다.` });
+      if (them) return pick(c, { h: `Fighting at ${P}; troops regroup`, d: `${A} gained ground.` }, { h: `${P} 교전, 아군 재정비 중`, d: `${A}이(가) 진지를 확보했다.` });
+      if (ang === 'down') return pick(c, { h: `${B} humiliated at ${P}`, d: `${A} won.` }, { h: `${B}, ${P}에서 망신`, d: `${A} 승리.` });
+      return pick(c, { h: `${A} defeats ${B} at ${P}` }, { h: `${A}, ${P}에서 ${B} 격파` });
+    case 'election': {
+      const tag = it.tag ?? '';
+      if (tag === 'rigged') return us ? pick(c, { h: `People back their leaders with ${n}%`, d: 'A historic show of unity.' }, { h: `국민, ${n}% 압도적 지지`, d: '역사적인 단결의 순간.' })
+        : pick(c, { h: `${A} stages a ${n}% "election"`, d: 'Observers were not admitted.' }, { h: `${A}, ${n}% '선거' 연출`, d: '참관인 출입은 허용되지 않았다.' });
+      if (tag.includes('>')) {
+        const [was, now] = tag.split('>');
+        if (us && ang === 'up') return pick(c, { h: `A new dawn: ${lx(PARTYN, now)} government takes office`, d: `Voters turned out the ${lx(PARTYN, was)} government (${n}%).` }, { h: `새 시대 개막: ${lx(PARTYN, now)} 정부 출범`, d: `유권자들이 ${lx(PARTYN, was)} 정부를 심판했다 (${n}%).` });
+        if (us) return pick(c, { h: `Government falls; ${lx(PARTYN, now)} opposition wins`, d: `Only ${n}% backed the old government.` }, { h: `정권 교체, ${lx(PARTYN, now)} 야당 승리`, d: `기존 정부 지지는 ${n}%에 그쳤다.` });
+        return pick(c, { h: `${A} votes out its government` }, { h: `${A}, 선거로 정권 교체` });
+      }
+      if (us && ang === 'up') return pick(c, { h: `Mandate renewed: ${n}% stand with the government` }, { h: `국민의 재신임: ${n}% 정부 지지` });
+      if (us && ang === 'flat') return pick(c, { h: `Government scrapes back in with ${n}%` }, { h: `정부, ${n}%로 가까스로 재집권` });
+      return pick(c, { h: `${A} re-elects its government (${n}%)` }, { h: `${A} 정부 재선 (${n}%)` });
+    }
+    case 'gdp':
+      if (us && n > 0) return ang === 'up' ? pick(c, { h: `Boom! Economy grows ${n}%`, d: 'Factories hiring across the country.' }, { h: `호황! 경제 ${n}% 성장`, d: '전국 공장마다 채용 행렬.' }) : pick(c, { h: `Economy grows ${n}%; will wages follow?` }, { h: `경제 ${n}% 성장, 임금도 오를까` });
+      if (us) return ang === 'down' ? pick(c, { h: `Economy shrinks ${-n}%: the government's failure`, d: 'Shops close, queues grow.' }, { h: `경제 ${-n}% 역성장, 정부 무능 드러나`, d: '문 닫는 가게, 길어지는 줄.' }) : pick(c, { h: `Economy pauses (${n}%); recovery expected` }, { h: `경제 숨 고르기(${n}%), 회복 전망` });
+      return pick(c, { h: `${A}: economy ${sgn(n)}%` }, { h: `${A} 경제 ${sgn(n)}%` });
+    case 'inflation':
+      if (us) return ang === 'down' ? pick(c, { h: `Prices out of control: ${n}% inflation`, d: 'Families struggle to pay for bread.' }, { h: `물가 고삐 풀렸다: 인플레이션 ${n}%`, d: '빵값도 감당 못하는 가계.' }) : pick(c, { h: `Prices up ${n}%; central bank watching` }, { h: `물가 ${n}% 상승, 중앙은행 주시` });
+      return pick(c, { h: `Inflation hits ${n}% in ${A}` }, { h: `${A} 인플레이션 ${n}%` });
+    case 'hunger':
+      return us ? pick(c, { h: 'Empty shelves: the nation goes hungry' }, { h: '텅 빈 진열대, 굶주리는 국민' }) : pick(c, { h: `Hunger spreads in ${A}` }, { h: `${A}에 기근 확산` });
+    case 'migration':
+      if (us && n > 0) return ang === 'up' ? pick(c, { h: `${Math.round(n * 1000)}k newcomers bring fresh hands`, d: 'Industry welcomes the workers.' }, { h: `이민자 ${Math.round(n * 1000)}천 명, 일손 보탠다`, d: '산업계 환영.' })
+        : ang === 'down' ? pick(c, { h: `${Math.round(n * 1000)}k arrive: can we cope?`, d: 'Schools and housing under strain.' }, { h: `${Math.round(n * 1000)}천 명 유입, 감당할 수 있나`, d: '학교와 주택이 한계에 달했다.' }) : pick(c, { h: `${Math.round(n * 1000)}k migrants arrived this quarter` }, { h: `이번 분기 이민자 ${Math.round(n * 1000)}천 명` });
+      if (us) return pick(c, { h: `${Math.round(-n * 1000)}k leave the country`, d: 'Young people look abroad.' }, { h: `${Math.round(-n * 1000)}천 명 해외로 떠나`, d: '청년들이 나라를 떠난다.' });
+      return pick(c, { h: `Migration: ${A} ${sgn(Math.round(n * 1000))}k` }, { h: `${A} 인구 이동 ${sgn(Math.round(n * 1000))}천 명` });
+    case 'immigration':
+      return pick(c, { h: `${A} sets borders to "${it.tag}"` }, { h: `${A} 이민 정책 '${it.tag === 'open' ? '개방' : it.tag === 'closed' ? '폐쇄' : '관리'}'로 전환` });
+    case 'protest':
+      if (us) return ang === 'up' || c.paper.lean === 'state' ? pick(c, { h: 'Small groups disturb the peace', d: 'Police restore order.' }, { h: '일부 세력 소요, 경찰 질서 회복' }) : pick(c, { h: 'Tens of thousands march: "End the war!"', d: `War weariness at ${n}.` }, { h: '수만 명 거리로: "전쟁을 끝내라!"', d: `전쟁 피로도 ${n}.` });
+      return pick(c, { h: `Anti-war protests in ${A}` }, { h: `${A}에서 반전 시위` });
+    case 'censorship':
+      return us && c.paper.lean === 'state' ? null as unknown as H : pick(c, { h: us ? 'Press freedom curtailed' : `${A} tightens its grip on the press`, d: `Index now ${n}.` }, { h: us ? '언론 자유 위축' : `${A}, 언론 통제 강화`, d: `언론 자유 지수 ${n}.` });
+    case 'mobilise':
+      if (it.tag === 'on') return us ? (ang === 'up' ? pick(c, { h: 'The nation answers the call to arms!' }, { h: '조국이 부른다, 총동원령!' }) : pick(c, { h: 'Mobilisation: factories lose their workers' }, { h: '동원령 발령, 공장은 일손 잃어' })) : pick(c, { h: `${A} mobilises`, d: 'Neighbours on alert.' }, { h: `${A} 총동원령`, d: '주변국 긴장.' });
+      return pick(c, { h: us ? 'Troops come home as mobilisation ends' : `${A} stands down` }, { h: us ? '동원 해제, 장병들 귀가' : `${A} 동원 해제` });
+    case 'tariff': {
+      const up = (it.n ?? 0) > (it.m ?? 0);
+      if (us) return up ? (ang === 'up' || c.paper.lean === 'right' ? pick(c, { h: `${n}% tariff on ${B} protects our jobs` }, { h: `${B}에 관세 ${n}%, 일자리 지킨다` }) : pick(c, { h: `New ${n}% tariff on ${B}: shoppers will pay` }, { h: `${B}산 제품에 관세 ${n}%, 부담은 소비자 몫` }))
+        : pick(c, { h: `Tariff on ${B} cut to ${n}%` }, { h: `${B} 관세 ${n}%로 인하` });
+      if (them) return up ? pick(c, { h: `${A} slaps ${n}% tariff on our goods`, d: 'Exporters fear for orders.' }, { h: `${A}, 우리 제품에 관세 ${n}% 폭탄`, d: '수출업계 비상.' }) : pick(c, { h: `${A} eases tariffs on our goods` }, { h: `${A}, 우리 제품 관세 완화` });
+      return pick(c, { h: `${A} ${up ? 'raises' : 'cuts'} tariffs on ${B} (${n}%)` }, { h: `${A}, ${B}에 대한 관세 ${n}%로 ${up ? '인상' : '인하'}` });
+    }
+    case 'trade':
+      if (us) return n > 0 ? pick(c, { h: `Record exports: surplus ${n.toFixed(1)}` }, { h: `수출 호조, 무역흑자 ${n.toFixed(1)}` }) : ang === 'down' ? pick(c, { h: `Trade deficit widens to ${(-n).toFixed(1)}` }, { h: `무역적자 ${(-n).toFixed(1)}로 확대` }) : pick(c, { h: 'Imports strong as consumers spend' }, { h: '소비 살아나며 수입 증가' });
+      return pick(c, { h: `${A} trade ${n > 0 ? 'surplus' : 'deficit'}: ${Math.abs(n).toFixed(1)}` }, { h: `${A} 무역${n > 0 ? '흑자' : '적자'} ${Math.abs(n).toFixed(1)}` });
+    case 'spy_caught': case 'cyber_caught': {
+      const op = lx(OPNAME, it.tag);
+      if (them) return pick(c, { h: `Caught! ${A} behind ${op}`, d: 'Our security services foiled the plot.' }, { h: `적발! ${A}의 ${op}`, d: '정보당국이 음모를 저지했다.' });
+      if (us) return c.paper.lean === 'state' ? pick(c, { h: `${B} invents spy story`, d: 'Baseless accusations.' }, { h: `${B}, 간첩 사건 날조`, d: '근거 없는 주장.' }) : pick(c, { h: `Spy scandal: our agents exposed in ${B}`, d: `Accused of ${op}.` }, { h: `간첩 스캔들: 우리 요원 ${B}에서 적발`, d: `${op} 혐의.` });
+      return pick(c, { h: `${B} exposes ${A} ${op}` }, { h: `${B}, ${A}의 ${op} 적발` });
+    }
+    case 'cyber':
+      if (us) return pick(c, { h: `Cyber attack hits us: ${lx(OPNAME, it.tag)}`, d: 'Nobody has claimed it.' }, { h: `사이버 공격 피습: ${lx(OPNAME, it.tag)}`, d: '배후는 오리무중.' });
+      return pick(c, { h: `${A} hit by unexplained cyber attack` }, { h: `${A}, 정체불명 사이버 공격 받아` });
+    case 'tech_theft':
+      return us ? pick(c, { h: 'Secrets stolen from our labs', d: 'Foreign agents suspected.' }, { h: '연구소 기술 유출', d: '외국 정보기관 소행 의심.' }) : pick(c, { h: `${A} loses technology secrets` }, { h: `${A} 기술 유출 사건` });
+    case 'sabotage':
+      return us ? pick(c, { h: `Explosion at ${P}`, d: it.tag === 'oil' ? 'An oil well burns.' : 'A mine is wrecked.' }, { h: `${P}에서 폭발`, d: it.tag === 'oil' ? '유정 화재.' : '광산 파괴.' }) : pick(c, { h: `Blast wrecks ${A} ${it.tag === 'oil' ? 'oil well' : 'mine'}` }, { h: `${A} ${it.tag === 'oil' ? '유정' : '광산'} 폭발` });
+    case 'crisis': {
+      const k = lx(CRISIS, it.tag);
+      if (it.b === 'world') return pick(c, { h: `${k} sweeps the world` }, { h: `전 세계 ${k}` });
+      if (it.tag === 'refugees') return us ? pick(c, { h: 'Thousands flee our war-torn land' }, { h: '전란 피해 국민 수천 명 국경으로' }) : pick(c, { h: `Refugees pour out of ${A}`, d: ang === 'down' ? 'Can we close the border?' : 'Nations debate who takes them in.' }, { h: `${A}에서 난민 대거 유출`, d: ang === 'down' ? '국경을 닫아야 하나?' : '누가 받아줄지 각국 논의.' });
+      if (us) return it.tone > 0 ? pick(c, { h: `${k}! Our scientists astound the world` }, { h: `${k}! 우리 과학자들 세계를 놀라게 하다` }) : pick(c, { h: `${k} strikes the nation` }, { h: `${k} 강타` });
+      return pick(c, { h: `${k} in ${A}` }, { h: `${A}에 ${k}` });
+    }
+    case 'crisis_choice': {
+      const [k, ch] = (it.tag ?? '').split('.');
+      const CH: Record<string, [string, string]> = { accept: ['opens its doors to refugees', '난민 수용 결정'], refuse: ['closes its border to refugees', '난민 수용 거부'], aid: ['accepts foreign aid', '해외 원조 수용'], rebuild: ['rebuilds on its own', '자력 재건 선언'],
+        share: ['shares its discovery with the world', '발견을 세계와 공유'], keep: ['keeps its discovery secret', '발견을 독점'], import: ['buys grain abroad', '해외 곡물 긴급 수입'], ration: ['rations food', '식량 배급제 실시'],
+        bailout: ['bails out its banks', '은행 구제금융'], austerity: ['chooses austerity', '긴축 선택'], wait: ['lets the crisis run', '위기 방관'], release: ['releases oil reserves', '비축유 방출'], ride: ['rides out the oil shock', '오일 쇼크 감내'] };
+      void k;
+      return pick(c, { h: `${A} ${CH[ch]?.[0] ?? ch}` }, { h: `${A}, ${CH[ch]?.[1] ?? ch}` });
+    }
+    case 'default':
+      return us ? (c.paper.lean === 'state' ? pick(c, { h: 'Debt restructured to protect the people' }, { h: '국민 보호 위한 채무 조정' }) : pick(c, { h: 'BANKRUPT: the state defaults', d: 'Savings and pensions in danger.' }, { h: '국가 부도: 디폴트 선언', d: '예금과 연금이 위험하다.' }))
+        : pick(c, { h: `${A} defaults on its debt` }, { h: `${A} 디폴트 선언` });
+    case 'bonds':
+      if (us) return ang === 'down' ? pick(c, { h: `Government borrows ${n} more at ${it.m}%`, d: 'Who will pay it back?' }, { h: `정부, ${it.m}% 금리로 ${n} 추가 차입`, d: '누가 갚을 것인가?' }) : pick(c, { h: `Bond sale raises ${n} for the nation` }, { h: `국채 발행으로 ${n} 조달` });
+      return pick(c, { h: `${A} borrows ${n} at ${it.m}%` }, { h: `${A}, ${it.m}%에 ${n} 국채 발행` });
+    case 'launch':
+      return us ? pick(c, { h: 'Liftoff! Our satellite reaches orbit' }, { h: '발사 성공! 우리 위성 궤도 진입' }) : pick(c, { h: `${A} puts a satellite in orbit` }, { h: `${A}, 위성 궤도 안착` });
+    case 'launch_fail':
+      return us ? (ang === 'down' ? pick(c, { h: 'Rocket explodes: billions up in smoke' }, { h: '로켓 폭발, 막대한 예산 공중분해' }) : pick(c, { h: 'Launch setback; engineers learn lessons' }, { h: '발사 실패, 값진 교훈 얻어' })) : pick(c, { h: `${A} rocket fails` }, { h: `${A} 로켓 발사 실패` });
+    case 'treaty':
+      return pick(c, { h: `${A} and ${B} sign ${lx(TREATY, it.tag)}` }, { h: `${A}·${B} ${lx(TREATY, it.tag)} 체결` });
+    case 'referendum':
+      if (us) return pick(c, { h: `${P} votes to join us (${n}%)!` }, { h: `${P}, ${n}% 찬성으로 우리나라에 합류!` });
+      if (them) return ang === 'down' ? pick(c, { h: `We lost ${P} in a vote`, d: `${n}% chose ${A}.` }, { h: `${P}을(를) 투표로 잃었다`, d: `${n}%가 ${A}을(를) 택했다.` }) : pick(c, { h: `${P} leaves for ${A}` }, { h: `${P}, ${A}에 편입` });
+      return pick(c, { h: `${P} votes to join ${A} (${n}%)` }, { h: `${P}, ${A} 편입 투표 가결 (${n}%)` });
+    case 'blackout':
+      return us ? (ang === 'down' ? pick(c, { h: `Lights out: ${n}% of power missing`, d: 'Factories idle; no oil to be had.' }, { h: `암흑: 전력 ${n}% 부족`, d: '기름이 없어 공장이 멈췄다.' }) : pick(c, { h: 'Power cuts as oil runs short' }, { h: '유류 부족으로 제한 송전' })) : pick(c, { h: `Blackouts in ${A}` }, { h: `${A} 대정전` });
+    case 'oil_price':
+      return pick(c, { h: `Oil soars to ${n.toFixed(2)}`, d: 'Importers feel the squeeze.' }, { h: `유가 ${n.toFixed(2)}로 급등`, d: '수입국 비명.' });
+  }
+  return pick(c, { h: `${A}: ${it.kind}` }, { h: `${A}: ${it.kind}` });
+}
+
+const WEIGHT: Record<string, number> = { default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
+  treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, immigration: 2, censorship: 3 };
+
+function editorial(c: Ctx): string {
+  const q = c.home.soc, f = c.home.fin, ko = c.lang === 'ko', lean = c.paper.lean;
+  if (!q) return '';
+  const said: [string, string][] = [];
+  if (lean === 'state') said.push(['Under wise leadership the nation goes from strength to strength.', '현명한 지도 아래 조국은 날로 번영하고 있다.']);
+  if (q.weariness > 30) said.push(lean === 'right' ? ['We must see this war through. Victory is near.', '이 전쟁은 끝까지 치러야 한다. 승리가 머지않았다.'] : ['Bring our soldiers home. This war has cost enough.', '장병들을 집으로. 이 전쟁의 대가는 이미 충분하다.']);
+  if ((f?.inflation ?? 0) > 5) said.push(lean === 'left' ? ['Rising prices hurt the poorest first. Act now.', '물가 상승은 가장 약한 이들부터 덮친다. 지금 행동하라.'] : ['Spending must be reined in before prices run away.', '물가가 날뛰기 전에 재정 지출을 조여야 한다.']);
+  if (q.foreign > 0.12) said.push(lean === 'right' ? ['Our borders need control, not slogans.', '국경에 필요한 것은 구호가 아니라 통제다.'] : ['Newcomers keep our factories running. Welcome them.', '이민자들이 공장을 돌린다. 그들을 환영하자.']);
+  if ((c.home.energy?.last?.short ?? 0) > 0) said.push(['Energy security cannot wait: build power plants now.', '에너지 안보는 미룰 수 없다. 지금 발전소를 지어라.']);
+  if (q.approval < 45 && lean !== 'state') said.push(lean === q.party ? ['The government must listen before it is too late.', '정부는 늦기 전에 민심을 들어야 한다.'] : ['This government has lost the country. Time for change.', '이 정부는 민심을 잃었다. 바꿀 때다.']);
+  if (!said.length) said.push(lean === 'left' ? ['Growth must reach every household.', '성장의 과실은 모든 가정에 돌아가야 한다.'] : lean === 'right' ? ['A strong economy needs a strong defence.', '강한 경제에는 강한 국방이 필요하다.'] : ['Steady as she goes.', '안정 속의 전진.']);
+  const pickOne = said[(c.s.turn + c.paper.lean.length) % said.length];
+  return ko ? pickOne[1] : pickOne[0];
+}
+
+export function Newspaper({ s, me }: { s: GameState; me: string }) {
+  const lang = getLang() as L;
+  const papers = useMemo(() => activeHumans(s).flatMap(papersOf), [s]);
+  const mine = papers.find((x) => x.nation === me);
+  const [id, setId] = useState(mine?.id ?? papers[0]?.id);
+  const paper = papers.find((x) => x.id === id) ?? mine ?? papers[0];
+  const home = s.players.find((x) => x.id === paper?.nation);
+  if (!paper || !home) return <div className="muted">—</div>;
+  const name = (pid?: string) => (pid === 'world' ? (lang === 'ko' ? '세계' : 'the world') : s.players.find((x) => x.id === pid)?.name ?? '?');
+  const place = (t?: number) => (t === undefined ? '' : placeName(TILES[t].name, lang));
+  const c: Ctx = { s, paper, home, lang, name, place };
+  const stories = (s.news ?? []).filter((it) => it.turn >= s.turn - 2).map((it) => {
+    const ang = angleFor(c, it);
+    if (ang === null) return null;
+    const h = write(c, it, ang);
+    if (!h) return null;
+    const near = it.a === home.id || it.b === home.id ? 2.2 : 1;
+    const age = [1, 0.6, 0.35][s.turn - it.turn] ?? 0.2;
+    return { it, h, ang, score: (WEIGHT[it.kind] ?? 2) * near * age * (1 + Math.abs(it.tone) * 0.2) };
+  }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => b.score - a.score);
+  const lead = stories[0], rest = stories.slice(1, 9);
+  const y = Math.floor((s.turn - 1) / 4) + 1, qn = ((s.turn - 1) % 4) + 1;
+  const q = home.soc, f = home.fin;
+  const shownApproval = paper.lean === 'state' ? Math.max(q?.approval ?? 50, 72) : q?.approval ?? 50;
+  const wire = s.log.filter((l) => l.startsWith(`[T${s.turn}]`) || l.startsWith(`[T${s.turn - 1}]`)).slice(-14).reverse();
+  return (
+    <div className={'paper lean-' + paper.lean}>
+      <div data-notr>
+        <select className="paperpick" value={paper.id} onChange={(e) => setId(e.target.value)}>
+          {activeHumans(s).map((x) => <optgroup key={x.id} label={x.name}>{papersOf(x).map((pp) => <option key={pp.id} value={pp.id}>{lang === 'ko' ? pp.ko : pp.en} · {LEAN[pp.lean][lang === 'ko' ? 1 : 0]}</option>)}</optgroup>)}
+        </select>
+        <div className="masthead">
+          <div className="mh-name">{lang === 'ko' ? paper.ko : paper.en}</div>
+          <div className="mh-meta">
+            <span>{lang === 'ko' ? `${y}년차 ${qn}분기 · ${s.turn}턴` : `Year ${y}, Q${qn} · Turn ${s.turn}`}</span>
+            <span>{LEAN[paper.lean][lang === 'ko' ? 1 : 0]} · {lang === 'ko' ? '언론 자유' : 'Press freedom'} {q?.press ?? 70}</span>
+          </div>
+        </div>
+        {lead ? <div className={'lead ang-' + lead.ang}>
+          <h2>{lead.h.h}</h2>
+          {lead.h.d && <p>{lead.h.d}</p>}
+        </div> : <div className="lead"><h2>{lang === 'ko' ? '평온한 한 주' : 'A quiet week'}</h2></div>}
+        <div className="cols">
+          <div className="stories">{rest.map((x, k) => (
+            <div key={k} className={'story ang-' + x.ang}><h4>{x.h.h}</h4>{x.h.d && <p>{x.h.d}</p>}<small>{lang === 'ko' ? `${x.it.turn}턴` : `T${x.it.turn}`}</small></div>))}</div>
+          <aside>
+            <div className="box">
+              <h5>{lang === 'ko' ? '사설' : 'Editorial'}</h5>
+              <p className="ed">“{editorial(c)}”</p>
+            </div>
+            <div className="box">
+              <h5>{lang === 'ko' ? '경제 지표' : 'Indicators'}</h5>
+              <div className="kv small">
+                <span>{lang === 'ko' ? '정부 지지율' : 'Approval'}</span><b>{shownApproval.toFixed(0)}%</b>
+                <span>{lang === 'ko' ? '물가' : 'Inflation'}</span><b>{(f?.inflation ?? 2).toFixed(1)}%</b>
+                <span>{lang === 'ko' ? '통화 가치' : 'Currency'}</span><b>{(f?.currency ?? 100).toFixed(0)}</b>
+                <span>{lang === 'ko' ? '유가' : 'Oil'}</span><b>{(s.oilPrice ?? 1.2).toFixed(2)}</b>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+      <details className="wire"><summary>{lang === 'ko' ? '통신 (전체 기록)' : 'Wire (full log)'}</summary>
+        <div className="blog" style={{ maxHeight: 'none' }}>{wire.map((l, i) => <div key={i}>{tr(l)}</div>)}
+          {[...s.log].reverse().slice(wire.length, 200).map((l, i) => <div key={'o' + i} className="muted">{l}</div>)}</div></details>
+    </div>
+  );
+}

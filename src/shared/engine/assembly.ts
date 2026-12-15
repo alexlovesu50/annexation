@@ -218,7 +218,7 @@ export function worldTurn(s: GameState) {
 
   // pollution: oil burned and industry, less with renewables and the climate accord; nature recovers slowly
   let emit = 0;
-  for (const p of all) emit += ((finOf(p).lastOil ?? 0) * 0.02 + (has(p, 'industrialization') ? 0.25 : 0)) * (has(p, 'renewable_energy') ? 0.4 : 1);
+  for (const p of all) emit += ((finOf(p).lastOil ?? 0) * 0.02 + (p.energy?.last?.oilBurned ?? 0) * 0.03 + (has(p, 'industrialization') ? 0.25 : 0)) * (has(p, 'renewable_energy') ? 0.4 : 1);
   if (inForce(s, 'climate_accord')) emit *= 0.5;
   w.pollution = Math.round(Math.max(0, Math.min(100, w.pollution + emit - w.pollution * 0.045)) * 10) / 10;
   if (w.pollution > 50 && rand(s) < w.pollution / 400) {

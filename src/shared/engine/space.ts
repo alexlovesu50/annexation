@@ -1,11 +1,13 @@
 // Space (design §8): satellites lift the fog of war, forecast the weather and help in battle.
 // Geostationary satellites watch a fixed territory and its neighbours; low-orbit satellites sweep
 // the globe, their ground point moving every phase. Everything here is pure and deterministic.
+import { watched } from './intel';
 import { ASAT_COST, ASAT_PK, ASAT_RANGE, LAUNCH_PAD_COST, MAX_SATELLITES, SAT_COST, TESTS_TO_MASTER, TEST_LAUNCH_COST } from '../data';
 import { TILES, hexDistance, isLand } from '../map';
 import { rand } from '../rng';
 import type { GameState, Orbit, OrbitRecord, Player, Satellite, SpaceProgram } from '../types';
 import { has } from '../tech';
+import { news } from './helpers';
 import { check, getPlayer, log, newId, pay, systemChat } from './helpers';
 import { alliesOf } from './worldrules';
 
@@ -76,6 +78,11 @@ export function observedTiles(s: GameState, pid: string, withAllies = true): Set
   for (const u of Object.values(s.units)) if (u.owner === pid) around(u.tile);
   for (const b of s.battles) if (b.stage !== 'done') seen.add(b.tile);
   for (const t of coveredBy(s, pid)) seen.add(t);
+  // agents report where a watched nation's forces are
+  for (const id of watched(s, pid)) {
+    s.tiles.forEach((ts, t) => { if ((ts.cities[id] ?? 0) > 0) seen.add(t); });
+    for (const u of Object.values(s.units)) if (u.owner === id) seen.add(u.tile);
+  }
   return seen;
 }
 
@@ -185,6 +192,7 @@ export function launchSatellite(s: GameState, pid: string, kind: Orbit, tile: nu
   const r = (program(p).orbits[kind] ??= blank());
   r.launches++;
   if (rand(s) >= chance) {
+    news(s, { kind: 'launch_fail', a: pid, tone: -1, tag: kind });
     log(s, `💥 ${p.name}'s rocket carrying a ${ORBIT_NAME[kind]} satellite failed (${Math.round(chance * 100)}%). The satellite was lost.`);
     return;
   }
@@ -193,6 +201,7 @@ export function launchSatellite(s: GameState, pid: string, kind: Orbit, tile: nu
   if (kind === 'geo') { sat.tile = tile; sat.aimedTurn = s.turn; }
   else { sat.inc = (kind === 'meo' ? 55 : 50) + Math.floor(rand(s) * (kind === 'meo' ? 10 : 48)); sat.node = Math.floor(rand(s) * 360) - 180; sat.phase = Math.floor(rand(s) * 360); }
   (s.satellites ??= []).push(sat);
+  news(s, { kind: 'launch', a: pid, tone: 1, tag: kind });
   log(s, `🛰 ${p.name} launched a ${ORBIT_NAME[kind]} satellite (${Math.round(chance * 100)}%).`);
 }
 
