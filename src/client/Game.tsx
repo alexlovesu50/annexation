@@ -1,3 +1,4 @@
+import { NumInput } from './NumInput';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
@@ -860,13 +861,13 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
         <div className="buildgrid">
           <b style={{ fontSize: 12 }}>You give</b><span />
           {(['grain', 'iron', 'oil', 'uranium'] as const).map((k) => <div key={k} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k}</span>
-            <input type="number" min={0} value={give[k]} onChange={(e) => setGive({ ...give, [k]: Math.max(0, +e.target.value | 0) })} /></div>)}
+            <NumInput min={0} decimals={0} value={give[k]} onChange={(n) => setGive({ ...give, [k]: n })} /></div>)}
           {sel !== null && (s.tiles[sel].cities[p.id] ?? 0) > 0 && <><span>cities in {TILES[sel].name}</span>
-            <input type="number" min={0} max={s.tiles[sel].cities[p.id]} value={giveCities} onChange={(e) => setGiveCities(Math.max(0, +e.target.value | 0))} /></>}
+            <NumInput min={0} max={s.tiles[sel].cities[p.id]} decimals={0} value={giveCities} onChange={setGiveCities} /></>}
           {selUnits.size > 0 && <><span>{selUnits.size} selected units</span><input type="checkbox" checked={withUnits} onChange={(e) => setWithUnits(e.target.checked)} /></>}
           <b style={{ fontSize: 12 }}>You receive</b><span />
           {(['grain', 'iron', 'oil', 'uranium'] as const).map((k) => <div key={k + 't'} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k}</span>
-            <input type="number" min={0} value={take[k]} onChange={(e) => setTake({ ...take, [k]: Math.max(0, +e.target.value | 0) })} /></div>)}
+            <NumInput min={0} decimals={0} value={take[k]} onChange={(n) => setTake({ ...take, [k]: n })} /></div>)}
         </div>
         {(() => {
           const ai = s.players.find((x) => x.id === to && x.isBot);

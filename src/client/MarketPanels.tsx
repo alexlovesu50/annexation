@@ -1,4 +1,5 @@
 // Sector stock markets and the government bond auction (Policy tab).
+import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player, Sector } from '../shared/types';
 import { bondAuction, bondHoldings, foreignHeld, holdingValue, yieldParts } from '../shared/engine/finance';
@@ -49,7 +50,7 @@ export function SectorMarkets({ s, p, buying }: { s: GameState; p: Player; buyin
           );
         })}
       </div>
-      {canTrade && <div className="fin-row"><span>{'Invest per click'}</span><input type="number" min={0.5} step={0.5} value={amt} onChange={(e) => setAmt(Math.max(0.5, Math.round((+e.target.value || 0.5) * 10) / 10))} /></div>}
+      {canTrade && <div className="fin-row"><span>{'Invest per click'}</span><NumInput min={0.5} max={1000} step={0.5} value={amt} onChange={setAmt} /></div>}
     </div>
   );
 }
@@ -111,9 +112,9 @@ export function BondBook({ s, p, buying }: { s: GameState; p: Player; buying: bo
       </div>}
       <div className="fin-row" data-tip="A standing order: whenever another nation sells bonds, buy up to this much a turn if they pay at least this yield. Bots bid on their own.">
         <span>{'Buy others\' bonds'}</span>
-        <input type="number" min={0} step={1} value={budget} onChange={(e) => setBudget(Math.max(0, +e.target.value || 0))} style={{ width: 52 }} />
+        <NumInput min={0} max={1000} step={1} value={budget} onChange={setBudget} style={{ width: 52 }} />
         <span className="muted">{'/turn at ≥'}</span>
-        <input type="number" min={0} max={30} step={0.25} value={minY} onChange={(e) => setMinY(Math.max(0, +e.target.value || 0))} style={{ width: 52 }} />
+        <NumInput min={0} max={30} step={0.25} decimals={2} value={minY} onChange={setMinY} style={{ width: 52 }} />
         <span className="muted">%</span>
         <button className="small" disabled={!buying} onClick={() => act({ t: 'setBondBid', budget, minYield: minY })}>{f.bondBid ? 'Update' : 'Set'}</button>
         {f.bondBid && <button className="small" disabled={!buying} onClick={() => act({ t: 'setBondBid', budget: 0, minYield: 0 })}>✕</button>}

@@ -1,5 +1,6 @@
 /** Diplomacy tab: the World Assembly (agenda, votes, speeches, resolutions in force), the state of the world
  *  (pollution, epidemics) and relations with each nation (embassies, aid, denunciations). */
+import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player, Proposal, ResolutionKind, Vote } from '../shared/types';
 import { SESSION_EVERY, embassyCost, nextSession, sessionOpen, tally } from '../shared/engine/assembly';
@@ -174,7 +175,7 @@ function Relations({ s, p }: { s: GameState; p: Player }) {
           })}
         </tbody>
       </table>
-      <div className="fin-row"><span>Aid per click</span><input type="number" min={0.5} step={0.5} value={aid} onChange={(e) => setAid(Math.max(0.5, Math.round((+e.target.value || 0.5) * 10) / 10))} /></div>
+      <div className="fin-row"><span>Aid per click</span><NumInput min={0.5} max={1000} step={0.5} value={aid} onChange={setAid} /></div>
       {!buying && <div className="muted" style={{ fontSize: 12 }}>Embassies, aid and denunciations happen in the purchasing step.</div>}
     </div>
   );

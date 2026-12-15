@@ -1,4 +1,5 @@
 /** Policy tab: science tree, treasury (bonds, central bank, gold, stocks), culture and stability. */
+import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player } from '../shared/types';
 import { TECH, TECH_FIELDS, TECH_BY_ID, canResearch, has, researchCost, researchSlots, type TechId } from '../shared/tech';
@@ -157,7 +158,6 @@ function InflationWhy({ s, p }: { s: GameState; p: Player }) {
 }
 const Frag = ({ k, v }: { k: string; v: string }) => <><span>{k}</span><b>{v}</b></>;
 const r1 = (x: number) => Math.round(x * 10) / 10;
-const dec = (x: string, min: number) => Math.max(min, Math.round((+x || min) * 10) / 10);
 
 function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
   const f = finOf(p);
@@ -188,7 +188,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
 
       <div className="fin-row">
         <span>Issue bonds</span>
-        <input type="number" min={0.5} max={500} step={0.5} value={amt} onChange={(e) => setAmt(Math.min(500, dec(e.target.value, 0.5)))} />
+        <NumInput min={0.5} max={500} step={0.5} value={amt} onChange={setAmt} />
         <span className="muted">{`at ${quote}%/yr · pays ${coupon(amt, quote)}/turn for ${BOND_TERM / TURNS_PER_YEAR} years`}</span>
         <button className="small" disabled={!buying || defaulted(s, p)} onClick={() => act({ t: 'issueBonds', amount: amt })}>Issue</button>
       </div>
@@ -206,7 +206,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
 
       <div className="fin-row">
         <span>Gold</span>
-        <input type="number" min={0.1} step={0.1} value={tonnes} onChange={(e) => setTonnes(dec(e.target.value, 0.1))} />
+        <NumInput min={0.1} max={1000} step={0.1} value={tonnes} onChange={setTonnes} />
         <span className="muted">t</span>
         <button className="small" disabled={!buying || p.res.dev < r1(goldPx * tonnes * 1.01)} onClick={() => act({ t: 'tradeGold', tonnes })}>{`Buy (${r1(goldPx * tonnes * 1.01)})`}</button>
         <button className="small" disabled={!buying || f.gold < tonnes} onClick={() => act({ t: 'tradeGold', tonnes: -tonnes })}>{`Sell (${r1(goldPx * tonnes * 0.99)})`}</button>
@@ -222,13 +222,13 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
       {has(p, 'central_bank') && <>
         <div className="fin-row" data-tip="Spend money backing the credit market. Bond yields fall while it lasts (it fades by half each turn) and the public is calmer.">
           <span>Credit support</span>
-          <input type="number" min={0.5} step={0.5} value={sup} onChange={(e) => setSup(dec(e.target.value, 0.5))} />
+          <NumInput min={0.5} max={1000} step={0.5} value={sup} onChange={setSup} />
           <span className="muted">{(f.creditSupport ?? 0) > 0 ? `active ${f.creditSupport}` : ''}</span>
           <button className="small" disabled={!buying || p.res.dev < sup} onClick={() => act({ t: 'creditSupport', dev: sup })}>Support</button>
         </div>
         <div className="fin-row" data-tip="The central bank buys back government bonds with newly created money. Debt and interest fall at once, but inflation rises and the currency weakens. At most half a turn's output each turn.">
           <span>Bond buyback (QE)</span>
-          <input type="number" min={0.5} step={0.5} value={qe} onChange={(e) => setQe(dec(e.target.value, 0.5))} />
+          <NumInput min={0.5} max={1000} step={0.5} value={qe} onChange={setQe} />
           <button className="small" disabled={!buying || debt < qe} onClick={() => act({ t: 'quantitativeEasing', amount: qe })}>Buy back</button>
         </div>
       </>}
@@ -256,7 +256,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
           </tbody>
         </table>
         {has(p, 'stock_exchange')
-          ? <div className="fin-row"><span>Invest per click</span><input type="number" min={0.5} step={0.5} value={inv} onChange={(e) => setInv(dec(e.target.value, 0.5))} /></div>
+          ? <div className="fin-row"><span>Invest per click</span><NumInput min={0.5} max={1000} step={0.5} value={inv} onChange={setInv} /></div>
           : <div className="muted" style={{ fontSize: 12 }}>Research a Stock Exchange to buy shares. Markets rise with growth and stability, and crash with lost cities and default.</div>}
         {has(p, 'stock_exchange') && <Info text={"Big orders move a market: buying lifts it, selling pushes it down. Foreign shares are priced in their currency."} />}
       </details>
