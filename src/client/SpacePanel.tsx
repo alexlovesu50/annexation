@@ -19,7 +19,7 @@ export const SPACE_HELP = {
 
 const where = (s: GameState, sat: Satellite) => {
   const c = satCoverage(s, sat)[0];
-  return c === undefined ? 'over the ocean' : `over ${TILES[c].name}`;
+  return c === undefined ? '🌊' : `📍${TILES[c].name}`;
 };
 
 /** Command-panel section in the purchase phase: research, launches, your satellites. */
@@ -39,10 +39,10 @@ export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
             <Cost c={SAT_COST[o]} have={p.res} />
           </div>
         ))}
-        <small className="muted">{mastered(p, 'geo') ? 'Geostationary satellites are aimed at a territory: select one on the map.' : ''} {mine.length}/{MAX_SATELLITES} in orbit.</small>
+        <small className="muted">{mastered(p, 'geo') ? 'Geostationary satellites are aimed at a territory: select one on the map.' : ''} 🛰 {mine.length}/{MAX_SATELLITES}</small>
       </>}
-      {mine.map((x) => <small key={x.id} className="iconline"><Icon n="satellite" size={13} /> {x.kind === 'geo' ? 'Geostationary' : x.kind === 'meo' ? 'Medium-orbit' : 'Low-orbit'} · {where(s, x)}{x.kind === 'geo' && x.aimedTurn === s.turn ? ' · aimed this turn' : ''}</small>)}
-      {others.length > 0 && <small className="muted">Other satellites: {others.map((x) => `${name(x.owner)} ${x.kind.toUpperCase()} ${where(s, x)}`).join(' · ')}</small>}
+      {mine.map((x) => <small key={x.id} className="iconline"><Icon n="satellite" size={13} /> {x.kind === 'geo' ? 'Geostationary' : x.kind === 'meo' ? 'Medium-orbit' : 'Low-orbit'}{' · '}{where(s, x)}{x.kind === 'geo' && x.aimedTurn === s.turn ? ' · aimed this turn' : ''}</small>)}
+      {others.length > 0 && <small className="muted">{'Other satellites'}{': '}{others.map((x) => `${name(x.owner)} ${x.kind.toUpperCase()} ${where(s, x)}`).join(' · ')}</small>}
     </div>
   );
 }
@@ -90,7 +90,7 @@ const WX: Record<string, string> = { clear: '☀ Clear', cloudy: '☁ Cloudy', s
 function Program({ s, p }: { s: GameState; p: Player }) {
   const pad = padOf(s, p), pr = programOf(p), next = nextOrbit(p);
   const buying = s.phase === 'econ_purchase';
-  if (!has(p, 'rocketry')) return <small className="muted">🚀 {'Research Rocketry to start a space program.'}</small>;
+  if (pad === null && !has(p, 'rocketry')) return <small className="muted">🚀 {'Research Rocketry to start a space program.'}</small>;
   if (pad === null) {
     const home = p.capitalTile;
     return (

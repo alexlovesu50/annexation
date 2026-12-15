@@ -355,6 +355,10 @@ export const KO: Record<string, string> = {
   "One test flight a turn": "시험 발사는 한 턴에 한 번",
   "You already have a launch pad": "이미 발사대가 있어요",
   "Requires Rocketry": "로켓 공학 필요",
+  "Geostationary": "정지궤도",
+  "Low-orbit": "저궤도",
+  "Other satellites": "다른 나라 위성",
+  "Not enough culture for a campaign": "캠페인에 필요한 문화가 부족해요",
 };
 
 // ---- government: science, treasury, culture ----
