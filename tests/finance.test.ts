@@ -12,15 +12,22 @@ const must = (s: GameState, pid: string, a: Action) => { const r = applyAction(s
 const me = (s: GameState) => s.players.find((p) => p.id === 'p1')!;
 
 describe('science tree', () => {
-  it('needs prerequisites and limits research per turn', () => {
+  it('needs prerequisites; a project takes turns and succeeds more often the longer it runs', async () => {
+    const { researchTurn } = await import('../src/shared/engine/finance');
+    const { researchChance } = await import('../src/shared/tech');
     let s = setupTwoPlayer();
     me(s).res.dev = 200; me(s).res.iron = 50; me(s).res.oil = 50;
     expect(applyAction(s, 'p1', { t: 'research', tech: 'radio' }).ok).toBe(false);     // needs electromagnetism
     s = must(s, 'p1', { t: 'research', tech: 'electromagnetism' });
-    expect(applyAction(s, 'p1', { t: 'research', tech: 'radio' }).ok).toBe(false);     // one a turn
-    me(s).researchedThisTurn = 0;
-    s = must(s, 'p1', { t: 'research', tech: 'radio' });
-    expect(me(s).research).toEqual(['electromagnetism', 'radio']);
+    expect(me(s).research ?? []).not.toContain('electromagnetism');                    // not yet: it is in the lab
+    expect(me(s).projects).toHaveLength(1);
+    expect(applyAction(s, 'p1', { t: 'research', tech: 'electromagnetism' }).ok).toBe(false);
+    expect(researchChance(me(s), 'electromagnetism', 3)).toBeGreaterThan(researchChance(me(s), 'electromagnetism', 1));
+    researchTurn(s);                                                                    // same turn: no roll yet
+    expect(me(s).research ?? []).not.toContain('electromagnetism');
+    for (let i = 0; i < 12 && !(me(s).research ?? []).includes('electromagnetism'); i++) { s.turn++; researchTurn(s); }
+    expect(me(s).research).toContain('electromagnetism');
+    expect(me(s).projects).toHaveLength(0);
   });
 });
 

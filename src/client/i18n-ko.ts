@@ -649,6 +649,12 @@ export const KO: Record<string, string> = {
   "A nation that keeps the peace deserves a voice in keeping it.": "평화를 지키는 나라는 평화를 논할 자격이 있습니다.",
   "More vetoes mean a Council that can decide nothing.": "거부권이 늘수록 이사회는 아무것도 결정하지 못합니다.",
   "High: free debate and culture, but above 85 the press can whip up the public (a media frenzy costs stability). Low (under 40): state media lift approval; under 25 elections are staged. Every cut shakes the country by how big it is, and the shock lingers a few turns.": "높으면 자유로운 토론과 문화가 꽃피지만, 85를 넘으면 언론이 여론을 선동할 수 있어요(선동 열풍 시 안정도 하락). 낮으면(40 미만) 관영 언론이 지지율을 띄우고, 25 미만이면 선거가 연출돼요. 낮출 때마다 낮춘 폭만큼 나라가 흔들리고, 그 충격은 몇 턴 이어져요.",
+  "Research takes time: pay to start a project, then each turn it may succeed, more likely the longer it runs.": "연구에는 시간이 걸려요: 비용을 내고 시작하면 매 턴 성공할 수 있고, 오래 연구할수록 성공 확률이 높아져요.",
+  "Chance it is ready at the start of next turn.": "다음 턴 시작에 완성될 확률이에요.",
+  "Stop to free the laboratory. The money spent is lost.": "중단하면 연구실이 비어요. 들인 비용은 돌려받지 못해요.",
+  "Start research": "연구 시작",
+  "Not under way": "진행 중인 연구가 아니에요",
+  "Already under way": "이미 연구 중이에요",
 };
 
 // ---- government: science, treasury, culture ----

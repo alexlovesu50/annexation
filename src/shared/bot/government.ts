@@ -40,7 +40,7 @@ export function governmentFirst(s: GameState, p: Player, threatened: boolean): A
     // a falling market and nervous public: steady them
     if (stabilityOf(p) < 50 && !f.supportThisTurn && p.res.dev > need) return { t: 'creditSupport', dev: money(Math.min(p.res.dev - need, 6 * px)) };
   }
-  if ((p.researchedThisTurn ?? 0) < researchSlots(p)) {
+  if ((p.projects?.length ?? 0) < researchSlots(p)) {
     const order = [...PRIORITY[styleOf(p)], ...TECH.map((t) => t.id)];
     const next = order.find((id) => canResearch(p, id));
     if (next) {

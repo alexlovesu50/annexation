@@ -5,7 +5,7 @@
 import { energyFactor, energyInflation } from './energy';
 import { societyFactor } from './society';
 import { rand } from '../rng';
-import { TECH_BY_ID, canResearch, has, researchCost, researchSlots, type TechId } from '../tech';
+import { TECH_BY_ID, canResearch, has, inResearch, researchChance, researchCost, researchSlots, type TechId } from '../tech';
 import type { Bond, Finance, GameState, Player, Sector } from '../types';
 import { inForce, relationOf, worksCulture } from './worldrules';
 import { SECTORS, sectorIndex, sectorTurn } from './sectors';
@@ -144,12 +144,34 @@ export function research(s: GameState, pid: string, tech: TechId) {
   const p = getPlayer(s, pid);
   check(TECH_BY_ID[tech], 'Unknown technology');
   check(!has(p, tech), 'Already researched');
+  check(!inResearch(p, tech), 'Already under way');
   check(canResearch(p, tech), `Research ${TECH_BY_ID[tech].requires.filter((r) => !has(p, r)).map((r) => TECH_BY_ID[r].name).join(' and ')} first`);
-  check((p.researchedThisTurn ?? 0) < researchSlots(p), `At most ${researchSlots(p)} research a turn`);
+  check((p.projects?.length ?? 0) < researchSlots(p), `All ${researchSlots(p)} laboratories are busy`);
   pay(p, researchCost(p, tech), TECH_BY_ID[tech].name);
-  (p.research ??= []).push(tech);
-  p.researchedThisTurn = (p.researchedThisTurn ?? 0) + 1;
-  log(s, `${p.name} researched ${TECH_BY_ID[tech].name}.`);
+  (p.projects ??= []).push({ tech, started: s.turn });
+  log(s, `🔬 ${p.name} began researching ${TECH_BY_ID[tech].name}.`);
+}
+/** Stop a project to free its laboratory (the money spent is lost). */
+export function cancelResearch(s: GameState, pid: string, tech: TechId) {
+  inPurchase(s);
+  const p = getPlayer(s, pid);
+  check(inResearch(p, tech), 'Not under way');
+  p.projects = p.projects!.filter((x) => x.tech !== tech);
+}
+/** Start of each turn: every project rolls for success, likelier the longer it has run. */
+export function researchTurn(s: GameState) {
+  for (const p of s.players) {
+    if (!p.alive || !p.projects?.length) continue;
+    for (const x of [...p.projects]) {
+      if (has(p, x.tech)) { p.projects = p.projects.filter((y) => y !== x); continue; }   // got it another way (spies, a crisis)
+      const turns = s.turn - x.started;
+      if (turns < 1 || rand(s) >= researchChance(p, x.tech, turns)) continue;
+      p.projects = p.projects.filter((y) => y !== x);
+      (p.research ??= []).push(x.tech);
+      log(s, `🔬 ${p.name} completed ${TECH_BY_ID[x.tech].name} after ${turns} turn${turns > 1 ? 's' : ''} of research.`);
+      if (!p.isBot) systemChat(s, `🔬 Breakthrough: ${TECH_BY_ID[x.tech].name} is ready.`, [p.id]);
+    }
+  }
 }
 
 export function issueBonds(s: GameState, pid: string, amount: number) {

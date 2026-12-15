@@ -187,6 +187,7 @@ export interface Player {
   lastWarCost?: { units: number; grain: number; iron: number; oil: number; dev: number };
   /** science tree: researched technologies, and how many were researched this turn */
   research?: TechId[];
+  projects?: { tech: TechId; started: number }[];   // research under way: each turn it may succeed, likelier the longer it runs
   researchedThisTurn?: number;
   /** treasury, central bank and markets */
   fin?: Finance;
@@ -542,6 +543,7 @@ export type Action =
   | { t: 'buyTech'; track: TechTrack }
   | { t: 'researchSpace' }
   | { t: 'research'; tech: TechId }
+  | { t: 'cancelResearch'; tech: TechId }
   | { t: 'issueBonds'; amount: number }
   | { t: 'setBondBid'; budget: number; minYield: number }
   | { t: 'repayBond'; bondId: string }

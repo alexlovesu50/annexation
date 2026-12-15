@@ -3,7 +3,7 @@ import { EnergyPanel } from './SocietyPanels';
 import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player } from '../shared/types';
-import { TECH, TECH_FIELDS, TECH_BY_ID, canResearch, has, researchCost, researchSlots, type TechId } from '../shared/tech';
+import { TECH, TECH_FIELDS, TECH_BY_ID, canResearch, has, inResearch, researchChance, researchCost, researchSlots, type TechId } from '../shared/tech';
 import {
   BOND_TERM, INFLATION_TARGET, TURNS_PER_YEAR, coupon, culturePerTurn, debtOf, defaulted, finOf, goldPriceFor, holdingValue, inflationDrivers,
   marketIndex, stabilityOf, yieldQuote,
@@ -45,7 +45,7 @@ export function EconomyPanel({ s, p, view, setView }: { s: GameState; p: Player;
 
 /** Science tab. */
 export function SciencePanel({ s, p }: { s: GameState; p: Player }) {
-  return <><OnlyInPurchase s={s} what="Research happens in the purchasing step. You can look around now." /><ScienceTree p={p} buying={s.phase === 'econ_purchase'} /></>;
+  return <><OnlyInPurchase s={s} what="Research happens in the purchasing step. You can look around now." /><ScienceTree p={p} buying={s.phase === 'econ_purchase'} turn={s.turn} /></>;
 }
 
 function StatePanel({ s, p }: { s: GameState; p: Player }) {
@@ -255,27 +255,38 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
   );
 }
 
-function ScienceTree({ p, buying }: { p: Player; buying: boolean }) {
-  const left = researchSlots(p) - (p.researchedThisTurn ?? 0);
+function ScienceTree({ p, buying, turn }: { p: Player; buying: boolean; turn: number }) {
+  const left = researchSlots(p) - (p.projects?.length ?? 0);
   const done = p.research?.length ?? 0;
   return (
     <div className="section">
-      <h3><Icon n="science" size={14} />Science <span className="muted" style={{ textTransform: 'none' }}>{` · ${done}/${TECH.length} · ${left} this turn`}</span></h3>
+      <h3><Icon n="science" size={14} />Science <span className="muted" style={{ textTransform: 'none' }}>{` · ${done}/${TECH.length} · labs ${p.projects?.length ?? 0}/${researchSlots(p)}`}</span></h3>
+      <div className="muted" style={{ fontSize: 12 }}>{'Research takes time: pay to start a project, then each turn it may succeed, more likely the longer it runs.'}</div>
+      {(p.projects ?? []).map((x) => {
+        const n = turn - x.started + 1, ch = researchChance(p, x.tech, n);
+        return (
+          <div key={x.tech} className="project">
+            <span>🔬</span><b className="grow">{TECH_BY_ID[x.tech].name}</b>
+            <span className="muted">{`turn ${n}`}</span>
+            <span data-tip="Chance it is ready at the start of next turn.">{`${Math.round(ch * 100)}%`}</span>
+            <button className="small" disabled={!buying} data-tip="Stop to free the laboratory. The money spent is lost." onClick={() => act({ t: 'cancelResearch', tech: x.tech })}>✕</button>
+          </div>);
+      })}
       {TECH_FIELDS.map((fd) => (
         <details key={fd.id} className="more techfield" open={fd.id === 'naval' || fd.id === 'economy'}>
           <summary>{fd.name}</summary>
           <div className="techlist">
             {TECH.filter((t) => t.field === fd.id).map((t) => {
-              const got = has(p, t.id), ok = canResearch(p, t.id), cost = researchCost(p, t.id);
+              const got = has(p, t.id), busy = inResearch(p, t.id), ok = canResearch(p, t.id), cost = researchCost(p, t.id);
               return (
-                <div key={t.id} className={'tech' + (got ? ' got' : ok ? ' open' : ' locked')}>
+                <div key={t.id} className={'tech' + (got ? ' got' : busy ? ' busy' : ok ? ' open' : ' locked')}>
                   <div className="row" style={{ gap: 6 }}>
                     <b className="grow">{t.name}</b>
-                    {got ? <span className="muted">✓</span>
-                      : <button className={'small' + (ok && buying && left > 0 && canAfford(cost, p.res) ? ' primary' : '')} disabled={!ok || !buying || left <= 0} onClick={() => act({ t: 'research', tech: t.id as TechId })}>Research</button>}
+                    {got ? <span className="muted">✓</span> : busy ? <span className="muted">🔬</span>
+                      : <button className={'small' + (ok && buying && left > 0 && canAfford(cost, p.res) ? ' primary' : '')} disabled={!ok || !buying || left <= 0} onClick={() => act({ t: 'research', tech: t.id as TechId })}>Start research</button>}
                   </div>
                   <span className="teff">{t.effect}</span>
-                  {!got && <div className="row" style={{ gap: 6, fontSize: 12 }}>
+                  {!got && !busy && <div className="row" style={{ gap: 6, fontSize: 12 }}>
                     <Cost c={cost} have={p.res} />
                     {!ok && <span className="muted">{`needs ${t.requires.filter((r) => !has(p, r)).map((r) => TECH_BY_ID[r].name).join(', ')}`}</span>}
                   </div>}

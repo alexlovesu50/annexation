@@ -926,3 +926,5 @@ small.good { color: #34d399; }
 .council { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; margin: 6px 0; }
 .council .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 10px; background: rgba(255,255,255,.07); }
 b.bad { color: #f87171; }
+.project { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 5px 8px; margin: 4px 0; border-radius: 8px; background: rgba(34,184,255,.08); border: 1px solid rgba(34,184,255,.25); }
+.tech.busy { border-color: rgba(34,184,255,.4); }

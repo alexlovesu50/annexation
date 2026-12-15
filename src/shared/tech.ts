@@ -66,7 +66,8 @@ export const TECH: TechNode[] = [
   { id: 'internet', name: 'Internet', field: 'culture', requires: ['computing', 'broadcasting'], cost: { dev: 22, iron: 2 }, effect: 'Culture +50% more; research 10% cheaper.' },
 ];
 export const TECH_BY_ID = Object.fromEntries(TECH.map((t) => [t.id, t])) as Record<TechId, TechNode>;
-export const RESEARCH_PER_TURN = 1;
+/** Laboratories: research projects that can run at once. */
+export const RESEARCH_PER_TURN = 2;
 
 export const has = (p: Pick<Player, 'research'> | undefined, id: TechId) => !!p?.research?.includes(id);
 export function researchCost(p: Player, id: TechId) {
@@ -77,7 +78,15 @@ export function researchCost(p: Player, id: TechId) {
   return { ...base, dev: Math.ceil(base.dev * climb * (1 - cut)) };
 }
 export const researchSlots = (p: Player) => RESEARCH_PER_TURN + (has(p, 'scientific_method') ? 1 : 0);
-export const canResearch = (p: Player, id: TechId) => !has(p, id) && TECH_BY_ID[id].requires.every((r) => has(p, r));
+export const inResearch = (p: Player, id: TechId) => !!p.projects?.some((x) => x.tech === id);
+export const canResearch = (p: Player, id: TechId) => !has(p, id) && !inResearch(p, id) && TECH_BY_ID[id].requires.every((r) => has(p, r));
+/** Chance a project succeeds at the start of a turn, after `turns` turns of work (1 on the first roll).
+ *  Cheap techs usually land in 2 turns, the dearest in 4-6; the Scientific Method and computers speed every lab. */
+export function researchChance(p: Player, id: TechId, turns: number) {
+  const k = Math.max(0.5, Math.min(1.4, 14 / TECH_BY_ID[id].cost.dev));
+  const boost = (has(p, 'scientific_method') ? 0.05 : 0) + (has(p, 'computing') ? 0.05 : 0);
+  return Math.min(0.95, Math.round(((0.1 + 0.2 * turns) * k + boost) * 100) / 100);
+}
 
 /** What a unit costs this nation (Naval Engineering makes ships cheaper). */
 export function unitCost(p: Player, type: UnitType) {

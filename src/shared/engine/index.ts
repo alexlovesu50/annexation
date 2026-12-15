@@ -12,7 +12,7 @@ import {
 import { buyTech, samAsat, setAirPolicy, setRadar } from './airdefense';
 import { buildMarine, closeLane, establishLane } from './maritime';
 import { answerReferendum, callReferendum } from './referendum';
-import { creditSupport, quantitativeEasing, divest, invest, issueBonds, setBondBid, repayBond, research, setPolicyRate, tradeGold } from './finance';
+import { creditSupport, quantitativeEasing, divest, invest, issueBonds, setBondBid, repayBond, research, cancelResearch, setPolicyRate, tradeGold } from './finance';
 import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, buildWell, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, setDoneMoving, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
@@ -93,6 +93,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'wegoOrders': return wegoOrders(s, pid, a.battleId, a.orders, a.ready);
     case 'researchSpace': return researchSpace(s, pid);
     case 'research': requireAlive(s, pid); return research(s, pid, a.tech);
+    case 'cancelResearch': requireAlive(s, pid); return cancelResearch(s, pid, a.tech);
     case 'setBondBid': requireAlive(s, pid); return setBondBid(s, pid, a.budget, a.minYield);
     case 'issueBonds': requireAlive(s, pid); return issueBonds(s, pid, a.amount);
     case 'repayBond': requireAlive(s, pid); return repayBond(s, pid, a.bondId);
