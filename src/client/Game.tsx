@@ -22,6 +22,8 @@ import { Icon } from './ui-icons';
 import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
 import { SeaLanes, SeaTile } from './SeaPanel';
+import { ReferendumInbox, ReferendumTile } from './ReferendumPanel';
+import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { TurnGuide } from './TurnGuide';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
@@ -278,6 +280,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           <div className="sidebody">
             {tab === 'command' && (
               <>
+                <ReferendumInbox s={s} p={p} />
                 <TurnGuide s={s} p={p} hasSel={sel !== null} />
                 {sel !== null && <TilePanel s={s} p={p} tile={sel} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
                 <PhasePanel s={s} p={p} placing={placing} setPlacing={setPlacing} setOpenBattle={setOpenBattle}
@@ -326,9 +329,11 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
   const [power, setPower] = useState(false);
   useBack(power, () => setPower(false));
   const resChip = (k: ResKey, label: string) => {
-    const sh = shorts[k], low = k === 'dev' && dueNow > p.res.dev;
+    const food = k === 'grain' && s.turn > 0 ? { need: foodNeed(s, p.id), target: foodReserveTarget(s, p.id) } : null;
+    const sh = shorts[k] ?? (food && p.hunger ? { need: p.hunger, at: s.turn } : undefined), low = (k === 'dev' && dueNow > p.res.dev) || (!!food && p.res[k] < food.target);
     return (
-      <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} aria-label={`${label} ${p.res[k]}`} data-tip={`${label}: ${RES_HELP[k]}` + (low ? ` Upkeep due now: ${dueNow} — you are ${dueNow - p.res.dev} short.` : '')}>
+      <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} aria-label={`${label} ${p.res[k]}`} data-tip={`${label}: ${RES_HELP[k]}` + (low && k === 'dev' ? ` Upkeep due now: ${dueNow} — you are ${dueNow - p.res.dev} short.` : '') + (food ? `
+🌾 Your people eat ${food.need} a turn; a secure reserve is ${food.target} (${RESERVE_TURNS} turns).${p.hunger ? ` Hunger: ${p.hunger} short last turn — import grain.` : p.res.grain < food.target ? ' Reserve is low.' : ''}` : '')}>
         <Icon n={k} size={17} /><b>{compact(p.res[k])}</b>
         {sh && <i key={sh.at} className="shortbubble">need {sh.need > 0 ? `+${sh.need}` : 'more'}</i>}
       </span>
@@ -522,6 +527,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
       </div>
       {t.kind === 'sea' && <SeaTile s={s} p={p} tile={tile} />}
       <SamAsat s={s} p={p} tile={tile} />
+      <ReferendumTile s={s} p={p} tile={tile} />
 
       {mine.length > 0 && (
         <div className="section">

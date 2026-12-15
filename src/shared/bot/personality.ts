@@ -1,5 +1,6 @@
 // How each AI personality feels about other nations: who it attacks, what it remembers, how it trades
 // and talks. Pure functions over the game state.
+import { foodReserveTarget } from '../engine/food';
 import type { Action, BotMemory, BotStyle, GameState, Player, Trade, TradeBundle, UnitType } from '../types';
 import { cityTotal } from '../engine/helpers';
 import { alliesOf, bound, relationOf, sanctioned } from '../engine/worldrules';
@@ -221,15 +222,17 @@ export function explainTrade(s: GameState, p: Player, t: Trade): { accept: boole
 /** Offers surplus for something we lack to a friendly nation (once per partner per turn). */
 export function tradeOffer(s: GameState, p: Player): Action | null {
   const prm = params(p);
-  if (!prm.proposeTrades) return null;
+  const hungry = p.res.grain < foodReserveTarget(s, p.id);
+  if (!prm.proposeTrades && !hungry) return null;   // every government buys food when its people need it
   const mem = memoryOf(p);
   const offersThisTurn = Object.values(mem.proposed).filter((t) => t === s.turn).length;
   if (offersThisTurn >= 2) return null;
-  const surplus = [...RES_KEYS].sort((a, b) => p.res[b] - p.res[a])[0];
-  const lack = [...RES_KEYS].sort((a, b) => p.res[a] - p.res[b])[0];
-  if (surplus === lack || p.res[surplus] < 30 || p.res[lack] >= 15) return null;
+  // food first: a nation short of its grain reserve buys grain
+  const lack = hungry ? 'grain' : [...RES_KEYS].sort((a, b) => p.res[a] - p.res[b])[0];
+  const surplus = [...RES_KEYS].filter((k) => k !== lack).sort((a, b) => p.res[b] - p.res[a])[0];
+  if (surplus === lack || p.res[surplus] < (hungry ? 16 : 30) || (!hungry && p.res[lack] >= 15)) return null;
   const partners = s.players.filter((x) => !x.isIndependent && x.alive && x.id !== p.id && mem.proposed[x.id] !== s.turn
-    && !isTarget(s, p, x.id) && x.res[lack] >= 12 && !sanctioned(s, x.id) && !sanctioned(s, p.id))
+    && !isTarget(s, p, x.id) && x.res[lack] >= 12 + (lack === 'grain' ? foodReserveTarget(s, x.id) / 2 : 0) && !sanctioned(s, x.id) && !sanctioned(s, p.id))
     .sort((a, b) => b.res[lack] - a.res[lack]);
   const partner = partners[0];
   if (!partner) return null;

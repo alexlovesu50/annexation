@@ -11,6 +11,8 @@ import { unitCost } from '../tech';
 import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier } from './finance';
 import { checkVictory } from './victory';
 import { clearMarineNotes, maritimeTurn } from './maritime';
+import { feedNations } from './food';
+import { referendumTurn } from './referendum';
 import { countUnitBought, worldDevFactor, worldGrainFactor, worldOilFactor, worldTurn } from './assembly';
 import { inForce } from './worldrules';
 import { treatyTurn } from './treaties';
@@ -28,6 +30,8 @@ export function startEconomicPhase(s: GameState, first = false) {
   for (const p of s.players) { p.capitalMovedThisTurn = false; p.upkeepPaid = false; }
   annexCities(s);
   collectResources(s, first);
+  if (!first) feedNations(s);
+  referendumTurn(s);
   financeTurn(s);
   worldTurn(s);
   clearMarineNotes(s);

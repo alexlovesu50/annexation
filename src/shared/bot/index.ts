@@ -3,6 +3,8 @@ import { planOrders } from '../wego/ai';
 // (or null when it has nothing to do right now). The server applies one action at a time.
 // Personalities (personality.ts) decide who is an enemy, how hard to push, how to trade and talk.
 import { maritimeAction } from './maritime';
+import { answerReferendumAction, callReferendumAction } from './referendum';
+import { foodNeed } from '../engine/food';
 import { UNITS, cityCost, maxWells, wellCost , WAR_COST, WAR_SHORT_DEV } from '../data';
 import { TILES, hexDistance, isLand, tilesWithin } from '../map';
 import type { Action, Battle, GameState, Player, Side, TMove, Unit, UnitType } from '../types';
@@ -48,6 +50,8 @@ export function botAction(full: GameState, id: string): Action | null {
     if (assembly) return assembly;
     const treaty = treatyAction(s, p);
     if (treaty) return treaty;
+    const vote = answerReferendumAction(s, p);
+    if (vote) return vote;
     const myMove = s.phase === 'mil_move' && s.moveCursor === id;
     if ((s.phase === 'econ_purchase' || s.phase === 'mil_noncombat' || myMove) && autoDeployPlan(s, id).length) return { t: 'deploy', auto: true };
   }
@@ -75,7 +79,7 @@ export function botAction(full: GameState, id: string): Action | null {
       return Object.values(s.unitPool[id] ?? {}).some((n) => n) ? { t: 'autoPlaceUnits' } : null;
     case 'econ_reconstitute': return p.ready ? null : ready;
     case 'econ_upkeep': return upkeepAction(s, p);
-    case 'econ_purchase': return p.ready ? null : (tradeOffer(s, p) ?? purchaseAction(s, p));
+    case 'econ_purchase': return p.ready ? null : (tradeOffer(s, p) ?? purchaseAction(s, larder(s, p)));
     case 'mil_move': return s.moveCursor === id ? moveAction(s, p) : null;
     case 'mil_noncombat': return p.ready ? null : nonCombatAction(s, p);
     default: return null;
@@ -201,6 +205,12 @@ function threatDistance(s: GameState, p: Player) {
 
 const LAND_MIX: [UnitType, number][] = [['infantry', 0.4], ['tank', 0.25], ['artillery', 0.13], ['mech', 0.08], ['bomber', 0.14]];
 
+/** The nation as its shopping sees it: the grain reserve for its people is not for spending. */
+function larder(s: GameState, p: Player): Player {
+  const keep = foodNeed(s, p.id);
+  return keep ? { ...p, res: { ...p.res, grain: Math.max(0, p.res.grain - keep) } } : p;
+}
+
 function purchaseAction(s: GameState, p: Player): Action {
   const well = wellAction(s, p);
   if (well) return well;
@@ -236,7 +246,8 @@ function purchaseAction(s: GameState, p: Player): Action {
 
   const air = airDefensePurchase(s, p, (v) => canBuildVia(s, p, v));
   if (air) return air;
-  if (!threatened) { const sea = maritimeAction(s, p); if (sea) return sea; }
+  { const ref = callReferendumAction(s, p); if (ref) return ref; }
+  if (!threatened || p.res.grain < foodNeed(s, p.id) * 2) { const sea = maritimeAction(s, p); if (sea) return sea; }
 
   const buyUnit = (): Action | null => {
     // a nation going to space keeps its army small enough to afford the launch from one turn's surplus

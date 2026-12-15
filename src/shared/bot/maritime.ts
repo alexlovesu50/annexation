@@ -3,6 +3,7 @@ import { TILES, isSea } from '../map';
 import type { Action, GameState, Player } from '../types';
 import { LANE_COST, MARINE_COST, MAX_LANES, blockadedBy, eezClaimants, lanePath, marineOf } from '../engine/maritime';
 import { relationOf, sanctioned } from '../engine/worldrules';
+import { foodNeed } from '../engine/food';
 
 export function maritimeAction(s: GameState, p: Player): Action | null {
   if (s.log.some((l) => l.startsWith(`[T${s.turn}] ⚓ ${p.name}`) || l.startsWith(`[T${s.turn}] 🚢 ${p.name}`))) return null;   // one a turn
@@ -15,9 +16,10 @@ export function maritimeAction(s: GameState, p: Player): Action | null {
     if (best) return { t: 'establishLane', to: best.id };
   }
   // 2. a fishing fleet or an oil rig in its own, undisputed waters
-  for (const kind of (p.res.oil < 20 ? ['rig', 'fishery'] : ['fishery', 'rig']) as ('rig' | 'fishery')[]) {
+  const hungry = p.res.grain < foodNeed(s, p.id) * 2;
+  for (const kind of (p.res.oil < 20 && !hungry ? ['rig', 'fishery'] : ['fishery', 'rig']) as ('rig' | 'fishery')[]) {
     const c = MARINE_COST[kind];
-    if (p.res.dev < c.dev + 16 || p.res.iron < c.iron + 3 || p.res.oil < (c.oil ?? 0)) continue;
+    if (p.res.dev < c.dev + (hungry && kind === 'fishery' ? 2 : 16) || p.res.iron < c.iron + 3 || p.res.oil < (c.oil ?? 0)) continue;
     for (const t of TILES) {
       if (!isSea(t.id)) continue;
       const claim = eezClaimants(s, t.id);

@@ -794,3 +794,13 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 .lanepath i.warm { background: #f59e0b; } .lanepath i.hot { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
 .lanepath i.esc { outline: 1.5px solid #a7f3d0; outline-offset: 1px; }
 .section .warn { color: #fca5a5; } .section .ok { color: #86efac; }
+/* referendums (ReferendumPanel.tsx) */
+.votebar { position: relative; height: 18px; border-radius: 9px; background: rgba(255,255,255,.07); overflow: hidden; }
+.votebar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #64748b, #94a3b8); border-radius: 9px; }
+.votebar i.win { background: linear-gradient(90deg, #22b8ff, #a78bfa); box-shadow: 0 0 10px rgba(124,92,255,.6); }
+.votebar .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.6); }
+.votebar b { position: absolute; right: 8px; top: 0; line-height: 18px; font-size: 12px; }
+.factors { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+.factors span { padding: 1px 6px; border-radius: 10px; background: rgba(255,255,255,.05); font-variant-numeric: tabular-nums; }
+.factors .up { color: #86efac; } .factors .down { color: #fca5a5; }
+.referendum.ask { border-color: rgba(167,139,250,.6); box-shadow: 0 0 14px rgba(167,139,250,.25); }
