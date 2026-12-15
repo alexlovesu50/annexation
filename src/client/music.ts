@@ -13,6 +13,7 @@ const SECTIONS: Record<Scene, [number, number][]> = {
 };
 const FADE = 1.6;        // seconds of overlap at each seam
 const XFADE = 2.2;       // scene change (battle cuts in faster)
+const AHEAD = 150;       // seconds of music kept scheduled
 
 const KEY = 'annex.music';
 interface Prefs { on: boolean; vol: number }
@@ -72,15 +73,18 @@ function startScene(next: Scene) {
   voice = v; scene = next;
   const parts = SECTIONS[next];
   let i = 0, at = now + 0.05;
-  const step = (first: boolean) => {
+  // Keep passes queued on the audio clock well ahead: background tabs and phones throttle timers to about
+  // once a minute, so a timer that fires just before each seam would leave silence.
+  const step = () => {
     if (voice !== v) return;
-    const nextAt = pass(v, parts[i % parts.length], at, !first);
-    i++;
-    if (next === 'ending' && i >= parts.length) return;   // the ending plays once
-    at = nextAt;
-    v.timer = window.setTimeout(() => step(false), Math.max(0, (at - c.currentTime - 2) * 1000));
+    while (at < c.currentTime + AHEAD) {
+      at = pass(v, parts[i % parts.length], at, i > 0);
+      i++;
+      if (next === 'ending' && i >= parts.length) return;   // the ending plays once
+    }
+    v.timer = window.setTimeout(step, Math.max(1000, (at - c.currentTime - AHEAD / 2) * 1000));
   };
-  step(true);
+  step();
 }
 
 /** The scene the game is in now; music follows it (after a short settle, so brief flickers do not switch). */
@@ -111,6 +115,10 @@ export function armMusic() {
   const go = () => { window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go); if (prefs.on) void begin(); };
   window.addEventListener('pointerdown', go);
   window.addEventListener('keydown', go);
+  // Phones and some browsers suspend the audio when the screen locks or the tab is hidden; wake it up again.
+  const wake = () => { if (ctx && ctx.state !== 'running' && prefs.on && document.visibilityState === 'visible') void ctx.resume(); };
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('pointerdown', wake);
 }
 /** For checking from the console: what is playing. */
 (window as unknown as { __music: () => unknown }).__music = () => ({ scene, wanted, state: ctx?.state, loaded: !!buffer, sources: voice?.srcs.length ?? 0, on: prefs.on, vol: prefs.vol });
