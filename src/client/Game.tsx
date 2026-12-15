@@ -43,6 +43,8 @@ const PHASE_LABEL: Record<GameState['phase'], string> = {
 };
 
 type Tab = 'command' | 'nation' | 'policy' | 'assembly' | 'trade' | 'chat' | 'log';
+/** Short form for the top bar: 1234 → 1.2k, 156.4 → 156, 24.7 stays. */
+const compact = (v: number) => (Math.abs(v) >= 9999 ? Math.round(v / 1000) + 'k' : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
 const TAB_ICON: Record<Tab, string> = { command: '⚡', nation: '🏛', policy: '🔬', assembly: '🕊', trade: '⇄', chat: '💬', log: '📜' };
 const TAB_LABEL: Record<Tab, string> = { command: 'Command', nation: 'Nation', policy: 'Policy', assembly: 'Diplomacy', trade: 'Trade', chat: 'Chat', log: 'Log' };
 type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | null;
@@ -322,7 +324,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
     const sh = shorts[k], low = k === 'dev' && dueNow > p.res.dev;
     return (
       <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} aria-label={`${label} ${p.res[k]}`} data-tip={`${label}: ${RES_HELP[k]}` + (low ? ` Upkeep due now: ${dueNow} — you are ${dueNow - p.res.dev} short.` : '')}>
-        <Icon n={k} size={17} /><b>{p.res[k]}</b>
+        <Icon n={k} size={17} /><b>{compact(p.res[k])}</b>
         {sh && <i key={sh.at} className="shortbubble">need {sh.need > 0 ? `+${sh.need}` : 'more'}</i>}
       </span>
     );
@@ -332,8 +334,8 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       <div className="phase">{PHASE_LABEL[s.phase]}<small>Turn {s.turn || '—'}</small></div>
       <div className="res">
         {resChip('dev', 'Development')}{resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
-        <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b>{cityTotal(s, p.id)}</b></span>
-        <span className="reschip stat" data-tip={`Upkeep: ${HELP.upkeep}`}><Icon n="upkeep" size={17} /><b>{upkeepOf(s, p.id)}</b></span>
+        <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b>{compact(cityTotal(s, p.id))}</b></span>
+        <span className="reschip stat" data-tip={`Upkeep: ${HELP.upkeep}`}><Icon n="upkeep" size={17} /><b>{compact(upkeepOf(s, p.id))}</b></span>
       </div>
       <button className="small iconbtn" data-tip="Compare nations: economy, population, science and defence." onClick={() => setPower(true)}><Icon n="power" /><span className="lbl"> Power</span></button>
       {power && <><PowerPanel s={s} me={p.id} onClose={() => setPower(false)} /><Tutorial id="power" /></>}
