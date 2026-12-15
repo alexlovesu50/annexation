@@ -1,11 +1,12 @@
 // Space (design §8): satellites lift the fog of war, forecast the weather and help in battle.
 // Geostationary satellites watch a fixed territory and its neighbours; low-orbit satellites sweep
 // the globe, their ground point moving every phase. Everything here is pure and deterministic.
-import { ASAT_COST, ASAT_PK, ASAT_RANGE, MAX_SATELLITES, SAT_COST, SPACE_TECH_COST } from '../data';
-import { TILES, hexDistance } from '../map';
+import { ASAT_COST, ASAT_PK, ASAT_RANGE, LAUNCH_PAD_COST, MAX_SATELLITES, SAT_COST, TESTS_TO_MASTER, TEST_LAUNCH_COST } from '../data';
+import { TILES, hexDistance, isLand } from '../map';
 import { rand } from '../rng';
-import type { GameState, Satellite } from '../types';
-import { check, getPlayer, log, newId, pay } from './helpers';
+import type { GameState, Orbit, OrbitRecord, Player, Satellite, SpaceProgram } from '../types';
+import { has } from '../tech';
+import { check, getPlayer, log, newId, pay, systemChat } from './helpers';
 import { alliesOf } from './worldrules';
 
 // ---------- the orbital clock ----------
@@ -40,12 +41,19 @@ export function leoGround(sat: Satellite, clock: number) {
   return { lat, lon: ((((lon + 180) % 360) + 360) % 360) - 180 };
 }
 
-/** Territories a satellite sees right now. */
+/** Where a medium-orbit satellite is over the ground: the same kind of track, drifting four times slower. */
+export const meoGround = (sat: Satellite, clock: number) => leoGround(sat, sat.launched + (clock - sat.launched) / 4);
+export const groundPoint = (sat: Satellite, clock: number) => (sat.kind === 'meo' ? meoGround(sat, clock) : leoGround(sat, clock));
+
+/** Territories a satellite sees right now. A medium-orbit satellite sees two rings around its ground point. */
 export function satCoverage(s: Pick<GameState, 'turn' | 'phase'>, sat: Satellite): number[] {
   let c: number;
   if (sat.kind === 'geo') c = sat.tile ?? -1;
-  else { const n = nearestTile(leoGround(sat, orbitClock(s))); c = n.deg < 10 ? n.tile : -1; }
-  return c < 0 ? [] : [c, ...TILES[c].neighbors];
+  else { const n = nearestTile(groundPoint(sat, orbitClock(s))); c = n.deg < (sat.kind === 'meo' ? 16 : 10) ? n.tile : -1; }
+  if (c < 0) return [];
+  const ring = [c, ...TILES[c].neighbors];
+  if (sat.kind !== 'meo') return ring;
+  return [...new Set(ring.flatMap((t) => [t, ...TILES[t].neighbors]))];
 }
 
 export function coveredBy(s: Pick<GameState, 'turn' | 'phase' | 'satellites'>, pid: string): Set<number> {
@@ -71,29 +79,127 @@ export function observedTiles(s: GameState, pid: string, withAllies = true): Set
   return seen;
 }
 
-// ---------- actions ----------
-export function researchSpace(s: GameState, pid: string) {
-  const p = getPlayer(s, pid);
-  check(s.phase === 'econ_purchase', 'Research happens in the purchase phase');
-  check(!p.hasSpace, 'Already researched');
-  pay(p, SPACE_TECH_COST, 'Space Launch');
-  p.hasSpace = true;
-  log(s, `${p.name} can now launch satellites.`);
+// ---------- the space program: a launch pad, test flights, orbits in order ----------
+export const ORBITS: Orbit[] = ['leo', 'meo', 'geo'];
+export const ORBIT_NAME: Record<Orbit, string> = { leo: 'low orbit', meo: 'medium orbit', geo: 'geostationary orbit' };
+const BASE_REL: Record<Orbit, number> = { leo: 0.3, meo: 0.2, geo: 0.12 };
+const blank = (): OrbitRecord => ({ tests: 0, testOk: 0, launches: 0, launchOk: 0 });
+
+/** A nation's program as it stands (games saved before the program existed keep what they had). */
+export function programOf(p: Player): SpaceProgram {
+  if (p.space) return p.space;
+  return { orbits: {}, unlocked: p.hasSpace ? ['leo', 'geo'] : [], pad: undefined };
+}
+function program(p: Player): SpaceProgram {
+  if (!p.space) p.space = { ...programOf(p), orbits: {} };
+  return p.space;
+}
+export const mastered = (p: Player, o: Orbit) => programOf(p).unlocked.includes(o);
+/** The orbit a nation may test next (the one after the last it mastered), or null when all are mastered. */
+export const nextOrbit = (p: Player): Orbit | null => ORBITS.find((o) => !mastered(p, o)) ?? null;
+/** Where it launches from: its pad, if it still holds that territory (old games: the capital). */
+export function padOf(s: GameState, p: Player): number | null {
+  const pad = programOf(p).pad ?? (p.hasSpace && !p.space ? p.capitalTile ?? undefined : undefined);
+  return pad !== undefined && (s.tiles[pad]?.cities[p.id] ?? 0) > 0 ? pad : null;
+}
+const latOf = (t: number) => Math.abs(78 - TILES[t].y / 6);
+
+/** How the weather and the pad's latitude change a launch today (an equatorial pad helps a little). */
+export function launchConditions(s: GameState, pad: number) {
+  const w = s.weather?.[pad];
+  return { weather: w ?? 'clear', k: (w === 'storm' ? 0.6 : w === 'cloudy' ? 0.9 : 1), equator: latOf(pad) < 20 ? 0.03 : 0 };
 }
 
-export function launchSatellite(s: GameState, pid: string, kind: 'geo' | 'leo', tile: number) {
+/** Chance a rocket to this orbit works, before the weather. Rises with every flight (successes teach more
+ *  than failures) along a saturating curve, plus related science; experience to lower orbits carries over a little. */
+export function reliability(p: Player, o: Orbit) {
+  const pr = programOf(p);
+  const r = pr.orbits[o] ?? blank();
+  const ok = r.testOk + r.launchOk, fail = r.tests + r.launches - ok;
+  const below = ORBITS.slice(0, ORBITS.indexOf(o)).reduce((a, x) => { const q = pr.orbits[x] ?? blank(); return a + q.testOk + q.launchOk; }, 0);
+  const exp = ok * 0.55 + fail * 0.25 + below * 0.2;
+  const learn = 1 - Math.exp(-exp);
+  const sci = (has(p, 'rocketry') ? 0.04 : 0) + (has(p, 'solid_rocket_motors') ? 0.05 : 0) + (has(p, 'guidance_control') ? 0.06 : 0) + (has(p, 'computing') ? 0.03 : 0);
+  // legacy programs (saved before test flights) start well proven
+  const legacy = p.hasSpace && !p.space && o !== 'meo' ? 0.5 : 0;
+  return Math.min(0.97, BASE_REL[o] + (0.95 - BASE_REL[o]) * Math.max(learn, legacy) + sci);
+}
+/** Today's chance at the pad: reliability, weather and latitude. */
+export function launchChance(s: GameState, p: Player, o: Orbit) {
+  const pad = padOf(s, p);
+  if (pad === null) return 0;
+  const c = launchConditions(s, pad);
+  return Math.min(0.98, (reliability(p, o) + c.equator) * c.k);
+}
+
+export function buildLaunchPad(s: GameState, pid: string, tile: number) {
+  check(s.phase === 'econ_purchase', 'Build in the purchase phase');
+  const p = getPlayer(s, pid);
+  check(has(p, 'rocketry'), 'Requires Rocketry');
+  check(isLand(tile) && (s.tiles[tile]?.cities[pid] ?? 0) > 0, 'Build it in a territory with your cities');
+  check(padOf(s, p) === null, 'You already have a launch pad');
+  pay(p, LAUNCH_PAD_COST, 'a launch pad');
+  program(p).pad = tile;
+  log(s, `🚀 ${p.name} built a launch pad in ${TILES[tile].name}.`);
+}
+
+/** A test flight to the next orbit. Successes count toward mastering it; every flight teaches something. */
+export function testLaunch(s: GameState, pid: string, o: Orbit) {
+  check(s.phase === 'econ_purchase', 'Test flights happen in the purchase phase');
+  const p = getPlayer(s, pid);
+  check(ORBITS.includes(o), 'Unknown orbit');
+  const pad = padOf(s, p);
+  check(pad !== null, 'Build a launch pad first');
+  check(!mastered(p, o), `You have already mastered ${ORBIT_NAME[o]}`);
+  check(nextOrbit(p) === o, `Master ${ORBIT_NAME[nextOrbit(p)!]} first`);
+  check(programOf(p).testTurn !== s.turn, 'One test flight a turn');
+  pay(p, TEST_LAUNCH_COST[o], 'a test flight');
+  const chance = launchChance(s, p, o);
+  const pr = program(p);
+  pr.testTurn = s.turn;
+  const r = (pr.orbits[o] ??= blank());
+  r.tests++;
+  const wx = s.weather?.[pad!];
+  if (rand(s) < chance) {
+    r.testOk++;
+    if (r.testOk >= TESTS_TO_MASTER[o]) {
+      pr.unlocked.push(o);
+      if (o === 'leo') p.hasSpace = true;
+      log(s, `🚀 ${p.name}'s test flight reached ${ORBIT_NAME[o]} (${Math.round(chance * 100)}%). It has mastered ${ORBIT_NAME[o]}.`);
+      systemChat(s, `🚀 ${p.name} has mastered ${ORBIT_NAME[o]}.`);
+    } else log(s, `🚀 ${p.name}'s test flight to ${ORBIT_NAME[o]} succeeded (${Math.round(chance * 100)}%). ${TESTS_TO_MASTER[o] - r.testOk} more to go.`);
+  } else log(s, `💥 ${p.name}'s test rocket to ${ORBIT_NAME[o]} failed${wx ? ` in ${wx === 'storm' ? 'a storm' : 'cloudy weather'}` : ''} (${Math.round(chance * 100)}%).`);
+}
+
+export function launchSatellite(s: GameState, pid: string, kind: Orbit, tile: number) {
   const p = getPlayer(s, pid);
   check(s.phase === 'econ_purchase', 'Launches happen in the purchase phase');
-  check(p.hasSpace, 'Requires Space Launch');
-  check(p.alive && p.capitalTile !== null, 'You need a capital to launch from');
+  check(ORBITS.includes(kind), 'Unknown orbit');
+  check(mastered(p, kind), `Master ${ORBIT_NAME[kind]} with test flights first`);
+  const pad = padOf(s, p);
+  check(p.alive && pad !== null, 'You need a launch pad');
   check((s.satellites ?? []).filter((x) => x.owner === pid).length < MAX_SATELLITES, `At most ${MAX_SATELLITES} satellites`);
   if (kind === 'geo') aimable(tile);
-  pay(p, SAT_COST[kind], kind === 'geo' ? 'a geostationary satellite' : 'a low-orbit satellite');
+  pay(p, SAT_COST[kind], `a ${ORBIT_NAME[kind]} satellite`);
+  const chance = launchChance(s, p, kind);
+  const r = (program(p).orbits[kind] ??= blank());
+  r.launches++;
+  if (rand(s) >= chance) {
+    log(s, `💥 ${p.name}'s rocket carrying a ${ORBIT_NAME[kind]} satellite failed (${Math.round(chance * 100)}%). The satellite was lost.`);
+    return;
+  }
+  r.launchOk++;
   const sat: Satellite = { id: newId(s, 'sat'), owner: pid, kind, launched: orbitClock(s) };
   if (kind === 'geo') { sat.tile = tile; sat.aimedTurn = s.turn; }
-  else { sat.inc = 50 + Math.floor(rand(s) * 48); sat.node = Math.floor(rand(s) * 360) - 180; sat.phase = Math.floor(rand(s) * 360); }
+  else { sat.inc = (kind === 'meo' ? 55 : 50) + Math.floor(rand(s) * (kind === 'meo' ? 10 : 48)); sat.node = Math.floor(rand(s) * 360) - 180; sat.phase = Math.floor(rand(s) * 360); }
   (s.satellites ??= []).push(sat);
-  log(s, `${p.name} launched a ${kind === 'geo' ? 'geostationary' : 'low-orbit'} satellite.`);
+  log(s, `🛰 ${p.name} launched a ${ORBIT_NAME[kind]} satellite (${Math.round(chance * 100)}%).`);
+}
+
+/** Kept for old clients: the program now starts with a launch pad and test flights. */
+export function researchSpace(s: GameState, pid: string) {
+  void s; void pid;
+  check(false, 'Space launch now comes from test flights at a launch pad (research Rocketry, build a pad)');
 }
 
 function aimable(tile: number) {
@@ -112,11 +218,11 @@ export function aimSatellite(s: GameState, pid: string, satId: string, tile: num
 export function launchAsat(s: GameState, pid: string, satId: string, from: number) {
   const p = getPlayer(s, pid);
   check(s.phase === 'econ_purchase', 'Anti-satellite missiles are fired in the purchase phase');
-  check(p.hasSpace, 'Requires Space Launch');
+  check(mastered(p, 'leo'), 'Requires a mastered low orbit');
   check((s.tiles[from]?.cities[pid] ?? 0) > 0, 'Fire from a territory where you have cities');
   const sat = (s.satellites ?? []).find((x) => x.id === satId);
   check(sat && sat.owner !== pid, 'Pick an enemy satellite');
-  check(sat!.kind === 'leo', 'Geostationary satellites are out of reach');
+  check(sat!.kind === 'leo', 'Only low-orbit satellites are within reach');
   const g = nearestTile(leoGround(sat!, orbitClock(s)));
   check(hexDistance(from, g.tile) <= ASAT_RANGE, `The satellite is not passing within range (${ASAT_RANGE}) of that territory now`);
   pay(p, ASAT_COST, 'an anti-satellite missile');

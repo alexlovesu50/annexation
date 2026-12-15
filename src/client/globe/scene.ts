@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
 import type { AirEvent, Nuke, RadarSite, Satellite, TileState, Unit, UnitType } from '../../shared/types';
-import { leoGround, satCoverage } from '../../shared/engine/space';
+import { groundPoint, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit, UNIT_LENGTH } from './models';
 import { realStructure, spinParts } from './assets';
@@ -555,11 +555,11 @@ export class GlobeScene {
         beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up.clone().normalize()); // apex at the satellite
         this.sats.add(beam);
       } else {
-        const g = leoGround(sat, clock);
-        pos = lonLatToVec(g.lon, g.lat, 1.13);
+        const g = groundPoint(sat, clock), alt = sat.kind === 'meo' ? 1.38 : 1.13;
+        pos = lonLatToVec(g.lon, g.lat, alt);
         // where it will pass next: dotted ground track for the coming phases
         const pts: THREE.Vector3[] = [];
-        for (let k = 0; k <= 24; k++) { const q = leoGround(sat, clock + k / 8); pts.push(lonLatToVec(q.lon, q.lat, 1.13)); }
+        for (let k = 0; k <= 24; k++) { const q = groundPoint(sat, clock + k / 8); pts.push(lonLatToVec(q.lon, q.lat, alt)); }
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: col, dashSize: 0.012, gapSize: 0.01, transparent: true, opacity: 0.6 }));
         line.computeLineDistances();
         this.sats.add(line);

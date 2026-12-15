@@ -804,3 +804,13 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 .factors span { padding: 1px 6px; border-radius: 10px; background: rgba(255,255,255,.05); font-variant-numeric: tabular-nums; }
 .factors .up { color: #86efac; } .factors .down { color: #fca5a5; }
 .referendum.ask { border-color: rgba(167,139,250,.6); box-shadow: 0 0 14px rgba(167,139,250,.25); }
+/* space program (SpacePanel.tsx) */
+.spaceprog { display: flex; flex-direction: column; gap: 4px; }
+.spaceprog .orbit { display: grid; grid-template-columns: 1fr 70px 36px 34px; align-items: center; gap: 6px; font-size: 12px; }
+.spaceprog .orbit.locked { opacity: .45; }
+.spaceprog .orbit.done .oname { color: #86efac; }
+.spaceprog .orbit b { text-align: right; font-variant-numeric: tabular-nums; }
+.spaceprog .tally { font-size: 11px; text-align: right; }
+.relbar { position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); }
+.relbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #22b8ff, #a78bfa); }
+.relbar em { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #fff; }

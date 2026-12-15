@@ -1,11 +1,12 @@
 // AI use of space (design §8) and battle support (§6.2). Bots play by the same rules as people:
 // they decide from their own fogged view, so satellites are as valuable to them as to a human.
-import { ASAT_COST, ASAT_RANGE, MAX_SATELLITES, SAT_COST, SPACE_TECH_COST } from '../data';
+import { ASAT_COST, ASAT_RANGE, LAUNCH_PAD_COST, MAX_SATELLITES, SAT_COST, TEST_LAUNCH_COST } from '../data';
 import { TILES, hexDistance } from '../map';
 import type { Action, BotStyle, GameState, Player, Res } from '../types';
 import { canPay, upkeepOf } from '../engine/helpers';
 import { SUPPORT_MAX, supportCandidates } from '../engine/battle';
-import { leoGround, nearestTile, orbitClock } from '../engine/space';
+import { launchChance, leoGround, mastered, nearestTile, nextOrbit, orbitClock, padOf } from '../engine/space';
+import { has } from '../tech';
 import { isTarget, styleOf } from './personality';
 
 /** How keen each personality is on space, and the first turn it looks up. */
@@ -36,7 +37,9 @@ function rivalCapital(s: GameState, p: Player): number | null {
 export function spaceGoal(s: GameState, p: Player): Partial<Res> | null {
   const want = SPACE[styleOf(p)];
   if (s.turn < want.from) return null;
-  if (!p.hasSpace) return SPACE_TECH_COST;
+  if (!has(p, 'rocketry')) return null;
+  if (padOf(s, p) === null) return LAUNCH_PAD_COST;
+  if (!mastered(p, 'leo')) return TEST_LAUNCH_COST.leo;
   const mine = (s.satellites ?? []).filter((x) => x.owner === p.id);
   if (mine.length >= MAX_SATELLITES) return null;
   if (mine.filter((x) => x.kind === 'geo').length < want.geo) return SAT_COST.geo;
@@ -49,7 +52,14 @@ export function spaceGoal(s: GameState, p: Player): Partial<Res> | null {
 export function spaceAction(s: GameState, p: Player): Action | null {
   const want = SPACE[styleOf(p)];
   if (s.turn < want.from) return null;
-  if (!p.hasSpace) return spare(s, p, SPACE_TECH_COST) ? { t: 'researchSpace' } : null;
+  if (!has(p, 'rocketry')) return null;
+  const pad = padOf(s, p);
+  if (pad === null) return p.capitalTile !== null && spare(s, p, LAUNCH_PAD_COST) ? { t: 'buildLaunchPad', tile: p.capitalTile } : null;
+  // test flights: toward low orbit first, then up to geostationary if it wants a watcher there; never in a storm
+  const next = nextOrbit(p);
+  const wantUp = next === 'leo' || (next !== null && want.geo > 0 && s.turn >= want.from + 4);
+  if (next && wantUp && s.weather?.[pad] !== 'storm' && p.space?.testTurn !== s.turn && spare(s, p, TEST_LAUNCH_COST[next])) return { t: 'testLaunch', orbit: next };
+  if (!mastered(p, 'leo')) return null;
   const mine = (s.satellites ?? []).filter((x) => x.owner === p.id);
   // shoot down an enemy's low-orbit satellite passing over us
   const clock = orbitClock(s);
@@ -65,10 +75,10 @@ export function spaceAction(s: GameState, p: Player): Action | null {
   const geo = mine.filter((x) => x.kind === 'geo');
   if (rival !== null) for (const x of geo) if (x.tile !== rival && x.aimedTurn !== s.turn) return { t: 'aimSatellite', satId: x.id, tile: rival };
   if (mine.length >= MAX_SATELLITES) return null;
-  if (rival !== null && geo.length < want.geo && spare(s, p, SAT_COST.geo)) return { t: 'launchSatellite', kind: 'geo', tile: rival };
+  if (rival !== null && mastered(p, 'geo') && launchChance(s, p, 'geo') >= 0.55 && geo.length < want.geo && spare(s, p, SAT_COST.geo)) return { t: 'launchSatellite', kind: 'geo', tile: rival };
   // a low-orbit satellite that keeps getting shot down is not worth relaunching every turn
   const recent = s.log.slice(-200).some((l) => new RegExp(`^\\[T(${s.turn}|${s.turn - 1}|${s.turn - 2})\\] ${p.name} launched a low-orbit`).test(l));
-  if (!recent && mine.filter((x) => x.kind === 'leo').length < want.leo && spare(s, p, SAT_COST.leo)) return { t: 'launchSatellite', kind: 'leo', tile: p.capitalTile ?? 0 };
+  if (!recent && launchChance(s, p, 'leo') >= 0.55 && mine.filter((x) => x.kind === 'leo').length < want.leo && spare(s, p, SAT_COST.leo)) return { t: 'launchSatellite', kind: 'leo', tile: p.capitalTile ?? 0 };
   return null;
 }
 

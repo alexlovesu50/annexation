@@ -13,7 +13,7 @@ import { buy, buyEnrichTech, disband, fixCapital, raze, buildWell, setSubphase, 
 import { capitalToGeneral, endMoveTurn, setDoneMoving, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
 import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoOrders, wegoSupport, wegoTick } from './battle';
 import { redactLog, wegoView } from '../wego/view';
-import { aimSatellite, coveredBy, launchAsat, launchSatellite, observedTiles, researchSpace } from './space';
+import { aimSatellite, coveredBy, launchAsat, buildLaunchPad, launchSatellite, testLaunch, observedTiles, researchSpace } from './space';
 import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
 import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
 import { resolveIndependentGifts } from './independents';
@@ -97,6 +97,8 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'commissionWork': requireAlive(s, pid); return commissionWork(s, pid, a.kind);
     case 'creditSupport': requireAlive(s, pid); return creditSupport(s, pid, a.dev);
     case 'quantitativeEasing': requireAlive(s, pid); return quantitativeEasing(s, pid, a.amount);
+    case 'buildLaunchPad': requireAlive(s, pid); return buildLaunchPad(s, pid, a.tile);
+    case 'testLaunch': requireAlive(s, pid); return testLaunch(s, pid, a.orbit);
     case 'launchSatellite': return launchSatellite(s, pid, a.kind, a.tile);
     case 'aimSatellite': return aimSatellite(s, pid, a.satId, a.tile);
     case 'callReferendum': requireAlive(s, pid); return callReferendum(s, pid, a.tile);

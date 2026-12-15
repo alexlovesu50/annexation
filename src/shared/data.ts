@@ -110,7 +110,12 @@ export const TECH_MAX: Record<(typeof TECH_TRACKS)[number], number> = { radar: 5
 // ---- space (§8) ----
 // development does not carry over between turns, so every price must fit in one turn's surplus
 export const SPACE_TECH_COST = { dev: 18, iron: 5, oil: 2 };
-export const SAT_COST = { geo: { dev: 18, iron: 4, oil: 2 }, leo: { dev: 12, iron: 3, oil: 1 } } as const;
+export const SAT_COST = { geo: { dev: 18, iron: 4, oil: 2 }, meo: { dev: 15, iron: 4, oil: 2 }, leo: { dev: 12, iron: 3, oil: 1 } } as const;
+export const LAUNCH_PAD_COST = { dev: 14, iron: 5, oil: 1 };
+/** A test flight to each orbit: a full rocket, flown to learn. */
+export const TEST_LAUNCH_COST = { leo: { dev: 8, iron: 2, oil: 2 }, meo: { dev: 11, iron: 3, oil: 3 }, geo: { dev: 14, iron: 4, oil: 4 } } as const;
+/** Successful test flights needed to master an orbit. */
+export const TESTS_TO_MASTER = { leo: 1, meo: 2, geo: 2 } as const;
 export const ASAT_COST = { dev: 8, iron: 2, oil: 1 };
 export const ASAT_RANGE = 6;       // hexes from the launch territory to the satellite's ground point
 export const ASAT_PK = 0.7;

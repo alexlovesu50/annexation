@@ -398,7 +398,7 @@ export function samAsat(s: GameState, pid: string, samId: string, satId: string)
   check((sam!.salvos ?? SAM_SALVOS) > 0, 'That battery has no salvos left this turn');
   const sat = (s.satellites ?? []).find((x) => x.id === satId);
   check(sat && sat.owner !== pid, 'Pick a foreign satellite');
-  check(sat!.kind === 'leo', 'Geostationary satellites (36,000 km) are far above any interceptor');
+  check(sat!.kind === 'leo', 'Only low-orbit satellites pass low enough for an interceptor');
   const g = nearestTile(leoGround(sat!, orbitClock(s)));
   check(g.deg < 10 && samCovers(p, sam!.tile, g.tile), 'The satellite is not passing within this battery\'s reach now');
   sam!.salvos = (sam!.salvos ?? SAM_SALVOS) - 1;

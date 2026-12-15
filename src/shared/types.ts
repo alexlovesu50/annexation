@@ -69,10 +69,16 @@ export type MarineKind = 'fishery' | 'rig';
 /** A merchant sea lane from its owner's coast to another nation's ports. */
 export interface SeaLane { id: string; to: string; path: number[]; est: number; suspendedUntil?: number; attacks?: number }
 
+/** Orbits in the order a space program masters them: low (~500 km), medium (~20,000 km), geostationary (36,000 km). */
+export type Orbit = 'leo' | 'meo' | 'geo';
+/** A nation's launch record for one orbit: test flights and real launches, and how many succeeded. */
+export interface OrbitRecord { tests: number; testOk: number; launches: number; launchOk: number }
+export interface SpaceProgram { pad?: number; orbits: Partial<Record<Orbit, OrbitRecord>>; unlocked: Orbit[]; testTurn?: number }
+
 export interface Satellite {
   id: string;
   owner: string;
-  kind: 'geo' | 'leo';
+  kind: Orbit;
   tile?: number;          // geo: the territory it looks at (plus its neighbours)
   inc?: number;           // leo: orbital inclination, degrees
   node?: number;          // leo: longitude of the ascending node at launch, degrees
@@ -157,6 +163,7 @@ export interface Player {
   doneMoving?: boolean;              // passes automatically for the rest of this movement sub-phase
   alive: boolean;
   hasEnrichTech: boolean;
+  space?: SpaceProgram;  // launch pad, test flights and the orbits it has mastered
   hasSpace?: boolean;    // Space Launch researched: may launch satellites and anti-satellite missiles
   tech?: Partial<Record<TechTrack, number>>;
   techTurn?: Partial<Record<TechTrack, number>>; // turn each track was last upgraded
@@ -474,7 +481,9 @@ export type Action =
   | { t: 'signTreaty'; treatyId: string; signature: SignatureInput }
   | { t: 'declineTreaty'; treatyId: string }
   | { t: 'renounceTreaty'; treatyId: string }
-  | { t: 'launchSatellite'; kind: 'geo' | 'leo'; tile: number }
+  | { t: 'launchSatellite'; kind: Orbit; tile: number }
+  | { t: 'buildLaunchPad'; tile: number }
+  | { t: 'testLaunch'; orbit: Orbit }
   | { t: 'aimSatellite'; satId: string; tile: number }
   | { t: 'callReferendum'; tile: number }
   | { t: 'answerReferendum'; id: string; allow: boolean }

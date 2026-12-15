@@ -9,9 +9,9 @@ import { styleOf } from './personality';
 const PRIORITY: Record<BotStyle, TechId[]> = {
   expansionist: ['industrialization', 'metallurgy', 'banking', 'rocketry', 'electromagnetism', 'composite_armor', 'radio', 'guided_missiles', 'naval_engineering'],
   dictator: ['metallurgy', 'industrialization', 'rocketry', 'electromagnetism', 'radio', 'guided_missiles', 'banking', 'composite_armor', 'naval_engineering', 'radar_theory'],
-  merchant: ['banking', 'industrialization', 'stock_exchange', 'central_bank', 'printing', 'green_revolution', 'fine_arts', 'naval_engineering', 'scientific_method'],
-  neutral: ['printing', 'banking', 'philosophy', 'electromagnetism', 'radio', 'radar_theory', 'industrialization', 'fine_arts', 'scientific_method', 'central_bank'],
-  opportunist: ['banking', 'industrialization', 'electromagnetism', 'scientific_method', 'radio', 'computing', 'metallurgy', 'central_bank', 'stock_exchange'],
+  merchant: ['banking', 'industrialization', 'stock_exchange', 'central_bank', 'printing', 'green_revolution', 'fine_arts', 'naval_engineering', 'rocketry', 'scientific_method'],
+  neutral: ['printing', 'banking', 'philosophy', 'electromagnetism', 'radio', 'radar_theory', 'industrialization', 'rocketry', 'fine_arts', 'scientific_method', 'central_bank'],
+  opportunist: ['banking', 'industrialization', 'electromagnetism', 'scientific_method', 'radio', 'rocketry', 'computing', 'metallurgy', 'central_bank', 'stock_exchange'],
 };
 
 /** Early in the purchasing step: raise money when threatened, research, steer the central bank. */
