@@ -1,4 +1,4 @@
-/** Policy tab: science tree, treasury (bonds, central bank, gold, stocks), culture and stability. */
+/** Nation status, economy (treasury, banks, markets) and science panels. */
 import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player } from '../shared/types';
@@ -13,20 +13,37 @@ import { Cost, canAfford } from './help';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
 import { BondAuctionView, BondBook, SectorMarkets } from './MarketPanels';
+import { BankPanel } from './BankPanel';
 
-export function PolicyPanel({ s, p }: { s: GameState; p: Player }) {
+const OnlyInPurchase = ({ s, what }: { s: GameState; what: string }) => s.phase === 'econ_purchase' ? null
+  : <p className="muted" style={{ fontSize: 12.5, margin: '0 0 6px' }}>{what}</p>;
+
+/** Nation tab: how the country is doing (stability, prices, culture) and its arts. */
+export function NationStatus({ s, p }: { s: GameState; p: Player }) {
+  return <><StatePanel s={s} p={p} /><Arts s={s} p={p} buying={s.phase === 'econ_purchase'} /></>;
+}
+
+export type EconView = 'treasury' | 'bank' | 'markets';
+/** Economy tab: treasury (bonds, gold, central bank), banks and reserves, and the markets. */
+export function EconomyPanel({ s, p, view, setView }: { s: GameState; p: Player; view: EconView; setView: (v: EconView) => void }) {
   const buying = s.phase === 'econ_purchase';
   return (
     <>
-      {!buying && <p className="muted" style={{ fontSize: 12.5, margin: '0 0 6px' }}>Research, bonds, gold and shares are traded in the purchasing step. You can look around now.</p>}
-      <StatePanel s={s} p={p} />
-      <Arts s={s} p={p} buying={buying} />
-      <Markets s={s} p={p} />
-      <SectorMarkets s={s} p={p} buying={buying} />
-      <Treasury s={s} p={p} buying={buying} />
-      <ScienceTree p={p} buying={buying} />
+      <div className="subtabs">
+        {([['treasury', '🏛', 'Treasury'], ['bank', '🏦', 'Banks'], ['markets', '📈', 'Markets']] as const).map(([k, ic, l]) => (
+          <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{ic} {l}</button>))}
+      </div>
+      <OnlyInPurchase s={s} what="Bonds, gold and shares are traded in the purchasing step. You can look around now." />
+      {view === 'treasury' && <Treasury s={s} p={p} buying={buying} />}
+      {view === 'bank' && <BankPanel s={s} p={p} />}
+      {view === 'markets' && <><Markets s={s} p={p} /><StockTable s={s} p={p} buying={buying} /><SectorMarkets s={s} p={p} buying={buying} /></>}
     </>
   );
+}
+
+/** Science tab. */
+export function SciencePanel({ s, p }: { s: GameState; p: Player }) {
+  return <><OnlyInPurchase s={s} what="Research happens in the purchasing step. You can look around now." /><ScienceTree p={p} buying={s.phase === 'econ_purchase'} /></>;
 }
 
 function StatePanel({ s, p }: { s: GameState; p: Player }) {
@@ -163,7 +180,6 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
   const f = finOf(p);
   const [amt, setAmt] = useState(10);
   const [tonnes, setTonnes] = useState(1);
-  const [inv, setInv] = useState(5);
   const [sup, setSup] = useState(5);
   const [qe, setQe] = useState(5);
   if (!has(p, 'banking')) return (
@@ -233,33 +249,6 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         </div>
       </>}
 
-      <details className="more" open={has(p, 'stock_exchange')}>
-        <summary>Stock markets</summary>
-        <table className="mkt">
-          <thead><tr><th /><th>Index</th><th>Held</th><th /></tr></thead>
-          <tbody>
-            {others.map((x) => {
-              const held = f.stocks[x.id] ?? 0;
-              return (
-                <tr key={x.id}>
-                  <td data-tip={x.id === p.id ? 'Buying your own market props it up and calms the public.' : undefined}><span className="swatch" style={{ background: x.color }} /> {x.id === p.id ? `${x.name} (yours)` : x.name}</td>
-                  <td>{marketIndex(s, x.id)}</td>
-                  <td>{held ? `${holdingValue(s, p, x.id, held)}` : '—'}</td>
-                  <td className="row" style={{ gap: 4 }}>
-                    {has(p, 'stock_exchange') && <>
-                      <button className="small" disabled={!buying || p.res.dev < inv} onClick={() => act({ t: 'invest', nation: x.id, dev: inv })}>{`+${inv}`}</button>
-                      {held > 0 && <button className="small" disabled={!buying} onClick={() => act({ t: 'divest', nation: x.id, shares: held })}>Sell</button>}
-                    </>}
-                  </td>
-                </tr>);
-            })}
-          </tbody>
-        </table>
-        {has(p, 'stock_exchange')
-          ? <div className="fin-row"><span>Invest per click</span><NumInput min={0.5} max={1000} step={0.5} value={inv} onChange={setInv} /></div>
-          : <div className="muted" style={{ fontSize: 12 }}>Research a Stock Exchange to buy shares. Markets rise with growth and stability, and crash with lost cities and default.</div>}
-        {has(p, 'stock_exchange') && <Info text={"Big orders move a market: buying lifts it, selling pushes it down. Foreign shares are priced in their currency."} />}
-      </details>
     </div>
   );
 }
@@ -293,6 +282,42 @@ function ScienceTree({ p, buying }: { p: Player; buying: boolean }) {
           </div>
         </details>
       ))}
+    </div>
+  );
+}
+
+/** National stock indices: buy and sell a whole market. */
+function StockTable({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
+  const f = finOf(p);
+  const [inv, setInv] = useState(5);
+  const others = s.players.filter((x) => !x.isIndependent && x.alive);
+  return (
+    <div className="section">
+      <h3><Icon n="dev" size={14} />Stock markets</h3>
+        <table className="mkt">
+          <thead><tr><th /><th>Index</th><th>Held</th><th /></tr></thead>
+          <tbody>
+            {others.map((x) => {
+              const held = f.stocks[x.id] ?? 0;
+              return (
+                <tr key={x.id}>
+                  <td data-tip={x.id === p.id ? 'Buying your own market props it up and calms the public.' : undefined}><span className="swatch" style={{ background: x.color }} /> {x.id === p.id ? `${x.name} (yours)` : x.name}</td>
+                  <td>{marketIndex(s, x.id)}</td>
+                  <td>{held ? `${holdingValue(s, p, x.id, held)}` : '—'}</td>
+                  <td className="row" style={{ gap: 4 }}>
+                    {has(p, 'stock_exchange') && <>
+                      <button className="small" disabled={!buying || p.res.dev < inv} onClick={() => act({ t: 'invest', nation: x.id, dev: inv })}>{`+${inv}`}</button>
+                      {held > 0 && <button className="small" disabled={!buying} onClick={() => act({ t: 'divest', nation: x.id, shares: held })}>Sell</button>}
+                    </>}
+                  </td>
+                </tr>);
+            })}
+          </tbody>
+        </table>
+        {has(p, 'stock_exchange')
+          ? <div className="fin-row"><span>Invest per click</span><NumInput min={0.5} max={1000} step={0.5} value={inv} onChange={setInv} /></div>
+          : <div className="muted" style={{ fontSize: 12 }}>Research a Stock Exchange to buy shares. Markets rise with growth and stability, and crash with lost cities and default.</div>}
+        {has(p, 'stock_exchange') && <Info text={"Big orders move a market: buying lifts it, selling pushes it down. Foreign shares are priced in their currency."} />}
     </div>
   );
 }

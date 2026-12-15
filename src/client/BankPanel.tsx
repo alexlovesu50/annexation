@@ -1,9 +1,9 @@
 // Bank tab: interest rates (policy, commercial lending and deposits, government bonds), household loans and
 // national debt, each against GDP, over time and next to other nations.
 import type { GameState, Player } from '../shared/types';
-import { TURNS_PER_YEAR, bankRates, debtOf, finOf, foreignHeld, nominalGdp, rateOf, yieldParts } from '../shared/engine/finance';
+import { TURNS_PER_YEAR, bankRates, reservesOf, debtOf, finOf, foreignHeld, nominalGdp, rateOf, yieldParts } from '../shared/engine/finance';
 import { has } from '../shared/tech';
-import { Bars, Lines } from './charts';
+import { Bars, Lines, ShareBar } from './charts';
 import { Info } from './ui-icons';
 
 const C = { policy: '#a78bfa', lend: '#22d3ee', deposit: '#4ade80', bond: '#fbbf24', gov: '#f472b6', hh: '#38bdf8' };
@@ -51,13 +51,15 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
         <h3>🏦 {'Interest rates'}</h3>
         <Info text="Commercial banks lend at the policy rate plus a spread: it widens with unrest, heavy household debt, loans in arrears and default. Deposits pay a little under the policy rate. Two-year government bonds follow the policy rate plus a risk premium. Raise the policy rate to cool borrowing and prices; cut it to make loans cheap." />
         <div className="kpis">
-          <Kpi label="Policy rate" v={x.policy} prev={prev?.policy} color={C.policy} tip={has(p, 'central_bank') ? 'Set by your central bank (Treasury, Policy tab).' : 'Without a central bank, the neutral 3%. Research a Central Bank to set it.'} />
+          <Kpi label="Policy rate" v={x.policy} prev={prev?.policy} color={C.policy} tip={has(p, 'central_bank') ? 'Set by your central bank (Economy tab, Treasury).' : 'Without a central bank, the neutral 3%. Research a Central Bank to set it.'} />
           <Kpi label="Bank lending" v={x.lend} prev={prev?.lend} color={C.lend} tip={`Policy rate + spread ${x.spread.toFixed(2)}%p`} />
           <Kpi label="Deposits" v={x.deposit} color={C.deposit} />
           <Kpi label="Gov. bonds (2y)" v={x.bond} prev={prev?.bond} color={C.bond} />
         </div>
         {hist.length < 2 ? <Soon /> : <Lines firstTurn={first} unit="%" height={130} series={[line('policy', 'Policy', (h) => h.policy), line('lend', 'Lending', (h) => h.lend), line('bond', 'Bonds', (h) => h.bond)]} />}
       </div>
+
+      <Reserves s={s} p={p} gdpYear={x.gdpYear} />
 
       <div className="section bank">
         <h3>🏠 {'Household loans'}</h3>
@@ -94,5 +96,29 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
         <Bars unit="%" fmt={(v) => pct(v, 2)} data={[...cmp].sort((a, b) => b.v.lend - a.v.lend).map(({ q, v }) => ({ id: q.id, label: q.name, value: v.lend, color: q.color, me: q.id === p.id }))} />
       </div>}
     </>
+  );
+}
+
+/** Foreign reserves: what they are made of and how they hold up the currency. */
+function Reserves({ s, p, gdpYear }: { s: GameState; p: Player; gdpYear: number }) {
+  const f = finOf(p), r = reservesOf(s, p);
+  const ratio = (100 * r.total) / Math.max(1, gdpYear);
+  const flow = f.fxFlow ?? 0;
+  return (
+    <div className="section bank">
+      <h3>💱 {'Foreign reserves'}</h3>
+      <Info text="Gold, other nations' bonds and foreign shares, valued in your money. Reserves hold up your currency, soften its falls (your central bank sells them to defend it) and lower your bond yields. Buying foreign assets sends money abroad: your currency dips a little and theirs rises; selling them brings it back. If a nation whose bonds you hold defaults, your reserves take the loss." />
+      <div className="kv">
+        <Row k="Total" v={r.total.toFixed(1)} />
+        <Row k="Against GDP" v={pct(ratio, 0)} tip="Reserves against a year's output. Up to 50% of a fall in the currency can be absorbed." />
+        <Row k="Currency value" v={f.currency.toFixed(1)} tip="100 = par. Higher means imports and foreign assets are cheaper for you." warn={f.currency < 85} />
+        {Math.abs(flow) >= 0.1 && <Row k="Sent abroad this turn" v={(-flow).toFixed(1)} />}
+      </div>
+      {r.total > 0 && <ShareBar total={r.total} parts={[
+        { id: 'gold', label: 'Gold', value: Math.round(r.gold * 10) / 10, color: '#eab308' },
+        { id: 'bonds', label: 'Foreign bonds', value: Math.round(r.bonds * 10) / 10, color: '#38bdf8' },
+        { id: 'stocks', label: 'Foreign shares', value: Math.round(r.stocks * 10) / 10, color: '#a78bfa' },
+      ]} />}
+    </div>
   );
 }

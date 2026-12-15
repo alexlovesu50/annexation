@@ -845,3 +845,7 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 .bank .kpi small { font-size: 10.5px; } .bank .kpi .up { color: #fca5a5; } .bank .kpi .down { color: #86efac; }
 .bank h4.sub { margin: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted, #94a3b8); }
 .bank .warnv { color: #fbbf24; }
+/* sub-tabs inside a side tab (Economy, Chat) */
+.subtabs { display: flex; gap: 4px; margin: 0 0 8px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
+.subtabs button { flex: 1; padding: 6px 4px; font-size: 12.5px; border-radius: 9px; background: transparent; border: 0; color: var(--muted, #94a3b8); }
+.subtabs button.on { background: linear-gradient(135deg, rgba(34,184,255,.25), rgba(167,139,250,.3)); color: #fff; box-shadow: 0 0 10px rgba(124,92,255,.25); }

@@ -144,3 +144,28 @@ describe('banks and household credit', () => {
     expect(finOf(p).bankHist!.length).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('foreign reserves', () => {
+  it('buying foreign bonds sends money abroad; reserves back the currency and lower yields', async () => {
+    const { reservesOf } = await import('../src/shared/engine/finance');
+    let s = toPurchase();
+    const [a, b] = s.players;
+    s = act(s, b.id, { t: 'setBondBid', budget: 40, minYield: 0 });
+    const curA = finOf(s.players[0]).currency, curB = finOf(s.players[1]).currency;
+    s = act(s, a.id, { t: 'issueBonds', amount: 60 });
+    const A = s.players[0], B = s.players[1];
+    expect(finOf(B).currency).toBeLessThan(curB);          // B's money left for A's bonds
+    expect(finOf(A).currency).toBeGreaterThan(curA);
+    const r = reservesOf(s, B);
+    expect(r.bonds).toBeGreaterThan(0);
+    // the same nation with and without those reserves: backed currency, cheaper debt
+    B.fin!.bonds.push({ id: 'x', amount: 30, rate: 5, issued: s.turn, due: s.turn + 8 });
+    const withRes = yieldParts(s, B).fair;
+    const saved = structuredClone(A.fin!.bonds);
+    for (const bd of A.fin!.bonds) delete bd.held;
+    const without = yieldParts(s, B).fair;
+    expect(withRes).toBeLessThan(without);
+    A.fin!.bonds = saved;
+    void a; void b;
+  });
+});

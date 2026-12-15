@@ -54,7 +54,7 @@ export function yieldParts(s: GameState, p: Player) {
   const risk = 0.3 + 4 * Math.pow(ratio, 1.6);
   const stab = (STABILITY_BASE - stabilityOf(p)) / 12;
   const war = p.lastWarCost || s.battles.some((b) => b.attacker === p.id || b.defender === p.id) ? 0.75 : 0;
-  const cover = debt > 0 ? (f.gold * goldPriceFor(s, p)) / debt : 0;
+  const cover = debt > 0 ? reservesOf(s, p).total / debt : 0;               // gold and foreign assets behind the debt
   const goldCut = Math.min(1.5, 1.2 * cover);
   const fx = (100 - f.currency) / 40;
   const infl = Math.max(0, inflationOf(p) - INFLATION_TARGET) * 0.6;   // lenders want to be paid for inflation
@@ -158,7 +158,7 @@ export function issueBonds(s: GameState, pid: string, amount: number) {
   const auc = bondAuction(s, p, amount);
   const rate = auc.rate;
   const f = finOf(p);
-  const held: Record<string, number> = {};
+  const held: Record<string, number> = {}, heldFx: Record<string, number> = {};
   let home = 0;
   for (const x of auc.fills) {
     if (x.by === 'home' || x.by === 'market') { home += x.amount; continue; }
@@ -166,9 +166,11 @@ export function issueBonds(s: GameState, pid: string, amount: number) {
     q.res.dev = money(q.res.dev - x.amount);
     fq.bondBoughtThisTurn = money((fq.bondBoughtThisTurn ?? 0) + x.amount);
     held[q.id] = money((held[q.id] ?? 0) + x.amount);
+    heldFx[q.id] = finOf(p).currency / fq.currency;
+    capitalFlow(s, q, p, x.amount);
     if (!q.isBot) systemChat(s, `🏦 Your standing order bought ${x.amount} of ${p.name}'s bonds at ${rate}%.`, [q.id]);
   }
-  f.bonds.push({ id: newId(s, 'b'), amount: money(amount), rate, issued: s.turn, due: s.turn + BOND_TERM, ...(Object.keys(held).length ? { held } : {}) });
+  f.bonds.push({ id: newId(s, 'b'), amount: money(amount), rate, issued: s.turn, due: s.turn + BOND_TERM, ...(Object.keys(held).length ? { held, heldFx } : {}) });
   f.issuedThisTurn = money(f.issuedThisTurn + Math.min(amount, home));
   p.res.dev = money(p.res.dev + amount);
   const buyers = Object.entries(held).map(([id, a]) => `${getPlayer(s, id).name} ${a}`);
@@ -181,7 +183,7 @@ export function repayBond(s: GameState, pid: string, bondId: string) {
   const b = f.bonds.find((x) => x.id === bondId);
   check(b, 'No such bond');
   payNominal(p, { dev: b.amount }, 'repaying the bond');
-  payHolders(s, b, 1);
+  payHolders(s, b, 1, pid);
   f.bonds = f.bonds.filter((x) => x.id !== bondId);
 }
 
@@ -239,6 +241,7 @@ export function invest(s: GameState, pid: string, nation: string, dev: number, s
   const local = dev * fx(p, target) * (1 - TRADE_FEE);   // in their money
   f.stocks[key] = round2((f.stocks[key] ?? 0) + (local * 100) / marketIndex(s, key));
   impact(s, target, local, sector);
+  capitalFlow(s, p, target, dev);
   if (nation === pid) { f.supportThisTurn = money((f.supportThisTurn ?? 0) + dev); }
 }
 
@@ -254,6 +257,7 @@ export function divest(s: GameState, pid: string, key: string, shares: number) {
   if (f.stocks[key] <= 0) delete f.stocks[key];
   p.res.dev = money(p.res.dev + (local / fx(p, target)) * (1 - TRADE_FEE));
   impact(s, target, -local, sector);
+  capitalFlow(s, p, target, -local / fx(p, target));
 }
 /** What shares are worth in your own money. */
 export const holdingValue = (s: GameState, me: Player, key: string, shares: number) => {
@@ -272,12 +276,44 @@ export function setBondBid(s: GameState, pid: string, budget: number, minYield: 
 }
 export const foreignHeld = (b: Bond) => money(Object.values(b.held ?? {}).reduce((a, x) => a + x, 0));
 /** Pay foreign holders their share: `frac` of principal (1 at maturity or repayment). */
-function payHolders(s: GameState, b: Bond, frac: number) {
+function payHolders(s: GameState, b: Bond, frac: number, issuer?: string) {
   for (const [id, a] of Object.entries(b.held ?? {})) {
     const q = s.players.find((x) => x.id === id);
-    if (q) q.res.dev = money(q.res.dev + a * frac);
+    if (!q) continue;
+    const r = issuer ? heldRatio(s, b, id, issuer) : 1;
+    q.res.dev = money(q.res.dev + a * frac * r);
+    const iss = issuer ? s.players.find((x) => x.id === issuer) : undefined;
+    if (iss && frac >= 1) capitalFlow(s, q, iss, -a * r);      // the money comes home
   }
 }
+/** Money leaving for (+) or coming back from (−) another nation's assets: the buyer's currency weakens a little, the other's strengthens. */
+export function capitalFlow(s: GameState, from: Player, to: Player, amount: number) {
+  if (from.id === to.id || !amount) return;
+  const ff = finOf(from), ft = finOf(to);
+  const kf = Math.max(-0.05, Math.min(0.05, (0.15 * amount) / nominalGdp(from)));
+  const kt = Math.max(-0.05, Math.min(0.05, (0.1 * amount) / nominalGdp(to)));
+  ff.currency = round1(Math.max(40, Math.min(180, ff.currency * (1 - kf))));
+  ft.currency = round1(Math.max(40, Math.min(180, ft.currency * (1 + kt))));
+  ff.fxFlow = round2((ff.fxFlow ?? 0) - amount);
+}
+/** What a held bond is worth now in the holder's money: face value, moved by how the two currencies changed since purchase. */
+export function heldRatio(s: GameState, b: Bond, holder: string, issuer: string) {
+  const h = s.players.find((x) => x.id === holder), i = s.players.find((x) => x.id === issuer);
+  if (!h || !i) return 1;
+  const now = finOf(i).currency / finOf(h).currency;
+  return round2(now / (b.heldFx?.[holder] ?? now));
+}
+/** Foreign reserves: gold, other nations' bonds and foreign shares, in your money. */
+export function reservesOf(s: GameState, p: Player) {
+  const f = finOf(p);
+  const gold = money(f.gold * goldPriceFor(s, p));
+  let bonds = 0;
+  for (const h of bondHoldings(s, p.id)) bonds += h.amount * heldRatio(s, h.bond, p.id, h.issuer);
+  let stocks = 0;
+  for (const [key, n] of Object.entries(f.stocks)) if (key.split('.')[0] !== p.id && n > 0) stocks += holdingValue(s, p, key, n);
+  return { gold, bonds: money(bonds), stocks: money(stocks), total: money(gold + bonds + stocks) };
+}
+
 /** Bonds of other nations that `pid` holds. */
 export function bondHoldings(s: GameState, pid: string) {
   const out: { issuer: string; bond: Bond; amount: number }[] = [];
@@ -336,7 +372,7 @@ export function culturePerTurn(s: GameState, p: Player) {
   return Math.floor(c);
 }
 
-/** What moved inflation this turn, for the Policy tab (percentage points a year). */
+/** What moved inflation this turn, for the Nation tab (percentage points a year). */
 export function inflationDrivers(s: GameState, p: Player) {
   const f = finOf(p);
   const gdp = nominalGdp(p);
@@ -404,12 +440,12 @@ export function financeTurn(s: GameState) {
     if (due > 0) {
       if (p.res.dev + 1e-9 >= due) {
         p.res.dev = money(p.res.dev - due);
-        for (const b of f.bonds) for (const [id, a] of Object.entries(b.held ?? {})) { const q = s.players.find((x) => x.id === id); if (q) q.res.dev = money(q.res.dev + coupon(a, b.rate)); }
+        for (const b of f.bonds) for (const [id, a] of Object.entries(b.held ?? {})) { const q = s.players.find((x) => x.id === id); if (q) q.res.dev = money(q.res.dev + coupon(a, b.rate) * heldRatio(s, b, id, p.id)); }
       } else defaultOn(s, p, due);
     }
     for (const b of [...f.bonds]) {
       if (b.due > s.turn) continue;
-      if (p.res.dev + 1e-9 >= b.amount) { p.res.dev = money(p.res.dev - b.amount); payHolders(s, b, 1); f.bonds = f.bonds.filter((x) => x !== b); continue; }
+      if (p.res.dev + 1e-9 >= b.amount) { p.res.dev = money(p.res.dev - b.amount); payHolders(s, b, 1, p.id); f.bonds = f.bonds.filter((x) => x !== b); continue; }
       // cannot repay: rolled over at a distressed rate
       const rate = round1(yieldQuote(s, p, b.amount) + 2);
       b.rate = rate; b.issued = s.turn; b.due = s.turn + BOND_TERM;
@@ -440,10 +476,14 @@ export function financeTurn(s: GameState) {
     p.stability = Math.round(Math.max(5, Math.min(100, st)));
     // 4. currency
     const debt = debtOf(p), gdpYear = nominalGdp(p) * TURNS_PER_YEAR;
-    const cover = (f.gold * goldPriceFor(s, p)) / Math.max(debt, gdpYear / 4);
+    const res = reservesOf(s, p);
+    const cover = res.total / Math.max(debt, gdpYear / 4);
     const target = 100 * (1 + 0.03 * (rate - NEUTRAL_RATE) - 0.02 * (f.inflation - INFLATION_TARGET) + Math.min(0.3, 0.25 * cover)
       - 0.25 * (debt / gdpYear) + (p.stability - STABILITY_BASE) / 250 - (defaulted(s, p) ? 0.25 : 0));
-    f.currency = round1(Math.max(40, Math.min(180, f.currency * 0.6 + target * 0.4)));
+    // a central bank with big reserves sells them to slow a fall (up to half of it)
+    const cushion = target < f.currency ? Math.min(0.5, res.total / Math.max(1, gdpYear)) : 0;
+    f.currency = round1(Math.max(40, Math.min(180, f.currency + (target - f.currency) * 0.4 * (1 - cushion))));
+    f.fxFlow = 0;
     // 5. the national stock market (in nominal terms: it also rises with prices)
     //    (by sector: each sector's earnings and valuation; the index is their weighted mix)
     s.markets[p.id] = round1(Math.max(5, sectorTurn(s, p, { rate, neutral: NEUTRAL_RATE, inflation: f.inflation, lost })));

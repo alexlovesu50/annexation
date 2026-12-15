@@ -1,4 +1,4 @@
-// Sector stock markets and the government bond auction (Policy tab).
+// Sector stock markets and the government bond auction (Economy tab).
 import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player, Sector } from '../shared/types';

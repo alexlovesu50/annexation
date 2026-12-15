@@ -47,11 +47,10 @@ export const TUTORIALS = {
   chat: { prio: 1, title: 'Diplomacy chat', steps: [
     'Write to everyone or pick recipients for a private message. AI nations answer in your language.',
     'Ask them for peace, trades, an alliance or a joint attack ("let\'s attack X"). What they promise really changes how they act.'] },
-  nation: { prio: 1, title: 'Your nation', steps: ['Your cities, income, upkeep, technology and defences at a glance.'] },
-  policy: { prio: 1, title: 'Government', steps: [
-    'Science: research technologies in six fields. Each one changes the rules: better radars, Aegis ships with SM missiles, cheaper ships, more income, more culture.',
-    'Treasury: development left over is lost at the end of the turn. Keep value in gold or shares, and borrow by issuing bonds. Yields rise with debt, war, low stability and big issues at once.',
-    'Culture steadies your nation. Stability below 50 cuts income and makes borrowing expensive.'] },
+  nation: { prio: 1, title: 'Your nation', steps: ['How your country is doing: capital, upkeep, stability, prices, culture and the arts, and the units you field.', 'Culture steadies your nation. Stability below 50 cuts income and makes borrowing expensive.'] },
+  military: { prio: 1, title: 'Military', steps: ['Deployment, air defence (radars, SAMs, fighter tech), who holds the skies and seas, and your space and nuclear programmes.'] },
+  economy: { prio: 1, title: 'Economy', steps: ['Treasury: development left over is lost at the end of the turn. Keep value in gold, foreign bonds or shares, and borrow by issuing bonds; buyers at the auction set your yield.', 'Banks: policy and lending rates, household loans, national debt and foreign reserves. Markets: national indices and six sectors moved by output, investment and technology.'] },
+  science: { prio: 1, title: 'Science', steps: ['Research technologies in seven fields. Each one changes the rules: better radars, Aegis ships with SM missiles, cheaper ships, more income, more culture.'] },
   assembly: { prio: 1, title: 'Diplomacy', steps: [
     'The World Assembly meets every 2 turns. Each nation may table one resolution on culture, the environment, the economy, health or security, and every nation votes.',
     'Votes are weighted by influence: culture, great works, embassies and aid. A resolution passes with more votes for than against and at least 40% of all votes.',

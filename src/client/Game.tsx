@@ -24,14 +24,13 @@ import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
 import { SeaLanes, SeaTile } from './SeaPanel';
 import { ReferendumInbox, ReferendumTile } from './ReferendumPanel';
-import { BankPanel } from './BankPanel';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { TurnGuide } from './TurnGuide';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
 import { LangToggle } from './i18n';
-import { PolicyPanel } from './PolicyPanel';
+import { EconomyPanel, NationStatus, SciencePanel, type EconView } from './PolicyPanel';
 import { AssemblyPanel } from './AssemblyPanel';
 import { DIPLO_LEGEND, type MapMode } from './diplomap';
 import { classicModels, setClassicModels } from './globe/assets';
@@ -47,11 +46,11 @@ const PHASE_LABEL: Record<GameState['phase'], string> = {
   mil_aftermove: 'Military · Further movement', mil_noncombat: 'Military · Non-combat movement', gameover: 'Game over',
 };
 
-type Tab = 'command' | 'nation' | 'policy' | 'bank' | 'assembly' | 'trade' | 'chat' | 'log';
+type Tab = 'command' | 'nation' | 'military' | 'economy' | 'science' | 'assembly' | 'trade' | 'chat';
 /** Short form for the top bar: 1234 → 1.2k, 156.4 → 156, 24.7 stays. */
 const compact = (v: number) => (Math.abs(v) >= 9999 ? Math.round(v / 1000) + 'k' : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
-const TAB_ICON: Record<Tab, string> = { command: '⚡', nation: '🏛', policy: '🔬', bank: '🏦', assembly: '🕊', trade: '⇄', chat: '💬', log: '📜' };
-const TAB_LABEL: Record<Tab, string> = { command: 'Command', nation: 'Nation', policy: 'Policy', bank: 'Bank', assembly: 'Diplomacy', trade: 'Trade', chat: 'Chat', log: 'Log' };
+const TAB_ICON: Record<Tab, string> = { command: '⚡', nation: '🏛', military: '🛡', economy: '💰', science: '🔬', assembly: '🕊', trade: '⇄', chat: '💬' };
+const TAB_LABEL: Record<Tab, string> = { command: 'Command', nation: 'Nation', military: 'Military', economy: 'Economy', science: 'Science', assembly: 'Diplomacy', trade: 'Trade', chat: 'Chat' };
 type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | null;
 
 
@@ -72,6 +71,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [ctlOpen, setCtlOpen] = useState(false);   // map options menu (top left of the map)
   const [selUnits, setSelUnits] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState<Tab>('command');
+  const [econView, setEconView] = useState<EconView>('treasury');
+  const [chatView, setChatView] = useState<'chat' | 'log'>('chat');
   // the command panel can be lowered out of the way; it then shows only the chosen tile's essentials
   const [folded, setFolded] = useState(() => localStorage.getItem('annex.fold') === '1');
   useEffect(() => { localStorage.setItem('annex.fold', folded ? '1' : '0'); }, [folded]);
@@ -206,7 +207,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const unreadChat = s.chat.filter((m) => m.id > seenChat && m.from !== me).length;
   const offersForMe = s.trades.filter((t) => t.to === me).length;
   const agendaForMe = (sessionOpen(s) ? (s.assembly?.proposals ?? []).filter((x) => !x.votes[me]).length : 0)
-    + (s.treaties ?? []).filter((t) => t.status === 'draft' && t.parties.includes(me) && !t.signatures.some((x) => x.by === me)).length;
+    + (s.treaties ?? []).filter((t) => t.status === 'draft' && t.parties.includes(me) && !t.signatures.some((x) => x.by === me)).length
+    + (s.referendums ?? []).filter((r) => r.owner === me && r.status === 'asked').length;
   // the right tab for what has to be done: a new step or a tapped territory brings Command forward
   useEffect(() => { setTab((t) => (t === 'chat' || t === 'trade' ? t : 'command')); }, [s.phase, s.turn]);
   useEffect(() => { if (sel !== null) setTab((t) => (t === 'trade' ? t : 'command')); }, [sel]);
@@ -278,14 +280,13 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Lower the command panel'} onClick={() => setFolded(!folded)}><span className="grip" />{folded ? '▴' : '▾'}</button>
           {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
           <div className="tabs">
-            {(['command', 'nation', 'policy', 'bank', 'assembly', 'trade', 'chat', 'log'] as Tab[]).map((t) => (
-              <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}><span className="tabico" aria-hidden>{TAB_ICON[t]}</span>{TAB_LABEL[t]}{t === 'assembly' && agendaForMe > 0 && tab !== 'assembly' ? <i className="tabdot">{agendaForMe}</i> : ''}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? ` (${unreadChat})` : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
+            {(['command', 'nation', 'military', 'economy', 'science', 'assembly', 'trade', 'chat'] as Tab[]).map((t) => (
+              <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}><span className="tabico" aria-hidden>{TAB_ICON[t]}</span>{TAB_LABEL[t]}{t === 'assembly' && agendaForMe > 0 && tab !== 'assembly' ? <i className="tabdot">{agendaForMe}</i> : ''}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? <i className="tabdot">{unreadChat > 99 ? '99+' : unreadChat}</i> : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
             ))}
           </div>
           <div className="sidebody">
             {tab === 'command' && (
               <>
-                <ReferendumInbox s={s} p={p} />
                 <TurnGuide s={s} p={p} hasSel={sel !== null} />
                 {sel !== null && <TilePanel s={s} p={p} tile={sel} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
                 <PhasePanel s={s} p={p} placing={placing} setPlacing={setPlacing} setOpenBattle={setOpenBattle}
@@ -294,19 +295,25 @@ export function Game({ s, me }: { s: GameState; me: string }) {
               </>
             )}
             {tab === 'nation' && <NationPanel s={s} p={p} />}
-            {tab === 'policy' && <PolicyPanel s={s} p={p} />}
-            {tab === 'bank' && <BankPanel s={s} p={p} />}
-            {tab === 'assembly' && <AssemblyPanel s={s} p={p} />}
+            {tab === 'military' && <MilitaryPanel s={s} p={p} />}
+            {tab === 'economy' && <EconomyPanel s={s} p={p} view={econView} setView={setEconView} />}
+            {tab === 'science' && <SciencePanel s={s} p={p} />}
+            {tab === 'assembly' && <><ReferendumInbox s={s} p={p} /><NationsList s={s} p={p} /><AssemblyPanel s={s} p={p} /></>}
             {tab === 'trade' && <TradePanel s={s} p={p} sel={sel} selUnits={selUnits} />}
-            {tab === 'chat' && <ChatPanel s={s} me={me} />}
-            {tab === 'log' && <div className="blog" style={{ maxHeight: 'none' }}>{[...s.log].reverse().map((l, i) => <div key={i}>{l}</div>)}</div>}
+            {tab === 'chat' && <>
+              <div className="subtabs">
+                <button className={chatView === 'chat' ? 'on' : ''} onClick={() => setChatView('chat')}>💬 {'Chat'}</button>
+                <button className={chatView === 'log' ? 'on' : ''} onClick={() => setChatView('log')}>📜 {'Log'}</button>
+              </div>
+              {chatView === 'chat' ? <ChatPanel s={s} me={me} /> : <div className="blog" style={{ maxHeight: 'none' }}>{[...s.log].reverse().map((l, i) => <div key={i}>{l}</div>)}</div>}
+            </>}
           </div></>}
         </div>
       </div>
       <Tutorial id="welcome" />
       {s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}
       {s.negotiation?.endsAt && <Tutorial id="negotiation" />}
-      {(tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'policy' || tab === 'assembly') && <Tutorial id={tab} />}
+      {(tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'military' || tab === 'economy' || tab === 'science' || tab === 'assembly') && <Tutorial id={tab} />}
       {terrainTile !== null && !battleToShow && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
       {battleToShow && <BattleView s={s} me={me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
     </div>
@@ -434,11 +441,8 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   }
   if (s.phase === 'econ_purchase') {
     const cost = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, 2)];
-    const techPart = (<div key="tech" className="section"><h3><Icon n="science" size={14} />Technology</h3>
-      {p.hasEnrichTech ? <span style={{ fontSize: 13 }}>☢ Enrichment Technology acquired · {ownedEnrichment(s, p.id)} enrichment centers</span>
-        : <div className="row"><button onClick={() => act({ t: 'buyEnrichTech' })}>Research Enrichment Technology</button><Cost c={cost} have={p.res} /></div>}
-      {p.capitalGeneral && <button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button>}
-    </div>);
+    void cost;
+    if (p.capitalGeneral) parts.push(<div key="cap" className="section"><h3><Icon n="flag" size={14} />Capital</h3><button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button></div>);
     const ready = recruitTiles(s, p);
     parts.push(<div key="recruit" className="section"><h3><Icon n="people" size={14} />Recruit</h3>
       {ready.length ? <>
@@ -448,7 +452,6 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
           {ready.length > 6 && <span className="muted" style={{ fontSize: 12 }}>+{ready.length - 6} more city tiles</span>}</div>
       </> : <span className="muted" style={{ fontSize: 12 }}>{cheapestUnit(p) ? 'No free placement slots left this turn.' : 'Not enough resources for any unit this turn.'}</span>}
     </div>);
-    parts.push(<details key="more" className="more"><summary>Technology &amp; space</summary>{techPart}<SpaceSection s={s} p={p} /></details>);
   }
   if (s.phase === 'mil_combat' || s.battles.some((b) => b.stage !== 'done')) {
     parts.push(<div key="bat" className="section"><h3><Icon n="battle" size={14} />Battles</h3>
@@ -797,8 +800,19 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
         {p.lastWarCost && <span className="iconline muted" style={{ fontSize: 12 }} data-tip="Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in development (2 each).">{`Last turn's fighting (${p.lastWarCost.units} units): ${(['grain', 'iron', 'oil'] as const).filter((k) => p.lastWarCost![k]).map((k) => `${p.lastWarCost![k]} ${k}`).join(', ')}${p.lastWarCost.dev ? ` + ${p.lastWarCost.dev} development` : ''}`}</span>}
         {p.pendingDevLoss > 0 && <span className="iconline" style={{ color: '#ff8a80' }}><Icon n="missile" /> Bombing will cost {p.pendingDevLoss} development next turn</span>}
       </div>
-      <div className="section"><h3><Icon n="land" size={14} />Deployment</h3><AutoDeployButton s={s} p={p} /></div>
-      <AirDefensePanel s={s} p={p} />
+      <NationStatus s={s} p={p} />
+      <NationUnits s={s} p={p} />
+      <div className="section" style={{ fontSize: 12 }}><h3><Icon n="flag" size={14} />Victory</h3>
+        <span>• Be the last nation with a capital.</span><span>• Fully annex every strategic resource tile.</span>
+      </div>
+    </>
+  );
+}
+
+/** Diplomacy tab: every nation at a glance. */
+function NationsList({ s, p }: { s: GameState; p: Player }) {
+  return (
+    <>
       <div className="section"><h3><Icon n="power" size={14} />Nations</h3>
         {s.players.map((x) => (
           <div key={x.id} className="row" style={{ fontSize: 13 }}>
@@ -807,14 +821,41 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
             <span className="cost"><span className="costpart" data-tip="Cities"><Icon n="city" size={13} />{cityTotal(s, x.id)}</span><span className="costpart" data-tip={x.id === p.id ? 'Your units' : 'Units of theirs you can see'}><Icon n="land" size={13} />{x.id === p.id ? '' : '≥'}{Object.values(s.units).filter((u) => u.owner === x.id).length}</span></span>
           </div>))}
       </div>
+    </>
+  );
+}
+
+/** Military tab: deployment, air defence, air and sea control, space and nuclear programmes. */
+function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
+  const cost = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, 2)];
+  const buying = s.phase === 'econ_purchase';
+  return (
+    <>
+      <div className="section"><h3><Icon n="land" size={14} />Deployment</h3><AutoDeployButton s={s} p={p} /></div>
+      <div className="section"><h3>🗺 {'Control of the skies and seas'}</h3>
+        <div className="row" style={{ gap: 6 }}>
+          <button className="small" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'air' }))}>✈ {'Air control'}</button>
+          <button className="small" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'sea' }))}>⚓ {'Sea control'}</button>
+        </div>
+      </div>
+      <AirDefensePanel s={s} p={p} />
+      <SpaceSection s={s} p={p} />
+      <div className="section"><h3>☢ {'Nuclear'}</h3>
+        {p.hasEnrichTech ? <span style={{ fontSize: 13 }}>☢ Enrichment Technology acquired · {ownedEnrichment(s, p.id)} enrichment centers</span>
+          : <div className="row"><button disabled={!buying} onClick={() => act({ t: 'buyEnrichTech' })}>Research Enrichment Technology</button><Cost c={cost} have={p.res} /></div>}
+      </div>
+    </>
+  );
+}
+
+function NationUnits({ s, p }: { s: GameState; p: Player }) {
+  return (
+    <>
       <div className="section"><h3><Icon n="land" size={14} />Units</h3>
         <div className="buildgrid">{UNIT_ORDER.map((u) => {
           const n = Object.values(s.units).filter((x) => x.owner === p.id && x.type === u).length;
           return n ? <div key={u} style={{ display: 'contents' }}><span className="iconline"><UnitIcon type={u} size={16} color={p.color} />{UNITS[u].name}</span><span className="cost">{n}</span></div> : null;
         })}</div>
-      </div>
-      <div className="section" style={{ fontSize: 12 }}><h3><Icon n="flag" size={14} />Victory</h3>
-        <span>• Be the last nation with a capital.</span><span>• Fully annex every strategic resource tile.</span>
       </div>
     </>
   );

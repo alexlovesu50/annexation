@@ -208,7 +208,7 @@ export interface Player {
 export type Sector = 'agri' | 'energy' | 'industry' | 'defense' | 'tech' | 'consumer';
 /** A stock-market sector: its index, earnings, and the inputs that last moved it. */
 export interface SectorState { idx: number; earn: number; out: number; cap: number; hist?: number[]; drivers?: Record<string, number> }
-export interface Bond { id: string; amount: number; rate: number; issued: number; due: number; held?: Record<string, number> } // held: the part other nations bought
+export interface Bond { id: string; amount: number; rate: number; issued: number; due: number; held?: Record<string, number>; heldFx?: Record<string, number> } // held: the part other nations bought
 export interface Finance {
   gdp: number;            // output last turn, in development
   prevGdp: number;
@@ -231,6 +231,7 @@ export interface Finance {
   qeThisTurn?: number;    // bonds the central bank bought back with new money this turn
   supportThisTurn?: number;
   bondBid?: { budget: number; minYield: number }; // standing order for other nations' new bonds
+  fxFlow?: number;        // money sent abroad (−) or brought home (+) this turn
   household?: number;     // household loans outstanding (nominal)
   creditGrowth?: number;  // household loan growth last turn (fraction)
   delinq?: number;        // share of household loans in arrears, percent
