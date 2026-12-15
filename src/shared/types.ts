@@ -231,6 +231,12 @@ export interface Finance {
   qeThisTurn?: number;    // bonds the central bank bought back with new money this turn
   supportThisTurn?: number;
   bondBid?: { budget: number; minYield: number }; // standing order for other nations' new bonds
+  household?: number;     // household loans outstanding (nominal)
+  creditGrowth?: number;  // household loan growth last turn (fraction)
+  delinq?: number;        // share of household loans in arrears, percent
+  lendRate?: number;      // commercial banks' lending rate, percent a year
+  depositRate?: number;
+  bankHist?: { turn: number; policy: number; lend: number; bond: number; gov: number; hh: number }[];
   bondBoughtThisTurn?: number;
   sectors?: Partial<Record<Sector, SectorState>>;
 }

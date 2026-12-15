@@ -1,0 +1,98 @@
+// Bank tab: interest rates (policy, commercial lending and deposits, government bonds), household loans and
+// national debt, each against GDP, over time and next to other nations.
+import type { GameState, Player } from '../shared/types';
+import { TURNS_PER_YEAR, bankRates, debtOf, finOf, foreignHeld, nominalGdp, rateOf, yieldParts } from '../shared/engine/finance';
+import { has } from '../shared/tech';
+import { Bars, Lines } from './charts';
+import { Info } from './ui-icons';
+
+const C = { policy: '#a78bfa', lend: '#22d3ee', deposit: '#4ade80', bond: '#fbbf24', gov: '#f472b6', hh: '#38bdf8' };
+const pct = (x: number, d = 1) => `${x.toFixed(d)}%`;
+
+function snapshot(s: GameState, p: Player) {
+  const f = finOf(p), gdpYear = nominalGdp(p) * TURNS_PER_YEAR;
+  const r = bankRates(s, p), debt = debtOf(p);
+  const hh = f.household ?? 0.6 * gdpYear;
+  const foreign = f.bonds.reduce((a, b) => a + foreignHeld(b), 0);
+  return {
+    gdpYear, policy: rateOf(p), lend: f.lendRate ?? r.lend, deposit: f.depositRate ?? r.deposit, spread: r.spread, bond: yieldParts(s, p).fair,
+    hh, hhRatio: (100 * hh) / Math.max(1, gdpYear), growth: (f.creditGrowth ?? 0) * 100, delinq: f.delinq ?? 0.5,
+    dsr: (100 * hh * ((f.lendRate ?? r.lend) / 100 + 0.05)) / Math.max(1, gdpYear),
+    debt, govRatio: (100 * debt) / Math.max(1, gdpYear), foreignShare: debt > 0 ? (100 * foreign) / debt : 0, interest: f.lastCoupon ?? 0,
+    avgRate: debt > 0 ? f.bonds.reduce((a, b) => a + b.amount * b.rate, 0) / debt : 0,
+  };
+}
+
+function Kpi({ label, v, prev, color, tip }: { label: string; v: number; prev?: number; color: string; tip?: string }) {
+  const ch = prev === undefined ? null : v - prev;
+  return (
+    <div className="kpi" data-tip={tip}>
+      <span className="k"><i style={{ background: color }} />{label}</span>
+      <b>{pct(v, 2)}</b>
+      {ch !== null && Math.abs(ch) >= 0.005 && <small className={ch > 0 ? 'up' : 'down'}>{ch > 0 ? '▲' : '▼'} {Math.abs(ch).toFixed(2)}%p</small>}
+    </div>
+  );
+}
+
+const Soon = () => <div className="muted" style={{ fontSize: 12, padding: '6px 0' }}>📈 {'The chart fills in from the next turns.'}</div>;
+const Row = ({ k, v, tip, warn }: { k: string; v: string; tip?: string; warn?: boolean }) => <><span data-tip={tip}>{k}</span><b className={warn ? 'warnv' : ''}>{v}</b></>;
+
+export function BankPanel({ s, p }: { s: GameState; p: Player }) {
+  const f = finOf(p), x = snapshot(s, p);
+  const hist = f.bankHist ?? [];
+  const prev = hist.at(-2);
+  const first = hist[0]?.turn ?? s.turn;
+  const line = (id: keyof typeof C, label: string, get: (h: (typeof hist)[number]) => number) => ({ id, label, color: C[id], pts: hist.map(get) });
+  const nations = s.players.filter((q) => q.alive && !q.isIndependent && q.fin);
+  const cmp = nations.map((q) => ({ q, v: snapshot(s, q) }));
+  return (
+    <>
+      <div className="section bank">
+        <h3>🏦 {'Interest rates'}</h3>
+        <Info text="Commercial banks lend at the policy rate plus a spread: it widens with unrest, heavy household debt, loans in arrears and default. Deposits pay a little under the policy rate. Two-year government bonds follow the policy rate plus a risk premium. Raise the policy rate to cool borrowing and prices; cut it to make loans cheap." />
+        <div className="kpis">
+          <Kpi label="Policy rate" v={x.policy} prev={prev?.policy} color={C.policy} tip={has(p, 'central_bank') ? 'Set by your central bank (Treasury, Policy tab).' : 'Without a central bank, the neutral 3%. Research a Central Bank to set it.'} />
+          <Kpi label="Bank lending" v={x.lend} prev={prev?.lend} color={C.lend} tip={`Policy rate + spread ${x.spread.toFixed(2)}%p`} />
+          <Kpi label="Deposits" v={x.deposit} color={C.deposit} />
+          <Kpi label="Gov. bonds (2y)" v={x.bond} prev={prev?.bond} color={C.bond} />
+        </div>
+        {hist.length < 2 ? <Soon /> : <Lines firstTurn={first} unit="%" height={130} series={[line('policy', 'Policy', (h) => h.policy), line('lend', 'Lending', (h) => h.lend), line('bond', 'Bonds', (h) => h.bond)]} />}
+      </div>
+
+      <div className="section bank">
+        <h3>🏠 {'Household loans'}</h3>
+        <Info text="Families borrow more when loans are cheap and the economy grows. Borrowing lifts spending (the consumer sector) and prices. When repayments eat too much of income, more loans fall into arrears; above 3% in arrears, people grow restless." />
+        <div className="kv">
+          <Row k="Outstanding" v={x.hh.toFixed(1)} />
+          <Row k="Against GDP" v={pct(x.hhRatio, 0)} tip="Household loans against a year's output" warn={x.hhRatio > 100} />
+          <Row k="Growth this quarter" v={`${x.growth >= 0 ? '+' : ''}${x.growth.toFixed(1)}%`} />
+          <Row k="Repayment burden" v={pct(x.dsr)} tip="Interest and principal due in a year, against a year's output" warn={x.dsr > 10} />
+          <Row k="In arrears" v={pct(x.delinq)} tip="Share of household loans behind on payments. Above 3% it unsettles the public." warn={x.delinq > 3} />
+        </div>
+      </div>
+
+      <div className="section bank">
+        <h3>🏛 {'National debt'}</h3>
+        <div className="kv">
+          <Row k="Outstanding" v={x.debt.toFixed(1)} />
+          <Row k="Against GDP" v={pct(x.govRatio, 0)} tip="Government bonds against a year's output. Lenders charge more as it climbs." warn={x.govRatio > 90} />
+          <Row k="Held abroad" v={pct(x.foreignShare, 0)} />
+          <Row k="Average rate" v={x.debt > 0 ? pct(x.avgRate, 2) : '—'} />
+          <Row k="Interest / turn" v={x.interest.toFixed(1)} />
+        </div>
+        <h4 className="sub">{'Debt against GDP'}</h4>
+        {hist.length < 2 ? <Soon /> : <Lines firstTurn={first} unit="%" height={120} series={[line('gov', 'Government', (h) => h.gov), line('hh', 'Households', (h) => h.hh)]} />}
+      </div>
+
+      {cmp.length > 1 && <div className="section bank">
+        <h3>🌐 {'Compared with other nations'}</h3>
+        <h4 className="sub">{'National debt / GDP'}</h4>
+        <Bars unit="%" data={[...cmp].sort((a, b) => b.v.govRatio - a.v.govRatio).map(({ q, v }) => ({ id: q.id, label: q.name, value: Math.round(v.govRatio), color: q.color, me: q.id === p.id }))} />
+        <h4 className="sub">{'Household loans / GDP'}</h4>
+        <Bars unit="%" data={[...cmp].sort((a, b) => b.v.hhRatio - a.v.hhRatio).map(({ q, v }) => ({ id: q.id, label: q.name, value: Math.round(v.hhRatio), color: q.color, me: q.id === p.id }))} />
+        <h4 className="sub">{'Bank lending rate'}</h4>
+        <Bars unit="%" fmt={(v) => pct(v, 2)} data={[...cmp].sort((a, b) => b.v.lend - a.v.lend).map(({ q, v }) => ({ id: q.id, label: q.name, value: v.lend, color: q.color, me: q.id === p.id }))} />
+      </div>}
+    </>
+  );
+}

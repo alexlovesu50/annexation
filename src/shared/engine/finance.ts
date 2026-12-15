@@ -33,7 +33,7 @@ export const goldPriceFor = (s: GameState, p: Player) => money((s.goldPrice ?? G
 export const marketIndex = (s: GameState, id: string) => (id.includes('.') ? sectorIndex(s, id) : null) ?? s.markets?.[id] ?? 100;
 export const defaulted = (s: GameState, p: Player) => (p.fin?.defaultedUntil ?? 0) > s.turn;
 /** Nominal output (GDP in today's money). */
-const nominalGdp = (p: Player) => Math.max(5, finOf(p).gdp) * priceOf(p);
+export const nominalGdp = (p: Player) => Math.max(5, finOf(p).gdp) * priceOf(p);
 const round1 = money;
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -348,7 +348,31 @@ export function inflationDrivers(s: GameState, p: Player) {
     war: p.lastWarCost || s.battles.some((b) => b.attacker === p.id || b.defender === p.id) ? 0.8 : 0,
     currency: (100 - f.currency) / 25,
     boom: Math.max(0, growth) * 3,
+    credit: Math.max(-0.5, Math.min(1.5, (f.creditGrowth ?? 0) * 15)),   // households borrowing to spend
   };
+}
+
+// ---------- the banks ----------
+/** Commercial banks lend at the policy rate plus a spread that widens with risk: unrest, heavy household debt, default. */
+export function bankRates(s: GameState, p: Player) {
+  const f = finOf(p), gdpYear = nominalGdp(p) * TURNS_PER_YEAR;
+  const hhRatio = (f.household ?? 0.6 * gdpYear) / Math.max(1, gdpYear);
+  const spread = 1.5 + Math.max(0, STABILITY_BASE - stabilityOf(p)) * 0.03 + Math.max(0, hhRatio - 0.8) * 2 + Math.max(0, (f.delinq ?? 0) - 2) * 0.3 + (defaulted(s, p) ? 3 : 0);
+  return { lend: round2(rateOf(p) + spread), deposit: round2(Math.max(0, rateOf(p) - 0.5)), spread: round2(spread) };
+}
+/** One quarter of household credit: cheap loans and a growing economy make families borrow; heavy repayments make them fall behind. */
+function bankTurn(s: GameState, p: Player) {
+  const f = finOf(p), gdpYear = nominalGdp(p) * TURNS_PER_YEAR;
+  const growth = f.prevGdp > 0 ? Math.max(-0.3, Math.min(0.3, (f.gdp - f.prevGdp) / f.prevGdp)) : 0;
+  const r = bankRates(s, p);
+  const h0 = f.household ?? round1(0.6 * gdpYear);
+  const g = Math.max(-0.04, Math.min(0.06, 0.01 + 0.006 * (NEUTRAL_RATE + 1.5 - r.lend) + 0.3 * growth - Math.max(0, (f.delinq ?? 0) - 4) * 0.004));
+  f.household = round1(h0 * (1 + g) * (1 + (f.inflation ?? INFLATION_TARGET) / 400));
+  f.creditGrowth = round2(g * 100) / 100;
+  const dsr = (f.household * (r.lend / 100 + 0.05)) / Math.max(1, gdpYear);   // interest plus principal against a year's income
+  f.delinq = round2(Math.max(0.3, Math.min(25, 0.6 + Math.max(0, dsr - 0.05) * 30 + Math.max(0, -growth) * 30 + (stabilityOf(p) < 40 ? 1 : 0))));
+  f.lendRate = r.lend; f.depositRate = r.deposit;
+  f.bankHist = [...(f.bankHist ?? []), { turn: s.turn, policy: round2(rateOf(p)), lend: r.lend, bond: yieldParts(s, p).fair, gov: round2((100 * debtOf(p)) / Math.max(1, gdpYear)), hh: round2((100 * f.household) / Math.max(1, gdpYear)) }].slice(-40);
 }
 
 // ---------- the turn ----------
@@ -364,7 +388,7 @@ export function financeTurn(s: GameState) {
     const f = finOf(p);
     // 0. inflation (yearly %): last turn's rate, borrowing, money creation, war and the currency push it; it moves gradually
     const d = inflationDrivers(s, p);
-    const push = INFLATION_TARGET + d.rate + d.borrowing + d.money + d.war + d.currency + d.boom;
+    const push = INFLATION_TARGET + d.rate + d.borrowing + d.money + d.war + d.currency + d.boom + d.credit;
     f.inflation = round2(Math.max(-3, Math.min(40, 0.6 * inflationOf(p) + 0.4 * push)));
     f.priceLevel = Math.round(priceOf(p) * (1 + f.inflation / 100 / TURNS_PER_YEAR) * 10000) / 10000;
     f.issuedThisTurn = 0; f.qeThisTurn = 0; f.bondBoughtThisTurn = 0;
@@ -392,6 +416,8 @@ export function financeTurn(s: GameState) {
       p.stability = Math.max(5, stabilityOf(p) - 3);
       systemChat(s, `A bond of ${b.amount} matured and could not be repaid: rolled over at ${rate}%.`, [p.id]);
     }
+    // 1b. the banks: lending and deposit rates, household loans, delinquencies
+    bankTurn(s, p);
     // 2. culture
     p.culturePerTurn = culturePerTurn(s, p);
     p.culture = (p.culture ?? 0) + p.culturePerTurn;
@@ -408,6 +434,7 @@ export function financeTurn(s: GameState) {
     st -= Math.max(0, Math.abs(rate - NEUTRAL_RATE) - 3) * 1.5;
     st -= Math.max(0, f.inflation - 3) * 0.8 + Math.max(0, -f.inflation) * 1.2;   // rising prices (or falling ones) anger people
     st += Math.min(2, (support / nominalGdp(p)) * 6);                                 // propping up markets calms nerves
+    st -= Math.max(0, (f.delinq ?? 0) - 3) * 0.8;                                       // families falling behind on loans
     if (p.warDebt) st -= 2;
     if (p.capitalGeneral) st -= 5;
     p.stability = Math.round(Math.max(5, Math.min(100, st)));

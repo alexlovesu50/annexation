@@ -61,7 +61,7 @@ export function sectorActivity(s: GameState, p: Player, sec: Sector): { out: num
       return { out: v / 4 * (war ? 1.3 : 1), cap: v };
     }
     case 'tech': return { out: 1 + (p.research?.length ?? 0) * 0.6 + sectorTech(p, 'tech'), cap: (p.research?.length ?? 0) + Object.values(p.tech ?? {}).reduce((a, x) => a + (x ?? 0), 0) + (p.space?.unlocked.length ?? 0) * 2 };
-    case 'consumer': return { out: Math.max(1, p.fin?.gdp ?? 0) * ((p.stability ?? 70) / 70), cap: cities + count(s, p.id, (t) => t.cultural?.[p.id] ?? 0) };
+    case 'consumer': return { out: Math.max(1, p.fin?.gdp ?? 0) * ((p.stability ?? 70) / 70) * (1 + 2 * (p.fin?.creditGrowth ?? 0)), cap: cities + count(s, p.id, (t) => t.cultural?.[p.id] ?? 0) };
   }
 }
 

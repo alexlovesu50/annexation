@@ -141,7 +141,7 @@ function InflationWhy({ s, p }: { s: GameState; p: Player }) {
   const d = inflationDrivers(s, p);
   const rows: [string, number][] = [
     ['Policy rate', d.rate], ['Borrowing this turn', d.borrowing], ['New money (bond buybacks)', d.money],
-    ['War spending', d.war], ['Weak currency', d.currency], ['Boom', d.boom],
+    ['War spending', d.war], ['Weak currency', d.currency], ['Boom', d.boom], ['Household credit', d.credit],
   ];
   return (
     <details className="more">

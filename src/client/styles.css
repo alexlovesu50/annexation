@@ -835,3 +835,13 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 .sectors .up { color: #86efac; } .sectors .down { color: #fca5a5; }
 .secdrv { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px; margin: -2px 0 4px; }
 .secdrv span { padding: 0 6px; border-radius: 8px; background: rgba(255,255,255,.05); }
+/* bank tab (BankPanel.tsx) */
+.bank .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
+@media (max-width: 520px) { .bank .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bank .kpi { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); }
+.bank .kpi .k { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted, #94a3b8); }
+.bank .kpi .k i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.bank .kpi b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.bank .kpi small { font-size: 10.5px; } .bank .kpi .up { color: #fca5a5; } .bank .kpi .down { color: #86efac; }
+.bank h4.sub { margin: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted, #94a3b8); }
+.bank .warnv { color: #fbbf24; }

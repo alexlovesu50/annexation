@@ -118,3 +118,29 @@ describe('air and sea control', () => {
     expect(sum.hot).toContain(sea);
   });
 });
+
+describe('banks and household credit', () => {
+  it('cheap money makes households borrow; dear money and a heavy burden bring arrears', async () => {
+    const { bankRates } = await import('../src/shared/engine/finance');
+    const s = toPurchase();
+    const p = s.players[0];
+    finOf(p).policyRate = 1;
+    const cheap = bankRates(s, p);
+    expect(cheap.lend).toBeGreaterThan(1);
+    financeTurn(s);
+    const g1 = finOf(p).creditGrowth!;
+    finOf(p).policyRate = 12;
+    financeTurn(s);
+    const g2 = finOf(p).creditGrowth!;
+    expect(g1).toBeGreaterThan(g2);
+    expect(finOf(p).lendRate).toBeGreaterThan(cheap.lend);
+    // a mountain of household debt: high arrears, wider spread, restless people
+    finOf(p).household = 20 * finOf(p).gdp * 4;
+    const st = p.stability ?? 70;
+    financeTurn(s);
+    expect(finOf(p).delinq).toBeGreaterThan(3);
+    expect(bankRates(s, p).spread).toBeGreaterThan(cheap.spread);
+    expect(p.stability!).toBeLessThan(st);
+    expect(finOf(p).bankHist!.length).toBeGreaterThanOrEqual(3);
+  });
+});

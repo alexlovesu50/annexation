@@ -71,7 +71,7 @@ export function Lines({ series, firstTurn, height = 140, unit = '' }: { series: 
       <defs>{series.map((x) => (
         <linearGradient key={x.id} id={`lg-${x.id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={x.color} stopOpacity={x.me ? 0.35 : 0.12} /><stop offset="1" stopColor={x.color} stopOpacity="0" /></linearGradient>
       ))}</defs>
-      {ticks.map((v, i) => <g key={i}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className="grid" /><text x={L - 4} y={Y(v) + 3} textAnchor="end" className="axis">{Math.round(v)}</text></g>)}
+      {ticks.map((v, i) => <g key={i}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className="grid" /><text x={L - 4} y={Y(v) + 3} textAnchor="end" className="axis">{hi - lo < 10 ? f1(v) : Math.round(v)}</text></g>)}
       <text x={L} y={H - 3} className="axis">{`T${firstTurn}`}</text>
       <text x={W - R} y={H - 3} textAnchor="end" className="axis">{`T${firstTurn + n - 1}`}</text>
       {series.map((x) => {
@@ -83,7 +83,7 @@ export function Lines({ series, firstTurn, height = 140, unit = '' }: { series: 
           <polyline points={line} fill="none" stroke={x.color} strokeWidth={x.me ? 2.4 : 1.6} strokeLinejoin="round" strokeLinecap="round" className="glow" style={{ ['--c' as string]: x.color }} />
         </g>;
       })}
-      {ends.map((e) => <g key={e.x.id}><circle cx={W - R} cy={Y(e.v!)} r={2.6} fill={e.x.color} /><text x={W - R + 6} y={e.y! + 3} className="end">{e.x.label.slice(0, 9)} {Math.round(e.v!)}</text></g>)}
+      {ends.map((e) => <g key={e.x.id}><circle cx={W - R} cy={Y(e.v!)} r={2.6} fill={e.x.color} /><text x={W - R + 6} y={e.y! + 3} className="end"><tspan>{e.x.label.slice(0, 10)}</tspan> {Math.abs(e.v!) < 20 ? f1(e.v!) : Math.round(e.v!)}</text></g>)}
       {Array.from({ length: n }, (_, i) => (
         <rect key={i} x={X(i) - (W - L - R) / (n - 1) / 2} y={T} width={(W - L - R) / (n - 1)} height={H - T - B} fill="transparent" className="hit"
           data-tip={`T${firstTurn + i}\n` + series.map((x) => `${x.label}: ${x.pts[i] == null ? '—' : f1(x.pts[i]!) + unit}`).join('\n')} />

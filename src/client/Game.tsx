@@ -23,6 +23,7 @@ import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
 import { SeaLanes, SeaTile } from './SeaPanel';
 import { ReferendumInbox, ReferendumTile } from './ReferendumPanel';
+import { BankPanel } from './BankPanel';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { TurnGuide } from './TurnGuide';
 import { explainTrade } from '../shared/bot/personality';
@@ -45,11 +46,11 @@ const PHASE_LABEL: Record<GameState['phase'], string> = {
   mil_aftermove: 'Military · Further movement', mil_noncombat: 'Military · Non-combat movement', gameover: 'Game over',
 };
 
-type Tab = 'command' | 'nation' | 'policy' | 'assembly' | 'trade' | 'chat' | 'log';
+type Tab = 'command' | 'nation' | 'policy' | 'bank' | 'assembly' | 'trade' | 'chat' | 'log';
 /** Short form for the top bar: 1234 → 1.2k, 156.4 → 156, 24.7 stays. */
 const compact = (v: number) => (Math.abs(v) >= 9999 ? Math.round(v / 1000) + 'k' : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
-const TAB_ICON: Record<Tab, string> = { command: '⚡', nation: '🏛', policy: '🔬', assembly: '🕊', trade: '⇄', chat: '💬', log: '📜' };
-const TAB_LABEL: Record<Tab, string> = { command: 'Command', nation: 'Nation', policy: 'Policy', assembly: 'Diplomacy', trade: 'Trade', chat: 'Chat', log: 'Log' };
+const TAB_ICON: Record<Tab, string> = { command: '⚡', nation: '🏛', policy: '🔬', bank: '🏦', assembly: '🕊', trade: '⇄', chat: '💬', log: '📜' };
+const TAB_LABEL: Record<Tab, string> = { command: 'Command', nation: 'Nation', policy: 'Policy', bank: 'Bank', assembly: 'Diplomacy', trade: 'Trade', chat: 'Chat', log: 'Log' };
 type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | null;
 
 
@@ -276,7 +277,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Lower the command panel'} onClick={() => setFolded(!folded)}><span className="grip" />{folded ? '▴' : '▾'}</button>
           {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
           <div className="tabs">
-            {(['command', 'nation', 'policy', 'assembly', 'trade', 'chat', 'log'] as Tab[]).map((t) => (
+            {(['command', 'nation', 'policy', 'bank', 'assembly', 'trade', 'chat', 'log'] as Tab[]).map((t) => (
               <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}><span className="tabico" aria-hidden>{TAB_ICON[t]}</span>{TAB_LABEL[t]}{t === 'assembly' && agendaForMe > 0 && tab !== 'assembly' ? <i className="tabdot">{agendaForMe}</i> : ''}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? ` (${unreadChat})` : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
             ))}
           </div>
@@ -293,6 +294,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             )}
             {tab === 'nation' && <NationPanel s={s} p={p} />}
             {tab === 'policy' && <PolicyPanel s={s} p={p} />}
+            {tab === 'bank' && <BankPanel s={s} p={p} />}
             {tab === 'assembly' && <AssemblyPanel s={s} p={p} />}
             {tab === 'trade' && <TradePanel s={s} p={p} sel={sel} selUnits={selUnits} />}
             {tab === 'chat' && <ChatPanel s={s} me={me} />}
