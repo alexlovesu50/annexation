@@ -63,7 +63,7 @@ export function yieldParts(s: GameState, p: Player) {
   const infl = Math.max(0, inflationOf(p) - INFLATION_TARGET) * 0.6;   // lenders want to be paid for inflation
   const backstop = Math.min(2, (6 * (f.creditSupport ?? 0)) / nominalGdp(p));
   const dflt = defaulted(s, p) ? 10 : 0;
-  const politics = (inForce(s, 'sanctions', p.id) ? 2 : 0) + (inForce(s, 'condemn_aggression', p.id) ? 1.5 : 0);
+  const politics = (inForce(s, 'sanctions', p.id) ? 2 : 0) + (inForce(s, 'condemn_aggression', p.id) ? 1.5 : 0) - (inForce(s, 'reserve_currency', p.id) ? 1 : 0);
   const premium = risk + stab + war - goldCut + fx + infl - backstop + dflt + politics;
   return { policy: round2(policy), premium: round2(premium), fair: round1(Math.min(45, Math.max(0.25, policy + premium))) };
 }

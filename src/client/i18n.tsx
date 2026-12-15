@@ -79,8 +79,11 @@ export function placeName(name: string, lang = getLang()) {
 // ---------- on-screen translation ----------
 const SIZE_KO: Record<string, string> = { Small: '소형', Medium: '중형', Large: '대형', Huge: '초대형' };
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
-  [/^(\d+)% of world output \(needs (\d+)% for (\d+) turns in a row\) · (\d+)\/(\d+)$/, (_, a, b, n, x, y) => `세계 생산의 ${a}% (${n}턴 연속 ${b}% 필요) · ${x}/${y}`],
-  [/^Culture (\d+)\/(\d+), and twice any other nation \((\d+)\)$/, (_, a, b, r) => `문화 ${a}/${b}, 그리고 다른 나라의 두 배 (최고 ${r})`],
+  [/^(\d)\/4 marks of financial hegemony, kept (\d+)\/(\d+) turns$/, (_, m, x, y) => `금융 패권 조건 ${m}/4 · ${x}/${y}턴 유지`],
+  [/^⚠ (.+) has reached a (.+): it wins if it keeps it for (\d+) turns\.$/, (_, n, v, t) => `⚠ ${n}이(가) ${tr(v)}에 도달했어요: ${t}턴을 지키면 승리해요.`],
+  [/^⚠ (.+): (.+) — (\d+) turns to stop it\.$/, (_, n, v, t) => `⚠ ${n}: ${tr(v)} — 막을 시간 ${t}턴`],
+  [/^Battles (\d+)\/(\d+) · won (\d+)% \(needs (\d+)%\) · strongest military (.)$/, (_, a, b, r, n, ok) => `전투 ${a}/${b} · 승률 ${r}% (${n}% 필요) · 군사력 1위 ${ok}`],
+  [/^Culture (\d+)\/(\d+), and ([\d.]+)× any other nation \((\d+)\)$/, (_, a, b, k, r) => `문화 ${a}/${b}, 그리고 다른 나라의 ${k}배 (최고 ${r})`],
   [/^(\d+)\/(\d+) of your resolutions passed · average relations (-?\d+)\/(\d+)$/, (_, a, b, r, t) => `내 결의안 통과 ${a}/${b} · 평균 관계 ${r}/${t}`],
   [/^(\d+)\/(\d+) of (\d+) technologies · geostationary orbit (.)$/, (_, a, b, n, g) => `기술 ${a}/${b} (전체 ${n}) · 정지궤도 ${g}`],
   [/^🗳 (.+): the government lost the election \((\d+)%\)\. The (\w+) opposition takes power\.$/, (_, a, n, p) => `🗳 ${a}: 정부가 선거에서 패배했어요(${n}%). ${({ left: '진보', centre: '중도', right: '보수' } as Record<string, string>)[p] ?? p} 야당이 집권해요.`],

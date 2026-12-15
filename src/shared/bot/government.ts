@@ -1,5 +1,6 @@
 /** AI nations run their science and treasury: research by temperament, borrow in danger,
  *  keep leftover development in gold or shares (it would be lost at the end of the turn). */
+import { inForce } from '../engine/worldrules';
 import type { Action, BotStyle, GameState, Player } from '../types';
 import { TECH, canResearch, has, researchCost, researchSlots, type TechId } from '../tech';
 import { canBuildCultural, CULTURAL_COST, INFLATION_TARGET, NEUTRAL_RATE, debtOf, finOf, goldPriceFor, inflationOf, marketIndex, stabilityOf, yieldQuote } from '../engine/finance';
@@ -66,7 +67,7 @@ export function governmentLast(s: GameState, p: Player, threatened: boolean): Ac
   // reserves are bought only in calm times (in danger the money goes to armies)
   if (threatened) return null;
   if (has(p, 'stock_exchange') && (style === 'merchant' || style === 'opportunist') && p.res.dev >= 6 * priceOf(p)) {
-    const markets = s.players.filter((x) => x.alive && !x.isIndependent);
+    const markets = s.players.filter((x) => x.alive && !x.isIndependent && (x.id === p.id || !inForce(s, 'sanctions', x.id)));
     const best = markets.sort((a, b) => (stabilityOf(b) + marketIndex(s, b.id) / 10) - (stabilityOf(a) + marketIndex(s, a.id) / 10))[0];
     if (best) return { t: 'invest', nation: best.id, dev: Math.max(0.5, Math.floor(p.res.dev * 5) / 10) };
   }

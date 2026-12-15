@@ -126,7 +126,7 @@ describe('victory and the press', () => {
   it('progress toward the other victories is reported', () => {
     const s = toPurchase();
     const v = victoryProgress(s, s.players[0]);
-    expect(v.map((x) => x.id)).toEqual(['econ', 'culture', 'diplo', 'science']);
+    expect(v.map((x) => x.id)).toEqual(['military', 'econ', 'culture', 'diplo', 'science']);
   });
   it('papers slant the same battle differently', async () => {
     const { Newspaper } = await import('../src/client/Newspaper');

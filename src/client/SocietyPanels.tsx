@@ -9,7 +9,7 @@ import { NumInput } from './NumInput';
 import { has } from '../shared/tech';
 import { activeHumans, priceOf } from '../shared/engine/helpers';
 import { approvalDrivers, labour, societyOf } from '../shared/engine/society';
-import { victoryProgress } from '../shared/engine/victory';
+import { greatPower, hegemony, HOLD_TURNS, victoryProgress } from '../shared/engine/victory';
 import { OPS, OPS_PER_TURN, cyberCost, opBlock, opChance } from '../shared/engine/intel';
 import { MAX_TARIFF, tariffOn } from '../shared/engine/trade';
 import { OIL_BASE, PLANTS, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
@@ -82,20 +82,54 @@ export function VictoryPanel({ s, p }: { s: GameState; p: Player }) {
       <h3>🏆 {'Roads to victory'}</h3>
       <span style={{ fontSize: 12 }}>• {'Be the last nation with a capital.'}</span>
       <span style={{ fontSize: 12 }}>• {'Fully annex every strategic resource tile.'}</span>
+      <GreatPower s={s} p={p} />
       {v.map((x) => (
         <div key={x.id} className="vic">
           <div className="row"><span className="grow">{x.label}</span><b>{Math.round(x.value * 100)}%</b></div>
           <Meter v={x.value * 100} color={x.value >= 0.75 ? '#fbbf24' : '#7c5cff'} />
           <small className="muted">{x.detail}</small>
+          {x.id === 'econ' && <EconMarks s={s} p={p} />}
+          {x.holding !== undefined && <small className="good">⏳ {'Hold it'} {x.holding}/{HOLD_TURNS}</small>}
+          {x.blocked && <small className="bad">{'Reached, but you are not yet a world power (see above).'}</small>}
         </div>))}
       <RivalsNear s={s} p={p} />
     </div>
   );
 }
+/** The four marks of financial hegemony. */
+function EconMarks({ s, p }: { s: GameState; p: Player }) {
+  const h = hegemony(s, p);
+  const row = (ok: boolean, text: string, v: string) => <div className="gprow"><span>{ok ? '✓' : '✗'}</span><span className="grow">{text}</span><b>{v}</b></div>;
+  return (
+    <div className="marks">
+      {row(h.lowestYield, 'Lowest government bond yield in the world', `${h.yield.toFixed(1)}%`)}
+      {row(h.topIndex, 'Highest stock index in the world', `${Math.round(h.index)}`)}
+      {row(h.allHold, 'Every other nation holds your bonds', `${h.holders}/${h.others}`)}
+      {row(h.reserve, 'Reserve currency (unanimous Assembly vote)', h.reserve ? '✓' : '—')}
+    </div>
+  );
+}
+/** The standing every peaceful victory needs: a leading economy and the strongest armed forces (or an alliance with them). */
+function GreatPower({ s, p }: { s: GameState; p: Player }) {
+  const g = greatPower(s, p);
+  const top = s.players.find((x) => x.id === g.milTop);
+  return (
+    <div className={'gp ' + (g.ok ? 'ok' : '')}>
+      <div className="row"><b className="grow">{g.ok ? '✓' : '✗'} {'World power standing'}</b></div>
+      <small className="muted">{'Culture, science, diplomacy, the economy or arms alone do not make the leading nation. Every road below also needs both of these:'}</small>
+      <div className="gprow"><span>{g.econOk ? '✓' : '✗'}</span><span className="grow">{'Economy: first, or second within 30% of the first'}</span>
+        <b>{`#${g.econRank}`}{g.econRank > 1 && <small className="muted"> −{Math.round(g.gap * 100)}%</small>}</b></div>
+      <div className="gprow"><span>{g.milOk ? '✓' : '✗'}</span><span className="grow">{'Military: strongest, or allied with the strongest'}</span>
+        <b>{`#${g.milRank}`}{g.milRank > 1 && <small className="muted"> {Math.round(g.power)}/{Math.round(g.topPower)}</small>}</b></div>
+      {g.milRank > 1 && top && <small className={g.allied ? 'good' : 'muted'}>{g.allied ? '🤝' : '⚔'} {top.name}: {g.allied ? 'allied' : 'not allied'}</small>}
+    </div>
+  );
+}
 function RivalsNear({ s, p }: { s: GameState; p: Player }) {
   const near = activeHumans(s).filter((x) => x.id !== p.id).flatMap((x) => victoryProgress(s, x).filter((v) => v.value >= 0.6).map((v) => ({ x, v })));
+  // a nation holding a reached victory: the world has a few turns left to stop it
   if (!near.length) return null;
-  return <div className="warnbox">{near.map(({ x, v }) => <div key={x.id + v.id}>⚠ <b>{x.name}</b> · {v.label} {Math.round(v.value * 100)}%</div>)}</div>;
+  return <div className="warnbox">{near.map(({ x, v }) => <div key={x.id + v.id}>⚠ <b>{x.name}</b> · {v.label} {Math.round(v.value * 100)}%{v.holding !== undefined && <> · ⏳ {v.holding}/{HOLD_TURNS}</>}</div>)}</div>;
 }
 
 // ---------- Military tab ----------

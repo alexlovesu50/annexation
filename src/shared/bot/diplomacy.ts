@@ -1,6 +1,7 @@
 /** AI nations in the World Assembly and in diplomacy: they table resolutions that suit their temperament,
  *  vote by self-interest and friendship (with a short speech), open embassies, send aid, denounce rivals
  *  and commission great works. */
+import { hegemony } from '../engine/victory';
 import type { Action, ArtKind, BotStyle, GameState, Player, Proposal, ResolutionKind, Vote } from '../types';
 import { has } from '../tech';
 import { canPay, priceOf } from '../engine/helpers';
@@ -46,6 +47,17 @@ export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind
     case 'maritime_task_force': v = pick({ merchant: 2, neutral: 1.4, opportunist: 0.8, expansionist: 0.2, dictator: -0.5 }) + (p.lanes?.length ?? 0) * 0.5; break;
     case 'law_of_the_sea': v = pick({ neutral: 1.6, merchant: 1.2, opportunist: 0.4, expansionist: -0.8, dictator: -1 }); break;
     case 'arms_limitation': v = (strongest ? -2 : 1) + pick({ neutral: 1.5, merchant: 0.8, expansionist: -2, dictator: -2.5 }); break;
+    case 'reserve_currency': {
+      if (t === me) { v = 5; break; }
+      if (enemy) return -5;
+      // a strong, friendly economy's money is a convenience; a rival about to dominate the world is not
+      const lead = alive(s).every((x) => finOf(x).gdp <= finOf(s.players.find((y) => y.id === t)!).gdp);
+      const h = hegemony(s, s.players.find((y) => y.id === t)!);
+      const marks = [h.lowestYield, h.topIndex, h.allHold].filter(Boolean).length;
+      v = (relationOf(s, me, t!) - 35) / 12 + (allied(s, me, t!) ? 2 : 0) + (lead ? 0.6 : -0.6)
+        + pick({ merchant: 0.6, neutral: 0.3, expansionist: -0.8, dictator: -1.2 }) - (marks >= 3 && !allied(s, me, t!) ? 1.5 : 0);
+      break;
+    }
     case 'nuclear_test_ban': v = (hasNukes(s, me) ? -2 : 0.8) + pick({ neutral: 1.8, merchant: 0.8, dictator: -2, expansionist: -0.6 }); break;
   }
   if (r.by !== me && r.by !== t) v += relationOf(s, me, r.by) / 60 + (allied(s, me, r.by) ? 1.5 : 0);
@@ -62,6 +74,7 @@ const SPEECH: Record<ResolutionKind, [string, string]> = {
   maritime_task_force: ['Pirates threaten all our ships; let our navies guard the sea lanes together.', 'Our navy answers to us alone.'],
   law_of_the_sea: ['The seas should be shared under law, not by force.', 'Our waters are ours; no convention will decide that.'],
   free_trade: ['Open markets make every nation richer.', 'Free trade only serves the richest nations.'],
+  reserve_currency: ['A trusted money everyone holds makes trade cheaper for all of us.', 'No single nation should print the world\'s money.'],
   sanctions: ['Aggression must have a price. No trade with the aggressor.', 'Sanctions punish ordinary people, not their rulers.'],
   development_fund: ['A poorer neighbor is a dangerous neighbor. Let us share.', 'Each nation must stand on its own feet.'],
   pandemic_preparedness: ['Disease does not wait. Preparation saves lives.', 'This is a needless expense in a healthy world.'],
@@ -114,6 +127,8 @@ function proposalFor(s: GameState, p: Player): { kind: ResolutionKind; target?: 
     case 'expansionist': ideas.push({ kind: 'world_expo', target: p.id }); break;
     case 'opportunist': if (poor) ideas.push({ kind: 'development_fund' }); ideas.push({ kind: 'free_trade' }); break;
   }
+  // a nation with most of the marks of financial hegemony asks the world to adopt its money
+  { const h = hegemony(s, p); if ([h.lowestYield, h.topIndex, h.allHold].filter(Boolean).length >= 2 && !inForce(s, 'reserve_currency', p.id)) ideas.unshift({ kind: 'reserve_currency', target: p.id }); }
   const a = assemblyOf(s);
   return ideas.find((i) => !inForce(s, i.kind, i.target) && !a.proposals.some((x) => x.kind === i.kind && x.target === i.target)
     && (i.kind !== 'global_vaccination' || !!w.epidemic) && judgeResolution(s, p, { ...i, by: p.id }) > 0.5) ?? null;

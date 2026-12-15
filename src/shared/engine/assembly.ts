@@ -66,7 +66,8 @@ export function vote(s: GameState, pid: string, proposalId: string, v: Vote, spe
   }
 }
 
-/** Weighted tally. A resolution passes with more yes than no, and yes worth at least 40% of all votes in the hall. */
+/** Weighted tally. A resolution passes with more yes than no, and yes worth at least 40% of all votes in the hall;
+ *  a unanimous one (the reserve currency) only if every nation votes yes. */
 export function tally(s: GameState, p: Proposal) {
   let yes = 0, no = 0, total = 0;
   for (const n of nations(s)) {
@@ -76,7 +77,9 @@ export function tally(s: GameState, p: Proposal) {
     if (v === 'yes') yes += w; else if (v === 'no') no += w;
   }
   const r1 = (x: number) => Math.round(x * 10) / 10;
-  return { yes: r1(yes), no: r1(no), total: r1(total), passes: yes > no && yes >= total * 0.4 };
+  const unanimous = !!RESOLUTIONS[p.kind].unanimous;
+  const passes = unanimous ? nations(s).every((n) => p.votes[n.id] === 'yes') : yes > no && yes >= total * 0.4;
+  return { yes: r1(yes), no: r1(no), total: r1(total), passes, unanimous };
 }
 
 /** End of the purchasing step on a session turn: decide everything on the agenda. */
@@ -98,6 +101,7 @@ export function resolveAssembly(s: GameState) {
     if (!t.passes) { log(s, `🏛 The Assembly rejected ${what}: ${t.yes} for, ${t.no} against.`); continue; }
     log(s, `🏛 The Assembly adopted ${what}: ${t.yes} for, ${t.no} against.`);
     systemChat(s, `🏛 Resolution adopted: ${what}. ${spec.text}`);
+    if (p.kind === 'reserve_currency') a.active = a.active.filter((r) => r.kind !== 'reserve_currency');   // one reserve currency at a time
     a.active.push({ id: p.id, kind: p.kind, by: p.by, target: p.target, from: s.turn, until: s.turn + spec.turns });
     adopt(s, p);
   }

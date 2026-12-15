@@ -1,7 +1,7 @@
 // AI use of space (design §8) and battle support (§6.2). Bots play by the same rules as people:
 // they decide from their own fogged view, so satellites are as valuable to them as to a human.
 import { ASAT_COST, ASAT_RANGE, LAUNCH_PAD_COST, MAX_SATELLITES, SAT_COST, TEST_LAUNCH_COST } from '../data';
-import { TILES, hexDistance } from '../map';
+import { TILES, hexDistance, isLand } from '../map';
 import type { Action, BotStyle, GameState, Player, Res } from '../types';
 import { canPay, upkeepOf } from '../engine/helpers';
 import { SUPPORT_MAX, supportCandidates } from '../engine/battle';
@@ -54,7 +54,13 @@ export function spaceAction(s: GameState, p: Player): Action | null {
   if (s.turn < want.from) return null;
   if (!has(p, 'rocketry')) return null;
   const pad = padOf(s, p);
-  if (pad === null) return p.capitalTile !== null && spare(s, p, LAUNCH_PAD_COST) ? { t: 'buildLaunchPad', tile: p.capitalTile } : null;
+  if (pad === null) {
+    // at the capital if it still has our cities, else in our biggest city territory
+    const mine = (i: number) => (s.tiles[i]?.cities[p.id] ?? 0);
+    const site = p.capitalTile !== null && mine(p.capitalTile) > 0 ? p.capitalTile
+      : s.tiles.map((_, i) => i).filter((i) => isLand(i) && mine(i) > 0).sort((x, y) => mine(y) - mine(x))[0];
+    return site !== undefined && site !== null && spare(s, p, LAUNCH_PAD_COST) ? { t: 'buildLaunchPad', tile: site } : null;
+  }
   // test flights: toward low orbit first, then up to geostationary if it wants a watcher there; never in a storm
   const next = nextOrbit(p);
   const wantUp = next === 'leo' || (next !== null && want.geo > 0 && s.turn >= want.from + 4);

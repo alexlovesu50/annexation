@@ -192,6 +192,7 @@ export interface Player {
   fin?: Finance;
   /** accumulated culture (soft power) and what was made last turn */
   culture?: number;
+  record?: { won: number; lost: number };   // battles fought to a result
   culturePerTurn?: number;
   /** public order 0-100: falls with defeats, default, extreme rates; rises with culture and victories */
   stability?: number;
@@ -400,7 +401,8 @@ export type ResolutionKind =
   | 'climate_accord' | 'reforestation'
   | 'free_trade' | 'sanctions' | 'development_fund'
   | 'pandemic_preparedness' | 'global_vaccination'
-  | 'condemn_aggression' | 'arms_limitation' | 'nuclear_test_ban';
+  | 'condemn_aggression' | 'arms_limitation' | 'nuclear_test_ban'
+  | 'reserve_currency';
 export type Vote = 'yes' | 'no' | 'abstain';
 export interface Speech { by: string; stance: Vote; text: string }
 export interface Proposal { id: string; kind: ResolutionKind; by: string; target?: string; turn: number; votes: Record<string, Vote>; speeches: Speech[] }
@@ -512,7 +514,7 @@ export interface GameState {
   oilPrice?: number;        // world oil price, development per barrel-unit at par
   oilHistory?: number[];
   oilShockUntil?: number;
-  victoryTrack?: { econ: Record<string, number> };
+  victoryTrack?: { econ: Record<string, number>; hold?: Record<string, number> };   // hold: "pid:road" -> turns a reached victory has been kept
   winner: string | null;
   winReason: string | null;
 }
