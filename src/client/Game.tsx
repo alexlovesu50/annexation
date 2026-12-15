@@ -64,6 +64,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const p = s.players.find((x) => x.id === me)!;
   setPriceLevel(p?.fin?.priceLevel);
   const [sel, setSel] = useState<number | null>(null);
+  const [ctlOpen, setCtlOpen] = useState(false);   // map options menu (top left of the map)
   const [selUnits, setSelUnits] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState<Tab>('command');
   // the command panel can be lowered out of the way; it then shows only the chosen tile's essentials
@@ -247,11 +248,14 @@ export function Game({ s, me }: { s: GameState; me: string }) {
               <button className="small" onClick={() => { setSelUnits(new Set()); setPendingDest(null); }}>Clear</button>
             </div>
           )}
-          <div className="mapctl">
-            <button className="small" onClick={() => setView(view === 'globe' ? 'flat' : 'globe')}>{view === 'globe' ? '2D map' : '3D globe'}</button>
-            <button className="small" onClick={() => setMode(mode === 'terrain' ? 'political' : 'terrain')}>{mode === 'terrain' ? 'Political view' : 'Terrain view'}</button>
-            <button className={'small' + (mode === 'diplomacy' ? ' primary' : '')} onClick={() => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy')}>{mode === 'diplomacy' ? 'Political view' : 'Diplomatic map'}</button>
-            <button className="small" data-tip={classicModels() ? 'Switch to the detailed unit and satellite models' : 'Switch back to the original simple models'} onClick={() => setClassicModels(!classicModels())}>{classicModels() ? 'New models' : 'Classic models'}</button>
+          <div className={'mapctl' + (ctlOpen ? ' open' : '')}>
+            <button className="small mapctl-toggle" aria-expanded={ctlOpen} aria-label="Map options" onClick={() => setCtlOpen(!ctlOpen)}>🗺<span className="arrow">▾</span></button>
+            {ctlOpen && <div className="mapctl-menu">
+            <button className="small" onClick={() => setView(view === 'globe' ? 'flat' : 'globe')}>{view === 'globe' ? <>🗺 {'2D map'}</> : <>🌐 {'3D globe'}</>}</button>
+            <button className="small" onClick={() => setMode(mode === 'terrain' ? 'political' : 'terrain')}>{mode === 'terrain' ? <>🏳 {'Political view'}</> : <>⛰ {'Terrain view'}</>}</button>
+            <button className={'small' + (mode === 'diplomacy' ? ' primary' : '')} onClick={() => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy')}>{mode === 'diplomacy' ? <>🏳 {'Political view'}</> : <>🕊 {'Diplomatic map'}</>}</button>
+            <button className="small" data-tip={classicModels() ? 'Switch to the detailed unit and satellite models' : 'Switch back to the original simple models'} onClick={() => setClassicModels(!classicModels())}>{classicModels() ? <>✨ {'New models'}</> : <>🧊 {'Classic models'}</>}</button>
+            </div>}
           </div>
           <div className="legend">
             {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: x.color }} />{x.name}{!x.alive && ' ☠'}</span>)}
@@ -340,9 +344,9 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       <button className="small iconbtn" data-tip="Compare nations: economy, population, science and defence." onClick={() => setPower(true)}><Icon n="power" /><span className="lbl"> Power</span></button>
       {power && <><PowerPanel s={s} me={p.id} onClose={() => setPower(false)} /><Tutorial id="power" /></>}
       <div className="grow" />
-      {negLeft !== null && <span>🕊 Negotiation {Math.floor(negLeft / 60)}:{String(negLeft % 60).padStart(2, '0')} <button className="small" onClick={() => act({ t: 'endNegotiation' })}>Vote to end</button></span>}
-      {neg && !neg.endsAt && <span className="muted">{s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate
-        {neg.requestedBy !== p.id && <button className="small" onClick={() => act({ t: 'requestNegotiation' })}>Agree</button>}</span>}
+      {negLeft !== null && <span className="negchip" data-tip="Negotiation in progress">🕊 {Math.floor(negLeft / 60)}:{String(negLeft % 60).padStart(2, '0')} <button className="small" aria-label="Vote to end" onClick={() => act({ t: 'endNegotiation' })}>⏹<span className="lbl"> Vote to end</span></button></span>}
+      {neg && !neg.endsAt && <span className="negchip" data-tip={`${s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate`}>🕊<span className="nm">{s.players.find((x) => x.id === neg.requestedBy)?.name}</span>?
+        {neg.requestedBy !== p.id && <button className="small primary" aria-label="Agree" onClick={() => act({ t: 'requestNegotiation' })}>✓<span className="lbl"> Agree</span></button>}</span>}
       {!neg && p.alive && s.phase !== 'gameover' && s.turn > 0 && <button className="small" data-tip={HELP.negotiate} disabled={s.negotiationsThisTurn >= 2} onClick={() => act({ t: 'requestNegotiation' })}>🕊<span className="lbl"> Call negotiation</span></button>}
       {simultaneous && p.alive && (
         <>
@@ -362,7 +366,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       <button className="small iconbtn" data-tip="Explain this screen again." aria-label="Help" onClick={replayTutorial}>?</button>
       <LangToggle className="small iconbtn" />
       <button className="small" title={rejoinLink()} aria-label="Copy rejoin link" onClick={() => { navigator.clipboard?.writeText(rejoinLink()); }}>🔗<span className="lbl"> Copy rejoin link</span></button>
-      <button className="small leave" onClick={() => { if (confirm('Leave to the home screen? The game is saved: continue it any time from "Your games".')) leaveRoom(); }}>⏻<span className="lbl"> Leave</span></button>
+      <button className="small leave" onClick={() => { if (confirm('Leave to the home screen? The game is saved: continue it any time from "Your games".')) leaveRoom(); }} aria-label="Leave"><svg className="ico" viewBox="0 0 16 16" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M8 1.8v6" /><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0" /></svg><span className="lbl"> Leave</span></button>
     </div>
   );
 }
