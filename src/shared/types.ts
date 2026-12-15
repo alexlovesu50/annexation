@@ -205,7 +205,10 @@ export interface Player {
   boughtUnits?: number;            // new units this turn (arms limitation)
 }
 
-export interface Bond { id: string; amount: number; rate: number; issued: number; due: number }
+export type Sector = 'agri' | 'energy' | 'industry' | 'defense' | 'tech' | 'consumer';
+/** A stock-market sector: its index, earnings, and the inputs that last moved it. */
+export interface SectorState { idx: number; earn: number; out: number; cap: number; hist?: number[]; drivers?: Record<string, number> }
+export interface Bond { id: string; amount: number; rate: number; issued: number; due: number; held?: Record<string, number> } // held: the part other nations bought
 export interface Finance {
   gdp: number;            // output last turn, in development
   prevGdp: number;
@@ -222,10 +225,14 @@ export interface Finance {
   lastCities?: number;
   priceLevel?: number;    // 1 = prices at the start of the game
   lastOil?: number;       // oil produced last turn (pollution)
+  lastIncome?: { grain: number; iron: number; oil: number; uranium: number };
   inflation?: number;     // annual rate, percent (4 turns = 1 year)
   creditSupport?: number; // money put into backing the credit market (fades by half each turn)
   qeThisTurn?: number;    // bonds the central bank bought back with new money this turn
   supportThisTurn?: number;
+  bondBid?: { budget: number; minYield: number }; // standing order for other nations' new bonds
+  bondBoughtThisTurn?: number;
+  sectors?: Partial<Record<Sector, SectorState>>;
 }
 
 export type Phase =
@@ -464,10 +471,11 @@ export type Action =
   | { t: 'researchSpace' }
   | { t: 'research'; tech: TechId }
   | { t: 'issueBonds'; amount: number }
+  | { t: 'setBondBid'; budget: number; minYield: number }
   | { t: 'repayBond'; bondId: string }
   | { t: 'setPolicyRate'; rate: number }
   | { t: 'tradeGold'; tonnes: number }
-  | { t: 'invest'; nation: string; dev: number }
+  | { t: 'invest'; nation: string; dev: number; sector?: Sector }
   | { t: 'divest'; nation: string; shares: number }
   | { t: 'creditSupport'; dev: number }
   | { t: 'quantitativeEasing'; amount: number }

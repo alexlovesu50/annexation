@@ -116,6 +116,7 @@ function collectResources(s: GameState, first: boolean) {
     oil = Math.floor(oil * worldOilFactor(s));
     const f = finOf(p);
     f.lastOil = oil;
+    f.lastIncome = { grain, iron, oil, uranium };
     f.prevGdp = f.gdp; f.gdp = money(dev / priceOf(p) + (grain + iron + oil) / 2); // real output
     dev = money(Math.max(0, dev - p.pendingDevLoss * priceOf(p)));
     p.pendingDevLoss = 0;

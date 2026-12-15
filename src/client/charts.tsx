@@ -143,3 +143,19 @@ export function powerHistory(gameId: string): { first: number; byNation: (id: st
   const first = turns[0], last = turns.at(-1)!;
   return { first, byNation: (id) => Array.from({ length: last - first + 1 }, (_, i) => h[first + i]?.[id] ?? null) };
 }
+
+/** One bar split into shares (each nation's part, then contested and unheld), labelled below. */
+export function ShareBar({ parts, total }: { parts: { id: string; label: string; value: number; color: string; me?: boolean; hatch?: boolean }[]; total: number }) {
+  const shown = parts.filter((p) => p.value > 0);
+  return (
+    <div className="chart sharebar">
+      <div className="sb-track">
+        {shown.map((p) => <i key={p.id} className={(p.me ? 'me' : '') + (p.hatch ? ' hatch' : '')} style={{ width: `${(100 * p.value) / Math.max(1, total)}%`, background: p.hatch ? undefined : p.color }}
+          data-tip={`${p.label}: ${p.value} (${Math.round((100 * p.value) / Math.max(1, total))}%)`} />)}
+      </div>
+      <div className="sb-legend">
+        {shown.map((p) => <span key={p.id} className={p.me ? 'me' : ''}><i className={p.hatch ? 'hatch' : ''} style={{ background: p.hatch ? undefined : p.color }} />{p.label} <b>{(100 * p.value) / Math.max(1, total) < 1 ? '<1' : Math.round((100 * p.value) / Math.max(1, total))}%</b></span>)}
+      </div>
+    </div>
+  );
+}

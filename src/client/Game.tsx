@@ -257,12 +257,15 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             <button className="small" onClick={() => setView(view === 'globe' ? 'flat' : 'globe')}>{view === 'globe' ? <>🗺 {'2D map'}</> : <>🌐 {'3D globe'}</>}</button>
             <button className="small" onClick={() => setMode(mode === 'terrain' ? 'political' : 'terrain')}>{mode === 'terrain' ? <>🏳 {'Political view'}</> : <>⛰ {'Terrain view'}</>}</button>
             <button className={'small' + (mode === 'diplomacy' ? ' primary' : '')} onClick={() => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy')}>{mode === 'diplomacy' ? <>🏳 {'Political view'}</> : <>🕊 {'Diplomatic map'}</>}</button>
+            <button className={'small' + (mode === 'air' ? ' primary' : '')} data-tip="Who holds the skies: fighters, bombers, air defence and airbases, from the forces you can see." onClick={() => setMode(mode === 'air' ? 'political' : 'air')}>✈ {'Air control'}</button>
+            <button className={'small' + (mode === 'sea' ? ' primary' : '')} data-tip="Who holds the seas: warships, submarines and carriers, from the forces you can see." onClick={() => setMode(mode === 'sea' ? 'political' : 'sea')}>⚓ {'Sea control'}</button>
             <button className="small" data-tip={classicModels() ? 'Switch to the detailed unit and satellite models' : 'Switch back to the original simple models'} onClick={() => setClassicModels(!classicModels())}>{classicModels() ? <>✨ {'New models'}</> : <>🧊 {'Classic models'}</>}</button>
             </div>}
           </div>
           <div className="legend">
             {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: x.color }} />{x.name}{!x.alive && ' ☠'}</span>)}
             {mode === 'diplomacy' && DIPLO_LEGEND.map(([c, l]) => <span key={l} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: c }} />{l}</span>)}
+            {(mode === 'air' || mode === 'sea') && <span className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: '#ef4444' }} />{'contested'} <span className="muted">{'(stronger colour = firmer hold)'}</span></span>}
             {mode === 'terrain' && <span className="row" style={{ gap: 6 }}>
               <span className="swatch" style={{ background: '#76a92a' }} />grain <span className="swatch" style={{ background: '#8792b3' }} />iron
               <span className="swatch" style={{ background: '#7a522c' }} />oil <span className="muted">(brighter = richer)</span></span>}

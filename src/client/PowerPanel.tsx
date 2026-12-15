@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { controlSummary, type Domain } from '../shared/engine/control';
 // Hard-power dashboard: compares nations on economy, population, science and defence.
 // Fair intelligence: the map (cities, resource sources), technology and satellites in orbit are public;
 // other nations' forces count only where you can see them (fog of war), marked "≥ seen".
@@ -9,7 +10,7 @@ import type { GameState, UnitType } from '../shared/types';
 import { contested } from '../shared/engine/helpers';
 import { VALUE } from '../shared/bot/personality';
 import { Icon, type IconName } from './ui-icons';
-import { Bars, CityMap, Donut, Lines, Radar, powerHistory } from './charts';
+import { Bars, CityMap, Donut, ShareBar, Lines, Radar, powerHistory } from './charts';
 
 const LAND: UnitType[] = ['infantry', 'mech', 'tank', 'artillery', 'general'];
 const AIRDEF: UnitType[] = ['sam', 'aaa'];
@@ -114,7 +115,7 @@ export function PowerPanel({ s, me, onClose }: { s: GameState; me: string; onClo
           <div className="grow" />
           <button className="small" onClick={onClose}>Close ✕</button>
         </div>
-        <PowerCharts s={s} ns={ns} />
+        <PowerCharts s={s} ns={ns} onClose={onClose} />
         <details className="power-details"><summary><Icon n="log" /> Details</summary>
         <div className="power-scroll"><table className="power-table">
           <thead><tr><th />{ns.map((n) => <th key={n.id} style={{ color: n.color }}>{n.name}</th>)}</tr></thead>
@@ -148,7 +149,7 @@ export function PowerPanel({ s, me, onClose }: { s: GameState; me: string; onClo
 
 const sl = (n: NationPower, v: number) => ({ id: n.id, label: n.name, value: v, color: n.color, me: n.me });
 
-function PowerCharts({ s, ns }: { s: GameState; ns: NationPower[] }) {
+function PowerCharts({ s, ns, onClose }: { s: GameState; ns: NationPower[]; onClose: () => void }) {
   const me = ns.find((n) => n.me);
   const hist = powerHistory(s.id);
   const gdp = (n: NationPower) => n.income.dev + n.income.grain + n.income.iron + n.income.oil;
@@ -176,11 +177,38 @@ function PowerCharts({ s, ns }: { s: GameState; ns: NationPower[] }) {
         <h4><Icon n="battle" /> Forces <Icon n="eye" size={12} style={{ opacity: 0.6 }} /></h4>
         <Bars data={[...ns].sort((x, y) => y.military - x.military).map((n) => sl(n, n.military))} />
       </div>
+      <ControlCard s={s} ns={ns} domain="air" onClose={onClose} />
+      <ControlCard s={s} ns={ns} domain="sea" onClose={onClose} />
       <div className="viz-card wide">
         <h4><Icon n="city" /> Cities</h4>
         <CityMap s={s} />
         <Donut size={96} data={ns.map((n) => sl(n, n.cities))} center={<b>{ns.reduce((a, n) => a + n.cities, 0)}</b>} unit=" 🏙" />
       </div>
+    </div>
+  );
+}
+
+/** Air or sea control: share of the map each side holds, power in the domain, and the hottest contested spots. */
+function ControlCard({ s, ns, domain, onClose }: { s: GameState; ns: NationPower[]; domain: Domain; onClose: () => void }) {
+  const sum = controlSummary(s, domain);
+  const free = sum.scope - sum.contested - Object.values(sum.held).reduce((a, x) => a + x, 0);
+  const others = s.players.filter((p) => !ns.some((n) => n.id === p.id));
+  const parts = [
+    ...ns.map((n) => ({ id: n.id, label: n.name, value: sum.held[n.id] ?? 0, color: n.color, me: n.me })),
+    ...others.map((p) => ({ id: p.id, label: p.name, value: sum.held[p.id] ?? 0, color: p.color })),
+    { id: 'contested', label: 'Contested', value: sum.contested, color: '#ef4444', hatch: true },
+    { id: 'free', label: 'Nobody', value: free, color: 'rgba(148,163,184,.25)' },
+  ];
+  return (
+    <div className="viz-card">
+      <h4>{domain === 'air' ? '✈' : '⚓'} {domain === 'air' ? 'Air control' : 'Sea control'} <Icon n="eye" size={12} style={{ opacity: 0.6 }} /></h4>
+      <ShareBar parts={parts} total={sum.scope} />
+      <Bars data={[...ns].sort((x, y) => (sum.total[y.id] ?? 0) - (sum.total[x.id] ?? 0)).map((n) => sl(n, Math.round(sum.total[n.id] ?? 0)))} />
+      {sum.hot.length > 0 && <div className="hotspots">
+        <span className="muted">🔥 {'Contested'}:</span>
+        {sum.hot.map((t) => <button key={t} className="small" onClick={() => { window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: domain })); window.dispatchEvent(new CustomEvent('annex:select', { detail: t })); onClose(); }}>{TILES[t].name}</button>)}
+      </div>}
+      <button className="small" onClick={() => { window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: domain })); onClose(); }}>🗺 {'Show on the map'}</button>
     </div>
   );
 }

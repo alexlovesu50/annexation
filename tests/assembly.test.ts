@@ -27,6 +27,7 @@ describe('World Assembly', () => {
     expect(votesOf(P(s, 'p1'))).toBeGreaterThan(1.5);
     t = structuredClone(s); resolveAssembly(t);
     expect(inForce(t, 'free_trade')).toBe(true);
+    if (t.world?.epidemic) t.world.epidemic = undefined;              // a random epidemic is not what this checks
     expect(worldDevFactor(t, P(t, 'p1'))).toBeCloseTo(1.04);
     expect(relationOf(t, 'p1', 'p2')).toBeLessThan(0);                // they opposed us
     expect(s.assembly!.proposals[0].speeches[0].text).toMatch(/rich/);

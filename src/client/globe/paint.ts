@@ -3,7 +3,8 @@ import { MAP, TILES } from '../../shared/map';
 import type { GameState } from '../../shared/types';
 import { tileGeoms } from './geo';
 import { coveredBy, observedTiles } from '../../shared/engine/space';
-import { diploColor, type MapMode } from '../diplomap';
+import { controlFill, diploColor, type MapMode } from '../diplomap';
+import { controlMap } from '../../shared/engine/control';
 
 export const TEX_W = 4096, TEX_H = 2048;
 const S = TEX_W / MAP.width; // px per map unit
@@ -94,6 +95,7 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
   // fog of war: what this player can see, and what its satellites watch (§8)
   const seen = me && s.phase !== 'lobby' && s.players.some((p) => p.id === me) ? observedTiles(s, me) : null;
   const satView = me ? coveredBy(s, me) : new Set<number>();
+  const ctl = mode === 'air' || mode === 'sea' ? controlMap(s, mode) : null;
   const capitals = new Map<number, string>();
   for (const p of s.players) {
     const t = p.capitalTile ?? (p.capitalGeneral ? s.units[p.capitalGeneral]?.tile : undefined);
@@ -119,6 +121,15 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       }
       if (t.desolate) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fill(geoms[t.id].path); }
       c.strokeStyle = 'rgba(8,12,18,.8)'; c.lineWidth = 0.9; c.stroke(geoms[t.id].path);
+    }
+    // air / sea control: every territory in the holder's colour, contested ones in red
+    if (ctl) for (const t of TILES) {
+      if (!onCanvas(geoms[t.id].box, dx, 2)) continue;
+      const fill = controlFill(ctl[t.id], colors);
+      if (mode === 'sea' && t.kind === 'land') { c.fillStyle = 'rgba(12,16,24,.55)'; c.fill(geoms[t.id].path); continue; }
+      if (!fill) { if (t.kind === 'land') { c.fillStyle = 'rgba(30,36,46,.6)'; c.fill(geoms[t.id].path); } continue; }
+      c.fillStyle = fill; c.fill(geoms[t.id].path);
+      if (ctl[t.id].contested) { c.strokeStyle = '#fca5a5'; c.lineWidth = 1.4; c.setLineDash([3, 2]); c.stroke(geoms[t.id].path); c.setLineDash([]); }
     }
     // fog: unseen territories are dimmed and hatched; satellite coverage gets a cyan rim
     if (seen) for (const t of TILES) {

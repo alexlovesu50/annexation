@@ -54,7 +54,8 @@ export function respondTrade(s: GameState, pid: string, tradeId: string, accept:
   s.trades = s.trades.filter((x) => x.id !== tradeId);
   if (!accept) { systemChat(s, `${nameOf(s, pid)} declined your trade.`, [t.from]); return; }
   check(tradeOpen(s), 'Trading is closed');
-  validateBundle(s, t.from, t.give);
+  // the proposer spent what it offered since: the offer lapses (it is not the accepter's fault)
+  try { validateBundle(s, t.from, t.give); } catch { systemChat(s, `${nameOf(s, t.from)} can no longer deliver what it offered; the trade lapsed.`, [t.from, t.to]); return; }
   validateBundle(s, t.to, t.take);
   transfer(s, t.from, t.to, t.give);
   transfer(s, t.to, t.from, t.take);

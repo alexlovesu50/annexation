@@ -2,7 +2,8 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { MAP, TILES } from '../shared/map';
 import type { GameState, UnitType } from '../shared/types';
 import { UNITS, UNIT_ORDER } from '../shared/data';
-import { diploColor, type MapMode } from './diplomap';
+import { controlFill, diploColor, type MapMode } from './diplomap';
+import { controlMap } from '../shared/engine/control';
 
 // terrain colours by natural deposit; richness makes the colour more vivid
 const DEPOSIT_FILL: Record<string, string[]> = {
@@ -134,11 +135,12 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { setTimeout(() => { drag.current = null; }, 0); }}
       onMouseLeave={() => onHover?.(null)}>
       <Base />
-      {TILES.map((t) => {
+      {(() => { const ctl = mode === 'air' || mode === 'sea' ? controlMap(s, mode) : null; return TILES.map((t) => {
         const ts = s.tiles[t.id];
         const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
         let fill: string;
-        if (t.kind === 'sea') fill = t.id % 3 ? 'var(--sea)' : 'var(--sea2)';
+        if (ctl) fill = (mode === 'sea' && t.kind === 'land') ? '#1a1f28' : controlFill(ctl[t.id], colors) ?? (t.kind === 'sea' ? 'var(--sea)' : '#2a303b');
+        else if (t.kind === 'sea') fill = t.id % 3 ? 'var(--sea)' : 'var(--sea2)';
         else if (mode === 'diplomacy') fill = owners.length === 1 ? diploColor(s, me, owners[0][0]) + 'c0' : owners.length > 1 ? '#6b7280' : '#23282f';
         else if (mode === 'political' && owners.length === 1) fill = colors[owners[0][0]] + 'b0';
         else if (mode === 'political' && owners.length > 1) fill = '#6b7280';
@@ -150,7 +152,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
             {t.desolate && <path d={t.path} fill="url(#hatch)" pointerEvents="none" />}
           </g>
         );
-      })}
+      }); })()}
       {/* highlight layer drawn above all territories so outlines are not covered by neighbours */}
       <g pointerEvents="none">
         {TILES.filter((t) => highlight.has(t.id) || attackable.has(t.id)).map((t) => {

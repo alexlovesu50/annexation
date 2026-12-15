@@ -11,6 +11,7 @@ import { act } from './net';
 import { Cost, canAfford } from './help';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
+import { BondAuctionView, BondBook, SectorMarkets } from './MarketPanels';
 
 export function PolicyPanel({ s, p }: { s: GameState; p: Player }) {
   const buying = s.phase === 'econ_purchase';
@@ -20,6 +21,7 @@ export function PolicyPanel({ s, p }: { s: GameState; p: Player }) {
       <StatePanel s={s} p={p} />
       <Arts s={s} p={p} buying={buying} />
       <Markets s={s} p={p} />
+      <SectorMarkets s={s} p={p} buying={buying} />
       <Treasury s={s} p={p} buying={buying} />
       <ScienceTree p={p} buying={buying} />
     </>
@@ -190,15 +192,17 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         <span className="muted">{`at ${quote}%/yr · pays ${coupon(amt, quote)}/turn for ${BOND_TERM / TURNS_PER_YEAR} years`}</span>
         <button className="small" disabled={!buying || defaulted(s, p)} onClick={() => act({ t: 'issueBonds', amount: amt })}>Issue</button>
       </div>
-      {quote - yieldQuote(s, p) >= 2 && <div className="muted" style={{ fontSize: 12 }}>Issuing this much at once pushes the yield up sharply. Smaller issues over several turns are cheaper.</div>}
+      {!defaulted(s, p) && <BondAuctionView s={s} p={p} amount={amt} />}
       <Info text="Borrowed money can build (which heats prices), steady your markets, or be invested abroad." />
       {f.bonds.length > 0 && <div className="bondlist">
         {f.bonds.map((b) => (
           <div key={b.id} className="row" style={{ gap: 6, fontSize: 12.5 }}>
-            <span className="grow">{`${b.amount} at ${b.rate}% · due turn ${b.due}`}</span>
+            <span className="grow">{`${b.amount} at ${b.rate}% · due turn ${b.due}`}{b.held ? <small className="muted"> 🌐</small> : null}</span>
             <button className="small" disabled={!buying || p.res.dev < b.amount} onClick={() => act({ t: 'repayBond', bondId: b.id })}>Repay</button>
           </div>))}
       </div>}
+
+      <BondBook s={s} p={p} buying={buying} />
 
       <div className="fin-row">
         <span>Gold</span>
