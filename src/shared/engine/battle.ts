@@ -4,7 +4,7 @@ import { TILES, hexDistance, isLand, isSea } from '../map';
 import { pick, rand, shuffle } from '../rng';
 import { addSupport, createWego, runRound, satRecon, setOrders, survivors, type Order } from '../wego/sim';
 import { coveredBy, leoOver } from './space';
-import { wegoInput } from '../wego/ai';
+import { planOrders, wegoInput } from '../wego/ai';
 import { battleConditions, visibility } from '../wego/conditions';
 import type { Battle, GameState, RaidTarget, SourceKey, Side, TMove, Unit } from '../types';
 import {
@@ -59,13 +59,14 @@ function newBattle(s: GameState, tile: number, domain: Battle['domain'], attacke
   };
 }
 
-/** Human who plays a side: the owner, or a random uninvolved human for independents. */
+/** Who plays a side: the owner (independents are run by the AI, except in air battles where an uninvolved human does). */
 export function actorFor(s: GameState, b: Battle, owner: string): string {
   return b.controller?.[owner] ?? owner;
 }
 
 function assignControllers(s: GameState, b: Battle) {
   b.controller = {};
+  if (b.domain !== 'air') return; // land and sea battles: the AI commands independents (see independentOrders)
   for (const o of [b.attacker, b.defender]) {
     if (getPlayer(s, o).isIndependent) {
       const busy = new Set([b.attacker, b.defender]);
@@ -167,7 +168,7 @@ function startSetup(s: GameState, b: Battle) {
     finishBattle(s, b, !aN ? 'D' : 'A', !aN ? 'attacker had no combat units' : 'defender had no combat units');
     return;
   }
-  if (b.domain === 'land') startWego(s, b); // land battles are always fought on the real terrain (realism v2)
+  if (b.domain !== 'air') startWego(s, b); // land and sea battles are fought on the real ground or open water (realism v2)
 }
 
 // ---------- Realism v2: WEGO battle on the real terrain ----------
@@ -182,9 +183,21 @@ function startWego(s: GameState, b: Battle) {
   b.wegoReady = [];
   b.stage = 'fight';
   const hh = String(Math.floor(cond.hour)).padStart(2, '0') + ':' + String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0');
-  b.log.push(`Battle on the real ground of ${TILES[b.tile].name}, ${hh} local time, ${cond.sky}. Both sides give orders, then each 15-minute round plays out at once.`);
+  b.log.push(`${b.domain === 'sea' ? 'Naval battle off' : 'Battle on the real ground of'} ${TILES[b.tile].name}, ${hh} local time, ${cond.sky}. Both sides give orders, then each 15-minute round plays out at once.`);
   const hasA = b.wego.units.some((u) => u.side === 'A'), hasD = b.wego.units.some((u) => u.side === 'D');
-  if (!hasA || !hasD) finishBattle(s, b, hasA ? 'A' : 'D', 'no ground forces to contest the territory');
+  if (!hasA || !hasD) { finishBattle(s, b, hasA ? 'A' : 'D', b.domain === 'sea' ? 'no warships to contest the sea' : 'no ground forces to contest the territory'); return; }
+  independentOrders(s, b);
+}
+
+/** Independent states are commanded by the AI at once, so nobody waits on them. */
+function independentOrders(s: GameState, b: Battle) {
+  if (!b.wego || b.wego.result) return;
+  for (const o of [b.attacker, b.defender]) {
+    if (!getPlayer(s, o).isIndependent || b.wegoReady!.includes(o)) continue;
+    const side: Side = o === b.attacker ? 'A' : 'D';
+    setOrders(b.wego, side, planOrders(b.wego, side, 'neutral'));
+    b.wegoReady!.push(o);
+  }
 }
 
 export function wegoOrders(s: GameState, pid: string, battleId: string, orders: Record<string, Order>, ready: boolean) {
@@ -257,7 +270,7 @@ function playWegoRound(s: GameState, b: Battle) {
   const before = w.log.length;
   runRound(w);
   for (const l of w.log.slice(before)) b.log.push(l);
-  if (!w.result) return;
+  if (!w.result) { independentOrders(s, b); return; }
   const left = survivors(w);
   let lost = 0;
   for (const [id, str] of Object.entries(left)) if (str === 0 && s.units[id]) { removeUnit(s, id, 'destroyed in battle'); lost++; }

@@ -79,6 +79,9 @@ export function placeName(name: string, lang = getLang()) {
 // ---------- on-screen translation ----------
 const SIZE_KO: Record<string, string> = { Small: '소형', Medium: '중형', Large: '대형', Huge: '초대형' };
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
+  [/^R(\d+): barrage from (\S+) — (\d+) units? caught in the blast, (\d+) lost strength$/, (_, r, u, n, h) => `R${r}: ${u} 포격 — 폭발 범위에 ${n}개 유닛, ${h}개 전력 손실`],
+  [/^R(\d+): barrage from (\S+) — fell on empty ground$/, (_, r, u) => `R${r}: ${u} 포격 — 빈 땅에 떨어짐`],
+  [/^R(\d+): (fighter|bomber) (\S+) strikes (\w+) (\S+)(?: and (\d+) more nearby)? — (?:(\d+) hit|missed)$/, (_, r, a, id, ty, tid, more, hit) => `R${r}: ${a === 'bomber' ? '폭격기' : '전투기'} ${id}가 ${tr(ty.charAt(0).toUpperCase() + ty.slice(1))} ${tid}${more ? ` 외 주변 ${more}개` : ''} 공습 — ${hit ? `${hit}개 명중` : '빗나감'}`],
   [/^(\d)\/4 marks of financial hegemony, kept (\d+)\/(\d+) turns$/, (_, m, x, y) => `금융 패권 조건 ${m}/4 · ${x}/${y}턴 유지`],
   [/^⚠ (.+) has reached a (.+): it wins if it keeps it for (\d+) turns\.$/, (_, n, v, t) => `⚠ ${n}이(가) ${tr(v)}에 도달했어요: ${t}턴을 지키면 승리해요.`],
   [/^⚠ (.+): (.+) — (\d+) turns to stop it\.$/, (_, n, v, t) => `⚠ ${n}: ${tr(v)} — 막을 시간 ${t}턴`],

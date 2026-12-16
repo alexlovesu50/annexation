@@ -252,6 +252,10 @@ export function Game({ s, me }: { s: GameState; me: string }) {
                   {s.phase === 'mil_move' && movers.some((u) => UNITS[u.type].domain === 'air') && (
                     <select value={altitude} onChange={(e) => setAltitude(e.target.value as 'high' | 'low')} style={{ fontSize: 12 }} title="High: safe from AA guns, easier for radar. Low: under the radar horizon, exposed to AA guns and small arms.">
                       <option value="high">High altitude</option><option value="low">Low altitude</option></select>)}
+                  {s.phase === 'mil_move' && movers.some((u) => UNITS[u.type].domain === 'air') && (
+                    <small className="alt-note">{altitude === 'high'
+                      ? 'High: AA guns and small arms cannot reach you, but radar sees you from far off and SAMs hit at full strength.'
+                      : 'Low: under the radar horizon (far less often detected from a distance) and SAMs hit 40% less, but AA guns and infantry over the target can shoot you down.'}</small>)}
                   {strikeOptions.length > 0 && (
                     <label className="row" style={{ gap: 4, fontSize: 12 }}>Strike
                       <select value={raid ?? ''} onChange={(e) => setRaid((e.target.value || null) as RaidTarget | null)} style={{ fontSize: 12 }}>

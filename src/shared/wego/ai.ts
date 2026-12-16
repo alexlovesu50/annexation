@@ -90,6 +90,25 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
   };
   const support = (u: WUnit, to: [number, number]): Order => (d2(u, to[0], to[1]) > 300 ? { k: 'move', to, speed: 'normal' } : { k: 'hold' });
 
+  // ---- at sea: no cover to use, so it is all about range - close to where our guns outreach theirs and hold there ----
+  if (mine.some((u) => stat(u).naval)) {
+    const aim: [number, number] = groups.length ? [groups[0].x, groups[0].y] : side === 'A' ? b.objective : [S / 2, S / 2];
+    for (const u of mine) {
+      const st = stat(u), w = st.weapon, e = nearest(u);
+      if (!w) { out[u.id] = support(u, backOff(cx, cy, 1500)); continue; } // carriers and transports keep behind the line
+      if (e) {
+        const d = d2(u, e.x, e.y), theirs = stat(e.u).weapon, reach = w.atRange ?? w.range, their = theirs ? theirs.atRange ?? theirs.range : 0;
+        // longer guns and the faster ship: open the distance; otherwise press in to our stand-off and fire
+        if (reach > their * 1.3 && d < their * 1.1 && u.str >= 2 && st.speed[1] > stat(e.u).speed[1]) { out[u.id] = { k: 'move', to: backOff(u.x, u.y, 1500), speed: 'fast' }; continue; }
+        if (side === 'D' && d > reach * 1.2 && T.counter < 0.3 && d2(u, b.objective[0], b.objective[1]) < 2500) { out[u.id] = { k: 'overwatch', bearing: Math.round(bearing(u.x, u.y, e.x, e.y)), arc: 180 }; continue; }
+        out[u.id] = { k: 'assault', to: [Math.round(e.x), Math.round(e.y)] };
+        continue;
+      }
+      out[u.id] = side === 'A' ? { k: 'assault', to: [Math.round(aim[0]), Math.round(aim[1])] } : { k: 'overwatch', bearing: { N: 0, E: 90, S: 180, W: 270 }[homeEdge(f, 'A')], arc: 200 };
+    }
+    return out;
+  }
+
   if (side === 'A') {
     // objective: the group that is closest and weakest relative to our strength (concentration of force)
     const obj = groups.length

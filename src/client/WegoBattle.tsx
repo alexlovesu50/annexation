@@ -14,13 +14,15 @@ import { HELP } from './help';
 import { SUPPORT_MAX, supportCandidates } from '../shared/engine/battle';
 import { TILES } from '../shared/map';
 import { Icon } from './ui-icons';
+import { t } from './i18n';
+import { BLAST_R } from '../shared/wego/stats';
 
 type Mode = null | 'move' | 'fast' | 'careful' | 'assault' | 'overwatch' | 'fire' | 'smoke';
 const PLAY_S = 20;                     // seconds of playback for one 15-minute round
 const MODE_HELP: Record<Exclude<Mode, null>, string> = {
   move: 'Click the ground to move there', fast: 'Click the ground: fast move (no firing on the way)', careful: 'Click the ground: careful move (harder to spot, fires on the way)',
   assault: 'Click the ground: advance and stop to fight on contact', overwatch: 'Click the ground: watch that direction and fire first at anything entering it',
-  fire: 'Click the target area: shells land early next round', smoke: 'Click where to lay a smoke screen (blocks sight this round)',
+  fire: 'Click the target area: shells land early next round and hit everything within 250 m, friend or foe', smoke: 'Click where to lay a smoke screen (blocks sight this round)',
 };
 
 export function orderLabel(o: Order, w: WBattle) {
@@ -185,6 +187,28 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       const l = new THREE.Line(geo, m); fxG.add(l);
       fx.push({ o: l, ttl: 0.3, life: 0.3, tick: (k) => { m.opacity = k; } });
     };
+    /** A ring on the ground showing the area a barrage or bomb run covers, flashing out then fading. */
+    const ring = (x: number, y: number, r: number, col: number, life = 2.2) => {
+      const g = new THREE.RingGeometry(r / 1000 - 0.012, r / 1000, 48); g.rotateX(-Math.PI / 2);
+      const m = new THREE.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(r / 1000, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.2, depthWrite: false, depthTest: false }));
+      const grp = new THREE.Group(); grp.add(new THREE.Mesh(g, m), fill); grp.position.copy(toWorld(x, y, 0.05)); grp.renderOrder = 6; fxG.add(grp);
+      fx.push({ o: grp, ttl: life, life, tick: (k) => { const sc = k > 0.85 ? 0.3 + (1 - k) / 0.15 * 0.7 : 1; grp.scale.setScalar(sc); m.opacity = Math.min(1, k * 1.6); (fill.material as THREE.MeshBasicMaterial).opacity = 0.22 * k; } });
+    };
+    /** Floating text over a unit or a spot: what a strike or barrage did ("-1", "MISS"). */
+    const tag = (pos: THREE.Vector3, text: string, col: string, life = 1.8) => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 72;
+      const x = c.getContext('2d')!;
+      x.font = '800 44px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,.75)'; x.strokeText(text, 128, 38); x.fillStyle = col; x.fillText(text, 128, 38);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false });
+      const sp = new THREE.Sprite(m); sp.scale.set(0.5, 0.14, 1); sp.renderOrder = 12;
+      const y0 = pos.y + 0.25; sp.position.copy(pos); fxG.add(sp);
+      fx.push({ o: sp, ttl: life, life, tick: (k) => { sp.position.y = y0 + (1 - k) * 0.25; m.opacity = Math.min(1, k * 2.5); } });
+    };
+    /** Shots worth labelling: artillery shells and air strikes (rifle fire would clutter the field). */
+    const heavy = (id?: string) => { const W = live.current.w; return !!id && (W.air.some((a) => a.id === id) || !!W.units.find((u) => u.id === id && stat(u).indirect)); };
     const smokeSprites: THREE.Sprite[] = [];
     const smokeMat = new THREE.SpriteMaterial({ map: glow, color: 0xd8dde3, transparent: true, opacity: 0.55, depthWrite: false });
     const drawSmokes = (list: WBattle['smokes']) => {
@@ -229,8 +253,17 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
           if (a && c) { tracer(a, c, 0xffd27a); puff(a, 0xffc46b, 0.12, 0.18, 0.5); }
           break;
         }
-        case 'loss': case 'hit': { const c = unitPos(e.b, 0.08); if (c) puff(c, e.k === 'loss' ? 0xff7a30 : 0xfff0c0, e.k === 'loss' ? 0.3 : 0.14, 0.6, 1.2); break; }
-        case 'kill': { const c = unitPos(e.b, 0.05); if (c) { puff(c, 0xff5a1f, 0.45, 1.2, 1.5); puff(c, 0x2a2a2a, 0.5, 4, 1.5, false, 0.6); } break; }
+        case 'loss': case 'hit': {
+          const c = unitPos(e.b, 0.08);
+          if (!c) break;
+          puff(c, e.k === 'loss' ? 0xff7a30 : 0xfff0c0, e.k === 'loss' ? 0.3 : 0.14, 0.6, 1.2);
+          if (e.k === 'loss') tag(c, '−1', '#ff6b4a');
+          else if (heavy(e.a)) tag(c, t('No damage'), '#ffe9a8', 1.4);
+          break;
+        }
+        case 'miss': { if (heavy(e.a)) { const c = unitPos(e.b, 0.08); if (c) tag(c, t('Miss'), '#cfd8e3', 1.4); } break; }
+        case 'kill': { const c = unitPos(e.b, 0.05); if (c) { puff(c, 0xff5a1f, 0.45, 1.2, 1.5); puff(c, 0x2a2a2a, 0.5, 4, 1.5, false, 0.6); tag(c, '✖ ' + t('Destroyed'), '#ff4d3a', 2.4); } break; }
+        case 'blast': { ring(e.x!, e.y!, e.r ?? 250, 0xff8a3a); const c = toWorld(e.x!, e.y!, 0.05); puff(c, 0xffd080, 0.9, 0.5, 1); break; }
         case 'impact': {
           const c = toWorld(e.x!, e.y!, 0.03);
           puff(c, 0xffa040, 0.32, 0.5, 1); puff(c, 0x6b5a48, 0.35, 2.2, 1.2, false, 0.2);
@@ -244,7 +277,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
           const from = c.clone().add(new THREE.Vector3(-3, 1.4, -1)), to = c.clone().add(new THREE.Vector3(3, 1.6, 1));
           plane.lookAt(to);
           fx.push({ o: plane, ttl: 1.6, life: 1.6, tick: (k) => { plane.position.lerpVectors(from, to, 1 - k); } });
-          setTimeout(() => { puff(c, 0xffa040, 0.5, 0.7, 1); puff(c, 0x4a4038, 0.6, 3, 1.2, false, 0.4); }, 700 / live.current.speed);
+          setTimeout(() => { puff(c, 0xffa040, 0.5, 0.7, 1); puff(c, 0x4a4038, 0.6, 3, 1.2, false, 0.4); ring(e.x!, e.y!, e.r ?? 60, 0xff5a4a, 1.8); }, 700 / live.current.speed);
           break;
         }
         case 'shotdown': { const a = unitPos(e.a, 0.1); if (a) { const top = a.clone().add(new THREE.Vector3(0.4, 1.4, 0.2)); tracer(a, top, 0xff6040); puff(top, 0xff5020, 0.4, 1, 1); } break; }
@@ -289,12 +322,12 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         if (o.k === 'move') drapeLine([[u.x, u.y], o.to], ORDER_COL[o.speed === 'fast' ? 'fast' : o.speed === 'careful' ? 'careful' : 'move'], !pending);
         else if (o.k === 'assault') drapeLine([[u.x, u.y], o.to], ORDER_COL.assault, !pending);
         else if (o.k === 'overwatch') fan(u, o.bearing, o.arc ?? 120, o.range ?? stat(u).weapon?.range ?? 1000);
-        else if (o.k === 'fire' || o.k === 'smoke') { drapeLine([[u.x, u.y], o.at], ORDER_COL[o.k], true); disc(o.at[0], o.at[1], o.k === 'fire' ? 200 : 220, ORDER_COL[o.k]); }
+        else if (o.k === 'fire' || o.k === 'smoke') { drapeLine([[u.x, u.y], o.at], ORDER_COL[o.k], true); disc(o.at[0], o.at[1], o.k === 'fire' ? BLAST_R : 220, ORDER_COL[o.k]); }
         else if (o.k === 'target') { const t = W.units.find((x) => x.id === o.id); if (t) drapeLine([[u.x, u.y], [t.x, t.y]], ORDER_COL.target, true); }
         else if (o.k === 'retreat') drapeLine([[u.x, u.y], [u.x, u.y]], ORDER_COL.retreat);
       }
       // pending artillery on its way
-      for (const p of W.pending) if (p.side === my) disc(p.at[0], p.at[1], 200, 0xffa040, 0.18);
+      for (const p of W.pending) if (p.side === my) disc(p.at[0], p.at[1], BLAST_R, 0xffa040, 0.18);
     };
 
     // ---- per-frame update ----
@@ -457,7 +490,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
               {hasGun && <button className={mode === 'assault' ? 'on' : ''} onClick={() => setMode('assault')} data-tip={HELP.assault}>Assault</button>}
               {hasGun && <button className={mode === 'overwatch' ? 'on' : ''} onClick={() => setMode('overwatch')} data-tip={HELP.overwatch}>Overwatch</button>}
               <button onClick={() => orderAll({ k: 'hold' })} data-tip={HELP.hold}>Hold</button>
-              <button onClick={() => orderAll({ k: 'dig' })} data-tip={HELP.dig}>Dig in</button>
+              {!selUnits.every((u) => stat(u).naval) && <button onClick={() => orderAll({ k: 'dig' })} data-tip={HELP.dig}>Dig in</button>}
               {hasArty && <button className={mode === 'fire' ? 'on' : ''} onClick={() => setMode('fire')} data-tip={HELP.fire}>Fire mission</button>}
               {hasArty && <button className={mode === 'smoke' ? 'on' : ''} onClick={() => setMode('smoke')} data-tip={HELP.smoke}>Smoke</button>}
               <button className="danger" data-tip={HELP.retreat} onClick={() => orderAll({ k: 'retreat' })}>Retreat</button>

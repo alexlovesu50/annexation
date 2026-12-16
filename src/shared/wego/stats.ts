@@ -20,6 +20,9 @@ export interface WStat {
   foot?: boolean;                    // infantry: towns and woods slow it less
   aura?: number;                     // general: morale radius in metres
   aa?: { range: number; pk: number };
+  naval?: boolean;                   // a ship: moves on water only, cannot dig in
+  sub?: boolean;                     // submarine: hard to see except for anti-submarine ships, safe from shellfire
+  asw?: boolean;                     // anti-submarine: can find and attack submarines
 }
 
 export const WSTAT: Partial<Record<UnitType, WStat>> = {
@@ -30,13 +33,26 @@ export const WSTAT: Partial<Record<UnitType, WStat>> = {
   general:   { speed: [60, 40, 15], armour: [15, 10, 5],    spot: 2500, size: 0.6, aura: 1500 },
   sam:       { speed: [50, 30, 10], armour: [10, 5, 5],     spot: 1000, size: 0.9, aa: { range: 8000, pk: 0.45 } },
   aaa:       { speed: [50, 30, 10], armour: [20, 10, 5],    weapon: { range: 1500, pen: 25, soft: 0.8, rof: 60, acc: 0.4 }, spot: 1800, size: 0.8, aa: { range: 3000, pk: 0.25 } },
+  // ships: speeds in km/h (all three the same, water only), ranges scaled to the 12 km field
+  battleship: { speed: [28, 28, 28], armour: [160, 130, 110], weapon: { range: 9000, pen: 220, soft: 0.9, rof: 120, acc: 0.35 }, spot: 9000, size: 1.5, naval: true, aa: { range: 3000, pk: 0.12 } },
+  cruiser:    { speed: [34, 34, 34], armour: [90, 70, 60],    weapon: { range: 7000, pen: 120, soft: 0.9, rof: 120, acc: 0.22 }, spot: 9000, size: 1.2, naval: true, asw: true, aa: { range: 5000, pk: 0.2 } },
+  destroyer:  { speed: [38, 38, 38], armour: [25, 20, 15],    weapon: { range: 5000, pen: 160, soft: 0.9, rof: 150, acc: 0.22, atRange: 2000 }, spot: 7000, size: 0.9, naval: true, asw: true, aa: { range: 3000, pk: 0.12 } },
+  submarine:  { speed: [18, 18, 18], armour: [10, 10, 10],    weapon: { range: 3000, pen: 260, soft: 0.9, rof: 180, acc: 0.32 }, spot: 4000, size: 0.6, naval: true, sub: true },
+  carrier:    { speed: [30, 30, 30], armour: [70, 55, 45],    spot: 10000, size: 1.6, naval: true, aa: { range: 4000, pk: 0.15 } },
+  transport:  { speed: [22, 22, 22], armour: [5, 5, 5],       spot: 5000, size: 1.3, naval: true },
 };
 
+/** Artillery barrage: everything within this many metres of the aim point is shaken, and may be hit. */
+export const BLAST_R = 250;
+/** Bombers hit an area around their target; fighters hit one unit. */
+export const BOMB_R = 150;
+
 /** Aircraft fly one strike per round over the battlefield (they are not placed on it). */
-export const AIR_STRIKE: Partial<Record<UnitType, { pen: number; soft: number; acc: number; shots: number }>> = {
-  fighter: { pen: 50, soft: 0.6, acc: 0.45, shots: 1 },
-  bomber:  { pen: 90, soft: 0.9, acc: 0.35, shots: 3 },
+export const AIR_STRIKE: Partial<Record<UnitType, { pen: number; soft: number; acc: number; shots: number; shipPen: number }>> = {
+  fighter: { pen: 50, soft: 0.6, acc: 0.45, shots: 1, shipPen: 120 },  // anti-ship missiles against ships
+  bomber:  { pen: 90, soft: 0.9, acc: 0.35, shots: 3, shipPen: 200 },  // torpedoes and heavy bombs against ships
 };
 
 /** Rough combat worth, for AI force ratios and target choice. */
-export const WORTH: Partial<Record<UnitType, number>> = { infantry: 1, mech: 2, tank: 3, artillery: 1.5, general: 0.5, sam: 0.5, aaa: 1, fighter: 2, bomber: 2 };
+export const WORTH: Partial<Record<UnitType, number>> = { infantry: 1, mech: 2, tank: 3, artillery: 1.5, general: 0.5, sam: 0.5, aaa: 1, fighter: 2, bomber: 2,
+  battleship: 4, cruiser: 2.5, destroyer: 1.5, submarine: 2, carrier: 2, transport: 0.5 };

@@ -110,6 +110,7 @@ export function generateBattlefield(tile: number, opts: { from?: number; cities?
   const key = `${tile}|${opts.from ?? ''}|${opts.cities ?? 0}|${profiles[tile] ? 1 : 0}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  if (isSea(tile)) { const sea = seaField(tile, opts.from); cache.set(key, sea); return sea; }
   const prof = profiles[tile] ?? estimateProfile(tile);
   const n = FIELD_N, seed = hash32('field' + tile);
   const height = new Float32Array(n * n), cover = new Uint8Array(n * n);
@@ -242,6 +243,23 @@ export function generateBattlefield(tile: number, opts: { from?: number; cities?
   cache.set(key, field);
   if (cache.size > 24) cache.delete(cache.keys().next().value!);
   return field;
+}
+
+/** Open water for a naval battle; a strip of coast along the edge facing the nearest land, if any. */
+function seaField(tile: number, from?: number): Battlefield {
+  const n = FIELD_N, seed = hash32('sea' + tile), t = TILES[tile];
+  const height = new Float32Array(n * n).fill(-30), cover = new Uint8Array(n * n); // all Cover.Water
+  const detail = fbm(seed, 4), land = t.neighbors.find((x) => !isSea(x));
+  if (land !== undefined) {
+    const a = (bearing(t.x, t.y, TILES[land].x, TILES[land].y) * Math.PI) / 180, dx = Math.sin(a), dy = -Math.cos(a);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const d = (i / (n - 1) - 0.5) * dx + (j / (n - 1) - 0.5) * dy + (detail(i / 10, j / 10) - 0.5) * 0.16;
+      if (d > 0.42) { const k = j * n + i; height[k] = 3 + (d - 0.42) * 260 + detail(i / 4, j / 4) * 25; cover[k] = detail(i / 6 + 9, j / 6) > 0.62 ? Cover.Forest : detail(i / 5, j / 5 + 4) > 0.7 ? Cover.Rock : Cover.Open; }
+    }
+  }
+  let entry: Battlefield['entry'] = null;
+  if (from !== undefined && from !== tile) { const b = bearing(t.x, t.y, TILES[from].x, TILES[from].y); entry = { side: sideOf(b), bearing: b }; }
+  return { tile, n, cell: CELL_M, height, cover, entry, cities: 0, profile: 'estimated' };
 }
 
 /** Map a unit's in-territory position (realism v2 §1) to a battlefield cell. */

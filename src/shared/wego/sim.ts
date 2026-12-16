@@ -2,7 +2,7 @@
 // STEPS fixed steps. Deterministic: all randomness comes from the battle's own seeded generator, state is plain JSON.
 import { COVER_NAME, COVER_VALUE, Cover, generateBattlefield, type Battlefield } from '../battlefield';
 import type { Unit, UnitType } from '../types';
-import { AIR_STRIKE, WSTAT, type WStat } from './stats';
+import { AIR_STRIKE, BLAST_R, BOMB_R, WSTAT, type WStat } from './stats';
 
 export const ROUND_S = 900;              // one round = 15 minutes of battle
 export const STEPS = 40;
@@ -46,7 +46,8 @@ export interface WAir { id: string; owner: string; side: WSide; type: UnitType; 
 
 export interface WEvent {
   s: number;                     // step in the round
-  k: 'fire' | 'hit' | 'miss' | 'loss' | 'kill' | 'pinned' | 'rout' | 'gone' | 'impact' | 'smoke' | 'strike' | 'shotdown';
+  k: 'fire' | 'hit' | 'miss' | 'loss' | 'kill' | 'pinned' | 'rout' | 'gone' | 'impact' | 'blast' | 'smoke' | 'strike' | 'shotdown';
+  r?: number;                    // blast radius in metres ('blast', 'strike')
   a?: string; b?: string; x?: number; y?: number;
 }
 
@@ -122,6 +123,7 @@ export const protection = (f: Battlefield, u: WUnit) => Math.min(0.85, coverAt(f
 /** Metres per second for a unit type entering a cell. 0 = impassable. */
 export function cellSpeed(st: WStat, f: Battlefield, k: number) {
   const [road, open, forest] = st.speed, c = f.cover[k];
+  if (st.naval) return c === Cover.Water ? open / 3.6 : 0;
   const kmh = c === Cover.Road ? road : c === Cover.Open ? open : c === Cover.Farm ? open * 0.9 : c === Cover.Desert ? open * 0.85
     : c === Cover.Forest ? forest : c === Cover.Urban ? (st.foot ? open : open * 0.5) : c === Cover.Wetland ? forest * 0.6
     : c === Cover.Snow ? forest * 0.8 : c === Cover.Rock ? forest * 0.7 : 0;
@@ -224,7 +226,7 @@ export function lineOfSight(f: Battlefield, smokes: WBattle['smokes'], ax: numbe
 const MOVE_SEEN: Record<Speed, number> = { fast: 1, normal: 0.9, careful: 0.7 };
 /** How far `o` can spot `e`, in metres (§3.3). */
 export function spotRange(b: WBattle, f: Battlefield, o: WUnit, e: WUnit) {
-  return stat(o).spot * (0.4 + 0.6 * stat(e).size) * (1 - concealment(f, e)) * (e.moving ? MOVE_SEEN[e.moving] : 0.6) * (e.reveal > 0 ? 2.5 : 1) * (o.moving ? (o.moving === 'careful' ? 0.85 : 0.65) : 1) * (b.visBy?.[o.side] ?? b.vis);
+  return stat(o).spot * (stat(e).sub && !stat(o).asw ? 0.3 : 1) * (0.4 + 0.6 * stat(e).size) * (1 - concealment(f, e)) * (e.moving ? MOVE_SEEN[e.moving] : stat(e).naval && !stat(e).sub ? 1 : 0.6) * (e.reveal > 0 ? 2.5 : 1) * (o.moving && !stat(o).naval ? (o.moving === 'careful' ? 0.85 : 0.65) : 1) * (b.visBy?.[o.side] ?? b.vis);
 }
 /** A low-orbit satellite overhead: enemy units in the open are spotted for the coming round's planning. */
 export function satRecon(b: WBattle, f: Battlefield = fieldOf(b)) {
@@ -235,13 +237,19 @@ export function satRecon(b: WBattle, f: Battlefield = fieldOf(b)) {
     if (b.seen) b.seen[side][e.id] = STEPS;
   }
 }
+/** Aircraft over the field spot from above: enemies in the open, and anything moving outside thick cover. Not at night or in bad weather; never submarines. */
+export function airSees(b: WBattle, f: Battlefield, side: WSide, e: WUnit) {
+  if (!b.air.some((a) => a.side === side && a.alive) || (b.visBy?.[side] ?? b.vis) < 0.45 || stat(e).sub) return false;
+  const c = concealment(f, e);
+  return c < 0.2 || (!!e.moving && c < 0.5) || e.reveal > 0 && c < 0.5;
+}
 function updateSpotting(b: WBattle, f: Battlefield, step = STEPS) {
   for (const side of ['A', 'D'] as WSide[]) {
     const eyes = b.units.filter((u) => u.side === side && present(u));
     const seen: string[] = [];
     for (const e of b.units) {
       if (e.side === side || !present(e)) continue;
-      if (eyes.some((o) => { const d = dist(o, e); return d <= spotRange(b, f, o, e) && lineOfSight(f, b.smokes, o.x, o.y, e.x, e.y); })) {
+      if (airSees(b, f, side, e) || eyes.some((o) => { const d = dist(o, e); return d <= spotRange(b, f, o, e) && lineOfSight(f, b.smokes, o.x, o.y, e.x, e.y); })) {
         seen.push(e.id);
         if (b.seen) b.seen[side][e.id] = step;
         b.intel[side][e.id] = [Math.round(e.x), Math.round(e.y), b.round];
@@ -260,6 +268,15 @@ function dryNear(f: Battlefield, x: number, y: number): [number, number] {
   return cellCenter(f, best);
 }
 
+function wetNear(f: Battlefield, x: number, y: number): [number, number] {
+  const k = cellIdx(f, x, y);
+  if (f.cover[k] === Cover.Water) return [x, y];
+  let best = k, bd = Infinity;
+  for (let q = 0; q < f.cover.length; q++) if (f.cover[q] === Cover.Water) { const [cx, cy] = cellCenter(f, q), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = q; } }
+  return cellCenter(f, best);
+}
+const placeOn = (f: Battlefield, type: UnitType, x: number, y: number) => (WSTAT[type]?.naval ? wetNear : dryNear)(f, x, y);
+
 /** A third nation's unit joins a side mid-battle (realism v2 §6.2): aircraft fly strikes, artillery fires from that side's rear edge. It fights under the side's commander. */
 export function addSupport(b: WBattle, u: { id: string; owner: string; type: UnitType }, side: WSide) {
   if (b.units.some((x) => x.id === u.id) || b.air.some((x) => x.id === u.id)) return;
@@ -268,7 +285,7 @@ export function addSupport(b: WBattle, u: { id: string; owner: string; type: Uni
   const f = fieldOf(b), S = fieldSize(f);
   const n = b.units.filter((x) => x.side === side).length;
   const [ex, ey] = edgePoint(f, side, S * (0.3 + ((n * 0.618) % 1) * 0.4), S * (0.3 + ((n * 0.618) % 1) * 0.4));
-  const [x, y] = dryNear(f, ex, ey);
+  const [x, y] = placeOn(f, u.type, ex, ey);
   b.units.push({ id: u.id, owner: u.owner, side, type: u.type, x, y, facing: bearing(x, y, b.objective[0], b.objective[1]), str: 3, supp: 0, state: 'ok', dug: 0, order: { k: 'hold' }, moving: null, cd: 0, reveal: 0, ambush: true, moved: false });
   b.start[side] += 3;
   b.log.push(`R${b.round}: ${u.type} ${u.id} joins the ${side === 'A' ? 'attack' : 'defence'} in support`);
@@ -281,8 +298,11 @@ export function createWego(inp: WInput): WBattle {
     visible: { A: [], D: [] }, intel: { A: {}, D: {} }, start: { A: 0, D: 0 }, objective: [6000, 6000], track: {}, events: [], log: [],
   };
   const f = fieldOf(b), S = fieldSize(f);
-  const land = (x: number, y: number) => dryNear(f, x, y);
   const into = (f.entry?.bearing ?? 180) + 180;
+  const naval = inp.units.some((u) => WSTAT[u.type]?.naval);
+  // defenders with no position of their own (ships) form a line across the line of attack, 600 m apart
+  const loose = inp.units.filter((u) => u.owner !== inp.attacker && !u.pos && WSTAT[u.type]);
+  const across = ((into + 90) * Math.PI) / 180;
   // the field is centred on the defence (§3.1): defenders keep their layout, squeezed into a ~3 km position
   const defs = inp.units.filter((u) => u.owner !== inp.attacker && u.pos);
   const mu = defs.length ? defs.reduce((a, u) => a + u.pos!.u, 0) / defs.length : 0.5, mv = defs.length ? defs.reduce((a, u) => a + u.pos!.v, 0) / defs.length : 0.5;
@@ -290,21 +310,27 @@ export function createWego(inp: WInput): WBattle {
   for (const u of inp.units) {
     const side: WSide = u.owner === inp.attacker ? 'A' : 'D';
     if (AIR_STRIKE[u.type]) { b.air.push({ id: u.id, owner: u.owner, side, type: u.type, alive: true }); continue; }
-    if (!WSTAT[u.type]) continue; // sea units fight elsewhere
+    if (!WSTAT[u.type]) continue;
     let x: number, y: number, facing: number, dug = 0;
     if (side === 'D') {
       const p = u.pos ?? { u: 0.5, v: 0.5 };
       x = S / 2 + (p.u - mu) * S * 0.25; y = S / 2 + (p.v - mv) * S * 0.25;
+      const li = loose.indexOf(u);
+      if (li >= 0) {
+        const off = (li - (loose.length - 1) / 2) * 600, back = WSTAT[u.type]?.weapon ? 0 : 2500; // carriers and transports sit behind the screen
+        const ib = (into * Math.PI) / 180;
+        x = S / 2 + Math.sin(across) * off + Math.sin(ib) * back; y = S / 2 - Math.cos(across) * off - Math.cos(ib) * back;
+      }
       facing = u.facing ?? (f.entry?.bearing ?? 180);
       dug = Math.min(3, (u.dig ?? 0) + (u.stance === 'entrenched' ? 1 : 0));
     } else {
-      const i = ai++, along = (0.25 + ((i * 0.618) % 1) * 0.5) * S, depth = 3200 + (i % 3) * 300; // start line ~2 km from the defence
+      const i = ai++, along = (0.25 + ((i * 0.618) % 1) * 0.5) * S, depth = (naval ? 1500 : 3200) + (i % 3) * 300; // start line ~2 km from the defence
       const e = homeEdge(f, 'A');
       x = e === 'E' ? S - depth : e === 'W' ? depth : along;
       y = e === 'S' ? S - depth : e === 'N' ? depth : along;
       facing = into % 360;
     }
-    [x, y] = land(x, y);
+    [x, y] = placeOn(f, u.type, x, y);
     b.units.push({ id: u.id, owner: u.owner, side, type: u.type, x, y, facing, str: 3, supp: 0, state: 'ok', dug, order: { k: 'hold' }, moving: null, cd: 0, reveal: 0, ambush: true, moved: false });
   }
   for (const u of b.units) b.start[u.side] += 3;
@@ -323,11 +349,12 @@ export function setOrders(b: WBattle, side: WSide, orders: Record<string, Order>
 const nearGeneral = (b: WBattle, u: WUnit) => b.units.some((g) => g.side === u.side && active(g) && stat(g).aura && dist(g, u) <= stat(g).aura!);
 
 function loseStrength(b: WBattle, e: WUnit, s: number, src?: string) {
-  e.str -= 1; e.supp = Math.min(1.2, e.supp + 0.4);
+  const ship = !!stat(e).naval; // a big crew and damage control: ships are shaken far less than troops
+  e.str -= 1; e.supp = Math.min(1.2, e.supp + (ship ? 0.2 : 0.4));
   if (e.str <= 0) { e.state = 'dead'; b.events.push({ s, k: 'kill', a: src, b: e.id }); b.log.push(`R${b.round}: ${e.type} ${e.id} destroyed`); return; }
   b.events.push({ s, k: 'loss', a: src, b: e.id });
   if (e.supp >= 1 && e.state !== 'routed') {
-    const p = (e.str === 1 ? 0.5 : 0.2) * (nearGeneral(b, e) ? 0.5 : 1) * (e.dug > 0 ? 0.6 : 1);
+    const p = (e.str === 1 ? 0.5 : 0.2) * (nearGeneral(b, e) ? 0.5 : 1) * (e.dug > 0 ? 0.6 : 1) * (ship ? 0.5 : 1);
     if (rnd(b) < p) { e.state = 'routed'; e.path = undefined; e.pathKey = undefined; b.events.push({ s, k: 'rout', b: e.id }); b.log.push(`R${b.round}: ${e.type} ${e.id} routs`); }
   }
 }
@@ -347,7 +374,7 @@ function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind 
   const cov = protection(f, e) * (high ? 0.7 : 1);
   const firstShot = u.ambush && u.order.k === 'overwatch' ? 1.3 : 1; // a prepared ambush
   // cover already hides the target from spotting; once seen it only partly protects
-  const p = w.acc * (1 - 0.7 * (r / w.range) ** 2) * (r < 250 ? 1.8 : 1) * (0.4 + 0.6 * stat(e).size) * (1 - cov * 0.7) * (u.moving ? 0.5 : 1) * (e.moving ? 0.8 : 1)
+  const p = w.acc * (1 - 0.7 * (r / w.range) ** 2) * (r < 250 ? 1.8 : 1) * (0.4 + 0.6 * stat(e).size) * (1 - cov * 0.7) * (u.moving ? (stat(u).naval ? 0.8 : 0.5) : 1) * (e.moving ? 0.8 : 1)
     * (1 - u.supp * 0.5) * firstShot * (high ? 1.15 : 1) * (u.state === 'pinned' ? 0.4 : 1) * (0.4 + 0.2 * u.str) * (blind ? 0.3 : 1);
   u.ambush = false; u.reveal = 6; u.cd = w.rof;
   if (u.moving === null) u.facing = rotateToward(u.facing, bearing(u.x, u.y, e.x, e.y), 60);
@@ -356,11 +383,12 @@ function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind 
   if (!b.visible[e.side].includes(u.id)) b.visible[e.side].push(u.id);
   if (b.seen) b.seen[e.side][u.id] = s;
   b.intel[e.side][u.id] = [Math.round(u.x), Math.round(u.y), b.round];
+  const shake = stat(e).naval ? 0.35 : 1;
   if (rnd(b) < p) {
-    e.supp = Math.min(1.2, e.supp + 0.3);
+    e.supp = Math.min(1.2, e.supp + 0.3 * shake);
     if (penetrates(b, armourFacing(e, u.x, u.y), w.atRange && r > w.atRange ? 10 : w.pen, w.soft)) loseStrength(b, e, s, u.id);
     else b.events.push({ s, k: 'hit', a: u.id, b: e.id });
-  } else { e.supp = Math.min(1.2, e.supp + 0.05); b.events.push({ s, k: 'miss', a: u.id, b: e.id }); }
+  } else { e.supp = Math.min(1.2, e.supp + 0.05 * shake); b.events.push({ s, k: 'miss', a: u.id, b: e.id }); }
 }
 const rotateToward = (from: number, to: number, max: number) => {
   const d = ((to - from + 540) % 360) - 180;
@@ -371,7 +399,7 @@ const rotateToward = (from: number, to: number, max: number) => {
 export function pickTarget(b: WBattle, u: WUnit): WUnit | undefined {
   const w = stat(u).weapon;
   if (!w) return undefined;
-  let cands = b.visible[u.side].map((id) => b.units.find((x) => x.id === id)!).filter((e) => present(e) && dist(u, e) <= w.range);
+  let cands = b.visible[u.side].map((id) => b.units.find((x) => x.id === id)!).filter((e) => present(e) && dist(u, e) <= w.range && (!stat(e).sub || !!stat(u).asw));
   const o = u.order;
   if (o.k === 'overwatch') cands = cands.filter((e) => angleDiff(bearing(u.x, u.y, e.x, e.y), o.bearing) <= (o.arc ?? 120) / 2 && dist(u, e) <= (o.range ?? w.range));
   if (o.k === 'target') { const t = cands.find((e) => e.id === o.id); if (t) return t; }
@@ -384,18 +412,24 @@ export function pickTarget(b: WBattle, u: WUnit): WUnit | undefined {
   return best;
 }
 
+/** A barrage lands: shells fall around the aim point and everything within BLAST_R is shaken and may be hit — friend or foe. */
 function impact(b: WBattle, f: Battlefield, m: WBattle['pending'][number], s: number) {
   const shells = m.str * 4;
-  for (let k = 0; k < shells; k++) {
-    const x = m.at[0] + gauss(b) * 150, y = m.at[1] + gauss(b) * 150;
-    b.events.push({ s, k: 'impact', a: m.src, x: Math.round(x), y: Math.round(y) });
-    for (const e of b.units) {
-      if (!present(e)) continue;
-      const d = Math.hypot(e.x - x, e.y - y);
-      if (d < 160) e.supp = Math.min(1.2, e.supp + 0.12);
-      if (d < 60 && rnd(b) < 0.5 * stat(e).size * (1 - protection(f, e) * 0.6) && penetrates(b, stat(e).armour[2], 60, 0.8)) loseStrength(b, e, s, m.src);
-    }
+  for (let k = 0; k < shells; k++) b.events.push({ s: s + (k % 3), k: 'impact', a: m.src, x: Math.round(m.at[0] + gauss(b) * BLAST_R * 0.5), y: Math.round(m.at[1] + gauss(b) * BLAST_R * 0.5) });
+  b.events.push({ s, k: 'blast', a: m.src, x: Math.round(m.at[0]), y: Math.round(m.at[1]), r: BLAST_R });
+  let caught = 0, hurt = 0;
+  for (const e of b.units) {
+    if (!present(e) || stat(e).sub) continue;
+    const d = Math.hypot(e.x - m.at[0], e.y - m.at[1]);
+    if (d > BLAST_R) continue;
+    const near = 1 - d / BLAST_R;
+    caught++;
+    e.supp = Math.min(1.2, e.supp + 0.25 + 0.5 * near);
+    const p = (0.25 + 0.5 * near) * (m.str / 3) * (0.5 + 0.5 * stat(e).size) * (1 - protection(f, e) * 0.6);
+    if (rnd(b) < p && penetrates(b, stat(e).armour[2], 60, 0.85)) { loseStrength(b, e, s + 1, m.src); hurt++; }
+    else b.events.push({ s: s + 1, k: 'hit', a: m.src, b: e.id });
   }
+  b.log.push(`R${b.round}: barrage from ${m.src} — ${caught ? `${caught} unit${caught > 1 ? 's' : ''} caught in the blast, ${hurt} lost strength` : 'fell on empty ground'}`);
 }
 
 function airStrikes(b: WBattle, f: Battlefield, s: number) {
@@ -412,11 +446,20 @@ function airStrikes(b: WBattle, f: Battlefield, s: number) {
       if (rnd(b) < aa.pk * (g.str / 3)) { a.alive = false; b.events.push({ s, k: 'shotdown', a: g.id, b: a.id }); b.log.push(`R${b.round}: ${a.type} ${a.id} shot down by ${g.type}`); break; }
     }
     if (!a.alive) continue;
-    b.events.push({ s, k: 'strike', a: a.id, b: t.id, x: Math.round(t.x), y: Math.round(t.y) });
-    for (let k = 0; k < spec.shots && present(t); k++) {
-      t.supp = Math.min(1.2, t.supp + 0.2);
-      if (rnd(b) < spec.acc * stat(t).size * (1 - protection(f, t) * 0.5) && penetrates(b, stat(t).armour[2], spec.pen, spec.soft)) loseStrength(b, t, s, a.id);
+    const area = a.type === 'bomber';
+    b.events.push({ s, k: 'strike', a: a.id, b: t.id, x: Math.round(t.x), y: Math.round(t.y), r: area ? BOMB_R : 60 });
+    const victims = area ? b.units.filter((e) => present(e) && !stat(e).sub && Math.hypot(e.x - t.x, e.y - t.y) <= BOMB_R) : [t];
+    let hurt = 0;
+    for (const v of victims) {
+      let lost = false;
+      for (let k = 0; k < spec.shots && present(v); k++) {
+        v.supp = Math.min(1.2, v.supp + 0.2);
+        const p = spec.acc * stat(v).size * (1 - protection(f, v) * 0.5) * (v === t ? 1 : 0.6);
+        if (rnd(b) < p && penetrates(b, stat(v).armour[2], stat(v).naval ? spec.shipPen : spec.pen, spec.soft)) { loseStrength(b, v, s + 2, a.id); lost = true; }
+      }
+      if (lost) hurt++; else b.events.push({ s: s + 2, k: 'miss', a: a.id, b: v.id });
     }
+    b.log.push(`R${b.round}: ${a.type} ${a.id} strikes ${t.type} ${t.id}${victims.length > 1 ? ` and ${victims.length - 1} more nearby` : ''} — ${hurt ? `${hurt} hit` : 'missed'}`);
   }
 }
 
@@ -429,7 +472,7 @@ function destination(b: WBattle, f: Battlefield, u: WUnit): { to: [number, numbe
     const w = stat(u).weapon;
     // fire and movement: halt to shoot when the gun is ready, close in while reloading, stop on top of the enemy
     const seen = b.visible[u.side].map((id) => b.units.find((x) => x.id === id)!).filter((e) => present(e) && e.state !== 'routed');
-    if (w && seen.some((e) => dist(u, e) <= (stat(u).foot ? 150 : 450))) return null; // vehicles keep a stand-off distance
+    if (w && seen.some((e) => dist(u, e) <= (stat(u).naval ? (w.atRange ?? w.range) * 0.7 : stat(u).foot ? 150 : 450))) return null; // vehicles and ships keep a stand-off distance
     if (w && u.cd <= 0 && seen.some((e) => dist(u, e) <= w.range)) return null;
     return { to: u.order.to, speed: 'normal' };
   }
@@ -467,6 +510,7 @@ export function runRound(b: WBattle) {
     b.objective = d.length ? [d.reduce((a, u) => a + u.x, 0) / d.length, d.reduce((a, u) => a + u.y, 0) / d.length] : [6000, 6000];
   }
   b.events = []; b.track = {}; b.seen = { A: {}, D: {} };
+  const naval = b.units.some((u) => stat(u).naval);
   b.before = Object.fromEntries(b.units.map((u) => [u.id, [u.str, u.state]]));
   for (const side of ['A', 'D'] as WSide[]) {
     for (const [id, o] of Object.entries(b.orders[side])) { const u = b.units.find((x) => x.id === id); if (u && active(u)) u.order = o; }
@@ -497,7 +541,7 @@ export function runRound(b: WBattle) {
     if (s % 2 === 0) updateSpotting(b, f, s);
     for (const u of b.units) if (present(u) && u.state !== 'dead') moveStep(b, f, u);
     if (s === 6) for (const m of b.pending.filter((p) => p.round === b.round)) impact(b, f, m, s);
-    if (s === 20) airStrikes(b, f, s);
+    if (s === 20 || (s === 8 && naval)) airStrikes(b, f, s); // at sea aircraft fly two sorties a round
     for (const u of b.units) {
       if (!active(u) || !stat(u).weapon) continue;
       u.cd = Math.max(0, u.cd - STEP_S);
@@ -508,7 +552,7 @@ export function runRound(b: WBattle) {
         // suppressive fire into the spot an enemy was last seen in (this round or the last)
         const w = stat(u).weapon!;
         const sus = Object.entries(b.intel[u.side]).map(([id, v]) => ({ e: b.units.find((x) => x.id === id)!, v }))
-          .filter(({ e, v }) => e && present(e) && e.state !== 'routed' && b.round - v[2] <= 1 && Math.hypot(v[0] - u.x, v[1] - u.y) <= w.range && Math.hypot(v[0] - e.x, v[1] - e.y) < 150)
+          .filter(({ e, v }) => e && present(e) && e.state !== 'routed' && (!stat(e).sub || !!stat(u).asw) && b.round - v[2] <= 1 && Math.hypot(v[0] - u.x, v[1] - u.y) <= w.range && Math.hypot(v[0] - e.x, v[1] - e.y) < 150)
           .sort((p, q) => Math.hypot(p.v[0] - u.x, p.v[1] - u.y) - Math.hypot(q.v[0] - u.x, q.v[1] - u.y))[0];
         if (sus) shoot(b, f, u, sus.e, s, true);
       }
@@ -526,10 +570,12 @@ export function runRound(b: WBattle) {
     b.smokes = b.smokes.filter((sm) => sm.ttl > 0);
   }
   b.pending = b.pending.filter((p) => p.round > b.round);
-  for (const u of b.units) if (active(u) && !u.moved && u.order.k === 'dig') u.dug = Math.min(3, u.dug + 1);
+  for (const u of b.units) if (active(u) && !u.moved && u.order.k === 'dig' && !stat(u).naval) u.dug = Math.min(3, u.dug + 1);
   updateSpotting(b, f);
   satRecon(b, f);
-  const alive = (side: WSide) => b.units.some((u) => u.side === side && active(u) && (stat(u).weapon || stat(u).indirect));
+  // a side still fights while it has guns, or a ship or unit on the field with its aircraft still flying (a carrier group)
+  const alive = (side: WSide) => b.units.some((u) => u.side === side && active(u) && (stat(u).weapon || stat(u).indirect))
+    || (b.units.some((u) => u.side === side && active(u)) && b.air.some((a) => a.side === side && a.alive));
   const a = alive('A'), d = alive('D');
   if (!a) b.result = { winner: 'D', reason: b.units.some((u) => u.side === 'A' && u.state === 'gone') ? 'attacker withdrew' : 'attacker destroyed' };
   else if (!d) b.result = { winner: 'A', reason: b.units.some((u) => u.side === 'D' && u.state === 'gone') ? 'defender routed' : 'defender destroyed' };
@@ -539,7 +585,7 @@ export function runRound(b: WBattle) {
     const ra = ratio('A'), rd = ratio('D');
     // the position: attackers on it and no defender left there
     const near = (side: WSide) => b.units.filter((u) => u.side === side && active(u) && (stat(u).weapon || stat(u).indirect) && Math.hypot(u.x - b.objective[0], u.y - b.objective[1]) < 1200).reduce((q, u) => q + u.str, 0);
-    const took = near('A') >= 3 && near('D') === 0;
+    const took = !naval && near('A') >= 3 && near('D') === 0; // at sea there is no position to take: sink or drive off the enemy
     if (rd < 0.3 && rd <= ra) { b.result = { winner: 'A', reason: 'defence broke' }; breakSide(b, 'D'); }
     else if (ra < 0.3) { b.result = { winner: 'D', reason: 'attack broke' }; breakSide(b, 'A'); }
     else if (took && sideStrength(b, 'A') > sideStrength(b, 'D')) { b.result = { winner: 'A', reason: 'position taken' }; breakSide(b, 'D'); }
