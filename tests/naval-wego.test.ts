@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TILES, isSea } from '../src/shared/map';
 import { generateBattlefield, Cover } from '../src/shared/battlefield';
 import { autoResolve } from '../src/shared/wego/ai';
-import { createWego, runRound, setOrders } from '../src/shared/wego/sim';
+import { addSupport, createWego, runRound, setOrders } from '../src/shared/wego/sim';
 import type { UnitType } from '../src/shared/types';
 
 const sea = TILES.findIndex((t, i) => isSea(i) && t.neighbors.some((n) => !isSea(n)));
@@ -55,5 +55,22 @@ describe('area fire', () => {
     const touched = new Set(b.events.filter((e) => (e.k === 'hit' || e.k === 'loss' || e.k === 'kill') && e.a === 'g').map((e) => e.b));
     expect(touched).toEqual(new Set(['x', 'y']));
     expect(b.events.some((e) => e.k === 'blast')).toBe(true);
+  });
+});
+
+describe('ships and land battles', () => {
+  it('a battleship offshore bombards but cannot hold the ground', () => {
+    const land = TILES.findIndex((t, i) => !isSea(i) && t.neighbors.some((n) => isSea(n)));
+    const b = createWego({ tile: land, seed: 5, attacker: 'A', defender: 'D', units: [{ id: 'i', owner: 'A', type: 'infantry' }, { id: 'x', owner: 'D', type: 'infantry', pos: { u: 0.5, v: 0.5 } }] as any });
+    addSupport(b, { id: 'bb', owner: 'A', type: 'battleship' }, 'A');
+    b.units.find((u) => u.id === 'i')!.state = 'dead';
+    setOrders(b, 'A', { bb: { k: 'hold' } }); setOrders(b, 'D', { x: { k: 'hold' } });
+    runRound(b);
+    expect(b.result?.winner).toBe('D');
+  });
+  it('destroyers hunt submarines', () => {
+    let dd = 0;
+    for (let k = 0; k < 30; k++) if (autoResolve(input(['submarine'], ['destroyer'], 300 + k)).result.winner === 'D') dd++;
+    expect(dd).toBeGreaterThanOrEqual(18);
   });
 });

@@ -16,7 +16,7 @@ import { creditSupport, quantitativeEasing, divest, invest, issueBonds, setBondB
 import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, buildWell, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, setDoneMoving, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
-import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoOrders, wegoSupport, wegoTick } from './battle';
+import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoAuto, wegoOrders, wegoSupport, wegoTick } from './battle';
 import { redactLog, wegoView } from '../wego/view';
 import { aimSatellite, coveredBy, launchAsat, buildLaunchPad, launchSatellite, testLaunch, observedTiles, researchSpace } from './space';
 import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
@@ -125,6 +125,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'samAsat': requireAlive(s, pid); return samAsat(s, pid, a.samId, a.satId);
     case 'launchAsat': return launchAsat(s, pid, a.satId, a.from);
     case 'wegoSupport': return wegoSupport(s, pid, a.battleId, a.unitIds, a.side);
+    case 'wegoAuto': return wegoAuto(s, pid, a.battleId, a.on);
     case 'battleRetreat': return battleRetreat(s, pid, a.battleId);
     case 'battleSkipFollowUp': return battleSkipFollowUp(s, pid, a.battleId);
     default: break;

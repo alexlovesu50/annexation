@@ -930,3 +930,5 @@ b.bad { color: #f87171; }
 .tech.busy { border-color: rgba(34,184,255,.4); }
 
 .movebar .alt-note { flex-basis: 100%; font-size: 11px; color: var(--muted, #9aa7b8); line-height: 1.35; }
+
+.auto-battle { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 6px; cursor: pointer; }

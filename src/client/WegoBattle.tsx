@@ -77,6 +77,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
   const mySide: WSide | null = command ?? lent;
   const myOwner = command === 'A' ? b.attacker : command === 'D' ? b.defender : null;
   const ready = !!myOwner && !!b.wegoReady?.includes(myOwner);
+  const auto = !!myOwner && !!b.wegoAuto?.includes(myOwner);
   const over = !!w.result || b.stage === 'done';
   const color = (o: string) => s.players.find((p) => p.id === o)?.color ?? '#888';
   const name = (o: string) => s.players.find((p) => p.id === o)?.name ?? o;
@@ -93,7 +94,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
   live.current = { w, draft, sel, mode, mySide, speed, canOrder };
   useEffect(() => { setDraft({}); setMode(null); }, [w.round]); // a round was fought (perhaps on the timer): start planning afresh
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { if (!b.wegoDue || over) return; const i = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(i); }, [b.wegoDue, over]);
+  useEffect(() => { if ((!b.wegoDue && !b.wegoAutoAt) || over) return; const i = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(i); }, [b.wegoDue, b.wegoAutoAt, over]);
   useEffect(() => {
     if (!canOrder || !Object.keys(draft).length) return;
     const i = setTimeout(() => { void act({ t: 'wegoOrders', battleId: b.id, orders: draft, ready: false }); }, 800);
@@ -474,7 +475,10 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
           <div className="wego-ready">
             {ready ? <span className="muted">Orders sent. Waiting for {waitingFor.join(', ')}…</span>
               : <button className={'primary' + (pbUi.playing ? '' : ' pulse' + (waitingFor.length === 1 || (left !== null && left <= 15) ? ' urgent' : ''))} data-tip={HELP.clock} disabled={pbUi.playing} onClick={sendReady}>{pbUi.playing ? 'Watching the last round…' : <>Ready — play round {w.round} ▶</>}</button>}
-            {!ready && <small className="muted">Click a unit, pick an order, click the ground. Right-click: move / target. Shift-click: select more.</small>}
+            {!ready && !auto && <small className="muted">Click a unit, pick an order, click the ground. Right-click: move / target. Shift-click: select more.</small>}
+            <label className="auto-battle" data-tip="The AI gives your orders every round. Switch off to take command again from the next round.">
+              <input type="checkbox" checked={auto} onChange={(e) => { void act({ t: 'wegoAuto', battleId: b.id, on: e.target.checked }); }} /> Auto battle</label>
+            {auto && b.wegoAutoAt && <small className="muted">Next round in {Math.max(0, Math.ceil((b.wegoAutoAt - now) / 1000))}s</small>}
           </div>
         )}
         {!command && !over && <span className="muted">{lent ? `Your units fight for ${name(lent === 'A' ? b.attacker : b.defender)}, who gives their orders.` : 'Watching.'} Waiting for {waitingFor.join(', ')}…</span>}

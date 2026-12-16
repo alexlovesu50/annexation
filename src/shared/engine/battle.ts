@@ -185,19 +185,50 @@ function startWego(s: GameState, b: Battle) {
   const hh = String(Math.floor(cond.hour)).padStart(2, '0') + ':' + String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0');
   b.log.push(`${b.domain === 'sea' ? 'Naval battle off' : 'Battle on the real ground of'} ${TILES[b.tile].name}, ${hh} local time, ${cond.sky}. Both sides give orders, then each 15-minute round plays out at once.`);
   const hasA = b.wego.units.some((u) => u.side === 'A'), hasD = b.wego.units.some((u) => u.side === 'D');
+  navalSupport(s, b);
   if (!hasA || !hasD) { finishBattle(s, b, hasA ? 'A' : 'D', b.domain === 'sea' ? 'no warships to contest the sea' : 'no ground forces to contest the territory'); return; }
   independentOrders(s, b);
 }
 
-/** Independent states are commanded by the AI at once, so nobody waits on them. */
+/** Ships offshore: a side's own battleships next to a land battle shell the enemy, and aircraft on its carriers there fly strikes. */
+function navalSupport(s: GameState, b: Battle) {
+  if (b.domain !== 'land' || !b.wego) return;
+  const seas = TILES[b.tile].neighbors.filter((n) => isSea(n));
+  for (const o of [b.attacker, b.defender]) {
+    const side: Side = o === b.attacker ? 'A' : 'D';
+    const ids = Object.values(s.units).filter((u) => u.owner === o && !u.battle && seas.includes(u.tile)
+      && ((u.type === 'battleship' && !u.carriedBy) || (domainOf(u.type) === 'air' && !!u.carriedBy && s.units[u.carriedBy]?.type === 'carrier')))
+      .slice(0, SUPPORT_MAX);
+    if (!ids.length) continue;
+    b.support ??= [];
+    for (const u of ids) { u.battle = b.id; b.support.push({ id: u.id, by: o, side }); addSupport(b.wego, u, side); }
+    const guns = ids.filter((u) => u.type === 'battleship').length, planes = ids.length - guns;
+    b.log.push(`${nameOf(s, o)}'s fleet offshore joins in: ${[guns && `${guns} battleship${guns > 1 ? 's' : ''} for shore bombardment`, planes && `${planes} carrier aircraft`].filter(Boolean).join(' and ')}.`);
+  }
+}
+
+/** Independent states, and players who chose auto battle, are commanded by the AI at once, so nobody waits on them. */
 function independentOrders(s: GameState, b: Battle) {
   if (!b.wego || b.wego.result) return;
   for (const o of [b.attacker, b.defender]) {
-    if (!getPlayer(s, o).isIndependent || b.wegoReady!.includes(o)) continue;
+    if ((!getPlayer(s, o).isIndependent && !b.wegoAuto?.includes(o)) || b.wegoReady!.includes(o)) continue;
     const side: Side = o === b.attacker ? 'A' : 'D';
-    setOrders(b.wego, side, planOrders(b.wego, side, 'neutral'));
+    setOrders(b.wego, side, planOrders(b.wego, side, getPlayer(s, o).botStyle ?? 'neutral'));
     b.wegoReady!.push(o);
   }
+}
+
+/** Auto battle: the AI gives this side's orders every round until it is switched off. */
+export function wegoAuto(s: GameState, pid: string, battleId: string, on: boolean) {
+  const b = getBattle(s, battleId);
+  check(b.wego && b.stage === 'fight' && !b.result, 'No battle to hand over');
+  const owner = [b.attacker, b.defender].find((o) => actorFor(s, b, o) === pid);
+  check(owner, 'You do not command a side here');
+  b.wegoAuto = (b.wegoAuto ?? []).filter((o) => o !== owner);
+  if (!on) return;
+  b.wegoAuto.push(owner);
+  independentOrders(s, b);
+  if (b.wegoReady!.includes(b.attacker) && b.wegoReady!.includes(b.defender)) playWegoRound(s, b);
 }
 
 export function wegoOrders(s: GameState, pid: string, battleId: string, orders: Record<string, Order>, ready: boolean) {
@@ -215,14 +246,16 @@ export function wegoOrders(s: GameState, pid: string, battleId: string, orders: 
 
 export const SUPPORT_MAX = 4; // units one nation may lend to one battle
 
-/** Units `pid` could lend to a WEGO battle it is not fighting: artillery next door, aircraft within flying range. */
+/** Units `pid` could lend to a WEGO battle it is not fighting: artillery and battleships next door, aircraft (also from carriers) within flying range. */
 export function supportCandidates(s: GameState, b: Battle, pid: string): Unit[] {
   if (!b.wego || b.stage !== 'fight' || b.result || b.wego.result) return [];
   if ([b.attacker, b.defender].some((o) => o === pid || actorFor(s, b, o) === pid)) return [];
   const p = s.players.find((x) => x.id === pid);
   if (!p?.alive || p.isIndependent) return [];
-  return Object.values(s.units).filter((u) => u.owner === pid && !u.battle && !u.carriedBy && (
+  const onCarrier = (u: Unit) => !!u.carriedBy && s.units[u.carriedBy]?.type === 'carrier';
+  return Object.values(s.units).filter((u) => u.owner === pid && !u.battle && (!u.carriedBy || onCarrier(u)) && (
     (u.type === 'artillery' && isLand(u.tile) && hexDistance(u.tile, b.tile) === 1)
+    || (u.type === 'battleship' && isSea(u.tile) && hexDistance(u.tile, b.tile) === 1)   // naval gunfire from offshore
     || ((u.type === 'fighter' || u.type === 'bomber') && hexDistance(u.tile, b.tile) <= UNITS[u.type].move)));
 }
 
@@ -248,12 +281,20 @@ export function wegoSupport(s: GameState, pid: string, battleId: string, unitIds
 
 /** Seconds each side gets to plan a round, counted from the moment the last one was fought (includes watching it). */
 export const WEGO_PLAN_S = 90;
+/** Seconds between rounds when the AI gives every side's orders (auto battle), so the replay can be watched. */
+export const WEGO_AUTO_S = 12;
 
 /** Planning timer, from the server tick: starts the clock on a new round, and when it runs out plays the round with the orders that are in. */
 export function wegoTick(s: GameState, now: number): boolean {
   let changed = false;
   for (const b of s.battles) {
     if (!b.wego || b.stage !== 'fight' || b.result || b.wego.result) continue;
+    // every side's orders are in from the AI: play after a pause long enough to watch the last round
+    if (b.wegoReady?.includes(b.attacker) && b.wegoReady.includes(b.defender)) {
+      if (!b.wegoAutoAt) { b.wegoAutoAt = now + WEGO_AUTO_S * 1000; changed = true; }
+      else if (now >= b.wegoAutoAt) { playWegoRound(s, b); changed = true; }
+      continue;
+    }
     if (!b.wegoDue) { b.wegoDue = now + WEGO_PLAN_S * 1000; changed = true; continue; }
     if (now < b.wegoDue) continue;
     for (const o of [b.attacker, b.defender]) if (!b.wegoReady!.includes(o)) b.log.push(`${s.players.find((p) => p.id === o)?.name ?? o} ran out of time: standing orders carry on.`);
@@ -266,6 +307,7 @@ export function wegoTick(s: GameState, now: number): boolean {
 function playWegoRound(s: GameState, b: Battle) {
   b.wegoReady = [];
   b.wegoDue = undefined;
+  b.wegoAutoAt = undefined;
   const w = b.wego!;
   const before = w.log.length;
   runRound(w);

@@ -2,6 +2,7 @@
 // Uses only what the side knows: its own units and last-seen enemy positions.
 import { Cover, type Battlefield } from '../battlefield';
 import type { BotStyle, GameState, Battle } from '../types';
+import { isSea } from '../map';
 import {
   MAX_ROUNDS, active, bearing, concealment, createWego, fieldOf, fieldSize, homeEdge, runRound, setOrders, stat, survivors,
   type Order, type WBattle, type WInput, type WSide, type WUnit,
@@ -91,7 +92,7 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
   const support = (u: WUnit, to: [number, number]): Order => (d2(u, to[0], to[1]) > 300 ? { k: 'move', to, speed: 'normal' } : { k: 'hold' });
 
   // ---- at sea: no cover to use, so it is all about range - close to where our guns outreach theirs and hold there ----
-  if (mine.some((u) => stat(u).naval)) {
+  if (isSea(b.tile)) {
     const aim: [number, number] = groups.length ? [groups[0].x, groups[0].y] : side === 'A' ? b.objective : [S / 2, S / 2];
     for (const u of mine) {
       const st = stat(u), w = st.weapon, e = nearest(u);

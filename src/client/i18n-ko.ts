@@ -662,6 +662,8 @@ export const KO: Record<string, string> = {
   "Low: under the radar horizon (far less often detected from a distance) and SAMs hit 40% less, but AA guns and infantry over the target can shoot you down.": "저고도: 레이더 수평선 아래로 숨어 멀리서는 잘 안 잡히고 SAM 명중률도 40% 낮아요. 대신 경로의 대공포와 목표 상공의 보병 사격에 격추될 수 있어요.",
   "Click the target area: shells land early next round and hit everything within 250 m, friend or foe": "목표 지역을 클릭: 다음 라운드 초반에 포탄이 떨어져 반경 250m 안의 모든 유닛(아군 포함)이 피해를 입어요",
   "no warships to contest the sea": "바다를 지킬 전투함이 없음",
+  "Auto battle": "자동 전투",
+  "The AI gives your orders every round. Switch off to take command again from the next round.": "AI가 매 라운드 명령을 대신 내려요. 끄면 다음 라운드부터 다시 직접 지휘해요.",
 };
 
 // ---- government: science, treasury, culture ----

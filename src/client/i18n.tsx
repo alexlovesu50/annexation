@@ -79,6 +79,8 @@ export function placeName(name: string, lang = getLang()) {
 // ---------- on-screen translation ----------
 const SIZE_KO: Record<string, string> = { Small: '소형', Medium: '중형', Large: '대형', Huge: '초대형' };
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
+  [/^Next round in (\d+)s$/, (_, n) => `다음 라운드까지 ${n}초`],
+  [/^(.+)'s fleet offshore joins in: (.+)\.$/, (_, n, w) => `${n}의 앞바다 함대가 합류: ${w.replace(/(\d+) battleships? for shore bombardment/, '전함 $1척 함포 사격').replace(/(\d+) carrier aircraft/, '함재기 $1대').replace(' and ', ', ')}`],
   [/^R(\d+): barrage from (\S+) — (\d+) units? caught in the blast, (\d+) lost strength$/, (_, r, u, n, h) => `R${r}: ${u} 포격 — 폭발 범위에 ${n}개 유닛, ${h}개 전력 손실`],
   [/^R(\d+): barrage from (\S+) — fell on empty ground$/, (_, r, u) => `R${r}: ${u} 포격 — 빈 땅에 떨어짐`],
   [/^R(\d+): (fighter|bomber) (\S+) strikes (\w+) (\S+)(?: and (\d+) more nearby)? — (?:(\d+) hit|missed)$/, (_, r, a, id, ty, tid, more, hit) => `R${r}: ${a === 'bomber' ? '폭격기' : '전투기'} ${id}가 ${tr(ty.charAt(0).toUpperCase() + ty.slice(1))} ${tid}${more ? ` 외 주변 ${more}개` : ''} 공습 — ${hit ? `${hit}개 명중` : '빗나감'}`],

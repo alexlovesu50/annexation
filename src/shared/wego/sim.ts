@@ -2,6 +2,7 @@
 // STEPS fixed steps. Deterministic: all randomness comes from the battle's own seeded generator, state is plain JSON.
 import { COVER_NAME, COVER_VALUE, Cover, generateBattlefield, type Battlefield } from '../battlefield';
 import type { Unit, UnitType } from '../types';
+import { isSea } from '../map';
 import { AIR_STRIKE, BLAST_R, BOMB_R, WSTAT, type WStat } from './stats';
 
 export const ROUND_S = 900;              // one round = 15 minutes of battle
@@ -287,7 +288,7 @@ export function addSupport(b: WBattle, u: { id: string; owner: string; type: Uni
   const [ex, ey] = edgePoint(f, side, S * (0.3 + ((n * 0.618) % 1) * 0.4), S * (0.3 + ((n * 0.618) % 1) * 0.4));
   const [x, y] = placeOn(f, u.type, ex, ey);
   b.units.push({ id: u.id, owner: u.owner, side, type: u.type, x, y, facing: bearing(x, y, b.objective[0], b.objective[1]), str: 3, supp: 0, state: 'ok', dug: 0, order: { k: 'hold' }, moving: null, cd: 0, reveal: 0, ambush: true, moved: false });
-  b.start[side] += 3;
+  if (isSea(b.tile) || !WSTAT[u.type]!.naval) b.start[side] += 3; // ships offshore do not count toward holding the ground
   b.log.push(`R${b.round}: ${u.type} ${u.id} joins the ${side === 'A' ? 'attack' : 'defence'} in support`);
 }
 
@@ -299,7 +300,7 @@ export function createWego(inp: WInput): WBattle {
   };
   const f = fieldOf(b), S = fieldSize(f);
   const into = (f.entry?.bearing ?? 180) + 180;
-  const naval = inp.units.some((u) => WSTAT[u.type]?.naval);
+  const naval = isSea(inp.tile);
   // defenders with no position of their own (ships) form a line across the line of attack, 600 m apart
   const loose = inp.units.filter((u) => u.owner !== inp.attacker && !u.pos && WSTAT[u.type]);
   const across = ((into + 90) * Math.PI) / 180;
@@ -371,11 +372,13 @@ function penetrates(b: WBattle, armour: number, pen: number, soft: number) {
 
 function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind = false) {
   const w = stat(u).weapon!, r = dist(u, e), high = heightAt(f, u.x, u.y) - heightAt(f, e.x, e.y) > 20;
+  const dc = !!stat(e).sub && !!stat(u).asw; // depth charges and ASW torpedoes: deadly close in, poor at a distance
   const cov = protection(f, e) * (high ? 0.7 : 1);
   const firstShot = u.ambush && u.order.k === 'overwatch' ? 1.3 : 1; // a prepared ambush
   // cover already hides the target from spotting; once seen it only partly protects
   const p = w.acc * (1 - 0.7 * (r / w.range) ** 2) * (r < 250 ? 1.8 : 1) * (0.4 + 0.6 * stat(e).size) * (1 - cov * 0.7) * (u.moving ? (stat(u).naval ? 0.8 : 0.5) : 1) * (e.moving ? 0.8 : 1)
-    * (1 - u.supp * 0.5) * firstShot * (high ? 1.15 : 1) * (u.state === 'pinned' ? 0.4 : 1) * (0.4 + 0.2 * u.str) * (blind ? 0.3 : 1);
+    * (1 - u.supp * 0.5) * firstShot * (high ? 1.15 : 1) * (u.state === 'pinned' ? 0.4 : 1) * (0.4 + 0.2 * u.str) * (blind ? 0.3 : 1)
+    * (dc ? (r < 1500 ? 2.2 : 0.5) : 1);
   u.ambush = false; u.reveal = 6; u.cd = w.rof;
   if (u.moving === null) u.facing = rotateToward(u.facing, bearing(u.x, u.y, e.x, e.y), 60);
   b.events.push({ s, k: 'fire', a: u.id, b: e.id });
@@ -386,7 +389,7 @@ function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind 
   const shake = stat(e).naval ? 0.35 : 1;
   if (rnd(b) < p) {
     e.supp = Math.min(1.2, e.supp + 0.3 * shake);
-    if (penetrates(b, armourFacing(e, u.x, u.y), w.atRange && r > w.atRange ? 10 : w.pen, w.soft)) loseStrength(b, e, s, u.id);
+    if (penetrates(b, armourFacing(e, u.x, u.y), dc ? 200 : w.atRange && r > w.atRange ? 10 : w.pen, w.soft)) loseStrength(b, e, s, u.id);
     else b.events.push({ s, k: 'hit', a: u.id, b: e.id });
   } else { e.supp = Math.min(1.2, e.supp + 0.05 * shake); b.events.push({ s, k: 'miss', a: u.id, b: e.id }); }
 }
@@ -452,7 +455,8 @@ function airStrikes(b: WBattle, f: Battlefield, s: number) {
     let hurt = 0;
     for (const v of victims) {
       let lost = false;
-      for (let k = 0; k < spec.shots && present(v); k++) {
+      const shots = stat(v).naval && a.type === 'fighter' ? 2 : spec.shots; // a pair of anti-ship missiles
+      for (let k = 0; k < shots && present(v); k++) {
         v.supp = Math.min(1.2, v.supp + 0.2);
         const p = spec.acc * stat(v).size * (1 - protection(f, v) * 0.5) * (v === t ? 1 : 0.6);
         if (rnd(b) < p && penetrates(b, stat(v).armour[2], stat(v).naval ? spec.shipPen : spec.pen, spec.soft)) { loseStrength(b, v, s + 2, a.id); lost = true; }
@@ -510,7 +514,7 @@ export function runRound(b: WBattle) {
     b.objective = d.length ? [d.reduce((a, u) => a + u.x, 0) / d.length, d.reduce((a, u) => a + u.y, 0) / d.length] : [6000, 6000];
   }
   b.events = []; b.track = {}; b.seen = { A: {}, D: {} };
-  const naval = b.units.some((u) => stat(u).naval);
+  const naval = isSea(b.tile);
   b.before = Object.fromEntries(b.units.map((u) => [u.id, [u.str, u.state]]));
   for (const side of ['A', 'D'] as WSide[]) {
     for (const [id, o] of Object.entries(b.orders[side])) { const u = b.units.find((x) => x.id === id); if (u && active(u)) u.order = o; }
@@ -541,9 +545,9 @@ export function runRound(b: WBattle) {
     if (s % 2 === 0) updateSpotting(b, f, s);
     for (const u of b.units) if (present(u) && u.state !== 'dead') moveStep(b, f, u);
     if (s === 6) for (const m of b.pending.filter((p) => p.round === b.round)) impact(b, f, m, s);
-    if (s === 20 || (s === 8 && naval)) airStrikes(b, f, s); // at sea aircraft fly two sorties a round
+    if (s === 20 || (naval && (s === 8 || s === 32))) airStrikes(b, f, s); // at sea, close to their carriers, aircraft fly three sorties a round
     for (const u of b.units) {
-      if (!active(u) || !stat(u).weapon) continue;
+      if (!active(u) || !stat(u).weapon || (stat(u).naval && f.cover[cellIdx(f, u.x, u.y)] !== Cover.Water)) continue;
       u.cd = Math.max(0, u.cd - STEP_S);
       if (u.cd > 0 || u.moving === 'fast') continue;
       const t = pickTarget(b, u);
@@ -574,8 +578,10 @@ export function runRound(b: WBattle) {
   updateSpotting(b, f);
   satRecon(b, f);
   // a side still fights while it has guns, or a ship or unit on the field with its aircraft still flying (a carrier group)
-  const alive = (side: WSide) => b.units.some((u) => u.side === side && active(u) && (stat(u).weapon || stat(u).indirect))
-    || (b.units.some((u) => u.side === side && active(u)) && b.air.some((a) => a.side === side && a.alive));
+  // (ships lending fire to a land battle cannot hold the ground)
+  const fights = (u: WUnit) => active(u) && (naval || !stat(u).naval);
+  const alive = (side: WSide) => b.units.some((u) => u.side === side && fights(u) && (stat(u).weapon || stat(u).indirect))
+    || (b.units.some((u) => u.side === side && fights(u)) && b.air.some((a) => a.side === side && a.alive));
   const a = alive('A'), d = alive('D');
   if (!a) b.result = { winner: 'D', reason: b.units.some((u) => u.side === 'A' && u.state === 'gone') ? 'attacker withdrew' : 'attacker destroyed' };
   else if (!d) b.result = { winner: 'A', reason: b.units.some((u) => u.side === 'D' && u.state === 'gone') ? 'defender routed' : 'defender destroyed' };
@@ -601,4 +607,4 @@ export const survivors = (b: WBattle) => Object.fromEntries([...b.units.map((u) 
 /** The losing side falls back: everything still on the field counts as routed and leaves. */
 function breakSide(b: WBattle, side: WSide) { for (const u of b.units) if (u.side === side && active(u)) u.state = 'routed'; }
 
-export const sideStrength = (b: WBattle, side: WSide) => b.units.filter((u) => u.side === side && active(u)).reduce((a, u) => a + u.str, 0);
+export const sideStrength = (b: WBattle, side: WSide) => b.units.filter((u) => u.side === side && active(u) && (isSea(b.tile) || !stat(u).naval)).reduce((a, u) => a + u.str, 0);
