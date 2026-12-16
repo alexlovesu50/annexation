@@ -1,6 +1,7 @@
 // Where we are in the turn and what to do now, in plain words. Sits at the top of the Command tab.
 import type { GameState, Player } from '../shared/types';
 import { upkeepOf } from '../shared/engine/helpers';
+import { oilPlan } from '../shared/engine/energy';
 import { act } from './net';
 
 type Phase = GameState['phase'];
@@ -38,6 +39,7 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
     }
     case 'econ_purchase':
       now = hasSel ? 'Buy below for this territory, or tap another of your territories.' : 'Tap one of your city territories (or a pulsing Recruit button) to buy units, cities, wells or mines. Trades happen in the Trade tab.';
+      if (oilPlan(s, p).unserved > 0) now += ' ⚡ Your power plants cannot meet demand: build one in Economy → Energy, or factories stop.';
       next = 'Then: military movement.';
       action = ready('Done buying ✓');
       break;

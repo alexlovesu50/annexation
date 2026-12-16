@@ -2,7 +2,7 @@
 import { DIPLO, diploMarks } from '../engine/victory';
 import { has } from '../tech';
 import type { Action, GameState, MigrationPolicy, Player, PlantKind } from '../types';
-import { PLANTS, energyOf, oilPlan } from '../engine/energy';
+import { PLANTS, capacityOf, energyDemand, energyOf } from '../engine/energy';
 import { activeHumans, priceOf } from '../engine/helpers';
 import { relationOf } from '../engine/worldrules';
 import { OPS, cyberCost, opBlock } from '../engine/intel';
@@ -30,14 +30,15 @@ export function societyAction(s: GameState, p: Player): Action | null {
   }
   if (s.phase !== 'econ_purchase' || p.ready) return null;
   const dev = p.res.dev, k = priceOf(p);
-  // power: plants when the grid burns too much oil (or runs short)
-  const e = energyOf(p), oil = oilPlan(s, p);
-  const plantFor = (kind: PlantKind) => has(p, PLANTS[kind].tech) && dev >= PLANTS[kind].cost.dev * k + 12 && p.res.iron >= PLANTS[kind].cost.iron + 2;
-  const total = e.plants.thermal + e.plants.renewable + e.plants.nuclear;
-  if (total < 4 && (oil.oil > 2 || (e.last?.short ?? 0) > 0)) {
+  // power: keep enough plants for demand and its growth; once oil-free power is known, lean on it against oil shocks
+  const e = energyOf(p);
+  const plantFor = (kind: PlantKind) => (!PLANTS[kind].tech || has(p, PLANTS[kind].tech!)) && dev >= PLANTS[kind].cost.dev * k + 6 && p.res.iron >= PLANTS[kind].cost.iron;
+  const need = energyDemand(p) * 1.2 + 2, cap = capacityOf(s, p);
+  const oilFree = e.plants.renewable + e.plants.nuclear, thermal = e.plants.thermal;
+  if (cap < need || (oilFree < thermal / 2 && dev >= 60 * k)) {
     if (plantFor('nuclear') && p.res.uranium >= 4) return { t: 'buildPlant', kind: 'nuclear' };
     if (plantFor('renewable')) return { t: 'buildPlant', kind: 'renewable' };
-    if (plantFor('thermal') && e.plants.thermal * 6 < oil.rest) return { t: 'buildPlant', kind: 'thermal' };
+    if (cap < need && plantFor('thermal')) return { t: 'buildPlant', kind: 'thermal' };
   }
   const i = p.intel;
   if (has(p, 'computing') && (i?.cyber ?? 0) < (i?.ops?.some((x) => x.by) ? 2 : 1) && dev >= cyberCost(i?.cyber ?? 0).dev * k + 20 && p.res.iron >= 3)

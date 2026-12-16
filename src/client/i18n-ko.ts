@@ -565,7 +565,7 @@ export const KO: Record<string, string> = {
   "Build thermal power plants: they get 3 energy from each oil instead of 2.": "화력 발전소 건설: 석유 1로 에너지 2 대신 3을 얻어요.",
   "Build solar and wind farms (energy without fuel, less in bad weather). Your nation pollutes 60% less; development income +5%.": "태양광·풍력 단지 건설(연료 없는 에너지, 악천후엔 감소). 오염 60% 감소, 개발력 수입 +5%.",
   "Build nuclear power plants: 12 energy each from half a uranium a turn.": "원자력 발전소 건설: 턴당 우라늄 0.5로 각 에너지 12.",
-  "The economy runs on energy, and demand grows with output and industry. Solar and wind farms and nuclear plants cover part of it; the rest is oil, burned in thermal plants (3 energy an oil) or the old grid (2). Oil you lack is bought on the world market at whatever it costs, which pushes prices up. If the market has none or you cannot pay, factories stop: next turn's income falls and stability drops. Oil above your reserve is offered to the world. Oil is priced in world money: a weak currency makes every barrel dearer, so a sound currency (a firm policy rate, low debt, reserves, a current-account surplus) is energy security.": "경제는 에너지로 돌아가고, 수요는 생산과 산업화에 따라 늘어요. 태양광·풍력과 원전이 일부를 맡고, 나머지는 석유를 화력 발전소(석유 1당 3)나 구형 전력망(2)에서 태워요. 모자란 석유는 세계 시장에서 부르는 값에 사와야 하고, 그만큼 물가가 올라요. 시장에 물량이 없거나 돈이 없으면 공장이 멈춰요: 다음 턴 수입이 줄고 안정도가 떨어져요. 비축 목표를 넘는 석유는 세계 시장에 팔려요. 유가는 국제 통화 기준이라 통화가 약하면 배럴마다 더 비싸져요. 건전한 통화(단호한 기준금리, 낮은 부채, 외환보유액, 경상흑자)가 곧 에너지 안보예요.",
+  "The economy runs on energy, and demand grows with output and industry. The old grid can make only 6 energy a turn: build power plants from the start, or demand goes unmet. Solar and wind farms and nuclear plants need no oil, so they keep the lights on in an oil shock (when exporters hold back half their oil); thermal plants (2.5 energy an oil, 3 with Power Grid) and the old grid (2) burn it. Oil you lack is bought on the world market at whatever it costs, which pushes prices up. If the market has none or you cannot pay, factories stop: next turn's income falls and stability drops. Oil above your reserve is offered to the world. Oil is priced in world money: a weak currency makes every barrel dearer, so a sound currency (a firm policy rate, low debt, reserves, a current-account surplus) is energy security.": "경제는 에너지로 돌아가고, 수요는 생산과 산업화에 따라 늘어요. 구형 전력망은 한 턴에 6 전력만 만들 수 있어서, 처음부터 발전소를 지어야 수요를 채울 수 있어요. 태양광·풍력과 원전은 석유가 필요 없어 오일 쇼크(수출국이 석유를 절반만 내놓아요) 때도 불이 꺼지지 않아요. 화력 발전소(석유 1당 2.5, 전력망 기술이 있으면 3)와 구형 전력망(2)은 석유를 태워요. 모자란 석유는 세계 시장에서 부르는 값에 사와야 하고, 그만큼 물가가 올라요. 시장에 물량이 없거나 돈이 없으면 공장이 멈춰요: 다음 턴 수입이 줄고 안정도가 떨어져요. 비축 목표를 넘는 석유는 세계 시장에 팔려요. 유가는 국제 통화 기준이라 통화가 약하면 배럴마다 더 비싸져요. 건전한 통화(단호한 기준금리, 낮은 부채, 외환보유액, 경상흑자)가 곧 에너지 안보예요.",
   "default": "기본",
   "If you do not answer this turn, the first option applies.": "이번 턴에 답하지 않으면 첫 번째 선택지가 적용돼요.",
   "Oil shock": "오일 쇼크",
@@ -664,6 +664,14 @@ export const KO: Record<string, string> = {
   "no warships to contest the sea": "바다를 지킬 전투함이 없음",
   "Auto battle": "자동 전투",
   "The AI gives your orders every round. Switch off to take command again from the next round.": "AI가 매 라운드 명령을 대신 내려요. 끄면 다음 라운드부터 다시 직접 지휘해요.",
+  "Capacity": "발전 용량",
+  "What your plants and the old grid can make in a turn, with fuel": "연료가 있을 때 발전소와 기존 전력망이 한 턴에 만들 수 있는 전력",
+  "Not enough power plants": "발전소 부족",
+  "energy of demand has no plant to make it. Build plants below before the turn ends, or factories stop.": "만큼의 수요를 감당할 발전소가 없어요. 턴이 끝나기 전에 아래에서 발전소를 지으세요. 아니면 공장이 멈춰요.",
+  " ⚡ Your power plants cannot meet demand: build one in Economy → Energy, or factories stop.": " ⚡ 발전소가 수요를 감당하지 못해요: 경제 → 에너지에서 발전소를 지으세요. 아니면 공장이 멈춰요.",
+  "Up to 6 energy a turn from oil (2.5 energy an oil, 3 with Power Grid). Dear when oil is dear, dark when it runs out.": "석유로 한 턴에 최대 6 전력 (석유 1당 2.5, 전력망 기술이 있으면 3). 유가가 오르면 비싸지고, 석유가 떨어지면 멈춰요.",
+  "Thermal power plants get 3 energy from each oil instead of 2.5.": "화력 발전소가 석유 1당 2.5 대신 3 전력을 만들어요.",
+  "Cultural victory: second-strongest military is enough.": "문화 승리는 군사력 2위여도 돼요.",
 };
 
 // ---- government: science, treasury, culture ----

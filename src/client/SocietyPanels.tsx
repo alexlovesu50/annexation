@@ -12,7 +12,7 @@ import { approvalDrivers, labour, societyOf } from '../shared/engine/society';
 import { diploMarks, greatPower, hegemony, HOLD_TURNS, victoryProgress } from '../shared/engine/victory';
 import { OPS, OPS_PER_TURN, cyberCost, opBlock, opChance } from '../shared/engine/intel';
 import { MAX_TARIFF, tariffOn } from '../shared/engine/trade';
-import { OIL_BASE, PLANTS, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
+import { OIL_BASE, PLANTS, capacityOf, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
 import { CRISES } from '../shared/engine/crises';
 import { finOf } from '../shared/engine/finance';
 
@@ -141,6 +141,7 @@ function GreatPower({ s, p }: { s: GameState; p: Player }) {
       <div className="gprow"><span>{g.milOk ? '✓' : '✗'}</span><span className="grow">{'Military: strongest, or allied with the strongest'}</span>
         <b>{`#${g.milRank}`}{g.milRank > 1 && <small className="muted"> {Math.round(g.power)}/{Math.round(g.topPower)}</small>}</b></div>
       {g.milRank > 1 && top && <small className={g.allied ? 'good' : 'muted'}>{g.allied ? '🤝' : '⚔'} {top.name}: {g.allied ? 'allied' : 'not allied'}</small>}
+      <small className={g.econOk && (g.milRank <= 2 || g.allied) ? 'good' : 'muted'}>{'Cultural victory: second-strongest military is enough.'}</small>
     </div>
   );
 }
@@ -249,7 +250,7 @@ export function TradeBalance({ s, p }: { s: GameState; p: Player }) {
 // ---------- Economy tab: energy ----------
 const PLANT_ORDER: PlantKind[] = ['thermal', 'renewable', 'nuclear'];
 export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
-  const e = energyOf(p), l = e.last, plan = oilPlan(s, p);
+  const e = energyOf(p), l = e.last, plan = oilPlan(s, p), cap = capacityOf(s, p);
   const [reserve, setReserve] = useState(e.reserveTurns);
   const buying = s.phase === 'econ_purchase';
   const cover = reserveCover(s, p);
@@ -259,13 +260,15 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
     <>
       <div className="section energy">
         <h3>⚡ {'Energy'}</h3>
-        <Info text="The economy runs on energy, and demand grows with output and industry. Solar and wind farms and nuclear plants cover part of it; the rest is oil, burned in thermal plants (3 energy an oil) or the old grid (2). Oil you lack is bought on the world market at whatever it costs, which pushes prices up. If the market has none or you cannot pay, factories stop: next turn's income falls and stability drops. Oil above your reserve is offered to the world. Oil is priced in world money: a weak currency makes every barrel dearer, so a sound currency (a firm policy rate, low debt, reserves, a current-account surplus) is energy security." />
+        <Info text="The economy runs on energy, and demand grows with output and industry. The old grid can make only 6 energy a turn: build power plants from the start, or demand goes unmet. Solar and wind farms and nuclear plants need no oil, so they keep the lights on in an oil shock (when exporters hold back half their oil); thermal plants (2.5 energy an oil, 3 with Power Grid) and the old grid (2) burn it. Oil you lack is bought on the world market at whatever it costs, which pushes prices up. If the market has none or you cannot pay, factories stop: next turn's income falls and stability drops. Oil above your reserve is offered to the world. Oil is priced in world money: a weak currency makes every barrel dearer, so a sound currency (a firm policy rate, low debt, reserves, a current-account surplus) is energy security." />
         <div className="kpis">
           <div className="kpi"><span className="k"><i style={{ background: '#fbbf24' }} />{'Demand'}</span><b>{energyDemand(p).toFixed(1)}</b></div>
+          <div className="kpi" data-tip="What your plants and the old grid can make in a turn, with fuel"><span className="k"><i style={{ background: '#a3e635' }} />{'Capacity'}</span><b className={cap < energyDemand(p) ? 'warnv' : ''}>{cap.toFixed(1)}</b></div>
           <div className="kpi" data-tip="Energy produced last turn"><span className="k"><i style={{ background: '#4ade80' }} />{'Generation'}</span><b>{l ? (l.demand * (1 - l.short)).toFixed(1) : '—'}</b></div>
           <div className="kpi" data-tip="Oil in store, and how many turns it lasts at today's burn"><span className="k"><i style={{ background: '#38bdf8' }} />{'Oil reserve'}</span><b className={cover < 2 ? 'warnv' : ''}>{p.res.oil.toFixed(0)}</b><small className="muted">{cover >= 99 ? '∞' : cover.toFixed(1)} {'turns'}</small></div>
           <div className="kpi" data-tip={`World oil price per barrel (base ${OIL_BASE})`}><span className="k"><i style={{ background: '#f87171' }} />{'Oil price'}</span><b className={(s.oilPrice ?? OIL_BASE) > OIL_BASE * 1.8 ? 'warnv' : ''}>{(s.oilPrice ?? OIL_BASE).toFixed(2)}</b></div>
         </div>
+        {plan.unserved > 0 && <div className="warnbox">⚡ {'Not enough power plants'}: {plan.unserved.toFixed(1)} {'energy of demand has no plant to make it. Build plants below before the turn ends, or factories stop.'}</div>}
         {l && l.short > 0 && <div className="warnbox">🔌 {'Shortage'}: {Math.round(l.short * 100)}% {'of demand unmet. Income falls next turn.'}</div>}
         {l && <ShareBar total={Math.max(0.1, l.demand)} parts={[
           { id: 'th', label: 'Oil (thermal & grid)', value: l.thermal, color: '#f97316' },
@@ -295,13 +298,13 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
       <div className="section">
         <h3>🏗 {'Power plants'}</h3>
         {PLANT_ORDER.map((k) => {
-          const spec = PLANTS[k], ok = has(p, spec.tech);
+          const spec = PLANTS[k], ok = !spec.tech || has(p, spec.tech);
           return (
             <div key={k} className="row plant" data-tip={spec.text}>
               <span className="grow">{spec.icon} {spec.name} <b>×{e.plants[k]}</b></span>
               {ok ? <button className="small" disabled={!buying || p.res.dev < spec.cost.dev * priceOf(p) || p.res.iron < spec.cost.iron} onClick={() => act({ t: 'buildPlant', kind: k })}>
                 + {(spec.cost.dev * priceOf(p)).toFixed(1)}💰 {spec.cost.iron}⛏</button>
-                : <small className="muted">{'Research'} {spec.tech === 'power_grid' ? 'Power Grid' : spec.tech === 'renewable_energy' ? 'Renewable Energy' : 'Nuclear Power'}</small>}
+                : <small className="muted">{'Research'} {spec.tech === 'renewable_energy' ? 'Renewable Energy' : 'Nuclear Power'}</small>}
             </div>);
         })}
       </div>

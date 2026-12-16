@@ -50,7 +50,9 @@ export function checkVictory(s: GameState): boolean {
 // ---------- other roads to victory: economy, culture, diplomacy, science ----------
 export const ECON_TURNS = 5;          // turns in a row holding all four marks of financial hegemony
 export const CULTURE_WIN = 600;
-export const CULTURE_LEAD = 2.5;   // times the next nation's culture
+export const CULTURE_LEAD = 2.5;
+/** Cultural victory: the military must be at least this high in the ranking (or allied with the strongest). */
+export const CULTURE_MIL_RANK = 2;   // times the next nation's culture
 export const RESOLUTIONS_WIN = 6;
 /** A reached culture, diplomatic or science victory must be kept this many turns (the world is warned) before it counts. */
 export const HOLD_TURNS = 5;
@@ -79,7 +81,9 @@ export function diploMarks(s: GameState, p: Player) {
 /** The standing a road needs besides its own goals: diplomacy asks only for the economy (its own list covers arms). */
 export function standing(s: GameState, p: Player, road: string) {
   const gp = greatPower(s, p);
-  return road === 'diplo' ? gp.econOk : gp.ok;
+  if (road === 'diplo') return gp.econOk;
+  if (road === 'culture') return gp.econOk && (gp.milRank <= CULTURE_MIL_RANK || gp.allied); // a cultural power needs arms in the front rank, not the very first
+  return gp.ok;
 }
 /** Military supremacy: the strongest armed forces, proven in battle. */
 export const MIL_BATTLES = 12;   // battles against other nations

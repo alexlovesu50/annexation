@@ -59,7 +59,7 @@ export const TECH: TechNode[] = [
   { id: 'architecture', name: 'Architecture', field: 'culture', requires: ['fine_arts', 'industrialization'], cost: { dev: 18, iron: 3 }, effect: 'Commission landmark buildings: great works that also draw tourists.' },
   { id: 'public_health', name: 'Public Health', field: 'society', requires: ['printing'], cost: { dev: 12, grain: 2 }, effect: 'Epidemics hit your nation half as hard and spread to it less.' },
   { id: 'vaccines', name: 'Vaccines', field: 'society', requires: ['public_health', 'computing'], cost: { dev: 20, grain: 2 }, effect: 'Epidemics end in your nation after one turn.' },
-  { id: 'power_grid', name: 'Power Grid', field: 'economy', requires: ['electromagnetism', 'industrialization'], cost: { dev: 14, iron: 3 }, effect: 'Build thermal power plants: they get 3 energy from each oil instead of 2.' },
+  { id: 'power_grid', name: 'Power Grid', field: 'economy', requires: ['electromagnetism', 'industrialization'], cost: { dev: 14, iron: 3 }, effect: 'Thermal power plants get 3 energy from each oil instead of 2.5.' },
   { id: 'renewable_energy', name: 'Renewable Energy', field: 'society', requires: ['power_grid'], cost: { dev: 20, iron: 3 }, effect: 'Build solar and wind farms (energy without fuel, less in bad weather). Your nation pollutes 60% less; development income +5%.' },
   { id: 'nuclear_power', name: 'Nuclear Power', field: 'physics', requires: ['power_grid', 'computing'], cost: { dev: 24, iron: 5 }, effect: 'Build nuclear power plants: 12 energy each from half a uranium a turn.' },
   { id: 'diplomatic_corps', name: 'Diplomatic Corps', field: 'society', requires: ['printing'], cost: { dev: 10 }, effect: 'Embassies cost half; +0.5 vote in the World Assembly.' },

@@ -36,6 +36,7 @@ describe('roads to victory need a world power', () => {
     s.players.push({ ...structuredClone(b), id: 'p3', name: 'Cy' });   // roads count with three nations or more
     a.culture = 5000; b.culture = 10;
     for (const u of Object.values(s.units)) if (u.owner === a.id) delete s.units[u.id];
+    for (const u of Object.values(s.units)) if (u.owner === b.id) s.units[u.id + 'c'] = { ...structuredClone(u), id: u.id + 'c', owner: 'p3' }; // third in arms
     let c = victoryProgress(s, a).find((v) => v.id === 'culture')!;
     expect(c.value).toBe(0.95);
     expect(c.blocked).toBe(true);

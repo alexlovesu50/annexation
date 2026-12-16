@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { applyAction } from '../src/shared/engine';
 import { finOf, inflationDrivers } from '../src/shared/engine/finance';
 import { exportsTo, tradeTurn } from '../src/shared/engine/trade';
-import { energyTurn, energyOf, oilPlan } from '../src/shared/engine/energy';
+import { energyTurn, energyOf, oilPlan, capacityOf } from '../src/shared/engine/energy';
 import { societyOf, societyTurn, societyFactor } from '../src/shared/engine/society';
 import { opChance, opBlock } from '../src/shared/engine/intel';
 import { crisisTurn } from '../src/shared/engine/crises';
@@ -50,6 +50,7 @@ describe('energy', () => {
     const s = toPurchase();
     const [a, b] = s.players;
     a.res.oil = 0; b.res.oil = 200;
+    energyOf(a).plants.thermal = 4; energyOf(b).plants.thermal = 4;   // enough plants: only fuel is in question
     energyTurn(s);
     const la = energyOf(a).last!, lb = energyOf(b).last!;
     expect(la.bought).toBeGreaterThan(0);
@@ -63,13 +64,32 @@ describe('energy', () => {
     expect(energyOf(a).last!.short).toBeGreaterThan(0.5);
     expect(s.oilPrice).toBeGreaterThan(4);
   });
-  it('plants: thermal burns less oil; solar and nuclear need their technologies', () => {
+  it('plants: the old grid alone cannot meet demand, thermal plants need no research; solar and nuclear do', () => {
     let s = toPurchase();
     const p = s.players[0];
-    const before = oilPlan(s, p).oil;
+    const before = oilPlan(s, p);
+    expect(before.unserved).toBeGreaterThan(0);                   // the old grid is too small from the start
     s = act(s, p.id, { t: 'buildPlant', kind: 'thermal' });
-    expect(oilPlan(s, s.players[0]).oil).toBeLessThan(before);
+    expect(oilPlan(s, s.players[0]).unserved).toBeLessThan(before.unserved);
+    expect(capacityOf(s, s.players[0])).toBe(capacityOf(s, p) + 6);
     expect(applyAction(s, p.id, { t: 'buildPlant', kind: 'nuclear' }).ok).toBe(false);
+    // no plants: demand beyond the grid goes unmet even with oil in store
+    const q = s.players[1];
+    q.res.oil = 500; energyOf(q).plants.thermal = 0;
+    energyTurn(s);
+    expect(energyOf(q).last!.short).toBeGreaterThan(0);
+  });
+  it('an oil shock halves what exporters offer: oil importers go short', () => {
+    const s = toPurchase();
+    const [a, b] = s.players;
+    for (const x of [a, b]) energyOf(x).plants.thermal = 4;
+    a.res.oil = 0; b.res.oil = 26;
+    energyTurn(s);
+    const calm = energyOf(a).last!.short;
+    a.res.oil = 0; b.res.oil = 26;
+    s.oilShockUntil = s.turn;
+    energyTurn(s);
+    expect(energyOf(a).last!.short).toBeGreaterThan(calm);
   });
 });
 
