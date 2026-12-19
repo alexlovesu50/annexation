@@ -40,6 +40,9 @@ export function botAction(full: GameState, id: string): Action | null {
   const s = full.players.some((x) => x.id === id) && full.phase !== 'lobby' ? redactFor(full, id) : full;
   const p = s.players.find((x) => x.id === id);
   if (!p?.isBot || s.phase === 'lobby' || s.phase === 'gameover') return null;
+  // a person waiting on a peace offer comes first, whatever the phase (battles open during the move phase)
+  const peace = answerPeace(s, id);
+  if (peace) return peace;
 
   if (p.alive && !s.phase.startsWith('setup')) {
     const memo = observe(s, p);
@@ -456,9 +459,24 @@ function nonCombatAction(s: GameState, p: Player): Action {
 
 // ---------------------------------------------------------------- battles
 
+/** Answer a peace offer in a battle this bot commands. */
+function answerPeace(s: GameState, id: string): Action | null {
+  const me = s.players.find((x) => x.id === id)!;
+  for (const b of s.battles) {
+    if (b.stage !== 'peace' || (b.attacker !== id && b.defender !== id) || b.peaceVotes.includes(id)) continue;
+    const foe = b.attacker === id ? b.defender : b.attacker;
+    const mine = unitsAt(s, b.tile, id).reduce((a, u) => a + VALUE[u.type], 0);
+    const theirs = unitsAt(s, b.tile, foe).reduce((a, u) => a + VALUE[u.type], 0);
+    const pact = (me.botMemory?.pacts?.[foe] ?? -99) >= s.turn - 2;
+    return { t: 'battlePeace', battleId: b.id, agree: pact || wantsPeace(s, me, mine, theirs, b.attacker === id) };
+  }
+  return null;
+}
+
 function battleAction(s: GameState, id: string): Action | null {
   const me = s.players.find((x) => x.id === id)!;
-  // answer peace offers first: a person is waiting on them
+  const peace = answerPeace(s, id);
+  if (peace) return peace;
   for (const b of s.battles) {
     if (b.stage !== 'peace' || (b.attacker !== id && b.defender !== id) || b.peaceVotes.includes(id)) continue;
     const foe = b.attacker === id ? b.defender : b.attacker;
