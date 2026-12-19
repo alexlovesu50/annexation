@@ -1029,3 +1029,33 @@ input.switch:checked:active::after { left: -3px; }
   .modal, .mapctl-menu, .toastcard, .skel-in, .chk path { animation: none !important; }
   .chk path { stroke-dashoffset: 0; }
 }
+
+/* ===== motion polish: solid pill controls, smooth (no-bounce) easing ===== */
+:root { --ease-out: cubic-bezier(.22, 1, .36, 1); }
+/* pill switch */
+input.switch { width: 44px; height: 24px; border-radius: 12px; background: #27324c; border: 0;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 3px rgba(0,0,0,.45); transition: background-color .25s ease, box-shadow .25s ease; }
+input.switch:checked { background: #3b82f6; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 0 10px rgba(59,130,246,.35); }
+input.switch::after { top: 3px; left: 3px; width: 18px; height: 18px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45);
+  transform: translateX(0); transition: transform .32s var(--ease-out), width .22s var(--ease-out); will-change: transform; }
+input.switch:checked::after { transform: translateX(20px); }
+input.switch:active::after { width: 24px; }
+input.switch:checked:active::after { left: 3px; transform: translateX(14px); }
+input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* segmented pill controls: one track, transparent options, a solid pill under the chosen one */
+.seg { padding: 3px; border-radius: 11px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+.seg button, .seg.glide button { border: 0; border-radius: 8px; background: transparent; color: var(--muted); transition: color .25s ease; }
+.seg button:hover:not(:disabled) { color: var(--text); }
+.subtabs button { transition: color .25s ease; }
+.seg button.on, .subtabs button.on { color: #fff; }
+.subtabs.glide::before, .seg.glide::before { border-radius: 8px; background: linear-gradient(180deg, #3a4f86, #2d3d6b);
+  box-shadow: inset 0 0 0 1px rgba(140,170,255,.35), 0 2px 8px rgba(0,0,0,.35); }
+.glide::before { will-change: transform, width; }
+.glide-ready::before { transition: transform .36s var(--ease-out), width .36s var(--ease-out), height .3s var(--ease-out); }
+/* calmer easing elsewhere */
+.av { transition: margin .32s var(--ease-out), transform .32s var(--ease-out); }
+.magnet { transition: translate .3s var(--ease-out); }
+.toastcard { transition: transform .36s var(--ease-out), opacity .3s ease; animation: toastIn .4s var(--ease-out); }
+.mapctl-menu { animation: menuIn .22s var(--ease-out); }
+.modal { animation: fromOrigin .32s var(--ease-out); }
+input.switch::after, .glide::before, .odo-s, .toastcard, .holdfill { backface-visibility: hidden; }
