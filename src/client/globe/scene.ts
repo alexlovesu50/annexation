@@ -1,5 +1,6 @@
 // Three.js globe scene: textured earth, atmosphere, 3D unit models, animated moves and battle effects.
 import * as THREE from 'three';
+import { spreadOut } from './spread';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
@@ -53,6 +54,8 @@ export class GlobeScene {
   private satSpin: THREE.Object3D[] = [];
   private battleTimer = 0;
   private moving = new Set<string>();
+  /** Ground the facilities and city skylines take up on each tile (world positions and radii), kept clear of units. */
+  private occupied = new Map<number, { p: THREE.Vector3; r: number }[]>();
   private lastUnits: Record<string, Unit> = {};
   private colors: Record<string, string> = {};
   private unitsDirty = false;
@@ -313,6 +316,9 @@ export class GlobeScene {
     if (key === this.facKey) return;
     this.facKey = key;
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
+    this.occupied.clear();
+    this.unitsDirty = true;
+    const occupy = (t: number, p: THREE.Vector3, r: number) => { const l = this.occupied.get(t); if (l) l.push({ p: p.clone().normalize(), r }); else this.occupied.set(t, [{ p: p.clone().normalize(), r }]); };
     this.facAnim = emptyAnim();
     this.radarRigs = [];
     const a = this.facAnim;
@@ -357,6 +363,7 @@ export class GlobeScene {
         sky.scale.multiplyScalar(UNIT_SIZE * 2.3 * k0);
         orient(sky, pos.clone().multiplyScalar(1.0003), east);
         this.facilities.add(sky);
+        occupy(t, pos, UNIT_SIZE * 2.3 * k0 * (0.3 + Math.min(0.26, n * 0.03)));
         // the count keeps a readable size on screen at any zoom
         const b = badge(n, colors[o] ?? '#888');
         b.material = cityBadgeMat(b.material);
@@ -374,6 +381,7 @@ export class GlobeScene {
         const pos = mapToVec(mx, my);
         const { east } = frameAt(pos);
         obj.scale.multiplyScalar(UNIT_SIZE * 1.6 * k);
+        occupy(t, pos, UNIT_SIZE * 1.6 * k * 0.45);
         orient(obj, pos.multiplyScalar(1.0003), east);
         this.facilities.add(obj);
         const rd = radarOf.get(obj);
@@ -427,8 +435,8 @@ export class GlobeScene {
       // room for the biggest unit standing here
       const longest = Math.max(...entries.map(([key]) => UNIT_LENGTH[key.split('|')[1] as UnitType]));
       const sp = Math.max(UNIT_SIZE * 1.5, MODEL * longest * 0.8) * k;
-      const taken: THREE.Vector3[] = [];
-      entries.forEach(([key, n], i) => {
+      // where each stack would like to stand: where its units were deployed, or a grid round the centre
+      const want = entries.map(([key], i) => {
         const [owner, type] = key.split('|') as [string, UnitType];
         const row = Math.floor(i / cols), col = i % cols;
         const inRow = Math.min(cols, entries.length - row * cols);
@@ -440,14 +448,16 @@ export class GlobeScene {
         if (w) {
           const [mx, my] = tilePoint(t, { u: w.u / w.n, v: w.v / w.n });
           pos = mapToVec(mx, my);
-          // nudge stacks that would stand on top of each other
-          for (let tries = 0; tries < 8 && taken.some((q) => q.distanceTo(pos) < sp * 0.8); tries++) {
-            const a = tries * 2.4;
-            pos = pos.clone().addScaledVector(east, Math.cos(a) * sp * 0.7).addScaledVector(north, Math.sin(a) * sp * 0.7).normalize();
-          }
           if (Math.hypot(w.fx, w.fy) > 1e-3) fwd = east.clone().multiplyScalar(w.fx).addScaledVector(north, w.fy).normalize();
         }
-        taken.push(pos.clone());
+        const d = pos.clone().sub(center);
+        return { x: d.dot(east), y: d.dot(north), fwd, r: MODEL * k * UNIT_LENGTH[type] * 0.55, air: UNITS[type].domain === 'air' };
+      });
+      spreadOut(want, (this.occupied.get(t) ?? []).map((o) => { const d = o.p.clone().sub(center); return { x: d.dot(east), y: d.dot(north), r: o.r }; }), UNIT_SIZE * 0.25 * k);
+      entries.forEach(([key, n], i) => {
+        const [owner, type] = key.split('|') as [string, UnitType];
+        const pos = center.clone().addScaledVector(east, want[i].x).addScaledVector(north, want[i].y);
+        const fwd = want[i].fwd;
         const obj = this.makeUnit(type, owner, n, k);
         const air = UNITS[type].domain === 'air';
         if (air) {
@@ -780,3 +790,4 @@ function cloudTexture() {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
