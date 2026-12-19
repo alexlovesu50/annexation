@@ -1,8 +1,15 @@
 /** Push unit stacks apart (and off the tile's buildings) until none overlap, moving each as little as needed.
- *  Positions are offsets in the tile's tangent plane; aircraft circle overhead and are left where they are. */
-export function spreadOut(items: { x: number; y: number; r: number; air: boolean }[], fixed: { x: number; y: number; r: number }[], gap: number) {
+ *  Positions are offsets in the tile's tangent plane; aircraft circle overhead and are left where they are.
+ *  `inside` keeps every stack within its own territory (ships off the land, troops out of the sea): a stack pushed
+ *  out is drawn back towards its spot, or towards `anchor` (a point known to be inside), even if that means touching. */
+export function spreadOut(items: { x: number; y: number; r: number; air: boolean }[], fixed: { x: number; y: number; r: number }[], gap: number,
+  inside: (x: number, y: number) => boolean = () => true, anchor = { x: 0, y: 0 }) {
   const ground = items.filter((it) => !it.air);
-  const home = ground.map((g) => ({ x: g.x, y: g.y }));
+  const home = ground.map((g) => (inside(g.x, g.y) ? { x: g.x, y: g.y } : { ...anchor }));
+  const keepIn = () => ground.forEach((g, i) => {
+    for (let k = 0; k < 8 && !inside(g.x, g.y); k++) { g.x = (g.x + home[i].x) / 2; g.y = (g.y + home[i].y) / 2; }
+    if (!inside(g.x, g.y)) { g.x = home[i].x; g.y = home[i].y; }
+  });
   // stacks wanting the same spot start slightly fanned out on a spiral, so they settle into a cluster, not a line
   ground.forEach((g, i) => { const a = i * 2.39996, d = g.r * 0.25 * Math.sqrt(i); g.x += Math.cos(a) * d; g.y += Math.sin(a) * d; });
   const separate = () => {
@@ -34,6 +41,8 @@ export function spreadOut(items: { x: number; y: number; r: number; air: boolean
   for (let iter = 0; iter < 120; iter++) {
     ground.forEach((g, i) => { g.x += (home[i].x - g.x) * 0.04; g.y += (home[i].y - g.y) * 0.04; });
     separate();
+    keepIn();
   }
-  for (let iter = 0; iter < 300 && separate(); iter++);
+  for (let iter = 0; iter < 300 && separate(); iter++) keepIn();
+  keepIn();
 }

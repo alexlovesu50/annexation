@@ -6,7 +6,7 @@ import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
 import type { AirEvent, Nuke, RadarSite, Satellite, TileState, Unit, UnitType, PlantKind } from '../../shared/types';
 import { groundPoint, satCoverage } from '../../shared/engine/space';
-import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap } from './geo';
+import { arcPoint, frameAt, inTile, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap, vecToMap } from './geo';
 import { badge, buildUnit, UNIT_LENGTH } from './models';
 import { realStructure, spinParts } from './assets';
 import { animateRadars, rigRadar, type RadarRig } from './radar';
@@ -453,7 +453,10 @@ export class GlobeScene {
         const d = pos.clone().sub(center);
         return { x: d.dot(east), y: d.dot(north), fwd, r: MODEL * k * UNIT_LENGTH[type] * 0.55, air: UNITS[type].domain === 'air' };
       });
-      spreadOut(want, (this.occupied.get(t) ?? []).map((o) => { const d = o.p.clone().sub(center); return { x: d.dot(east), y: d.dot(north), r: o.r }; }), UNIT_SIZE * 0.25 * k);
+      const off = (v: THREE.Vector3) => { const d = v.clone().sub(center); return { x: d.dot(east), y: d.dot(north) }; };
+      const inside = (x: number, y: number) => { const [mx, my] = vecToMap(center.clone().addScaledVector(east, x).addScaledVector(north, y)); return inTile(t, mx, my); };
+      const anchor = off(mapToVec(...tilePoint(t, { u: 0.5, v: 0.5 })));
+      spreadOut(want, (this.occupied.get(t) ?? []).map((o) => ({ ...off(o.p), r: o.r })), UNIT_SIZE * 0.25 * k, inside, anchor);
       entries.forEach(([key, n], i) => {
         const [owner, type] = key.split('|') as [string, UnitType];
         const pos = center.clone().addScaledVector(east, want[i].x).addScaledVector(north, want[i].y);

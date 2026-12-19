@@ -105,3 +105,18 @@ export function arcPoint(a: THREE.Vector3, b: THREE.Vector3, t: number, lift: nu
   }
   return out.setLength(1 + lift * Math.sin(Math.PI * t));
 }
+/** Sphere point -> map pixel coords (inverse of mapToVec). */
+export function vecToMap(p: THREE.Vector3): [number, number] {
+  const v = p.clone().normalize();
+  const lat = (Math.asin(Math.max(-1, Math.min(1, v.y))) * 180) / Math.PI;
+  const lon = (Math.atan2(v.z, -v.x) * 180) / Math.PI - 180;
+  return [mapX(lon), mapY(lat)];
+}
+/** Whether a map point lies inside territory `t` (so a ship stays on its sea, a tank on its land). */
+export function inTile(t: number, x: number, y: number) {
+  pickCtx ??= document.createElement('canvas').getContext('2d');
+  const g = tileGeoms()[t];
+  const W = 360 * K;
+  // the map wraps at the date line: try the point one map-width either side too
+  return [x, x - W, x + W].some((px) => px >= g.box[0] && px <= g.box[2] && y >= g.box[1] && y <= g.box[3] && pickCtx!.isPointInPath(g.path, px, y));
+}

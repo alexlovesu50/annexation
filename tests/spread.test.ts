@@ -17,3 +17,15 @@ describe('unit stacks within a tile', () => {
     expect(Math.max(...g.map((i) => Math.hypot(i.x, i.y)))).toBeLessThan(10);
   });
 });
+
+describe('stacks keep to their own territory', () => {
+  it('never pushes a stack out of the tile (a ship onto the shore)', () => {
+    // the sea is the half-plane x < 2; four ships want the same spot near the shore
+    const inside = (x: number) => x < 2;
+    const items = Array.from({ length: 4 }, () => ({ x: 1.5, y: 0, r: 1, air: false }));
+    spreadOut(items, [], 0.1, (x) => inside(x), { x: -3, y: 0 });
+    for (const it of items) expect(inside(it.x)).toBe(true);
+    // with room to the side they still end up apart
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) expect(Math.hypot(items[i].x - items[j].x, items[i].y - items[j].y)).toBeGreaterThan(1.5);
+  });
+});
