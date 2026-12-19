@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
-import type { AirEvent, Nuke, RadarSite, Satellite, TileState, Unit, UnitType } from '../../shared/types';
+import type { AirEvent, Nuke, RadarSite, Satellite, TileState, Unit, UnitType, PlantKind } from '../../shared/types';
 import { groundPoint, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap } from './geo';
 import { badge, buildUnit, UNIT_LENGTH } from './models';
 import { realStructure, spinParts } from './assets';
 import { animateRadars, rigRadar, type RadarRig } from './radar';
 import { Fx } from './fx';
-import { airbase, bunker, emptyAnim, enrichment, farm, mine, pumpjack, radar, type Animated } from './facilities';
+import { airbase, bunker, city, emptyAnim, enrichment, farm, mine, nuclearPlant, pumpjack, radar, renewablePlant, thermalPlant, type Animated } from './facilities';
 import type { EarthImages } from './assets';
 import { TEX_H, TEX_W } from './paint';
 
@@ -308,8 +308,8 @@ export class GlobeScene {
   /** Structure models arrived: rebuild the facilities with them. */
   structuresChanged() { this.facKey = ''; }
 
-  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = [], renewables: Record<number, string> = {}, view: { me: string | null; radarTier: number } = { me: null, radarTier: 0 }) {
-    const key = JSON.stringify([tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), renewables, view]);
+  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}) {
+    const key = JSON.stringify([tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors]);
     if (key === this.facKey) return;
     this.facKey = key;
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
@@ -337,11 +337,33 @@ export class GlobeScene {
       }
       // nuclear missiles deployed here (not at sea, not in flight) stand on their launch trucks
       for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const m = realStructure('mrbm_launcher', colors[n.owner] ?? accent, n.kind === 'ICBM' ? 1.35 : 1.1, 0.55); if (m) items.push(m); }
-      // a nation with renewable energy shows a wind and solar farm by its capital, turbines turning
-      if (renewables[t]) {
-        const m = realStructure('renewables', colors[renewables[t]] ?? accent, 1.3, 0.25);
-        if (m) { for (const s of spinParts(m)) a.spin.push({ ...s, speed: 2.4 }); items.push(m); }
+      // the nation's power plants, spread over its city territories (one of each kind per territory at most)
+      for (const pl of plants[t] ?? []) {
+        const col = colors[pl.owner] ?? accent;
+        if (pl.kind === 'thermal') items.push(thermalPlant(col, a));
+        else if (pl.kind === 'nuclear') items.push(nuclearPlant(col, a));
+        else {
+          const m = realStructure('renewables', col, 1.3, 0.25);
+          if (m) { for (const s of spinParts(m)) a.spin.push({ ...s, speed: 2.4 }); items.push(m); } else items.push(renewablePlant(col, a));
+        }
       }
+      // cities as skylines where the count badges used to stand, the count floating above
+      const k0 = markerScale(t);
+      owners.forEach(([o, n], i) => {
+        const mx = TILES[t].x + (-6 + i * 9) * k0, my = TILES[t].y - 5 * k0;
+        const pos = mapToVec(mx, my);
+        const { east } = frameAt(pos);
+        const sky = city(n, colors[o] ?? '#888', capitals[t] === o, t * 7 + i);
+        sky.scale.multiplyScalar(UNIT_SIZE * 2.3 * k0);
+        orient(sky, pos.clone().multiplyScalar(1.0003), east);
+        this.facilities.add(sky);
+        // the count keeps a readable size on screen at any zoom
+        const b = badge(n, colors[o] ?? '#888');
+        b.material = cityBadgeMat(b.material);
+        b.scale.setScalar(0.026);
+        b.position.copy(mapToVec(mx + 4.5 * k0, my - 4.5 * k0).multiplyScalar(1.0003 + UNIT_SIZE * 2.3 * k0 * (0.4 + n * 0.035)));
+        this.facilities.add(b);
+      });
       if (Object.values(ts.bunkers).some((n) => n > 0)) items.push(bunker());
       if (!items.length) return;
       const k = markerScale(t);
@@ -695,6 +717,13 @@ export class GlobeScene {
 }
 
 /** Place obj at surface point p with its +X axis pointing along `fwd` (tangent). */
+const cityBadgeMats = new Map<THREE.SpriteMaterial, THREE.SpriteMaterial>();
+function cityBadgeMat(m: THREE.SpriteMaterial) {
+  let c = cityBadgeMats.get(m);
+  if (!c) { c = m.clone(); c.sizeAttenuation = false; cityBadgeMats.set(m, c); }
+  return c;
+}
+
 function orient(obj: THREE.Object3D, p: THREE.Vector3, fwd: THREE.Vector3) {
   const up = p.clone().normalize();
   const x = fwd.clone().addScaledVector(up, -fwd.dot(up));

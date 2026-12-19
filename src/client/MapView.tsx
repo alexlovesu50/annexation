@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { MAP, TILES } from '../shared/map';
+import { plantSites } from './plantSites';
 import type { GameState, UnitType } from '../shared/types';
 import { UNITS, UNIT_ORDER } from '../shared/data';
 import { controlFill, diploColor, type MapMode } from './diplomap';
@@ -167,7 +168,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
         {MAP.mountainMarks.map((m, i) => <text key={i} x={m.x} y={m.y + 3} fontSize={9} textAnchor="middle" fill="#e2b77a" stroke="#2b1d0e" strokeWidth={0.6}>▲</text>)}
       </g>
       <g pointerEvents="none" fontFamily="Inter, sans-serif">
-        {TILES.map((t) => {
+        {(() => { const plants = plantSites(s); return TILES.map((t) => {
           const ts = s.tiles[t.id];
           const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
           const units = unitsByTile.get(t.id);
@@ -175,9 +176,11 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
           const items: JSX.Element[] = [];
           if (owners.length) {
             owners.forEach(([o, n], i) => items.push(
-              <g key={'c' + o} transform={`translate(${t.x - 6 + i * 9},${t.y - 5})`}>
-                <rect x={-4.5} y={-4.5} width={9} height={9} rx={1.5} fill="#f8fafc" stroke={colors[o]} strokeWidth={1.6} />
-                <text x={0} y={3} fontSize={7} textAnchor="middle" fill="#111" fontWeight={700}>{n}</text>
+              <g key={'c' + o} transform={`translate(${t.x - 6 + i * 11},${t.y - 5})`}>
+                {/* a little skyline in the nation's colour, taller with more cities, and the count */}
+                <path d={skyline(n)} fill={colors[o]} stroke="#0b1220" strokeWidth={0.5} />
+                <circle cx={4.5} cy={-5} r={3.6} fill="#0b1220" stroke={colors[o]} strokeWidth={0.9} />
+                <text x={4.5} y={-2.9} fontSize={5} textAnchor="middle" fill="#fff" fontWeight={800}>{n}</text>
               </g>));
           }
           const res: [string, number, string, string][] = [];
@@ -185,8 +188,9 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
           if (src.iron) res.push(['I', src.iron, '#cbd5e1', '#111']);
           if (src.oil) res.push(['O', src.oil, '#0f0f0f', '#fbbf24']);
           if (ts.enrichment) res.push(['U', ts.enrichment, '#facc15', '#111']);
+          for (const pl of plants[t.id] ?? []) res.push([pl.kind === 'thermal' ? '🏭' : pl.kind === 'nuclear' ? '☢' : '🌬', 1, colors[pl.owner] ?? '#888', '#fff']);
           res.forEach(([l, n, bg, fg], i) => items.push(
-            <g key={'r' + l} transform={`translate(${t.x - (res.length - 1) * 5 + i * 10},${t.y - (owners.length ? 15 : 6)})`}>
+            <g key={'r' + l + i} transform={`translate(${t.x - (res.length - 1) * 5 + i * 10},${t.y - (owners.length ? 15 : 6)})`}>
               <rect x={-4.6} y={-4} width={9.2} height={8} rx={2} fill={bg} stroke="#000" strokeWidth={0.5} />
               <text y={2.6} fontSize={6.2} textAnchor="middle" fill={fg} fontWeight={800}>{l}{n > 1 ? n : ''}</text>
             </g>));
@@ -222,10 +226,17 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
           if (!items.length) return null;
           const k = markerScale(t);
           return <g key={t.id} transform={`translate(${t.x},${t.y}) scale(${k}) translate(${-t.x},${-t.y})`}>{items}</g>;
-        })}
+        }); })()}
       </g>
       {void me}
     </svg>
     </>
   );
+}
+
+/** Skyline silhouette standing on y=4, about 9 wide: more and taller blocks with more cities. */
+function skyline(n: number) {
+  const h = (k: number) => Math.min(13, 3 + n * 0.55) * [0.55, 0.85, 1, 0.7, 0.5][k];
+  const xs = [-4.5, -2.7, -0.9, 0.9, 2.7];
+  return xs.map((x, k) => `M${x} 4V${(4 - h(k)).toFixed(1)}h1.8V4Z`).join('');
 }

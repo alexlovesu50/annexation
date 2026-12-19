@@ -187,12 +187,7 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       // place names are drawn as sharp text over the globe (scene labels), not into the texture
       const k = Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(t.area) * 0.45));
       c.save(); c.translate(t.x, t.y); c.scale(k, k); c.translate(-t.x, -t.y);
-      owners.forEach(([o, n], i) => {
-        const x = t.x - 6 + i * 9, y = t.y - 5;
-        c.fillStyle = '#f8fafc'; c.strokeStyle = colors[o]; c.lineWidth = 1.6;
-        roundRect(c, x - 4.5, y - 4.5, 9, 9, 1.5); c.fill(); c.stroke();
-        c.fillStyle = '#111'; c.font = '700 7px Inter, sans-serif'; c.fillText(String(n), x, y + 0.5);
-      });
+      // cities are 3D skylines with a floating count (scene.ts)
       if (capitals.has(t.id)) {
         c.font = '11px sans-serif'; c.fillStyle = colors[capitals.get(t.id)!]; c.strokeStyle = '#000'; c.lineWidth = 0.6;
         c.strokeText('★', t.x - 15, t.y - 5); c.fillText('★', t.x - 15, t.y - 5);

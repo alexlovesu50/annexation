@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Unit } from '../../shared/types';
+import { plantSites } from '../plantSites';
 import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
 import { paintBase, paintMap } from './paint';
@@ -135,8 +136,9 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
     }
     g.setUnits(s.units, colors);
     g.setFacilities(s.tiles, colors, Object.values(s.nukes ?? {}),
-      Object.fromEntries(s.players.filter((pl) => pl.capitalTile != null && pl.research?.includes('renewable_energy')).map((pl) => [pl.capitalTile, pl.id])),
-      { me: me ?? null, radarTier: s.players.find((pl) => pl.id === me)?.tech?.radar ?? 0 });
+      plantSites(s),
+      { me: me ?? null, radarTier: s.players.find((pl) => pl.id === me)?.tech?.radar ?? 0 },
+      Object.fromEntries(s.players.filter((pl) => pl.capitalTile != null).map((pl) => [pl.capitalTile, pl.id])));
     g.setBattles(new Set(live.map((b) => b.tile)));
     prev.current = { units: s.units, cities, battles: battleIds };
   }, [s.units, s.players, s.tiles, s.battles, s.phase, me, s.nukes, structModels]);
