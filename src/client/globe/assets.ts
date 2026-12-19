@@ -1,6 +1,7 @@
 // Realism v2 M3: optional high-fidelity assets. Everything here is a progressive upgrade —
 // when a file is missing the game keeps using the procedural models and painted map.
 import * as THREE from 'three';
+import { paintParts } from './paintParts';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { UnitType } from '../../shared/types';
@@ -64,7 +65,7 @@ export function loadUnitModels() {
     const loader = new GLTFLoader();
     await Promise.all(Object.entries(manifest).map(async ([id, e]) => {
       try {
-        const lods = await Promise.all(e.lods.map((f) => loader.loadAsync(`${BASE}units/${id}/${f}`).then((g) => normalize(g.scene, e))));
+        const lods = await Promise.all(e.lods.map((f) => loader.loadAsync(`${BASE}units/${id}/${f}`).then((g) => paintParts(normalize(g.scene, e), id))));
         lodSets.set(id as UnitType, lods);
         entries.set(id as UnitType, e);
       } catch (err) { console.warn(`[assets] ${id}: falling back to procedural model`, err); }
@@ -130,6 +131,20 @@ export function tint(obj: THREE.Object3D, color: string, wash = 0.6, all = false
     if (!m.isMesh) return;
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     const out = mats.map((mat) => {
+      // realistically painted parts (paintParts.ts): each takes only its own share of the owner's colour
+      if (mat.name.startsWith('part:')) {
+        const w = mat.userData.wash ?? 0;
+        if (!w) return mat;
+        const key = mat.uuid + color;
+        let t = tinted.get(key);
+        if (!t) {
+          const std = (t = mat.clone()) as THREE.MeshStandardMaterial;
+          std.color.lerp(new THREE.Color(color), w);
+          if (w >= 1) { std.emissive.set(color); std.emissiveIntensity = 0.15; }
+          tinted.set(key, t);
+        }
+        return t;
+      }
       const team = /teamcolor/i.test(mat.name);
       if (!team && !(wash > 0 && (all || BODY.test(mat.name)))) return mat;
       const key = mat.uuid + color + wash + all;
@@ -279,6 +294,7 @@ export function loadStructure(id: string) {
         const spec = STRUCTURE[id] ?? { lods: [] };
         let m = normalize(g.scene, { size: 1, ...spec });
         if (spec.spin) m = splitSpin(m, spec.spin);
+        paintParts(m, id);
         loadedStructures.set(id, m); return m;
       })
       .catch(() => null);
