@@ -4,6 +4,7 @@ import { planOrders } from '../wego/ai';
 // Personalities (personality.ts) decide who is an enemy, how hard to push, how to trade and talk.
 import { maritimeAction } from './maritime';
 import { answerReferendumAction, callReferendumAction } from './referendum';
+import { courtResponse, fileCaseAction } from './court';
 import { societyAction } from './society';
 import { foodNeed } from '../engine/food';
 import { UNITS, cityCost, maxWells, wellCost , WAR_COST, WAR_SHORT_DEV } from '../data';
@@ -53,6 +54,8 @@ export function botAction(full: GameState, id: string): Action | null {
     if (treaty) return treaty;
     const vote = answerReferendumAction(s, p);
     if (vote) return vote;
+    const court = courtResponse(s, p);
+    if (court) return court;
     const soc = societyAction(s, p);
     if (soc) return soc;
     const myMove = s.phase === 'mil_move' && s.moveCursor === id;
@@ -250,6 +253,7 @@ function purchaseAction(s: GameState, p: Player): Action {
   const air = airDefensePurchase(s, p, (v) => canBuildVia(s, p, v));
   if (air) return air;
   { const ref = callReferendumAction(s, p); if (ref) return ref; }
+  { const sue = fileCaseAction(s, p); if (sue) return sue; }
   if (!threatened || p.res.grain < foodNeed(s, p.id) * 2) { const sea = maritimeAction(s, p); if (sea) return sea; }
 
   const buyUnit = (): Action | null => {

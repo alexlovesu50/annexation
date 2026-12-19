@@ -138,6 +138,25 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
     case 'trade':
       if (us) return n > 0 ? pick(c, { h: `Record exports: surplus ${n.toFixed(1)}` }, { h: `수출 호조, 무역흑자 ${n.toFixed(1)}` }) : ang === 'down' ? pick(c, { h: `Trade deficit widens to ${(-n).toFixed(1)}` }, { h: `무역적자 ${(-n).toFixed(1)}로 확대` }) : pick(c, { h: 'Imports strong as consumers spend' }, { h: '소비 살아나며 수입 증가' });
       return pick(c, { h: `${A} trade ${n > 0 ? 'surplus' : 'deficit'}: ${Math.abs(n).toFixed(1)}` }, { h: `${A} 무역${n > 0 ? '흑자' : '적자'} ${Math.abs(n).toFixed(1)}` });
+    case 'court_filed': {
+      const K: Record<string, [string, string]> = { maritime: ['over disputed waters', '분쟁 수역 문제로'], territory: ['over occupied land', '점령지 문제로'], treaty: ['for breaking a treaty', '조약 파기 혐의로'], espionage: ['over espionage', '간첩 행위 혐의로'] };
+      const why = lx(K, it.tag);
+      if (us) return pick(c, { h: `We take ${B} to the World Court ${why}`, d: P ? `At stake: ${P}.` : undefined }, { h: `우리 정부, ${B}을(를) ${why} 국제사법재판소에 제소`, d: P ? `쟁점: ${P}.` : undefined });
+      if (them) return pick(c, { h: `${A} drags us to court ${why}`, d: c.paper.lean === 'state' ? 'A political stunt, says the government.' : 'Lawyers prepare our defence.' }, { h: `${A}, 우리를 ${why} 제소`, d: c.paper.lean === 'state' ? '정부 "정치적 쇼에 불과".' : '정부, 변호인단 구성 착수.' });
+      return pick(c, { h: `${A} sues ${B} at the International Court` }, { h: `${A}, ${B}을(를) 국제사법재판소에 제소` });
+    }
+    case 'court_ruling':
+      if (us) return pick(c, { h: `The court is with us: ${n}–${15 - n} ruling against ${B}`, d: P ? `${P} is ours by law.` : 'Justice is done.' }, { h: `국제사법재판소, ${n}대 ${15 - n}로 우리 손 들어줘`, d: P ? `${P}, 법적으로 우리 것.` : '정의가 실현됐다.' });
+      if (them) return c.paper.lean === 'state' ? pick(c, { h: `Biased judges side with ${A}`, d: 'The government rejects the verdict.' }, { h: `편파 재판부, ${A} 편들어`, d: '정부, 판결 수용 불가.' }) : pick(c, { h: `We lose at the World Court, ${15 - n}–${n}`, d: `The judges sided with ${A}.` }, { h: `국제사법재판소 패소 (${15 - n}대 ${n})`, d: `재판부는 ${A}의 손을 들었다.` });
+      return pick(c, { h: `World Court rules for ${A} against ${B}`, d: `${n} of 15 judges.` }, { h: `국제사법재판소, ${B} 상대 ${A} 승소 판결`, d: `재판관 15명 중 ${n}명 찬성.` });
+    case 'court_complied':
+      if (us) return pick(c, { h: 'We honour the court\'s ruling', d: c.paper.lean === 'right' ? 'A humiliation, say critics.' : 'The rule of law, says the government.' }, { h: '정부, 국제사법재판소 판결 이행', d: c.paper.lean === 'right' ? '굴욕이라는 비판도.' : '정부 "법치를 존중한다".' });
+      if (them) return pick(c, { h: `${A} bows to the court`, d: P ? `${P} comes home.` : 'Reparations are paid.' }, { h: `${A}, 판결 이행`, d: P ? `${P}, 우리 품으로.` : '배상금 지급.' });
+      return pick(c, { h: `${A} complies with World Court ruling` }, { h: `${A}, 국제사법재판소 판결 이행` });
+    case 'court_defied':
+      if (us) return c.paper.lean === 'state' ? pick(c, { h: 'We will not bow to foreign judges', d: 'Sovereignty above all.' }, { h: '외국 판사들에게 굴복하지 않는다', d: '주권이 최우선.' }) : pick(c, { h: 'Government defies the World Court', d: 'Allies voice alarm.' }, { h: '정부, 국제사법재판소 판결 불복', d: '우방국들도 우려 표명.' });
+      if (them) return pick(c, { h: `${A} spits on international law`, d: 'The world must answer.' }, { h: `${A}, 국제법을 짓밟다`, d: '국제사회가 응답해야 한다.' });
+      return pick(c, { h: `${A} defies the World Court`, d: `${B} demands action.` }, { h: `${A}, 국제사법재판소 판결 불복`, d: `${B}, 국제사회 행동 촉구.` });
     case 'spy_caught': case 'cyber_caught': {
       const op = lx(OPNAME, it.tag);
       if (them) return pick(c, { h: `Caught! ${A} behind ${op}`, d: 'Our security services foiled the plot.' }, { h: `적발! ${A}의 ${op}`, d: '정보당국이 음모를 저지했다.' });
@@ -190,7 +209,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
   return pick(c, { h: `${A}: ${it.kind}` }, { h: `${A}: ${it.kind}` });
 }
 
-const WEIGHT: Record<string, number> = { default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
+const WEIGHT: Record<string, number> = { court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
   treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
 
 function editorial(c: Ctx): string {

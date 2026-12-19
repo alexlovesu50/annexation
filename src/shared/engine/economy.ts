@@ -17,6 +17,7 @@ import { checkVictory, trackVictory } from './victory';
 import { clearMarineNotes, maritimeTurn } from './maritime';
 import { feedNations } from './food';
 import { referendumTurn } from './referendum';
+import { courtTurn } from './court';
 import { countUnitBought, worldDevFactor, worldGrainFactor, worldOilFactor, worldTurn } from './assembly';
 import { inForce } from './worldrules';
 import { treatyTurn } from './treaties';
@@ -36,6 +37,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   collectResources(s, first);
   if (!first) feedNations(s);
   referendumTurn(s);
+  if (!first) courtTurn(s);
   if (!first) { researchTurn(s); societyTurn(s); energyTurn(s); tradeTurn(s); }
   financeTurn(s);
   worldTurn(s);

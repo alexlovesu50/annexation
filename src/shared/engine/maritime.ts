@@ -57,6 +57,8 @@ export const MAX_LANES = 3;
 /** Nations whose coastal cities give them a claim to this sea (its EEZ). Two or more: disputed waters. */
 export function eezClaimants(s: GameState, t: number): string[] {
   if (!isSea(t)) return [];
+  const award = s.seaAwards?.[t];
+  if (award && s.players.find((p) => p.id === award)?.alive) return [award];
   const out = new Set<string>();
   for (const n of TILES[t].neighbors) {
     if (isSea(n)) continue;

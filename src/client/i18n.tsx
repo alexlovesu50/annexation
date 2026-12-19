@@ -78,7 +78,19 @@ export function placeName(name: string, lang = getLang()) {
 
 // ---------- on-screen translation ----------
 const SIZE_KO: Record<string, string> = { Small: '소형', Medium: '중형', Large: '대형', Huge: '초대형' };
+const COURT_KO: Record<string, string> = { 'maritime boundary': '해양 경계 획정', 'unlawful occupation': '불법 점령', 'treaty violation': '조약 위반', espionage: '간첩 행위' };
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
+  [/^(?:(\[T\d+\]) )?⚖ (.+) brought a case against (.+) at the International Court: (.+?)(?: over (.+))?\. The judges rule next turn\.$/, (_, tt, a, b, k, w) => `${tt ? tt + ' ' : ''}⚖ ${a}이(가) ${b}을(를) 국제사법재판소에 제소: ${COURT_KO[k] ?? k}${w ? ` (${placeName(w)})` : ''}. 다음 턴에 판결해요.`],
+  [/^⚖ (.+) is taking you to the International Court \((.+?)(?: over (.+))?\)\. Accept or refuse the court's jurisdiction\.$/, (_, a, k, w) => `⚖ ${a}이(가) 우리를 국제사법재판소에 제소했어요 (${COURT_KO[k] ?? k}${w ? `, ${placeName(w)}` : ''}). 외교 탭에서 관할권을 수락하거나 거부하세요.`],
+  [/^(?:(\[T\d+\]) )?⚖ (.+) accepts the court's jurisdiction in the case brought by (.+)\.$/, (_, tt, a, b) => `${tt ? tt + ' ' : ''}⚖ ${a}, ${b}이(가) 제기한 소송의 재판 관할권 수락.`],
+  [/^(?:(\[T\d+\]) )?⚖ (.+) refuses to recognise the court in the case brought by (.+)\. The judges will hear it anyway\.$/, (_, tt, a, b) => `${tt ? tt + ' ' : ''}⚖ ${a}, ${b}이(가) 제기한 소송의 관할권 거부. 재판은 그대로 열려요.`],
+  [/^(?:(\[T\d+\]) )?⚖ The International Court ruled (\d+)–(\d+) for (.+) in (.+) v\. (.+)\.$/, (_, tt, x, y, w, a, b) => `${tt ? tt + ' ' : ''}⚖ 국제사법재판소, ${a} 대 ${b} 사건에서 ${x}대 ${y}로 ${w} 승소 판결.`],
+  [/^⚖ Ruling: (.+) wins (.+) v\. (.+) \((\d+)–(\d+)\)\.$/, (_, w, a, b, x, y) => `⚖ 판결: ${a} 대 ${b} 사건, ${w} 승소 (${x}대 ${y}).`],
+  [/^⚖ The court ruled against you\. .+ You have until turn (\d+) to comply\.$/, (_, n) => `⚖ 패소했어요. ${n}턴까지 판결을 이행하지 않으면 불복으로 간주돼요.`],
+  [/^(?:(\[T\d+\]) )?⚖ (.+) complied with the court's ruling in favour of (.+)\.$/, (_, tt, a, b) => `${tt ? tt + ' ' : ''}⚖ ${a}, ${b} 승소 판결 이행.`],
+  [/^(?:(\[T\d+\]) )?⚖ (.+) defied the International Court's ruling in favour of (.+)\. Nations around the world condemn it\.$/, (_, tt, a, b) => `${tt ? tt + ' ' : ''}⚖ ${a}, ${b} 승소 판결에 불복. 세계 각국이 규탄했어요.`],
+  [/^⚖ (.+) defied the International Court\.$/, (_, a) => `⚖ ${a}, 국제사법재판소 판결에 불복.`],
+  [/^(?:(\[T\d+\]) )?⚖ The International Court dismissed the case of (.+) v\. (.+): there is nothing left to decide\.$/, (_, tt, a, b) => `${tt ? tt + ' ' : ''}⚖ 국제사법재판소, ${a} 대 ${b} 사건 각하: 더 이상 다툴 쟁점이 없어요.`],
   [/^Next round in (\d+)s$/, (_, n) => `다음 라운드까지 ${n}초`],
   [/^(.+)'s fleet offshore joins in: (.+)\.$/, (_, n, w) => `${n}의 앞바다 함대가 합류: ${w.replace(/(\d+) battleships? for shore bombardment/, '전함 $1척 함포 사격').replace(/(\d+) carrier aircraft/, '함재기 $1대').replace(' and ', ', ')}`],
   [/^R(\d+): barrage from (\S+) — (\d+) units? caught in the blast, (\d+) lost strength$/, (_, r, u, n, h) => `R${r}: ${u} 포격 — 폭발 범위에 ${n}개 유닛, ${h}개 전력 손실`],

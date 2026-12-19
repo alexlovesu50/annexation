@@ -65,6 +65,16 @@ export type Stance = 'mobile' | 'defend' | 'entrenched';
 /** A satellite (§8): geostationary ones watch a fixed group of territories, low-orbit ones sweep the globe phase by phase. */
 /** A vote in a territory on joining a neighbouring nation. 'asked': waiting for its government's permission. */
 export interface Referendum { id: string; tile: number; by: string; owner: string; turn: number; status: 'asked' | 'campaign' }
+export type CourtKind = 'maritime' | 'territory' | 'treaty' | 'espionage';
+/** A case at the International Court of Justice: applicant (by) v. respondent (vs). */
+export interface CourtCase {
+  id: string; kind: CourtKind; by: string; vs: string; tile?: number; evidence: number; merit: number; turn: number;
+  status: 'filed' | 'pending' | 'closed';          // filed: awaiting the judges; pending: the respondent lost and must comply
+  accepted?: boolean;                              // the respondent accepted the court's jurisdiction
+  counsel: { by?: boolean; vs?: boolean };
+  ruling?: { turn: number; votes: boolean[]; forBy: boolean };
+  due?: number; outcome?: 'won' | 'lost' | 'dismissed' | 'complied' | 'defied';
+}
 export type MarineKind = 'fishery' | 'rig';
 /** A merchant sea lane from its owner's coast to another nation's ports. */
 export interface SeaLane { id: string; to: string; path: number[]; est: number; suspendedUntil?: number; attacks?: number }
@@ -197,6 +207,7 @@ export interface Player {
   culturePerTurn?: number;
   /** public order 0-100: falls with defeats, default, extreme rates; rises with culture and victories */
   stability?: number;
+  courtDefied?: number;             // last turn it defied the International Court
   works?: GreatWork[];             // great works of art
   hunger?: number;                 // grain short of what the people ate this turn
   lanes?: SeaLane[];               // merchant sea lanes this nation runs
@@ -502,6 +513,8 @@ export interface GameState {
   icbm: IcbmState | null;
   enrichTechBuyers: string[];
   referendums?: Referendum[];
+  court?: CourtCase[];
+  seaAwards?: Record<number, string>;   // sea territory -> nation the International Court gave it to
   referendumCooldown?: Record<number, number>; // territory -> first turn it may vote again
   piracy?: Record<number, number>;    // pirate activity by sea territory (0-1)
   weather?: Record<number, Weather>;  // tiles with bad weather this turn (absent = clear)
@@ -571,6 +584,11 @@ export type Action =
   | { t: 'aimSatellite'; satId: string; tile: number }
   | { t: 'callReferendum'; tile: number }
   | { t: 'answerReferendum'; id: string; allow: boolean }
+  | { t: 'fileCase'; kind: CourtKind; vs: string; tile?: number; evidence: number }
+  | { t: 'answerCase'; id: string; accept: boolean }
+  | { t: 'hireCounsel'; id: string }
+  | { t: 'complyRuling'; id: string }
+  | { t: 'defyRuling'; id: string }
   | { t: 'buildMarine'; tile: number; kind: MarineKind }
   | { t: 'establishLane'; to: string }
   | { t: 'closeLane'; laneId: string }

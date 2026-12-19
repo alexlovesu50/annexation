@@ -29,6 +29,7 @@ import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
 import { SeaLanes, SeaTile } from './SeaPanel';
 import { ReferendumInbox, ReferendumTile } from './ReferendumPanel';
+import { CourtPanel } from './CourtPanel';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { TurnGuide } from './TurnGuide';
 import { explainTrade } from '../shared/bot/personality';
@@ -320,7 +321,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab === 'military' && <MilitaryPanel s={s} p={p} />}
             {tab === 'economy' && <EconomyPanel s={s} p={p} view={econView} setView={setEconView} />}
             {tab === 'science' && <SciencePanel s={s} p={p} />}
-            {tab === 'assembly' && <><ReferendumInbox s={s} p={p} /><NationsList s={s} p={p} /><AssemblyPanel s={s} p={p} /></>}
+            {tab === 'assembly' && <><ReferendumInbox s={s} p={p} /><NationsList s={s} p={p} /><AssemblyPanel s={s} p={p} /><CourtPanel s={s} p={p} /></>}
             {tab === 'trade' && <TradePanel s={s} p={p} sel={sel} selUnits={selUnits} />}
             {tab === 'chat' && <>
               <Glide className="subtabs">

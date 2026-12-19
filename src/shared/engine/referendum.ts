@@ -131,7 +131,7 @@ export function referendumTurn(s: GameState) {
 
 /** Hand a territory over peacefully: cities, works and facilities; the old government's troops withdraw home
  *  (an independent's troops join the new government). */
-function transferTerritory(s: GameState, tile: number, from: string, to: string) {
+export function transferTerritory(s: GameState, tile: number, from: string, to: string) {
   const ts = s.tiles[tile];
   const move = (rec: Record<string, number> | undefined) => { if (!rec?.[from]) return; rec[to] = (rec[to] ?? 0) + rec[from]; delete rec[from]; };
   move(ts.cities); move(ts.bunkers); move(ts.airbases); move(ts.cultural);

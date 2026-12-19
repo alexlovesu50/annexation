@@ -12,6 +12,7 @@ import {
 import { buyTech, samAsat, setAirPolicy, setRadar } from './airdefense';
 import { buildMarine, closeLane, establishLane } from './maritime';
 import { answerReferendum, callReferendum } from './referendum';
+import { answerCase, complyRuling, defyRuling, fileCase, hireCounsel } from './court';
 import { creditSupport, quantitativeEasing, divest, invest, issueBonds, setBondBid, repayBond, research, cancelResearch, setPolicyRate, tradeGold } from './finance';
 import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, buildWell, setSubphase, startEconomicPhase } from './economy';
@@ -119,6 +120,11 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'aimSatellite': return aimSatellite(s, pid, a.satId, a.tile);
     case 'callReferendum': requireAlive(s, pid); return callReferendum(s, pid, a.tile);
     case 'answerReferendum': requireAlive(s, pid); return answerReferendum(s, pid, a.id, a.allow);
+    case 'fileCase': requireAlive(s, pid); fileCase(s, pid, a.kind, a.vs, a.tile, a.evidence); return;
+    case 'answerCase': requireAlive(s, pid); return answerCase(s, pid, a.id, a.accept);
+    case 'hireCounsel': requireAlive(s, pid); return hireCounsel(s, pid, a.id);
+    case 'complyRuling': requireAlive(s, pid); return complyRuling(s, pid, a.id);
+    case 'defyRuling': requireAlive(s, pid); return defyRuling(s, pid, a.id);
     case 'buildMarine': requireAlive(s, pid); return buildMarine(s, pid, a.tile, a.kind);
     case 'establishLane': requireAlive(s, pid); return establishLane(s, pid, a.to);
     case 'closeLane': return closeLane(s, pid, a.laneId);
