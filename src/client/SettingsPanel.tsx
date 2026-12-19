@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { musicPrefs, onMusic, setMusic } from './music';
 import { getLang, setLang } from './i18n';
+import { setTheme, useTheme } from './theme';
 
 export function SettingsButton() {
   const [open, setOpen] = useState(false);
@@ -20,6 +21,7 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
   useEffect(() => onMusic(() => setP(musicPrefs())), []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const lang = getLang();
+  const theme = useTheme();
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal settings" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Game settings">
@@ -36,6 +38,15 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
             <input type="range" min={0} max={1} step={0.05} value={p.vol} disabled={!p.on} onChange={(e) => setMusic({ vol: +e.target.value })} />
             <b className="vol">{Math.round(p.vol * 100)}%</b>
           </label>
+        </section>
+
+        <section>
+          <h4>🎨 {'Look'}</h4>
+          <Glide className="seg">
+            <button className={theme === 'calm' ? 'on' : ''} onClick={() => setTheme('calm')}>{'Calm'}</button>
+            <button className={theme === 'neon' ? 'on' : ''} onClick={() => setTheme('neon')}>{'Neon'}</button>
+          </Glide>
+          <small className="muted">{'Calm: muted colours without glow, easier on the eyes. Neon: bright gradients and glow.'}</small>
         </section>
 
         <section>

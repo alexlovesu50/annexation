@@ -11,6 +11,7 @@ import { Icon } from './ui-icons';
 import { useBackTrap } from './back';
 import { Tutorial } from './tutorial';
 import { LangToggle } from './i18n';
+import { setTheme, useTheme } from './theme';
 import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
 import { login, logout, register, useAccount } from './account';
@@ -42,7 +43,7 @@ function Home() {
     <div className="center">
       <div className="card col" style={{ gap: 16 }}>
         <div className="title"><Emblem size={34} className="title-emblem" />ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 14, letterSpacing: 0 }}>6.4.0 online</span></div>
-        <div style={{ position: 'absolute', top: 12, right: 12 }}><LangToggle /></div>
+        <div className="row" style={{ position: 'absolute', top: 12, right: 12, gap: 6 }}><ThemeToggle /><LangToggle /></div>
         <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on the real terrain.</p>
         <AccountBox />
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
@@ -57,6 +58,13 @@ function Home() {
       </div>
     </div>
   );
+}
+
+/** Calm (muted, no glow) or neon look. */
+function ThemeToggle() {
+  const t = useTheme();
+  return <button className="small iconbtn" aria-label="Look" data-tip={t === 'calm' ? 'Switch to the bright neon look' : 'Switch to the calm look, easier on the eyes'}
+    onClick={() => setTheme(t === 'calm' ? 'neon' : 'calm')}>{t === 'calm' ? '✦' : '◐'}</button>;
 }
 
 /** Sign in (optional): your games then follow you to any device. */

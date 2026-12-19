@@ -33,7 +33,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
       <div className="intro-stage">
         <div className="intro-orbit">
           {PILLARS.map((p, i) => (
-            <div key={p.key} className={`intro-pillar p${i}`} style={{ ['--c' as string]: p.color, ['--i' as string]: i }}>
+            <div key={p.key} className={`intro-pillar p${i}`} style={{ ['--c' as string]: `var(--pc${i}, ${p.color})`, ['--i' as string]: i }}>
               <div className="intro-pillar-icon">{p.icon}</div>
               <span>{p.label}</span>
             </div>
@@ -41,7 +41,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
           <svg className="intro-links" viewBox="-100 -100 200 200" aria-hidden>
             {PILLARS.map((p, i) => {
               const a = (-135 + i * 90) * (Math.PI / 180);
-              return <line key={p.key} className={`l${i}`} x1={Math.cos(a) * 30} y1={Math.sin(a) * 30} x2={Math.cos(a) * 66} y2={Math.sin(a) * 66} stroke={p.color} />;
+              return <line key={p.key} className={`l${i}`} x1={Math.cos(a) * 30} y1={Math.sin(a) * 30} x2={Math.cos(a) * 66} y2={Math.sin(a) * 66} style={{ stroke: `var(--pc${i}, ${p.color})` }} />;
             })}
           </svg>
           <Emblem className="intro-emblem" />
@@ -59,7 +59,7 @@ export function Emblem({ className, size }: { className?: string; size?: number 
     <svg className={className} width={size} height={size} viewBox="0 0 100 100" aria-label="Annexation">
       <defs>
         <linearGradient id="emb-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#38e1ff" /><stop offset=".5" stopColor="#a78bfa" /><stop offset="1" stopColor="#ff4fd8" />
+          <stop offset="0" style={{ stopColor: 'var(--emb1, #38e1ff)' }} /><stop offset=".5" style={{ stopColor: 'var(--emb2, #a78bfa)' }} /><stop offset="1" style={{ stopColor: 'var(--emb3, #ff4fd8)' }} />
         </linearGradient>
         <radialGradient id="emb-r" cx=".5" cy=".42" r=".6">
           <stop offset="0" stopColor="#1b2a55" /><stop offset="1" stopColor="#070b18" />
