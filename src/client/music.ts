@@ -1,15 +1,19 @@
-// Cut points come from the composer's timestamps, snapped to the onsets measured in the audio.
-// Background music: one track with four themes ("The Archon's Pen"), played by scene. Each scene loops its
-// own section of the track; changing scene crossfades. Loops are scheduled with overlapping fades so the seam
-// is never heard. Sound starts only after the player's first click (browsers block autoplay).
+// Background music: public-domain orchestral recordings (see public/assets/CREDITS.md), one file per scene.
+// Each scene loops its own sections; changing scene crossfades. Loops are scheduled with overlapping fades so
+// the seam is never heard. Sound starts only after the player's first click (browsers block autoplay).
 export type Scene = 'nation' | 'battle' | 'diplomacy' | 'ending';
-const URL_ = '/assets/audio/archons-pen.m4a';
-/** Sections of the track (seconds). The nation theme flows into the closing section and back to the start. */
+const FILE: Record<Scene, string> = {
+  nation: '/assets/audio/nation.m4a',       // Dvořák, Symphony No. 9 "From the New World", IV (opening and coda)
+  battle: '/assets/audio/battle.m4a',       // Holst, The Planets, I. Mars, the Bringer of War
+  diplomacy: '/assets/audio/diplomacy.m4a', // Dvořák, Symphony No. 9, II. Largo
+  ending: '/assets/audio/ending.m4a',       // Beethoven, Symphony No. 5, IV
+};
+/** Sections of each file (seconds), measured on the encoded files. */
 const SECTIONS: Record<Scene, [number, number][]> = {
-  nation: [[0.18, 84.1], [156, 179.5]],
-  battle: [[84.05, 132.3]],
-  diplomacy: [[132.3, 156]],
-  ending: [[156, 179.5]],
+  nation: [[1.05, 104.06], [105.02, 272.06]],
+  battle: [[1.02, 101.08], [102.02, 252.06]],
+  diplomacy: [[1.05, 151.06]],
+  ending: [[1.04, 96.06]],
 };
 const FADE = 1.6;        // seconds of overlap at each seam
 const XFADE = 2.2;       // scene change (battle cuts in faster)
@@ -22,28 +26,38 @@ export function musicPrefs(): Prefs {
   return { on: true, vol: 0.45 };
 }
 
-let ctx: AudioContext | null = null, master: GainNode | null = null, buffer: AudioBuffer | null = null, loading: Promise<void> | null = null;
+let ctx: AudioContext | null = null, master: GainNode | null = null;
+const buffers = new Map<Scene, AudioBuffer>(), loads = new Map<Scene, Promise<AudioBuffer | null>>();
 let scene: Scene | null = null, wanted: Scene = 'nation';
 let voice: { gain: GainNode; srcs: AudioBufferSourceNode[]; timer?: number } | null = null;
 let prefs = musicPrefs();
 const listeners = new Set<() => void>();
 
-function ensure(): Promise<void> {
-  if (loading) return loading;
+function ensure() {
+  if (ctx) return;
   ctx = new AudioContext();
   master = ctx.createGain();
   master.gain.value = prefs.vol;
   master.connect(ctx.destination);
-  loading = fetch(URL_).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b)).then((b) => { buffer = b; }).catch(() => { loading = null; });
-  return loading;
+}
+/** Load one scene's file (once); null if it fails, so a later call tries again. */
+function load(sc: Scene): Promise<AudioBuffer | null> {
+  let p = loads.get(sc);
+  if (!p) {
+    p = fetch(FILE[sc]).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b))
+      .then((b) => { buffers.set(sc, b); return b; })
+      .catch(() => { loads.delete(sc); return null; });
+    loads.set(sc, p);
+  }
+  return p;
 }
 
 /** Play one pass of a section on `v`, starting at `at`; returns when the next pass should start. */
-function pass(v: NonNullable<typeof voice>, [a, b]: [number, number], at: number, fadeIn: boolean) {
+function pass(v: NonNullable<typeof voice>, buffer: AudioBuffer, [a, b]: [number, number], at: number, fadeIn: boolean) {
   const c = ctx!, src = c.createBufferSource(), g = c.createGain();
   src.buffer = buffer;
   src.connect(g); g.connect(v.gain);
-  const len = Math.min(b, buffer!.duration) - a;
+  const len = Math.min(b, buffer.duration) - a;
   g.gain.setValueAtTime(fadeIn ? 0 : 1, at);
   if (fadeIn) g.gain.linearRampToValueAtTime(1, at + FADE);
   g.gain.setValueAtTime(1, at + len - FADE);
@@ -55,6 +69,7 @@ function pass(v: NonNullable<typeof voice>, [a, b]: [number, number], at: number
 }
 
 function startScene(next: Scene) {
+  const buffer = buffers.get(next);
   if (!ctx || !buffer || !master) return;
   const c = ctx, now = c.currentTime;
   // fade out what is playing
@@ -78,7 +93,7 @@ function startScene(next: Scene) {
   const step = () => {
     if (voice !== v) return;
     while (at < c.currentTime + AHEAD) {
-      at = pass(v, parts[i % parts.length], at, i > 0);
+      at = pass(v, buffer, parts[i % parts.length], at, i > 0);
       i++;
       if (next === 'ending' && i >= parts.length) return;   // the ending plays once
     }
@@ -92,7 +107,7 @@ let settle: number | undefined;
 export function setScene(next: Scene) {
   wanted = next;
   clearTimeout(settle);
-  settle = window.setTimeout(() => { if (prefs.on && buffer && scene !== wanted) startScene(wanted); }, scene ? 1200 : 0);
+  settle = window.setTimeout(() => { if (prefs.on && ctx) void play(wanted); }, scene ? 1200 : 0);
 }
 
 export function setMusic(p: Partial<Prefs>) {
@@ -105,10 +120,17 @@ export function setMusic(p: Partial<Prefs>) {
 }
 export const onMusic = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 
+/** Load the scene's music if needed and switch to it, unless the scene changed again meanwhile. */
+async function play(sc: Scene) {
+  if (!(await load(sc)) || sc !== wanted || !prefs.on || scene === sc) return;
+  startScene(sc);
+}
 async function begin() {
-  await ensure();
+  ensure();
   if (ctx?.state === 'suspended') await ctx.resume();
-  if (prefs.on && buffer && scene !== wanted) startScene(wanted);
+  await play(wanted);
+  // fetch the other scenes' music in the background, so changing scene is instant
+  for (const sc of Object.keys(FILE) as Scene[]) void load(sc);
 }
 /** Start on the first click or key press anywhere (browsers allow sound only after one). */
 export function armMusic() {
@@ -121,4 +143,4 @@ export function armMusic() {
   window.addEventListener('pointerdown', wake);
 }
 /** For checking from the console: what is playing. */
-(window as unknown as { __music: () => unknown }).__music = () => ({ scene, wanted, state: ctx?.state, loaded: !!buffer, sources: voice?.srcs.length ?? 0, on: prefs.on, vol: prefs.vol });
+(window as unknown as { __music: () => unknown }).__music = () => ({ scene, wanted, state: ctx?.state, loaded: [...buffers.keys()], sources: voice?.srcs.length ?? 0, on: prefs.on, vol: prefs.vol });
