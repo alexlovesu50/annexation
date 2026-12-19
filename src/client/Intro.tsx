@@ -14,14 +14,21 @@ export function Intro({ onDone }: { onDone: () => void }) {
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const total = reduced ? 1200 : 3000;
   const [leaving, setLeaving] = useState(false);
+  const [go, setGo] = useState(false);
   useEffect(() => {
-    const a = setTimeout(() => setLeaving(true), total - 450);
-    const b = setTimeout(onDone, total);
-    return () => { clearTimeout(a); clearTimeout(b); };
+    // start once the first frame is on screen, so the app's start-up work does not eat the opening frames
+    let a: ReturnType<typeof setTimeout> | undefined, b: ReturnType<typeof setTimeout> | undefined;
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => {
+      setGo(true);
+      a = setTimeout(() => setLeaving(true), total - 450);
+      b = setTimeout(onDone, total);
+    }); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(a); clearTimeout(b); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const skip = () => { if (!leaving) { setLeaving(true); setTimeout(onDone, 380); } };
   return (
-    <div className={'intro' + (leaving ? ' leaving' : '') + (reduced ? ' reduced' : '')} onClick={skip} role="presentation">
+    <div className={'intro' + (go ? ' go' : '') + (leaving ? ' leaving' : '') + (reduced ? ' reduced' : '')} onClick={skip} role="presentation">
       <div className="intro-grid" />
       <div className="intro-stage">
         <div className="intro-orbit">
