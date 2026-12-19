@@ -679,6 +679,22 @@ export const KO: Record<string, string> = {
   'Raze one enemy city here.': '이곳의 적 도시 하나를 파괴해요.',
   'Leave to the home screen. The game is saved: continue it any time from "Your games".': '홈 화면으로 나가요. 게임은 저장돼요. "내 게임"에서 언제든 이어할 수 있어요.',
   'Dismiss': '닫기',
+  "Your games are saved to your account.": "내 게임이 계정에 저장돼요.",
+  "Sign out": "로그아웃",
+  "Playing as a guest. Sign in to keep your games on any device.": "게스트로 플레이 중이에요. 로그인하면 어느 기기에서든 내 게임을 이어서 할 수 있어요.",
+  "Sign in": "로그인",
+  "Signed in": "로그인했어요",
+  "Room not found": "방을 찾을 수 없어요",
+  "ID": "아이디",
+  "Password": "비밀번호",
+  "Create account": "회원가입",
+  "New ID: 3-20 letters, numbers or _. Password: at least 8 characters.": "아이디: 영문·숫자·한글·_ 3~20자. 비밀번호: 8자 이상.",
+  "An ID is 3-20 letters, numbers or _": "아이디는 영문·숫자·한글·_ 3~20자예요",
+  "A password needs at least 8 characters": "비밀번호는 8자 이상이어야 해요",
+  "That ID is taken": "이미 있는 아이디예요",
+  "Wrong ID or password": "아이디 또는 비밀번호가 틀렸어요",
+  "Too many tries. Wait 10 minutes.": "시도가 너무 많아요. 10분 뒤에 다시 해 주세요.",
+  "The server did not answer. Try again.": "서버가 응답하지 않아요. 다시 시도해 주세요.",
 };
 
 // ---- government: science, treasury, culture ----

@@ -13,6 +13,7 @@ import { Tutorial } from './tutorial';
 import { LangToggle } from './i18n';
 import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
+import { login, logout, register, useAccount } from './account';
 
 export function App() {
   const { state, me } = useGame();
@@ -35,12 +36,15 @@ function Home() {
   const [name, setName] = useState(() => localStorage.getItem('annexation-name') ?? '');
   const [room, setRoom] = useState(new URLSearchParams(location.search).get('join') ?? '');
   const remember = () => localStorage.setItem('annexation-name', name);
+  const account = useAccount();
+  useEffect(() => { if (account && !name) setName(localStorage.getItem('annexation-name') ?? account.name); }, [account]); // eslint-disable-line
   return (
     <div className="center">
       <div className="card col" style={{ gap: 16 }}>
         <div className="title"><Emblem size={34} className="title-emblem" />ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 14, letterSpacing: 0 }}>6.4.0 online</span></div>
         <div style={{ position: 'absolute', top: 12, right: 12 }}><LangToggle /></div>
         <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on the real terrain.</p>
+        <AccountBox />
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
         <div className="row">
           <button className="primary" disabled={!name} onClick={() => { remember(); createRoom(name); }}>Create room</button>
@@ -48,10 +52,53 @@ function Home() {
           <input placeholder="Room code" value={room} onChange={(e) => setRoom(e.target.value.toUpperCase())} style={{ width: 110 }} />
           <button disabled={!name || !room} onClick={() => { remember(); joinRoom(room, name); }}>Join</button>
         </div>
-        <SavedGames />
+        <SavedGames key={account?.name ?? '-'} />
         <InstallApp />
       </div>
     </div>
+  );
+}
+
+/** Sign in (optional): your games then follow you to any device. */
+function AccountBox() {
+  const account = useAccount();
+  const [open, setOpen] = useState(false);
+  const [id, setId] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  if (account) return (
+    <div className="account row">
+      <span className="grow">👤 <b data-notr="">{account.name}</b> <span className="muted">· <span>Your games are saved to your account.</span></span></span>
+      <button className="small" onClick={logout}>Sign out</button>
+    </div>
+  );
+  if (!open) return (
+    <div className="account row">
+      <span className="grow muted">Playing as a guest. Sign in to keep your games on any device.</span>
+      <button className="small primary" onClick={() => setOpen(true)}>Sign in</button>
+    </div>
+  );
+  const go = async (fn: typeof login) => {
+    setBusy(true); setErr('');
+    const r = await fn(id.trim(), pw);
+    setBusy(false);
+    if (!r.ok) setErr(r.error); else { setPw(''); setOpen(false); pushToast('Signed in', 'info', 2500); }
+  };
+  return (
+    <form className="account col" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); go(login); }}>
+      <div className="row" style={{ gap: 8 }}>
+        <input placeholder="ID" autoComplete="username" value={id} onChange={(e) => setId(e.target.value)} maxLength={20} style={{ flex: 1 }} autoFocus />
+        <input placeholder="Password" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} maxLength={200} style={{ flex: 1 }} />
+      </div>
+      {err && <div className="warnv" style={{ fontSize: 13 }}>{err}</div>}
+      <div className="row" style={{ gap: 8 }}>
+        <button type="submit" className="primary" disabled={busy || !id || !pw}>Sign in</button>
+        <button type="button" disabled={busy || !id || !pw} data-tip="New ID: 3-20 letters, numbers or _. Password: at least 8 characters." onClick={() => go(register)}>Create account</button>
+        <span className="grow" />
+        <button type="button" className="small" onClick={() => { setOpen(false); setErr(''); }}>Cancel</button>
+      </div>
+    </form>
   );
 }
 

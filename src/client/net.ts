@@ -25,15 +25,22 @@ export interface SavedGame extends Session { at: number; name?: string }
 export function savedGames(): SavedGame[] {
   try { return JSON.parse(localStorage.getItem(GAMES) ?? '[]'); } catch { return []; }
 }
+const gameSubs = new Set<(g: SavedGame[]) => void>();
+/** Called whenever this device's list of games changes (the account keeps a copy on the server). */
+export function onGamesChanged(f: (g: SavedGame[]) => void) { gameSubs.add(f); }
+function writeGames(list: SavedGame[], notify = true) {
+  try { localStorage.setItem(GAMES, JSON.stringify(list.slice(0, 20))); } catch { /* ignore */ }
+  if (notify) gameSubs.forEach((f) => f(savedGames()));
+}
+/** Replace the list (from the account), without echoing it back. */
+export function setSavedGames(list: SavedGame[]) { writeGames(list, false); }
 function rememberGame(s: Session, name?: string) {
-  try {
-    const old = savedGames().find((g) => g.roomId === s.roomId && g.token === s.token);
-    const rest = savedGames().filter((g) => !(g.roomId === s.roomId && g.token === s.token));
-    localStorage.setItem(GAMES, JSON.stringify([{ ...s, at: Date.now(), name: name ?? old?.name }, ...rest].slice(0, 20)));
-  } catch { /* ignore */ }
+  const old = savedGames().find((g) => g.roomId === s.roomId && g.token === s.token);
+  const rest = savedGames().filter((g) => !(g.roomId === s.roomId && g.token === s.token));
+  writeGames([{ ...s, at: Date.now(), name: name ?? old?.name }, ...rest]);
 }
 export function forgetGame(roomId: string, token: string) {
-  try { localStorage.setItem(GAMES, JSON.stringify(savedGames().filter((g) => !(g.roomId === roomId && g.token === token)))); } catch { /* ignore */ }
+  writeGames(savedGames().filter((g) => !(g.roomId === roomId && g.token === token)));
 }
 export interface GameStatus { roomId: string; exists: boolean; phase?: GameState['phase']; turn?: number; alive?: boolean; name?: string; players?: string[]; winner?: string }
 /** Asks the server which saved games still exist, and how far along they are. */

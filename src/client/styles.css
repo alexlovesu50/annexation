@@ -954,7 +954,7 @@ b.bad { color: #f87171; }
 @keyframes dossier-in { from { opacity: 0; transform: translateY(10px) rotate(-3deg); } }
 @media (prefers-reduced-motion: reduce) { .dossier { animation: none; } }
 /* 3 toast stack */
-.toasts { position: fixed; top: calc(var(--top-h, 52px) + 10px); left: 50%; transform: translateX(-50%); z-index: 70; width: min(420px, 92vw); display: grid; cursor: pointer; }
+.toasts { position: fixed; top: calc(var(--top-h, 52px) + 10px); left: 50%; transform: translateX(-50%); z-index: 70; width: min(420px, 92vw); display: grid; grid-template-columns: minmax(0, 1fr); cursor: pointer; }
 .toastcard { grid-area: 1 / 1; display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 14px; border-radius: 12px; font-size: 13px;
   background: rgba(20, 30, 52, .94); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.45); backdrop-filter: blur(8px);
   transform: translateY(calc(var(--i) * 10px)) scale(calc(1 - var(--i) * .05)); opacity: calc(1 - var(--i) * .2); z-index: calc(10 - var(--i));
@@ -1092,3 +1092,6 @@ input.switch::after, .glide::before, .odo-s, .toastcard, .holdfill { backface-vi
 @keyframes verdict-in { from { opacity: 0; transform: scale(1.6); } }
 @keyframes gavel { 0% { transform: rotate(-35deg); } 60% { transform: rotate(12deg); } 100% { transform: rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .bench.fresh .seats i, .bench.fresh .verdict, .bench.fresh .gavel { animation: none; } }
+
+/* account */
+.account { padding: 10px 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; background: rgba(255,255,255,.03); font-size: 13px; gap: 8px; align-items: center; }

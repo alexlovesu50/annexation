@@ -1,0 +1,107 @@
+// Player accounts: an ID and password, so a person's games follow them to any device.
+// Passwords are stored only as scrypt hashes; sessions only as SHA-256 hashes of their tokens.
+// Accounts live in one JSON file next to the rooms (the persistent disk when hosted).
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+
+export interface AccountGame { roomId: string; token: string; playerId: string; at: number; name?: string }
+interface Account { name: string; salt: string; hash: string; created: number; games: AccountGame[] }
+interface Store { users: Record<string, Account>; sessions: Record<string, { user: string; at: number }> }
+export interface Me { name: string; games: AccountGame[] }
+export type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
+
+const NAME = /^[A-Za-z0-9_가-힣]{3,20}$/;
+const SESSION_DAYS = 90;
+const MAX_FAILS = 8, LOCK_MS = 10 * 60_000;
+
+const hashPw = (pw: string, salt: string) => scryptSync(pw, salt, 64).toString('hex');
+const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
+
+function cleanGames(list: unknown): AccountGame[] {
+  if (!Array.isArray(list)) return [];
+  const out: AccountGame[] = [];
+  for (const g of list.slice(0, 40)) {
+    if (!g || typeof g !== 'object') continue;
+    const { roomId, token, playerId, at, name } = g as Record<string, unknown>;
+    if (typeof roomId !== 'string' || typeof token !== 'string' || typeof playerId !== 'string') continue;
+    if (roomId.length > 12 || token.length > 64 || playerId.length > 12) continue;
+    out.push({ roomId, token, playerId, at: typeof at === 'number' ? at : Date.now(), ...(typeof name === 'string' ? { name: name.slice(0, 20) } : {}) });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 20);
+}
+
+export function createAccounts(file: string) {
+  let store: Store = { users: {}, sessions: {} };
+  if (existsSync(file)) {
+    try { store = { users: {}, sessions: {}, ...JSON.parse(readFileSync(file, 'utf8')) }; } catch (e) { console.error('Could not load accounts', e); }
+  }
+  const save = () => {
+    if (!existsSync(dirname(file))) mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(store));
+  };
+  const fails = new Map<string, { n: number; until: number }>();
+  const locked = (who: string) => (fails.get(who)?.until ?? 0) > Date.now();
+  const failed = (who: string) => {
+    const f = fails.get(who) ?? { n: 0, until: 0 };
+    f.n++;
+    if (f.n >= MAX_FAILS) { f.until = Date.now() + LOCK_MS; f.n = 0; }
+    fails.set(who, f);
+  };
+  const me = (a: Account): Me => ({ name: a.name, games: a.games });
+  const open = (key: string) => {
+    const t = randomBytes(32).toString('hex');
+    store.sessions[hashToken(t)] = { user: key, at: Date.now() };
+    return t;
+  };
+  const userOf = (t: unknown) => {
+    if (typeof t !== 'string' || t.length !== 64) return null;
+    const s = store.sessions[hashToken(t)];
+    if (!s) return null;
+    if (Date.now() - s.at > SESSION_DAYS * 86_400_000) { delete store.sessions[hashToken(t)]; return null; }
+    return store.users[s.user] ? s.user : null;
+  };
+
+  return {
+    register(name: unknown, password: unknown, games: unknown): AuthResult {
+      if (typeof name !== 'string' || !NAME.test(name)) return { ok: false, error: 'An ID is 3-20 letters, numbers or _' };
+      if (typeof password !== 'string' || password.length < 8 || password.length > 200) return { ok: false, error: 'A password needs at least 8 characters' };
+      const key = name.toLowerCase();
+      if (store.users[key]) return { ok: false, error: 'That ID is taken' };
+      const salt = randomBytes(16).toString('hex');
+      store.users[key] = { name, salt, hash: hashPw(password, salt), created: Date.now(), games: cleanGames(games) };
+      const token = open(key);
+      save();
+      return { ok: true, token, me: me(store.users[key]) };
+    },
+    login(name: unknown, password: unknown, games: unknown, who: string): AuthResult {
+      if (typeof name !== 'string' || typeof password !== 'string') return { ok: false, error: 'Wrong ID or password' };
+      const key = name.toLowerCase();
+      if (locked(who) || locked(key)) return { ok: false, error: 'Too many tries. Wait 10 minutes.' };
+      const a = store.users[key];
+      const ok = !!a && timingSafeEqual(Buffer.from(hashPw(password, a.salt), 'hex'), Buffer.from(a.hash, 'hex'));
+      if (!ok) { failed(who); failed(key); return { ok: false, error: 'Wrong ID or password' }; }
+      fails.delete(who); fails.delete(key);
+      // games this device already had join the account
+      const seen = new Set(a.games.map((g) => g.roomId + g.token));
+      a.games = cleanGames([...a.games, ...cleanGames(games).filter((g) => !seen.has(g.roomId + g.token))]);
+      const token = open(key);
+      save();
+      return { ok: true, token, me: me(a) };
+    },
+    me(token: unknown): AuthResult {
+      const key = userOf(token);
+      return key ? { ok: true, me: me(store.users[key]) } : { ok: false, error: 'Signed out' };
+    },
+    setGames(token: unknown, games: unknown): AuthResult {
+      const key = userOf(token);
+      if (!key) return { ok: false, error: 'Signed out' };
+      store.users[key].games = cleanGames(games);
+      save();
+      return { ok: true, me: me(store.users[key]) };
+    },
+    logout(token: unknown) {
+      if (typeof token === 'string') { delete store.sessions[hashToken(token)]; save(); }
+    },
+  };
+}

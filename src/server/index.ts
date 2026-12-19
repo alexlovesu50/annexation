@@ -10,6 +10,7 @@ import { addPlayer, applyAction, createGame, redactFor, tick } from '../shared/e
 import { botAction, botFallback } from '../shared/bot';
 import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
+import { createAccounts, type AuthResult } from './accounts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // hosting: point ANNEX_DATA_DIR at a persistent disk so games survive restarts and redeploys
@@ -42,6 +43,7 @@ function save() {
   }, 3000); // writing every room blocks the server briefly, so not more often than this
 }
 load();
+const accounts = createAccounts(join(DATA_DIR, 'accounts.json'));
 
 const app = express();
 app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
@@ -139,6 +141,16 @@ function bind(sock: Socket, roomId: string, pid: string) {
 type Ack = (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => void;
 
 io.on('connection', (sock) => {
+  // accounts: optional sign-in that keeps a person's games on the server
+  const who = String(sock.handshake.headers['x-forwarded-for'] ?? sock.handshake.address).split(',')[0].trim();
+  type AuthAck = (r: AuthResult) => void;
+  const authed = (ack: unknown) => (typeof ack === 'function' ? (ack as AuthAck) : () => {});
+  sock.on('auth:register', (a: { name?: unknown; password?: unknown; games?: unknown }, ack: AuthAck) => authed(ack)(accounts.register(a?.name, a?.password, a?.games)));
+  sock.on('auth:login', (a: { name?: unknown; password?: unknown; games?: unknown }, ack: AuthAck) => authed(ack)(accounts.login(a?.name, a?.password, a?.games, who)));
+  sock.on('auth:me', (a: { token?: unknown }, ack: AuthAck) => authed(ack)(accounts.me(a?.token)));
+  sock.on('auth:games', (a: { token?: unknown; games?: unknown }, ack: AuthAck) => authed(ack)(accounts.setGames(a?.token, a?.games)));
+  sock.on('auth:logout', (a: { token?: unknown }) => accounts.logout(a?.token));
+
   sock.on('create', ({ name }: { name: string }, ack: Ack) => {
     const roomId = code();
     const pid = 'p1';

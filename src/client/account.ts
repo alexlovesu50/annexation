@@ -1,0 +1,61 @@
+// The optional account: sign in with an ID and password and "Your games" is kept on the server,
+// so it follows you to any device. Without an account everything stays on this device as before.
+import { useEffect, useState } from 'react';
+import { onGamesChanged, savedGames, setSavedGames, socket, type SavedGame } from './net';
+
+interface Me { name: string; games: SavedGame[] }
+type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
+const KEY = 'annexation-account';
+
+let account: { name: string; token: string } | null = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } })();
+const subs = new Set<() => void>();
+const changed = () => subs.forEach((f) => f());
+
+function store(a: typeof account) {
+  account = a;
+  try { if (a) localStorage.setItem(KEY, JSON.stringify(a)); else localStorage.removeItem(KEY); } catch { /* private mode */ }
+  changed();
+}
+const call = (ev: string, payload: unknown) => new Promise<AuthResult>((resolve) => {
+  const go = () => socket.timeout(8000).emit(ev, payload, (err: unknown, r: AuthResult) => resolve(err ? { ok: false, error: 'The server did not answer. Try again.' } : r));
+  if (socket.connected) go(); else socket.once('connect', go);
+});
+function signedIn(r: AuthResult, token: string) {
+  if (!r.ok) return r;
+  setSavedGames(r.me.games);
+  if (!localStorage.getItem('annexation-name')) localStorage.setItem('annexation-name', r.me.name);
+  store({ name: r.me.name, token });
+  return r;
+}
+
+export async function register(name: string, password: string) {
+  const r = await call('auth:register', { name, password, games: savedGames() });
+  return r.ok ? signedIn(r, r.token!) : r;
+}
+export async function login(name: string, password: string) {
+  const r = await call('auth:login', { name, password, games: savedGames() });
+  return r.ok ? signedIn(r, r.token!) : r;
+}
+export function logout() {
+  if (account) socket.emit('auth:logout', { token: account.token });
+  setSavedGames([]);            // the games are in the account; a shared device keeps none of them
+  try { localStorage.removeItem('annexation-session'); sessionStorage.removeItem('annexation-session'); } catch { /* private mode */ }
+  store(null);
+}
+
+// keep the server's list up to date whenever this device's list changes
+onGamesChanged((games) => { if (account) socket.emit('auth:games', { token: account.token, games }, () => {}); });
+
+// on start, the account's list is the truth (it may have changed on another device)
+if (account) {
+  call('auth:me', { token: account.token }).then((r) => {
+    if (r.ok) { setSavedGames(r.me.games); changed(); }
+    else if (r.error === 'Signed out') store(null);
+  });
+}
+
+export function useAccount() {
+  const [, force] = useState(0);
+  useEffect(() => { const f = () => force((x) => x + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
+  return account;
+}
