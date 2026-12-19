@@ -2,6 +2,7 @@ import { NumInput } from './NumInput';
 import { SettingsButton } from './SettingsPanel';
 import { armMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
+import { AvatarStack, Decode, Fold, Glide, HoldButton, Odo, ProgressButton, pushToast, useExit, wipe } from './motion';
 import { CrisisCards, IntelPanel, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
@@ -208,6 +209,13 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     setPendingDest(null);
   };
 
+  const toastFrom = useRef<number | null>(null);
+  useEffect(() => {
+    const lastId = s.chat.at(-1)?.id ?? 0;
+    if (toastFrom.current === null) { toastFrom.current = lastId; return; }
+    s.chat.filter((m) => m.id > toastFrom.current! && m.from === 'system' && (!m.to || m.to.includes(me))).forEach((m) => pushToast(m.text));
+    toastFrom.current = lastId;
+  }, [s.chat, me]);
   const unreadChat = s.chat.filter((m) => m.id > seenChat && m.from !== me).length;
   const offersForMe = s.trades.filter((t) => t.to === me).length;
   const agendaForMe = (sessionOpen(s) ? (s.assembly?.proposals ?? []).filter((x) => !x.votes[me]).length : 0)
@@ -271,11 +279,11 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           <div className={'mapctl' + (ctlOpen ? ' open' : '')}>
             <button className="small mapctl-toggle" aria-expanded={ctlOpen} aria-label="Map options" onClick={() => setCtlOpen(!ctlOpen)}>🗺<span className="arrow">▾</span></button>
             {ctlOpen && <div className="mapctl-menu">
-            <button className="small" onClick={() => setView(view === 'globe' ? 'flat' : 'globe')}>{view === 'globe' ? <>🗺 {'2D map'}</> : <>🌐 {'3D globe'}</>}</button>
-            <button className="small" onClick={() => setMode(mode === 'terrain' ? 'political' : 'terrain')}>{mode === 'terrain' ? <>🏳 {'Political view'}</> : <>⛰ {'Terrain view'}</>}</button>
-            <button className={'small' + (mode === 'diplomacy' ? ' primary' : '')} onClick={() => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy')}>{mode === 'diplomacy' ? <>🏳 {'Political view'}</> : <>🕊 {'Diplomatic map'}</>}</button>
-            <button className={'small' + (mode === 'air' ? ' primary' : '')} data-tip="Who holds the skies: fighters, bombers, air defence and airbases, from the forces you can see." onClick={() => setMode(mode === 'air' ? 'political' : 'air')}>✈ {'Air control'}</button>
-            <button className={'small' + (mode === 'sea' ? ' primary' : '')} data-tip="Who holds the seas: warships, submarines and carriers, from the forces you can see." onClick={() => setMode(mode === 'sea' ? 'political' : 'sea')}>⚓ {'Sea control'}</button>
+            <button className="small" onClick={(e) => wipe(e, () => setView(view === 'globe' ? 'flat' : 'globe'))}>{view === 'globe' ? <>🗺 {'2D map'}</> : <>🌐 {'3D globe'}</>}</button>
+            <button className="small" onClick={(e) => wipe(e, () => setMode(mode === 'terrain' ? 'political' : 'terrain'))}>{mode === 'terrain' ? <>🏳 {'Political view'}</> : <>⛰ {'Terrain view'}</>}</button>
+            <button className={'small' + (mode === 'diplomacy' ? ' primary' : '')} onClick={(e) => wipe(e, () => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy'))}>{mode === 'diplomacy' ? <>🏳 {'Political view'}</> : <>🕊 {'Diplomatic map'}</>}</button>
+            <button className={'small' + (mode === 'air' ? ' primary' : '')} data-tip="Who holds the skies: fighters, bombers, air defence and airbases, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'air' ? 'political' : 'air'))}>✈ {'Air control'}</button>
+            <button className={'small' + (mode === 'sea' ? ' primary' : '')} data-tip="Who holds the seas: warships, submarines and carriers, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'sea' ? 'political' : 'sea'))}>⚓ {'Sea control'}</button>
             <button className="small" data-tip={classicModels() ? 'Switch to the detailed unit and satellite models' : 'Switch back to the original simple models'} onClick={() => setClassicModels(!classicModels())}>{classicModels() ? <>✨ {'New models'}</> : <>🧊 {'Classic models'}</>}</button>
             </div>}
           </div>
@@ -292,11 +300,11 @@ export function Game({ s, me }: { s: GameState; me: string }) {
         <div className={'side' + (folded ? ' folded' : '')}>
           <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Lower the command panel'} onClick={() => setFolded(!folded)}><span className="grip" />{folded ? '▴' : '▾'}</button>
           {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
-          <div className="tabs">
+          <Glide className="tabs">
             {(['command', 'nation', 'military', 'economy', 'science', 'assembly', 'trade', 'chat'] as Tab[]).map((t) => (
               <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}><span className="tabico" aria-hidden>{TAB_ICON[t]}</span>{TAB_LABEL[t]}{t === 'assembly' && agendaForMe > 0 && tab !== 'assembly' ? <i className="tabdot">{agendaForMe}</i> : ''}{t === 'chat' && unreadChat > 0 && tab !== 'chat' ? <i className="tabdot">{unreadChat > 99 ? '99+' : unreadChat}</i> : ''}{t === 'trade' && offersForMe > 0 && tab !== 'trade' ? <i className="tabdot">{offersForMe}</i> : ''}</button>
             ))}
-          </div>
+          </Glide>
           <div className="sidebody">
             {tab === 'command' && (
               <>
@@ -315,10 +323,10 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab === 'assembly' && <><ReferendumInbox s={s} p={p} /><NationsList s={s} p={p} /><AssemblyPanel s={s} p={p} /></>}
             {tab === 'trade' && <TradePanel s={s} p={p} sel={sel} selUnits={selUnits} />}
             {tab === 'chat' && <>
-              <div className="subtabs">
+              <Glide className="subtabs">
                 <button className={chatView === 'chat' ? 'on' : ''} onClick={() => setChatView('chat')}>💬 {'Chat'}</button>
                 <button className={chatView === 'news' ? 'on' : ''} onClick={() => setChatView('news')}>📰 {'Newspaper'}</button>
-              </div>
+              </Glide>
               {chatView === 'chat' ? <ChatPanel s={s} me={me} /> : <Newspaper s={s} me={me} />}
             </>}
           </div></>}
@@ -349,7 +357,9 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
   const negLeft = neg?.endsAt ? Math.max(0, Math.round((neg.endsAt - now) / 1000)) : null;
-  const waiting = s.players.filter((x) => !x.isIndependent && x.alive && !x.ready).map((x) => x.name);
+  const nations = s.players.filter((x) => !x.isIndependent && x.alive);
+  const waitingP = nations.filter((x) => !x.ready), waiting = waitingP.map((x) => x.name);
+  const totalN = nations.length, readyN = totalN - waitingP.length;
   const lastOne = !p.ready && waiting.length === 1; // everyone else is ready
   const shorts = useShortages();
   const dueNow = s.phase === 'econ_upkeep' && !p.upkeepPaid ? upkeepOf(s, p.id) : 0;
@@ -361,18 +371,18 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
     return (
       <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} aria-label={`${label} ${p.res[k]}`} data-tip={`${label}: ${RES_HELP[k]}` + (low && k === 'dev' ? ` Upkeep due now: ${dueNow} — you are ${dueNow - p.res.dev} short.` : '') + (food ? `
 🌾 Your people eat ${food.need} a turn; a secure reserve is ${food.target} (${RESERVE_TURNS} turns).${p.hunger ? ` Hunger: ${p.hunger} short last turn — import grain.` : p.res.grain < food.target ? ' Reserve is low.' : ''}` : '')}>
-        <Icon n={k} size={17} /><b>{compact(p.res[k])}</b>
+        <Icon n={k} size={17} /><b><Odo value={p.res[k]} format={compact} /></b>
         {sh && <i key={sh.at} className="shortbubble">need {sh.need > 0 ? `+${sh.need}` : 'more'}</i>}
       </span>
     );
   };
   return (
     <div className="topbar">
-      <div className="phase">{PHASE_LABEL[s.phase]}<small>Turn {s.turn || '—'}</small></div>
+      <div className="phase"><Decode text={PHASE_LABEL[s.phase]} /><small>Turn {s.turn || '—'}</small></div>
       <div className="res">
         {resChip('dev', 'Development')}{resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
-        <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b>{compact(cityTotal(s, p.id))}</b></span>
-        <span className="reschip stat" data-tip={`Upkeep: ${HELP.upkeep}`}><Icon n="upkeep" size={17} /><b>{compact(upkeepOf(s, p.id))}</b></span>
+        <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b><Odo value={cityTotal(s, p.id)} format={compact} /></b></span>
+        <span className="reschip stat" data-tip={`Upkeep: ${HELP.upkeep}`}><Icon n="upkeep" size={17} /><b><Odo value={upkeepOf(s, p.id)} format={compact} /></b></span>
       </div>
       <button className="small iconbtn" data-tip="Compare nations: economy, population, science and defence." onClick={() => setPower(true)}><Icon n="power" /><span className="lbl"> Power</span></button>
       {power && <><PowerPanel s={s} me={p.id} onClose={() => setPower(false)} /><Tutorial id="power" /></>}
@@ -383,24 +393,26 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       {!neg && p.alive && s.phase !== 'gameover' && s.turn > 0 && <button className="small" data-tip={HELP.negotiate} disabled={s.negotiationsThisTurn >= 2} onClick={() => act({ t: 'requestNegotiation' })}>🕊<span className="lbl"> Call negotiation</span></button>}
       {simultaneous && p.alive && (
         <>
-          {waiting.length > 0 && <span className="muted waiting" style={{ fontSize: 12 }}>Waiting: {waiting.join(', ')}</span>}
-          <button className={p.ready ? '' : 'primary pulse' + (lastOne ? ' urgent' : '')} data-tip={p.ready ? undefined : lastOne ? HELP.readyNow : HELP.ready} onClick={() => act({ t: 'setReady', ready: !p.ready })}>{p.ready ? 'Not ready' : 'Ready ✓'}</button>
+          {waiting.length > 0 && <span className="waiting"><AvatarStack label="Waiting" people={waitingP} /></span>}
+          <ProgressButton active={p.ready} progress={readyN / Math.max(1, totalN)} className={p.ready ? '' : 'primary pulse magnet' + (lastOne ? ' urgent' : '')}
+            tip={p.ready ? 'Click to take back your Ready.' : lastOne ? HELP.readyNow : HELP.ready} onClick={() => act({ t: 'setReady', ready: !p.ready })}
+            label="Ready ✓" activeLabel={`${readyN}/${totalN} ready`} />
         </>
       )}
       {s.phase === 'mil_move' && s.moveCursor === p.id && !s.icbm && (
-        <button className="primary pulse" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>⏭ {s.movesThisTurn ? 'End turn' : 'Pass'}</button>
+        <button className="primary pulse magnet" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>⏭ {s.movesThisTurn ? 'End turn' : 'Pass'}</button>
       )}
       {s.phase === 'mil_move' && p.alive && (
         <button className={p.doneMoving ? 'on' : ''} data-tip={HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? '⏩ ✓' : '⏩'}<span className="lbl">{p.doneMoving ? ' Auto-passing' : ' Done for this phase'}</span></button>
       )}
       {s.phase === 'setup_resources' && s.hostId === p.id && (
-        <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
+        <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
       )}
       <button className="small iconbtn" data-tip="Explain this screen again." aria-label="Help" onClick={replayTutorial}>?</button>
       <SettingsButton />
       <LangToggle className="small iconbtn" />
       <button className="small" title={rejoinLink()} aria-label="Copy rejoin link" onClick={() => { navigator.clipboard?.writeText(rejoinLink()); }}>🔗<span className="lbl"> Copy rejoin link</span></button>
-      <button className="small leave" onClick={() => { if (confirm('Leave to the home screen? The game is saved: continue it any time from "Your games".')) leaveRoom(); }} aria-label="Leave"><svg className="ico" viewBox="0 0 16 16" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M8 1.8v6" /><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0" /></svg><span className="lbl"> Leave</span></button>
+      <HoldButton className="small leave" tip='Leave to the home screen. The game is saved: continue it any time from "Your games".' onConfirm={leaveRoom}><svg className="ico" viewBox="0 0 16 16" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M8 1.8v6" /><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0" /></svg><span className="lbl"> Leave</span></HoldButton>
     </div>
   );
 }
@@ -420,7 +432,7 @@ function Banner({ s, me, placing, aim }: { s: GameState; me: string; placing: Un
   else if (s.phase === 'mil_move') text = s.moveCursor === me ? 'Your move: select units, click a destination. Extra destinations cost 1 oil.' : `${name(s.moveCursor)} is moving…`;
   else if (s.phase === 'mil_combat') text = 'Battles are being fought. Check the Command panel.';
   if (!text) return null;
-  return <div className="banner">{text}</div>;
+  return <div className="banner"><Decode text={text} ms={500} /></div>;
 }
 
 function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, setIcbmTargets, setAim }: {
@@ -519,6 +531,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
   const color = (id: string) => s.players.find((x) => x.id === id)?.color ?? '#888';
   const all = Object.values(s.units).filter((u) => u.tile === tile);
   const mine = all.filter((u) => u.owner === p.id);
+  const mineRows = useExit(mine, (u) => u.id, 280, tile);
   const others = all.filter((u) => u.owner !== p.id);
   const nukes = Object.values(s.nukes).filter((n) => n.tile === tile);
   const toggle = (id: string) => { const n = new Set(selUnits); if (n.has(id)) n.delete(id); else n.add(id); setSelUnits(n); };
@@ -568,13 +581,13 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
               : <div className="landbad">⚠ <span>{`${lost.length} aircraft cannot land here and will be lost at the end of the turn. In the regroup step, move them to your own land (or a carrier).`}</span></div>;
           })()}
           <div className="unitlist">
-            {mine.map((u) => (
-              <div key={u.id} className={'unitrow' + (selUnits.has(u.id) ? ' sel' : '')} onClick={() => toggle(u.id)}>
+            {mineRows.map(({ item: u, leaving }) => (
+              <Fold key={u.id} leaving={leaving}><div className={'unitrow' + (selUnits.has(u.id) ? ' sel' : '')} onClick={() => toggle(u.id)}>
                 <input type="checkbox" readOnly checked={selUnits.has(u.id)} />
                 <UnitIcon type={u.type} size={18} color={p.color} />
                 <span className="grow">{UNITS[u.type].name}{u.carriedBy ? ` (on ${UNITS[s.units[u.carriedBy]?.type ?? 'transport'].name})` : ''}{u.id === p.capitalGeneral ? ' ★' : ''}<span className="muted" style={{ fontSize: 11 }}>{u.facing !== undefined && UNITS[u.type].domain !== 'air' ? ` · ${compass(u.facing)}` : ''}{u.stance === 'entrenched' ? ' · entrenched' : u.stance === 'mobile' ? ' · mobile' : ''}{digLabel(u)}</span></span>
                 <span className="cost">{u.battle ? '⚔' : u.raid ? 'raid' : `${movesLeft(u)} mp`}{u.fought ? ' · fought' : ''}</span>
-              </div>))}
+              </div></Fold>))}
           </div>
           <UnitActions s={s} p={p} tile={tile} sel={selList} raid={raid} setRaid={setRaid} />
           <DeployControls s={s} p={p} tile={tile} sel={selList} />
@@ -588,7 +601,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
               <span className="grow">☢ {n.kind} · {name(n.owner)}{n.onSub ? ' (on sub)' : ''}{n.launched ? ' · in flight' : ''}</span>
               {n.owner === p.id && !n.launched && (s.phase === 'mil_move' && s.moveCursor === p.id || s.phase === 'mil_noncombat') && !s.icbm && (
                 n.kind === 'MRBM' ? <button className="small danger" onClick={() => setAim({ kind: 'mrbm', nukeId: n.id })}>Fire</button>
-                  : <button className="small danger" onClick={() => { if (confirm('Launch this ICBM? Other nations may respond.')) act({ t: 'launchICBMs', nukeIds: [n.id] }); }}>Launch</button>)}
+                  : <HoldButton ms={1400} tip="Launch this ICBM. Other nations may respond." onConfirm={() => act({ t: 'launchICBMs', nukeIds: [n.id] })}>Launch</HoldButton>)}
               {n.owner === p.id && s.phase === 'mil_noncombat' && !n.onSub && <button className="small" onClick={() => setAim({ kind: 'nukeMove', nukeId: n.id })}>Move</button>}
               {n.owner !== p.id && isLand(tile) && s.phase.startsWith('mil_') && <button className="small" onClick={() => act({ t: 'stealNuke', nukeId: n.id })}>Seize</button>}
             </div>))}
@@ -598,7 +611,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
       {s.phase === 'econ_reconstitute' && mine.some((u) => u.type === 'infantry') && Object.keys(ts.cities).some((o) => o !== p.id && ts.cities[o] > 0) && (
         <div className="section"><h3><Icon n="flag" size={14} />Occupation</h3>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>Your infantry annexed 2 enemy cities each this turn. You may also raze one city per infantry.</p>
-          <button className="small danger" onClick={() => act({ t: 'raze', tile })}>Raze a city</button></div>
+          <HoldButton tip="Raze one enemy city here." onConfirm={() => act({ t: 'raze', tile })}>Raze a city</HoldButton></div>
       )}
       <TileAirPanel s={s} p={p} tile={tile} />
       {s.phase === 'econ_purchase' && <BuildPanel s={s} p={p} tile={tile} total={total} />}
@@ -612,7 +625,7 @@ function UnitActions({ s, p, tile, sel, raid, setRaid }: { s: GameState; p: Play
   if (!sel.length) return null;
   const ids = sel.map((u) => u.id);
   const buttons: JSX.Element[] = [];
-  if (s.phase.startsWith('econ_')) buttons.push(<button key="d" className="small danger" onClick={() => { if (confirm(`Disband ${ids.length} units?`)) act({ t: 'disband', unitIds: ids }); }}>Disband</button>);
+  if (s.phase.startsWith('econ_')) buttons.push(<HoldButton key="d" tip={`Disband ${ids.length} units.`} onConfirm={() => act({ t: 'disband', unitIds: ids })}>Disband</HoldButton>);
   const myTurn = s.phase === 'mil_move' && s.moveCursor === p.id;
   if (myTurn || s.phase === 'mil_noncombat') {
     const planes = sel.filter((u) => u.type === 'fighter' || u.type === 'bomber');
@@ -887,6 +900,7 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
   const [withUnits, setWithUnits] = useState(false);
   const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
   const open = s.phase.startsWith('econ_');
+  const offers = useExit(s.trades, (x) => x.id);
   const fmt = (b: GameState['trades'][number]['give']) => [
     ...Object.entries(b.res).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`),
     b.units.length ? `${b.units.length} units` : '', ...b.cities.map((c) => `${c.count} cities in ${TILES[c.tile].name}`)].filter(Boolean).join(', ') || 'nothing';
@@ -903,14 +917,14 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
     <>
       <TradeBalance s={s} p={p} />
       <SeaLanes s={s} p={p} />
-      {s.trades.length > 0 && <div className="section"><h3><Icon n="trade" size={14} />Offers</h3>
-        {s.trades.map((t) => (
-          <div key={t.id} className="col" style={{ fontSize: 13, gap: 4 }}>
+      {offers.length > 0 && <div className="section"><h3><Icon n="trade" size={14} />Offers</h3>
+        {offers.map(({ item: t, leaving }) => (
+          <Fold key={t.id} leaving={leaving}><div className="col" style={{ fontSize: 13, gap: 4 }}>
             <span>{name(t.from)} gives <b>{fmt(t.give)}</b> for <b>{fmt(t.take)}</b> from {name(t.to)}</span>
             <div className="row">{t.to === p.id ? <><button className="small primary" onClick={() => act({ t: 'respondTrade', tradeId: t.id, accept: true })}>Accept</button>
               <button className="small" onClick={() => act({ t: 'respondTrade', tradeId: t.id, accept: false })}>Decline</button></>
               : <button className="small" onClick={() => act({ t: 'cancelTrade', tradeId: t.id })}>Withdraw</button>}</div>
-          </div>))}
+          </div></Fold>))}
       </div>}
       <div className="section"><h3><Icon n="trade" size={14} />New offer</h3>
         {!open && <span className="muted" style={{ fontSize: 13 }}>Trading opens during the economic phase.</span>}

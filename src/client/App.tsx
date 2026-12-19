@@ -12,20 +12,19 @@ import { useBackTrap } from './back';
 import { Tutorial } from './tutorial';
 import { LangToggle } from './i18n';
 import { Emblem, Intro } from './Intro';
+import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
 
 export function App() {
   const { state, me } = useGame();
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => onError((e) => { setErr(e); setTimeout(() => setErr(null), 4000); }), []);
-  const [hint, setHint] = useState(false);
+  useEffect(() => onError((e) => pushToast(e, 'error')), []);
+  useEffect(() => { const a = trackOrigin(), b = trackMagnets(); return () => { a(); b(); }; }, []);
   const [intro, setIntro] = useState(true);   // the opening title, once each time the app is opened
-  useBackTrap(!!state && !!me, () => { setHint(true); setTimeout(() => setHint(false), 2500); });
+  useBackTrap(!!state && !!me, () => pushToast('Nothing to close. To quit, use the Leave button.', 'info', 2500));
   return (
     <>
       <UnitSymbols />
       {!state || !me ? <Home /> : state.phase === 'lobby' ? <Lobby s={state} me={me} /> : <Game s={state} me={me} />}
-      {err && <div className="toast">{err}</div>}
-      {hint && !err && <div className="toast info">Nothing to close. To quit, use the Leave button.</div>}
+      <ToastStack />
       <TipLayer />
       {intro && <Intro onDone={() => setIntro(false)} />}
     </>
@@ -83,7 +82,7 @@ function SavedGames() {
           <div key={g.roomId + g.token} className="savedgame">
             <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
               <b>{g.roomId}{st?.name || g.name ? <span className="muted" style={{ fontWeight: 400 }}> · as {st?.name ?? g.name}</span> : null}</b>
-              <small className="muted">{label(st)}{st?.players ? ` · ${st.players.join(', ')}` : ''}</small>
+              <small className="muted"><Skeleton ready={!!st} width="60%">{label(st)}{st?.players ? ` · ${st.players.join(', ')}` : ''}</Skeleton></small>
             </div>
             <button className="primary" onClick={() => resumeGame(g)}>Continue</button>
             <button className="small" aria-label="Remove from this list" data-tip="Remove from this device's list (the game itself is not deleted)."

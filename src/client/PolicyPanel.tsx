@@ -1,4 +1,5 @@
 /** Nation status, economy (treasury, banks, markets) and science panels. */
+import { Check, Glide } from './motion';
 import { EnergyPanel } from './SocietyPanels';
 import { NumInput } from './NumInput';
 import { useState } from 'react';
@@ -30,10 +31,10 @@ export function EconomyPanel({ s, p, view, setView }: { s: GameState; p: Player;
   const buying = s.phase === 'econ_purchase';
   return (
     <>
-      <div className="subtabs">
+      <Glide className="subtabs">
         {([['treasury', '🏛', 'Treasury'], ['bank', '🏦', 'Banks'], ['markets', '📈', 'Markets'], ['energy', '⚡', 'Energy']] as const).map(([k, ic, l]) => (
           <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{ic} {l}</button>))}
-      </div>
+      </Glide>
       <OnlyInPurchase s={s} what="Bonds, gold and shares are traded in the purchasing step. You can look around now." />
       {view === 'treasury' && <Treasury s={s} p={p} buying={buying} />}
       {view === 'bank' && <BankPanel s={s} p={p} />}
@@ -282,7 +283,7 @@ function ScienceTree({ p, buying, turn }: { p: Player; buying: boolean; turn: nu
                 <div key={t.id} className={'tech' + (got ? ' got' : busy ? ' busy' : ok ? ' open' : ' locked')}>
                   <div className="row" style={{ gap: 6 }}>
                     <b className="grow">{t.name}</b>
-                    {got ? <span className="muted">✓</span> : busy ? <span className="muted">🔬</span>
+                    {got ? <Check ok /> : busy ? <span className="muted">🔬</span>
                       : <button className={'small' + (ok && buying && left > 0 && canAfford(cost, p.res) ? ' primary' : '')} disabled={!ok || !buying || left <= 0} onClick={() => act({ t: 'research', tech: t.id as TechId })}>Start research</button>}
                   </div>
                   <span className="teff">{t.effect}</span>

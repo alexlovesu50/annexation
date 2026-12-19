@@ -668,10 +668,17 @@ export const KO: Record<string, string> = {
   "What your plants and the old grid can make in a turn, with fuel": "연료가 있을 때 발전소와 기존 전력망이 한 턴에 만들 수 있는 전력",
   "Not enough power plants": "발전소 부족",
   "energy of demand has no plant to make it. Build plants below before the turn ends, or factories stop.": "만큼의 수요를 감당할 발전소가 없어요. 턴이 끝나기 전에 아래에서 발전소를 지으세요. 아니면 공장이 멈춰요.",
-  " ⚡ Your power plants cannot meet demand: build one in Economy → Energy, or factories stop.": " ⚡ 발전소가 수요를 감당하지 못해요: 경제 → 에너지에서 발전소를 지으세요. 아니면 공장이 멈춰요.",
+  "⚡ Your power plants cannot meet demand: build one in Economy → Energy, or factories stop.": "⚡ 발전소가 수요를 감당하지 못해요: 경제 → 에너지에서 발전소를 지으세요. 아니면 공장이 멈춰요.",
   "Up to 6 energy a turn from oil (2.5 energy an oil, 3 with Power Grid). Dear when oil is dear, dark when it runs out.": "석유로 한 턴에 최대 6 전력 (석유 1당 2.5, 전력망 기술이 있으면 3). 유가가 오르면 비싸지고, 석유가 떨어지면 멈춰요.",
   "Thermal power plants get 3 energy from each oil instead of 2.5.": "화력 발전소가 석유 1당 2.5 대신 3 전력을 만들어요.",
   "Cultural victory: second-strongest military is enough.": "문화 승리는 군사력 2위여도 돼요.",
+  'Hold to confirm.': '꾹 눌러서 확인하세요.',
+  'Waiting': '대기 중',
+  'Click to take back your Ready.': '누르면 준비를 취소해요.',
+  'Launch this ICBM. Other nations may respond.': '이 ICBM을 발사해요. 다른 나라가 대응할 수 있어요.',
+  'Raze one enemy city here.': '이곳의 적 도시 하나를 파괴해요.',
+  'Leave to the home screen. The game is saved: continue it any time from "Your games".': '홈 화면으로 나가요. 게임은 저장돼요. "내 게임"에서 언제든 이어할 수 있어요.',
+  'Dismiss': '닫기',
 };
 
 // ---- government: science, treasury, culture ----

@@ -1,5 +1,6 @@
 // Panels for the people (Nation tab), victory roads, mobilisation and intelligence (Military tab), the trade
 // balance and tariffs (Trade tab), energy (Economy tab) and world crises (Command tab).
+import { Check, Glide } from './motion';
 import { useState } from 'react';
 import type { CrisisKind, GameState, MigrationPolicy, Player, PlantKind, SpyOp } from '../shared/types';
 import { act } from './net';
@@ -67,9 +68,9 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
           <Row k="Born abroad" v={`${(q.foreign * 100).toFixed(1)}%`} warn={q.foreign > 0.15} />
           <Row k="Migrants last turn" v={`${q.migrants >= 0 ? '+' : ''}${(q.migrants * 1000).toFixed(0)}k`} />
         </div>
-        <div className="seg">{(['open', 'managed', 'closed'] as MigrationPolicy[]).map((m) => (
+        <Glide className="seg">{(['open', 'managed', 'closed'] as MigrationPolicy[]).map((m) => (
           <button key={m} className={q.immigration === m ? 'on' : ''} disabled={!econ(s)} onClick={() => act({ t: 'setImmigration', policy: m })}>
-            {m === 'open' ? '🚪' : m === 'managed' ? '🛂' : '🚫'} {m === 'open' ? 'Open borders' : m === 'managed' ? 'Managed' : 'Closed'}</button>))}</div>
+            {m === 'open' ? '🚪' : m === 'managed' ? '🛂' : '🚫'} {m === 'open' ? 'Open borders' : m === 'managed' ? 'Managed' : 'Closed'}</button>))}</Glide>
       </div>
     </>
   );
@@ -110,7 +111,7 @@ function DiploMarks({ s, p }: { s: GameState; p: Player }) {
   const d = diploMarks(s, p);
   return (
     <div className="marks">
-      {d.list.map((x) => <div key={x.id} className="gprow"><span>{x.ok ? '✓' : '✗'}</span><span className="grow">{DIPLO_TEXT[x.id]}</span><b data-notr={x.id === 'hostile' ? '' : undefined}>{x.v}</b></div>)}
+      {d.list.map((x) => <div key={x.id} className="gprow"><Check ok={x.ok} /><span className="grow">{DIPLO_TEXT[x.id]}</span><b data-notr={x.id === 'hostile' ? '' : undefined}>{x.v}</b></div>)}
       <small className="muted">{'Plus an economy in the top two (second within 30% of the first).'}</small>
     </div>
   );
@@ -118,7 +119,7 @@ function DiploMarks({ s, p }: { s: GameState; p: Player }) {
 /** The four marks of financial hegemony. */
 function EconMarks({ s, p }: { s: GameState; p: Player }) {
   const h = hegemony(s, p);
-  const row = (ok: boolean, text: string, v: string) => <div className="gprow"><span>{ok ? '✓' : '✗'}</span><span className="grow">{text}</span><b>{v}</b></div>;
+  const row = (ok: boolean, text: string, v: string) => <div className="gprow"><Check ok={ok} /><span className="grow">{text}</span><b>{v}</b></div>;
   return (
     <div className="marks">
       {row(h.lowestYield, 'Lowest government bond yield in the world', `${h.yield.toFixed(1)}%`)}
@@ -134,11 +135,11 @@ function GreatPower({ s, p }: { s: GameState; p: Player }) {
   const top = s.players.find((x) => x.id === g.milTop);
   return (
     <div className={'gp ' + (g.ok ? 'ok' : '')}>
-      <div className="row"><b className="grow">{g.ok ? '✓' : '✗'} {'World power standing'}</b></div>
+      <div className="row"><b className="grow iconline"><Check ok={g.ok} /> {'World power standing'}</b></div>
       <small className="muted">{'Culture, science, diplomacy, the economy or arms alone do not make the leading nation. Every road below also needs both of these:'}</small>
-      <div className="gprow"><span>{g.econOk ? '✓' : '✗'}</span><span className="grow">{'Economy: first, or second within 30% of the first'}</span>
+      <div className="gprow"><Check ok={g.econOk} /><span className="grow">{'Economy: first, or second within 30% of the first'}</span>
         <b>{`#${g.econRank}`}{g.econRank > 1 && <small className="muted"> −{Math.round(g.gap * 100)}%</small>}</b></div>
-      <div className="gprow"><span>{g.milOk ? '✓' : '✗'}</span><span className="grow">{'Military: strongest, or allied with the strongest'}</span>
+      <div className="gprow"><Check ok={g.milOk} /><span className="grow">{'Military: strongest, or allied with the strongest'}</span>
         <b>{`#${g.milRank}`}{g.milRank > 1 && <small className="muted"> {Math.round(g.power)}/{Math.round(g.topPower)}</small>}</b></div>
       {g.milRank > 1 && top && <small className={g.allied ? 'good' : 'muted'}>{g.allied ? '🤝' : '⚔'} {top.name}: {g.allied ? 'allied' : 'not allied'}</small>}
       <small className={g.econOk && (g.milRank <= 2 || g.allied) ? 'good' : 'muted'}>{'Cultural victory: second-strongest military is enough.'}</small>
@@ -203,7 +204,7 @@ export function IntelPanel({ s, p }: { s: GameState; p: Player }) {
       <div className="fin-row"><span data-tip="Each level makes enemy operations against you less likely to work and more likely to be caught.">{'Cyber defence'} {lvl}/3</span>
         <button className="small" disabled={!buying || lvl >= 3 || !has(p, 'computing')} onClick={() => act({ t: 'cyberDefense' })}>
           {has(p, 'computing') ? (lvl >= 3 ? '✓' : `+1 · ${(cyberCost(lvl).dev * priceOf(p)).toFixed(1)}`) : 'Requires Computing'}</button></div>
-      {mine.length > 0 && <div className="oplog">{mine.map((o, k) => <div key={k}>{o.ok ? '✓' : '✗'} {OPS[o.op].name} → {s.players.find((x) => x.id === o.target)?.name}{o.caught ? ' · ' : ''}{o.caught && <b className="warnv">{'caught'}</b>} <small className="muted">T{o.turn}</small></div>)}</div>}
+      {mine.length > 0 && <div className="oplog">{mine.map((o, k) => <div key={k}><Check ok={o.ok} /> {OPS[o.op].name} → {s.players.find((x) => x.id === o.target)?.name}{o.caught ? ' · ' : ''}{o.caught && <b className="warnv">{'caught'}</b>} <small className="muted">T{o.turn}</small></div>)}</div>}
       {against.length > 0 && <div className="oplog">{against.map((o, k) => <div key={k}>🚨 {s.players.find((x) => x.id === o.by)?.name}: {OPS[o.op].name} <small className="muted">T{o.turn}</small></div>)}</div>}
     </div>
   );

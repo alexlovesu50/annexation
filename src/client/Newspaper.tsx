@@ -3,6 +3,7 @@
 // only the state news agency. The same events get different headlines: a paper is kind to a government of
 // its own leaning and hard on the other, the state press praises its own government and buries bad news,
 // and every paper sees the world from its own country.
+import { Decode } from './motion';
 import { useMemo, useState } from 'react';
 import { TILES } from '../shared/map';
 import type { GameState, NewsItem, Party, Player } from '../shared/types';
@@ -246,7 +247,7 @@ export function Newspaper({ s, me }: { s: GameState; me: string }) {
           </div>
         </div>
         {lead ? <div className={'lead ang-' + lead.ang}>
-          <h2>{lead.h.h}</h2>
+          <h2><Decode text={lead.h.h} ms={800} /></h2>
           {lead.h.d && <p>{lead.h.d}</p>}
         </div> : <div className="lead"><h2>{lang === 'ko' ? '평온한 한 주' : 'A quiet week'}</h2></div>}
         <div className="cols">

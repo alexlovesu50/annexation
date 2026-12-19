@@ -1,4 +1,5 @@
 // Game settings (⚙ in the top bar): music and language. Saved on this device.
+import { Glide } from './motion';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { musicPrefs, onMusic, setMusic } from './music';
@@ -39,10 +40,10 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
 
         <section>
           <h4>🌐 {'Language'}</h4>
-          <div className="seg">
+          <Glide className="seg">
             <button className={lang === 'ko' ? 'on' : ''} onClick={() => lang !== 'ko' && setLang('ko')} data-notr>한국어</button>
             <button className={lang === 'en' ? 'on' : ''} onClick={() => lang !== 'en' && setLang('en')} data-notr>English</button>
-          </div>
+          </Glide>
         </section>
       </div>
     </div>

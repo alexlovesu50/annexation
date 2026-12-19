@@ -1,4 +1,5 @@
 // Where we are in the turn and what to do now, in plain words. Sits at the top of the Command tab.
+import { Check } from './motion';
 import type { GameState, Player } from '../shared/types';
 import { upkeepOf } from '../shared/engine/helpers';
 import { oilPlan } from '../shared/engine/energy';
@@ -18,10 +19,10 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
   if (s.phase === 'lobby' || s.phase === 'gameover' || s.phase.startsWith('setup') || !p.alive) return null;
   const idx = STEPS.findIndex((st) => st.phases.includes(s.phase));
   const name = (id: string | null) => s.players.find((x) => x.id === id)?.name ?? '';
-  let now = '', next = '';
+  let now = '', next = '', warn = '';
   let action: JSX.Element | null = null;
   const ready = (label = 'Ready ✓') => p.ready
-    ? <span className="muted">✓ Ready — waiting for the others</span>
+    ? <span className="muted iconline"><Check ok /> Ready — waiting for the others</span>
     : <button className="primary small" onClick={() => act({ t: 'setReady', ready: true })}>{label}</button>;
 
   switch (s.phase) {
@@ -39,7 +40,7 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
     }
     case 'econ_purchase':
       now = hasSel ? 'Buy below for this territory, or tap another of your territories.' : 'Tap one of your city territories (or a pulsing Recruit button) to buy units, cities, wells or mines. Trades happen in the Trade tab.';
-      if (oilPlan(s, p).unserved > 0) now += ' ⚡ Your power plants cannot meet demand: build one in Economy → Energy, or factories stop.';
+      if (oilPlan(s, p).unserved > 0) warn = '⚡ Your power plants cannot meet demand: build one in Economy → Energy, or factories stop.';
       next = 'Then: military movement.';
       action = ready('Done buying ✓');
       break;
@@ -72,7 +73,7 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
           <span key={st.label} className={'tg-step' + (i === idx ? ' on' : i < idx ? ' done' : '')} data-tip={st.tip}>{st.label}</span>
         ))}
       </div>
-      <p className="tg-now">{now}</p>
+      <p className="tg-now">{now}{warn && <> <b className="warnv">{warn}</b></>}</p>
       <div className="tg-foot"><span className="muted">{next}</span>{action}</div>
     </div>
   );
