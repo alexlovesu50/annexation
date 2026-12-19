@@ -34,28 +34,62 @@ export function Odo({ value, format = String }: { value: number; format?: (n: nu
   );
 }
 
-// ---------- 2. text decode ----------
-const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*@$?!/<>=+';
-/** Text that resolves from scrambled glyphs, left to right, whenever it changes (translated first). */
-export function Decode({ text, className, ms = 650 }: { text: string; className?: string; ms?: number }) {
+// ---------- 2. translation ----------
+/** Foreign scripts a nation's documents are written in (picked per nation, never the reader's own). */
+const SCRIPTS = [
+  'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЭЮЯбвгджзклмнпрстфхцчшщыэюя',
+  'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρστυφχψω',
+  'ابتثجحخدذرزسشصضطظعغفقكلمنهوي',
+  'अआइईउऊएऐओकखगघचछजझटठडढणतथदधनपफबभमयरलवशषसह',
+  'אבגדהוזחטיכלמנסעפצקרשת',
+  'აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ',
+  'กขฃคฅฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ',
+  'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん',
+  'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ가나다라마바사아자차카타파하고노도로모보소오조초',
+];
+const HANGUL = SCRIPTS.length - 1;
+/** The script a nation writes in: stable for its id, and never the reader's own language. */
+export function scriptOf(id: string, lang: string) {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const n = lang === 'ko' ? HANGUL : SCRIPTS.length;
+  return SCRIPTS[h % n];
+}
+const pick = (g: string) => [...g][(Math.random() * [...g].length) | 0];
+
+/** Foreign text being translated: it starts in the source nation's script, and a flickering cursor turns it
+ * into the reader's language left to right. Use only for things written abroad (foreign papers, stolen files). */
+export function Translate({ text, script, className, ms = 900, delay = 0 }: { text: string; script: string; className?: string; ms?: number; delay?: number }) {
   useLang();
   const target = t(text);
-  const [shown, setShown] = useState(target);
+  const glyphs = [...script];
+  const foreign = () => [...target].map((c) => (/[\s.,:;!?()'"“”‘’%\d—–-]/.test(c) ? c : glyphs[(Math.random() * glyphs.length) | 0])).join('');
+  const [shown, setShown] = useState<{ done: string; edge: string; rest: string }>(() => (reduced() ? { done: target, edge: '', rest: '' } : { done: '', edge: '', rest: foreign() }));
   useEffect(() => {
-    if (reduced()) { setShown(target); return; }
-    const chars = [...target];
-    const start = performance.now();
-    let raf = 0;
+    if (reduced()) { setShown({ done: target, edge: '', rest: '' }); return; }
+    const chars = [...target], src = [...foreign()];
+    const start = performance.now() + delay;
+    setShown({ done: '', edge: '', rest: src.join('') });
+    let raf = 0, last = 0;
     const step = (now: number) => {
-      const k = Math.min(1, (now - start) / ms);
+      const k = Math.max(0, Math.min(1, (now - start) / ms));
       const done = Math.floor(k * chars.length);
-      setShown(chars.map((c, i) => (i < done || c === ' ' ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0])).join(''));
-      if (k < 1) raf = requestAnimationFrame(step); else setShown(target);
+      if (now - last > 45 || k >= 1) {
+        last = now;
+        const edge = chars.slice(done, done + 3).map((c) => (c === ' ' ? c : pick(script))).join('');
+        setShown({ done: chars.slice(0, done).join(''), edge, rest: src.slice(done + 3).join('') });
+      }
+      if (k < 1) raf = requestAnimationFrame(step); else setShown({ done: target, edge: '', rest: '' });
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [target, ms]);
-  return <span className={'decode' + (className ? ' ' + className : '')} aria-label={target} data-notr="">{shown}</span>;
+  }, [target, script, ms, delay]);
+  const busy = !!(shown.edge || shown.rest);
+  return (
+    <span className={'xlate' + (busy ? ' busy' : '') + (className ? ' ' + className : '')} aria-label={target} data-notr="">
+      {shown.done}<span className="xl-edge" aria-hidden>{shown.edge}</span><span className="xl-src" aria-hidden>{shown.rest}</span>
+    </span>
+  );
 }
 
 // ---------- 3. toast stack ----------

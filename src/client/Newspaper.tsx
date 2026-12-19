@@ -3,7 +3,7 @@
 // only the state news agency. The same events get different headlines: a paper is kind to a government of
 // its own leaning and hard on the other, the state press praises its own government and buries bad news,
 // and every paper sees the world from its own country.
-import { Decode } from './motion';
+import { Translate, scriptOf } from './motion';
 import { useMemo, useState } from 'react';
 import { TILES } from '../shared/map';
 import type { GameState, NewsItem, Party, Player } from '../shared/types';
@@ -232,6 +232,8 @@ export function Newspaper({ s, me }: { s: GameState; me: string }) {
   const y = Math.floor((s.turn - 1) / 4) + 1, qn = ((s.turn - 1) % 4) + 1;
   const q = home.soc, f = home.fin;
   const shownApproval = paper.lean === 'state' ? Math.max(q?.approval ?? 50, 72) : q?.approval ?? 50;
+  const abroad = paper.nation !== me, script = scriptOf(paper.nation, lang);
+  const X = (text: string, delay = 0, ms = 700) => (abroad ? <Translate key={paper.id + text} text={text} script={script} delay={delay} ms={ms} /> : text);
   const wire = s.log.filter((l) => l.startsWith(`[T${s.turn}]`) || l.startsWith(`[T${s.turn - 1}]`)).slice(-14).reverse();
   return (
     <div className={'paper lean-' + paper.lean}>
@@ -246,13 +248,14 @@ export function Newspaper({ s, me }: { s: GameState; me: string }) {
             <span>{LEAN[paper.lean][lang === 'ko' ? 1 : 0]} · {lang === 'ko' ? '언론 자유' : 'Press freedom'} {q?.press ?? 70}</span>
           </div>
         </div>
+        {abroad && <div className="xlate-tag">{lang === 'ko' ? '해외 신문 · 번역본' : 'Foreign press · translated'}</div>}
         {lead ? <div className={'lead ang-' + lead.ang}>
-          <h2><Decode text={lead.h.h} ms={800} /></h2>
-          {lead.h.d && <p>{lead.h.d}</p>}
+          <h2>{X(lead.h.h, 0, 900)}</h2>
+          {lead.h.d && <p>{X(lead.h.d, 300)}</p>}
         </div> : <div className="lead"><h2>{lang === 'ko' ? '평온한 한 주' : 'A quiet week'}</h2></div>}
         <div className="cols">
           <div className="stories">{rest.map((x, k) => (
-            <div key={k} className={'story ang-' + x.ang}><h4>{x.h.h}</h4>{x.h.d && <p>{x.h.d}</p>}<small>{lang === 'ko' ? `${x.it.turn}턴` : `T${x.it.turn}`}</small></div>))}</div>
+            <div key={k} className={'story ang-' + x.ang}><h4>{X(x.h.h, 500 + k * 120, 550)}</h4>{x.h.d && <p>{X(x.h.d, 600 + k * 120, 550)}</p>}<small>{lang === 'ko' ? `${x.it.turn}턴` : `T${x.it.turn}`}</small></div>))}</div>
           <aside>
             <div className="box">
               <h5>{lang === 'ko' ? '사설' : 'Editorial'}</h5>

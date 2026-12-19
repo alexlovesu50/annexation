@@ -2,7 +2,7 @@ import { NumInput } from './NumInput';
 import { SettingsButton } from './SettingsPanel';
 import { armMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
-import { AvatarStack, Decode, Fold, Glide, HoldButton, Odo, ProgressButton, pushToast, useExit, wipe } from './motion';
+import { AvatarStack, Fold, Glide, HoldButton, Odo, ProgressButton, pushToast, useExit, wipe } from './motion';
 import { CrisisCards, IntelPanel, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
@@ -378,7 +378,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
   };
   return (
     <div className="topbar">
-      <div className="phase"><Decode text={PHASE_LABEL[s.phase]} /><small>Turn {s.turn || '—'}</small></div>
+      <div className="phase"><span>{PHASE_LABEL[s.phase]}</span><small>Turn {s.turn || '—'}</small></div>
       <div className="res">
         {resChip('dev', 'Development')}{resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
         <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b><Odo value={cityTotal(s, p.id)} format={compact} /></b></span>
@@ -432,7 +432,7 @@ function Banner({ s, me, placing, aim }: { s: GameState; me: string; placing: Un
   else if (s.phase === 'mil_move') text = s.moveCursor === me ? 'Your move: select units, click a destination. Extra destinations cost 1 oil.' : `${name(s.moveCursor)} is moving…`;
   else if (s.phase === 'mil_combat') text = 'Battles are being fought. Check the Command panel.';
   if (!text) return null;
-  return <div className="banner"><Decode text={text} ms={500} /></div>;
+  return <div className="banner">{text}</div>;
 }
 
 function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, setIcbmTargets, setAim }: {

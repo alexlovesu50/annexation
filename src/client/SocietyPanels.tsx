@@ -1,6 +1,7 @@
 // Panels for the people (Nation tab), victory roads, mobilisation and intelligence (Military tab), the trade
 // balance and tariffs (Trade tab), energy (Economy tab) and world crises (Command tab).
-import { Check, Glide } from './motion';
+import { Check, Glide, Translate, scriptOf } from './motion';
+import { getLang } from './i18n';
 import { useState } from 'react';
 import type { CrisisKind, GameState, MigrationPolicy, Player, PlantKind, SpyOp } from '../shared/types';
 import { act } from './net';
@@ -204,8 +205,35 @@ export function IntelPanel({ s, p }: { s: GameState; p: Player }) {
       <div className="fin-row"><span data-tip="Each level makes enemy operations against you less likely to work and more likely to be caught.">{'Cyber defence'} {lvl}/3</span>
         <button className="small" disabled={!buying || lvl >= 3 || !has(p, 'computing')} onClick={() => act({ t: 'cyberDefense' })}>
           {has(p, 'computing') ? (lvl >= 3 ? '✓' : `+1 · ${(cyberCost(lvl).dev * priceOf(p)).toFixed(1)}`) : 'Requires Computing'}</button></div>
+      <Dossier s={s} p={p} />
       {mine.length > 0 && <div className="oplog">{mine.map((o, k) => <div key={k}><Check ok={o.ok} /> {OPS[o.op].name} → {s.players.find((x) => x.id === o.target)?.name}{o.caught ? ' · ' : ''}{o.caught && <b className="warnv">{'caught'}</b>} <small className="muted">T{o.turn}</small></div>)}</div>}
       {against.length > 0 && <div className="oplog">{against.map((o, k) => <div key={k}>🚨 {s.players.find((x) => x.id === o.by)?.name}: {OPS[o.op].name} <small className="muted">T{o.turn}</small></div>)}</div>}
+    </div>
+  );
+}
+
+/** The newest file our agents brought home, arriving as a classified document translated from their language. */
+function Dossier({ s, p }: { s: GameState; p: Player }) {
+  const ko = getLang() === 'ko';
+  const op = (p.intel?.ops ?? []).filter((o) => !o.by && o.ok && o.op !== 'network' && !OPS[o.op].cyber && o.turn >= s.turn - 1).slice(-1)[0];
+  if (!op) return null;
+  const them = s.players.find((x) => x.id === op.target);
+  if (!them) return null;
+  const n = them.name;
+  const body: Record<string, [string, string][]> = {
+    watch: [[`Troop positions and cities of ${n} mapped.`, `${n}의 병력 배치와 도시 위치 확보.`], ['Their forces stay visible to us for two turns.', '2턴 동안 적 병력이 지도에 드러남.']],
+    steal_tech: [[`Research files copied from the laboratories of ${n}.`, `${n} 연구소의 기술 문서 복사 완료.`], ['Our scientists now hold the technology.', '해당 기술은 이제 우리 것.']],
+    sabotage: [[`Charges set at an industrial site in ${n}.`, `${n}의 산업 시설에 폭약 설치.`], ['Production there is down.', '해당 시설 생산 중단.']],
+    meddle: [[`Rumours planted in the press of ${n}.`, `${n} 언론에 소문 유포.`], ['Their government is losing approval.', '정부 지지율 하락 중.']],
+  };
+  const lines = body[op.op] ?? [[OPS[op.op].name, OPS[op.op].name]];
+  const script = scriptOf(them.id, getLang());
+  const k = `${op.turn}${op.op}${op.target}`;
+  return (
+    <div className="dossier" key={k}>
+      <span className="stamp">{ko ? '극비' : 'TOP SECRET'}</span>
+      <div className="hd"><Translate text={ko ? `정보 보고 · ${n} · ${op.turn}턴` : `Intelligence report · ${n} · T${op.turn}`} script={script} ms={600} /></div>
+      {lines.map(([en, kr], i) => <p key={i}><Translate text={ko ? kr : en} script={script} delay={500 + i * 500} ms={900} /></p>)}
     </div>
   );
 }

@@ -942,7 +942,17 @@ b.bad { color: #f87171; }
 .odo-s > span { height: 1em; line-height: 1em; }
 .odo-c { display: inline-block; line-height: 1em; }
 /* 2 decode */
-.decode { font-variant-ligatures: none; }
+.xlate { font-variant-ligatures: none; }
+.xlate .xl-src { opacity: .55; letter-spacing: .02em; }
+.xlate .xl-edge { color: var(--accent); text-shadow: 0 0 6px currentColor; }
+.xlate-tag { display: inline-block; font: 600 10px/1.6 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; padding: 0 6px; border-radius: 4px; border: 1px solid currentColor; opacity: .6; margin-bottom: 4px; }
+.dossier { position: relative; margin-top: 8px; padding: 10px 12px 10px; background: #e9e1c8; color: #2a2418; border-radius: 3px; font: 13px/1.45 'Courier New', ui-monospace, monospace; box-shadow: 0 4px 14px rgba(0,0,0,.35); transform: rotate(-.6deg); animation: dossier-in .5s cubic-bezier(.2,.8,.2,1); }
+.dossier .stamp { position: absolute; top: 6px; right: 8px; color: #b3261e; border: 2px solid currentColor; padding: 0 6px; font-weight: 700; letter-spacing: .14em; transform: rotate(8deg); opacity: .8; font-size: 11px; }
+.dossier .hd { font-weight: 700; letter-spacing: .06em; border-bottom: 1px dashed rgba(42,36,24,.4); padding-bottom: 4px; margin-bottom: 6px; padding-right: 70px; }
+.dossier p { margin: 3px 0; }
+.dossier .xl-edge { color: #b3261e; text-shadow: none; }
+@keyframes dossier-in { from { opacity: 0; transform: translateY(10px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { .dossier { animation: none; } }
 /* 3 toast stack */
 .toasts { position: fixed; top: calc(var(--top-h, 52px) + 10px); left: 50%; transform: translateX(-50%); z-index: 70; width: min(420px, 92vw); display: grid; cursor: pointer; }
 .toastcard { grid-area: 1 / 1; display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 14px; border-radius: 12px; font-size: 13px;
