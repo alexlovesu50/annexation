@@ -1125,3 +1125,13 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 .wego-unit .hpbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; transition: width .4s ease; }
 .wego-unit .hpbar small { position: relative; font: 700 11px/1 Inter, sans-serif; color: #0d1117; text-shadow: 0 0 2px rgba(255,255,255,.4); }
 .upk { display: inline-flex; align-items: center; gap: 2px; font-size: 11.5px; }
+.cityvalue { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.035); margin-bottom: 4px; }
+.cityvalue.vital { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.cityvalue .cv-tier { font-size: 13px; }
+.cityvalue.vital .cv-tier { color: var(--accent); }
+.cityvalue.important .cv-tier { color: #8fb7d9; }
+.cityvalue.minor .cv-tier { color: var(--muted); }
+.cv-grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; font-size: 12.5px; }
+.cv-bar { position: relative; height: 14px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; display: flex; align-items: center; }
+.cv-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 4px; }
+.cv-bar b { position: relative; padding-left: 6px; font-size: 11px; }
