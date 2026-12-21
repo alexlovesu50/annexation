@@ -5,7 +5,7 @@ import { ORBITS, ORBIT_NAME, launchChance, launchConditions, leoGround, mastered
 import { has } from '../shared/tech';
 import type { Orbit } from '../shared/types';
 import type { GameState, Player, Satellite } from '../shared/types';
-import { Cost, canAfford } from './help';
+import { Cost, canAfford, why } from './help';
 import { act } from './net';
 import { Icon } from './ui-icons';
 
@@ -34,7 +34,7 @@ export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
       {mastered(p, 'leo') && padOf(s, p) !== null && <>
         {(['leo', 'meo'] as Orbit[]).filter((o) => mastered(p, o)).map((o) => (
           <div key={o} className="row" style={{ gap: 6, fontSize: 13 }}>
-            <button className={'small' + (canAfford(SAT_COST[o], p.res) ? '' : ' cantpay')} disabled={mine.length >= MAX_SATELLITES} data-tip={(o === 'leo' ? SPACE_HELP.leo : SPACE_HELP.meo) + `\nSuccess today: ${pctOf(launchChance(s, p, o))}`}
+            <button className={'small' + (canAfford(SAT_COST[o], p.res) ? '' : ' cantpay')} disabled={mine.length >= MAX_SATELLITES} data-why={'Satellite limit reached'} data-tip={(o === 'leo' ? SPACE_HELP.leo : SPACE_HELP.meo) + `\nSuccess today: ${pctOf(launchChance(s, p, o))}`}
               onClick={() => act({ t: 'launchSatellite', kind: o, tile: p.capitalTile ?? 0 })}>🛰 {o === 'leo' ? 'Launch low-orbit' : 'Launch medium-orbit'} <span className="muted">{pctOf(launchChance(s, p, o))}</span></button>
             <Cost c={SAT_COST[o]} have={p.res} />
           </div>
@@ -63,18 +63,18 @@ export function SpaceTilePanel({ s, p, tile }: { s: GameState; p: Player; tile: 
       <h3><Icon n="satellite" size={14} />Space</h3>
       {!canGeo ? null : polar ? <small className="muted">Geostationary satellites cannot see the polar regions.</small> : <>
         <div className="row" style={{ gap: 6, fontSize: 13 }}>
-          <button className={'small' + (canAfford(SAT_COST.geo, p.res) ? '' : ' cantpay')} disabled={mine.length >= MAX_SATELLITES} data-tip={SPACE_HELP.geo}
+          <button className={'small' + (canAfford(SAT_COST.geo, p.res) ? '' : ' cantpay')} disabled={mine.length >= MAX_SATELLITES} data-why={'Satellite limit reached'} data-tip={SPACE_HELP.geo}
             onClick={() => act({ t: 'launchSatellite', kind: 'geo', tile })}>Launch geostationary over {TILES[tile].name} <span className="muted">{pctOf(launchChance(s, p, 'geo'))}</span></button>
           <Cost c={SAT_COST.geo} have={p.res} />
         </div>
         {mine.filter((x) => x.kind === 'geo' && x.tile !== tile).map((x) => (
-          <button key={x.id} className="small" disabled={x.aimedTurn === s.turn} data-tip="Turn this satellite to watch the selected territory (once per turn)."
+          <button key={x.id} className="small" disabled={x.aimedTurn === s.turn} data-why={'Already turned this turn'} data-tip="Turn this satellite to watch the selected territory (once per turn)."
             onClick={() => act({ t: 'aimSatellite', satId: x.id, tile })}>Re-aim satellite from {TILES[x.tile ?? 0].name} to here</button>
         ))}
       </>}
       {myCities && targets.map(({ x, d }) => (
         <div key={x.id} className="row" style={{ gap: 6, fontSize: 13 }}>
-          <button className="small danger" disabled={d > ASAT_RANGE} data-tip={SPACE_HELP.asat + (d > ASAT_RANGE ? ` It is ${d} territories away now; it moves every phase.` : '')}
+          <button className="small danger" disabled={d > ASAT_RANGE} data-why={'Out of range right now'} data-tip={SPACE_HELP.asat + (d > ASAT_RANGE ? ` It is ${d} territories away now; it moves every phase.` : '')}
             onClick={() => act({ t: 'launchAsat', satId: x.id, from: tile })}>Fire anti-satellite at {name(x.owner)}'s satellite ({d <= ASAT_RANGE ? 'in range' : `${d} away`})</button>
           <Cost c={ASAT_COST} have={p.res} />
         </div>
@@ -95,7 +95,7 @@ function Program({ s, p }: { s: GameState; p: Player }) {
     const home = p.capitalTile;
     return (
       <div className="row" style={{ gap: 6, fontSize: 13 }}>
-        <button className="small" disabled={!buying || home === null} data-tip={SPACE_HELP.tech} onClick={() => act({ t: 'buildLaunchPad', tile: home! })}>🚀 {'Build launch pad'}</button>
+        <button className="small" disabled={!buying || home === null} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [home === null, 'Needs a capital'])} data-tip={SPACE_HELP.tech} onClick={() => act({ t: 'buildLaunchPad', tile: home! })}>🚀 {'Build launch pad'}</button>
         <Cost c={LAUNCH_PAD_COST} have={p.res} />
       </div>
     );
@@ -118,7 +118,7 @@ function Program({ s, p }: { s: GameState; p: Player }) {
       })}
       {next && (
         <div className="row" style={{ gap: 6, fontSize: 13 }}>
-          <button className={'small' + (canAfford(TEST_LAUNCH_COST[next], p.res) ? '' : ' cantpay')} disabled={!buying || pr.testTurn === s.turn}
+          <button className={'small' + (canAfford(TEST_LAUNCH_COST[next], p.res) ? '' : ' cantpay')} disabled={!buying || pr.testTurn === s.turn} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [pr.testTurn === s.turn, 'Already tested this turn'])}
             data-tip={`Test flight to ${ORBIT_NAME[next]}: ${TESTS_TO_MASTER[next] - (pr.orbits[next]?.testOk ?? 0)} more success(es) to master it. One a turn.`}
             onClick={() => act({ t: 'testLaunch', orbit: next })}>🧪 {'Test flight'} <span className="muted">{pctOf(launchChance(s, p, next))}</span></button>
           <Cost c={TEST_LAUNCH_COST[next]} have={p.res} />

@@ -1,5 +1,6 @@
 // The seas in the side panel: what a sea territory holds and who claims it (tile view), and the
 // nation's merchant sea lanes with their pirate risk (trade tab).
+import { why } from './help';
 import { useState } from 'react';
 import { TILES } from '../shared/map';
 import type { GameState, MarineKind, Player } from '../shared/types';
@@ -50,7 +51,7 @@ export function SeaTile({ s, p, tile }: { s: GameState; p: Player; tile: number 
             const cap = k === 'fishery' ? m.fish : m.oil;
             if (!cap) return null;
             const c = MARINE_COST[k];
-            return <button key={k} className="small" disabled={used(k) >= cap || !!blocked} onClick={() => act({ t: 'buildMarine', tile, kind: k })}
+            return <button key={k} className="small" disabled={used(k) >= cap || !!blocked} data-why={why([used(k) >= cap, 'No more room here'], [blocked, `Blockaded by ${s.players.find((x) => x.id === blocked)?.name ?? ''}`])} onClick={() => act({ t: 'buildMarine', tile, kind: k })}
               data-tip={`${MARINE_LABEL[k]}: +${MARINE_YIELD[k]} ${k === 'fishery' ? 'grain' : 'oil'} a turn · ${c.dev} dev, ${c.iron} iron${c.oil ? `, ${c.oil} oil` : ''}`}>
               {k === 'fishery' ? '🎣' : '🛢'} +{MARINE_YIELD[k]}</button>;
           })}
@@ -107,7 +108,7 @@ export function SeaLanes({ s, p }: { s: GameState; p: Player }) {
               return <option key={x.id} value={x.id} disabled={!ok}>{x.name}{ok ? '' : ' ✕'}</option>;
             })}
           </select>
-          <button className="small primary" disabled={!to} data-tip={`Merchant fleet: ${LANE_COST.dev} dev, ${LANE_COST.iron} iron`} onClick={() => { act({ t: 'establishLane', to }); setTo(''); }}>🚢 {'Open'}</button>
+          <button className="small primary" disabled={!to} data-why={'Choose a destination first'} data-tip={`Merchant fleet: ${LANE_COST.dev} dev, ${LANE_COST.iron} iron`} onClick={() => { act({ t: 'establishLane', to }); setTo(''); }}>🚢 {'Open'}</button>
         </div>
       )}
     </div>

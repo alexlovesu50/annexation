@@ -64,7 +64,7 @@ export function CourtPanel({ s, p }: { s: GameState; p: Player }) {
                   <button className="small danger" data-tip={ko ? '재판은 그대로 열려요. 모든 나라와 관계가 조금 나빠져요.' : 'The case goes on without you; every nation thinks a little less of you.'}
                     onClick={() => act({ t: 'answerCase', id: c.id, accept: false })}>{ko ? '거부' : 'Refuse'}</button></>}
                 {!c.counsel[side] && (side === 'by' || c.accepted !== false) && <button className="small" data-tip={ko ? '판사 한 명 한 명의 판단에 6%p 유리' : 'Each judge 6 points likelier to side with you'}
-                  disabled={p.res.dev < COUNSEL_COST.dev * priceOf(p)} onClick={() => act({ t: 'hireCounsel', id: c.id })}>👔 {ko ? '변호인단' : 'Counsel'} {cost(COUNSEL_COST.dev)}</button>}
+                  disabled={p.res.dev < COUNSEL_COST.dev * priceOf(p)} data-why={'Not enough development'} onClick={() => act({ t: 'hireCounsel', id: c.id })}>👔 {ko ? '변호인단' : 'Counsel'} {cost(COUNSEL_COST.dev)}</button>}
                 {c.counsel[side] && <span className="muted small">👔 {ko ? '변호인단 선임' : 'Counsel hired'}</span>}
               </div>
             </>}
@@ -97,7 +97,7 @@ export function CourtPanel({ s, p }: { s: GameState; p: Player }) {
             <div className="muted small">{ko ? c.facts[1] : c.facts[0]}</div>
             <div className="row" style={{ gap: 6, alignItems: 'center' }}>
               <span className="grow small">{ko ? '승소 가능성' : 'Chance to win'} <b className={c.w >= 0.6 ? 'goodv' : c.w < 0.4 ? 'warnv' : ''}>{pct(c.w)}</b></span>
-              <button className="small primary" disabled={p.res.dev < FILING_COST.dev * priceOf(p)} data-tip={ko ? COURT_KIND[c.kind].remedyKo : COURT_KIND[c.kind].remedy}
+              <button className="small primary" disabled={p.res.dev < FILING_COST.dev * priceOf(p)} data-why={'Not enough development'} data-tip={ko ? COURT_KIND[c.kind].remedyKo : COURT_KIND[c.kind].remedy}
                 onClick={() => act({ t: 'fileCase', kind: c.kind, vs: c.vs, tile: c.tile, evidence: c.evidence })}>⚖️ {ko ? '제소' : 'File'} {cost(FILING_COST.dev)}</button>
             </div>
           </div>))}</div>}

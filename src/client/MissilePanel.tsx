@@ -31,7 +31,7 @@ export function MissileArsenal({ s, p }: { s: GameState; p: Player }) {
       {mine.map((m) => (
         <div key={m.id} className="row msl-row">
           <span className="grow"><b data-notr>{m.kind}</b> <span className="muted">· <span>{TILES[m.tile].name}</span></span></span>
-          <button className="small danger" disabled={!fire} data-tip={fire ? 'Pick a target territory on the map' : 'Fire during your military turn (movement or regroup)'} onClick={() => aimMissile(m.id)}>{'Fire'}</button>
+          <button className="small danger" disabled={!fire} data-why={'Fire during your military turn (movement or regroup)'} data-tip={fire ? 'Pick a target territory on the map' : 'Fire during your military turn (movement or regroup)'} onClick={() => aimMissile(m.id)}>{'Fire'}</button>
         </div>))}
       {mine.length > 0 && <small className="muted" data-notr>{mine.length} / {MISSILE_STOCK_MAX}</small>}
     </div>
@@ -50,7 +50,7 @@ export function MissileBuy({ s, p, tile }: { s: GameState; p: Player; tile: numb
       <div className="buildgrid">
         {kinds.map((k) => <div key={k} style={{ display: 'contents' }}>
           <span className="row" style={{ gap: 6 }}><b data-notr>{k}</b> <small className="muted">{'range'} <span data-notr>{range(k)}</span></small> <Cost c={MISSILES[k].cost} have={p.res} /></span>
-          <button className="small" disabled={full} onClick={() => act({ t: 'buyMissile', tile, kind: k })}>{'Buy'}</button>
+          <button className="small" disabled={full} data-why={'No more missile room here (4 per territory, 12 in all)'} onClick={() => act({ t: 'buyMissile', tile, kind: k })}>{'Buy'}</button>
         </div>)}
       </div>
     </div>
@@ -67,7 +67,7 @@ export function MissilesHere({ s, p, tile }: { s: GameState; p: Player; tile: nu
     <div className="section"><h3>🚀 {'Missiles here'}</h3>
       {here.map((m) => <div key={m.id} className="row msl-row">
         <span className="grow"><b data-notr>{m.kind}</b> <span className="muted">· <span data-notr>{name(m.owner)}</span></span></span>
-        {m.owner === p.id && <button className="small danger" disabled={!fire} onClick={() => aimMissile(m.id)}>{'Fire'}</button>}
+        {m.owner === p.id && <button className="small danger" disabled={!fire} data-why={'Fire during your military turn (movement or regroup)'} onClick={() => aimMissile(m.id)}>{'Fire'}</button>}
       </div>)}
     </div>
   );
@@ -87,7 +87,7 @@ export function StrikeCard({ s, p, missileId, target, onClose }: { s: GameState;
       <div className="row"><b className="grow">🚀 <span data-notr>{m.kind}</span> → <span>{TILES[target].name}</span></b><button className="small" onClick={onClose}>{'Cancel'}</button></div>
       <small className="muted">{'Target'}: <span data-notr>{victims.map(name).join(', ') || '—'}</span> · {'it cannot be called back; SAMs and Aegis ships may shoot it down.'}</small>
       <div className="strike-opts">
-        <button className="danger" disabled={!units} onClick={() => fire('units')}>{'Troops'} <small data-notr>({Math.min(units, MISSILES[m.kind].kills)}/{units})</small></button>
+        <button className="danger" disabled={!units} data-why={'No enemy troops on this territory'} onClick={() => fire('units')}>{'Troops'} <small data-notr>({Math.min(units, MISSILES[m.kind].kills)}/{units})</small></button>
         {facilities.map((f) => <button key={f} onClick={() => fire(f)}>{RAID_LABEL[f]}</button>)}
       </div>
     </div>

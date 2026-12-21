@@ -1241,3 +1241,6 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 html { word-break: keep-all; overflow-wrap: break-word; }
 p, small, li, .muted, label, h3, h4, td { text-wrap: pretty; }
 .banner, .toast, .toastcard, .movebar, .tipbubble span, .tg-now, .tg-hint, .strikecard small, .airpolicy-note, .tut, .hint, button { text-wrap: balance; }
+/* info toasts must not pick up the round ⓘ icon style */
+.toastcard.info, .toast.info { display: flex; width: auto; height: auto; border-radius: 12px; font: 400 13px/1.4 inherit; font-family: inherit; color: inherit; cursor: pointer; place-items: initial; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.toast.info { display: block; border-radius: 8px; }

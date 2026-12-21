@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { STARTER_KITS, UNITS, UNIT_ORDER, kitStacks } from '../shared/data';
 import type { BotStyle, GameState, StarterKit, UnitType } from '../shared/types';
 import { BOT_STYLES, DEFAULT_BOT_STYLE, styleLabel } from '../shared/bot/styles';
-import { HELP, TipLayer } from './help';
+import { HELP, TipLayer, WhyDisabled, why } from './help';
 import { act, createRoom, forgetGame, joinRoom, leaveRoom, onError, peekGames, rejoinLink, resumeGame, savedGames, useGame, type GameStatus, type SavedGame } from './net';
 import { UnitSymbols } from './icons';
 import { InstallApp } from './InstallApp';
@@ -33,6 +33,7 @@ export function App() {
       {!state || !me ? <Home /> : state.phase === 'lobby' ? <Lobby s={state} me={me} /> : <Suspense fallback={<div className="gameload"><span className="spin" /> {'Loading the map…'}</div>}><Game s={state} me={me} /></Suspense>}
       <ToastStack />
       <TipLayer />
+      <WhyDisabled />
       {intro && <Intro onDone={() => setIntro(false)} />}
     </>
   );
@@ -53,10 +54,10 @@ function Home() {
         <AccountBox />
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
         <div className="row">
-          <button className="primary" disabled={!name} onClick={() => { remember(); createRoom(name); }}>Create room</button>
+          <button className="primary" disabled={!name} data-why={'Enter your name first'} onClick={() => { remember(); createRoom(name); }}>Create room</button>
           <span className="muted">or</span>
           <input placeholder="Room code" value={room} onChange={(e) => setRoom(e.target.value.toUpperCase())} style={{ width: 110 }} />
-          <button disabled={!name || !room} onClick={() => { remember(); joinRoom(room, name); }}>Join</button>
+          <button disabled={!name || !room} data-why={why([!name, 'Enter your name first'], [!room, 'Enter the room code'])} onClick={() => { remember(); joinRoom(room, name); }}>Join</button>
         </div>
         <SavedGames key={account?.name ?? '-'} />
         <InstallApp />
@@ -106,8 +107,8 @@ function AccountBox() {
       </div>
       {err && <div className="warnv" style={{ fontSize: 13 }}>{err}</div>}
       <div className="row" style={{ gap: 8 }}>
-        <button type="submit" className="primary" disabled={busy || !id || !pw}>Sign in</button>
-        <button type="button" disabled={busy || !id || !pw} data-tip="New ID: 3-20 letters, numbers or _. Password: at least 8 characters." onClick={() => go(register)}>Create account</button>
+        <button type="submit" className="primary" disabled={busy || !id || !pw} data-why={why([busy, 'Working…'], [!id, 'Enter your ID and password'], [!pw, 'Enter your ID and password'])}>Sign in</button>
+        <button type="button" disabled={busy || !id || !pw} data-why={why([busy, 'Working…'], [!id, 'Enter your ID and password'], [!pw, 'Enter your ID and password'])} data-tip="New ID: 3-20 letters, numbers or _. Password: at least 8 characters." onClick={() => go(register)}>Create account</button>
         <span className="grow" />
         <button type="button" className="small" onClick={() => { setOpen(false); setErr(''); }}>Cancel</button>
       </div>
@@ -197,7 +198,7 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
           <h3>Starter kit <span className="muted" style={{ textTransform: 'none', fontWeight: 400 }} data-tip={HELP.startUnits}>ⓘ</span></h3>
           <div className="row">
             {STARTER_KITS.map((k) => (
-              <button key={k.name} disabled={!host} className={k.name === kit.name ? 'primary' : ''} onClick={() => setKit(structuredClone(k))}>{k.name}</button>
+              <button key={k.name} disabled={!host} data-why={'Only the host can change this'} className={k.name === kit.name ? 'primary' : ''} onClick={() => setKit(structuredClone(k))}>{k.name}</button>
             ))}
           </div>
           <div className="fieldlabel" data-tip={HELP.tier}>Starting cities → {stacks.length} tiles ({stacks.join(', ')})</div>
@@ -231,7 +232,7 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
         <div className="startbar">
           {host
             ? <>
-                <button className="primary" disabled={s.players.length < 2} onClick={() => act({ t: 'startGame' })}>Start game</button>
+                <button className="primary" disabled={s.players.length < 2} data-why={'Needs at least two players'} onClick={() => act({ t: 'startGame' })}>Start game</button>
                 {s.players.length < 2 && <p className="muted" style={{ fontSize: 12, margin: 0 }}>Need at least 2 players. Share the room code, or add an AI player to play solo.</p>}
               </>
             : <p className="muted" style={{ margin: 0 }}>Waiting for the host to start…</p>}

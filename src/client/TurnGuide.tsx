@@ -40,7 +40,7 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
       const due = upkeepOf(s, p.id);
       now = p.upkeepPaid ? `Upkeep of ${due} paid.` : `Upkeep is ${due} development but you have ${p.res.dev}. Tap a territory, select units and Disband until you can pay.`;
       next = 'Then: buying.';
-      action = p.upkeepPaid ? ready() : <button className="primary small" disabled={p.res.dev < due} onClick={() => act({ t: 'setReady', ready: true })}>Pay {due} & continue</button>;
+      action = p.upkeepPaid ? ready() : <button className="primary small" disabled={p.res.dev < due} data-why={'Not enough development to pay the upkeep'} onClick={() => act({ t: 'setReady', ready: true })}>Pay {due} & continue</button>;
       break;
     }
     case 'econ_purchase':

@@ -44,7 +44,7 @@ export function SectorMarkets({ s, p, buying }: { s: GameState; p: Player; buyin
             <SectorRow key={sec} sec={sec} color={n.color} idx={st.idx} hist={st.hist ?? []} change={d.change ?? 0}
               drivers={[['🏭', 'Output', d.output ?? 0], ['🛍', 'Consumers', d.consumers ?? 0], ['🏗', 'Government investment', d.invest ?? 0], ['🔬', 'Tech lead (+) / gap (−) vs the best rival', gap * 100]]}
               trade={canTrade ? <>
-                <button className="small" disabled={p.res.dev < amt} onClick={() => act({ t: 'invest', nation: n.id, dev: amt, sector: sec })}>+{amt}</button>
+                <button className="small" disabled={p.res.dev < amt} data-why={'Not enough development'} onClick={() => act({ t: 'invest', nation: n.id, dev: amt, sector: sec })}>+{amt}</button>
                 {held > 0 && <button className="small" onClick={() => act({ t: 'divest', nation: key, shares: held })} data-tip={`Sell all (worth ${holdingValue(s, p, key, held)})`}>{'Sell'}</button>}
               </> : held > 0 ? <span className="muted">{holdingValue(s, p, key, held)}</span> : null} />
           );
@@ -116,8 +116,8 @@ export function BondBook({ s, p, buying }: { s: GameState; p: Player; buying: bo
         <span className="muted">{'/turn at ≥'}</span>
         <NumInput min={0} max={30} step={0.25} decimals={2} value={minY} onChange={setMinY} style={{ width: 52 }} />
         <span className="muted">%</span>
-        <button className="small" disabled={!buying} onClick={() => act({ t: 'setBondBid', budget, minYield: minY })}>{f.bondBid ? 'Update' : 'Set'}</button>
-        {f.bondBid && <button className="small" disabled={!buying} onClick={() => act({ t: 'setBondBid', budget: 0, minYield: 0 })}>✕</button>}
+        <button className="small" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'setBondBid', budget, minYield: minY })}>{f.bondBid ? 'Update' : 'Set'}</button>
+        {f.bondBid && <button className="small" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'setBondBid', budget: 0, minYield: 0 })}>✕</button>}
       </div>
       {f.bondBid && <div className="muted" style={{ fontSize: 11.5 }}>{'Standing order'}: {f.bondBid.budget}/{'turn'} · ≥{f.bondBid.minYield}%</div>}
       {mine.length > 0 && <div className="bondlist">

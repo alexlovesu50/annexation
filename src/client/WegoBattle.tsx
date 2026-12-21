@@ -62,7 +62,7 @@ function SupportPanel({ s, b, me, name }: { s: GameState; b: Battle; me: string;
       ))}
       {left > 0 && cands.length > 0 && <div className="row" style={{ gap: 6 }}>
         {(['A', 'D'] as WSide[]).filter((sd) => !mine.length || mine[0].side === sd).map((sd) => (
-          <button key={sd} className="small" disabled={!pick.length} onClick={() => send(sd)}>Support {name(sd === 'A' ? b.attacker : b.defender)} ({sd === 'A' ? 'attacker' : 'defender'})</button>
+          <button key={sd} className="small" disabled={!pick.length} data-why={'Pick units first'} onClick={() => send(sd)}>Support {name(sd === 'A' ? b.attacker : b.defender)} ({sd === 'A' ? 'attacker' : 'defender'})</button>
         ))}
       </div>}
     </div>
@@ -97,7 +97,7 @@ function ReinforcePanel({ s, b, me }: { s: GameState; b: Battle; me: string }) {
             <small className={'rf-kind ' + (fires(u.type) ? 'fire' : 'march')}>{fires(u.type) ? 'Fire support' : 'Marches in'}</small>
           </label>
         ))}
-        <button className="small primary" disabled={!pick.length} onClick={send}>{'Send reinforcements'} <span data-notr>({pick.length})</span></button>
+        <button className="small primary" disabled={!pick.length} data-why={'Pick units first'} onClick={send}>{'Send reinforcements'} <span data-notr>({pick.length})</span></button>
       </>}
       {left <= 0 && <small className="muted">{'No more reinforcements for this battle.'}</small>}
     </div>

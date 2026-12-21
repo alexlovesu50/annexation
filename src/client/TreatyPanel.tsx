@@ -6,6 +6,7 @@ import { TREATIES, TREATY_ORDER, alliesOf, relationOf } from '../shared/engine/w
 import { act } from './net';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
+import { why } from './help';
 
 const nameOf = (s: GameState, id: string) => s.players.find((x) => x.id === id)?.name ?? id;
 const colorOf = (s: GameState, id: string) => s.players.find((x) => x.id === id)?.color ?? '#888';
@@ -122,7 +123,7 @@ function TreatyDoc({ s, p, t }: { s: GameState; p: Player; t: Treaty }) {
         <div>
           <SignaturePad name={p.name} onChange={setSig} />
           <div className="row" style={{ gap: 4, marginTop: 4 }}>
-            <button className="small primary" disabled={!sig} onClick={() => { if (sig) act({ t: 'signTreaty', treatyId: t.id, signature: sig }); setSigning(false); }}>Sign the treaty</button>
+            <button className="small primary" disabled={!sig} data-why={'Sign first'} onClick={() => { if (sig) act({ t: 'signTreaty', treatyId: t.id, signature: sig }); setSigning(false); }}>Sign the treaty</button>
             <button className="small" onClick={() => setSigning(false)}>Cancel</button>
           </div>
         </div>
@@ -169,7 +170,7 @@ function Draft({ s, p }: { s: GameState; p: Player }) {
       </div>
       <SignaturePad name={p.name} onChange={setSig} />
       <div className="row" style={{ gap: 4 }}>
-        <button className="small primary" disabled={!sig || !chosen.length} onClick={() => { if (sig) act({ t: 'proposeTreaty', kind, with: chosen, signature: sig }); setOpen(false); setWith([]); }}>Sign and send</button>
+        <button className="small primary" disabled={!sig || !chosen.length} data-why={why([!sig, 'Sign first'], [!chosen.length, 'Choose the other nations first'])} onClick={() => { if (sig) act({ t: 'proposeTreaty', kind, with: chosen, signature: sig }); setOpen(false); setWith([]); }}>Sign and send</button>
         <button className="small" onClick={() => setOpen(false)}>Cancel</button>
       </div>
       <Info text={"The draft comes into force when every party has signed. Unsigned drafts lapse after 2 turns."} />

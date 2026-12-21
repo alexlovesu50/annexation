@@ -6,7 +6,7 @@ import { TILES } from '../shared/map';
 import type { AirPolicy, GameState, Player, RadarMode } from '../shared/types';
 import { act } from './net';
 import { Icon } from './ui-icons';
-import { Cost } from './help';
+import { Cost, why } from './help';
 import { SAM_ASAT_PK, samAsatTargets, searchFactor } from '../shared/engine/airdefense';
 import { has } from '../shared/tech';
 
@@ -51,7 +51,7 @@ export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
                 <b className="grow">{TECH_LABEL[tr]} <span className="muted">{'●'.repeat(tier)}{'○'.repeat(max - tier)}</span></b>
                 {tier < max && <>
                   <Cost c={TECH_COSTS[tier]} have={p.res} />
-                  <button className="small" disabled={!canResearch || done} title={!canResearch ? 'Research in the purchasing sub-phase' : done ? 'One upgrade per track per turn' : ''}
+                  <button className="small" disabled={!canResearch || done} data-why={why([!canResearch, 'Research in the purchasing step'], [done, 'One upgrade per track per turn'])} title={!canResearch ? 'Research in the purchasing sub-phase' : done ? 'One upgrade per track per turn' : ''}
                     onClick={() => act({ t: 'buyTech', track: tr })}>→ {tier + 1}</button>
                 </>}
               </div>
@@ -118,7 +118,7 @@ function RadarControl({ tile, id, facing, emitting, mode, canAdjust, tier }: { t
   return (
     <div className="col" style={{ gap: 4, fontSize: 13 }}>
       <div className="row">📡 <span className="grow">{full ? `Radar · ${RADAR_RANGE_KM[tier]} km · 360°` : search ? `Radar · ${RADAR_RANGE_KM[tier]} km · 360° sweep` : `Radar · ${RADAR_RANGE_KM[tier]} km · ${RADAR_ARC[tier]}° facing ${f}°`}</span>
-        <button className="small" disabled={!canAdjust} onClick={() => act({ t: 'setRadar', tile, radarId: id, emitting: !emitting })}>{emitting ? 'Emitting · turn off' : 'Silent · turn on'}</button>
+        <button className="small" disabled={!canAdjust} data-why="Adjust radars outside the military movement and combat steps" onClick={() => act({ t: 'setRadar', tile, radarId: id, emitting: !emitting })}>{emitting ? 'Emitting · turn off' : 'Silent · turn on'}</button>
       </div>
       {!full && <div className="row radarmode" style={{ gap: 4 }}>
         <button className={'small' + (!search ? ' on' : '')} disabled={!canAdjust || !search} onClick={() => act({ t: 'setRadar', tile, radarId: id, mode: 'track' })}

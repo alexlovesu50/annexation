@@ -51,7 +51,7 @@ export function AutoDeployButton({ s, p }: { s: GameState; p: Player }) {
   return (
     <div className="row" style={{ fontSize: 13 }}>
       <span className="grow">{n ? `${n} unit${n > 1 ? 's' : ''} could face their threat better` : 'All units face their threats.'}</span>
-      <button className="small" disabled={!n} onClick={() => act({ t: 'deploy', auto: true })}>Auto-deploy</button>
+      <button className="small" disabled={!n} data-why={'Nothing to deploy'} onClick={() => act({ t: 'deploy', auto: true })}>Auto-deploy</button>
     </div>
   );
 }

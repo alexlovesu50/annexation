@@ -11,7 +11,7 @@ import {
 } from '../shared/engine/finance';
 import { ART, ART_ORDER, artCost, tourismOf } from '../shared/engine/worldrules';
 import { act } from './net';
-import { Cost, canAfford } from './help';
+import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
 import { BondAuctionView, BondBook, SectorMarkets } from './MarketPanels';
@@ -138,7 +138,7 @@ function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
             <div key={k} className={'tech' + (ok ? ' open' : ' locked')}>
               <div className="row" style={{ gap: 6 }}>
                 <b className="grow">{a.name}</b>
-                <button className={'small' + (ok && buying && !doneNow && canAfford(cost, p.res) ? ' primary' : '')} disabled={!ok || !buying || doneNow} onClick={() => act({ t: 'commissionWork', kind: k })}>Commission</button>
+                <button className={'small' + (ok && buying && !doneNow && canAfford(cost, p.res) ? ' primary' : '')} disabled={!ok || !buying || doneNow} data-why={why([!ok, 'Research the prerequisites first'], [!buying, 'Only in the purchasing step of the economy phase'], [doneNow, 'Already done this turn'])} onClick={() => act({ t: 'commissionWork', kind: k })}>Commission</button>
               </div>
               <span className="teff">{`Culture +${a.culture}/turn · tourism +${a.tourism}`}</span>
               <div className="row" style={{ gap: 6, fontSize: 12 }}>
@@ -209,7 +209,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         <span>Issue bonds</span>
         <NumInput min={0.5} max={500} step={0.5} value={amt} onChange={setAmt} />
         <span className="muted">{`at ${quote}%/yr · pays ${coupon(amt, quote)}/turn for ${BOND_TERM / TURNS_PER_YEAR} years`}</span>
-        <button className="small" disabled={!buying || defaulted(s, p)} onClick={() => act({ t: 'issueBonds', amount: amt })}>Issue</button>
+        <button className="small" disabled={!buying || defaulted(s, p)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [defaulted(s, p), 'Your nation is in default'])} onClick={() => act({ t: 'issueBonds', amount: amt })}>Issue</button>
       </div>
       {!defaulted(s, p) && <BondAuctionView s={s} p={p} amount={amt} />}
       <Info text="Borrowed money can build (which heats prices), steady your markets, or be invested abroad." />
@@ -217,7 +217,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         {f.bonds.map((b) => (
           <div key={b.id} className="row" style={{ gap: 6, fontSize: 12.5 }}>
             <span className="grow">{`${b.amount} at ${b.rate}% · due turn ${b.due}`}{b.held ? <small className="muted"> 🌐</small> : null}</span>
-            <button className="small" disabled={!buying || p.res.dev < b.amount} onClick={() => act({ t: 'repayBond', bondId: b.id })}>Repay</button>
+            <button className="small" disabled={!buying || p.res.dev < b.amount} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < b.amount, 'Not enough development'])} onClick={() => act({ t: 'repayBond', bondId: b.id })}>Repay</button>
           </div>))}
       </div>}
 
@@ -227,8 +227,8 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         <span>Gold</span>
         <NumInput min={0.1} max={1000} step={0.1} value={tonnes} onChange={setTonnes} />
         <span className="muted">t</span>
-        <button className="small" disabled={!buying || p.res.dev < r1(goldPx * tonnes * 1.01)} onClick={() => act({ t: 'tradeGold', tonnes })}>{`Buy (${r1(goldPx * tonnes * 1.01)})`}</button>
-        <button className="small" disabled={!buying || f.gold < tonnes} onClick={() => act({ t: 'tradeGold', tonnes: -tonnes })}>{`Sell (${r1(goldPx * tonnes * 0.99)})`}</button>
+        <button className="small" disabled={!buying || p.res.dev < r1(goldPx * tonnes * 1.01)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < r1(goldPx * tonnes * 1.01), 'Not enough development'])} onClick={() => act({ t: 'tradeGold', tonnes })}>{`Buy (${r1(goldPx * tonnes * 1.01)})`}</button>
+        <button className="small" disabled={!buying || f.gold < tonnes} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [f.gold < tonnes, 'You do not hold that much gold'])} onClick={() => act({ t: 'tradeGold', tonnes: -tonnes })}>{`Sell (${r1(goldPx * tonnes * 0.99)})`}</button>
       </div>
 
       {has(p, 'central_bank') ? (
@@ -243,12 +243,12 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
           <span>Credit support</span>
           <NumInput min={0.5} max={1000} step={0.5} value={sup} onChange={setSup} />
           <span className="muted">{(f.creditSupport ?? 0) > 0 ? `active ${f.creditSupport}` : ''}</span>
-          <button className="small" disabled={!buying || p.res.dev < sup} onClick={() => act({ t: 'creditSupport', dev: sup })}>Support</button>
+          <button className="small" disabled={!buying || p.res.dev < sup} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < sup, 'Not enough development'])} onClick={() => act({ t: 'creditSupport', dev: sup })}>Support</button>
         </div>
         <div className="fin-row" data-tip="The central bank buys back government bonds with newly created money. Debt and interest fall at once, but inflation rises and the currency weakens. At most half a turn's output each turn.">
           <span>Bond buyback (QE)</span>
           <NumInput min={0.5} max={1000} step={0.5} value={qe} onChange={setQe} />
-          <button className="small" disabled={!buying || debt < qe} onClick={() => act({ t: 'quantitativeEasing', amount: qe })}>Buy back</button>
+          <button className="small" disabled={!buying || debt < qe} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [debt < qe, 'Your debt is smaller than that'])} onClick={() => act({ t: 'quantitativeEasing', amount: qe })}>Buy back</button>
         </div>
       </>}
 
@@ -270,7 +270,7 @@ function ScienceTree({ p, buying, turn }: { p: Player; buying: boolean; turn: nu
             <span>🔬</span><b className="grow">{TECH_BY_ID[x.tech].name}</b>
             <span className="muted">{`turn ${n}`}</span>
             <span data-tip="Chance it is ready at the start of next turn.">{`${Math.round(ch * 100)}%`}</span>
-            <button className="small" disabled={!buying} data-tip="Stop to free the laboratory. The money spent is lost." onClick={() => act({ t: 'cancelResearch', tech: x.tech })}>✕</button>
+            <button className="small" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} data-tip="Stop to free the laboratory. The money spent is lost." onClick={() => act({ t: 'cancelResearch', tech: x.tech })}>✕</button>
           </div>);
       })}
       {TECH_FIELDS.map((fd) => (
@@ -320,8 +320,8 @@ function StockTable({ s, p, buying }: { s: GameState; p: Player; buying: boolean
                   <td>{held ? `${holdingValue(s, p, x.id, held)}` : '—'}</td>
                   <td className="row" style={{ gap: 4 }}>
                     {has(p, 'stock_exchange') && <>
-                      <button className="small" disabled={!buying || p.res.dev < inv} onClick={() => act({ t: 'invest', nation: x.id, dev: inv })}>{`+${inv}`}</button>
-                      {held > 0 && <button className="small" disabled={!buying} onClick={() => act({ t: 'divest', nation: x.id, shares: held })}>Sell</button>}
+                      <button className="small" disabled={!buying || p.res.dev < inv} data-why={why([!buying, 'Only in the purchasing step of the economy phase'])} onClick={() => act({ t: 'invest', nation: x.id, dev: inv })}>{`+${inv}`}</button>
+                      {held > 0 && <button className="small" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'divest', nation: x.id, shares: held })}>Sell</button>}
                     </>}
                   </td>
                 </tr>);

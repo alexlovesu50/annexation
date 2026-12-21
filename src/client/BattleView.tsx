@@ -112,7 +112,7 @@ function Peace({ b, me, name }: { b: Battle; me: string; name: (o: string) => st
       {involved && (
         <div className="row">
           <button className="danger" onClick={() => act({ t: 'battlePeace', battleId: b.id, agree: false })}>Fight!</button>
-          <button disabled={b.peaceVotes.includes(me)} onClick={() => act({ t: 'battlePeace', battleId: b.id, agree: true })}>Offer peace</button>
+          <button disabled={b.peaceVotes.includes(me)} data-why={'You already offered peace'} onClick={() => act({ t: 'battlePeace', battleId: b.id, agree: true })}>Offer peace</button>
         </div>
       )}
     </div>
@@ -157,7 +157,7 @@ function Setup({ s, b, me, myOwner, mySide, flip, color }: {
       <div className="row">
         <button onClick={auto}>Auto-deploy</button>
         <button onClick={() => setPlace({})}>Clear</button>
-        <button className="primary" disabled={Object.keys(place).length !== need}
+        <button className="primary" disabled={Object.keys(place).length !== need} data-why={'Place all the units first'}
           onClick={() => act({ t: 'battleSetup', battleId: b.id, placement: place })}>Confirm deployment ({Object.keys(place).length}/{need})</button>
       </div>
     </div>

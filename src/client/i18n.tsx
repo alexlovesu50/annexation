@@ -228,7 +228,7 @@ export function t(text: string): string {
   return out === m[2] ? text : m[1] + out + m[3];
 }
 
-const ATTRS = ['data-tip', 'title', 'aria-label', 'placeholder', 'label'];
+const ATTRS = ['data-tip', 'data-why', 'title', 'aria-label', 'placeholder', 'label'];
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE']);
 
 function doText(n: Text) {

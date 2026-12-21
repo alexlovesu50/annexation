@@ -8,7 +8,7 @@ import {
   FIELD_NAME, RESOLUTIONS, RESOLUTION_ORDER, hasEmbassy, inForce, influenceOf, relationLabel, relationOf, sanctioned, votesOf, type Field,
 } from '../shared/engine/worldrules';
 import { act } from './net';
-import { Cost, canAfford } from './help';
+import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
 import { RelationsWeb, TreatiesSection } from './TreatyPanel';
@@ -128,7 +128,7 @@ function Table({ s, p }: { s: GameState; p: Player }) {
         {spec.target && <select value={tgt} onChange={(e) => setTarget(e.target.value)}>
           {choices.map((x) => <option key={x.id} value={x.id}>{x.id === p.id ? `${x.name} (yours)` : x.name}</option>)}
         </select>}
-        <button className="small primary" disabled={inForce(s, kind, tgt)} onClick={() => act({ t: 'propose', kind, target: tgt })}>Table</button>
+        <button className="small primary" disabled={inForce(s, kind, tgt)} data-why={'Already in force'} onClick={() => act({ t: 'propose', kind, target: tgt })}>Table</button>
       </div>
       <div className="muted" style={{ fontSize: 12 }}><span>{spec.text}</span> <span>{`Lasts ${spec.turns} turn${spec.turns > 1 ? 's' : ''}.`}</span></div>
     </div>
@@ -174,9 +174,9 @@ function Relations({ s, p }: { s: GameState; p: Player }) {
                 <td>{votesOf(o)}</td>
                 <td className="row" style={{ gap: 4 }}>
                   {hasEmbassy(p, o.id) ? <span className="muted" data-tip="You have an embassy here: relations settle warmer.">🏛✓</span>
-                    : <button className="small" disabled={!buying || !canAfford(cost, p.res)} data-tip="Open an embassy: relations +10 and settle warmer; adds influence." onClick={() => act({ t: 'openEmbassy', nation: o.id })}>Embassy <Cost c={cost} /></button>}
-                  <button className="small" disabled={!buying || p.res.dev < aid || sanctioned(s, o.id)} data-tip="Send development as aid: relations and influence rise." onClick={() => act({ t: 'sendAid', nation: o.id, dev: aid })}>{`Aid ${aid}`}</button>
-                  <button className="small" disabled={!buying} data-tip="Denounce publicly: relations -20, their stability -2." onClick={() => act({ t: 'denounce', nation: o.id })}>Denounce</button>
+                    : <button className="small" disabled={!buying || !canAfford(cost, p.res)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [!canAfford(cost, p.res), 'Not enough resources'])} data-tip="Open an embassy: relations +10 and settle warmer; adds influence." onClick={() => act({ t: 'openEmbassy', nation: o.id })}>Embassy <Cost c={cost} /></button>}
+                  <button className="small" disabled={!buying || p.res.dev < aid || sanctioned(s, o.id)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < aid, 'Not enough development'], [sanctioned(s, o.id), 'You are under their sanctions'])} data-tip="Send development as aid: relations and influence rise." onClick={() => act({ t: 'sendAid', nation: o.id, dev: aid })}>{`Aid ${aid}`}</button>
+                  <button className="small" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} data-tip="Denounce publicly: relations -20, their stability -2." onClick={() => act({ t: 'denounce', nation: o.id })}>Denounce</button>
                 </td>
               </tr>);
           })}

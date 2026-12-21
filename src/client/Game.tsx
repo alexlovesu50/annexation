@@ -27,7 +27,7 @@ import { MISSILES, missileVictims } from '../shared/engine/missiles';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
 import { SpaceSection, SpaceTilePanel } from './SpacePanel';
-import { Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey } from './help';
+import { Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey, why } from './help';
 import { Icon } from './ui-icons';
 import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
@@ -443,7 +443,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       {negLeft !== null && <span className="negchip" data-tip="Negotiation in progress">🕊 {Math.floor(negLeft / 60)}:{String(negLeft % 60).padStart(2, '0')} <button className="small" aria-label="Vote to end" onClick={() => act({ t: 'endNegotiation' })}>⏹<span className="lbl"> Vote to end</span></button></span>}
       {neg && !neg.endsAt && <span className="negchip" data-tip={`${s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate`}>🕊<span className="nm">{s.players.find((x) => x.id === neg.requestedBy)?.name}</span>?
         {neg.requestedBy !== p.id && <button className="small primary" aria-label="Agree" onClick={() => act({ t: 'requestNegotiation' })}>✓<span className="lbl"> Agree</span></button>}</span>}
-      {!neg && p.alive && s.phase !== 'gameover' && s.turn > 0 && <button className="small" data-tip={HELP.negotiate} disabled={s.negotiationsThisTurn >= 2} onClick={() => act({ t: 'requestNegotiation' })}>🕊<span className="lbl"> Call negotiation</span></button>}
+      {!neg && p.alive && s.phase !== 'gameover' && s.turn > 0 && <button className="small" data-tip={HELP.negotiate} disabled={s.negotiationsThisTurn >= 2} data-why={'Two negotiations per turn at most'} onClick={() => act({ t: 'requestNegotiation' })}>🕊<span className="lbl"> Call negotiation</span></button>}
       {simultaneous && p.alive && (
         <>
           {waiting.length > 0 && <span className="waiting"><AvatarStack label="Waiting" people={waitingP} /></span>}
@@ -930,7 +930,7 @@ function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
       <SpaceSection s={s} p={p} />
       <div className="section"><h3>☢ {'Nuclear'}</h3>
         {p.hasEnrichTech ? <span style={{ fontSize: 13 }}>☢ Enrichment Technology acquired · {ownedEnrichment(s, p.id)} enrichment centers</span>
-          : <div className="row"><button disabled={!buying} onClick={() => act({ t: 'buyEnrichTech' })}>Research Enrichment Technology</button><Cost c={cost} have={p.res} /></div>}
+          : <div className="row"><button disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'buyEnrichTech' })}>Research Enrichment Technology</button><Cost c={cost} have={p.res} /></div>}
       </div>
     </>
   );
@@ -1014,7 +1014,7 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
             </div>
           );
         })()}
-        <button className="primary" disabled={!open || !to} onClick={send}>Send offer</button>
+        <button className="primary" disabled={!open || !to} data-why={why([!to, 'Choose a destination first'])} onClick={send}>Send offer</button>
         <span className="muted" style={{ fontSize: 12 }}>Development cannot be traded.</span>
         <details className="more"><summary>How AI nations judge trades</summary>
           <ul className="tradehelp">

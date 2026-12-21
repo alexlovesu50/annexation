@@ -1,6 +1,8 @@
 // Player guidance: explanations for every number and choice, and alerts when a resource runs short.
 import { useEffect, useState } from 'react';
 import { Icon } from './ui-icons';
+import { pushToast } from './motion';
+import { t } from './i18n';
 
 export type ResKey = 'dev' | 'grain' | 'iron' | 'oil' | 'uranium';
 
@@ -102,6 +104,33 @@ export function Cost({ c: c0, have }: { c: Partial<Record<string, number>>; have
 
 export const canAfford = (c: Partial<Record<string, number>>, have: Partial<Record<ResKey, number>>) =>
   Object.entries(real(c)).every(([k, v]) => (have[k as ResKey] ?? 0) + 1e-9 >= (v ?? 0));
+
+/** The first reason whose condition holds: `data-why={why([cond, 'reason'], ...)}` on a disabled button. */
+export const why = (...c: [unknown, string][]): string | undefined => c.find(([x]) => x)?.[1];
+
+/** Tapping a disabled button says why it is disabled (its data-why, else its title, else the resources it lacks). */
+export function WhyDisabled() {
+  useEffect(() => {
+    let down: { x: number; y: number; el: Element } | null = null, last = '';
+    const reason = (b: Element) => {
+      const own = b.getAttribute('data-why') || b.getAttribute('title');
+      if (own) return own;
+      const lack = [...(b.closest('.row, .buildgrid, li, tr, .section') ?? b).querySelectorAll('.costpart.lack')].map((x) => x.getAttribute('data-tip')).filter(Boolean);
+      return lack.length ? lack.join(' · ') : t('Not available right now');
+    };
+    const pd = (e: PointerEvent) => { const b = (e.target as Element)?.closest?.('button:disabled, input:disabled'); down = b ? { x: e.clientX, y: e.clientY, el: b } : null; };
+    const pu = (e: PointerEvent) => {
+      if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+      const text = reason(down.el); down = null;
+      if (text === last) return;
+      last = text; setTimeout(() => { if (last === text) last = ''; }, 2500);
+      pushToast('🔒 ' + text, 'info', 3000);
+    };
+    document.addEventListener('pointerdown', pd, true); document.addEventListener('pointerup', pu, true);
+    return () => { document.removeEventListener('pointerdown', pd, true); document.removeEventListener('pointerup', pu, true); };
+  }, []);
+  return null;
+}
 
 /** One floating explanation for whatever element with `data-tip` is under the pointer (or focused); kept inside the window. */
 export function TipLayer() {

@@ -17,6 +17,7 @@ import { MAX_TARIFF, tariffOn } from '../shared/engine/trade';
 import { OIL_BASE, PLANTS, capacityOf, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
 import { CRISES } from '../shared/engine/crises';
 import { finOf } from '../shared/engine/finance';
+import { why } from './help';
 
 const PARTY: Record<string, string> = { left: 'Left', centre: 'Centre', right: 'Right' };
 const PARTY_C: Record<string, string> = { left: '#f472b6', centre: '#a78bfa', right: '#38bdf8' };
@@ -56,7 +57,7 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
         ]} />}
         <div className="fin-row"><span data-tip="High: free debate and culture, but above 85 the press can whip up the public (a media frenzy costs stability). Low (under 40): state media lift approval; under 25 elections are staged. Every cut shakes the country by how big it is, and the shock lingers a few turns.">{'Press freedom'}</span>
           <NumInput min={0} max={100} step={5} decimals={0} value={press} onChange={setPress} />
-          <button className="small" disabled={!econ(s) || press === q.press} onClick={() => act({ t: 'setPress', level: press })}>{'Set'}</button></div>
+          <button className="small" disabled={!econ(s) || press === q.press} data-why={why([!econ(s), 'Only during the economy phase'], [press === q.press, 'Nothing changed yet'])} onClick={() => act({ t: 'setPress', level: press })}>{'Set'}</button></div>
       </div>
       <div className="section soc">
         <h3>👥 {'Population'}</h3>
@@ -70,7 +71,7 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
           <Row k="Migrants last turn" v={`${q.migrants >= 0 ? '+' : ''}${(q.migrants * 1000).toFixed(0)}k`} />
         </div>
         <Glide className="seg">{(['open', 'managed', 'closed'] as MigrationPolicy[]).map((m) => (
-          <button key={m} className={q.immigration === m ? 'on' : ''} disabled={!econ(s)} onClick={() => act({ t: 'setImmigration', policy: m })}>
+          <button key={m} className={q.immigration === m ? 'on' : ''} disabled={!econ(s)} data-why={'Only during the economy phase'} onClick={() => act({ t: 'setImmigration', policy: m })}>
             {m === 'open' ? '🚪' : m === 'managed' ? '🛂' : '🚫'} {m === 'open' ? 'Open borders' : m === 'managed' ? 'Managed' : 'Closed'}</button>))}</Glide>
       </div>
     </>
@@ -165,7 +166,7 @@ export function MobilisePanel({ s, p }: { s: GameState; p: Player }) {
         <Row k="War weariness" v={`${q.weariness.toFixed(0)}`} warn={q.weariness > 30} />
       </div>
       <Meter v={q.weariness} color="#f87171" />
-      <button className={q.mobilised ? 'primary' : ''} disabled={!econ(s)} onClick={() => act({ t: 'setMobilisation', on: !q.mobilised })}>
+      <button className={q.mobilised ? 'primary' : ''} disabled={!econ(s)} data-why={'Only during the economy phase'} onClick={() => act({ t: 'setMobilisation', on: !q.mobilised })}>
         {q.mobilised ? 'Stand down' : 'Order general mobilisation'}</button>
     </div>
   );
@@ -198,12 +199,12 @@ export function IntelPanel({ s, p }: { s: GameState; p: Player }) {
             <div key={op} className={'op' + (block ? ' off' : '')} data-tip={spec.text}>
               <span className="grow">{spec.cyber ? '💻' : '🕵'} {spec.name}</span>
               <small className="muted">{block ?? `${Math.round(ch * 100)}%`}</small>
-              <button className="small" disabled={!buying || !!block || p.res.dev < spec.dev * priceOf(p)} onClick={() => act({ t: 'spyOp', nation: t.id, op })}>{(spec.dev * priceOf(p)).toFixed(1)}</button>
+              <button className="small" disabled={!buying || !!block || p.res.dev < spec.dev * priceOf(p)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [block, block ?? ''], [p.res.dev < spec.dev * priceOf(p), 'Not enough development'])} onClick={() => act({ t: 'spyOp', nation: t.id, op })}>{(spec.dev * priceOf(p)).toFixed(1)}</button>
             </div>);
         })}</div>
       </> : <span className="muted">—</span>}
       <div className="fin-row"><span data-tip="Each level makes enemy operations against you less likely to work and more likely to be caught.">{'Cyber defence'} {lvl}/3</span>
-        <button className="small" disabled={!buying || lvl >= 3 || !has(p, 'computing')} onClick={() => act({ t: 'cyberDefense' })}>
+        <button className="small" disabled={!buying || lvl >= 3 || !has(p, 'computing')} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [lvl >= 3, 'Already at the highest level'], [!has(p, 'computing'), 'Needs the Computing research'])} onClick={() => act({ t: 'cyberDefense' })}>
           {has(p, 'computing') ? (lvl >= 3 ? '✓' : `+1 · ${(cyberCost(lvl).dev * priceOf(p)).toFixed(1)}`) : 'Requires Computing'}</button></div>
       <Dossier s={s} p={p} />
       {mine.length > 0 && <div className="oplog">{mine.map((o, k) => <div key={k}><Check ok={o.ok} /> {OPS[o.op].name} → {s.players.find((x) => x.id === o.target)?.name}{o.caught ? ' · ' : ''}{o.caught && <b className="warnv">{'caught'}</b>} <small className="muted">T{o.turn}</small></div>)}</div>}
@@ -268,7 +269,7 @@ export function TradeBalance({ s, p }: { s: GameState; p: Player }) {
               <td>{pr ? pr.x.toFixed(1) : '—'}</td><td>{pr ? pr.m.toFixed(1) : '—'}</td>
               <td><NumInput min={0} max={MAX_TARIFF} step={5} decimals={0} value={rates[o.id] ?? 0} onChange={(v) => setRates({ ...rates, [o.id]: v })} style={{ width: 52 }} />
                 <small className={tariffOn(o, p.id) ? 'warnv' : 'muted'}> / {tariffOn(o, p.id)}%</small></td>
-              <td><button className="small" disabled={!econ(s) || (rates[o.id] ?? 0) === tariffOn(p, o.id)} onClick={() => act({ t: 'setTariff', nation: o.id, rate: rates[o.id] ?? 0 })}>{'Set'}</button></td>
+              <td><button className="small" disabled={!econ(s) || (rates[o.id] ?? 0) === tariffOn(p, o.id)} data-why={why([!econ(s), 'Only during the economy phase'], [(rates[o.id] ?? 0) === tariffOn(p, o.id), 'Nothing changed yet'])} onClick={() => act({ t: 'setTariff', nation: o.id, rate: rates[o.id] ?? 0 })}>{'Set'}</button></td>
             </tr>);
         })}</tbody>
       </table>
@@ -316,7 +317,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
         <div className="fin-row"><span data-tip="Oil kept back; anything above it is offered on the world market">{'Reserve to keep (turns)'}</span>
           <NumInput min={0} max={20} step={1} decimals={0} value={reserve} onChange={setReserve} />
           <label className="row" style={{ gap: 4, fontSize: 12 }}><input type="checkbox" checked={e.sell} onChange={(x) => act({ t: 'setEnergy', reserveTurns: reserve, sell: x.target.checked })} />{'Sell surplus'}</label>
-          <button className="small" disabled={reserve === e.reserveTurns} onClick={() => act({ t: 'setEnergy', reserveTurns: reserve, sell: e.sell })}>{'Set'}</button></div>
+          <button className="small" disabled={reserve === e.reserveTurns} data-why={'Nothing changed yet'} onClick={() => act({ t: 'setEnergy', reserveTurns: reserve, sell: e.sell })}>{'Set'}</button></div>
         {hist.length >= 2 && <Lines firstTurn={hist[0].turn} height={110} series={[
           { id: 'd', label: 'Demand', color: '#fbbf24', pts: hist.map((h) => h.demand) },
           { id: 'g', label: 'Supply', color: '#4ade80', pts: hist.map((h) => h.supply) },
@@ -331,7 +332,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
           return (
             <div key={k} className="row plant" data-tip={spec.text}>
               <span className="grow">{spec.icon} {spec.name} <b>×{e.plants[k]}</b></span>
-              {ok ? <button className="small" disabled={!buying || p.res.dev < spec.cost.dev * priceOf(p) || p.res.iron < spec.cost.iron} onClick={() => act({ t: 'buildPlant', kind: k })}>
+              {ok ? <button className="small" disabled={!buying || p.res.dev < spec.cost.dev * priceOf(p) || p.res.iron < spec.cost.iron} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < spec.cost.dev * priceOf(p), 'Not enough development'], [p.res.iron < spec.cost.iron, 'Not enough iron'])} onClick={() => act({ t: 'buildPlant', kind: k })}>
                 + {(spec.cost.dev * priceOf(p)).toFixed(1)}💰 {spec.cost.iron}⛏</button>
                 : <small className="muted">{'Research'} {spec.tech === 'renewable_energy' ? 'Renewable Energy' : 'Nuclear Power'}</small>}
             </div>);
@@ -367,7 +368,7 @@ export function CrisisCards({ s, p }: { s: GameState; p: Player }) {
         <h3>{spec.icon} {spec.name}{origin ? ` · ${origin}` : ''}</h3>
         <span style={{ fontSize: 13 }}>{spec.text}</span>
         {spec.choices.map((ch, k) => (
-          <button key={ch.id} className={'choice' + (chosen === ch.id ? ' on' : '')} disabled={!!chosen} onClick={() => act({ t: 'respondCrisis', id: c.id, choice: ch.id })}>
+          <button key={ch.id} className={'choice' + (chosen === ch.id ? ' on' : '')} disabled={!!chosen} data-why={'Already chosen'} onClick={() => act({ t: 'respondCrisis', id: c.id, choice: ch.id })}>
             <b>{ch.name}</b>{k === 0 && !chosen ? <small className="muted"> ({'default'})</small> : null}<small>{ch.text}</small></button>))}
         {!chosen && <small className="muted">{'If you do not answer this turn, the first option applies.'}</small>}
       </div>);

@@ -30,7 +30,7 @@ export function ReferendumTile({ s, p, tile }: { s: GameState; p: Player; tile: 
       {pending ? <div className="muted" style={{ fontSize: 12 }}>{pending.status === 'asked' ? '⏳ Waiting for permission' : '🗳 Vote at the start of next turn'}</div>
         : block ? <div className="muted" style={{ fontSize: 12 }}>{block}</div>
         : buying && culture < REFERENDUM_CULTURE ? <div className="muted" style={{ fontSize: 12 }}>🎭 {'Not enough culture for a campaign'} ({culture}/{REFERENDUM_CULTURE})</div>
-        : buying && <button className="small primary" disabled={culture < REFERENDUM_CULTURE} onClick={() => act({ t: 'callReferendum', tile })}
+        : buying && <button className="small primary" disabled={culture < REFERENDUM_CULTURE} data-why={'Not enough culture'} onClick={() => act({ t: 'callReferendum', tile })}
             data-tip={`Campaign: ${REFERENDUM_COST.dev} dev + ${REFERENDUM_CULTURE} culture (you have ${culture})`}>🗳 {'Call a referendum'}</button>}
     </div>
   );
