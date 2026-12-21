@@ -48,8 +48,10 @@ function Home() {
   return (
     <div className="center">
       <div className="card col" style={{ gap: 16 }}>
-        <div className="title"><Emblem size={34} className="title-emblem" />ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 13, letterSpacing: 0 }} data-notr>v{__APP_VERSION__}</span></div>
-        <div className="row" style={{ position: 'absolute', top: 12, right: 12, gap: 6 }}><ThemeToggle /><LangToggle /></div>
+        <div className="home-head">
+          <div className="title"><Emblem size={34} className="title-emblem" />ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 13, letterSpacing: 0 }} data-notr>v{__APP_VERSION__}</span></div>
+          <div className="home-tools"><ThemeToggle /><LangToggle /></div>
+        </div>
         <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on the real terrain.</p>
         <AccountBox />
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />

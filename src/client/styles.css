@@ -1293,3 +1293,7 @@ html.calm .modal.nationcard { background: #1d2128; }
 .sharebar b { min-width: 38px; text-align: right; }
 .sharebar .sharemix { flex-basis: 100%; font-size: 11.5px; }
 .unitlist { max-height: 360px; }
+/* start screen header: title on the left, look/language buttons on the right, never on top of each other */
+.home-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.home-head .title { min-width: 0; flex: 1 1 auto; }
+.home-tools { display: flex; gap: 6px; flex: none; }
