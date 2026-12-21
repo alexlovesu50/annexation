@@ -1255,3 +1255,4 @@ p, small, li, .muted, label, h3, h4, td { text-wrap: pretty; }
 .ps-chip { padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.05); color: var(--muted); white-space: nowrap; }
 .ps-chip b { color: var(--text); font-weight: 600; } .ps-chip b.neg { color: var(--danger); }
 .popstats .ps-chips small { margin-left: 0; } .popstats .ps-chips { gap: 4px; }
+.satrow { gap: 6px; align-items: center; }

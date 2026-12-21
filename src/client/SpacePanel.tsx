@@ -1,7 +1,7 @@
 // Space (§8): research, launch and aim satellites, fire anti-satellite missiles.
 import { ASAT_COST, ASAT_PK, ASAT_RANGE, LAUNCH_PAD_COST, MAX_SATELLITES, SAT_COST, TESTS_TO_MASTER, TEST_LAUNCH_COST } from '../shared/data';
 import { TILES, hexDistance } from '../shared/map';
-import { ORBITS, ORBIT_NAME, launchChance, launchConditions, leoGround, mastered, nearestTile, nextOrbit, orbitClock, padOf, programOf, reliability, satCoverage } from '../shared/engine/space';
+import { ORBITS, ORBIT_NAME, launchChance, launchConditions, groundPoint, leoGround, mastered, nearestTile, nextOrbit, orbitClock, padOf, programOf, reliability, satCoverage } from '../shared/engine/space';
 import { has } from '../shared/tech';
 import type { Orbit } from '../shared/types';
 import type { GameState, Player, Satellite } from '../shared/types';
@@ -22,6 +22,10 @@ const where = (s: GameState, sat: Satellite) => {
   return c === undefined ? '🌊' : `📍${TILES[c].name}`;
 };
 
+/** The territory under a satellite now (over the sea: the nearest one). */
+const groundTile = (s: GameState, sat: Satellite) => sat.kind === 'geo' ? (sat.tile ?? 0) : nearestTile(groundPoint(sat, orbitClock(s))).tile;
+const showSat = (t: number) => window.dispatchEvent(new CustomEvent('annex:flyto', { detail: t }));
+
 /** Command-panel section in the purchase phase: research, launches, your satellites. */
 export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
   const mine = (s.satellites ?? []).filter((x) => x.owner === p.id);
@@ -41,7 +45,12 @@ export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
         ))}
         <small className="muted">{mastered(p, 'geo') ? 'Geostationary satellites are aimed at a territory: select one on the map.' : ''} 🛰 {mine.length}/{MAX_SATELLITES}</small>
       </>}
-      {mine.map((x) => <small key={x.id} className="iconline"><Icon n="satellite" size={13} /> {x.kind === 'geo' ? 'Geostationary' : x.kind === 'meo' ? 'Medium-orbit' : 'Low-orbit'}{' · '}{where(s, x)}{x.kind === 'geo' && x.aimedTurn === s.turn ? ' · aimed this turn' : ''}</small>)}
+      {mine.map((x) => <div key={x.id} className="row satrow">
+        <small className="iconline grow"><Icon n="satellite" size={13} /> {x.kind === 'geo' ? 'Geostationary' : x.kind === 'meo' ? 'Medium-orbit' : 'Low-orbit'}{' · '}{where(s, x)}{x.kind === 'geo' && x.aimedTurn === s.turn ? ' · aimed this turn' : ''}
+          {x.kind !== 'geo' && <span className="muted" data-tip="Orbit tilt: the satellite passes between this latitude north and south. It was set at random at launch."> · {'tilt'} <span data-notr>{x.inc ?? 60}°</span></span>}</small>
+        <button className="small" data-tip="Show where this satellite is now on the map" onClick={() => showSat(groundTile(s, x))}>📍 {'Locate'}</button>
+      </div>)}
+      {mine.some((x) => x.kind !== 'geo') && <small className="muted">{'Low and medium orbits are random at launch (tilt, starting point); the satellite then moves every phase. Geostationary ones stay over the territory you pick.'}</small>}
       {others.length > 0 && <small className="muted">{'Other satellites'}{': '}{others.map((x) => `${name(x.owner)} ${x.kind.toUpperCase()} ${where(s, x)}`).join(' · ')}</small>}
     </div>
   );

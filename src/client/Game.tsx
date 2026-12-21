@@ -99,6 +99,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const dragged = useRef(false);
   const settle = (level: 0 | 1 | 2) => { setFolded(level === 0); setTall(level === 2); };
   const [mode, setMode] = useState<MapMode>('political');
+  useEffect(() => { const h = (e: Event) => { const t = (e as CustomEvent<number>).detail; if (!TILES[t]) return; setSel(t); setFolded(true); setTall(false); }; window.addEventListener('annex:flyto', h); return () => window.removeEventListener('annex:flyto', h); }, []);
   useEffect(() => { const h = (e: Event) => { setMode((e as CustomEvent<MapMode>).detail); setFolded(true); setTall(false); }; window.addEventListener('annex:mapmode', h); return () => window.removeEventListener('annex:mapmode', h); }, []);
   const [view, setView] = useState<'globe' | 'flat'>(() => (localStorage.getItem('annex.view') === 'flat' ? 'flat' : 'globe'));
   useEffect(() => { localStorage.setItem('annex.view', view); }, [view]);

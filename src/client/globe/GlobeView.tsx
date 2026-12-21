@@ -92,6 +92,7 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
     fresh.forEach((e, i) => setTimeout(() => scene.current?.airEvent(e), i * 260));
   }, [s.airEvents]);
 
+  useEffect(() => { const h = (e: Event) => { const t = (e as CustomEvent<number>).detail; if (TILES[t]) scene.current?.flyTo(t, 1.8); }; window.addEventListener('annex:flyto', h); return () => window.removeEventListener('annex:flyto', h); }, []);
   // first view: my capital
   const capital = s.players.find((p) => p.id === me)?.capitalTile ?? null;
   const flown = useRef(false);
