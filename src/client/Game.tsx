@@ -22,6 +22,7 @@ import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
 import { TerrainPreview } from './BattlefieldView';
 import { AirDefensePanel, SamAsat, TileAirPanel } from './AirPanel';
+import { NationCard } from './NationCard';
 import { MissileArsenal, MissileBuy, MissilesHere, StrikeCard } from './MissilePanel';
 import { MISSILES, missileVictims } from '../shared/engine/missiles';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
@@ -109,6 +110,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [raid, setRaid] = useState<RaidTarget | null>(null);
   const [altitude, setAltitude] = useState<'high' | 'low'>('high');
   const [aim, setAim] = useState<Aim>(null);
+  const [nationCard, setNationCard] = useState<string | null>(null);
   const [strike, setStrike] = useState<{ missileId: string; target: number } | null>(null);
   useEffect(() => { const h = (e: Event) => { setStrike(null); setAim({ kind: 'missile', missileId: (e as CustomEvent<string>).detail }); setFolded(true); }; window.addEventListener('annex:missileAim', h); return () => window.removeEventListener('annex:missileAim', h); }, []);
   const [icbmTargets, setIcbmTargets] = useState<Record<string, number>>({});
@@ -277,6 +279,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           {(() => { const MapC = view === 'globe' ? GlobeView : MapView; return <MapC key={view} s={s} me={me} selected={sel} mode={mode}
             highlight={aim ? aimSet : placeable.size ? placeable : reach.ok} attackable={aim ? new Set() : reach.atk} boosted={aim ? new Set() : reach.boosted} onTile={onTile} onHover={setHover} />; })()}
           <Banner s={s} me={me} placing={placing} aim={aim} />
+          {nationCard && <NationCard s={s} me={me} id={nationCard} onClose={() => setNationCard(null)} />}
           {strike && <StrikeCard s={s} p={p} missileId={strike.missileId} target={strike.target} onClose={() => setStrike(null)} />}
           {selUnits.size > 0 && (
             <div className="movebar">
@@ -315,7 +318,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             </div>}
           </div>
           <div className="legend">
-            {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="lg-item" data-tip={x.name}><span className="swatch" style={{ background: x.color }} /><span className="lg-name" data-notr>{x.name.replace(/^AI /, '')}</span>{!x.alive && ' ☠'}</span>)}
+            {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="lg-item" role="button" data-tip={x.name} onClick={() => setNationCard(x.id)}><span className="swatch" style={{ background: x.color }} /><span className="lg-name" data-notr>{x.name.replace(/^AI /, '')}</span>{!x.alive && ' ☠'}</span>)}
             {mode === 'diplomacy' && DIPLO_LEGEND.map(([c, l]) => <span key={l} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: c }} />{l}</span>)}
             {(mode === 'air' || mode === 'sea') && <span className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: '#ef4444' }} />{'contested'} <span className="muted lg-note">{'(stronger colour = firmer hold)'}</span></span>}
             {mode === 'terrain' && <span className="row" style={{ gap: 6 }}>

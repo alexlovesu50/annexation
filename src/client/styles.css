@@ -1256,3 +1256,23 @@ p, small, li, .muted, label, h3, h4, td { text-wrap: pretty; }
 .ps-chip b { color: var(--text); font-weight: 600; } .ps-chip b.neg { color: var(--danger); }
 .popstats .ps-chips small { margin-left: 0; } .popstats .ps-chips { gap: 4px; }
 .satrow { gap: 6px; align-items: center; }
+/* nation info card (tap a name in the map legend) */
+.lg-item[role=button] { cursor: pointer; border-radius: 6px; } .lg-item[role=button]:hover { background: rgba(255,255,255,.08); }
+.modal.nationcard { width: min(440px, 94vw); padding: 0 0 6px; display: flex; flex-direction: column; }
+.nationcard section { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.nationcard h4 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.nc-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-left: 4px solid; position: sticky; top: 0; background: inherit; z-index: 1; }
+.nc-head h3 { margin: 0; font-size: 17px; } .nc-flag { width: 22px; height: 22px; border-radius: 6px; flex: none; }
+.nc-grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; } .nc-grid > span { color: var(--muted); } .nc-grid > b { font-weight: 600; text-align: right; }
+.nc-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 2px; vertical-align: middle; }
+.nc-rel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; } .nc-rel > span { color: var(--muted); }
+.nc-rels { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 12px; font-size: 12.5px; }
+.nc-relrow { display: flex; align-items: center; gap: 4px; }
+.nc-tag { padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.06); font-size: 11.5px; }
+.nc-treaties { display: flex; flex-wrap: wrap; gap: 4px; }
+.nationcard .good { color: #4ade80; } .nationcard .bad { color: #f87171; }
+.nc-line { text-align: left; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 12.5px; }
+.nc-pips { display: inline-flex; gap: 3px; } .nc-pips i { width: 14px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); } .nc-pips i.on { background: var(--accent); }
+.nc-op { font-size: 12px; } .nc-foot { padding: 8px 14px 4px; font-size: 11.5px; }
+.modal.nationcard { background: rgba(17, 22, 32, .97); max-height: 86vh; }
+html.calm .modal.nationcard { background: #1d2128; }
