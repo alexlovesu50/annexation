@@ -199,6 +199,7 @@ function PowerCharts({ s, ns, onClose }: { s: GameState; ns: NationPower[]; onCl
             <small data-notr>{n.growth === null ? '—' : `${n.growth > 0 ? '+' : ''}${n.growth}%`} · 65+ {n.old === null ? '—' : Math.round(n.old * 100) + '%'} · ✈ {n.foreign === null ? '—' : Math.round(n.foreign * 100) + '%'}</small></span>)}
           <small className="muted">{'Growth a year · aged 65+ · born abroad'}</small>
         </div>
+        <PopHow s={s} me={ns.find((n) => n.me)?.id} />
       </div>
       <ControlCard s={s} ns={ns} domain="air" onClose={onClose} />
       <ControlCard s={s} ns={ns} domain="sea" onClose={onClose} />
@@ -234,6 +235,24 @@ function ControlCard({ s, ns, domain, onClose }: { s: GameState; ns: NationPower
       </div>}
       <button className="small" onClick={() => { window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: domain })); onClose(); }}>🗺 {'Show on the map'}</button>
     </div>
+  );
+}
+
+/** How population grows, with your own numbers where they matter. */
+function PopHow({ s, me }: { s: GameState; me?: string }) {
+  const p = s.players.find((x) => x.id === me);
+  const q = p?.soc;
+  const perCity = q ? q.pop / (s.tiles.reduce((a, t) => a + (t.cities[p!.id] ?? 0), 0) + 3) : null;
+  return (
+    <details className="pophow">
+      <summary>{'How population grows'}</summary>
+      <ul>
+        <li><b>{'More cities'}</b> <span className="muted">{'Each new city (bought or captured) brings people; a lost city takes them away.'}</span>{perCity !== null && <> <small className="popgain" data-notr>+{perCity.toFixed(2)}M</small></>}</li>
+        <li><b>{'Births'}</b> <span className="muted">{'Higher with stability and food, lower as the people age. A left government adds a little.'}</span>{q && <> <small className="muted" data-notr>{q.births}‰</small></>}</li>
+        <li><b>{'Immigration'}</b> <span className="muted">{'Open borders (Society tab) draw people from nations where life is worse; war and hunger send refugees.'}</span>{q && q.migrants !== undefined && <> <small className="muted" data-notr>{q.migrants >= 0 ? '+' : ''}{q.migrants}M</small></>}</li>
+        <li><b>{'Health'}</b> <span className="muted">{'Epidemics raise deaths; vaccines research limits them.'}</span></li>
+      </ul>
+    </details>
   );
 }
 

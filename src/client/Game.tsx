@@ -778,6 +778,8 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
     return <div className="section"><h3><Icon n="build" size={14} />Build</h3><span className="muted" style={{ fontSize: 13 }}>{why}</span></div>;
   }
   const viaTile = items[0].via ?? tile;
+  // a new city brings people: national population grows by pop / (cities + 3) at the next turn's census
+  const newPeople = p.soc ? p.soc.pop / (cityTotal(s, p.id) + 3) : null;
   const beachhead = mine === 0 && items.length === 1 && items[0].item === 'city' && items[0].via === undefined;
   const slotsLeft = beachhead ? 1 - s.tiles[tile].placedThisTurn : (s.tiles[viaTile].cities[p.id] ?? 0) - s.tiles[viaTile].placedThisTurn;
   return (
@@ -786,7 +788,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
       <div className="buildgrid">
         {items.map((it, i) => (
           <div key={i} style={{ display: 'contents' }}>
-            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <Cost c={it.cost} have={p.res} />{UNITS[it.item as UnitType] && <small className="muted upk" data-tip="Upkeep: development paid every turn to keep this unit"><Icon n="upkeep" size={12} />{money(UNITS[it.item as UnitType].upkeep * priceOf(p))}</small>}</span>
+            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <Cost c={it.cost} have={p.res} />{UNITS[it.item as UnitType] && <small className="muted upk" data-tip="Upkeep: development paid every turn to keep this unit"><Icon n="upkeep" size={12} />{money(UNITS[it.item as UnitType].upkeep * priceOf(p))}</small>}{it.item === 'city' && newPeople !== null && <small className="popgain" data-tip="A new city brings people: your population grows by this much at the next turn"><Icon n="people" size={12} /><span data-notr>+{newPeople >= 1 ? newPeople.toFixed(1) : newPeople.toFixed(2)}M</span></small>}</span>
             <button className={'small' + (!canAfford(it.cost, p.res) ? ' cantpay' : UNITS[it.item as UnitType] && slotsLeft > 0 ? ' primary pulse' : '')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via, nukeKind: it.nukeKind })}>Buy</button>
           </div>))}
       </div>

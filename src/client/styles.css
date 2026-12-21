@@ -1169,3 +1169,18 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 .cn-vs, .cn-nation { display: inline-flex; align-items: center; gap: 4px; }
 .cn-nation i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
 .hotspots .cr-own { margin: 0 0 0 4px; }
+.popgain { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: #8fc79a; background: rgba(143,199,154,.12); padding: 0 5px; border-radius: 6px; margin-left: 4px; }
+.pophow { margin-top: 6px; font-size: 12px; }
+.pophow summary { cursor: pointer; color: var(--accent); }
+.pophow ul { margin: 6px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+/* bottom-sheet tabs on phones and tablets: room for the grip, the icon and the label */
+@media (max-width: 900px) {
+  .side .tabs { padding-top: 16px; }
+  .side .tabs button { min-height: 56px; padding: 7px 4px 8px; gap: 5px; justify-content: center; line-height: 1.15; }
+  .side .tabs .tabico { font-size: 19px; line-height: 1; opacity: .9; }
+  .side .tabs .tabdot { top: 2px; }
+}
+/* a narrow side panel (landscape tablets): labels stay on one line instead of breaking letter by letter */
+.side .tabs { flex-wrap: nowrap; }
+.side .tabs button { white-space: nowrap; min-width: 0; padding-left: 3px; padding-right: 3px; word-break: keep-all; }
+@media (min-width: 901px) and (max-width: 1280px) { .side .tabs button { font-size: 12px; gap: 3px; padding-top: 7px; padding-bottom: 7px; } .side .tabs .tabico { font-size: 16px; } }
