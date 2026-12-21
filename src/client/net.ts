@@ -81,19 +81,29 @@ socket.on('state', (s: GameState) => {
   if (sess && mine && named !== sess.roomId + mine) { named = sess.roomId + mine; rememberGame(sess, mine); }
   emit();
 });
-socket.on('connect', () => {
+// The server only knows which seat a connection holds after 'resume'. After any reconnect (sleep, network
+// change, server restart) actions wait until that is done, or a queued tap would reach the server first.
+let seated = false;
+let seatWaiters: (() => void)[] = [];
+const seatReady = () => { seated = true; seatWaiters.splice(0).forEach((f) => f()); };
+function waitSeat(ms = 8000) {
+  return seated && socket.connected ? Promise.resolve() : new Promise<void>((res) => { seatWaiters.push(res); setTimeout(res, ms); });
+}
+function resumeSeat(): Promise<boolean> {
   const sess = loadSession();
   const fromUrl = new URLSearchParams(location.search);
   const room = fromUrl.get('room');
   const tok = fromUrl.get('token');
   const resume = room && tok ? { roomId: room, token: tok } : sess;
-  if (resume) {
-    socket.emit('resume', resume, (r: { ok: boolean; playerId?: string; roomId?: string; token?: string }) => {
-      if (r.ok) { me = r.playerId!; saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! }); emit(); }
-      else { forgetGame(resume.roomId, resume.token); saveSession(null); }
-    });
-  }
-});
+  if (!resume) { seatReady(); return Promise.resolve(false); }
+  return new Promise((done) => socket.emit('resume', resume, (r: { ok: boolean; playerId?: string; roomId?: string; token?: string }) => {
+    if (r.ok) { me = r.playerId!; saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! }); emit(); }
+    else { forgetGame(resume.roomId, resume.token); saveSession(null); }
+    seatReady(); done(r.ok);
+  }));
+}
+socket.on('disconnect', () => { seated = false; });
+socket.on('connect', () => { void resumeSeat(); });
 
 export function useGame() {
   const [, force] = useState(0);
@@ -111,13 +121,15 @@ export function onError(fn: (e: string) => void) {
 }
 export function reportError(e: string) { errorListeners.forEach((f) => f(e)); shortFromError(e); }
 
-export function act(a: Action): Promise<boolean> {
-  return new Promise((resolve) => {
-    socket.emit('action', a, (r: { ok: boolean; error?: string }) => {
-      if (!r.ok && r.error) reportError(r.error);
-      resolve(r.ok);
-    });
-  });
+export async function act(a: Action): Promise<boolean> {
+  await waitSeat();
+  const send = () => new Promise<{ ok: boolean; error?: string }>((resolve) => socket.emit('action', a, resolve));
+  let r = await send();
+  if (!r.ok && r.error === 'Not in a room' && loadSession()) {   // the seat was lost (server restart): take it again, then retry once
+    if (await resumeSeat()) r = await send();
+  }
+  if (!r.ok && r.error) reportError(r.error);
+  return r.ok;
 }
 
 export function createRoom(name: string) {

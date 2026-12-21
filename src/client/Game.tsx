@@ -669,7 +669,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
               ? <div className="landok">🛬 Aircraft here land automatically at the end of the turn (friendly land). No button needed.</div>
               : <div className="landbad">⚠ <span>{`${lost.length} aircraft cannot land here and will be lost at the end of the turn. In the regroup step, move them to your own land (or a carrier).`}</span></div>;
           })()}
-          {chosenTypes.length > 0 && <div className="sharebar">
+          {chosenTypes.length > 0 && <div className="movshare">
             <span className="muted">{'Move'}</span>
             <input type="range" min={10} max={100} step={10} value={share} onChange={(e) => { const v = +e.target.value; setShare(v); applyShare(v, chosenTypes); }} />
             <b data-notr>{share}%</b>

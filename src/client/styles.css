@@ -1288,10 +1288,10 @@ html.calm .modal.nationcard { background: #1d2128; }
 .unitgroup.sel { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .unitgroup.part { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .unitrow.sub { padding-left: 22px; }
-.sharebar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px 10px; margin: 4px 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); font-size: 13px; }
-.sharebar input[type=range] { flex: 1; min-width: 120px; }
-.sharebar b { min-width: 38px; text-align: right; }
-.sharebar .sharemix { flex-basis: 100%; font-size: 11.5px; }
+.movshare { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px 10px; margin: 4px 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); font-size: 13px; }
+.movshare input[type=range] { flex: 1; min-width: 120px; }
+.movshare b { min-width: 38px; text-align: right; }
+.movshare .sharemix { flex-basis: 100%; font-size: 11.5px; }
 .unitlist { max-height: 360px; }
 /* start screen header: title on the left, look/language buttons on the right, never on top of each other */
 .home-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
