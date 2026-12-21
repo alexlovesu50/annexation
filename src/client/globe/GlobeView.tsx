@@ -151,9 +151,9 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
   return (
     <>
       <div ref={host} style={{ position: 'absolute', inset: 0 }} />
-      <div style={{ position: 'absolute', right: 10, bottom: 10, display: 'flex', flexDirection: 'column', gap: 4, zIndex: 4 }}>
-        <button className="small" onClick={() => scene.current?.zoom(0.75)}>＋</button>
-        <button className="small" onClick={() => scene.current?.zoom(1.33)}>－</button>
+      <div className="zoomctl">
+        <button className="small zbtn" onClick={() => scene.current?.zoom(0.75)}>＋</button>
+        <button className="small zbtn" onClick={() => scene.current?.zoom(1.33)}>－</button>
         <button className="small" title="Center on capital" onClick={() => capital !== null && scene.current?.flyTo(capital, 2.2)}>⌂</button>
       </div>
     </>

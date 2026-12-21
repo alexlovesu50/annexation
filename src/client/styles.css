@@ -1204,3 +1204,15 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
   .foldbtn { cursor: grab; padding: 8px 60px 6px; }
   .game.sheet-drag .foldbtn { cursor: grabbing; }
 }
+/* map zoom buttons sit above the bottom sheet; on touch screens pinch zooms, so only "home" stays */
+.zoomctl { position: absolute; right: 10px; bottom: calc(var(--side-h, 0px) + 10px); display: flex; flex-direction: column; gap: 4px; z-index: 4; }
+.mapwrap .legend { max-width: calc(100% - 70px - var(--side-w, 0px)); }
+.lg-item { display: inline-flex; align-items: center; gap: 4px; max-width: 110px; }
+.lg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: coarse) { .zoomctl .zbtn { display: none; } .lg-hover { display: none; } }
+@media (max-width: 600px) {
+  .mapwrap .legend { padding: 4px 8px; gap: 4px 9px; font-size: 11px; border-radius: 7px; }
+  .mapwrap .legend .swatch { width: 9px; height: 9px; border-radius: 50%; }
+  .lg-note { display: none; }
+  .lg-item { max-width: 80px; }
+}

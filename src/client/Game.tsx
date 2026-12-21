@@ -302,13 +302,13 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             </div>}
           </div>
           <div className="legend">
-            {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: x.color }} />{x.name}{!x.alive && ' ☠'}</span>)}
+            {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="lg-item" data-tip={x.name}><span className="swatch" style={{ background: x.color }} /><span className="lg-name" data-notr>{x.name.replace(/^AI /, '')}</span>{!x.alive && ' ☠'}</span>)}
             {mode === 'diplomacy' && DIPLO_LEGEND.map(([c, l]) => <span key={l} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: c }} />{l}</span>)}
-            {(mode === 'air' || mode === 'sea') && <span className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: '#ef4444' }} />{'contested'} <span className="muted">{'(stronger colour = firmer hold)'}</span></span>}
+            {(mode === 'air' || mode === 'sea') && <span className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: '#ef4444' }} />{'contested'} <span className="muted lg-note">{'(stronger colour = firmer hold)'}</span></span>}
             {mode === 'terrain' && <span className="row" style={{ gap: 6 }}>
               <span className="swatch" style={{ background: '#76a92a' }} />grain <span className="swatch" style={{ background: '#8792b3' }} />iron
-              <span className="swatch" style={{ background: '#7a522c' }} />oil <span className="muted">(brighter = richer)</span></span>}
-            {hover !== null && <span className="muted">· {TILES[hover].name}{TILES[hover].kind === 'land' ? ` · ${SIZE_LABEL[TILES[hover].size]}, ${TILES[hover].deposit} ${'★'.repeat(TILES[hover].richness ?? 1)}` : ''}</span>}
+              <span className="swatch" style={{ background: '#7a522c' }} />oil <span className="muted lg-note">(brighter = richer)</span></span>}
+            {hover !== null && <span className="muted lg-hover">· {TILES[hover].name}{TILES[hover].kind === 'land' ? ` · ${SIZE_LABEL[TILES[hover].size]}, ${TILES[hover].deposit} ${'★'.repeat(TILES[hover].richness ?? 1)}` : ''}</span>}
           </div>
         </div>
         <div className={'side' + (folded ? ' folded' : '') + (sheet && tall && !folded ? ' tall' : '')}>

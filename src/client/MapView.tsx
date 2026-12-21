@@ -127,9 +127,9 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
 
   return (
     <>
-    <div style={{ position: 'absolute', right: 10, bottom: 10, display: 'flex', flexDirection: 'column', gap: 4, zIndex: 4 }}>
-      <button className="small" onClick={() => zoomCenter(0.7)}>＋</button>
-      <button className="small" onClick={() => zoomCenter(1.4)}>－</button>
+    <div className="zoomctl">
+      <button className="small zbtn" onClick={() => zoomCenter(0.7)}>＋</button>
+      <button className="small zbtn" onClick={() => zoomCenter(1.4)}>－</button>
       <button className="small" onClick={() => setVb({ x: 0, y: 0, w: MAP.width, h: MAP.height })}>⤢</button>
     </div>
     <svg ref={svgRef} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} onWheel={onWheel}
