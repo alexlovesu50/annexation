@@ -4,6 +4,7 @@ import type { GameState, Player } from '../shared/types';
 import { upkeepOf } from '../shared/engine/helpers';
 import { oilPlan } from '../shared/engine/energy';
 import { act } from './net';
+import { HELP } from './help';
 
 type Phase = GameState['phase'];
 const STEPS: { phases: Phase[]; label: string; tip: string }[] = [
@@ -19,7 +20,7 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
   if (s.phase === 'lobby' || s.phase === 'gameover' || s.phase.startsWith('setup') || !p.alive) return null;
   const idx = STEPS.findIndex((st) => st.phases.includes(s.phase));
   const name = (id: string | null) => s.players.find((x) => x.id === id)?.name ?? '';
-  let now = '', next = '', warn = '';
+  let now = '', next = '', warn = '', hint = '';
   let action: JSX.Element | null = null;
   const ready = (label = 'Ready ✓') => p.ready
     ? <span className="muted iconline"><Check ok /> Ready — waiting for the others</span>
@@ -47,10 +48,11 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
     case 'mil_move':
       if (s.moveCursor === p.id && !s.icbm) {
         now = 'Your move: tap a territory with your units, select them, then tap a green tile to move or a red tile to attack.';
-        action = <button className="primary small" onClick={() => act({ t: 'endMoveTurn' })}>{s.movesThisTurn ? 'End my move' : 'Pass'}</button>;
+        hint = 'Nations take turns moving. Next nation (or Skip this round) hands over and your turn comes back; Finish moving sits out the rest of this step.';
+        action = <span className="row" style={{ gap: 6 }}><button className="small" data-tip={HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: true })}>🏁 {'Finish moving'}</button><button className="primary small" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>⏭ {s.movesThisTurn ? 'Next nation' : 'Skip this round'}</button></span>;
       } else {
         now = `${name(s.moveCursor)} is moving. You move when your turn comes round.`;
-        action = <button className={'small' + (p.doneMoving ? ' on' : '')} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Auto-passing ✓' : "I'm done moving"}</button>;
+        action = <button className={'small' + (p.doneMoving ? ' on' : '')} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Finished moving ✓' : <>🏁 {'Finish moving'}</>}</button>;
       }
       next = 'Then: battles for every attacked territory.';
       break;
@@ -74,6 +76,7 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
         ))}
       </div>
       <p className="tg-now">{now}{warn && <> <b className="warnv">{warn}</b></>}</p>
+      {hint && <p className="tg-hint muted">{hint}</p>}
       <div className="tg-foot"><span className="muted">{next}</span>{action}</div>
     </div>
   );

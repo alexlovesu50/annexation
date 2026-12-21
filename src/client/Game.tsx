@@ -401,10 +401,10 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         </>
       )}
       {s.phase === 'mil_move' && s.moveCursor === p.id && !s.icbm && (
-        <button className="primary pulse magnet" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>⏭ {s.movesThisTurn ? 'End turn' : 'Pass'}</button>
+        <button className="primary pulse magnet" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>⏭ {s.movesThisTurn ? 'Next nation' : 'Skip this round'}</button>
       )}
       {s.phase === 'mil_move' && p.alive && (
-        <button className={p.doneMoving ? 'on' : ''} data-tip={HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? '⏩ ✓' : '⏩'}<span className="lbl">{p.doneMoving ? ' Auto-passing' : ' Done for this phase'}</span></button>
+        <button className={p.doneMoving ? 'on' : ''} data-tip={HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? '🏁 ✓' : '🏁'}<span className="lbl">{p.doneMoving ? ' Finished moving' : ' Finish moving'}</span></button>
       )}
       {s.phase === 'setup_resources' && s.hostId === p.id && (
         <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>

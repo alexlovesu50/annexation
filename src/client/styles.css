@@ -1158,3 +1158,4 @@ html.calm .intro-pillar { text-shadow: none; }
 html.calm .intro-pillar-icon { box-shadow: none; background: rgba(28,32,39,.9); }
 html.calm .intro-pillar-icon svg { filter: none; }
 html.calm .intro-emblem { filter: drop-shadow(0 6px 16px rgba(0,0,0,.5)); }
+.tg-hint { margin: 4px 0 0; font-size: 12px; line-height: 1.45; }
