@@ -196,8 +196,12 @@ function PowerCharts({ s, ns, onClose }: { s: GameState; ns: NationPower[]; onCl
         <Bars data={[...ns].sort((x, y) => y.pop - x.pop).map((n) => sl(n, n.pop))} unit="M" />
         <div className="popstats">
           {ns.map((n) => <span key={n.id} className={n.me ? 'me' : ''}><i style={{ background: n.color }} /><b data-notr>{n.name}</b>
-            <small data-notr>{n.growth === null ? '—' : `${n.growth > 0 ? '+' : ''}${n.growth}%`} · 65+ {n.old === null ? '—' : Math.round(n.old * 100) + '%'} · ✈ {n.foreign === null ? '—' : Math.round(n.foreign * 100) + '%'}</small></span>)}
-          <small className="muted">{'Growth a year · aged 65+ · born abroad'}</small>
+            <span className="ps-chips">
+              <small className="ps-chip" data-tip="How much the population grew over the last year (births, deaths, migration).">{'Growth'} <b data-notr className={n.growth !== null && n.growth < 0 ? 'neg' : ''}>{n.growth === null ? '—' : `${n.growth > 0 ? '+' : ''}${n.growth}%`}</b></small>
+              <small className="ps-chip" data-tip="Share of people aged 65 or older: they work less and cost more in pensions and care.">{'Elderly'} <b data-notr>{n.old === null ? '—' : Math.round(n.old * 100) + '%'}</b></small>
+              <small className="ps-chip" data-tip="Share of people who immigrated from abroad.">{'Immigrants'} <b data-notr>{n.foreign === null ? '—' : Math.round(n.foreign * 100) + '%'}</b></small>
+            </span></span>)}
+          <small className="muted">{'Growth = population change over the last year · Elderly = aged 65+ · Immigrants = born abroad. — means not known (no intelligence).'}</small>
         </div>
         <PopHow s={s} me={ns.find((n) => n.me)?.id} />
       </div>

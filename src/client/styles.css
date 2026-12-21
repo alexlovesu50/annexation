@@ -1251,3 +1251,7 @@ p, small, li, .muted, label, h3, h4, td { text-wrap: pretty; }
 .cr-scope button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
 .cr-table tr.cr-mine td { background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 600; }
 .cityrank .cr-top { flex-basis: 100%; width: 100%; } .cityrank > .cr-legend { flex-basis: 100%; }
+.ps-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.ps-chip { padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.05); color: var(--muted); white-space: nowrap; }
+.ps-chip b { color: var(--text); font-weight: 600; } .ps-chip b.neg { color: var(--danger); }
+.popstats .ps-chips small { margin-left: 0; } .popstats .ps-chips { gap: 4px; }
