@@ -1193,3 +1193,9 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 }
 .sheetdown { position: absolute; top: 2px; left: calc(50% + 34px); right: auto; z-index: 3; min-height: 0 !important; padding: 0 10px; height: 18px; line-height: 16px; font-size: 13px; border-radius: 11px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: var(--muted); }
 @media (max-width: 900px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px) { .side .tabs { padding-top: 20px; } }
+/* turn guide folds to the steps and the action buttons; "What to do" opens the explanation */
+.tg-more { border: none; background: none; padding: 2px 0; font-size: 12px; color: var(--accent); cursor: pointer; min-height: 0 !important; }
+.tg-next { flex-basis: 100%; order: -1; }
+.turnguide.folded { gap: 8px; padding: 8px 10px; }
+.turnguide.folded .tg-foot { flex-wrap: nowrap; }
+.tg-warn { font-size: 12px; }

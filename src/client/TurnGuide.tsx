@@ -1,4 +1,5 @@
 // Where we are in the turn and what to do now, in plain words. Sits at the top of the Command tab.
+import { useState } from 'react';
 import { Check } from './motion';
 import type { GameState, Player } from '../shared/types';
 import { upkeepOf } from '../shared/engine/helpers';
@@ -17,6 +18,9 @@ const STEPS: { phases: Phase[]; label: string; tip: string }[] = [
 ];
 
 export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: boolean }) {
+  // folded: just the steps and the action buttons; open: the explanation too
+  const [open, setOpen] = useState(() => localStorage.getItem('annex.tgOpen') === '1');
+  const toggle = () => setOpen((o) => { localStorage.setItem('annex.tgOpen', o ? '0' : '1'); return !o; });
   if (s.phase === 'lobby' || s.phase === 'gameover' || s.phase.startsWith('setup') || !p.alive) return null;
   const idx = STEPS.findIndex((st) => st.phases.includes(s.phase));
   const name = (id: string | null) => s.players.find((x) => x.id === id)?.name ?? '';
@@ -69,15 +73,20 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
   }
 
   return (
-    <div className="turnguide">
+    <div className={'turnguide' + (open ? ' open' : ' folded')}>
       <div className="tg-steps">
         {STEPS.map((st, i) => (
           <span key={st.label} className={'tg-step' + (i === idx ? ' on' : i < idx ? ' done' : '')} data-tip={st.tip}>{st.label}</span>
         ))}
       </div>
-      <p className="tg-now">{now}{warn && <> <b className="warnv">{warn}</b></>}</p>
-      {hint && <p className="tg-hint muted">{hint}</p>}
-      <div className="tg-foot"><span className="muted">{next}</span>{action}</div>
+      {open && <p className="tg-now">{now}{warn && <> <b className="warnv">{warn}</b></>}</p>}
+      {open && hint && <p className="tg-hint muted">{hint}</p>}
+      {!open && warn && <b className="warnv tg-warn">{warn}</b>}
+      <div className="tg-foot">
+        <button className="tg-more" aria-expanded={open} onClick={toggle}>{open ? 'Hide help' : 'What to do'} <span data-notr>{open ? '▴' : '▾'}</span></button>
+        {open && next && <span className="muted tg-next">{next}</span>}
+        {action}
+      </div>
     </div>
   );
 }

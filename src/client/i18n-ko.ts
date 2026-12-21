@@ -656,6 +656,8 @@ export const KO: Record<string, string> = {
   "No damage": "피해 없음",
   "Miss": "빗나감",
   "Destroyed": "파괴",
+  "What to do": "할 일 보기",
+  "Hide help": "설명 접기",
   "A new city brings people: your population grows by this much at the next turn": "새 도시는 사람을 데려와요: 다음 턴에 인구가 이만큼 늘어요",
   "How population grows": "인구는 어떻게 늘어나나요?",
   "More cities": "도시 늘리기",
