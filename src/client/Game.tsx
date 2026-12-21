@@ -82,8 +82,17 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   // the command panel can be lowered out of the way; it then shows only the chosen tile's essentials
   const [folded, setFolded] = useState(() => localStorage.getItem('annex.fold') === '1');
   useEffect(() => { localStorage.setItem('annex.fold', folded ? '1' : '0'); }, [folded]);
+  // on phones and upright tablets the panel is a bottom sheet with three heights: lowered, open, and tall (covers most of the map)
+  const sheetQuery = '(max-width: 900px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px)';
+  const [sheet, setSheet] = useState(() => typeof matchMedia === 'function' && matchMedia(sheetQuery).matches);
+  useEffect(() => { const m = matchMedia(sheetQuery); const h = () => setSheet(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, []);
+  const [tall, setTall] = useState(false);
+  const panelUp = () => { if (folded) setFolded(false); else if (sheet) setTall(true); };
+  const panelDown = () => { if (tall) setTall(false); else setFolded(true); };
+  const swipe = useRef<number | null>(null);
+  const swiped = useRef(false);
   const [mode, setMode] = useState<MapMode>('political');
-  useEffect(() => { const h = (e: Event) => { setMode((e as CustomEvent<MapMode>).detail); setFolded(true); }; window.addEventListener('annex:mapmode', h); return () => window.removeEventListener('annex:mapmode', h); }, []);
+  useEffect(() => { const h = (e: Event) => { setMode((e as CustomEvent<MapMode>).detail); setFolded(true); setTall(false); }; window.addEventListener('annex:mapmode', h); return () => window.removeEventListener('annex:mapmode', h); }, []);
   const [view, setView] = useState<'globe' | 'flat'>(() => (localStorage.getItem('annex.view') === 'flat' ? 'flat' : 'globe'));
   useEffect(() => { localStorage.setItem('annex.view', view); }, [view]);
   // one point a turn for the power-over-time chart
@@ -298,8 +307,13 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {hover !== null && <span className="muted">· {TILES[hover].name}{TILES[hover].kind === 'land' ? ` · ${SIZE_LABEL[TILES[hover].size]}, ${TILES[hover].deposit} ${'★'.repeat(TILES[hover].richness ?? 1)}` : ''}</span>}
           </div>
         </div>
-        <div className={'side' + (folded ? ' folded' : '')}>
-          <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Lower the command panel'} onClick={() => setFolded(!folded)}><span className="grip" />{folded ? '▴' : '▾'}</button>
+        <div className={'side' + (folded ? ' folded' : '') + (sheet && tall && !folded ? ' tall' : '')}>
+          <button className="foldbtn" aria-label={folded ? 'Open the command panel' : sheet && !tall ? 'Raise the command panel' : 'Lower the command panel'}
+            data-tip={sheet ? (folded ? 'Tap or swipe up to open' : tall ? 'Tap or swipe down to shrink' : 'Tap or swipe up for more · swipe down to lower') : undefined}
+            onPointerDown={(e) => { swipe.current = e.clientY; swiped.current = false; }}
+            onPointerUp={(e) => { const y0 = swipe.current; swipe.current = null; if (y0 === null || !sheet) return; const dy = e.clientY - y0; if (Math.abs(dy) > 24) { swiped.current = true; if (dy < 0) panelUp(); else panelDown(); } }}
+            onClick={() => { if (swiped.current) { swiped.current = false; return; } if (!sheet) { setFolded(!folded); return; } if (!tall) panelUp(); else panelDown(); }}><span className="grip" />{folded ? '▴' : tall || !sheet ? '▾' : '▴'}</button>
+          {sheet && !folded && <button className="sheetdown small" aria-label="Lower the command panel" data-tip={tall ? 'Back to half height' : 'Lower the panel'} onClick={panelDown}>▾</button>}
           {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
           <Glide className="tabs">
             {(['command', 'nation', 'military', 'economy', 'science', 'assembly', 'trade', 'chat'] as Tab[]).map((t) => (
