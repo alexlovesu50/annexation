@@ -1282,3 +1282,14 @@ html.calm .modal.nationcard { background: #1d2128; }
 .toasts:not(.open) .toastcard.back .toastgo { opacity: 0; }
 .section.flash { animation: sectionFlash 1.5s ease-out; }
 @keyframes sectionFlash { 0%, 30% { box-shadow: 0 0 0 2px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 50%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+/* unit list grouped by type, with a share slider */
+.unitgroup { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-top: 6px; border-radius: 8px; cursor: pointer; background: rgba(255,255,255,.04); border: 1px solid var(--line); font-size: 13px; }
+.unitgroup:first-child { margin-top: 0; }
+.unitgroup.sel { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.unitgroup.part { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.unitrow.sub { padding-left: 22px; }
+.sharebar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px 10px; margin: 4px 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); font-size: 13px; }
+.sharebar input[type=range] { flex: 1; min-width: 120px; }
+.sharebar b { min-width: 38px; text-align: right; }
+.sharebar .sharemix { flex-basis: 100%; font-size: 11.5px; }
+.unitlist { max-height: 360px; }

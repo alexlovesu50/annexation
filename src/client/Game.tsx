@@ -5,7 +5,7 @@ import { armMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
 import { AvatarStack, Fold, Glide, HoldButton, Odo, ProgressButton, pushToast, useExit, wipe } from './motion';
 import { CrisisCards, IntelPanel, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { padOf } from '../shared/engine/space';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
@@ -602,8 +602,25 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
   const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
   const color = (id: string) => s.players.find((x) => x.id === id)?.color ?? '#888';
   const all = Object.values(s.units).filter((u) => u.tile === tile);
-  const mine = all.filter((u) => u.owner === p.id);
+  const TYPE_ORDER = Object.keys(UNITS) as UnitType[];
+  const mine = all.filter((u) => u.owner === p.id).sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || movesLeft(b) - movesLeft(a) || a.id.localeCompare(b.id));
   const mineRows = useExit(mine, (u) => u.id, 280, tile);
+  // the share slider: keep the mix of the chosen unit types, move only part of each
+  const [share, setShare] = useState(100);
+  useEffect(() => setShare(100), [tile]);
+  const free = (u: Unit) => !(u.carriedBy && mine.some((m) => m.id === u.carriedBy));
+  const ofType = (t: UnitType) => mine.filter((u) => u.type === t && free(u));
+  const chosenTypes = [...new Set(mine.filter((u) => selUnits.has(u.id)).map((u) => u.type))];
+  const applyShare = (pct: number, types: UnitType[]) => {
+    const keep = new Set([...selUnits].filter((id) => s.units[id]?.tile !== tile || !types.includes(s.units[id].type)));
+    for (const t of types) { const g = ofType(t); const n = Math.max(1, Math.round((g.length * pct) / 100)); g.slice(0, n).forEach((u) => keep.add(u.id)); }
+    setSelUnits(keep);
+  };
+  const toggleType = (t: UnitType) => {
+    const g = ofType(t);
+    if (g.length && g.every((u) => selUnits.has(u.id))) setSelUnits(new Set([...selUnits].filter((id) => !g.some((u) => u.id === id))));
+    else applyShare(share, [t]);
+  };
   const others = all.filter((u) => u.owner !== p.id);
   const nukes = Object.values(s.nukes).filter((n) => n.tile === tile);
   const toggle = (id: string) => { const n = new Set(selUnits); if (n.has(id)) n.delete(id); else n.add(id); setSelUnits(n); };
@@ -652,14 +669,28 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
               ? <div className="landok">🛬 Aircraft here land automatically at the end of the turn (friendly land). No button needed.</div>
               : <div className="landbad">⚠ <span>{`${lost.length} aircraft cannot land here and will be lost at the end of the turn. In the regroup step, move them to your own land (or a carrier).`}</span></div>;
           })()}
+          {chosenTypes.length > 0 && <div className="sharebar">
+            <span className="muted">{'Move'}</span>
+            <input type="range" min={10} max={100} step={10} value={share} onChange={(e) => { const v = +e.target.value; setShare(v); applyShare(v, chosenTypes); }} />
+            <b data-notr>{share}%</b>
+            <small className="muted sharemix">{chosenTypes.map((t, i) => <span key={t}>{i ? ' · ' : ''}<span>{UNITS[t].name}</span> <span data-notr>{ofType(t).filter((u) => selUnits.has(u.id)).length}/{ofType(t).length}</span></span>)}</small>
+          </div>}
           <div className="unitlist">
-            {mineRows.map(({ item: u, leaving }) => (
-              <Fold key={u.id} leaving={leaving}><div className={'unitrow' + (selUnits.has(u.id) ? ' sel' : '')} onClick={() => toggle(u.id)}>
+            {mineRows.map(({ item: u, leaving }, i) => (
+              <Fragment key={u.id}>{(i === 0 || mineRows[i - 1].item.type !== u.type) && (() => {
+                const g = ofType(u.type), k = g.filter((x) => selUnits.has(x.id)).length;
+                return <div className={'unitgroup' + (k === g.length && k ? ' sel' : k ? ' part' : '')} onClick={() => toggleType(u.type)}>
+                  <input type="checkbox" readOnly checked={k > 0 && k === g.length} ref={(el) => { if (el) el.indeterminate = k > 0 && k < g.length; }} />
+                  <UnitIcon type={u.type} size={18} color={p.color} /><b className="grow">{UNITS[u.type].name}</b>
+                  <span className="muted" data-notr>{k ? `${k}/` : ''}{mine.filter((x) => x.type === u.type).length}</span>
+                </div>;
+              })()}
+              <Fold leaving={leaving}><div className={'unitrow sub' + (selUnits.has(u.id) ? ' sel' : '')} onClick={() => toggle(u.id)}>
                 <input type="checkbox" readOnly checked={selUnits.has(u.id)} />
                 <UnitIcon type={u.type} size={18} color={p.color} />
                 <span className="grow">{UNITS[u.type].name}{u.carriedBy ? ` (on ${UNITS[s.units[u.carriedBy]?.type ?? 'transport'].name})` : ''}{u.id === p.capitalGeneral ? ' ★' : ''}<span className="muted" style={{ fontSize: 11 }}>{u.facing !== undefined && UNITS[u.type].domain !== 'air' ? ` · ${compass(u.facing)}` : ''}{u.stance === 'entrenched' ? ' · entrenched' : u.stance === 'mobile' ? ' · mobile' : ''}{digLabel(u)}</span></span>
                 <span className="cost">{u.battle ? '⚔' : u.raid ? 'raid' : `${movesLeft(u)} mp`}{u.fought ? ' · fought' : ''}</span>
-              </div></Fold>))}
+              </div></Fold></Fragment>))}
           </div>
           <UnitActions s={s} p={p} tile={tile} sel={selList} raid={raid} setRaid={setRaid} />
           <DeployControls s={s} p={p} tile={tile} sel={selList} />
