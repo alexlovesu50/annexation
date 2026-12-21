@@ -9,7 +9,7 @@ import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { Action, GameState, SourceKey, UnitType } from '../types';
 import {
   activeHumans, addUnit, check, cityOwners, domainOf, contested, getPlayer, killCapital, log, newId, ownCities,
-  money, pay, priceOf, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, welcomes, withinCapitalReach,
+  money, pay, priceOf, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, payUpkeep, welcomes, withinCapitalReach,
 } from './helpers';
 import { unitCost } from '../tech';
 import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier, researchTurn } from './finance';
@@ -63,7 +63,7 @@ export function setSubphase(s: GameState, phase: GameState['phase']) {
     // pay automatically for everyone who can afford it
     for (const p of activeHumans(s)) {
       const due = upkeepOf(s, p.id);
-      if (p.res.dev + 1e-9 >= due) { p.res.dev = money(p.res.dev - due); p.upkeepPaid = true; p.ready = true; }
+      if (payUpkeep(s, p)) p.ready = true;
       else systemChat(s, `Upkeep due: ${due} development, you have ${p.res.dev}. Disband units until you can pay.`, [p.id]);
     }
   }
@@ -185,8 +185,7 @@ export function disband(s: GameState, pid: string, ids: string[]) {
   }
   const p = getPlayer(s, pid);
   if (s.phase === 'econ_upkeep' && !p.upkeepPaid) {
-    const due = upkeepOf(s, pid);
-    if (p.res.dev + 1e-9 >= due) { p.res.dev = money(p.res.dev - due); p.upkeepPaid = true; p.ready = true; }
+    if (payUpkeep(s, p)) p.ready = true;
   }
 }
 

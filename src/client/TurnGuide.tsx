@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Check } from './motion';
 import type { GameState, Player } from '../shared/types';
-import { upkeepOf } from '../shared/engine/helpers';
+import { upkeepBill, upkeepOf } from '../shared/engine/helpers';
 import { oilPlan } from '../shared/engine/energy';
 import { act } from './net';
 import { HELP } from './help';
@@ -38,7 +38,8 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
       break;
     case 'econ_upkeep': {
       const due = upkeepOf(s, p.id);
-      now = p.upkeepPaid ? `Upkeep of ${due} paid.` : `Upkeep is ${due} development but you have ${p.res.dev}. Tap a territory, select units and Disband until you can pay.`;
+      const fuel = upkeepBill(s, p.id);
+      now = p.upkeepPaid ? 'Upkeep paid.' : `Upkeep is ${due} development${fuel.short > 0 ? ` (with ${fuel.importDev} for imported fuel)` : ''} but you have ${p.res.dev}. Tap a territory, select units and Disband until you can pay.`;
       next = 'Then: buying.';
       action = p.upkeepPaid ? ready() : <button className="primary small" disabled={p.res.dev < due} data-why={'Not enough development to pay the upkeep'} onClick={() => act({ t: 'setReady', ready: true })}>Pay {due} & continue</button>;
       break;

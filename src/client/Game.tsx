@@ -11,7 +11,7 @@ import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COS
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { reachAll, type PathResult } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
-import { capitalLocation, cityTotal, money, priceOf, isFriendlyTile, movesLeft, reachLeft, RAID_LABEL, raidTargetsAt, unfriendlyOwners, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
+import { capitalLocation, cityTotal, money, priceOf, isFriendlyTile, movesLeft, reachLeft, RAID_LABEL, raidTargetsAt, unfriendlyOwners, upkeepBill, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
 import { ownedEnrichment } from '../shared/engine/economy';
 import { validUnitPlacement } from '../shared/engine/setup';
 import { styleLabel } from '../shared/bot/styles';
@@ -933,7 +933,8 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
     <>
       <div className="section"><h3><span className="swatch" style={{ background: p.color }} />{p.name}</h3>
         <span className="iconline"><Icon n="flag" /> Capital: {cap !== null ? TILES[cap].name : '—'}{p.capitalGeneral ? ' (floating on a general)' : ''}</span>
-        <span className="iconline" data-tip={HELP.upkeep}><Icon n="upkeep" /> Upkeep next turn: <b>{upkeepOf(s, p.id)}</b> <Icon n="dev" size={13} /></span>
+        {(() => { const b = upkeepBill(s, p.id); return <span className="iconline" data-tip={HELP.upkeep}><Icon n="upkeep" /> {'Upkeep next turn'}: <b data-notr>{b.dev}</b> <Icon n="dev" size={13} />
+          {b.fuel > 0 && <span data-tip="Fuel the units burn each turn, taken from your oil. What you lack is imported at the world oil price and paid in development."> · ⛽ <b data-notr>{b.fuel}</b> <Icon n="oil" size={13} /> {'fuel'}{b.short > 0 && <span className="warnv"> ({'Fuel short'} <span data-notr>{b.short}</span>, {'imported for'} <span data-notr>{b.importDev}</span>)</span>}</span>}</span>; })()}
         {(p.warDebt ?? 0) > 0 && <span className="iconline" style={{ color: '#ffb4a2' }}>{`${p.warDebt} development owed for combat supplies: taken from next turn's income.`}</span>}
         {p.lastWarCost && <span className="iconline muted" style={{ fontSize: 12 }} data-tip="Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in development (2 each).">{`Last turn's fighting (${p.lastWarCost.units} units): ${(['grain', 'iron', 'oil'] as const).filter((k) => p.lastWarCost![k]).map((k) => `${p.lastWarCost![k]} ${k}`).join(', ')}${p.lastWarCost.dev ? ` + ${p.lastWarCost.dev} development` : ''}`}</span>}
         {p.pendingDevLoss > 0 && <span className="iconline" style={{ color: '#ff8a80' }}><Icon n="missile" /> Bombing will cost {p.pendingDevLoss} development next turn</span>}

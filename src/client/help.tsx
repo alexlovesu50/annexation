@@ -19,7 +19,7 @@ export const RES_SHORT: Record<ResKey, string> = { dev: 'D', grain: 'G', iron: '
 
 export const HELP = {
   cities: 'Cities you own in total. Each city produces development every turn and lets its territory place one purchase per turn.',
-  upkeep: 'Development you pay at the start of every turn to keep your units. Heavier units cost more: infantry 0.5, tanks 1.5, fighters 2.5, battleships 4.5, carriers 5. If you cannot pay, you must disband units. Fighting costs extra: units that fought use up grain, iron or oil at the end of the turn.',
+  upkeep: 'Development you pay at the start of every turn to keep your units. Heavier units cost more: infantry 0.5, tanks 1.5, fighters 2.5, battleships 4.5, carriers 5. Engines also burn fuel from your oil every turn (tanks 0.3, fighters 0.4, battleships and carriers 0.8; infantry none); oil you lack is imported at the world price and added to the development bill. If you cannot pay, you must disband units. Fighting costs extra: units that fought use up grain, iron or oil at the end of the turn.',
   ready: 'Press when you are done with this step. The game moves on once every player is ready.',
   readyNow: 'Everyone else is ready: the game is waiting for you.',
   doneMoving: 'Finish your movement for this turn: from now on your turn is passed automatically. Press again to take it back.',

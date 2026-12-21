@@ -168,12 +168,34 @@ export function addUnit(s: GameState, type: UnitType, owner: string, tile: numbe
   return u;
 }
 
-export function upkeepOf(s: GameState, pid: string) {
-  let total = 0;
-  for (const u of Object.values(s.units)) if (u.owner === pid) total += UNITS[u.type].upkeep;
-  for (const n of Object.values(s.nukes)) if (n.owner === pid) total += 4;
+/** Fuel each unit burns per turn, in oil (engines, ships, aircraft). Infantry and guns march on food. */
+export const FUEL: Record<UnitType, number> = {
+  infantry: 0, mech: 0.15, general: 0.1, tank: 0.3, artillery: 0.1, aaa: 0, sam: 0.1,
+  destroyer: 0.3, cruiser: 0.5, battleship: 0.8, carrier: 0.8, submarine: 0.25, transport: 0.2, fighter: 0.4, bomber: 0.5,
+};
+/** The upkeep bill: pay and supplies in development, fuel from the oil stock; fuel you lack is imported at the world price. */
+export function upkeepBill(s: GameState, pid: string) {
+  let base = 0, fuel = 0;
+  for (const u of Object.values(s.units)) if (u.owner === pid) { base += UNITS[u.type].upkeep; fuel += FUEL[u.type]; }
+  for (const n of Object.values(s.nukes)) if (n.owner === pid) base += 4;
   const p = s.players.find((x) => x.id === pid);
-  return p ? money(total * priceOf(p)) : total;
+  const k = p ? priceOf(p) : 1;
+  fuel = Math.round(fuel * 10) / 10;
+  const oil = Math.min(fuel, Math.max(0, Math.floor((p?.res.oil ?? 0) * 10) / 10));
+  const short = Math.round((fuel - oil) * 10) / 10;
+  const importDev = money(short * (s.oilPrice ?? 1.2) * k);
+  return { pay: money(base * k), fuel, oil, short, importDev, dev: money(base * k + importDev) };
+}
+/** Development due at upkeep (pay, plus any fuel that has to be imported). */
+export function upkeepOf(s: GameState, pid: string) { return upkeepBill(s, pid).dev; }
+/** Settles the upkeep bill if the nation can: development and the fuel from its oil. */
+export function payUpkeep(s: GameState, p: Player): boolean {
+  const b = upkeepBill(s, p.id);
+  if (p.res.dev + 1e-9 < b.dev) return false;
+  p.res.dev = money(p.res.dev - b.dev);
+  p.res.oil = Math.round((p.res.oil - b.oil) * 100) / 100;
+  p.upkeepPaid = true;
+  return true;
 }
 
 export function cityTotal(s: GameState, pid: string) {

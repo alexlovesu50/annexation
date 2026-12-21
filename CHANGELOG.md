@@ -9,6 +9,7 @@ Version numbers read **7.big.small**:
 Changes that only touch the look, sound, screens, performance, accounts or hosting do not change the version.
 
 ## 7.20 — Ballistic missiles (2026-12-22)
+- **7.20.1**: Fuel upkeep: engines burn oil every turn (tanks 0.3, fighters 0.4, battleships and carriers 0.8; infantry none). Oil you lack is imported at the world price and paid in development.
 - **7.20.0**: Conventional SRBM, IRBM and ICBM: research them in the weapons tree, build them on your city territories and fire them at enemy troops or facilities. SAMs and Aegis SM-3 ships can intercept them. The AI builds and fires them too.
 
 ## 7.19 — Reinforcements (2026-12-22)

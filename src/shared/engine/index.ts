@@ -4,7 +4,7 @@ import { setImmigration, setMobilisation, setPress } from './society';
 import { setTariff } from './trade';
 import { cyberDefense, spyOp } from './intel';
 import { respondCrisis } from './crises';
-import { RuleError, activeHumans, check, getPlayer, money, upkeepOf } from './helpers';
+import { RuleError, activeHumans, check, getPlayer, money, payUpkeep, upkeepOf } from './helpers';
 import {
   addBot, autoPlaceUnits, bindEconomy, confirmResources, placeCapital, placeCityStack, placeUnit, removeBot, rerollResources,
   setBotMemory, setBotStyle, startGame, updateSettings,
@@ -187,9 +187,7 @@ function setReady(s: GameState, pid: string, ready: boolean, now: number) {
   check(SIMULTANEOUS.has(s.phase), 'Nothing to ready up for right now');
   if (s.phase === 'econ_upkeep' && ready && !p.upkeepPaid) {
     const due = upkeepOf(s, pid);
-    check(p.res.dev + 1e-9 >= due, `Upkeep is ${due} development — disband units first`);
-    p.res.dev = money(p.res.dev - due);
-    p.upkeepPaid = true;
+    check(payUpkeep(s, p), `Upkeep is ${due} development — disband units first`);
   }
   p.ready = ready;
   void now;
