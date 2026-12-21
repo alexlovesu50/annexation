@@ -1236,3 +1236,8 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
   padding: 12px; border-radius: 12px; background: rgba(20, 24, 32, .95); border: 1px solid rgba(239,106,90,.5); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .strike-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .strike-opts button { font-size: 12.5px; }
+/* line breaks: Korean breaks between words, not inside them, and no line ends with one or two stray letters.
+   Short notices balance their lines; longer text avoids a lone last word. */
+html { word-break: keep-all; overflow-wrap: break-word; }
+p, small, li, .muted, label, h3, h4, td { text-wrap: pretty; }
+.banner, .toast, .toastcard, .movebar, .tipbubble span, .tg-now, .tg-hint, .strikecard small, .airpolicy-note, .tut, .hint, button { text-wrap: balance; }
