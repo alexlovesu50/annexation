@@ -22,6 +22,7 @@ import { airDefensePurchase, policyAction } from './air';
 import { autoDeployPlan } from '../engine/deploy';
 import { redactFor } from '../engine';
 import { spaceAction, spaceGoal, supportAction } from './space';
+import { missileBuyAction, missileFireAction } from './missiles';
 import { chatAction } from './chat';
 import { governmentFirst, governmentLast } from './government';
 import { unitCost } from '../tech';
@@ -88,8 +89,8 @@ export function botAction(full: GameState, id: string): Action | null {
       return Object.values(s.unitPool[id] ?? {}).some((n) => n) ? { t: 'autoPlaceUnits' } : null;
     case 'econ_reconstitute': return p.ready ? null : ready;
     case 'econ_upkeep': return upkeepAction(s, p);
-    case 'econ_purchase': return p.ready ? null : (tradeOffer(s, p) ?? purchaseAction(s, larder(s, p)));
-    case 'mil_move': return s.moveCursor === id ? moveAction(s, p) : null;
+    case 'econ_purchase': return p.ready ? null : (tradeOffer(s, p) ?? missileBuyAction(s, p) ?? purchaseAction(s, larder(s, p)));
+    case 'mil_move': return s.moveCursor === id ? (missileFireAction(s, p) ?? moveAction(s, p)) : null;
     case 'mil_noncombat': return p.ready ? null : nonCombatAction(s, p);
     default: return null;
   }

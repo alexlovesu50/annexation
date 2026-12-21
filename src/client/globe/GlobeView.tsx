@@ -136,14 +136,14 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
       if (mine) g.flyTo(mine.tile, 1.6);
     }
     g.setUnits(s.units, colors);
-    g.setFacilities(s.tiles, colors, Object.values(s.nukes ?? {}),
+    g.setFacilities(s.tiles, colors, [...Object.values(s.nukes ?? {}), ...Object.values(s.missiles ?? {}).map((m) => ({ id: m.id, owner: m.owner, tile: m.tile, kind: (m.kind === 'ICBM' ? 'ICBM' : 'MRBM') as 'ICBM' | 'MRBM' }))],
       plantSites(s),
       { me: me ?? null, radarTier: s.players.find((pl) => pl.id === me)?.tech?.radar ?? 0 },
       Object.fromEntries(s.players.filter((pl) => pl.capitalTile != null).map((pl) => [pl.capitalTile, pl.id])),
       Object.fromEntries(s.players.flatMap((pl) => { const t = padOf(s, pl); return t === null ? [] : [[t, pl.id]]; })));
     g.setBattles(new Set(live.map((b) => b.tile)));
     prev.current = { units: s.units, cities, battles: battleIds };
-  }, [s.units, s.players, s.tiles, s.battles, s.phase, me, s.nukes, structModels]);
+  }, [s.units, s.players, s.tiles, s.battles, s.phase, me, s.nukes, s.missiles, structModels]);
 
   // satellites
   useEffect(() => {

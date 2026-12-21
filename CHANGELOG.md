@@ -8,6 +8,9 @@ Version numbers read **7.big.small**:
 
 Changes that only touch the look, sound, screens, performance, accounts or hosting do not change the version.
 
+## 7.20 — Ballistic missiles (2026-12-22)
+- **7.20.0**: Conventional SRBM, IRBM and ICBM: research them in the weapons tree, build them on your city territories and fire them at enemy troops or facilities. SAMs and Aegis SM-3 ships can intercept them. The AI builds and fires them too.
+
 ## 7.19 — Reinforcements (2026-12-22)
 - **7.19.0**: Both sides of a battle can send in their own units while it is being fought.
 

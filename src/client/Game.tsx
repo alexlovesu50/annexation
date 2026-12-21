@@ -22,6 +22,8 @@ import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
 import { TerrainPreview } from './BattlefieldView';
 import { AirDefensePanel, SamAsat, TileAirPanel } from './AirPanel';
+import { MissileArsenal, MissileBuy, MissilesHere, StrikeCard } from './MissilePanel';
+import { MISSILES, missileVictims } from '../shared/engine/missiles';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
 import { SpaceSection, SpaceTilePanel } from './SpacePanel';
@@ -58,7 +60,7 @@ type Tab = 'command' | 'nation' | 'military' | 'economy' | 'science' | 'assembly
 const compact = (v: number) => (Math.abs(v) >= 9999 ? Math.round(v / 1000) + 'k' : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
 const TAB_ICON: Record<Tab, string> = { command: '⚡', nation: '🏛', military: '🛡', economy: '💰', science: '🔬', assembly: '🕊', trade: '⇄', chat: '💬' };
 const TAB_LABEL: Record<Tab, string> = { command: 'Command', nation: 'Nation', military: 'Military', economy: 'Economy', science: 'Science', assembly: 'Diplomacy', trade: 'Trade', chat: 'Chat' };
-type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | null;
+type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | { kind: 'missile'; missileId: string } | null;
 
 
 /** Paths are searched once per game state (states are never changed in place on the client), unit kind, owner and tile. */
@@ -106,6 +108,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [raid, setRaid] = useState<RaidTarget | null>(null);
   const [altitude, setAltitude] = useState<'high' | 'low'>('high');
   const [aim, setAim] = useState<Aim>(null);
+  const [strike, setStrike] = useState<{ missileId: string; target: number } | null>(null);
+  useEffect(() => { const h = (e: Event) => { setStrike(null); setAim({ kind: 'missile', missileId: (e as CustomEvent<string>).detail }); setFolded(true); }; window.addEventListener('annex:missileAim', h); return () => window.removeEventListener('annex:missileAim', h); }, []);
   const [icbmTargets, setIcbmTargets] = useState<Record<string, number>>({});
   const [openBattle, setOpenBattle] = useState<string | null>(null);
   const [terrainTile, setTerrainTile] = useState<number | null>(null);
@@ -162,15 +166,21 @@ export function Game({ s, me }: { s: GameState; me: string }) {
 
   const aimSet = useMemo(() => {
     if (!aim) return new Set<number>();
+    if (aim.kind === 'missile') {
+      const m = s.missiles?.[aim.missileId];
+      if (!m) return new Set<number>();
+      return new Set([...tilesWithin(m.tile, Math.min(MISSILES[m.kind].range, 60)).keys()].filter((t) => missileVictims(s, me, t).length > 0));
+    }
     const n = s.nukes[aim.nukeId];
     if (!n) return new Set<number>();
     if (aim.kind === 'nukeMove') return new Set(TILES[n.tile].neighbors);
     return new Set(tilesWithin(n.tile, aim.kind === 'mrbm' ? MRBM_RANGE : ICBM_STEP).keys());
-  }, [aim, s.nukes]);
+  }, [aim, s.nukes, s.missiles, s.units]);
 
   const onTile = async (t: number) => {
     if (aim) {
       if (!aimSet.has(t)) { setAim(null); return; }
+      if (aim.kind === 'missile') { setStrike({ missileId: aim.missileId, target: t }); setAim(null); return; }
       if (aim.kind === 'mrbm') { if (confirm(`Fire MRBM at ${TILES[t].name}? This cannot be undone.`)) await act({ t: 'launchMRBM', nukeId: aim.nukeId, target: t }); }
       else if (aim.kind === 'icbm') setIcbmTargets({ ...icbmTargets, [aim.nukeId]: t });
       else await act({ t: 'moveNuke', nukeId: aim.nukeId, dest: t });
@@ -266,6 +276,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           {(() => { const MapC = view === 'globe' ? GlobeView : MapView; return <MapC key={view} s={s} me={me} selected={sel} mode={mode}
             highlight={aim ? aimSet : placeable.size ? placeable : reach.ok} attackable={aim ? new Set() : reach.atk} boosted={aim ? new Set() : reach.boosted} onTile={onTile} onHover={setHover} />; })()}
           <Banner s={s} me={me} placing={placing} aim={aim} />
+          {strike && <StrikeCard s={s} p={p} missileId={strike.missileId} target={strike.target} onClose={() => setStrike(null)} />}
           {selUnits.size > 0 && (
             <div className="movebar">
               <span>{selUnits.size} unit{selUnits.size > 1 ? 's' : ''} selected{new Set(movers.map((u) => u.tile)).size > 1 ? ` from ${new Set(movers.map((u) => u.tile)).size} tiles` : ''}</span>
@@ -459,7 +470,8 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
 function Banner({ s, me, placing, aim }: { s: GameState; me: string; placing: UnitType | null; aim: Aim }) {
   const name = (id: string | null) => s.players.find((x) => x.id === id)?.name ?? '';
   let text = '';
-  if (aim) text = aim.kind === 'nukeMove' ? 'Click an adjacent tile to move the nuke' : `Click a target tile (range ${aim.kind === 'mrbm' ? MRBM_RANGE : ICBM_STEP}). Click elsewhere to cancel.`;
+  if (aim?.kind === 'missile') text = 'Pick a target: highlighted territories hold enemy forces in range. Tap elsewhere to cancel.';
+  else if (aim) text = aim.kind === 'nukeMove' ? 'Click an adjacent tile to move the nuke' : `Click a target tile (range ${aim.kind === 'mrbm' ? MRBM_RANGE : ICBM_STEP}). Click elsewhere to cancel.`;
   else if (s.phase === 'gameover') text = s.winReason ?? 'Game over';
   else if (s.icbm) text = `☢ ICBM exchange — ${s.icbm.step === 'respond' ? 'responding' : 'steering'}: ${name(s.icbm.order[s.icbm.cursor])}`;
   else if (s.phase === 'setup_resources') text = s.hostId === me ? 'Review the resource layout (G/I/O), then confirm.' : 'Host is reviewing the resource layout…';
@@ -653,6 +665,8 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
           <HoldButton tip="Raze one enemy city here." onConfirm={() => act({ t: 'raze', tile })}>Raze a city</HoldButton></div>
       )}
       <TileAirPanel s={s} p={p} tile={tile} />
+      <MissilesHere s={s} p={p} tile={tile} />
+      <MissileBuy s={s} p={p} tile={tile} />
       {s.phase === 'econ_purchase' && <BuildPanel s={s} p={p} tile={tile} total={total} />}
       <SpaceTilePanel s={s} p={p} tile={tile} />
       {s.phase !== 'lobby' && s.turn > 0 && <PermissionPanel s={s} p={p} tile={tile} />}
@@ -911,6 +925,7 @@ function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
         </div>
       </div>
       <AirDefensePanel s={s} p={p} />
+      <MissileArsenal s={s} p={p} />
       <IntelPanel s={s} p={p} />
       <SpaceSection s={s} p={p} />
       <div className="section"><h3>☢ {'Nuclear'}</h3>

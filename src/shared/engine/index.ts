@@ -21,6 +21,7 @@ import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battle
 import { redactLog, wegoView } from '../wego/view';
 import { aimSatellite, coveredBy, launchAsat, buildLaunchPad, launchSatellite, testLaunch, observedTiles, researchSpace } from './space';
 import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
+import { buyMissile, fireMissile } from './missiles';
 import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
 import { resolveIndependentGifts } from './independents';
 import { declineTreaty, proposeTreaty, renounceTreaty, signTreaty } from './treaties';
@@ -160,6 +161,8 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'sack': return sackCapital(s, pid, a.unitId);
     case 'capitalToGeneral': return capitalToGeneral(s, pid, a.generalId);
     case 'launchMRBM': return launchMRBM(s, pid, a.nukeId, a.target);
+    case 'buyMissile': return buyMissile(s, pid, a.tile, a.kind);
+    case 'fireMissile': return fireMissile(s, pid, a.missileId, a.target, a.aim, a.victim);
     case 'launchICBMs': return launchICBMs(s, pid, a.nukeIds);
     case 'icbmRespond': return icbmRespond(s, pid, a.nukeIds);
     case 'icbmMove': return icbmMove(s, pid, a.moves);
@@ -234,6 +237,7 @@ export function redactFor(state: GameState, pid: string): GameState {
     const seen = observedTiles(state, pid);
     s.units = Object.fromEntries(Object.entries(state.units).filter(([, u]) => u.owner === pid || seen.has(u.tile)));
     s.nukes = Object.fromEntries(Object.entries(state.nukes).filter(([, n]) => n.owner === pid || seen.has(n.tile)));
+    s.missiles = Object.fromEntries(Object.entries(state.missiles ?? {}).filter(([, m]) => m.owner === pid || seen.has(m.tile)));
     // the weather forecast reaches only nations with a satellite over the territory
     const sat = coveredBy(state, pid);
     s.weatherNext = Object.fromEntries(Object.entries(state.weatherNext ?? {}).filter(([t]) => sat.has(+t)));

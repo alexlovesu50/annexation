@@ -107,6 +107,13 @@ export interface Nuke {
   movedNonCombat?: boolean;
 }
 
+export type MissileKind = 'SRBM' | 'IRBM' | 'ICBM';
+/** A conventional ballistic missile waiting on its launcher. */
+export interface Missile { id: string; owner: string; kind: MissileKind; tile: number }
+/** What a missile is aimed at: the enemy's units there, or one of their facilities (as with bomber raids). */
+export type MissileAim = 'units' | RaidTarget;
+export interface MissileEvent { from: number; to: number; owner: string; victim: string; kind: MissileKind; turn: number; result: string }
+
 export interface TileState {
   cultural?: Record<string, number>; // cultural centers (museums, theatres) by owner
   cities: Record<string, number>;     // owner -> city count
@@ -496,6 +503,8 @@ export interface GameState {
   tiles: TileState[];
   units: Record<string, Unit>;
   nukes: Record<string, Nuke>;
+  missiles?: Record<string, Missile>;       // conventional ballistic missiles
+  missileEvents?: MissileEvent[];          // the latest launches, for the news and the globe
   nextId: number;
   rngState: number;
   // setup
@@ -607,6 +616,8 @@ export type Action =
   | { t: 'sack'; unitId: string }
   | { t: 'capitalToGeneral'; generalId: string }
   | { t: 'launchMRBM'; nukeId: string; target: number }
+  | { t: 'buyMissile'; tile: number; kind: MissileKind }
+  | { t: 'fireMissile'; missileId: string; target: number; aim: MissileAim; victim?: string }
   | { t: 'launchICBMs'; nukeIds: string[] }
   | { t: 'icbmRespond'; nukeIds: string[] }
   | { t: 'icbmMove'; moves: Record<string, number> }

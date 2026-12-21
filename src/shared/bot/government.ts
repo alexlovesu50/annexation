@@ -8,8 +8,8 @@ import { canPay, contested, money, ownCities, priceOf } from '../engine/helpers'
 import { styleOf } from './personality';
 
 const PRIORITY: Record<BotStyle, TechId[]> = {
-  expansionist: ['industrialization', 'metallurgy', 'power_grid', 'banking', 'central_bank', 'rocketry', 'electromagnetism', 'composite_armor', 'radio', 'guided_missiles', 'naval_engineering'],
-  dictator: ['metallurgy', 'industrialization', 'power_grid', 'banking', 'central_bank', 'rocketry', 'electromagnetism', 'radio', 'guided_missiles', 'banking', 'composite_armor', 'naval_engineering', 'radar_theory'],
+  expansionist: ['industrialization', 'metallurgy', 'power_grid', 'banking', 'central_bank', 'rocketry', 'srbm', 'electromagnetism', 'composite_armor', 'radio', 'guided_missiles', 'naval_engineering'],
+  dictator: ['metallurgy', 'industrialization', 'power_grid', 'banking', 'central_bank', 'rocketry', 'srbm', 'solid_rocket_motors', 'irbm', 'electromagnetism', 'radio', 'guided_missiles', 'banking', 'composite_armor', 'naval_engineering', 'radar_theory'],
   merchant: ['banking', 'industrialization', 'power_grid', 'stock_exchange', 'central_bank', 'printing', 'green_revolution', 'fine_arts', 'naval_engineering', 'rocketry', 'scientific_method', 'computing', 'nuclear_power'],
   neutral: ['printing', 'banking', 'philosophy', 'electromagnetism', 'radio', 'radar_theory', 'industrialization', 'power_grid', 'rocketry', 'fine_arts', 'scientific_method', 'central_bank', 'renewable_energy', 'computing', 'nuclear_power'],
   opportunist: ['banking', 'industrialization', 'electromagnetism', 'power_grid', 'scientific_method', 'radio', 'rocketry', 'computing', 'nuclear_power', 'metallurgy', 'central_bank', 'stock_exchange'],

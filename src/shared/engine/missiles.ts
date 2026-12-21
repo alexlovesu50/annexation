@@ -1,0 +1,129 @@
+// Conventional ballistic missiles: short-range (SRBM), intermediate-range (IRBM) and intercontinental (ICBM).
+// Researched in the weapons tree, built on your city territories in the purchasing step and fired during
+// your military turn at enemy troops or facilities in range. SAM batteries and Aegis SM-3 can intercept them.
+// (Nuclear MRBM/ICBM warheads are a separate system: see nukes.ts.)
+import { UNITS } from '../data';
+import { TILES, hexDistance, isLand } from '../map';
+import { rand } from '../rng';
+import type { GameState, Missile, MissileAim, MissileKind, RaidTarget, Unit } from '../types';
+import { has, type TechId } from '../tech';
+import { missileDefense } from './airdefense';
+import { check, getPlayer, log, nameOf, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
+import { checkNotBound } from './treaties';
+import { adjustRelation } from './worldrules';
+import { news } from './helpers';
+
+export const MISSILES: Record<MissileKind, { name: string; range: number; tech: TechId; cost: { dev: number; iron: number; oil: number }; kills: number; devHit: number; samPk: number }> = {
+  SRBM: { name: 'Short-range ballistic missile', range: 3, tech: 'srbm', cost: { dev: 6, iron: 2, oil: 1 }, kills: 1, devHit: 4, samPk: 0.35 },
+  IRBM: { name: 'Intermediate-range ballistic missile', range: 8, tech: 'irbm', cost: { dev: 12, iron: 3, oil: 2 }, kills: 2, devHit: 6, samPk: 0.25 },
+  ICBM: { name: 'Intercontinental ballistic missile', range: 99, tech: 'icbm', cost: { dev: 22, iron: 5, oil: 3 }, kills: 2, devHit: 8, samPk: 0.12 },
+};
+export const MISSILE_KINDS = Object.keys(MISSILES) as MissileKind[];
+export const MISSILE_STOCK_MAX = 12;   // a nation's whole arsenal
+export const MISSILES_PER_TILE = 4;
+
+export const missilesOf = (s: GameState, pid: string) => Object.values(s.missiles ?? {}).filter((m) => m.owner === pid);
+export const canBuildMissile = (s: GameState, pid: string, kind: MissileKind) => has(getPlayer(s, pid), MISSILES[kind].tech);
+export const missileRange = (kind: MissileKind) => MISSILES[kind].range;
+export const inMissileRange = (m: Missile, target: number) => hexDistance(m.tile, target, MISSILES[m.kind].range) <= MISSILES[m.kind].range;
+
+export function buyMissile(s: GameState, pid: string, tile: number, kind: MissileKind) {
+  check(s.phase === 'econ_purchase', 'Build missiles in the purchasing step');
+  check(MISSILES[kind], 'Unknown missile');
+  const p = getPlayer(s, pid);
+  check(has(p, MISSILES[kind].tech), `Research ${kind === 'SRBM' ? 'Short-Range Ballistic Missiles' : kind === 'IRBM' ? 'Intermediate-Range Ballistic Missiles' : 'Intercontinental Ballistic Missiles'} first`);
+  check(isLand(tile) && ownCities(s, tile, pid) > 0, 'Missiles are based on a territory with your city');
+  check(withinCapitalReach(s, p, tile), 'Out of reach of your floating capital');
+  check(missilesOf(s, pid).length < MISSILE_STOCK_MAX, `At most ${MISSILE_STOCK_MAX} missiles in stock`);
+  check(missilesOf(s, pid).filter((m) => m.tile === tile).length < MISSILES_PER_TILE, `At most ${MISSILES_PER_TILE} missiles on one territory`);
+  pay(p, MISSILES[kind].cost, `a ${kind}`);
+  const id = newId(s, 'm');
+  (s.missiles ??= {})[id] = { id, owner: pid, kind, tile };
+  log(s, `${p.name} built an ${kind} in ${TILES[tile].name}.`);
+}
+
+/** Who can be struck on a tile: unfriendly nations with units (or, for facilities and development, cities) there. */
+export function missileVictims(s: GameState, pid: string, target: number) {
+  return unfriendlyOwners(s, target, pid).filter((o) => !getPlayer(s, o).isIndependent || unitsAt(s, target, o).length > 0);
+}
+
+function canFire(s: GameState, pid: string) {
+  if (s.phase === 'mil_move') return s.moveCursor === pid;
+  return s.phase === 'mil_noncombat';
+}
+
+/** Enemy SAM batteries on the target or next to it try to hit the incoming missile (one salvo each, two batteries at most). */
+function samIntercept(s: GameState, victim: string, target: number, kind: MissileKind): boolean {
+  const vp = getPlayer(s, victim);
+  if (kind === 'ICBM' && !has(vp, 'hit_to_kill')) return false;
+  const near = new Set([target, ...TILES[target].neighbors]);
+  const sams = Object.values(s.units).filter((u) => u.owner === victim && u.type === 'sam' && near.has(u.tile) && !u.battle && (u.salvos ?? 2) > 0).slice(0, 2);
+  for (const sam of sams) {
+    sam.salvos = (sam.salvos ?? 2) - 1;
+    const pk = MISSILES[kind].samPk + (has(vp, 'guided_missiles') ? 0.1 : 0);
+    if (rand(s) < pk) {
+      log(s, `🛡 ${vp.name}'s SAM battery shot down an incoming ${kind} over ${TILES[target].name}.`);
+      return true;
+    }
+  }
+  return false;
+}
+
+const worth = (u: Unit) => UNITS[u.type].cost.dev ?? 0;
+
+export function fireMissile(s: GameState, pid: string, missileId: string, target: number, aim: MissileAim, victimId?: string) {
+  check(!s.icbm, 'A nuclear exchange is underway');
+  check(canFire(s, pid), 'Fire missiles during your military turn');
+  const m = s.missiles?.[missileId];
+  check(m && m.owner === pid, 'Choose one of your missiles');
+  check(TILES[target], 'Bad target');
+  check(inMissileRange(m!, target), `${m!.kind} range is ${MISSILES[m!.kind].range} territories`);
+  checkNotBound(s, pid, target);
+  const victims = missileVictims(s, pid, target);
+  const victim = victimId && victims.includes(victimId) ? victimId : victims[0];
+  check(victim, 'No enemy there to strike');
+  const kind = m!.kind, from = m!.tile, me = nameOf(s, pid), them = nameOf(s, victim!), where = TILES[target].name;
+  delete s.missiles![missileId];
+  adjustRelation(s, victim!, pid, -10);
+  const ev = { from, to: target, owner: pid, victim: victim!, kind, turn: s.turn, result: '' };
+  (s.missileEvents ??= []).push(ev);
+  if (s.missileEvents.length > 16) s.missileEvents.splice(0, s.missileEvents.length - 16);
+  systemChat(s, `🚀 ${me} fired an ${kind} at ${where} (${them}).`);
+  if (missileDefense(s, pid, from, target, `an ${kind}`) || samIntercept(s, victim!, target, kind)) { ev.result = 'intercepted'; return; }
+  const spec = MISSILES[kind];
+  const ts = s.tiles[target];
+  if (aim === 'units') {
+    const hit = unitsAt(s, target, victim!).filter((u) => u.type !== 'submarine').sort((a, b) => worth(b) - worth(a)).slice(0, spec.kills);
+    for (const u of hit) removeUnit(s, u.id, `struck by an ${kind}`);
+    ev.result = hit.length ? hit.map((u) => UNITS[u.type].name).join(', ') : 'no units';
+    log(s, `🚀 ${me}'s ${kind} struck ${where}: ${hit.length ? `${them} lost ${ev.result}` : 'it hit nothing'}.`);
+  } else {
+    ev.result = strikeFacility(s, target, victim!, aim as RaidTarget, spec.devHit);
+    log(s, `🚀 ${me}'s ${kind} struck ${where}: ${ev.result}.`);
+  }
+  news(s, { kind: 'battle', a: pid, b: victim!, tile: target, tone: 1, tag: 'attack' });
+  void ts;
+}
+
+/** One facility destroyed (or development lost), like a bomber raid with a single aircraft. */
+function strikeFacility(s: GameState, tile: number, victim: string, target: RaidTarget, devHit: number): string {
+  const ts = s.tiles[tile];
+  const them = nameOf(s, victim);
+  if (target === 'enrichment' && ts.enrichment > 0) { ts.enrichment--; return 'an enrichment center destroyed'; }
+  if ((target === 'oil' || target === 'iron' || target === 'grain') && ts.sources[target] > 0) { ts.sources[target]--; return `${target === 'oil' ? 'an oil well' : target === 'iron' ? 'an iron mine' : 'farmland'} destroyed`; }
+  if (target === 'airbase' && (ts.airbases?.[victim] ?? 0) > 0) { ts.airbases![victim]--; return `${them}'s airbase destroyed`; }
+  if (target === 'radar' && (ts.radars ?? []).some((r) => r.owner === victim)) { const i = ts.radars!.findIndex((r) => r.owner === victim); ts.radars!.splice(i, 1); return `${them}'s radar destroyed`; }
+  if (target === 'bunker' && (ts.bunkers[victim] ?? 0) > 0) { ts.bunkers[victim]--; return `${them}'s bunker destroyed`; }
+  const loss = Math.min(2 * (ts.cities[victim] ?? 0), devHit);
+  getPlayer(s, victim).pendingDevLoss += loss;
+  return loss ? `${them} loses ${loss} development next turn` : 'it hit nothing';
+}
+
+/** Start of the military phase: missiles on a territory their owner no longer holds are lost. */
+export function syncMissiles(s: GameState) {
+  for (const m of Object.values(s.missiles ?? {})) {
+    if (ownCities(s, m.tile, m.owner) > 0) continue;
+    delete s.missiles![m.id];
+    log(s, `${nameOf(s, m.owner)} lost an ${m.kind} in ${TILES[m.tile].name}.`);
+  }
+}

@@ -368,7 +368,7 @@ function aegisDetection(s: GameState, d: Player, att: Player, seg: number, alt: 
   return 0.85 * (alt === 'low' ? 0.75 : 1) * (1 - stealth) * (1 - ECM_CUT[techOf(att, 'ecm')] * 0.6) * wx * (has(d, 'phased_array') ? 1.05 : 1);
 }
 /** SM-3: Aegis ships of other nations near the missile's path try to shoot it down (40% each, two ships at most). */
-export function missileDefense(s: GameState, launcher: string, from: number, target: number): boolean {
+export function missileDefense(s: GameState, launcher: string, from: number, target: number, what = 'a nuclear missile'): boolean {
   const path = [from, ...airRoute(from, target)];
   const near = (u: Unit) => Math.min(...path.map((t) => hexDistance(u.tile, t, 2)));
   const ships = Object.values(s.units)
@@ -377,11 +377,11 @@ export function missileDefense(s: GameState, launcher: string, from: number, tar
   for (const ship of ships) {
     const by = getPlayer(s, ship.owner);
     if (rand(s) < 0.4) {
-      log(s, `🛡 ${by.name}'s Aegis ${UNITS[ship.type].name.toLowerCase()} shot down a nuclear missile bound for ${TILES[target].name} with an SM-3.`);
-      systemChat(s, `🛡 An SM-3 from ${by.name} intercepted a nuclear missile bound for ${TILES[target].name}.`);
+      log(s, `🛡 ${by.name}'s Aegis ${UNITS[ship.type].name.toLowerCase()} shot down ${what} bound for ${TILES[target].name} with an SM-3.`);
+      systemChat(s, `🛡 An SM-3 from ${by.name} intercepted ${what} bound for ${TILES[target].name}.`);
       return true;
     }
-    log(s, `${by.name}'s SM-3 missed a nuclear missile bound for ${TILES[target].name} (40%).`);
+    log(s, `${by.name}'s SM-3 missed ${what} bound for ${TILES[target].name} (40%).`);
   }
   return false;
 }

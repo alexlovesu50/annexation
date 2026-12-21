@@ -10,6 +10,7 @@ import { beginCombatPhase, createOrJoinBattle } from './battle';
 import { checkNotBound } from './treaties';
 import { independentsAct } from './independents';
 import { syncNukeOwnership } from './nukes';
+import { syncMissiles } from './missiles';
 import { prepareAirDefense, resolveFlight } from './airdefense';
 import { leaveCost, placeOnArrival } from './deploy';
 import type { Altitude, RaidTarget } from '../types';
@@ -81,6 +82,7 @@ function endMovement(s: GameState) {
 /** Called by battle.ts once every battle and raid is resolved. */
 export function afterCombat(s: GameState) {
   syncNukeOwnership(s);
+  syncMissiles(s);
   for (const u of Object.values(s.units)) { u.raid = false; u.battle = undefined; }
   s.phase = 'mil_noncombat';
   for (const p of s.players) p.ready = p.isIndependent || !p.alive;
