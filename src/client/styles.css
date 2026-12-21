@@ -1151,3 +1151,6 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 .cr-bar { display: inline-block; width: 46px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); margin-right: 6px; vertical-align: middle; overflow: hidden; }
 .cr-bar i { display: block; height: 100%; background: var(--accent); }
 .cr-warn { color: #e8c170; } .cr-danger { color: #ef6a5a; font-weight: 700; }
+.wego-support.reinforce { border-color: color-mix(in srgb, var(--accent) 40%, rgba(255,255,255,.12)); }
+.rf-kind { margin-left: auto; font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.07); color: var(--muted); }
+.rf-kind.march { color: #8fc79a; } .rf-kind.fire { color: #e8c170; }

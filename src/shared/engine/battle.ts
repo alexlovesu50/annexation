@@ -9,7 +9,7 @@ import { battleConditions, visibility } from '../wego/conditions';
 import type { Battle, GameState, RaidTarget, SourceKey, Side, TMove, Unit } from '../types';
 import {
   activeHumans, check, domainOf, fail, getPlayer, humans, isFriendlyTile, log, nameOf, newId,
-  removeUnit, totalMove, unfriendlyOwners, unitsAt,
+  removeUnit, totalMove, unfriendlyOwners, unitsAt, withinCapitalReach,
 } from './helpers';
 import { news } from './helpers';
 import { allLegalMoves, applyTMove, generalCircle, inGeneralCircle, sideRows } from './tactical';
@@ -277,6 +277,68 @@ export function wegoSupport(s: GameState, pid: string, battleId: string, unitIds
   const helped = side === 'A' ? b.attacker : b.defender;
   b.log.push(`${nameOf(s, pid)} sends ${unitIds.length} unit${unitIds.length > 1 ? 's' : ''} to support ${nameOf(s, helped)}.`);
   log(s, `${nameOf(s, pid)} joins the battle of ${TILES[b.tile].name} in support of ${nameOf(s, helped)}.`);
+}
+
+export const REINFORCE_MAX = 6; // units one side may send into a battle after it began
+
+/** Which side of this battle `pid` commands (as the owner or the one playing for it), or null. */
+export function commandSide(s: GameState, b: Battle, pid: string): Side | null {
+  return actorFor(s, b, b.attacker) === pid ? 'A' : actorFor(s, b, b.defender) === pid ? 'D' : null;
+}
+
+/** A fighting side's own units that can still join: troops and ships next door march in and enter at the side's edge;
+ *  artillery and battleships next door fire in from where they stand; aircraft within range fly strikes. */
+export function reinforceCandidates(s: GameState, b: Battle, pid: string): Unit[] {
+  if (!b.wego || b.stage !== 'fight' || b.result || b.wego.result) return [];
+  const side = commandSide(s, b, pid);
+  if (!side) return [];
+  const owner = side === 'A' ? b.attacker : b.defender;
+  const p = s.players.find((x) => x.id === owner);
+  if (!p?.alive || p.isIndependent) return [];
+  if ((b.reinforced?.[side] ?? 0) >= REINFORCE_MAX) return [];
+  const onCarrier = (u: Unit) => !!u.carriedBy && s.units[u.carriedBy]?.type === 'carrier';
+  const land = isLand(b.tile);
+  return Object.values(s.units).filter((u) => {
+    if (u.owner !== owner || u.battle || u.raid || u.tile === b.tile || (u.carriedBy && !onCarrier(u))) return false;
+    if (!withinCapitalReach(s, p, u.tile)) return false;
+    const d = hexDistance(u.tile, b.tile), dom = domainOf(u.type);
+    if (dom === 'air') return (u.type === 'fighter' || u.type === 'bomber') && d <= UNITS[u.type].move;
+    if (d !== 1) return false;
+    if (u.type === 'battleship') return isSea(u.tile);           // shore bombardment, or a ship joining a sea fight
+    if (land) return dom === 'land' && isLand(u.tile) && u.type !== 'general';
+    return dom === 'sea' && u.type !== 'transport';
+  });
+}
+
+/** A fighting side sends more of its own units into the battle while it is being fought. */
+export function wegoReinforce(s: GameState, pid: string, battleId: string, unitIds: string[]) {
+  const b = getBattle(s, battleId);
+  const side = commandSide(s, b, pid);
+  check(side, 'Only the two sides of a battle can reinforce it');
+  const ok = new Set(reinforceCandidates(s, b, pid).map((u) => u.id));
+  check(unitIds.length > 0 && unitIds.every((id) => ok.has(id)), 'Those units cannot reach this battle');
+  const sent = b.reinforced?.[side!] ?? 0;
+  check(sent + unitIds.length <= REINFORCE_MAX, `At most ${REINFORCE_MAX} units can be sent into one battle`);
+  const owner = side === 'A' ? b.attacker : b.defender;
+  const land = isLand(b.tile);
+  let marched = 0, fire = 0;
+  for (const id of unitIds) {
+    const u = s.units[id];
+    u.battle = b.id;
+    // artillery and battleships shell from next door, aircraft strike: they stay where they are
+    const firesIn = domainOf(u.type) === 'air' || u.type === 'artillery' || (u.type === 'battleship' && land);
+    if (firesIn) { (b.support ??= []).push({ id, by: owner, side: side! }); fire++; }
+    else {
+      u.enteredFrom = u.tile; u.tile = b.tile; u.moveUsed = totalMove(u);
+      for (const c of Object.values(s.units)) if (c.carriedBy === u.id) c.tile = b.tile; // aircraft aboard a carrier sail with it
+      (b.force[owner] ??= []).push(id); marched++;
+    }
+    addSupport(b.wego!, u, side!);
+  }
+  (b.reinforced ??= {})[side!] = sent + unitIds.length;
+  const what = [marched && `${marched} unit${marched > 1 ? 's' : ''} march in`, fire && `${fire} give fire support`].filter(Boolean).join(', ');
+  b.log.push(`${nameOf(s, owner)} reinforces: ${what}.`);
+  log(s, `${nameOf(s, owner)} sends reinforcements into the battle of ${TILES[b.tile].name}.`);
 }
 
 /** Seconds each side gets to plan a round, counted from the moment the last one was fought (includes watching it). */

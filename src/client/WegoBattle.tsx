@@ -11,7 +11,7 @@ import { createFieldScene } from './fieldScene';
 import { buildUnit } from './globe/models';
 import { act } from './net';
 import { HELP } from './help';
-import { SUPPORT_MAX, supportCandidates } from '../shared/engine/battle';
+import { REINFORCE_MAX, SUPPORT_MAX, commandSide, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
 import { TILES } from '../shared/map';
 import { Icon } from './ui-icons';
 import { t } from './i18n';
@@ -65,6 +65,41 @@ function SupportPanel({ s, b, me, name }: { s: GameState; b: Battle; me: string;
           <button key={sd} className="small" disabled={!pick.length} onClick={() => send(sd)}>Support {name(sd === 'A' ? b.attacker : b.defender)} ({sd === 'A' ? 'attacker' : 'defender'})</button>
         ))}
       </div>}
+    </div>
+  );
+}
+
+/** Your own side calls in more units mid-battle: troops next door march in, artillery and aircraft fire in. */
+function ReinforcePanel({ s, b, me }: { s: GameState; b: Battle; me: string }) {
+  const side = commandSide(s, b, me);
+  const cands = reinforceCandidates(s, b, me);
+  const sent = side ? b.reinforced?.[side] ?? 0 : 0;
+  const [pick, setPick] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  if (!side || (!cands.length && !sent)) return null;
+  const left = REINFORCE_MAX - sent;
+  const fires = (t: string) => t === 'artillery' || t === 'fighter' || t === 'bomber' || (t === 'battleship' && TILES[b.tile].kind !== 'sea');
+  const send = () => act({ t: 'wegoReinforce', battleId: b.id, unitIds: pick }).then((ok) => { if (ok) { setPick([]); setOpen(false); } });
+  return (
+    <div className="wego-support reinforce">
+      <div className="row" style={{ gap: 6 }}>
+        <b className="grow">🚩 {'Reinforcements'}</b>
+        <small className="muted" data-notr>{sent} / {REINFORCE_MAX}</small>
+        {left > 0 && cands.length > 0 && <button className="small" onClick={() => setOpen(!open)}>{open ? 'Close' : <>{'Call in'} <span data-notr>({cands.length})</span></>}</button>}
+      </div>
+      {open && <>
+        <small className="muted">{'Troops and ships next door march in and enter at your edge of the field next round. Artillery next door and aircraft in range fire in from where they are.'}</small>
+        {cands.map((u) => (
+          <label key={u.id} className="wego-support-unit">
+            <input type="checkbox" checked={pick.includes(u.id)} disabled={!pick.includes(u.id) && pick.length >= left}
+              onChange={(e) => setPick((p) => (e.target.checked ? [...p, u.id] : p.filter((x) => x !== u.id)))} />
+            <span>{UNITS[u.type].name}</span> <span className="muted">· <span>{TILES[u.tile].name}</span></span>
+            <small className={'rf-kind ' + (fires(u.type) ? 'fire' : 'march')}>{fires(u.type) ? 'Fire support' : 'Marches in'}</small>
+          </label>
+        ))}
+        <button className="small primary" disabled={!pick.length} onClick={send}>{'Send reinforcements'} <span data-notr>({pick.length})</span></button>
+      </>}
+      {left <= 0 && <small className="muted">{'No more reinforcements for this battle.'}</small>}
     </div>
   );
 }
@@ -504,6 +539,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         )}
         {!command && !over && <span className="muted">{lent ? `Your units fight for ${name(lent === 'A' ? b.attacker : b.defender)}, who gives their orders.` : 'Watching.'} Waiting for {waitingFor.join(', ')}…</span>}
         {!command && !over && <SupportPanel s={s} b={b} me={me} name={name} />}
+        {command && !over && <ReinforcePanel s={s} b={b} me={me} />}
         {w.round > 1 && !pbUi.playing && <button className="small" onClick={() => ctl.current?.replay()}>⟲ Replay round {w.round - 1}</button>}
         {canOrder && selUnits.length > 0 && (
           <div className="wego-orders">

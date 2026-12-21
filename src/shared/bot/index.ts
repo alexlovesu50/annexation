@@ -14,7 +14,7 @@ import {
   canPay, cityTotal, contested, domainOf, isFriendlyTile, movesLeft, ownCities, soleCityOwner,
   totalCities, unfriendlyOwners, unitsAt, upkeepOf, withinCapitalReach,
 } from '../engine/helpers';
-import { actorFor, retreatTile } from '../engine/battle';
+import { actorFor, reinforceCandidates, retreatTile } from '../engine/battle';
 import { allLegalMoves, applyTMove, autoPlacement } from '../engine/tactical';
 import { coastal, defenseOf, landDistance, movableUnits, reach, sourceCount, targetTiles } from './common';
 import { navalMove, navalPlan, navalPurchase } from './naval';
@@ -499,12 +499,37 @@ function battleAction(s: GameState, id: string): Action | null {
       const owner = [b.attacker, b.defender].find((o) => actorFor(s, b, o) === id && !b.wegoReady?.includes(o));
       if (!owner) continue;
       const side: Side = owner === b.attacker ? 'A' : 'D';
+      const reinforce = reinforceAction(s, b, id, side);
+      if (reinforce) return reinforce;
       const style = s.players.find((p) => p.id === owner)?.botStyle ?? me.botStyle ?? 'neutral';
       return { t: 'wegoOrders', battleId: b.id, orders: planOrders(b.wego, side, style), ready: true };
     }
     if (b.stage === 'fight' && actorFor(s, b, sideOwner(b, b.turn)) === id) return tacticalAction(s, b);
   }
   return me.alive ? supportAction(s, me) : null;
+}
+
+/** A side that is losing calls in up to three units from next door, never a city's last defender. */
+function reinforceAction(s: GameState, b: Battle, id: string, side: Side): Action | null {
+  const w = b.wego!;
+  const alive = (u: { state: string }) => u.state === 'ok' || u.state === 'pinned';
+  const mine = w.units.filter((u) => u.side === side && alive(u)).reduce((a, u) => a + u.str, 0);
+  const seen = w.units.filter((u) => u.side !== side && alive(u) && w.visible[side].includes(u.id)).reduce((a, u) => a + u.str, 0);
+  if (!seen || mine >= seen * 1.1) return null;
+  const owner = side === 'A' ? b.attacker : b.defender;
+  const picks: string[] = [];
+  const leaving = new Map<number, number>();
+  for (const u of reinforceCandidates(s, b, id).sort((a, c) => VALUE[c.type] - VALUE[a.type])) {
+    if (picks.length >= 3) break;
+    if (s.battles.some((x) => x.tile === u.tile && x.stage !== 'done')) continue;
+    if (UNITS[u.type].domain === 'land' && (s.tiles[u.tile].cities[owner] ?? 0) > 0) {
+      const guards = Object.values(s.units).filter((x) => x.owner === owner && x.tile === u.tile && UNITS[x.type].domain === 'land' && !x.battle).length;
+      if (guards - (leaving.get(u.tile) ?? 0) <= 1) continue;
+      leaving.set(u.tile, (leaving.get(u.tile) ?? 0) + 1);
+    }
+    picks.push(u.id);
+  }
+  return picks.length ? { t: 'wegoReinforce', battleId: b.id, unitIds: picks } : null;
 }
 
 const material = (b: Battle, side: Side) => b.pieces.filter((x) => x.side === side).reduce((a, x) => a + VALUE[x.type], 0);

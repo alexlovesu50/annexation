@@ -399,7 +399,8 @@ export interface Battle {
   wegoReady?: string[];                 // owners whose orders for this round are in
   wegoAuto?: string[];                  // owners who left their side to the AI (auto battle)
   wegoAutoAt?: number;                  // ms epoch: when every side's orders came from the AI, the round plays then (time to watch the last one)
-  support?: { id: string; by: string; side: Side }[]; // third-nation units lent to a side of a WEGO battle
+  support?: { id: string; by: string; side: Side }[]; // units firing in from outside: third nations' loans and the sides' own fire support
+  reinforced?: Partial<Record<Side, number>>;  // units each side has sent in since the battle began
   wegoDue?: number;                     // ms epoch: orders not in by then stand as they are (planning timer)
 }
 
@@ -619,6 +620,7 @@ export type Action =
   | { t: 'battleSkipFollowUp'; battleId: string }
   | { t: 'wegoOrders'; battleId: string; orders: Record<string, Order>; ready: boolean }
   | { t: 'wegoSupport'; battleId: string; unitIds: string[]; side: Side }
+  | { t: 'wegoReinforce'; battleId: string; unitIds: string[] }
   | { t: 'wegoAuto'; battleId: string; on: boolean }
   | { t: 'proposeTrade'; to: string; give: TradeBundle; take: TradeBundle }
   | { t: 'respondTrade'; tradeId: string; accept: boolean }
