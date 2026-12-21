@@ -58,7 +58,7 @@ export function Lines({ series, firstTurn, height = 140, unit = '' }: { series: 
   if (n < 2) return <div className="chart-empty">📈 …</div>;
   const vals = series.flatMap((x) => x.pts.filter((v): v is number => v !== null));
   const lo = Math.min(0, ...vals), hi = Math.max(1, ...vals);
-  const W = 320, H = height, L = 26, R = 62, T = 8, B = 16;
+  const W = 320, H = height, L = 26, R = 34, T = 8, B = 16;
   const X = (i: number) => L + ((W - L - R) * i) / (n - 1);
   const Y = (v: number) => T + (H - T - B) * (1 - (v - lo) / (hi - lo || 1));
   const ticks = [lo, (lo + hi) / 2, hi];
@@ -66,7 +66,9 @@ export function Lines({ series, firstTurn, height = 140, unit = '' }: { series: 
   const ends = series.map((x) => { const last = [...x.pts].reverse().find((v) => v !== null); return { x, y: last == null ? null : Y(last), v: last }; })
     .filter((e) => e.y !== null).sort((a, b) => a.y! - b.y!);
   for (let i = 1; i < ends.length; i++) if (ends[i].y! - ends[i - 1].y! < 10) ends[i].y = ends[i - 1].y! + 10;
+  const legend = series.length > 1 ? [...ends].sort((a, b) => b.v! - a.v!) : [];
   return (
+    <div className="lines-wrap">
     <svg className="chart lines" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
       <defs>{series.map((x) => (
         <linearGradient key={x.id} id={`lg-${x.id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={x.color} stopOpacity={x.me ? 0.35 : 0.12} /><stop offset="1" stopColor={x.color} stopOpacity="0" /></linearGradient>
@@ -83,12 +85,16 @@ export function Lines({ series, firstTurn, height = 140, unit = '' }: { series: 
           <polyline points={line} fill="none" stroke={x.color} strokeWidth={x.me ? 2.4 : 1.6} strokeLinejoin="round" strokeLinecap="round" className="glow" style={{ ['--c' as string]: x.color }} />
         </g>;
       })}
-      {ends.map((e) => <g key={e.x.id}><circle cx={W - R} cy={Y(e.v!)} r={2.6} fill={e.x.color} /><text x={W - R + 6} y={e.y! + 3} className="end"><tspan>{e.x.label.slice(0, 10)}</tspan> {Math.abs(e.v!) < 20 ? f1(e.v!) : Math.round(e.v!)}</text></g>)}
+      {ends.map((e) => <g key={e.x.id}><circle cx={W - R} cy={Y(e.v!)} r={2.6} fill={e.x.color} /><text x={W - R + 6} y={e.y! + 3} className="end" fill={e.x.color}>{Math.abs(e.v!) < 20 ? f1(e.v!) : Math.round(e.v!)}</text></g>)}
       {Array.from({ length: n }, (_, i) => (
         <rect key={i} x={X(i) - (W - L - R) / (n - 1) / 2} y={T} width={(W - L - R) / (n - 1)} height={H - T - B} fill="transparent" className="hit"
           data-tip={`T${firstTurn + i}\n` + series.map((x) => `${x.label}: ${x.pts[i] == null ? '—' : f1(x.pts[i]!) + unit}`).join('\n')} />
       ))}
     </svg>
+    {legend.length > 0 && <div className="lines-legend">
+      {legend.map((e) => <span key={e.x.id} className={e.x.me ? 'me' : ''}><i style={{ background: e.x.color }} /><span className="ll-name">{e.x.label}</span><b data-notr>{Math.abs(e.v!) < 20 ? f1(e.v!) : Math.round(e.v!)}{unit}</b></span>)}
+    </div>}
+    </div>
   );
 }
 
