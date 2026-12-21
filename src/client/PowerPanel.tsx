@@ -226,12 +226,14 @@ function ControlCard({ s, ns, domain, onClose }: { s: GameState; ns: NationPower
     ...ns.map((n) => ({ id: n.id, label: n.name, value: sum.held[n.id] ?? 0, color: n.color, me: n.me })),
     ...others.map((p) => ({ id: p.id, label: p.name, value: sum.held[p.id] ?? 0, color: p.color })),
     { id: 'contested', label: 'Contested', value: sum.contested, color: '#ef4444', hatch: true },
-    { id: 'free', label: 'Nobody', value: free, color: 'rgba(148,163,184,.25)' },
   ];
+  const held = sum.scope - free;   // the bar splits only the space someone holds or fights over
+  const pctOf = (x: number) => (sum.scope ? Math.round((100 * x) / sum.scope) : 0);
   return (
     <div className="viz-card">
       <h4>{domain === 'air' ? '✈' : '⚓'} {domain === 'air' ? 'Air control' : 'Sea control'} <Icon n="eye" size={12} style={{ opacity: 0.6 }} /></h4>
-      <ShareBar parts={parts} total={sum.scope} />
+      {held > 0 ? <ShareBar parts={parts} total={held} /> : <small className="muted">{'Nobody controls any of it yet.'}</small>}
+      <small className="muted ctl-note" data-tip="The bar above splits only the space someone controls or contests. The rest has no forces strong enough to hold it.">{'Held or contested'}: <b data-notr>{pctOf(held)}%</b> · {'Nobody'}: <span data-notr>{pctOf(free)}%</span></small>
       <Bars data={[...ns].sort((x, y) => (sum.total[y.id] ?? 0) - (sum.total[x.id] ?? 0)).map((n) => sl(n, Math.round(sum.total[n.id] ?? 0)))} />
       {sum.hot.length > 0 && <div className="hotspots">
         <span className="muted">🔥 {'Contested'}:</span>
