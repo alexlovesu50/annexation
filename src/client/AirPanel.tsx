@@ -1,3 +1,4 @@
+import { Glide } from './motion';
 // Air defense UI: rules of engagement, research, radar controls and the air-war log.
 import { useState } from 'react';
 import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, SAM_SALVOS, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS, INTERCEPT_RANGE_KM } from '../shared/data';
@@ -34,13 +35,10 @@ export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
       <div className="section"><h3><Icon n="airdef" size={14} />Air defense</h3>
-        <div className="col" style={{ gap: 4 }}>
-          {(Object.keys(POLICY) as AirPolicy[]).map((k) => (
-            <label key={k} className="row" style={{ fontSize: 13, alignItems: 'flex-start' }}>
-              <input type="radio" checked={policy === k} onChange={() => act({ t: 'setAirPolicy', policy: k })} />
-              <span><b>{POLICY[k][0]}</b> <span className="muted">— {POLICY[k][1]}</span></span>
-            </label>))}
-        </div>
+        <Glide className="seg airpolicy">{(Object.keys(POLICY) as AirPolicy[]).map((k) => (
+          <button key={k} className={policy === k ? 'on' : ''} data-tip={POLICY[k][1]} onClick={() => act({ t: 'setAirPolicy', policy: k })}>{POLICY[k][0]}</button>))}
+        </Glide>
+        <small className="muted airpolicy-note">{POLICY[policy][1]}</small>
         <span className="muted" style={{ fontSize: 12 }}>{bases} airbase{bases === 1 ? '' : 's'} · {radars.length} radar{radars.length === 1 ? '' : 's'} · {sams} SAM · {aaa} AAA</span>
       </div>
       <div className="section"><h3><Icon n="science" size={14} />Military research</h3>

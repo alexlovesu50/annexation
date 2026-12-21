@@ -222,9 +222,9 @@ export const KO: Record<string, string> = {
   // ---- air & space ----
   'Air defense': '방공', 'Military research': '군사 연구', 'Air war': '공중전', 'Air installations': '항공 시설',
   'Radars are adjusted outside combat movement.': '레이더는 전투 이동 단계 밖에서 조정해요.', 'Weapons free': '자유 교전',
-  'Engage every foreign aircraft your defenses detect.': '방공망이 탐지한 모든 외국 항공기와 교전해요.', 'Weapons tight': '제한 교전',
-  'Engage only aircraft entering your territory or attacking your forces.': '내 영토에 들어오거나 내 병력을 공격하는 항공기만 교전해요.',
-  'Never engage. Your defenses stay hidden.': '교전하지 않아요. 방공망이 숨겨진 채로 있어요.', 'Research in the purchasing sub-phase': '구매 단계에 연구',
+  'Engage every foreign aircraft your defenses detect.': '탐지한 외국 항공기와 모두 교전해요.', 'Weapons tight': '제한 교전',
+  'Engage only aircraft entering your territory or attacking your forces.': '영공 침범·공격 항공기만 교전해요.',
+  'Never engage. Your defenses stay hidden.': '교전 없이 방공망을 숨겨요.', 'Research in the purchasing sub-phase': '구매 단계에 연구',
   'One upgrade per track per turn': '분야마다 턴당 한 단계', 'Emitting · turn off': '전파 발신 중 · 끄기', '🎯 Track': '🎯 추적', 'Diplomacy · Culture · Economy · Military': '외교 · 문화 · 경제 · 군사', '🔄 Search': '🔄 수색',
   'Hold the beam on one bearing: full detection there, nothing elsewhere. For interception.': '빔을 한 방향에 고정: 그쪽은 최대 탐지, 다른 쪽은 못 봐요. 요격용.', 'Silent · turn on': '침묵 · 켜기',
   'Space': '우주', 'Research Space Launch': '우주 발사 연구', 'Launch low-orbit': '저궤도 발사', 'Geostationary satellites cannot see the polar regions.': '정지궤도 위성은 극지방을 볼 수 없어요.',
