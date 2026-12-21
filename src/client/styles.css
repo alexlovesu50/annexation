@@ -621,55 +621,26 @@ table.mkt th { font-weight: 500; color: var(--muted, #94a3b8); }
 button.danger { background: #b91c1c; color: #fff; }
 .radarmode button.on { background: var(--accent, #f5b62a); color: #111; opacity: 1; }
 
-/* ---------- opening title (Intro.tsx): ~3 s, transforms and opacity only ---------- */
+/* ---------- opening title (Intro.tsx): emblem + name over the Earth's night side; transforms and opacity only ---------- */
 .intro { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden; cursor: pointer;
-  background: radial-gradient(60% 50% at 50% 45%, #1a1f4d 0%, #0a0e24 55%, #04060f 100%); transition: opacity .45s ease; }
-.intro::before, .intro::after { content: ''; position: absolute; width: 90vmax; height: 90vmax; border-radius: 50%; opacity: .35; pointer-events: none; will-change: transform, opacity; }
-.intro::before { background: radial-gradient(closest-side, rgba(43,184,255,.9), rgba(43,184,255,.35) 45%, transparent); left: -40vmax; top: -40vmax; animation: introGlow 3s ease-in-out both; }
-.intro::after { background: radial-gradient(closest-side, rgba(196,59,255,.9), rgba(196,59,255,.35) 45%, transparent); right: -40vmax; bottom: -40vmax; animation: introGlow 3s ease-in-out .2s both; }
+  background: radial-gradient(90% 30% at 50% 22%, #0e1424 0%, #05070d 100%) #05070d; transition: opacity .45s ease; }
 .intro.leaving { opacity: 0; }
-.intro:not(.go), .intro:not(.go) *, .intro:not(.go)::before, .intro:not(.go)::after, .intro:not(.go) *::before { animation-play-state: paused !important; }
-.intro.leaving .intro-stage { transform: scale(1.06); }
-.intro-grid { position: absolute; left: -50%; right: -50%; bottom: -10%; height: 55%; pointer-events: none; opacity: .5;
-  transform: perspective(420px) rotateX(62deg); transform-origin: 50% 0; overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%); mask-image: linear-gradient(to bottom, transparent, #000 40%);
-  animation: introFadeIn .9s ease-out both; }
-.intro-grid::before { content: ''; position: absolute; left: 0; right: 0; top: -96px; bottom: 0; will-change: transform;
-  background-image: linear-gradient(rgba(56,225,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(56,225,255,.35) 1px, transparent 1px);
-  background-size: 48px 48px; animation: introGridSlide 1.5s linear infinite; }
-.intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; transition: transform .45s ease; }
-.intro-orbit { position: relative; width: min(300px, 74vw); aspect-ratio: 1; }
-.intro-emblem { position: absolute; left: 50%; top: 50%; width: 40%; height: 40%; transform: translate(-50%, -50%);
-  filter: drop-shadow(0 0 10px rgba(120,160,255,.75)) drop-shadow(0 0 26px rgba(196,59,255,.45));
-  will-change: transform, opacity; animation: introEmblem .7s cubic-bezier(.2,1.4,.4,1) both; }
-.intro-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.intro-links line { stroke-width: 1.8; stroke-dasharray: 40; stroke-dashoffset: 40; animation: introLine .5s ease-out both; }
-.intro-links .l0 { animation-delay: .45s; } .intro-links .l1 { animation-delay: .65s; } .intro-links .l2 { animation-delay: .85s; } .intro-links .l3 { animation-delay: 1.05s; }
-.intro-pillar { position: absolute; width: 30%; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--c);
-  font: 700 clamp(10px, 2.6vw, 13px)/1 Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase;
-  text-shadow: 0 0 8px var(--c); will-change: transform, opacity; animation: introPop .5s cubic-bezier(.2,1.5,.4,1) both; animation-delay: calc(.5s + var(--i) * .2s); }
-.intro-pillar.p0 { left: 0; top: 0; } .intro-pillar.p1 { right: 0; top: 0; } .intro-pillar.p2 { right: 0; bottom: 0; } .intro-pillar.p3 { left: 0; bottom: 0; }
-.intro-pillar-icon { width: 64%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 22%;
-  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 28%, transparent), rgba(6,10,24,.85) 70%);
-  border: 1.5px solid var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 70%, transparent), inset 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); }
-.intro-pillar-icon svg { width: 62%; height: 62%; filter: drop-shadow(0 0 4px var(--c)); }
-.intro-title { margin: 6px 0 0; font: 900 clamp(30px, 9vw, 56px)/1 Inter, sans-serif; letter-spacing: .18em; padding-left: .18em;
-  background: linear-gradient(90deg, #38e1ff, #a78bfa 45%, #ff4fd8); -webkit-background-clip: text; background-clip: text; color: transparent; position: relative; }
-.intro-title::before { content: ''; position: absolute; inset: -30% -6%; z-index: -1; pointer-events: none;
-  background: radial-gradient(50% 50% at 50% 50%, rgba(167,139,250,.35), transparent 70%); animation: introFade .8s ease 1.3s both; }
-.intro-title span { display: inline-block; background: inherit; -webkit-background-clip: text; background-clip: text;
-  will-change: transform, opacity; animation: introLetter .45s cubic-bezier(.2,1.3,.4,1) both; animation-delay: calc(1.25s + var(--i) * .05s); }
-.intro-tag { margin: 0; color: #b8c4ff; font: 600 clamp(10px, 2.8vw, 13px)/1 Inter, sans-serif; letter-spacing: .3em; text-transform: uppercase;
-  opacity: .85; animation: introFade .6s ease 1.9s both; }
-@keyframes introGlow { 0% { opacity: 0; transform: scale(.7); } 60% { opacity: .4; } 100% { opacity: .3; transform: scale(1); } }
-@keyframes introFadeIn { from { opacity: 0; } }
-@keyframes introGridSlide { to { transform: translateY(96px); } }
-@keyframes introEmblem { from { opacity: 0; transform: translate(-50%, -50%) scale(.4) rotate(-30deg); } to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); } }
-@keyframes introLine { to { stroke-dashoffset: 0; } }
-@keyframes introPop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
-@keyframes introLetter { from { opacity: 0; transform: translateY(14px) scale(.8); } to { opacity: 1; transform: none; } }
-@keyframes introFade { from { opacity: 0; transform: translateY(6px); } to { opacity: .85; transform: none; } }
-.intro.reduced *, .intro.reduced::before, .intro.reduced::after { animation-duration: .01s !important; animation-delay: 0s !important; }
+.intro:not(.go), .intro:not(.go) * { animation-play-state: paused !important; }
+.intro-earth { position: absolute; left: 50%; bottom: 0; width: max(100vw, 150vh); aspect-ratio: 1600 / 460; pointer-events: none;
+  background: #05070d url(/assets/earth/horizon.jpg) center top / 100% 100% no-repeat;
+  transform: translate(-50%, 0); will-change: transform, opacity; animation: introEarth 2.4s cubic-bezier(.2,.7,.2,1) both; }
+.intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 14vh;
+  transition: transform .45s ease, opacity .45s ease; }
+.intro.leaving .intro-stage { transform: translateY(-8px); }
+.intro-emblem { width: clamp(64px, 18vw, 96px); height: auto; will-change: transform, opacity; animation: introRise .9s ease-out .15s both; }
+.intro-title { margin: 4px 0 0; font: 800 clamp(28px, 8.5vw, 52px)/1 Inter, sans-serif; letter-spacing: .22em; padding-left: .22em;
+  color: #e9edf5; will-change: transform, opacity; animation: introRise .9s ease-out .45s both; }
+.intro-tag { margin: 0; color: #9fb0cc; font: 600 clamp(10px, 2.8vw, 13px)/1 Inter, sans-serif; letter-spacing: .3em; text-transform: uppercase;
+  animation: introFade .8s ease-out .9s both; }
+@keyframes introEarth { from { opacity: 0; transform: translate(-50%, 6%); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes introRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes introFade { from { opacity: 0; } to { opacity: .9; } }
+.intro.reduced *, .intro.reduced .intro-earth { animation-duration: .01s !important; animation-delay: 0s !important; }
 .title-emblem { vertical-align: -8px; margin-right: 10px; filter: drop-shadow(0 0 6px rgba(167,139,250,.7)); }
 
 /* ---------- charts (charts.tsx) ---------- */
@@ -1145,17 +1116,4 @@ html.calm button.pulse.urgent { animation: calmPulse 1s ease-in-out infinite, re
 @keyframes calmPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(201,164,100,.4); } 50% { box-shadow: 0 0 0 6px rgba(201,164,100,0); } }
 html.calm .bench .seats i.by { background: #6d9cb4; box-shadow: none; }
 html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
-/* the opening title, calmer: no neon gradient text, softer glows and grid */
-html.calm .intro { background: radial-gradient(60% 50% at 50% 45%, #232832 0%, #171a20 60%, #101216 100%); }
-html.calm .intro::before { background: radial-gradient(closest-side, rgba(127,167,160,.45), transparent); }
-html.calm .intro::after { background: radial-gradient(closest-side, rgba(152,147,181,.4), transparent); }
-html.calm .intro-grid::before { background-image: linear-gradient(rgba(160,175,190,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(160,175,190,.14) 1px, transparent 1px); }
-html.calm .intro-title { background: none; color: #dfe3e8; }
-html.calm .intro-title span { background: none; color: inherit; }
-html.calm .intro-title::before { background: radial-gradient(50% 50% at 50% 50%, rgba(201,164,100,.14), transparent 70%); }
-html.calm .intro-tag { color: #9aa3b0; }
-html.calm .intro-pillar { text-shadow: none; }
-html.calm .intro-pillar-icon { box-shadow: none; background: rgba(28,32,39,.9); }
-html.calm .intro-pillar-icon svg { filter: none; }
-html.calm .intro-emblem { filter: drop-shadow(0 6px 16px rgba(0,0,0,.5)); }
 .tg-hint { margin: 4px 0 0; font-size: 12px; line-height: 1.45; }
