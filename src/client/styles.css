@@ -1276,3 +1276,9 @@ p, small, li, .muted, label, h3, h4, td { text-wrap: pretty; }
 .nc-op { font-size: 12px; } .nc-foot { padding: 8px 14px 4px; font-size: 11.5px; }
 .modal.nationcard { background: rgba(17, 22, 32, .97); max-height: 86vh; }
 html.calm .modal.nationcard { background: #1d2128; }
+/* notices that lead somewhere */
+.toastcard.go { cursor: pointer; }
+.toastgo { flex: none; font-size: 11.5px; font-weight: 600; color: var(--accent); padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); white-space: nowrap; }
+.toasts:not(.open) .toastcard.back .toastgo { opacity: 0; }
+.section.flash { animation: sectionFlash 1.5s ease-out; }
+@keyframes sectionFlash { 0%, 30% { box-shadow: 0 0 0 2px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 50%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }

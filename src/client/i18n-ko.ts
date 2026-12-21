@@ -656,6 +656,7 @@ export const KO: Record<string, string> = {
   "No damage": "피해 없음",
   "Miss": "빗나감",
   "Destroyed": "파괴",
+  "Go there": "바로가기",
   "Neutral state": "중립국",
   "Merchant republic": "상업 공화국",
   "Expansionist empire": "팽창 제국",

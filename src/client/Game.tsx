@@ -57,6 +57,18 @@ const PHASE_LABEL: Record<GameState['phase'], string> = {
 };
 
 type Tab = 'command' | 'nation' | 'military' | 'economy' | 'science' | 'assembly' | 'trade' | 'chat';
+/** Where a system notice's action is taken, if it asks for one. */
+function toastRoute(text: string): { tab: Tab; el?: string } | null {
+  if (text.startsWith('⚖')) return { tab: 'assembly', el: '.section.court' };
+  if (text.startsWith('🗳') && text.includes('asks you to allow')) return { tab: 'assembly', el: '.section.referendum' };
+  if (text.startsWith('📜') && /proposes|expired/.test(text)) return { tab: 'assembly', el: '.section.treaties' };
+  if (/sent you a trade offer|declined your trade|Trade accepted/.test(text)) return { tab: 'trade' };
+  if (text.startsWith('🔬')) return { tab: 'science' };
+  if (/^Upkeep due/.test(text)) return { tab: 'command', el: '.turnguide' };
+  if (/^💸|bond/i.test(text)) return { tab: 'economy' };
+  if (/calls for negotiation/.test(text)) return { tab: 'command' };
+  return null;
+}
 /** Short form for the top bar: 1234 → 1.2k, 156.4 → 156, 24.7 stays. */
 const compact = (v: number) => (Math.abs(v) >= 9999 ? Math.round(v / 1000) + 'k' : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
 const TAB_ICON: Record<Tab, string> = { command: '⚡', nation: '🏛', military: '🛡', economy: '💰', science: '🔬', assembly: '🕊', trade: '⇄', chat: '💬' };
@@ -237,11 +249,16 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     setPendingDest(null);
   };
 
+  // notices that ask for an action open the panel where it is done
+  const goTo = (r: { tab: Tab; el?: string }) => {
+    setTab(r.tab); setFolded(false);
+    if (r.el) setTimeout(() => { const el = document.querySelector(r.el!); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('flash'); setTimeout(() => el?.classList.remove('flash'), 1600); }, 120);
+  };
   const toastFrom = useRef<number | null>(null);
   useEffect(() => {
     const lastId = s.chat.at(-1)?.id ?? 0;
     if (toastFrom.current === null) { toastFrom.current = lastId; return; }
-    s.chat.filter((m) => m.id > toastFrom.current! && m.from === 'system' && (!m.to || m.to.includes(me))).forEach((m) => pushToast(m.text));
+    s.chat.filter((m) => m.id > toastFrom.current! && m.from === 'system' && (!m.to || m.to.includes(me))).forEach((m) => { const r = toastRoute(m.text); pushToast(m.text, 'event', r ? 9000 : 6500, r ? () => goTo(r) : undefined); });
     toastFrom.current = lastId;
   }, [s.chat, me]);
   const unreadChat = s.chat.filter((m) => m.id > seenChat && m.from !== me).length;

@@ -185,7 +185,7 @@ export function TreatiesSection({ s, p }: { s: GameState; p: Player }) {
   const world = all.filter((t) => !t.parties.includes(p.id) && t.status === 'in_force');
   const past = all.filter((t) => t.status === 'ended' && t.parties.includes(p.id)).slice(-4).reverse();
   return (
-    <div className="section">
+    <div className="section treaties">
       <h3><Icon n="flag" size={14} />Treaties</h3>
       {forMe.map((t) => <TreatyDoc key={t.id} s={s} p={p} t={t} />)}
       {mine.map((t) => <TreatyDoc key={t.id} s={s} p={p} t={t} />)}

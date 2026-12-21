@@ -93,13 +93,13 @@ export function Translate({ text, script, className, ms = 900, delay = 0 }: { te
 }
 
 // ---------- 3. toast stack ----------
-export interface ToastItem { id: number; text: string; kind: 'info' | 'error' | 'event'; at: number }
+export interface ToastItem { id: number; text: string; kind: 'info' | 'error' | 'event'; at: number; go?: () => void }
 let toasts: ToastItem[] = [];
 let toastSeq = 0;
 const toastSubs = new Set<() => void>();
 const emit = () => toastSubs.forEach((f) => f());
-export function pushToast(text: string, kind: ToastItem['kind'] = 'event', ms = kind === 'error' ? 4500 : 6500) {
-  const item = { id: ++toastSeq, text, kind, at: Date.now() };
+export function pushToast(text: string, kind: ToastItem['kind'] = 'event', ms = kind === 'error' ? 4500 : 6500, go?: () => void) {
+  const item = { id: ++toastSeq, text, kind, at: Date.now(), go };
   toasts = [item, ...toasts].slice(0, 8);
   emit();
   setTimeout(() => dismissToast(item.id), ms);
@@ -119,8 +119,10 @@ export function ToastStack() {
       {list.map(({ item, leaving }) => {
         const i = leaving ? live : live++;
         return (
-          <div key={item.id} className={'toastcard ' + item.kind + (i > 0 ? ' back' : '') + (leaving ? ' leaving' : '') + (i >= 4 ? ' hidden' : '')} style={{ ['--i' as string]: i }}>
+          <div key={item.id} className={'toastcard ' + item.kind + (item.go ? ' go' : '') + (i > 0 ? ' back' : '') + (leaving ? ' leaving' : '') + (i >= 4 ? ' hidden' : '')} style={{ ['--i' as string]: i }}
+            onClick={item.go && (open || i === 0) ? (e) => { e.stopPropagation(); item.go!(); dismissToast(item.id); } : undefined}>
             <span className="grow">{item.text}</span>
+            {item.go && <span className="toastgo">{'Go there'} ›</span>}
             <button className="small toastx" aria-label="Dismiss" onClick={(e) => { e.stopPropagation(); dismissToast(item.id); }}>✕</button>
           </div>
         );
