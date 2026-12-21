@@ -87,10 +87,14 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [sheet, setSheet] = useState(() => typeof matchMedia === 'function' && matchMedia(sheetQuery).matches);
   useEffect(() => { const m = matchMedia(sheetQuery); const h = () => setSheet(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, []);
   const [tall, setTall] = useState(false);
-  const panelUp = () => { if (folded) setFolded(false); else if (sheet) setTall(true); };
-  const panelDown = () => { if (tall) setTall(false); else setFolded(true); };
-  const swipe = useRef<number | null>(null);
-  const swiped = useRef(false);
+  // drag the grip: the sheet follows the finger, then settles on the nearest height (a quick flick moves one step)
+  const drag = useRef<{ y0: number; h0: number; t0: number; game: HTMLElement; moved: boolean; from: 0 | 1 | 2 } | null>(null);
+  const heights = () => {
+    const vh = innerHeight, upright = matchMedia('(orientation: portrait) and (min-width: 601px)').matches;
+    return [72, vh * (upright ? 0.4 : 0.46), vh - 120];
+  };
+  const dragged = useRef(false);
+  const settle = (level: 0 | 1 | 2) => { setFolded(level === 0); setTall(level === 2); };
   const [mode, setMode] = useState<MapMode>('political');
   useEffect(() => { const h = (e: Event) => { setMode((e as CustomEvent<MapMode>).detail); setFolded(true); setTall(false); }; window.addEventListener('annex:mapmode', h); return () => window.removeEventListener('annex:mapmode', h); }, []);
   const [view, setView] = useState<'globe' | 'flat'>(() => (localStorage.getItem('annex.view') === 'flat' ? 'flat' : 'globe'));
@@ -308,12 +312,34 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           </div>
         </div>
         <div className={'side' + (folded ? ' folded' : '') + (sheet && tall && !folded ? ' tall' : '')}>
-          <button className="foldbtn" aria-label={folded ? 'Open the command panel' : sheet && !tall ? 'Raise the command panel' : 'Lower the command panel'}
-            data-tip={sheet ? (folded ? 'Tap or swipe up to open' : tall ? 'Tap or swipe down to shrink' : 'Tap or swipe up for more · swipe down to lower') : undefined}
-            onPointerDown={(e) => { swipe.current = e.clientY; swiped.current = false; }}
-            onPointerUp={(e) => { const y0 = swipe.current; swipe.current = null; if (y0 === null || !sheet) return; const dy = e.clientY - y0; if (Math.abs(dy) > 24) { swiped.current = true; if (dy < 0) panelUp(); else panelDown(); } }}
-            onClick={() => { if (swiped.current) { swiped.current = false; return; } if (!sheet) { setFolded(!folded); return; } if (!tall) panelUp(); else panelDown(); }}><span className="grip" />{folded ? '▴' : tall || !sheet ? '▾' : '▴'}</button>
-          {sheet && !folded && <button className="sheetdown small" aria-label="Lower the command panel" data-tip={tall ? 'Back to half height' : 'Lower the panel'} onClick={panelDown}>▾</button>}
+          <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Drag to resize the command panel'}
+            data-tip={sheet ? 'Drag up or down to resize' : undefined}
+            onPointerDown={(e) => {
+              if (!sheet) return;
+              const side = (e.currentTarget as HTMLElement).closest('.side') as HTMLElement, game = side.closest('.game') as HTMLElement;
+              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+              drag.current = { y0: e.clientY, h0: side.getBoundingClientRect().height, t0: performance.now(), game, moved: false, from: folded ? 0 : tall ? 2 : 1 };
+            }}
+            onPointerMove={(e) => {
+              const d = drag.current; if (!d) return;
+              const dy = e.clientY - d.y0;
+              if (!d.moved && Math.abs(dy) < 6) return;
+              if (!d.moved) { d.moved = true; d.game.classList.add('sheet-drag'); if (folded) setFolded(false); }
+              const [, , top] = heights();
+              d.game.style.setProperty('--side-h', Math.max(72, Math.min(top, d.h0 - dy)) + 'px');
+            }}
+            onPointerUp={(e) => {
+              const d = drag.current; drag.current = null; if (!d) return;
+              d.game.classList.remove('sheet-drag'); d.game.style.removeProperty('--side-h');
+              if (!d.moved) return;
+              dragged.current = true;
+              const dy = e.clientY - d.y0, fast = Math.abs(dy) > 30 && performance.now() - d.t0 < 260;
+              const hs = heights(), h = d.h0 - dy;
+              const near = hs.reduce((b, x, i) => (Math.abs(x - h) < Math.abs(hs[b] - h) ? i : b), 0) as 0 | 1 | 2;
+              settle(near === d.from && fast ? (Math.max(0, Math.min(2, d.from + (dy < 0 ? 1 : -1))) as 0 | 1 | 2) : near);
+            }}
+            onPointerCancel={() => { const d = drag.current; drag.current = null; if (d) { d.game.classList.remove('sheet-drag'); d.game.style.removeProperty('--side-h'); } }}
+            onClick={() => { if (dragged.current) { dragged.current = false; return; } if (!sheet) setFolded(!folded); else if (folded) settle(1); }}><span className="grip" />{folded ? '▴' : '▾'}</button>
           {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
           <Glide className="tabs">
             {(['command', 'nation', 'military', 'economy', 'science', 'assembly', 'trade', 'chat'] as Tab[]).map((t) => (

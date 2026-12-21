@@ -656,6 +656,8 @@ export const KO: Record<string, string> = {
   "No damage": "피해 없음",
   "Miss": "빗나감",
   "Destroyed": "파괴",
+  "Drag to resize the command panel": "끌어서 명령 창 크기 바꾸기",
+  "Drag up or down to resize": "위아래로 끌어서 크기를 바꿔요",
   "What to do": "할 일 보기",
   "Hide help": "설명 접기",
   "A new city brings people: your population grows by this much at the next turn": "새 도시는 사람을 데려와요: 다음 턴에 인구가 이만큼 늘어요",
