@@ -6,26 +6,27 @@ export interface UnitSpec {
   cost: { dev: number; grain: number; iron: number; oil: number };
   move: number;
   tactical: string;
+  /** Development paid every turn to keep the unit: soldiers are cheap to keep, heavy ships and aircraft dear. */
   upkeep: number;
 }
 
 // Manual 6.4.0, Table 3 (PO = grain, ST = steel/iron, OI = oil)
 export const UNITS: Record<UnitType, UnitSpec> = {
-  infantry:   { name: 'Infantry',          domain: 'land', cost: { dev: 1,  grain: 1, iron: 0, oil: 0 }, move: 1, upkeep: 1, tactical: 'Move 1 straight, attack 1 diagonal. Supported jump.' },
+  infantry:   { name: 'Infantry',          domain: 'land', cost: { dev: 1,  grain: 1, iron: 0, oil: 0 }, move: 1, upkeep: 0.5, tactical: 'Move 1 straight, attack 1 diagonal. Supported jump.' },
   mech:       { name: 'Mechanized Inf.',   domain: 'land', cost: { dev: 6,  grain: 1, iron: 1, oil: 0 }, move: 2, upkeep: 1, tactical: 'Move & attack diagonally (bishop).' },
-  general:    { name: 'General',           domain: 'land', cost: { dev: 12, grain: 4, iron: 0, oil: 0 }, move: 3, upkeep: 1, tactical: 'Moves like a queen, attacks like a king. May move two units within 2 squares.' },
-  tank:       { name: 'Tank',              domain: 'land', cost: { dev: 4,  grain: 0, iron: 3, oil: 1 }, move: 2, upkeep: 1, tactical: 'Rook. Armored vs infantry. Tank blitz.' },
-  artillery:  { name: 'Artillery',         domain: 'land', cost: { dev: 2,  grain: 1, iron: 2, oil: 0 }, move: 1, upkeep: 1, tactical: 'Knight. Ranged attack (may stay in place).' },
-  cruiser:    { name: 'Cruiser',           domain: 'sea',  cost: { dev: 10, grain: 1, iron: 6, oil: 2 }, move: 2, upkeep: 2, tactical: 'Rook. Gives armor to diagonal neighbours.' },
-  destroyer:  { name: 'Destroyer',         domain: 'sea',  cost: { dev: 6,  grain: 1, iron: 4, oil: 1 }, move: 2, upkeep: 1, tactical: 'Bishop, plus move 1 straight.' },
-  battleship: { name: 'Battleship',        domain: 'sea',  cost: { dev: 16, grain: 2, iron: 10, oil: 3 }, move: 2, upkeep: 3, tactical: 'Knight. Armored.' },
-  carrier:    { name: 'Aircraft Carrier',  domain: 'sea',  cost: { dev: 18, grain: 3, iron: 8, oil: 4 }, move: 2, upkeep: 3, tactical: 'King move, no attack. Carries 4 aircraft.' },
+  general:    { name: 'General',           domain: 'land', cost: { dev: 12, grain: 4, iron: 0, oil: 0 }, move: 3, upkeep: 2, tactical: 'Moves like a queen, attacks like a king. May move two units within 2 squares.' },
+  tank:       { name: 'Tank',              domain: 'land', cost: { dev: 4,  grain: 0, iron: 3, oil: 1 }, move: 2, upkeep: 1.5, tactical: 'Rook. Armored vs infantry. Tank blitz.' },
+  artillery:  { name: 'Artillery',         domain: 'land', cost: { dev: 2,  grain: 1, iron: 2, oil: 0 }, move: 1, upkeep: 0.8, tactical: 'Knight. Ranged attack (may stay in place).' },
+  cruiser:    { name: 'Cruiser',           domain: 'sea',  cost: { dev: 10, grain: 1, iron: 6, oil: 2 }, move: 2, upkeep: 3, tactical: 'Rook. Gives armor to diagonal neighbours.' },
+  destroyer:  { name: 'Destroyer',         domain: 'sea',  cost: { dev: 6,  grain: 1, iron: 4, oil: 1 }, move: 2, upkeep: 1.5, tactical: 'Bishop, plus move 1 straight.' },
+  battleship: { name: 'Battleship',        domain: 'sea',  cost: { dev: 16, grain: 2, iron: 10, oil: 3 }, move: 2, upkeep: 4.5, tactical: 'Knight. Armored.' },
+  carrier:    { name: 'Aircraft Carrier',  domain: 'sea',  cost: { dev: 18, grain: 3, iron: 8, oil: 4 }, move: 2, upkeep: 5, tactical: 'King move, no attack. Carries 4 aircraft.' },
   submarine:  { name: 'Submarine',         domain: 'sea',  cost: { dev: 8,  grain: 0, iron: 3, oil: 3 }, move: 2, upkeep: 2, tactical: 'Blitz up to 2 straight. Armor piercing.' },
-  transport:  { name: 'Transport',         domain: 'sea',  cost: { dev: 3,  grain: 1, iron: 2, oil: 0 }, move: 2, upkeep: 1, tactical: 'Does not fight. Carries 4 land units.' },
-  fighter:    { name: 'Fighter',           domain: 'air',  cost: { dev: 10, grain: 1, iron: 2, oil: 7 }, move: 4, upkeep: 2, tactical: 'Queen. Flyby attack. Carries 1 infantry.' },
-  sam:        { name: 'SAM Battery',       domain: 'land', cost: { dev: 6,  grain: 0, iron: 2, oil: 1 }, move: 1, upkeep: 1, tactical: 'King move. Fires on aircraft within 2 squares without moving. Cannot attack ground units.' },
-  aaa:        { name: 'Anti-Air Gun',      domain: 'land', cost: { dev: 3,  grain: 1, iron: 1, oil: 0 }, move: 1, upkeep: 1, tactical: 'King move. Shoots down adjacent aircraft. Cannot attack ground units.' },
-  bomber:     { name: 'Bomber',            domain: 'air',  cost: { dev: 5,  grain: 0, iron: 0, oil: 3 }, move: 6, upkeep: 2, tactical: 'Move 1 straight; hits every enemy in 3x3. Carries 1 land unit.' },
+  transport:  { name: 'Transport',         domain: 'sea',  cost: { dev: 3,  grain: 1, iron: 2, oil: 0 }, move: 2, upkeep: 0.8, tactical: 'Does not fight. Carries 4 land units.' },
+  fighter:    { name: 'Fighter',           domain: 'air',  cost: { dev: 10, grain: 1, iron: 2, oil: 7 }, move: 4, upkeep: 2.5, tactical: 'Queen. Flyby attack. Carries 1 infantry.' },
+  sam:        { name: 'SAM Battery',       domain: 'land', cost: { dev: 6,  grain: 0, iron: 2, oil: 1 }, move: 1, upkeep: 1.2, tactical: 'King move. Fires on aircraft within 2 squares without moving. Cannot attack ground units.' },
+  aaa:        { name: 'Anti-Air Gun',      domain: 'land', cost: { dev: 3,  grain: 1, iron: 1, oil: 0 }, move: 1, upkeep: 0.6, tactical: 'King move. Shoots down adjacent aircraft. Cannot attack ground units.' },
+  bomber:     { name: 'Bomber',            domain: 'air',  cost: { dev: 5,  grain: 0, iron: 0, oil: 3 }, move: 6, upkeep: 3, tactical: 'Move 1 straight; hits every enemy in 3x3. Carries 1 land unit.' },
 };
 
 export const UNIT_ORDER: UnitType[] = [

@@ -9,7 +9,7 @@ import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COS
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { reachAll, type PathResult } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
-import { capitalLocation, cityTotal, isFriendlyTile, movesLeft, reachLeft, RAID_LABEL, raidTargetsAt, unfriendlyOwners, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
+import { capitalLocation, cityTotal, money, priceOf, isFriendlyTile, movesLeft, reachLeft, RAID_LABEL, raidTargetsAt, unfriendlyOwners, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
 import { ownedEnrichment } from '../shared/engine/economy';
 import { validUnitPlacement } from '../shared/engine/setup';
 import { styleLabel } from '../shared/bot/styles';
@@ -783,7 +783,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
       <div className="buildgrid">
         {items.map((it, i) => (
           <div key={i} style={{ display: 'contents' }}>
-            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <Cost c={it.cost} have={p.res} /></span>
+            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <Cost c={it.cost} have={p.res} />{UNITS[it.item as UnitType] && <small className="muted upk" data-tip="Upkeep: development paid every turn to keep this unit"><Icon n="upkeep" size={12} />{money(UNITS[it.item as UnitType].upkeep * priceOf(p))}</small>}</span>
             <button className={'small' + (!canAfford(it.cost, p.res) ? ' cantpay' : UNITS[it.item as UnitType] && slotsLeft > 0 ? ' primary pulse' : '')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via, nukeKind: it.nukeKind })}>Buy</button>
           </div>))}
       </div>
