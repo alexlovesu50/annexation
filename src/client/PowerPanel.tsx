@@ -3,7 +3,8 @@ import { controlSummary, type Domain } from '../shared/engine/control';
 // Hard-power dashboard: compares nations on economy, population, science and defence.
 // Fair intelligence: the map (cities, resource sources), technology and satellites in orbit are public;
 // other nations' forces count only where you can see them (fog of war), marked "≥ seen".
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { territoriesOf } from './CityValue';
 import { TECH_MAX, TECH_TRACKS, UNITS, tileYield } from '../shared/data';
 import { TILES } from '../shared/map';
 import type { GameState, UnitType } from '../shared/types';
@@ -18,7 +19,7 @@ const PEOPLE_PER_CITY_M = 1.2; // people per city, in millions (a city stands fo
 
 export interface NationPower {
   id: string; name: string; color: string; me: boolean; capital: string;
-  cities: number; pop: number;
+  cities: number; pop: number; old: number | null; foreign: number | null; growth: number | null; // pop in millions; shares 0-1; growth % a year
   income: { dev: number; grain: number; iron: number; oil: number; uranium: number };
   tech: number; techMax: number; space: boolean; enrich: boolean; science: number;
   land: number; sea: number; air: number; airdef: number; missiles: number; satellites: number;
@@ -26,6 +27,14 @@ export interface NationPower {
   fogged: boolean;  // forces counted only where seen
   index: number;    // 0-100 composite
   parts: [number, number, number, number]; // economy, military, population, science, each 0-100 of the strongest
+}
+
+/** Population change over the last year (4 turns), in % — or over what history there is. */
+function growthOf(h?: { turn: number; pop: number }[]) {
+  if (!h || h.length < 2) return null;
+  const a = h[Math.max(0, h.length - 5)], b = h[h.length - 1];
+  const turns = b.turn - a.turn;
+  return turns > 0 && a.pop > 0 ? Math.round(((b.pop / a.pop) ** (4 / turns) - 1) * 1000) / 10 : null;
 }
 
 export function nationPower(s: GameState, me: string): NationPower[] {
@@ -55,7 +64,8 @@ export function nationPower(s: GameState, me: string): NationPower[] {
     out.push({
       id: p.id, name: p.name, color: p.color, me: p.id === me,
       capital: p.capitalTile !== null ? TILES[p.capitalTile].name : '—',
-      cities, pop: Math.round(cities * PEOPLE_PER_CITY_M), income: inc,
+      cities, pop: Math.round((p.soc?.pop ?? cities * PEOPLE_PER_CITY_M) * 10) / 10, income: inc,
+      old: p.soc ? p.soc.old : null, foreign: p.soc ? p.soc.foreign : null, growth: growthOf(p.soc?.hist),
       tech, techMax, space: !!(p.hasSpace || p.space?.unlocked.length), enrich: p.hasEnrichTech,
       science: tech + (p.space?.unlocked.length ?? (p.hasSpace ? 2 : 0)) + (p.hasEnrichTech ? 2 : 0),
       land: count((t) => LAND.includes(t)), sea: count((t) => UNITS[t].domain === 'sea'), air: count((t) => UNITS[t].domain === 'air'),
@@ -84,7 +94,10 @@ const GROUPS: { title: string; icon: IconName; rows: Row[] }[] = [
   ] },
   { title: 'Population', icon: 'people', rows: [
     { icon: 'city', label: 'Cities', tip: 'Every city on the map. Cities are public knowledge.', get: (n) => n.cities },
-    { icon: 'people', label: 'Population (M)', tip: `About ${PEOPLE_PER_CITY_M} million people per city.`, get: (n) => n.pop },
+    { icon: 'people', label: 'Population (M)', tip: 'People living in the nation, in millions.', get: (n) => n.pop },
+    { icon: 'people', label: 'Growth / year', tip: 'Births, deaths and migration over the last year.', get: (n) => n.growth ?? 0, fmt: (n) => (n.growth === null ? '—' : `${n.growth > 0 ? '+' : ''}${n.growth}%`) },
+    { icon: 'people', label: 'Aged 65+', tip: 'Older people work less and cost more in pensions and care.', get: (n) => Math.round((n.old ?? 0) * 100), fmt: (n) => (n.old === null ? '—' : `${Math.round(n.old * 100)}%`) },
+    { icon: 'people', label: 'Born abroad', tip: 'Share of the people who immigrated.', get: (n) => Math.round((n.foreign ?? 0) * 100), fmt: (n) => (n.foreign === null ? '—' : `${Math.round(n.foreign * 100)}%`) },
   ] },
   { title: 'Science & technology', icon: 'science', rows: [
     { icon: 'airdef', label: 'Air-war tech', tip: 'Radar, SAM, avionics, jamming and stealth levels combined.', get: (n) => n.tech, fmt: (n) => `${n.tech}/${n.techMax}` },
@@ -177,6 +190,15 @@ function PowerCharts({ s, ns, onClose }: { s: GameState; ns: NationPower[]; onCl
         <h4><Icon n="battle" /> Forces <Icon n="eye" size={12} style={{ opacity: 0.6 }} /></h4>
         <Bars data={[...ns].sort((x, y) => y.military - x.military).map((n) => sl(n, n.military))} />
       </div>
+      <div className="viz-card">
+        <h4><Icon n="people" /> {'Population'}</h4>
+        <Bars data={[...ns].sort((x, y) => y.pop - x.pop).map((n) => sl(n, n.pop))} unit="M" />
+        <div className="popstats">
+          {ns.map((n) => <span key={n.id} className={n.me ? 'me' : ''}><i style={{ background: n.color }} /><b data-notr>{n.name}</b>
+            <small data-notr>{n.growth === null ? '—' : `${n.growth > 0 ? '+' : ''}${n.growth}%`} · 65+ {n.old === null ? '—' : Math.round(n.old * 100) + '%'} · ✈ {n.foreign === null ? '—' : Math.round(n.foreign * 100) + '%'}</small></span>)}
+          <small className="muted">{'Growth a year · aged 65+ · born abroad'}</small>
+        </div>
+      </div>
       <ControlCard s={s} ns={ns} domain="air" onClose={onClose} />
       <ControlCard s={s} ns={ns} domain="sea" onClose={onClose} />
       <div className="viz-card wide">
@@ -184,6 +206,7 @@ function PowerCharts({ s, ns, onClose }: { s: GameState; ns: NationPower[]; onCl
         <CityMap s={s} />
         <Donut size={96} data={ns.map((n) => sl(n, n.cities))} center={<b>{ns.reduce((a, n) => a + n.cities, 0)}</b>} unit=" 🏙" />
       </div>
+      {me && <CityRanking s={s} me={me.id} onClose={onClose} />}
     </div>
   );
 }
@@ -209,6 +232,53 @@ function ControlCard({ s, ns, domain, onClose }: { s: GameState; ns: NationPower
         {sum.hot.map((t) => <button key={t} className="small" onClick={() => { window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: domain })); window.dispatchEvent(new CustomEvent('annex:select', { detail: t })); onClose(); }}>{TILES[t].name}</button>)}
       </div>}
       <button className="small" onClick={() => { window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: domain })); onClose(); }}>🗺 {'Show on the map'}</button>
+    </div>
+  );
+}
+
+type SortKey = 'output' | 'pop' | 'forces' | 'threat';
+/** Your territories ranked by output, people, troops gathered there, or visible enemy strength nearby. */
+function CityRanking({ s, me, onClose }: { s: GameState; me: string; onClose: () => void }) {
+  const [by, setBy] = useState<SortKey>('output');
+  const [all, setAll] = useState(false);
+  const p = s.players.find((x) => x.id === me);
+  if (!p) return null;
+  // what you can see: foreign units are only in your state where your intelligence reaches them
+  const worthAt = (tile: number, mine: boolean) => Object.values(s.units).filter((u) => u.tile === tile && (mine ? u.owner === me : u.owner !== me))
+    .reduce((a, u) => ({ n: a.n + 1, w: a.w + VALUE[u.type] }), { n: 0, w: 0 });
+  const rows = territoriesOf(s, p).map((r) => {
+    const forces = worthAt(r.tile, true);
+    const near = [r.tile, ...TILES[r.tile].neighbors].reduce((a, t) => { const e = worthAt(t, false); return { n: a.n + e.n, w: a.w + e.w }; }, { n: 0, w: 0 });
+    return { ...r, forces, near };
+  });
+  const val = (r: typeof rows[number]) => by === 'output' ? r.out.score : by === 'pop' ? r.pop : by === 'forces' ? r.forces.w : r.near.w;
+  rows.sort((a, b) => val(b) - val(a) || b.out.score - a.out.score);
+  const shown = all ? rows : rows.slice(0, 8);
+  const maxOut = Math.max(1, ...rows.map((r) => r.out.score));
+  const head = (k: SortKey, label: string, tip: string) => <th className={'sortable' + (by === k ? ' on' : '')} data-tip={tip} onClick={() => setBy(k)}>{label}{by === k ? ' ▾' : ''}</th>;
+  const go = (t: number) => { window.dispatchEvent(new CustomEvent('annex:select', { detail: t })); onClose(); };
+  return (
+    <div className="viz-card wide cityrank">
+      <h4><Icon n="city" /> {'Your cities ranked'}</h4>
+      <div className="power-scroll"><table className="cr-table">
+        <thead><tr><th>#</th><th>{'Territory'}</th>
+          {head('output', 'Output', 'Development plus resources each turn (resources count half)')}
+          {head('pop', 'Population', 'People living there, in millions')}
+          {head('forces', 'Troops', 'Your units on this territory and their combat worth')}
+          {head('threat', 'Threat', 'Foreign units you can see on or next to this territory')}
+        </tr></thead>
+        <tbody>{shown.map((r, i) => (
+          <tr key={r.tile} onClick={() => go(r.tile)} data-tip="Show on the map">
+            <td data-notr>{i + 1}</td>
+            <td><span className="cr-name">{r.capital ? '★ ' : ''}<span>{TILES[r.tile].name}</span></span> <small className={'cr-tier ' + r.tier.toLowerCase()}>{r.tier}</small></td>
+            <td data-notr><span className="cr-bar"><i style={{ width: `${(100 * r.out.score) / maxOut}%` }} /></span>{Math.round(r.out.score * 10) / 10} <small className="muted">{Math.round(r.share * 100)}%</small></td>
+            <td data-notr>{r.pop >= 1 ? r.pop.toFixed(1) : r.pop.toFixed(2)}M</td>
+            <td data-notr className={r.forces.n === 0 ? 'muted' : ''}>{r.forces.n ? `${r.forces.n} · ${Math.round(r.forces.w)}` : '—'}</td>
+            <td data-notr className={r.near.n && r.near.w > r.forces.w ? 'cr-danger' : r.near.n ? 'cr-warn' : 'muted'}>{r.near.n ? `${r.near.n} · ${Math.round(r.near.w)}${r.near.w > r.forces.w ? ' ⚠' : ''}` : '—'}</td>
+          </tr>))}
+        </tbody>
+      </table></div>
+      {rows.length > 8 && <button className="small" onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all'}</button>}
     </div>
   );
 }

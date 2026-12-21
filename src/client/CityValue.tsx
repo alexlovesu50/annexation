@@ -8,7 +8,7 @@ import { money, priceOf } from '../shared/engine/helpers';
 import type { GameState, Player } from '../shared/types';
 import { Icon } from './ui-icons';
 
-interface Out { dev: number; grain: number; iron: number; oil: number; uranium: number; score: number }
+export interface Out { dev: number; grain: number; iron: number; oil: number; uranium: number; score: number }
 
 /** What one territory yields its owner per turn (0 when rival cities share it: nobody collects). */
 function outputOf(s: GameState, p: Player, tile: number, devK: number): Out {
@@ -22,6 +22,23 @@ function outputOf(s: GameState, p: Player, tile: number, devK: number): Out {
   const uranium = ts.enrichment;
   // the same yardstick as the economy's real output: resources count half a development point, uranium two
   return { dev, grain, iron, oil, uranium, score: dev + (grain + iron + oil) / 2 + uranium * 2 };
+}
+
+export interface TerritoryRow { tile: number; cities: number; pop: number; out: Out; share: number; capital: boolean; tier: 'Capital' | 'Vital' | 'Important' | 'Minor' }
+
+/** Every territory where `p` has cities, with its output, people and share of the nation's output. */
+export function territoriesOf(s: GameState, p: Player): TerritoryRow[] {
+  const devK = devMultiplier(p) * worldDevFactor(s, p) * priceOf(p);
+  const tiles: number[] = [];
+  for (let k = 0; k < s.tiles.length; k++) if ((s.tiles[k].cities[p.id] ?? 0) > 0) tiles.push(k);
+  const all = tiles.reduce((a, k) => a + (s.tiles[k].cities[p.id] ?? 0), 0) || 1;
+  const rows = tiles.map((tile) => ({ tile, cities: s.tiles[tile].cities[p.id] ?? 0, out: outputOf(s, p, tile, devK) }));
+  const total = rows.reduce((a, r) => a + r.out.score, 0) || 1;
+  return rows.map((r) => {
+    const share = r.out.score / total, capital = p.capitalTile === r.tile;
+    const tier = capital ? 'Capital' as const : share >= 0.12 ? 'Vital' as const : share >= 0.06 ? 'Important' as const : 'Minor' as const;
+    return { ...r, pop: (p.soc?.pop ?? all * 1.2) * (r.cities / all), share, capital, tier };
+  });
 }
 
 export function CityValue({ s, me, tile }: { s: GameState; me: string; tile: number }) {

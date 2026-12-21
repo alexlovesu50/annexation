@@ -1135,3 +1135,19 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 .cv-bar { position: relative; height: 14px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; display: flex; align-items: center; }
 .cv-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 4px; }
 .cv-bar b { position: relative; padding-left: 6px; font-size: 11px; }
+.popstats { width: 100%; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.popstats span { display: flex; align-items: center; gap: 6px; }
+.popstats span i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.popstats span small { margin-left: auto; color: var(--muted); }
+.cityrank .power-scroll { width: 100%; }
+.cr-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.cr-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cr-table th.sortable { cursor: pointer; } .cr-table th.on { color: var(--text); }
+.cr-table td { padding: 5px 6px; border-bottom: 1px solid rgba(255,255,255,.05); white-space: nowrap; }
+.cr-table tbody tr { cursor: pointer; } .cr-table tbody tr:hover { background: rgba(255,255,255,.05); }
+.cr-tier { font-size: 10.5px; padding: 1px 5px; border-radius: 6px; background: rgba(255,255,255,.07); color: var(--muted); }
+.cr-tier.capital, .cr-tier.vital { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.cr-tier.important { color: #8fb7d9; }
+.cr-bar { display: inline-block; width: 46px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); margin-right: 6px; vertical-align: middle; overflow: hidden; }
+.cr-bar i { display: block; height: 100%; background: var(--accent); }
+.cr-warn { color: #e8c170; } .cr-danger { color: #ef6a5a; font-weight: 700; }
