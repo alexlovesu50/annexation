@@ -635,7 +635,7 @@ button.danger { background: #b91c1c; color: #fff; }
 .intro-emblem { width: clamp(64px, 18vw, 96px); height: auto; will-change: transform, opacity; animation: introRise .9s ease-out .15s both; }
 .intro-title { margin: 4px 0 0; font: 800 clamp(28px, 8.5vw, 52px)/1 Inter, sans-serif; letter-spacing: .22em; padding-left: .22em;
   color: #e9edf5; will-change: transform, opacity; animation: introRise .9s ease-out .45s both; }
-.intro-tag { margin: 0; color: #9fb0cc; font: 600 clamp(10px, 2.8vw, 13px)/1 Inter, sans-serif; letter-spacing: .3em; text-transform: uppercase;
+.intro-tag { margin: 0; color: #8d9ab0; font: 600 clamp(11px, 2.8vw, 13px)/1 Inter, sans-serif; letter-spacing: .2em;
   animation: introFade .8s ease-out .9s both; }
 @keyframes introEarth { from { opacity: 0; transform: translate(-50%, 6%); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes introRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

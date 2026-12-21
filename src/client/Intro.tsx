@@ -26,7 +26,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
       <div className="intro-stage">
         <Emblem className="intro-emblem" />
         <h1 className="intro-title">ANNEXATION</h1>
-        <p className="intro-tag">Diplomacy · Culture · Economy · Military</p>
+        <p className="intro-tag" data-notr>v{__APP_VERSION__}</p>
       </div>
     </div>
   );

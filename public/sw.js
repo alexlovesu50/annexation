@@ -1,6 +1,6 @@
 // Service worker: makes the game installable and quick to open. The game itself needs the server
 // (live socket), so this only caches the app shell and static files; it never touches /socket.io.
-const CACHE = 'annexation-v2';
+const CACHE = 'annexation-v3';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png']))); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
