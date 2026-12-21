@@ -6,6 +6,7 @@ import { Newspaper } from './Newspaper';
 import { AvatarStack, Fold, Glide, HoldButton, Odo, ProgressButton, pushToast, useExit, wipe } from './motion';
 import { CrisisCards, IntelPanel, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { padOf } from '../shared/engine/space';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { reachAll, type PathResult } from '../shared/engine/military';
@@ -745,6 +746,7 @@ function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
     <div className="tileinfo">
       <CityValue s={s} me={p.id} tile={tile} />
       <ControlNote s={s} tile={tile} />
+      {s.players.filter((x) => padOf(s, x) === tile).map((x) => <div key={x.id} className="padnote"><span aria-hidden>🚀</span> <span>{'Launch pad'}</span> <span className="cn-nation"><i style={{ background: x.color }} /><span data-notr>{x.name}</span></span></div>)}
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <span className="muted">Terrain</span>
         {t.deposit ? <b className="row" style={{ gap: 3 }}><Icon n={t.deposit} size={14} />{DEPOSIT_NAME[t.deposit]} <span style={{ color: 'var(--accent)' }}>{'★'.repeat(t.richness ?? 1)}</span><span className="muted">{'☆'.repeat(3 - (t.richness ?? 1))}</span></b> : <b>Plain land</b>}

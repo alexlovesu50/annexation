@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { padOf } from '../../shared/engine/space';
 import type { Unit } from '../../shared/types';
 import { plantSites } from '../plantSites';
 import type { MapProps } from '../MapView';
@@ -138,7 +139,8 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
     g.setFacilities(s.tiles, colors, Object.values(s.nukes ?? {}),
       plantSites(s),
       { me: me ?? null, radarTier: s.players.find((pl) => pl.id === me)?.tech?.radar ?? 0 },
-      Object.fromEntries(s.players.filter((pl) => pl.capitalTile != null).map((pl) => [pl.capitalTile, pl.id])));
+      Object.fromEntries(s.players.filter((pl) => pl.capitalTile != null).map((pl) => [pl.capitalTile, pl.id])),
+      Object.fromEntries(s.players.flatMap((pl) => { const t = padOf(s, pl); return t === null ? [] : [[t, pl.id]]; })));
     g.setBattles(new Set(live.map((b) => b.tile)));
     prev.current = { units: s.units, cities, battles: battleIds };
   }, [s.units, s.players, s.tiles, s.battles, s.phase, me, s.nukes, structModels]);

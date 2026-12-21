@@ -11,7 +11,7 @@ import { badge, buildUnit, UNIT_LENGTH } from './models';
 import { realStructure, spinParts } from './assets';
 import { animateRadars, rigRadar, type RadarRig } from './radar';
 import { Fx } from './fx';
-import { airbase, bunker, city, emptyAnim, enrichment, farm, mine, nuclearPlant, pumpjack, radar, renewablePlant, thermalPlant, type Animated } from './facilities';
+import { airbase, bunker, city, emptyAnim, enrichment, farm, launchPad, mine, nuclearPlant, pumpjack, radar, renewablePlant, thermalPlant, type Animated } from './facilities';
 import type { EarthImages } from './assets';
 import { TEX_H, TEX_W } from './paint';
 
@@ -311,8 +311,8 @@ export class GlobeScene {
   /** Structure models arrived: rebuild the facilities with them. */
   structuresChanged() { this.facKey = ''; }
 
-  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}) {
-    const key = JSON.stringify([tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors]);
+  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}, pads: Record<number, string> = {}) {
+    const key = JSON.stringify([tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors, pads]);
     if (key === this.facKey) return;
     this.facKey = key;
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
@@ -334,6 +334,7 @@ export class GlobeScene {
       many(ts.sources.iron, () => mine(accent, a));
       many(ts.sources.grain, () => farm(accent, a));
       many(ts.enrichment, () => enrichment(accent, a));
+      if (pads[t]) { const m = launchPad(colors[pads[t]] ?? accent, a); m.scale.setScalar(1.5); items.push(m); }
       for (const [o, n] of Object.entries(ts.airbases ?? {})) many(n, () => airbase(colors[o] ?? accent));
       for (const r of ts.radars ?? []) {
         // dish and beam are aimed (or kept turning) once the station is placed, below

@@ -656,6 +656,7 @@ export const KO: Record<string, string> = {
   "No damage": "피해 없음",
   "Miss": "빗나감",
   "Destroyed": "파괴",
+  "Launch pad": "발사대",
   "Drag to resize the command panel": "끌어서 명령 창 크기 바꾸기",
   "Drag up or down to resize": "위아래로 끌어서 크기를 바꿔요",
   "What to do": "할 일 보기",

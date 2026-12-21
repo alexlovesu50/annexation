@@ -249,3 +249,26 @@ export function renewablePlant(accent: string, a: Animated) {
   a.spin.push({ obj: hub, axis: 'x', speed: 2.4 });
   return g;
 }
+
+const nose = new THREE.ConeGeometry(0.5, 1, 14);
+/** Space launch pad: a concrete pad over a flame trench, a lattice service tower and a rocket on the stand
+ *  with bands in the owner's colour. Taller than the other facilities so it stands out on the globe. */
+export function launchPad(accent: string, a: Animated) {
+  const g = new THREE.Group();
+  p(g, cyl, M.concrete, [0.62, 0.05, 0.62], [0, 0.025, 0]);
+  p(g, box, M.dark, [0.36, 0.052, 0.1], [0.16, 0.027, 0]);                       // flame trench
+  // service tower: four legs with cross-bars and arms reaching the rocket
+  const tx = -0.17;
+  for (const [dx, dz] of [[-0.05, -0.05], [0.05, -0.05], [-0.05, 0.05], [0.05, 0.05]]) p(g, box, M.red, [0.018, 0.95, 0.018], [tx + dx, 0.5, dz]);
+  for (let i = 1; i <= 6; i++) p(g, box, M.red, [0.12, 0.012, 0.12], [tx, i * 0.15, 0]);
+  for (const y of [0.45, 0.72]) p(g, box, M.steel, [0.13, 0.015, 0.03], [tx + 0.11, y, 0]);
+  // rocket: white body, owner-coloured bands, nose cone
+  const r = new THREE.Group(); r.position.set(0.06, 0.05, 0); g.add(r);
+  p(r, cyl, M.white, [0.1, 0.72, 0.1], [0, 0.4, 0]);
+  for (const y of [0.18, 0.56]) p(r, cyl, ownerMat(accent), [0.104, 0.05, 0.104], [0, y, 0]);
+  p(r, nose, M.white, [0.1, 0.18, 0.1], [0, 0.85, 0]);
+  for (let i = 0; i < 4; i++) { const f = p(r, box, ownerMat(accent), [0.012, 0.1, 0.06], [0, 0.08, 0]); f.position.x = Math.cos(i * Math.PI / 2) * 0.06; f.position.z = Math.sin(i * Math.PI / 2) * 0.06; f.rotation.y = -i * Math.PI / 2; }
+  const vent = new THREE.Object3D(); vent.position.set(0.2, 0.06, 0); g.add(vent);
+  a.smoke.push(vent);   // venting propellant now and then
+  return g;
+}
