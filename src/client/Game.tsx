@@ -399,8 +399,11 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
             label="Ready ✓" activeLabel={`${readyN}/${totalN} ready`} />
         </>
       )}
-      {s.phase === 'mil_move' && s.moveCursor === p.id && !s.icbm && (
-        <button className="primary pulse magnet" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>⏭ {s.movesThisTurn ? 'Next nation' : 'Skip this round'}</button>
+      {s.phase === 'mil_move' && s.moveCursor === p.id && !s.icbm && !p.doneMoving && (
+        <button data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>{'Pass turn'}</button>
+      )}
+      {s.phase === 'mil_move' && p.alive && (
+        <button className={(p.doneMoving ? 'on' : 'primary pulse') + ' magnet'} data-tip={p.doneMoving ? 'Click to take back: you move again when your turn comes round.' : HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Done moving · undo' : 'Done moving ✓'}</button>
       )}
       {s.phase === 'setup_resources' && s.hostId === p.id && (
         <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>

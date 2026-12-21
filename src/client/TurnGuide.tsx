@@ -48,11 +48,11 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
     case 'mil_move':
       if (s.moveCursor === p.id && !s.icbm) {
         now = 'Your move: tap a territory with your units, select them, then tap a green tile to move or a red tile to attack.';
-        hint = 'Nations take turns moving. Next nation (or Skip this round) hands over and your turn comes back; Finish moving sits out the rest of this step.';
-        action = <span className="row" style={{ gap: 6 }}><button className="small" data-tip={HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: true })}>🏁 {'Finish moving'}</button><button className="primary small" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>⏭ {s.movesThisTurn ? 'Next nation' : 'Skip this round'}</button></span>;
+        hint = 'Nations take turns moving. Pass turn hands over and your turn comes back. Done moving ✓ ends your movement for this turn.';
+        action = <span className="row" style={{ gap: 6 }}><button className="small" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>{'Pass turn'}</button><button className={(p.doneMoving ? 'on' : 'primary pulse') + ' small'} data-tip={p.doneMoving ? 'Click to take back: you move again when your turn comes round.' : HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Done moving · undo' : 'Done moving ✓'}</button></span>;
       } else {
         now = `${name(s.moveCursor)} is moving. You move when your turn comes round.`;
-        action = <button className={'small' + (p.doneMoving ? ' on' : '')} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Finished moving ✓' : <>🏁 {'Finish moving'}</>}</button>;
+        action = <button className={(p.doneMoving ? 'on' : 'primary pulse') + ' small'} data-tip={p.doneMoving ? 'Click to take back: you move again when your turn comes round.' : HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Done moving · undo' : 'Done moving ✓'}</button>;
       }
       next = 'Then: battles for every attacked territory.';
       break;

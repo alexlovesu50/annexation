@@ -20,7 +20,7 @@ export const HELP = {
   upkeep: 'Development you pay at the start of every turn to keep your units. If you cannot pay, you must disband units. Fighting costs extra: units that fought use up grain, iron or oil at the end of the turn.',
   ready: 'Press when you are done with this step. The game moves on once every player is ready.',
   readyNow: 'Everyone else is ready: the game is waiting for you.',
-  doneMoving: 'Stop moving for the rest of this step: you pass automatically every time your turn comes round. Press again to take part again.',
+  doneMoving: 'Finish your movement for this turn: from now on your turn is passed automatically. Press again to take it back.',
   endTurn: 'Hand over to the next nation. Your turn comes round again: movement ends only when every nation passes in a row.',
   negotiate: 'Pause for timed talks and trades with the other players (twice per turn at most).',
   placed: 'Purchases placed in this territory this turn / the most it may place (one per city you own here).',
