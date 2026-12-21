@@ -258,11 +258,61 @@ function PopHow({ s, me }: { s: GameState; me?: string }) {
 
 type SortKey = 'output' | 'pop' | 'forces' | 'threat';
 /** Your territories ranked by output, people, troops gathered there, or visible enemy strength nearby. */
+function ScopeSwitch({ world, setWorld }: { world: boolean; setWorld: (w: boolean) => void }) {
+  return <div className="cr-scope">
+    <button className={'small' + (!world ? ' on' : '')} onClick={() => setWorld(false)}>{'Mine'}</button>
+    <button className={'small' + (world ? ' on' : '')} onClick={() => setWorld(true)}>{'World'}</button>
+  </div>;
+}
+
+/** Every nation's city territories in one table (shared territories show once per holder). */
+function WorldCityRanking({ s, me, onClose, setWorld }: { s: GameState; me: string; onClose: () => void; setWorld: (w: boolean) => void }) {
+  const [by, setBy] = useState<'output' | 'pop' | 'forces'>('output');
+  const [all, setAll] = useState(false);
+  const units = Object.values(s.units);
+  const rows = s.players.filter((x) => x.alive && !x.isIndependent).flatMap((pl) => territoriesOf(s, pl).map((r) => ({
+    ...r, owner: pl, forces: units.filter((u) => u.tile === r.tile && u.owner === pl.id).length,
+  })));
+  const val = (r: typeof rows[number]) => by === 'output' ? r.out.score : by === 'pop' ? r.pop : r.forces;
+  rows.sort((a, b) => val(b) - val(a) || b.out.score - a.out.score);
+  const myBest = rows.findIndex((r) => r.owner.id === me);
+  const shown = all ? rows : rows.slice(0, 12);
+  const maxOut = Math.max(1, ...rows.map((r) => r.out.score));
+  const head = (k: typeof by, label: string, tip: string) => <th className={'sortable' + (by === k ? ' on' : '')} data-tip={tip} onClick={() => setBy(k)}>{label}{by === k ? ' ▾' : ''}</th>;
+  const go = (t: number) => { window.dispatchEvent(new CustomEvent('annex:select', { detail: t })); onClose(); };
+  return (
+    <div className="viz-card wide cityrank">
+      <div className="row cr-top"><h4 className="grow"><Icon n="city" /> {'World cities ranked'}</h4><ScopeSwitch world setWorld={setWorld} /></div>
+      <small className="muted cr-legend">{'Every nation\'s city territories. Troops count only the units you can see.'}{myBest >= 0 && <> · {'Your best'}: <b data-notr>#{myBest + 1}</b></>}</small>
+      <div className="power-scroll"><table className="cr-table">
+        <thead><tr><th>#</th><th>{'Territory'}</th><th>{'Nation'}</th>
+          {head('output', 'Output', 'Development plus resources each turn (resources count half)')}
+          {head('pop', 'Population', 'People living there, in millions')}
+          {head('forces', 'Troops', 'Units of that nation you can see on this territory')}
+        </tr></thead>
+        <tbody>{shown.map((r, i) => (
+          <tr key={r.owner.id + ':' + r.tile} className={r.owner.id === me ? 'cr-mine' : ''} onClick={() => go(r.tile)} data-tip="Show on the map">
+            <td data-notr>{i + 1}</td>
+            <td><span className="cr-name">{r.capital ? '★ ' : ''}<span>{TILES[r.tile].name}</span></span></td>
+            <td><span className="cr-own"><i style={{ background: r.owner.color }} /></span><span data-notr>{r.owner.name}</span></td>
+            <td data-notr><span className="cr-bar"><i style={{ width: `${(100 * r.out.score) / maxOut}%`, background: r.owner.color }} /></span>{Math.round(r.out.score * 10) / 10}</td>
+            <td data-notr>{r.pop >= 1 ? r.pop.toFixed(1) : r.pop.toFixed(2)}M</td>
+            <td className={r.forces ? '' : 'muted'} data-notr>{r.forces || '—'}</td>
+          </tr>))}
+        </tbody>
+      </table></div>
+      {rows.length > 12 && <button className="small" onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all'}</button>}
+    </div>
+  );
+}
+
 function CityRanking({ s, me, onClose }: { s: GameState; me: string; onClose: () => void }) {
   const [by, setBy] = useState<SortKey>('output');
   const [all, setAll] = useState(false);
+  const [world, setWorld] = useState(false);
   const p = s.players.find((x) => x.id === me);
   if (!p) return null;
+  if (world) return <WorldCityRanking s={s} me={me} onClose={onClose} setWorld={setWorld} />;
   // what you can see: foreign units are only in your state where your intelligence reaches them
   const color = (o: string) => s.players.find((x) => x.id === o)?.color ?? '#888';
   const pname = (o: string) => s.players.find((x) => x.id === o)?.name ?? o;
@@ -290,7 +340,7 @@ function CityRanking({ s, me, onClose }: { s: GameState; me: string; onClose: ()
   const go = (t: number) => { window.dispatchEvent(new CustomEvent('annex:select', { detail: t })); onClose(); };
   return (
     <div className="viz-card wide cityrank">
-      <h4><Icon n="city" /> {'Your cities ranked'}</h4>
+      <div className="row cr-top"><h4 className="grow"><Icon n="city" /> {'Your cities ranked'}</h4><ScopeSwitch world={false} setWorld={setWorld} /></div>
       <small className="muted cr-legend"><span className="cr-own"><i style={{ background: color(me) }} /></span>{'Coloured dots show whose cities are in the territory. Threat: foreign forces nearby (by nation, unit count), against your troops there.'}</small>
       <div className="power-scroll"><table className="cr-table">
         <thead><tr><th>#</th><th>{'Territory'}</th>

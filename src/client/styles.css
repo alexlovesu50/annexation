@@ -1244,3 +1244,10 @@ p, small, li, .muted, label, h3, h4, td { text-wrap: pretty; }
 /* info toasts must not pick up the round ⓘ icon style */
 .toastcard.info, .toast.info { display: flex; width: auto; height: auto; border-radius: 12px; font: 400 13px/1.4 inherit; font-family: inherit; color: inherit; cursor: pointer; place-items: initial; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
 .toast.info { display: block; border-radius: 8px; }
+/* city ranking: mine / world */
+.cr-top { align-items: center; gap: 8px; } .cr-top h4 { margin: 0; }
+.cr-scope { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
+.cr-scope button { border: 0; border-radius: 0; background: transparent; padding: 3px 10px; color: var(--muted); }
+.cr-scope button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
+.cr-table tr.cr-mine td { background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 600; }
+.cityrank .cr-top { flex-basis: 100%; width: 100%; } .cityrank > .cr-legend { flex-basis: 100%; }
