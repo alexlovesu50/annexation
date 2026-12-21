@@ -1121,3 +1121,6 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 .gameload { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px; color: var(--muted); font-size: 14px; }
 .gameload .spin { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.wego-unit .hpbar { position: relative; flex: none; width: 46px; height: 16px; border-radius: 5px; background: rgba(255,255,255,.1); overflow: hidden; display: grid; place-items: center; }
+.wego-unit .hpbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; transition: width .4s ease; }
+.wego-unit .hpbar small { position: relative; font: 700 11px/1 Inter, sans-serif; color: #0d1117; text-shadow: 0 0 2px rgba(255,255,255,.4); }

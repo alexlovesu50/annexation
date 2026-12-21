@@ -657,6 +657,7 @@ export const KO: Record<string, string> = {
   "No damage": "피해 없음",
   "Miss": "빗나감",
   "Destroyed": "파괴",
+  "Blocked": "막음",
   "High: AA guns and small arms cannot reach you, but radar sees you from far off and SAMs hit at full strength.": "고고도: 대공포와 소화기는 닿지 않지만, 레이더에 멀리서부터 잡히고 SAM 명중률이 그대로예요.",
   "Low: under the radar horizon (far less often detected from a distance) and SAMs hit 40% less, but AA guns and infantry over the target can shoot you down.": "저고도: 레이더 수평선 아래로 숨어 멀리서는 잘 안 잡히고 SAM 명중률도 40% 낮아요. 대신 경로의 대공포와 목표 상공의 보병 사격에 격추될 수 있어요.",
   "Click the target area: shells land early next round and hit everything within 250 m, friend or foe": "목표 지역을 클릭: 다음 라운드 초반에 포탄이 떨어져 반경 250m 안의 모든 유닛(아군 포함)이 피해를 입어요",

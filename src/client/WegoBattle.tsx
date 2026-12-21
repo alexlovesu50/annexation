@@ -69,6 +69,10 @@ function SupportPanel({ s, b, me, name }: { s: GameState; b: Battle; me: string;
   );
 }
 
+/** Health shown for a unit's strength steps (3 → 100, 2 → 67, 1 → 33); a lost step is 33 damage. */
+const hpOf = (str: number) => Math.round((Math.max(0, str) / 3) * 100);
+const DMG = 33;
+
 export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }) {
   const w = b.wego!;
   const actor = (o: string) => b.controller?.[o] ?? o;
@@ -144,7 +148,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95, depthWrite: false }));
       ring.position.y = 0.01; ring.visible = false;
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false }));
-      label.scale.set(0.085, 0.021, 1); label.position.y = 0.3; // constant size on screen label.renderOrder = 5;
+      label.scale.set(0.1, 0.025, 1); label.position.y = 0.3; // constant size on screen label.renderOrder = 5;
       g.add(model, ring, label);
       unitsG.add(g);
       r = { g, model, label, ring, key: '' };
@@ -156,17 +160,21 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       const x = c.getContext('2d')!;
       x.fillStyle = 'rgba(8,12,20,.72)'; x.beginPath(); x.roundRect(0, 6, 256, 52, 12); x.fill();
       x.strokeStyle = color(u.owner); x.lineWidth = 4; x.stroke();
-      for (let k = 0; k < 3; k++) { x.fillStyle = k < u.str ? color(u.owner) : 'rgba(255,255,255,.15)'; x.fillRect(14 + k * 26, 20, 20, 24); }
+      // health: strength 3/2/1 shown as 100/67/33 HP
+      const hp = hpOf(u.str), hc = hp > 60 ? '#5cd17a' : hp > 30 ? '#f2c14e' : '#ef5a4a';
+      x.fillStyle = 'rgba(255,255,255,.14)'; x.beginPath(); x.roundRect(14, 18, 74, 12, 4); x.fill();
+      x.fillStyle = hc; x.beginPath(); x.roundRect(14, 18, Math.max(4, 74 * hp / 100), 12, 4); x.fill();
+      x.fillStyle = '#e8eef7'; x.font = 'bold 15px system-ui'; x.textBaseline = 'middle'; x.fillText(`HP ${hp}`, 14, 44);
       x.fillStyle = '#fff'; x.font = 'bold 22px system-ui'; x.textBaseline = 'middle';
       const tag = STATE_ICON[u.state] || (u.dug ? '⛏'.repeat(Math.min(3, u.dug)) : mine ? '' : 'ENEMY');
       x.fillStyle = u.state === 'routed' || u.state === 'pinned' ? '#ff8a65' : '#e8eef7';
-      x.fillText(tag, 98, 33);
+      x.fillText(tag, 100, 33);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
       return t;
     };
 
     // ---- effects ----
-    interface Fx { o: THREE.Object3D; ttl: number; life: number; tick?: (k: number) => void }
+    interface Fx { o: THREE.Object3D; ttl: number; life: number; tick?: (k: number) => void; end?: () => void }
     let fx: Fx[] = [];
     const glow = (() => {
       const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -197,18 +205,31 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       fx.push({ o: grp, ttl: life, life, tick: (k) => { const sc = k > 0.85 ? 0.3 + (1 - k) / 0.15 * 0.7 : 1; grp.scale.setScalar(sc); m.opacity = Math.min(1, k * 1.6); (fill.material as THREE.MeshBasicMaterial).opacity = 0.22 * k; } });
     };
     /** Floating text over a unit or a spot: what a strike or barrage did ("-1", "MISS"). */
-    const tag = (pos: THREE.Vector3, text: string, col: string, life = 1.8) => {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 72;
+    const tag = (pos: THREE.Vector3, text: string, col: string, life = 1.8, big = 1) => {
+      const c = document.createElement('canvas'); c.width = 320; c.height = 80;
       const x = c.getContext('2d')!;
-      x.font = '800 44px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,.75)'; x.strokeText(text, 128, 38); x.fillStyle = col; x.fillText(text, 128, 38);
+      x.font = '900 50px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.lineJoin = 'round'; x.lineWidth = 10; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText(text, 160, 42); x.fillStyle = col; x.fillText(text, 160, 42);
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-      const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false });
-      const sp = new THREE.Sprite(m); sp.scale.set(0.5, 0.14, 1); sp.renderOrder = 12;
-      const y0 = pos.y + 0.25; sp.position.copy(pos); fxG.add(sp);
-      fx.push({ o: sp, ttl: life, life, tick: (k) => { sp.position.y = y0 + (1 - k) * 0.25; m.opacity = Math.min(1, k * 2.5); } });
+      const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false });
+      const w0 = 0.17 * big, h0 = 0.0425 * big;
+      const sp = new THREE.Sprite(m); sp.scale.set(w0, h0, 1); sp.renderOrder = 12;
+      const done = () => { tex.dispose(); m.dispose(); };
+      const y0 = pos.y + 0.34; sp.position.copy(pos); sp.position.y = y0; fxG.add(sp);
+      // pops in a little too big, settles, floats up and fades
+      fx.push({ o: sp, ttl: life, life, tick: (k) => {
+        const a = 1 - k, pop = a < 0.1 ? 0.5 + a / 0.1 * 0.8 : a < 0.2 ? 1.3 - (a - 0.1) / 0.1 * 0.3 : 1;
+        sp.scale.set(w0 * pop, h0 * pop, 1); sp.position.y = y0 + a * 0.3; m.opacity = Math.min(1, k * 3);
+      }, end: done });
+    };
+    /** The unit that was hit jolts sideways for a moment. */
+    const jolt = (id?: string) => {
+      const r = id && recs.get(id); if (!r) return;
+      const m = r.model, x0 = (m.userData.x0 ??= m.position.x) as number;
+      fx.push({ o: new THREE.Object3D(), ttl: 0.35, life: 0.35, tick: (k) => { m.position.x = k > 0.06 ? x0 + Math.sin(k * 40) * 0.025 * k : x0; }, end: () => { m.position.x = x0; } });
     };
     /** Shots worth labelling: artillery shells and air strikes (rifle fire would clutter the field). */
+    const armoured = (id?: string) => { const u = id && live.current.w.units.find((x) => x.id === id); return !!u && stat(u).armour[1] > 0; };
     const heavy = (id?: string) => { const W = live.current.w; return !!id && (W.air.some((a) => a.id === id) || !!W.units.find((u) => u.id === id && stat(u).indirect)); };
     const smokeSprites: THREE.Sprite[] = [];
     const smokeMat = new THREE.SpriteMaterial({ map: glow, color: 0xd8dde3, transparent: true, opacity: 0.55, depthWrite: false });
@@ -258,12 +279,12 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
           const c = unitPos(e.b, 0.08);
           if (!c) break;
           puff(c, e.k === 'loss' ? 0xff7a30 : 0xfff0c0, e.k === 'loss' ? 0.3 : 0.14, 0.6, 1.2);
-          if (e.k === 'loss') tag(c, '−1', '#ff6b4a');
-          else if (heavy(e.a)) tag(c, t('No damage'), '#ffe9a8', 1.4);
+          if (e.k === 'loss') { tag(c, `−${DMG}`, '#ff5a43', 1.8, 1.15); jolt(e.b); }
+          else if (heavy(e.a) || armoured(e.b)) tag(c, `0 · ${t('Blocked')}`, '#d9dee6', 1.3, 0.8);
           break;
         }
         case 'miss': { if (heavy(e.a)) { const c = unitPos(e.b, 0.08); if (c) tag(c, t('Miss'), '#cfd8e3', 1.4); } break; }
-        case 'kill': { const c = unitPos(e.b, 0.05); if (c) { puff(c, 0xff5a1f, 0.45, 1.2, 1.5); puff(c, 0x2a2a2a, 0.5, 4, 1.5, false, 0.6); tag(c, '✖ ' + t('Destroyed'), '#ff4d3a', 2.4); } break; }
+        case 'kill': { const c = unitPos(e.b, 0.05); if (c) { puff(c, 0xff5a1f, 0.45, 1.2, 1.5); puff(c, 0x2a2a2a, 0.5, 4, 1.5, false, 0.6); tag(c, `−${DMG} ✖ ${t('Destroyed')}`, '#ff3b2f', 2.4, 1.2); jolt(e.b); } break; }
         case 'blast': { ring(e.x!, e.y!, e.r ?? 250, 0xff8a3a); const c = toWorld(e.x!, e.y!, 0.05); puff(c, 0xffd080, 0.9, 0.5, 1); break; }
         case 'impact': {
           const c = toWorld(e.x!, e.y!, 0.03);
@@ -373,7 +394,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       if (ok !== ordersKey) { ordersKey = ok; rebuildOrders(); }
       fx = fx.filter((e) => {
         e.ttl -= dt * Math.max(1, L.speed * 0.7);
-        if (e.ttl <= 0) { fxG.remove(e.o); return false; }
+        if (e.ttl <= 0) { fxG.remove(e.o); e.end?.(); return false; }
         e.tick?.(e.ttl / e.life);
         return true;
       });
@@ -510,7 +531,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
                 <div key={u.id} className={'wego-unit' + (sel.includes(u.id) ? ' sel' : '') + (f.state === 'dead' || f.state === 'gone' ? ' out' : '')}
                   onClick={(e) => setSel((sv) => (e.shiftKey ? (sv.includes(u.id) ? sv.filter((q) => q !== u.id) : [...sv, u.id]) : [u.id]))}
                   onDoubleClick={() => ctl.current?.focus(u.id)}>
-                  <span className="pips">{[0, 1, 2].map((k) => <i key={k} className={k < f.str ? 'on' : ''} style={{ background: k < f.str ? color(u.owner) : undefined }} />)}</span>
+                  <span className="hpbar" data-notr title={`HP ${hpOf(f.str)}`}><i style={{ width: `${hpOf(f.str)}%`, background: hpOf(f.str) > 60 ? '#5cd17a' : hpOf(f.str) > 30 ? '#f2c14e' : '#ef5a4a' }} /><small>{hpOf(f.str)}</small></span>
                   <b>{UNITS[u.type].name}</b>
                   <small className={f.state === 'ok' ? 'muted' : 'warn'}>{STATE_ICON[f.state] || orderLabel(o, w)}{draft[u.id] ? ' •' : ''}{u.dug ? ` ⛏${u.dug}` : ''}</small>
                 </div>
