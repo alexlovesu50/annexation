@@ -9,6 +9,7 @@ import { TECH_MAX, TECH_TRACKS, UNITS, tileYield } from '../shared/data';
 import { TILES } from '../shared/map';
 import type { GameState, UnitType } from '../shared/types';
 import { contested } from '../shared/engine/helpers';
+import { allied } from '../shared/engine/worldrules';
 import { VALUE } from '../shared/bot/personality';
 import { Icon, type IconName } from './ui-icons';
 import { Bars, CityMap, Donut, ShareBar, Lines, Radar, powerHistory } from './charts';
@@ -229,7 +230,7 @@ function ControlCard({ s, ns, domain, onClose }: { s: GameState; ns: NationPower
       <Bars data={[...ns].sort((x, y) => (sum.total[y.id] ?? 0) - (sum.total[x.id] ?? 0)).map((n) => sl(n, Math.round(sum.total[n.id] ?? 0)))} />
       {sum.hot.length > 0 && <div className="hotspots">
         <span className="muted">🔥 {'Contested'}:</span>
-        {sum.hot.map((t) => <button key={t} className="small" onClick={() => { window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: domain })); window.dispatchEvent(new CustomEvent('annex:select', { detail: t })); onClose(); }}>{TILES[t].name}</button>)}
+        {sum.hot.map((t) => <button key={t} className="small" data-tip={Object.entries(sum.map[t].power).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([o]) => s.players.find((x) => x.id === o)?.name ?? o).join(' vs ')} onClick={() => { window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: domain })); window.dispatchEvent(new CustomEvent('annex:select', { detail: t })); onClose(); }}><span>{TILES[t].name}</span> <span className="cr-own">{Object.entries(sum.map[t].power).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([o]) => <i key={o} style={{ background: s.players.find((x) => x.id === o)?.color ?? '#888' }} />)}</span></button>)}
       </div>}
       <button className="small" onClick={() => { window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: domain })); onClose(); }}>🗺 {'Show on the map'}</button>
     </div>
@@ -244,14 +245,25 @@ function CityRanking({ s, me, onClose }: { s: GameState; me: string; onClose: ()
   const p = s.players.find((x) => x.id === me);
   if (!p) return null;
   // what you can see: foreign units are only in your state where your intelligence reaches them
-  const worthAt = (tile: number, mine: boolean) => Object.values(s.units).filter((u) => u.tile === tile && (mine ? u.owner === me : u.owner !== me))
-    .reduce((a, u) => ({ n: a.n + 1, w: a.w + VALUE[u.type] }), { n: 0, w: 0 });
+  const color = (o: string) => s.players.find((x) => x.id === o)?.color ?? '#888';
+  const pname = (o: string) => s.players.find((x) => x.id === o)?.name ?? o;
+  const units = Object.values(s.units);
   const rows = territoriesOf(s, p).map((r) => {
-    const forces = worthAt(r.tile, true);
-    const near = [r.tile, ...TILES[r.tile].neighbors].reduce((a, t) => { const e = worthAt(t, false); return { n: a.n + e.n, w: a.w + e.w }; }, { n: 0, w: 0 });
-    return { ...r, forces, near };
+    const mine = units.filter((u) => u.tile === r.tile && u.owner === me);
+    const forces = { n: mine.length, w: mine.reduce((a, u) => a + VALUE[u.type], 0) };
+    // non-allied foreign units on this territory or next to it, by nation
+    const zone = new Set([r.tile, ...TILES[r.tile].neighbors]);
+    const by = new Map<string, { n: number; w: number }>();
+    for (const u of units) if (zone.has(u.tile) && u.owner !== me && !allied(s, u.owner, me)) {
+      const e = by.get(u.owner) ?? { n: 0, w: 0 }; e.n++; e.w += VALUE[u.type]; by.set(u.owner, e);
+    }
+    const nations = [...by.entries()].sort((a, b) => b[1].w - a[1].w);
+    const w = nations.reduce((a, [, e]) => a + e.w, 0);
+    const level = !w ? 0 : w <= forces.w * 0.5 ? 1 : w <= forces.w ? 2 : 3;
+    const owners = Object.entries(s.tiles[r.tile].cities).filter(([, n]) => (n ?? 0) > 0).map(([o]) => o).sort((a, b) => (a === me ? -1 : b === me ? 1 : 0));
+    return { ...r, forces, near: { w, nations, level }, owners };
   });
-  const val = (r: typeof rows[number]) => by === 'output' ? r.out.score : by === 'pop' ? r.pop : by === 'forces' ? r.forces.w : r.near.w;
+  const val = (r: typeof rows[number]) => by === 'output' ? r.out.score : by === 'pop' ? r.pop : by === 'forces' ? r.forces.w : r.near.level * 1000 + r.near.w - r.forces.w;
   rows.sort((a, b) => val(b) - val(a) || b.out.score - a.out.score);
   const shown = all ? rows : rows.slice(0, 8);
   const maxOut = Math.max(1, ...rows.map((r) => r.out.score));
@@ -260,21 +272,25 @@ function CityRanking({ s, me, onClose }: { s: GameState; me: string; onClose: ()
   return (
     <div className="viz-card wide cityrank">
       <h4><Icon n="city" /> {'Your cities ranked'}</h4>
+      <small className="muted cr-legend"><span className="cr-own"><i style={{ background: color(me) }} /></span>{'Coloured dots show whose cities are in the territory. Threat: foreign forces nearby (by nation, unit count), against your troops there.'}</small>
       <div className="power-scroll"><table className="cr-table">
         <thead><tr><th>#</th><th>{'Territory'}</th>
           {head('output', 'Output', 'Development plus resources each turn (resources count half)')}
           {head('pop', 'Population', 'People living there, in millions')}
-          {head('forces', 'Troops', 'Your units on this territory and their combat worth')}
-          {head('threat', 'Threat', 'Foreign units you can see on or next to this territory')}
+          {head('forces', 'Troops', 'How many of your units are on this territory')}
+          {head('threat', 'Threat', 'Non-allied foreign forces you can see on or next to this territory, compared with your troops there')}
         </tr></thead>
         <tbody>{shown.map((r, i) => (
           <tr key={r.tile} onClick={() => go(r.tile)} data-tip="Show on the map">
             <td data-notr>{i + 1}</td>
-            <td><span className="cr-name">{r.capital ? '★ ' : ''}<span>{TILES[r.tile].name}</span></span> <small className={'cr-tier ' + r.tier.toLowerCase()}>{r.tier}</small></td>
+            <td><span className="cr-own" data-tip={r.owners.map(pname).join(' · ')}>{r.owners.map((o) => <i key={o} style={{ background: color(o) }} />)}</span><span className="cr-name">{r.capital ? '★ ' : ''}<span>{TILES[r.tile].name}</span></span> <small className={'cr-tier ' + r.tier.toLowerCase()}>{r.tier}</small></td>
             <td data-notr><span className="cr-bar"><i style={{ width: `${(100 * r.out.score) / maxOut}%` }} /></span>{Math.round(r.out.score * 10) / 10} <small className="muted">{Math.round(r.share * 100)}%</small></td>
             <td data-notr>{r.pop >= 1 ? r.pop.toFixed(1) : r.pop.toFixed(2)}M</td>
-            <td data-notr className={r.forces.n === 0 ? 'muted' : ''}>{r.forces.n ? `${r.forces.n} · ${Math.round(r.forces.w)}` : '—'}</td>
-            <td data-notr className={r.near.n && r.near.w > r.forces.w ? 'cr-danger' : r.near.n ? 'cr-warn' : 'muted'}>{r.near.n ? `${r.near.n} · ${Math.round(r.near.w)}${r.near.w > r.forces.w ? ' ⚠' : ''}` : '—'}</td>
+            <td className={r.forces.n === 0 ? 'muted' : ''}>{r.forces.n ? <><span data-notr>{r.forces.n}</span> {'units'}</> : <span data-notr>—</span>}</td>
+            <td>{r.near.level === 0 ? <span className="muted" data-notr>—</span> : <span className="cr-threat">
+              <small className={'cr-lv lv' + r.near.level}>{['', 'Low', 'Watch', 'Danger'][r.near.level]}</small>
+              {r.near.nations.map(([o, e]) => <span key={o} className="cr-foe" data-tip={pname(o) + ' · ' + e.n}><i style={{ background: color(o) }} /><span data-notr>{e.n}</span></span>)}
+            </span>}</td>
           </tr>))}
         </tbody>
       </table></div>

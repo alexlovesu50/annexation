@@ -1,3 +1,4 @@
+import { controlMap, type Domain } from '../shared/engine/control';
 // "Is this city worth defending?": a territory's people, development and resources for the nation that
 // holds its cities, its share of that nation's income, and how it ranks among the nation's territories.
 import { TILES } from '../shared/map';
@@ -84,6 +85,30 @@ export function CityValue({ s, me, tile }: { s: GameState; me: string; tile: num
       </div>
       {holders.length > 1 && <small className="muted">{'Contested: rival cities share this territory, so nobody collects from it.'}</small>}
       {capital && <small className="muted">{'If the capital falls, the enemy can sack it and seize half your stockpiles. Units also act only within reach of the capital.'}</small>}
+    </div>
+  );
+}
+
+/** Who holds the air and (on water) the sea over a territory, and who is fighting over it when it is contested. */
+export function ControlNote({ s, tile }: { s: GameState; tile: number }) {
+  const domains: Domain[] = TILES[tile].kind === 'sea' ? ['sea', 'air'] : ['air'];
+  const nation = (o: string) => s.players.find((x) => x.id === o);
+  const rows = domains.map((d) => ({ d, c: controlMap(s, d)[tile] })).filter(({ d, c }) => c.contested || (d === 'sea' && c.owner));
+  if (!rows.length) return null;
+  const dot = (o: string) => <span key={o} className="cn-nation"><i style={{ background: nation(o)?.color ?? '#888' }} /><span>{nation(o)?.name ?? o}</span></span>;
+  return (
+    <div className="controlnote">
+      {rows.map(({ d, c }) => {
+        const rivals = Object.entries(c.power).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([o]) => o);
+        return (
+          <div key={d} className={'cn-row' + (c.contested ? ' hot' : '')}>
+            <b>{d === 'sea' ? '⚓' : '✈'} {d === 'sea' ? 'Sea' : 'Air'}</b>
+            {c.contested
+              ? <><small className="cn-tag">{'Contested'}</small>{rivals.slice(0, 4).map((o, i) => <span key={o} className="cn-vs">{i > 0 && <small className="muted" data-notr>vs</small>}{dot(o)}</span>)}</>
+              : <><small className="muted">{'held by'}</small>{dot(c.owner!)}</>}
+          </div>
+        );
+      })}
     </div>
   );
 }

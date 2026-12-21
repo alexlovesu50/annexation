@@ -1,6 +1,6 @@
 import { NumInput } from './NumInput';
 import { SettingsButton } from './SettingsPanel';
-import { CityValue } from './CityValue';
+import { CityValue, ControlNote } from './CityValue';
 import { armMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
 import { AvatarStack, Fold, Glide, HoldButton, Odo, ProgressButton, pushToast, useExit, wipe } from './motion';
@@ -704,6 +704,7 @@ function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
   return (
     <div className="tileinfo">
       <CityValue s={s} me={p.id} tile={tile} />
+      <ControlNote s={s} tile={tile} />
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <span className="muted">Terrain</span>
         {t.deposit ? <b className="row" style={{ gap: 3 }}><Icon n={t.deposit} size={14} />{DEPOSIT_NAME[t.deposit]} <span style={{ color: 'var(--accent)' }}>{'★'.repeat(t.richness ?? 1)}</span><span className="muted">{'☆'.repeat(3 - (t.richness ?? 1))}</span></b> : <b>Plain land</b>}
