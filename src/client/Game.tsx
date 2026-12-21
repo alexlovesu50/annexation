@@ -35,7 +35,6 @@ import { TurnGuide } from './TurnGuide';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
-import { LangToggle } from './i18n';
 import { EconomyPanel, NationStatus, SciencePanel, type EconView } from './PolicyPanel';
 import { AssemblyPanel } from './AssemblyPanel';
 import { DIPLO_LEGEND, type MapMode } from './diplomap';
@@ -403,16 +402,10 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       {s.phase === 'mil_move' && s.moveCursor === p.id && !s.icbm && (
         <button className="primary pulse magnet" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>⏭ {s.movesThisTurn ? 'Next nation' : 'Skip this round'}</button>
       )}
-      {s.phase === 'mil_move' && p.alive && (
-        <button className={p.doneMoving ? 'on' : ''} data-tip={HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? '🏁 ✓' : '🏁'}<span className="lbl">{p.doneMoving ? ' Finished moving' : ' Finish moving'}</span></button>
-      )}
       {s.phase === 'setup_resources' && s.hostId === p.id && (
         <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
       )}
-      <button className="small iconbtn" data-tip="Explain this screen again." aria-label="Help" onClick={replayTutorial}>?</button>
-      <SettingsButton />
-      <LangToggle className="small iconbtn" />
-      <button className="small" title={rejoinLink()} aria-label="Copy rejoin link" onClick={() => { navigator.clipboard?.writeText(rejoinLink()); }}>🔗<span className="lbl"> Copy rejoin link</span></button>
+      <SettingsButton onHelp={replayTutorial} link={rejoinLink()} />
       <HoldButton className="small leave" tip='Leave to the home screen. The game is saved: continue it any time from "Your games".' onConfirm={leaveRoom}><svg className="ico" viewBox="0 0 16 16" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M8 1.8v6" /><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0" /></svg><span className="lbl"> Leave</span></HoldButton>
     </div>
   );

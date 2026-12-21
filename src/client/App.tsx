@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { STARTER_KITS, UNITS, UNIT_ORDER, kitStacks } from '../shared/data';
 import type { BotStyle, GameState, StarterKit, UnitType } from '../shared/types';
 import { BOT_STYLES, DEFAULT_BOT_STYLE, styleLabel } from '../shared/bot/styles';
 import { HELP, TipLayer } from './help';
 import { act, createRoom, forgetGame, joinRoom, leaveRoom, onError, peekGames, rejoinLink, resumeGame, savedGames, useGame, type GameStatus, type SavedGame } from './net';
-import { Game } from './Game';
 import { UnitSymbols } from './icons';
 import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
@@ -16,16 +15,22 @@ import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
 import { login, logout, register, useAccount } from './account';
 
+// the game screen (3D globe, battles) loads on demand, so the home screen opens fast on phones
+const loadGame = () => import('./Game');
+const Game = lazy(() => loadGame().then((m) => ({ default: m.Game })));
+
 export function App() {
   const { state, me } = useGame();
   useEffect(() => onError((e) => pushToast(e, 'error')), []);
   useEffect(() => { const a = trackOrigin(), b = trackMagnets(); return () => { a(); b(); }; }, []);
   const [intro, setIntro] = useState(true);   // the opening title, once each time the app is opened
+  // fetch the game screen once the opening title is over, so joining a game is instant
+  useEffect(() => { if (!intro) { const t = setTimeout(() => { loadGame().catch(() => {}); }, 600); return () => clearTimeout(t); } }, [intro]);
   useBackTrap(!!state && !!me, () => pushToast('Nothing to close. To quit, use the Leave button.', 'info', 2500));
   return (
     <>
       <UnitSymbols />
-      {!state || !me ? <Home /> : state.phase === 'lobby' ? <Lobby s={state} me={me} /> : <Game s={state} me={me} />}
+      {!state || !me ? <Home /> : state.phase === 'lobby' ? <Lobby s={state} me={me} /> : <Suspense fallback={<div className="gameload"><span className="spin" /> {'Loading the map…'}</div>}><Game s={state} me={me} /></Suspense>}
       <ToastStack />
       <TipLayer />
       {intro && <Intro onDone={() => setIntro(false)} />}

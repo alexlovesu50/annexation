@@ -1,4 +1,4 @@
-// Game settings (⚙ in the top bar): music and language. Saved on this device.
+// Game settings (⚙ in the top bar): music, look, language, help and the rejoin link. Saved on this device.
 import { Glide } from './motion';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -6,17 +6,20 @@ import { musicPrefs, onMusic, setMusic } from './music';
 import { getLang, setLang } from './i18n';
 import { setTheme, useTheme } from './theme';
 
-export function SettingsButton() {
+type Extra = { onHelp?: () => void; link?: string };
+
+export function SettingsButton(x: Extra) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button className="small iconbtn" data-tip="Game settings" aria-label="Settings" onClick={() => setOpen(true)}>⚙</button>
-      {open && createPortal(<SettingsModal onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<SettingsModal {...x} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
 
-function SettingsModal({ onClose }: { onClose: () => void }) {
+function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
   const [p, setP] = useState(musicPrefs());
   useEffect(() => onMusic(() => setP(musicPrefs())), []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
@@ -56,6 +59,24 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
             <button className={lang === 'en' ? 'on' : ''} onClick={() => lang !== 'en' && setLang('en')} data-notr>English</button>
           </Glide>
         </section>
+
+        {onHelp && (
+          <section>
+            <h4>❓ {'Help'}</h4>
+            <button onClick={() => { onClose(); onHelp(); }}>{'Explain this screen again'}</button>
+          </section>
+        )}
+
+        {link && (
+          <section>
+            <h4>🔗 {'Play on another device'}</h4>
+            <small className="muted">{'This device rejoins by itself. To continue on another phone or computer, open this link there.'}</small>
+            <div className="row" style={{ gap: 6 }}>
+              <input readOnly value={link} className="mono grow" style={{ fontSize: 12 }} onFocus={(e) => e.target.select()} data-notr />
+              <button className="small" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true), () => {}); }}>{copied ? 'Copied ✓' : 'Copy'}</button>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );
