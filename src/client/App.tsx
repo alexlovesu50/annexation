@@ -239,7 +239,7 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
               </>
             : <p className="muted" style={{ margin: 0 }}>Waiting for the host to start…</p>}
         </div>
-        <p className="muted" style={{ fontSize: 12, margin: 0 }}>Lost connection? This device rejoins automatically. Rejoin link for another device: <span className="mono" style={{ wordBreak: 'break-all' }}>{rejoinLink()}</span></p>
+        <p className="muted" style={{ fontSize: 12, margin: 0 }}>Lost connection? This device rejoins automatically. Rejoin link for another device: <span className="mono" style={{ wordBreak: 'break-all' }}>{rejoinLink()}</span> <span className="warnnote">{'Keep this link to yourself: whoever opens it plays as you.'}</span></p>
       </div>
     </div>
   );

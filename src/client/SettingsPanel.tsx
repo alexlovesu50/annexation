@@ -71,12 +71,15 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
           <section>
             <h4>🔗 {'Play on another device'}</h4>
             <small className="muted">{'This device rejoins by itself. To continue on another phone or computer, open this link there.'}</small>
+            <small className="warnnote">{'Keep this link to yourself: whoever opens it plays as you.'}</small>
             <div className="row" style={{ gap: 6 }}>
               <input readOnly value={link} className="mono grow" style={{ fontSize: 12 }} onFocus={(e) => e.target.select()} data-notr />
               <button className="small" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true), () => {}); }}>{copied ? 'Copied ✓' : 'Copy'}</button>
             </div>
           </section>
         )}
+
+        <small className="muted setversions"><span>{'Game version'}</span> <span data-notr>{__APP_VERSION__}</span> · <span>{'Security update'}</span> <span data-notr>{__SECURITY_PATCH__}</span></small>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAccounts } from '../src/server/accounts';
-import { clientIp, createBudget, createLimiter, createOn, seatOf } from '../src/server/guard';
+import { clientIp, createBudget, createLimiter, createOn, roomCode, seatOf } from '../src/server/guard';
 import { addPlayer, applyAction, createGame, redactFor } from '../src/shared/engine';
 import { setupTwoPlayer } from './helpers';
 
@@ -28,6 +28,15 @@ describe('server guards', () => {
     expect([l.take('a', 0), l.take('a', 1), l.take('a', 2), l.take('b', 2), l.take('a', 1500)]).toEqual([true, true, false, true, true]);
     const b = createBudget(10, 2), t = Date.now() + 5;
     expect([b(1, t), b(1, t), b(1, t), b(1, t + 200)]).toEqual([true, true, false, true]);
+  });
+  it('refuses even a right room code after too many wrong ones, and makes codes hard to guess', () => {
+    const l = createLimiter(2, 1000);
+    expect(l.spent('a', 0)).toBe(false);
+    l.take('a', 0); l.take('a', 1);
+    expect([l.spent('a', 2), l.spent('b', 2), l.spent('a', 1500)]).toEqual([true, false, false]);
+    const codes = new Set(Array.from({ length: 500 }, roomCode));
+    expect(codes.size).toBe(500);
+    for (const c of codes) expect(c).toMatch(/^[2-9A-HJKMNP-Z]{8}$/);
   });
   it('is not fooled by a made-up forwarded address', () => {
     expect(clientIp({ 'x-forwarded-for': '6.6.6.6, 9.9.9.9' }, 'z')).toBe('9.9.9.9');

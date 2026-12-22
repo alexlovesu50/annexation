@@ -1,5 +1,6 @@
 // Everything a stranger can send passes through here first: who they are, how often they may ask,
 // and handlers that survive any payload (one bad message must never stop the server).
+import { randomInt } from 'node:crypto';
 import type { Socket } from 'socket.io';
 
 type Headers = Record<string, string | string[] | undefined>;
@@ -23,6 +24,8 @@ export function createLimiter(max: number, windowMs: number) {
       if (!u || u.until <= now) { used.set(key, { n: 1, until: now + windowMs }); return true; }
       return ++u.n <= max;
     },
+    /** Used up for now? (asks without using) */
+    spent(key: string, now = Date.now()) { const u = used.get(key); return !!u && u.until > now && u.n >= max; },
   };
 }
 
@@ -37,6 +40,10 @@ export function createBudget(perSecond: number, burst: number) {
     return true;
   };
 }
+
+/** A room code: 8 letters and digits without look-alikes (0/O, 1/I/L), about 850 billion possibilities. */
+const CODE = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+export const roomCode = () => Array.from({ length: 8 }, () => CODE[randomInt(CODE.length)]).join('');
 
 /** A room's seat for a token; words every object answers to ("constructor") are not tokens. */
 export const seatOf = (tokens: Record<string, string> | undefined, t: unknown): string | undefined =>

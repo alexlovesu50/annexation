@@ -878,6 +878,8 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 .paper .wire .blog { color: #2a2418; }
 @media (max-width: 420px) { .paper .cols { grid-template-columns: 1fr; } .paper .stories { column-count: 1; } }
 /* game settings */
+.warnnote { color: #f0b96b; }
+.setversions { font-size: 11px; opacity: .8; }
 .modal.settings { width: min(420px, 92vw); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
 .modal.settings h3 { margin: 0; }
 .modal.settings h4 { margin: 0 0 6px; font-size: 13px; color: var(--muted, #94a3b8); text-transform: uppercase; letter-spacing: .5px; }

@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
-import { clientIp, createBudget, createLimiter, createOn, seatOf } from './guard';
+import { clientIp, createBudget, createLimiter, createOn, roomCode, seatOf } from './guard';
 import { addPlayer, applyAction, createGame, redactFor, tick } from '../shared/engine';
 import { botAction, botFallback } from '../shared/bot';
 import type { Action, GameState } from '../shared/types';
@@ -68,7 +68,6 @@ const http = createServer(app);
 // compress state messages: they are large, repetitive JSON
 const io = new Server(http, { maxHttpBufferSize: 256 * 1024, perMessageDeflate: { threshold: 2048 } });
 
-const code = () => randomBytes(3).toString('hex').toUpperCase();
 const token = () => randomBytes(16).toString('hex');
 
 // Sending the whole state after every AI action floods phones late in the game (hundreds of units).
@@ -151,7 +150,7 @@ function bind(sock: Socket, roomId: string, pid: string) {
 }
 
 // how much one address may ask for; a household or classroom behind one address still fits comfortably
-const roomsPer = createLimiter(20, 10 * 60_000), accountsPer = createLimiter(10, 60 * 60_000), badCodes = createLimiter(40, 10 * 60_000);
+const roomsPer = createLimiter(20, 10 * 60_000), accountsPer = createLimiter(10, 60 * 60_000), badCodes = createLimiter(20, 10 * 60_000);
 const MAX_ROOMS = 400, MAX_SOCKETS_PER_IP = 60;
 const socketsBy = new Map<string, number>();
 const roomOf = (id: unknown) => (typeof id === 'string' ? rooms.get(id.toUpperCase()) : undefined);
@@ -174,8 +173,8 @@ io.on('connection', (sock) => {
 
   on('create', 10, (a, ack) => {
     if (rooms.size >= MAX_ROOMS || !roomsPer.take(who)) return ack({ ok: false, error: 'Too many new games right now. Try again later.' });
-    let roomId = code();
-    while (rooms.has(roomId)) roomId = code();
+    let roomId = roomCode();
+    while (rooms.has(roomId)) roomId = roomCode();
     const pid = 'p1';
     const t = token();
     rooms.set(roomId, { state: createGame(roomId, pid, nameOr(a.name, 'Host')), tokens: { [t]: pid } });
@@ -185,8 +184,10 @@ io.on('connection', (sock) => {
   });
 
   on('join', 5, (a, ack) => {
+    // checked before looking, so even a lucky guess is refused once someone has tried too many codes
+    if (badCodes.spent(who)) return ack({ ok: false, error: 'Too many tries. Wait 10 minutes.' });
     const room = roomOf(a.roomId);
-    if (!room) return ack({ ok: false, error: badCodes.take(who) ? 'Room not found' : 'Too many tries. Wait 10 minutes.' });
+    if (!room) { badCodes.take(who); return ack({ ok: false, error: 'Room not found' }); }
     if (room.state.phase !== 'lobby') return ack({ ok: false, error: 'Game already started — use your rejoin link' });
     let n = room.state.players.length + 1;
     while (room.state.players.some((p) => p.id === `p${n}`)) n++;
