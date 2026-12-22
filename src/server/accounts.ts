@@ -1,7 +1,7 @@
 // Player accounts: an ID and password, so a person's games follow them to any device.
 // Passwords are stored only as scrypt hashes; sessions only as SHA-256 hashes of their tokens.
 // Accounts live in one JSON file next to the rooms (the persistent disk when hosted).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
@@ -14,6 +14,8 @@ export type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; err
 const NAME = /^[A-Za-z0-9_가-힣]{3,20}$/;
 const SESSION_DAYS = 90;
 const MAX_FAILS = 8, LOCK_MS = 10 * 60_000;
+/** Wrong passwords for one ID from everywhere together. High, so a prankster cannot easily lock someone else out. */
+const MAX_FAILS_ID = 60;
 
 const hashPw = (pw: string, salt: string) => scryptSync(pw, salt, 64).toString('hex');
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
@@ -36,21 +38,29 @@ export function createAccounts(file: string) {
   if (existsSync(file)) {
     try { store = { users: {}, sessions: {}, ...JSON.parse(readFileSync(file, 'utf8')) }; } catch (e) { console.error('Could not load accounts', e); }
   }
+  // plain objects also answer to words like "constructor": these must hold only what was put in
+  store.users = Object.assign(Object.create(null), store.users);
+  store.sessions = Object.assign(Object.create(null), store.sessions);
   const save = () => {
     if (!existsSync(dirname(file))) mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(store));
+    writeFileSync(file + '.tmp', JSON.stringify(store), { mode: 0o600 });
+    renameSync(file + '.tmp', file);
   };
-  const fails = new Map<string, { n: number; until: number }>();
+  const fails = new Map<string, { n: number; until: number; at: number }>();
   const locked = (who: string) => (fails.get(who)?.until ?? 0) > Date.now();
-  const failed = (who: string) => {
-    const f = fails.get(who) ?? { n: 0, until: 0 };
+  const failed = (who: string, max: number) => {
+    const now = Date.now();
+    if (fails.size > 5000) for (const [k, v] of fails) if (now - v.at > LOCK_MS && v.until < now) fails.delete(k);
+    let f = fails.get(who);
+    if (!f || now - f.at > LOCK_MS) f = { n: 0, until: 0, at: now };
     f.n++;
-    if (f.n >= MAX_FAILS) { f.until = Date.now() + LOCK_MS; f.n = 0; }
+    if (f.n >= max) { f.until = now + LOCK_MS; f.n = 0; }
     fails.set(who, f);
   };
   const me = (a: Account): Me => ({ name: a.name, games: a.games });
   const open = (key: string) => {
-    const t = randomBytes(32).toString('hex');
+    const t = randomBytes(32).toString('hex'), old = Date.now() - SESSION_DAYS * 86_400_000;
+    for (const [k, v] of Object.entries(store.sessions)) if (v.at < old) delete store.sessions[k];
     store.sessions[hashToken(t)] = { user: key, at: Date.now() };
     return t;
   };
@@ -76,12 +86,15 @@ export function createAccounts(file: string) {
     },
     login(name: unknown, password: unknown, games: unknown, who: string): AuthResult {
       if (typeof name !== 'string' || typeof password !== 'string') return { ok: false, error: 'Wrong ID or password' };
-      const key = name.toLowerCase();
-      if (locked(who) || locked(key)) return { ok: false, error: 'Too many tries. Wait 10 minutes.' };
+      if (!NAME.test(name) || password.length > 200) return { ok: false, error: 'Wrong ID or password' };
+      const key = name.toLowerCase(), ip = 'ip ' + who, id = 'id ' + key;
+      if (locked(ip) || locked(id)) return { ok: false, error: 'Too many tries. Wait 10 minutes.' };
       const a = store.users[key];
-      const ok = !!a && timingSafeEqual(Buffer.from(hashPw(password, a.salt), 'hex'), Buffer.from(a.hash, 'hex'));
-      if (!ok) { failed(who); failed(key); return { ok: false, error: 'Wrong ID or password' }; }
-      fails.delete(who); fails.delete(key);
+      // an unknown ID takes as long as a wrong password, so the answer does not tell which IDs exist
+      const h = hashPw(password, a?.salt ?? 'none');
+      const ok = !!a && timingSafeEqual(Buffer.from(h, 'hex'), Buffer.from(a.hash, 'hex'));
+      if (!ok) { failed(ip, MAX_FAILS); failed(id, MAX_FAILS_ID); return { ok: false, error: 'Wrong ID or password' }; }
+      fails.delete(ip); fails.delete(id);
       // games this device already had join the account
       const seen = new Set(a.games.map((g) => g.roomId + g.token));
       a.games = cleanGames([...a.games, ...cleanGames(games).filter((g) => !seen.has(g.roomId + g.token))]);
@@ -101,7 +114,9 @@ export function createAccounts(file: string) {
       return { ok: true, me: me(store.users[key]) };
     },
     logout(token: unknown) {
-      if (typeof token === 'string') { delete store.sessions[hashToken(token)]; save(); }
+      if (typeof token !== 'string' || !store.sessions[hashToken(token)]) return;
+      delete store.sessions[hashToken(token)];
+      save();
     },
   };
 }

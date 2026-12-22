@@ -1,17 +1,18 @@
 // Authoritative game server: rooms, reconnects, action validation, persistence.
 import express from 'express';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
+import { clientIp, createBudget, createLimiter, createOn, seatOf } from './guard';
 import { addPlayer, applyAction, createGame, redactFor, tick } from '../shared/engine';
 import { botAction, botFallback } from '../shared/bot';
 import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
 import { OLD_RED, PLAYER_COLORS } from '../shared/data';
-import { createAccounts, type AuthResult } from './accounts';
+import { createAccounts } from './accounts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // hosting: point ANNEX_DATA_DIR at a persistent disk so games survive restarts and redeploys
@@ -42,13 +43,21 @@ function save() {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(DATA_FILE, JSON.stringify(Object.fromEntries(rooms)));
+    // written beside and swapped in, so a crash halfway never leaves a broken file
+    writeFileSync(DATA_FILE + '.tmp', JSON.stringify(Object.fromEntries(rooms)), { mode: 0o600 });
+    renameSync(DATA_FILE + '.tmp', DATA_FILE);
   }, 3000); // writing every room blocks the server briefly, so not more often than this
 }
 load();
 const accounts = createAccounts(join(DATA_DIR, 'accounts.json'));
 
 const app = express();
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+    'Referrer-Policy': 'no-referrer', 'Strict-Transport-Security': 'max-age=31536000' });
+  next();
+});
 app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
 const dist = join(ROOT, 'dist');
 if (existsSync(dist)) {
@@ -57,7 +66,7 @@ if (existsSync(dist)) {
 }
 const http = createServer(app);
 // compress state messages: they are large, repetitive JSON
-const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 2048 } });
+const io = new Server(http, { maxHttpBufferSize: 256 * 1024, perMessageDeflate: { threshold: 2048 } });
 
 const code = () => randomBytes(3).toString('hex').toUpperCase();
 const token = () => randomBytes(16).toString('hex');
@@ -102,7 +111,7 @@ function botDelay(s: GameState) {
 function scheduleBots(roomId: string) {
   const room = rooms.get(roomId);
   if (!room || botTimers.has(roomId) || !room.state.players.some((p) => p.isBot)) return;
-  botTimers.set(roomId, setTimeout(() => { botTimers.delete(roomId); runBots(roomId); }, botDelay(room.state)));
+  botTimers.set(roomId, setTimeout(() => { botTimers.delete(roomId); try { runBots(roomId); } catch (e) { console.error(`AI turn failed in room ${roomId}:`, e); } }, botDelay(room.state)));
 }
 
 let botTurn = 0;
@@ -141,37 +150,48 @@ function bind(sock: Socket, roomId: string, pid: string) {
   setConnected(roomId, pid, true);
 }
 
-type Ack = (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => void;
+// how much one address may ask for; a household or classroom behind one address still fits comfortably
+const roomsPer = createLimiter(20, 10 * 60_000), accountsPer = createLimiter(10, 60 * 60_000), badCodes = createLimiter(40, 10 * 60_000);
+const MAX_ROOMS = 400, MAX_SOCKETS_PER_IP = 60;
+const socketsBy = new Map<string, number>();
+const roomOf = (id: unknown) => (typeof id === 'string' ? rooms.get(id.toUpperCase()) : undefined);
+const nameOr = (n: unknown, other: string) => (typeof n === 'string' && n.trim() ? n.trim() : other);
 
 io.on('connection', (sock) => {
-  // accounts: optional sign-in that keeps a person's games on the server
-  const who = String(sock.handshake.headers['x-forwarded-for'] ?? sock.handshake.address).split(',')[0].trim();
-  type AuthAck = (r: AuthResult) => void;
-  const authed = (ack: unknown) => (typeof ack === 'function' ? (ack as AuthAck) : () => {});
-  sock.on('auth:register', (a: { name?: unknown; password?: unknown; games?: unknown }, ack: AuthAck) => authed(ack)(accounts.register(a?.name, a?.password, a?.games)));
-  sock.on('auth:login', (a: { name?: unknown; password?: unknown; games?: unknown }, ack: AuthAck) => authed(ack)(accounts.login(a?.name, a?.password, a?.games, who)));
-  sock.on('auth:me', (a: { token?: unknown }, ack: AuthAck) => authed(ack)(accounts.me(a?.token)));
-  sock.on('auth:games', (a: { token?: unknown; games?: unknown }, ack: AuthAck) => authed(ack)(accounts.setGames(a?.token, a?.games)));
-  sock.on('auth:logout', (a: { token?: unknown }) => accounts.logout(a?.token));
+  const who = clientIp(sock.handshake.headers, sock.handshake.address);
+  const open = (socketsBy.get(who) ?? 0) + 1;
+  socketsBy.set(who, open);
+  sock.on('disconnect', () => { const n = (socketsBy.get(who) ?? 1) - 1; if (n > 0) socketsBy.set(who, n); else socketsBy.delete(who); });
+  if (open > MAX_SOCKETS_PER_IP) { sock.disconnect(true); return; }
+  const on = createOn(sock, createBudget(30, 120));
 
-  sock.on('create', ({ name }: { name: string }, ack: Ack) => {
-    const roomId = code();
+  // accounts: optional sign-in that keeps a person's games on the server
+  on('auth:register', 20, (a, ack) => ack(accountsPer.take(who) ? accounts.register(a.name, a.password, a.games) : { ok: false, error: 'Too many tries. Wait 10 minutes.' }));
+  on('auth:login', 20, (a, ack) => ack(accounts.login(a.name, a.password, a.games, who)));
+  on('auth:me', 1, (a, ack) => ack(accounts.me(a.token)));
+  on('auth:games', 2, (a, ack) => ack(accounts.setGames(a.token, a.games)));
+  on('auth:logout', 2, (a) => accounts.logout(a.token));
+
+  on('create', 10, (a, ack) => {
+    if (rooms.size >= MAX_ROOMS || !roomsPer.take(who)) return ack({ ok: false, error: 'Too many new games right now. Try again later.' });
+    let roomId = code();
+    while (rooms.has(roomId)) roomId = code();
     const pid = 'p1';
     const t = token();
-    rooms.set(roomId, { state: createGame(roomId, pid, String(name || 'Host')), tokens: { [t]: pid } });
+    rooms.set(roomId, { state: createGame(roomId, pid, nameOr(a.name, 'Host')), tokens: { [t]: pid } });
     bind(sock, roomId, pid);
     ack({ ok: true, roomId, token: t, playerId: pid });
     broadcast(roomId, true);
   });
 
-  sock.on('join', ({ roomId, name }: { roomId: string; name: string }, ack: Ack) => {
-    const room = rooms.get(String(roomId).toUpperCase());
-    if (!room) return ack({ ok: false, error: 'Room not found' });
+  on('join', 5, (a, ack) => {
+    const room = roomOf(a.roomId);
+    if (!room) return ack({ ok: false, error: badCodes.take(who) ? 'Room not found' : 'Too many tries. Wait 10 minutes.' });
     if (room.state.phase !== 'lobby') return ack({ ok: false, error: 'Game already started — use your rejoin link' });
     let n = room.state.players.length + 1;
     while (room.state.players.some((p) => p.id === `p${n}`)) n++;
     const pid = `p${n}`;
-    try { addPlayer(room.state, pid, String(name || 'Player')); } catch (e) { return ack({ ok: false, error: (e as Error).message }); }
+    try { addPlayer(room.state, pid, nameOr(a.name, 'Player')); } catch (e) { return ack({ ok: false, error: (e as Error).message }); }
     room.state.version++;
     const t = token();
     room.tokens[t] = pid;
@@ -180,21 +200,21 @@ io.on('connection', (sock) => {
     broadcast(room.state.id, true);
   });
 
-  sock.on('resume', ({ roomId, token: t }: { roomId: string; token: string }, ack: Ack) => {
-    const room = rooms.get(String(roomId).toUpperCase());
-    const pid = room?.tokens[t];
+  on('resume', 3, (a, ack) => {
+    const room = roomOf(a.roomId);
+    const pid = seatOf(room?.tokens, a.token);
     if (!room || !pid) return ack({ ok: false, error: 'Session expired' });
     bind(sock, room.state.id, pid);
-    ack({ ok: true, roomId: room.state.id, token: t, playerId: pid });
+    ack({ ok: true, roomId: room.state.id, token: a.token, playerId: pid });
     broadcast(room.state.id, true);
   });
 
   // the Home screen asks which of this device's saved games still exist (only with a valid seat token)
-  sock.on('peek', (list: { roomId: string; token: string }[], ack: (r: unknown[]) => void) => {
-    if (!Array.isArray(list) || typeof ack !== 'function') return;
-    ack(list.slice(0, 20).map(({ roomId, token: t }) => {
-      const room = rooms.get(String(roomId).toUpperCase());
-      const pid = room?.tokens[String(t)];
+  on('peek', 2, (list, ack) => {
+    if (!Array.isArray(list)) return ack([]);
+    ack(list.slice(0, 20).map((g: { roomId?: unknown; token?: unknown } | null) => {
+      const roomId = g?.roomId, room = roomOf(roomId);
+      const pid = seatOf(room?.tokens, g?.token);
       if (!room || !pid) return { roomId, exists: false };
       const s = room.state, me = s.players.find((p) => p.id === pid);
       return { roomId, exists: true, phase: s.phase, turn: s.turn, alive: me?.alive ?? false, name: me?.name,
@@ -202,14 +222,14 @@ io.on('connection', (sock) => {
     }));
   });
 
-  sock.on('action', (action: Action, ack: Ack) => {
+  on('action', 1, (action, ack) => {
     const { roomId, playerId } = sock.data as { roomId?: string; playerId?: string };
     const room = roomId ? rooms.get(roomId) : undefined;
-    if (!room || !playerId) return ack?.({ ok: false, error: 'Not in a room' });
-    const r = applyAction(room.state, playerId, action);
-    if (!r.ok) return ack?.({ ok: false, error: r.error });
+    if (!room || !playerId) return ack({ ok: false, error: 'Not in a room' });
+    const r = applyAction(room.state, playerId, action as unknown as Action);
+    if (!r.ok) return ack({ ok: false, error: r.error });
     room.state = r.state;
-    ack?.({ ok: true });
+    ack({ ok: true });
     broadcast(room.state.id, true);
   });
 

@@ -1,4 +1,5 @@
-import type { Action, GameState } from '../types';
+import type { Action, GameState, Player } from '../types';
+import { alliesOf } from './worldrules';
 import { buildPlant, setEnergy } from './energy';
 import { setImmigration, setMobilisation, setPress } from './society';
 import { setTariff } from './trade';
@@ -225,12 +226,25 @@ export function tick(state: GameState, now: number): GameState | null {
   return s;
 }
 
+/** Another nation as outsiders may know it. Its stores and finances are open (trade and market screens show them);
+ *  its spying, its laboratories and an AI's private conversations are not. Allies share what their agents watch. */
+function withoutSecrets(p: Player, ally: boolean): Player {
+  if (!p.intel && !p.projects && !p.botMemory) return p;
+  const o: Player = { ...p, projects: undefined };
+  if (p.intel) o.intel = { nets: {}, cyber: p.intel.cyber, gridDown: p.intel.gridDown, airDown: p.intel.airDown, watch: ally ? p.intel.watch : undefined };
+  if (p.botMemory) o.botMemory = { ...p.botMemory, talk: undefined, focus: undefined };
+  return o;
+}
+
 /** Hide information a player should not see (opponents' hidden battle setups, others' private chat & trades). */
 export function redactFor(state: GameState, pid: string): GameState {
   const s: GameState = { ...state };
+  s.rngState = 0; // knowing it would tell every future roll of the dice
+  const friends = new Set(alliesOf(state, pid));
+  s.players = state.players.map((p) => (p.id === pid ? p : withoutSecrets(p, friends.has(p.id))));
   s.chat = state.chat.filter((m) => !m.to || m.to.includes(pid));
   s.trades = state.trades.filter((t) => t.from === pid || t.to === pid);
-  if (state.phase !== 'lobby' && state.players.some((p) => p.id === pid)) {
+  if (state.phase !== 'lobby') {
     // fog of war on the world map: other nations' forces are known only where you can see (§8)
     const seen = observedTiles(state, pid);
     s.units = Object.fromEntries(Object.entries(state.units).filter(([, u]) => u.owner === pid || seen.has(u.tile)));

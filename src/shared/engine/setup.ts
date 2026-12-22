@@ -1,7 +1,7 @@
 import { INDEPENDENT_COLOR, INDEPENDENT_PACKAGE, PLAYER_COLORS, STARTER_KITS, UNITS, kitStacks } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { pick, rand, randInt, shuffle } from '../rng';
-import type { Action, BotStyle, GameSettings, GameState, Player, TileState, UnitType } from '../types';
+import type { Action, BotStyle, GameSettings, GameState, Player, StarterKit, TileState, UnitType } from '../types';
 import { DEFAULT_BOT_STYLE, isBotStyle } from '../bot/styles';
 import { activeHumans, addUnit, check, fail, getPlayer, humans, log, ownCities, systemChat, totalCities } from './helpers';
 import { sanctioned } from './worldrules';
@@ -88,10 +88,21 @@ export function removeBot(s: GameState, pid: string, id: string) {
   systemChat(s, `${p.name} left.`);
 }
 
+/** A starter kit as the host sent it, with every number made whole and kept within what the map can carry. */
+function cleanKit(k: StarterKit): StarterKit {
+  check(k && typeof k === 'object' && k.res && typeof k.res === 'object' && k.units && typeof k.units === 'object', 'Bad starter kit');
+  const n = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+  const units: StarterKit['units'] = {};
+  for (const u of Object.keys(UNITS) as UnitType[]) if (n(k.units[u], 200)) units[u] = n(k.units[u], 200);
+  return { name: String(k.name ?? 'Custom').slice(0, 40), units, tier3: n(k.tier3, 300), tier2: n(k.tier2, 300), tier1: n(k.tier1, 300),
+    res: { grain: n(k.res.grain, 9999), iron: n(k.res.iron, 9999), oil: n(k.res.oil, 9999), dev: n(k.res.dev, 9999) } };
+}
+
 export function updateSettings(s: GameState, pid: string, patch: Partial<GameSettings>) {
   check(pid === s.hostId, 'Only the host can change settings');
   check(s.phase === 'lobby', 'Settings are locked');
-  if (patch.kit) s.settings.kit = patch.kit;
+  check(patch && typeof patch === 'object', 'Bad settings');
+  if (patch.kit) s.settings.kit = cleanKit(patch.kit);
   if (patch.resourcesPerType !== undefined) s.settings.resourcesPerType = Math.max(1, Math.min(20, patch.resourcesPerType | 0));
   if (patch.independents !== undefined) s.settings.independents = Math.max(0, Math.min(12, patch.independents | 0));
   if (patch.negotiationSeconds !== undefined) s.settings.negotiationSeconds = Math.max(30, Math.min(900, patch.negotiationSeconds | 0));
@@ -102,6 +113,7 @@ export function startGame(s: GameState, pid: string) {
   check(s.phase === 'lobby', 'Already started');
   check(humans(s).length >= 2, 'Need at least 2 players');
   const stacks = kitStacks(s.settings.kit);
+  check(stacks.length > 0, 'The starter kit needs at least one city');
   const big = TILES.filter((t) => t.kind === 'land' && t.cap >= stacks[0]).length;
   const any = TILES.filter((t) => t.kind === 'land' && t.cap >= stacks.at(-1)!).length;
   const needBig = stacks.filter((n) => n === stacks[0]).length * humans(s).length;
