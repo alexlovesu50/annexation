@@ -101,7 +101,7 @@ export function NationCard({ s, me, id, onClose }: { s: GameState; me: string; i
           </div>
           {ops.map((o, i) => <small key={i} className={'nc-op ' + (o.ok ? 'good' : 'bad')}>T<span data-notr>{o.turn}</span> · {OPS[o.op].name} · {o.ok ? 'succeeded' : o.caught ? 'failed, agents caught' : 'failed'}</small>)}
           {theirOps.map((o, i) => <small key={'t' + i} className="nc-op bad">T<span data-notr>{o.turn}</span> · {'Caught their agents'}: {OPS[o.op].name}</small>)}
-          {!ops.length && net === 0 && <small className="muted">{'Plant agents in the Nation tab (Intelligence) to learn more.'}</small>}
+          {!ops.length && net === 0 && <small className="muted">{'Plant agents under Military → Intel to learn more.'}</small>}
         </section>}
         {mine && <small className="muted" style={{ padding: '0 14px 12px' }}>{'This is your nation. Other nations see only part of this.'}</small>}
         {pw?.fogged && !mine && <small className="muted nc-foot">{'Figures come only from what you can see; hidden forces are not counted.'}</small>}

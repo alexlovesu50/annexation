@@ -27,7 +27,7 @@ export function MissileArsenal({ s, p }: { s: GameState; p: Player }) {
       </div>
       {!mine.length && <small className="muted">{MISSILE_KINDS.some((k) => has(p, MISSILES[k].tech))
         ? 'Build missiles on one of your city territories in the purchasing step (tap the territory → Build).'
-        : 'Research Short-Range Ballistic Missiles in the Science tab (Weapons) to start.'}</small>}
+        : 'Research Short-Range Ballistic Missiles under Nation → Science (Weapons) to start.'}</small>}
       {mine.map((m) => (
         <div key={m.id} className="row msl-row">
           <span className="grow"><b data-notr>{m.kind}</b> <span className="muted">· <span>{TILES[m.tile].name}</span></span></span>

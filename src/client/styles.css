@@ -230,7 +230,7 @@ h1, h2, h3 { margin: 0; }
 .wego-field.aiming .bfield-gl { cursor: crosshair; }
 .wego-top { position: absolute; left: 10px; top: 10px; display: flex; gap: 12px; align-items: baseline; padding: 6px 12px; border-radius: 8px; background: rgba(8,12,20,.72); font-size: 13px; }
 .wego-str { font-weight: 700; }
-.wego-play { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-radius: 8px; background: rgba(8,12,20,.8); font-size: 12px; }
+.wego-play { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: calc(100% - 20px); box-sizing: border-box; white-space: nowrap; display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-radius: 8px; background: rgba(8,12,20,.8); font-size: 12px; }
 .wego-bar { width: 200px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
 .wego-bar i { display: block; height: 100%; background: #f2b632; }
 .wego-hint { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); padding: 5px 12px; border-radius: 6px; background: rgba(242,182,50,.92); color: #111; font-size: 12px; font-weight: 600; }
@@ -744,57 +744,69 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 .topbar button { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
 .topbar button .ico, .topbar button svg { display: block; flex: none; }
 .topbar .holdlbl { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-.mainact { display: flex; gap: 6px; flex: 0 0 240px; min-width: 0; }
+.mainact { display: flex; gap: 5px; flex: 1 1 58%; min-width: 0; }
 .mainact > * { flex: 1 1 0; min-width: 0 !important; }
-.mainact > button { min-height: 35px; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; }
-.mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-out infinite; }   /* a bar this wide should glow, not tilt */
-.mainact > .mainnote { display: flex; align-items: center; justify-content: center; min-height: 33px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted, #94a3b8); font-size: 13px; }
-.mainact > .mainnote.mine { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.mainact > button { min-height: 34px; padding: 2px 8px; overflow: hidden; text-overflow: ellipsis; border-radius: 17px; }
+html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-out infinite; }   /* a bar this wide should glow, not tilt */
+.two { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; max-width: 100%; line-height: 1.15; }
+.two small { font-size: 10px; font-weight: 500; opacity: .92; white-space: nowrap; }
+.two b { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 13px; white-space: nowrap; }
+.two b > span { overflow: hidden; text-overflow: ellipsis; } .two b > i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 /* desktop, one line: short of room, the side buttons drop their words */
-/* the steps of a turn as pebbles (Pebbles.tsx). The row has a fixed width, so nothing beside it moves when one grows */
-.topbar .phase { display: flex; align-items: center; gap: 12px; white-space: nowrap; height: 28px; flex: none; }
-.turnno { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.pebbles { position: relative; list-style: none; margin: 0; padding: 0; display: flex; align-items: center; justify-content: space-between; width: 196px; }
+/* the steps of a turn as pebbles (Pebbles.tsx). The row has a fixed width; the current pebble takes all the room the others
+   leave and holds the step's name, who is awaited, and the buttons */
+.turnno { flex: none; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.topbar .phase { flex: 0 0 440px; min-width: 0; }
+.pebbles { position: relative; list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 7px; height: 42px; }
 .pebbles::before { content: ''; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px; background: rgba(148, 163, 184, .22); }
-.pebble { position: relative; display: grid; grid-template-columns: 0fr; align-items: center; box-sizing: border-box; height: 11px; padding: 0 6px; cursor: help;
-  border-radius: 58% 42% 52% 48% / 55% 52% 48% 45%; background: #3b4352; box-shadow: inset 0 1px 1px rgba(255,255,255,.16), 0 1px 2px rgba(0,0,0,.45);
-  transition: grid-template-columns .5s cubic-bezier(.3,1.35,.5,1), height .5s cubic-bezier(.3,1.35,.5,1), padding .5s cubic-bezier(.3,1.35,.5,1), border-radius .5s, background-color .4s; }
+.pebble { position: relative; flex: 0 0 12px; min-width: 0; box-sizing: border-box; height: 11px; cursor: help; background: #3b4352; border-radius: 52% 48% 55% 45% / 48% 54% 46% 52%;
+  transition: flex .55s cubic-bezier(.3, 1.15, .4, 1), height .45s cubic-bezier(.3, 1.15, .4, 1), background .4s, border-radius .45s; }
 .pebble:nth-child(even) { height: 10px; border-radius: 45% 55% 47% 53% / 52% 46% 54% 48%; }
-.pebble::after { content: ''; position: absolute; inset: -9px -7px; }   /* easier to point at */
-.pebble > span { overflow: hidden; min-width: 0; }
-.pebble i { display: block; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1; color: #14181f; opacity: 0; transition: opacity .2s; }
+.pebble::after { content: ''; position: absolute; inset: -13px -4px; }   /* easier to point at */
 .pebble.done { background: color-mix(in srgb, var(--accent) 62%, #3b4352); }
-.pebble.on { grid-template-columns: 1fr; height: 25px; padding: 0 12px; border-radius: 13px 12px 13px 12px / 12px 13px 12px 13px; background: var(--accent); }
-.pebble.on i { opacity: 1; transition: opacity .3s .18s; }
+.pebble.on { flex: 1 1 0; height: 42px; cursor: default; border-radius: 22px 20px 21px 22px / 21px 22px 20px 22px; background: color-mix(in srgb, var(--accent) 17%, #1b2028); box-shadow: inset 0 0 0 1.5px var(--accent); overflow: hidden; }
+.pebble.on::after { display: none; }
+.stage { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 4px 0 14px; box-sizing: border-box; animation: stageIn .35s .22s ease both; }
+@keyframes stageIn { from { opacity: 0; transform: translateX(-6px); } }
+.stinfo { display: flex; flex-direction: column; justify-content: center; gap: 3px; flex: 1 1 42%; min-width: 0; cursor: help; }
+.mainact:has(.handon) > button { padding-inline: 6px; } .mainact:has(.handon) .handon { flex-grow: 1.15; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: rgba(255, 255, 255, .06); }
+.stage:not(:has(.mainact)) .stinfo { align-items: center; padding-right: 10px; }
+.stname { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 1; } .stname b { font-size: 14px; color: var(--accent); white-space: nowrap; }
+.stinfo small { font-size: 11px; line-height: 1.15; color: var(--muted, #94a3b8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.stage.mine .stinfo small { color: var(--text, #e5e7eb); }
+.seats { position: relative; display: inline-flex; gap: 5px; flex: none; }
+.seats i { width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--c); opacity: .85; transition: background .35s, opacity .35s; }
+.seats i.done { background: var(--c); opacity: 1; }
+.seats em { position: absolute; left: -3px; top: -3px; width: 15px; height: 15px; box-sizing: border-box; border: 1.5px solid #f4ead2; border-radius: 50%; transform: translateX(calc(var(--at) * 14px)); transition: transform .5s cubic-bezier(.4, 1.3, .5, 1); }
+.seats:has(i:nth-child(6)) { gap: 3px; } .seats:has(i:nth-child(6)) em { transform: translateX(calc(var(--at) * 12px)); }
 .pebend { font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .pebble, .pebble i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pebble, .seats i, .seats em { transition: none; } .stage { animation: none; } }
 @media (min-width: 1341px) { .topbar { flex-wrap: nowrap; } .topbar > :not(.grow) { flex-shrink: 0; } }
 @media (min-width: 1341px) and (max-width: 1480px) { .topbar { gap: 10px; } .topbar .lbl { display: none; } .topbar > button.small { min-width: 34px; } }
 /* narrower: two lines, both filled from edge to edge */
 @media (max-width: 1340px) {
   .topbar { gap: 5px 8px; }
-  .topbar > .phase { order: 0; }
+  .topbar > .turnno { order: 0; }
   .topbar > .negchip { order: 1; }
   .topbar > .res { order: 2; flex: 1 1 0; justify-content: space-between; }
   .topbar > .grow { order: 3; flex: 0 0 100%; height: 0; margin-bottom: -5px; }
-  .topbar > .waiting { order: 2; }   /* comes and goes: on the first line, so the buttons below never move */
-  .topbar > button, .topbar > .mainact { order: 4; }
+  .topbar > button { order: 5; } .topbar > .phase { order: 4; flex: 4 1 0; }
   .topbar > button.small { flex: 1 1 0; min-height: 35px; }
   .topbar > button.small[aria-label="Settings"], .topbar > button.small[aria-label="설정"] { flex: 0 0 44px; }
-  .topbar > .mainact { flex: 3 1 0; }
 }
 @media (max-width: 900px) { .topbar .waiting { display: none; } .topbar > .res { gap: 2px; } }
 /* phones: the phase, the stores, then icons on both sides of the main action */
 @media (max-width: 760px) {
   .topbar { gap: 5px; }
   .topbar .lbl, .topbar .waiting, .topbar > .grow { display: none; }
-  .topbar > .phase { flex: 1 1 0; min-width: 0; font-size: 14px; }
-  .pebbles { flex: 1 1 0; width: auto; min-width: 0; }
-  .topbar > .res { flex: 1 1 100%; }
+  .topbar > .turnno { flex: 1 1 0; order: 0; } .topbar > .negchip { order: 1; } .topbar > button { order: 2; }
+  .topbar > .phase { order: 4; flex: 1 1 100%; }
+  .pebbles { gap: 6px; } .pebble { flex-basis: 11px; }
+  .topbar > .res { order: 3; flex: 1 1 100%; }
   .topbar > button.small, .topbar > button.small[aria-label] { flex: 0 0 36px; min-width: 0; padding: 4px 0; }
-  .topbar > .mainact { flex: 1 1 0; }
+  .stage { gap: 6px; padding-left: 12px; } .mainact { flex-basis: 62%; } .stinfo { flex-basis: 38%; } .stage:has(.handon) .mainact { flex-basis: 67%; } .stage:has(.handon) .stinfo { flex-basis: 33%; }
 }
-@media (max-width: 360px) { .topbar { gap: 4px; } .topbar > button.small, .topbar > button.small[aria-label] { flex-basis: 32px; } .mainact > button { padding: 6px 4px; font-size: 12px; } }
+@media (max-width: 360px) { .topbar { gap: 4px; } .topbar > button.small, .topbar > button.small[aria-label] { flex-basis: 32px; } .mainact > button { padding: 2px 4px; font-size: 12px; } .pebbles { gap: 4px; } .pebble { flex-basis: 8px; height: 9px; } .stage { padding-left: 9px; } .two b { font-size: 12px; } .two small { font-size: 9px; } }
 /* the seas (SeaPanel.tsx) */
 .seastats { display: flex; gap: 14px; font-size: 13px; }
 .seastats b { letter-spacing: 2px; color: #7dd3fc; font-weight: 600; }
@@ -886,6 +898,34 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 .crisis .choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; margin-top: 6px; width: 100%; }
 .crisis .choice small { font-size: 11.5px; opacity: .8; }
 .crisis .choice.on { outline: 2px solid #fbbf24; }
+/* the side panel: section names on top of a long tab, orders at hand below the unit list */
+.subtabs.pages { margin: 8px 12px 0; flex: none; } .subtabs.pages button { position: relative; padding: 5px 4px; } .subtabs.pages .tabdot { position: static; margin-left: 5px; }
+.secnav { position: sticky; top: -12px; z-index: 4; display: flex; gap: 6px; flex: none; margin: -12px -12px 0; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; background: rgba(24, 27, 33, .96); border-bottom: 1px solid var(--line); }
+.secnav::-webkit-scrollbar { display: none; }
+.secnav button { flex: none; padding: 5px 10px; font-size: 12px; border-radius: 8px; border: 1px solid transparent; background: rgba(148,163,184,.1); color: var(--muted); white-space: nowrap; }
+.secnav button.on { color: var(--text, #fff); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.unitacts { position: sticky; bottom: -12px; z-index: 3; margin: 0 -10px -10px; padding: 8px 10px; background: rgba(30, 34, 41, .97); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; display: grid; gap: 6px; }
+.unitacts .movshare { margin: 0; }
+.unitgroup .spread { flex: none; min-width: 34px; padding: 4px 8px; background: none; border-color: transparent; }
+/* three groups: orders for the place you tapped | running the nation | talk */
+.side .tabs button:nth-of-type(2)::before, .side .tabs button:last-of-type::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 1px; background: rgba(148, 163, 184, .38); }
+/* English words are longer than Korean ones: the tabs still have to share a phone's width */
+@media (max-width: 600px) { :root:lang(en) .side .tabs button { flex: 1 1 auto; padding-left: 1px; padding-right: 1px; font-size: clamp(9.5px, 3vw, 12.5px); } }
+/* the intelligence tab */
+.inteltab { display: grid; gap: 10px; } .inteltab > * { min-width: 0; margin: 0; }
+.it-sum { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; }
+.it-sum > div { display: flex; flex-direction: row-reverse; gap: 5px; } .it-sum b { font-variant-numeric: tabular-nums; } .it-sum span { color: var(--muted); }
+.it-pick { display: flex; flex-wrap: wrap; gap: 6px; } .it-pick button { display: inline-flex; align-items: center; gap: 6px; } .it-pick .dots { letter-spacing: 1px; color: var(--accent); font-size: 9px; }
+.it-file h3 { display: flex; align-items: center; gap: 7px; } .it-file h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; } .it-file h4 b { color: var(--text, inherit); } .it-file p { margin: 4px 0; font-size: 12.5px; }
+.it-src { display: flex; flex-wrap: wrap; gap: 5px; } .it-src span { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: rgba(148,163,184,.1); color: var(--muted); } .it-src span.on { color: inherit; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.it-units { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 13px; } .it-units.old { opacity: .75; }
+.it-spots, .it-log { list-style: none; margin: 6px 0 0; padding: 0; }
+.it-spots button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; border: 0; border-radius: 0; border-top: 1px solid var(--line); background: none; padding: 7px 2px; font-weight: 400; } .it-spots b { font-size: 13px; }
+.it-spots small, .it-log small { display: block; font-size: 12px; color: var(--muted); }
+.it-spots .src { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 6px; white-space: nowrap; background: rgba(148,163,184,.14); } .it-spots .src.spy { background: rgba(214, 158, 74, .24); } .it-spots .src.sat { background: rgba(96, 165, 250, .22); }
+.it-more { margin-top: 6px; }
+.it-log li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 6px 2px; font-size: 13px; } .it-log .grow { min-width: 0; }
+.it-log .it-t { font-size: 11.5px; color: var(--muted); min-width: 30px; font-variant-numeric: tabular-nums; } .it-log .it-k { font-size: 11px; min-width: 42px; text-align: center; border-radius: 6px; padding: 1px 4px; background: rgba(148,163,184,.14); } .it-log .against .it-k { background: rgba(220, 80, 70, .28); } .it-log .good small { color: #7fc79a; }
 /* the newspaper: a printed front page that fits itself to the panel or, opened, to a broadsheet */
 .paperbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .paperbar .paperpick { flex: 1 1 0; min-width: 0; }
@@ -1379,8 +1419,16 @@ html.calm .modal.nationcard { background: #1d2128; }
 .movshare b { min-width: 38px; text-align: right; }
 .movshare .sharemix { flex-basis: 100%; font-size: 11.5px; }
 .unitlist { max-height: 360px; }
+@media (max-width: 900px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px) { .unitlist { max-height: none; } .secnav { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; } }
 /* start screen header: title on the left, look/language buttons on the right, never on top of each other */
 .home-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .home-head .title { min-width: 0; flex: 1 1 auto; }
 .home-tools { display: flex; gap: 6px; flex: none; }
 .ctl-note { font-size: 11.5px; }
+/* a game, not a web page: tapping or holding never paints things blue. Text people may want to copy stays selectable */
+html { -webkit-tap-highlight-color: transparent; }
+body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+img, svg, canvas { -webkit-user-drag: none; }
+input, textarea, [contenteditable], .msgs, .paper, code { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
+::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+@media (max-width: 600px) { .mapwrap .movebar { width: max-content; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 5px 10px; gap: 5px 8px; } }

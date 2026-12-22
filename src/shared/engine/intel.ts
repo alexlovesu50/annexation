@@ -5,7 +5,7 @@
 import { TILES } from '../map';
 import { rand } from '../rng';
 import { TECH, canResearch, has } from '../tech';
-import type { GameState, Intel, Player, SpyOp } from '../types';
+import type { GameState, Intel, Player, SpyFinding, SpyOp } from '../types';
 import { check, getPlayer, log, news, pay } from './helpers';
 import { finOf, stabilityOf } from './finance';
 import { societyOf } from './society';
@@ -67,9 +67,10 @@ export function spyOp(s: GameState, pid: string, nation: string, op: SpyOp) {
   i.opsCount = (i.opsCount ?? 0) + 1;
   const ok = rand(s) < opChance(p, t, op);
   const caught = rand(s) < (ok ? (op === 'network' || op === 'watch' ? 0.1 : 0.2) : 0.4) + counter(t) / 2;
-  if (ok) apply(s, p, t, op);
+  const got: SpyFinding = {};
+  if (ok) apply(s, p, t, op, got);
   else if (!spec.cyber && op !== 'network' && i.nets[t.id]) i.nets[t.id]--;   // a failed operation burns agents
-  (i.ops ??= []).push({ turn: s.turn, op, target: t.id, ok, caught });
+  (i.ops ??= []).push({ turn: s.turn, op, target: t.id, ok, caught, ...(Object.keys(got).length ? { got } : {}) });
   if (i.ops.length > 30) i.ops.splice(0, i.ops.length - 30);
   if (caught) {
     adjustRelation(s, pid, nation, op === 'meddle' || spec.cyber ? -30 : -20);
@@ -86,26 +87,35 @@ export function spyOp(s: GameState, pid: string, nation: string, op: SpyOp) {
   return { ok, caught };
 }
 
-function apply(s: GameState, p: Player, t: Player, op: SpyOp) {
+function apply(s: GameState, p: Player, t: Player, op: SpyOp, got: SpyFinding) {
   const i = intelOf(p);
   switch (op) {
     case 'network': i.nets[t.id] = Math.min(3, (i.nets[t.id] ?? 0) + 1); break;
-    case 'watch': (i.watch ??= {})[t.id] = s.turn + 1; break;
+    case 'watch': {
+      (i.watch ??= {})[t.id] = s.turn + 1;
+      // the report stays on file after the agents stop watching
+      const where = new Map<number, number>();
+      got.units = {};
+      for (const u of Object.values(s.units)) if (u.owner === t.id) { got.units[u.type] = (got.units[u.type] ?? 0) + 1; where.set(u.tile, (where.get(u.tile) ?? 0) + 1); }
+      got.where = [...where].sort((a, b) => b[1] - a[1]).slice(0, 5);
+      break;
+    }
     case 'steal_tech': {
       const list = stealable(p, t);
       const id = list[Math.floor(rand(s) * list.length)];
       (p.research ??= []).push(id);
+      got.tech = id;
       news(s, { kind: 'tech_theft', a: t.id, tone: -1, tag: id });
       break;
     }
     case 'sabotage': {
       const tiles = s.tiles.map((ts, k) => ({ ts, k })).filter(({ ts }) => (ts.cities[t.id] ?? 0) > 0 && (ts.sources.oil + ts.sources.iron) > 0);
       const hit = tiles[Math.floor(rand(s) * tiles.length)];
-      if (hit) { const src = hit.ts.sources.oil > 0 ? 'oil' : 'iron'; hit.ts.sources[src]--; news(s, { kind: 'sabotage', a: t.id, tone: -1, tile: hit.k, tag: src }); log(s, `💥 An explosion wrecked ${src === 'oil' ? 'an oil well' : 'a mine'} in ${TILES[hit.k].name}.`); }
+      if (hit) { const src = hit.ts.sources.oil > 0 ? 'oil' : 'iron'; hit.ts.sources[src]--; got.tile = hit.k; got.src = src; news(s, { kind: 'sabotage', a: t.id, tone: -1, tile: hit.k, tag: src }); log(s, `💥 An explosion wrecked ${src === 'oil' ? 'an oil well' : 'a mine'} in ${TILES[hit.k].name}.`); }
       else t.pendingDevLoss += 2;
       break;
     }
-    case 'meddle': { const q = societyOf(t); q.approval = Math.max(0, q.approval - (q.nextElection - s.turn <= 2 ? 20 : 10)); break; }
+    case 'meddle': { const q = societyOf(t); got.n = q.nextElection - s.turn <= 2 ? 20 : 10; q.approval = Math.max(0, q.approval - got.n); break; }
     case 'cyber_bank': {
       const f = finOf(t);
       if (s.markets?.[t.id]) s.markets[t.id] = Math.round(s.markets[t.id] * 0.92 * 10) / 10;

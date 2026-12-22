@@ -128,6 +128,21 @@ describe('intelligence and crises', () => {
     expect(s.players[0].intel!.ops!.length).toBe(1);
     expect(opChance(s.players[0], s.players[1], 'cyber_grid')).toBeGreaterThan(0);
   });
+  it('what an operation finds stays on file', () => {
+    const base = toPurchase();
+    const [a, b] = base.players;
+    a.intel = { nets: { [b.id]: 3 }, cyber: 0 }; a.res.dev = 100;
+    const theirs = Object.values(base.units).filter((u) => u.owner === b.id).length;
+    let seen = false;
+    for (let k = 1; k < 30 && !seen; k++) {
+      const s = act({ ...structuredClone(base), rngState: k * 7919 }, a.id, { t: 'spyOp', nation: b.id, op: 'watch' });
+      const o = s.players[0].intel!.ops!.at(-1)!;
+      if (!o.ok) { expect(o.got).toBeUndefined(); continue; }
+      seen = true;
+      expect(Object.values(o.got!.units!).reduce((x, y) => x + (y ?? 0), 0)).toBe(theirs);
+    }
+    expect(seen).toBe(true);
+  });
   it('a crisis waits for an answer and falls back to the default', () => {
     const s = toPurchase();
     s.turn = 5;

@@ -173,50 +173,44 @@ export function MobilisePanel({ s, p }: { s: GameState; p: Player }) {
 }
 
 const OP_ORDER: SpyOp[] = ['network', 'watch', 'steal_tech', 'sabotage', 'meddle', 'cyber_bank', 'cyber_grid', 'cyber_air'];
-export function IntelPanel({ s, p }: { s: GameState; p: Player }) {
-  const others = activeHumans(s).filter((x) => x.id !== p.id);
-  const [target, setTarget] = useState(others[0]?.id ?? '');
-  const t = others.find((x) => x.id === target) ?? others[0];
+/** The operations that can be ordered against one nation (shown in the intelligence tab). */
+export function OpsPanel({ s, p, t }: { s: GameState; p: Player; t: Player }) {
   const i = p.intel;
   const used = i?.opsTurn === s.turn ? i.opsCount ?? 0 : 0;
   const buying = s.phase === 'econ_purchase';
-  const lvl = i?.cyber ?? 0;
-  const against = (i?.ops ?? []).filter((o) => o.by).slice(-4).reverse();
-  const mine = (i?.ops ?? []).filter((o) => !o.by).slice(-5).reverse();
   return (
     <div className="section intel">
-      <h3>🕵 {'Intelligence'}</h3>
+      <h3>🕵 {'Order an operation'}</h3>
       <Info text="Plant agents in a nation first (a network of up to 3); then you can watch its forces, steal technology, sabotage, or meddle in its politics. With Computing you can launch cyber attacks. Every operation may be caught: relations fall 20-30 and the target rallies. A failed operation burns agents." />
-      {t ? <>
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{others.map((x) => (
-          <button key={x.id} className={'small' + (x.id === t.id ? ' on' : '')} onClick={() => setTarget(x.id)}>
-            <span className="swatch" style={{ background: x.color }} /> {x.name} <span className="dots">{'●'.repeat(i?.nets[x.id] ?? 0)}{'○'.repeat(3 - (i?.nets[x.id] ?? 0))}</span></button>))}</div>
-        <div className="muted" style={{ fontSize: 12 }}>{'Operations this turn'} {used}/{OPS_PER_TURN}</div>
-        <div className="ops">{OP_ORDER.map((op) => {
-          const spec = OPS[op], block = opBlock(s, p, t, op);
-          const ch = opChance(p, t, op);
-          return (
-            <div key={op} className={'op' + (block ? ' off' : '')} data-tip={spec.text}>
-              <span className="grow">{spec.cyber ? '💻' : '🕵'} {spec.name}</span>
-              <small className="muted">{block ?? `${Math.round(ch * 100)}%`}</small>
-              <button className="small" disabled={!buying || !!block || p.res.dev < spec.dev * priceOf(p)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [block, block ?? ''], [p.res.dev < spec.dev * priceOf(p), 'Not enough development'])} onClick={() => act({ t: 'spyOp', nation: t.id, op })}>{(spec.dev * priceOf(p)).toFixed(1)}</button>
-            </div>);
-        })}</div>
-      </> : <span className="muted">—</span>}
+      <div className="muted" style={{ fontSize: 12 }}>{'Operations this turn'} {used}/{OPS_PER_TURN}</div>
+      <div className="ops">{OP_ORDER.map((op) => {
+        const spec = OPS[op], block = opBlock(s, p, t, op);
+        const ch = opChance(p, t, op);
+        return (
+          <div key={op} className={'op' + (block ? ' off' : '')} data-tip={spec.text}>
+            <span className="grow">{spec.cyber ? '💻' : '🕵'} {spec.name}</span>
+            <small className="muted">{block ?? `${Math.round(ch * 100)}%`}</small>
+            <button className="small" disabled={!buying || !!block || p.res.dev < spec.dev * priceOf(p)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [block, block ?? ''], [p.res.dev < spec.dev * priceOf(p), 'Not enough development'])} onClick={() => act({ t: 'spyOp', nation: t.id, op })}>{(spec.dev * priceOf(p)).toFixed(1)}</button>
+          </div>);
+      })}</div>
+    </div>
+  );
+}
+export function CyberDefence({ s, p }: { s: GameState; p: Player }) {
+  const lvl = p.intel?.cyber ?? 0, buying = s.phase === 'econ_purchase';
+  return (
+    <div className="section">
       <div className="fin-row"><span data-tip="Each level makes enemy operations against you less likely to work and more likely to be caught.">{'Cyber defence'} {lvl}/3</span>
         <button className="small" disabled={!buying || lvl >= 3 || !has(p, 'computing')} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [lvl >= 3, 'Already at the highest level'], [!has(p, 'computing'), 'Needs the Computing research'])} onClick={() => act({ t: 'cyberDefense' })}>
           {has(p, 'computing') ? (lvl >= 3 ? '✓' : `+1 · ${(cyberCost(lvl).dev * priceOf(p)).toFixed(1)}`) : 'Requires Computing'}</button></div>
-      <Dossier s={s} p={p} />
-      {mine.length > 0 && <div className="oplog">{mine.map((o, k) => <div key={k}><Check ok={o.ok} /> {OPS[o.op].name} → {s.players.find((x) => x.id === o.target)?.name}{o.caught ? ' · ' : ''}{o.caught && <b className="warnv">{'caught'}</b>} <small className="muted">T{o.turn}</small></div>)}</div>}
-      {against.length > 0 && <div className="oplog">{against.map((o, k) => <div key={k}>🚨 {s.players.find((x) => x.id === o.by)?.name}: {OPS[o.op].name} <small className="muted">T{o.turn}</small></div>)}</div>}
     </div>
   );
 }
 
 /** The newest file our agents brought home, arriving as a classified document translated from their language. */
-function Dossier({ s, p }: { s: GameState; p: Player }) {
+export function Dossier({ s, p, nation }: { s: GameState; p: Player; nation: string }) {
   const ko = getLang() === 'ko';
-  const op = (p.intel?.ops ?? []).filter((o) => !o.by && o.ok && o.op !== 'network' && !OPS[o.op].cyber && o.turn >= s.turn - 1).slice(-1)[0];
+  const op = (p.intel?.ops ?? []).filter((o) => !o.by && o.ok && o.op !== 'network' && !OPS[o.op].cyber && o.target === nation && o.turn >= s.turn - 1).slice(-1)[0];
   if (!op) return null;
   const them = s.players.find((x) => x.id === op.target);
   if (!them) return null;

@@ -39,7 +39,7 @@ export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
           <button key={k} className={policy === k ? 'on' : ''} data-tip={POLICY[k][1]} onClick={() => act({ t: 'setAirPolicy', policy: k })}>{POLICY[k][0]}</button>))}
         </Glide>
         <small className="muted airpolicy-note">{POLICY[policy][1]}</small>
-        <span className="muted" style={{ fontSize: 12 }}>{bases} airbase{bases === 1 ? '' : 's'} · {radars.length} radar{radars.length === 1 ? '' : 's'} · {sams} SAM · {aaa} AAA</span>
+        <span className="muted" style={{ fontSize: 12 }}>{`Airbases ${bases} · radars ${radars.length} · SAM ${sams} · AAA ${aaa}`}</span>
       </div>
       <div className="section"><h3><Icon n="science" size={14} />Military research</h3>
         {TECH_TRACKS.map((tr) => {
@@ -89,7 +89,7 @@ export function TileAirPanel({ s, p, tile }: { s: GameState; p: Player; tile: nu
   const canAdjust = s.phase !== 'mil_move' && s.phase !== 'mil_combat';
   return (
     <div className="section"><h3><Icon n="airdef" size={14} />Air installations</h3>
-      {bases.map(([o, n]) => <span key={o} style={{ fontSize: 13 }}>🛫 {name(o)}: {n} airbase{n > 1 ? 's' : ''}{o === p.id ? ` · ${ts.sorties?.[o] ?? 0}/${n * 4} sorties used` : ''}</span>)}
+      {bases.map(([o, n]) => <span key={o} style={{ fontSize: 13 }}>🛫 {name(o)}: {`airbases ${n}`}{o === p.id ? ` · ${ts.sorties?.[o] ?? 0}/${n * 4} sorties used` : ''}</span>)}
       {(ts.airbases?.[p.id] ?? 0) > 0 && (() => {
         const ready = Object.values(s.units).filter((u) => u.owner === p.id && u.tile === tile && u.type === 'fighter' && !u.carriedBy && !u.battle && !u.fought).length;
         const km = INTERCEPT_RANGE_KM(p.tech?.avionics ?? 0);

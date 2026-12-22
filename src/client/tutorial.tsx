@@ -29,7 +29,7 @@ export const TUTORIALS = {
   econ_purchase: { prio: 0, title: 'Buying', steps: [
     'Tap one of your city territories to buy units there (one purchase per city per turn). Pulsing buttons are things you can afford now.',
     'On resource-rich land you can build oil wells, iron mines or farmland to raise production.',
-    'Trade resources with other nations in the Trade tab. Press Ready when done.'] },
+    'Trade resources with other nations under Diplomacy → Trade. Press Ready when done.'] },
   mil_move: { prio: 0, title: 'Military movement', steps: [
     'Players move in turns. On your turn, select units on a territory, then tap a green tile to move or a red tile to attack.',
     'Each extra destination costs 1 oil. Press End turn (or Pass) to hand over.',
@@ -49,6 +49,7 @@ export const TUTORIALS = {
     'Ask them for peace, trades, an alliance or a joint attack ("let\'s attack X"). What they promise really changes how they act.'] },
   nation: { prio: 1, title: 'Your nation', steps: ['How your country is doing: capital, upkeep, stability, prices, culture and the arts, and the units you field.', 'Culture steadies your nation. Stability below 50 cuts income and makes borrowing expensive.'] },
   military: { prio: 1, title: 'Military', steps: ['Deployment, air defence (radars, SAMs, fighter tech), who holds the skies and seas, and your space and nuclear programmes.'] },
+  intel: { prio: 1, title: 'Intelligence', steps: ['Everything you know about the others: what agents, hackers, satellites and your own troops have found, one file per nation.', 'Plant agents first. Then you can watch their forces, steal technology, sabotage or meddle. Every operation can be caught.'] },
   economy: { prio: 1, title: 'Economy', steps: ['Treasury: development left over is lost at the end of the turn. Keep value in gold, foreign bonds or shares, and borrow by issuing bonds; buyers at the auction set your yield.', 'Banks: policy and lending rates, household loans, national debt and foreign reserves. Markets: national indices and six sectors moved by output, investment and technology.'] },
   science: { prio: 1, title: 'Science', steps: ['Research technologies in seven fields. Each one changes the rules: better radars, Aegis ships with SM missiles, cheaper ships, more income, more culture.'] },
   assembly: { prio: 1, title: 'Diplomacy', steps: [

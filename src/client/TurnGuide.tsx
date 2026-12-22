@@ -1,4 +1,5 @@
 // What to do now, in plain words. Sits at the top of the Command tab.
+import { MoveButtons } from './Pebbles';
 import { useState } from 'react';
 import { Check } from './motion';
 import type { GameState, Player } from '../shared/types';
@@ -34,7 +35,7 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
       break;
     }
     case 'econ_purchase':
-      now = hasSel ? 'Buy below for this territory, or tap another of your territories.' : 'Tap one of your city territories (or a pulsing Recruit button) to buy units, cities, wells or mines. Trades happen in the Trade tab.';
+      now = hasSel ? 'Buy below for this territory, or tap another of your territories.' : 'Tap one of your city territories (or a pulsing Recruit button) to buy units, cities, wells or mines. Trades happen under Diplomacy → Trade.';
       if (oilPlan(s, p).unserved > 0) warn = '⚡ Your power plants cannot meet demand: build one in Economy → Energy, or factories stop.';
       next = 'Then: military movement.';
       action = ready('Done buying ✓');
@@ -42,11 +43,11 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
     case 'mil_move':
       if (s.moveCursor === p.id && !s.icbm) {
         now = 'Your move: tap a territory with your units, select them, then tap a green tile to move or a red tile to attack.';
-        hint = 'Nations take turns moving. Pass turn hands over and your turn comes back. Done moving ✓ ends your movement for this turn.';
-        action = <span className="row" style={{ gap: 6 }}><button className="small" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>{'Pass turn'}</button><button className={(p.doneMoving ? 'on' : 'primary pulse') + ' small'} data-tip={p.doneMoving ? 'Click to take back: you move again when your turn comes round.' : HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Done moving · undo' : 'Done moving ✓'}</button></span>;
+        hint = 'The move goes round the table. Hand it on and it comes back to you; finish moving when you have nothing left to move this turn.';
+        action = <span className="row" style={{ gap: 6 }}><MoveButtons s={s} p={p} small /></span>;
       } else {
         now = `${name(s.moveCursor)} is moving. You move when your turn comes round.`;
-        action = <button className={(p.doneMoving ? 'on' : 'primary pulse') + ' small'} data-tip={p.doneMoving ? 'Click to take back: you move again when your turn comes round.' : HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Done moving · undo' : 'Done moving ✓'}</button>;
+        action = <MoveButtons s={s} p={p} small />;
       }
       next = 'Then: battles for every attacked territory.';
       break;

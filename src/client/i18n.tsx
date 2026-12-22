@@ -2,6 +2,8 @@
  *  dictionary below as it appears on screen (text, tooltips, labels), and place names are translated. */
 import { useEffect, useState } from 'react';
 import { KO } from './i18n-ko';
+import { UNITS } from '../shared/data';
+import type { UnitType } from '../shared/types';
 
 export type Lang = 'en' | 'ko';
 const KEY = 'annex.lang';
@@ -209,7 +211,31 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Disband (\d+) units\.$/, (_, n) => `유닛 ${n}개를 해산해요.`],
   [/^Waiting for (.+) to answer…$/, (_, n) => `${n}의 답을 기다리는 중…`],
   [/^(.+) refuses peace in (.+)\. The battle begins\.$/, (_, a, b) => `${a}이(가) ${tr(b)}에서 평화를 거절했어요. 전투가 시작됩니다.`],
+  [/^(\d+) units? selected$/, (_, n) => `유닛 ${n}개 선택됨`], [/^(\d+) selected units$/, (_, n) => `선택한 유닛 ${n}개`],
+  [/^Your units \((\d+)\)$/, (_, n) => `내 유닛 (${n})`],
+  [/^· each adds \+([\d.]+)\/turn$/, (_, n) => `· 하나당 턴마다 +${n}`],
+  [/^(\d+) units? could face their threats? better$/, (_, n) => `유닛 ${n}개를 더 유리하게 배치할 수 있어요`],
+  [/^\(AI · (.+)\)$/, (_, x) => `(AI · ${tr(x)})`], [/^(.+) joined\.$/, (_, n) => `${n} 님이 들어왔어요.`],
+  [/^Airbases (\d+) · radars (\d+) · SAM (\d+) · AAA (\d+)$/, (_, a, b, c, d) => `공군기지 ${a} · 레이더 ${b} · 지대공 미사일 ${c} · 대공포 ${d}`], [/^airbases (\d+)$/, (_, n) => `공군기지 ${n}`],
+  [/^(\d+) km, (\d+)° sector$/, (_, k, a) => `${k} km, ${a}° 구역`],
+  [/^missile hit chance (\d+)%(, reaches adjacent tiles)?$/, (_, n, x) => `미사일 명중률 ${n}%${x ? ', 인접 영토까지 닿음' : ''}`],
+  [/^air-to-air (?:(\+\d+)|baseline), intercept range (\d+) km$/, (_, n, k) => `공대공 ${n ?? '기본'}, 요격 거리 ${k} km`],
+  [/^enemy detection and missiles (.+)$/, (_, n) => `적 탐지·미사일 ${n}`], [/^detection (.+) \(bombers; half for mixed flights\)$/, (_, n) => `피탐지 ${n} (폭격기, 섞인 편대는 절반)`],
+  [/^([\d.]+) (development|grain|iron|oil|uranium)(?: — you are ([\d.]+) short)?$/, (_, n, r, x) => `${tr(r)} ${n}${x ? ` — ${x} 부족` : ''}`],
+  [/^Policy rate \+ spread (.+)$/, (_, n) => `기준금리 + 가산금리 ${n}`], [/^World oil price per barrel \(base (.+)\)$/, (_, n) => `국제 유가, 배럴당 (기준 ${n})`],
+  [/^Research: (.+)$/, (_, n) => `연구: ${tr(n)}`],
+  // battle log: unit types by name instead of their code
+  [/^R(\d+): (\w+) \w+ joins the (attack|defence) in support$/, (_, r, u, x) => `R${r}: ${unitKo(u)} 지원 합류 (${x === 'attack' ? '공격' : '방어'} 측)`],
+  [/^R(\d+): (\w+) \w+ (destroyed|routs|left the field)$/, (_, r, u, x) => `R${r}: ${unitKo(u)} ${x === 'destroyed' ? '격파' : x === 'routs' ? '패주' : '전장 이탈'}`],
+  [/^R(\d+): (\w+) \w+ shot down by (\w+)$/, (_, r, u, g) => `R${r}: ${unitKo(u)} 격추 (${unitKo(g)})`],
+  [/^Battle over: the (attacker|defender) withdrew in good order$/, (_, x) => `전투 종료: ${x === 'attacker' ? '공격' : '방어'} 측이 질서 있게 물러났어요`],
+  [/^T(\d+)$/, (_, n) => `${n}턴`],
+  // charts and long tips: line by line, "label: value" by its label
+  [/^[\s\S]+\n[\s\S]+$/, (all) => all.split('\n').map(tr).join('\n')],
+  [/^([A-Z][^:\n]*): (-?[\d.,]+%?(?: \(\d+%\))?)$/, (all, k, v) => (KO[k] ? `${KO[k]}: ${v}` : all)],
 ];
+
+const unitKo = (type: string) => tr(UNITS[type as UnitType]?.name ?? type);
 
 function tr(text: string): string {
   const hit = KO[text];

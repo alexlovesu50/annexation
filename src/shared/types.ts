@@ -264,10 +264,12 @@ export interface Society {
   hist?: { turn: number; pop: number; approval: number; weariness: number; old: number }[];
 }
 export type SpyOp = 'network' | 'watch' | 'steal_tech' | 'sabotage' | 'meddle' | 'cyber_bank' | 'cyber_grid' | 'cyber_air';
+/** What an operation brought home, kept for the intelligence tab. */
+export interface SpyFinding { tech?: string; tile?: number; src?: 'oil' | 'iron'; n?: number; units?: Partial<Record<UnitType, number>>; where?: [tile: number, units: number][] }
 export interface Intel {
   nets: Record<string, number>;      // agent network in each nation, 0-3
   cyber: number;                      // cyber defence level 0-3
-  ops?: { turn: number; op: SpyOp; target: string; ok: boolean; caught: boolean; by?: string }[];
+  ops?: { turn: number; op: SpyOp; target: string; ok: boolean; caught: boolean; by?: string; got?: SpyFinding }[];
   opsTurn?: number; opsCount?: number;
   watch?: Record<string, number>;     // nation -> last turn we see its forces
   gridDown?: boolean;                 // power grid hit: next income is lower
