@@ -67,6 +67,9 @@ const OPNAME: Record<string, [string, string]> = {
 const CRISIS: Record<string, [string, string]> = {
   oil_shock: ['Oil shock', '오일 쇼크'], financial_crisis: ['Financial crisis', '금융 위기'], earthquake: ['Earthquake', '대지진'],
   breakthrough: ['Breakthrough', '과학 혁신'], refugees: ['Refugee crisis', '난민 위기'], drought: ['Drought', '가뭄'],
+  flood: ['Floods', '대홍수'], scandal: ['Government scandal', '정부 스캔들'], strike: ['General strike', '총파업'], protests: ['Mass protests', '대규모 시위'],
+  harvest: ['Bumper harvest', '대풍작'], discovery: ['New deposits', '신규 광맥 발견'], culture_wave: ['Cultural wave', '문화 열풍'], investment: ['Investment boom', '투자 붐'],
+  pandemic: ['Pandemic', '팬데믹'], tech_boom: ['Technology boom', '기술 붐'],
 };
 const PARTYN: Record<string, [string, string]> = { left: ['left', '진보'], centre: ['centrist', '중도'], right: ['right', '보수'] };
 const TREATY: Record<string, [string, string]> = { peace: ['peace treaty', '평화 조약'], non_aggression: ['non-aggression pact', '불가침 조약'], cooperation: ['cooperation agreement', '협력 협정'], alliance: ['alliance', '동맹'] };
@@ -174,14 +177,19 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       const k = lx(CRISIS, it.tag);
       if (it.b === 'world') return pick(c, { h: `${k} sweeps the world` }, { h: `전 세계 ${k}` });
       if (it.tag === 'refugees') return us ? pick(c, { h: 'Thousands flee our war-torn land' }, { h: '전란 피해 국민 수천 명 국경으로' }) : pick(c, { h: `Refugees pour out of ${A}`, d: ang === 'down' ? 'Can we close the border?' : 'Nations debate who takes them in.' }, { h: `${A}에서 난민 대거 유출`, d: ang === 'down' ? '국경을 닫아야 하나?' : '누가 받아줄지 각국 논의.' });
-      if (us) return it.tone > 0 ? pick(c, { h: `${k}! Our scientists astound the world` }, { h: `${k}! 우리 과학자들 세계를 놀라게 하다` }) : pick(c, { h: `${k} strikes the nation` }, { h: `${k} 강타` });
+      if (us) return it.tone > 0 ? (it.tag === 'breakthrough' ? pick(c, { h: `${k}! Our scientists astound the world` }, { h: `${k}! 우리 과학자들 세계를 놀라게 하다` }) : pick(c, { h: `${k} lifts the nation` }, { h: `${k}, 나라에 활기` })) : pick(c, { h: `${k} strikes the nation` }, { h: `${k} 강타` });
       return pick(c, { h: `${k} in ${A}` }, { h: `${A}에 ${k}` });
     }
     case 'crisis_choice': {
       const [k, ch] = (it.tag ?? '').split('.');
       const CH: Record<string, [string, string]> = { accept: ['opens its doors to refugees', '난민 수용 결정'], refuse: ['closes its border to refugees', '난민 수용 거부'], aid: ['accepts foreign aid', '해외 원조 수용'], rebuild: ['rebuilds on its own', '자력 재건 선언'],
         share: ['shares its discovery with the world', '발견을 세계와 공유'], keep: ['keeps its discovery secret', '발견을 독점'], import: ['buys grain abroad', '해외 곡물 긴급 수입'], ration: ['rations food', '식량 배급제 실시'],
-        bailout: ['bails out its banks', '은행 구제금융'], austerity: ['chooses austerity', '긴축 선택'], wait: ['lets the crisis run', '위기 방관'], release: ['releases oil reserves', '비축유 방출'], ride: ['rides out the oil shock', '오일 쇼크 감내'] };
+        bailout: ['bails out its banks', '은행 구제금융'], austerity: ['chooses austerity', '긴축 선택'], wait: ['lets the crisis run', '위기 방관'], release: ['releases oil reserves', '비축유 방출'], ride: ['rides out the oil shock', '오일 쇼크 감내'],
+        cope: ['leaves flooded towns to cope', '수해 지역 방치'], relief: ['sends flood relief', '수해 구호 착수'], deny: ['denies the scandal', '스캔들 전면 부인'], sack: ['sacks a minister', '장관 경질'],
+        concede: ['raises wages to end the strike', '임금 인상으로 파업 수습'], crush: ['breaks the strike', '파업 강제 해산'], ignore: ['ignores the protests', '시위 외면'], talk: ['opens talks with protesters', '시위대와 대화'], police: ['sends police against protesters', '시위 진압'],
+        store: ['stores its bumper harvest', '풍작 곡물 비축'], export: ['exports its grain surplus', '잉여 곡물 수출'], mine: ['mines its new deposits', '신규 광산 개발'], sell: ['sells mining rights', '채굴권 매각'],
+        enjoy: ['basks in its cultural wave', '문화 열풍 만끽'], promote: ['promotes its culture abroad', '해외 문화 홍보'], welcome: ['welcomes foreign money', '해외 투자 환영'], screen: ['screens foreign investment', '해외 투자 심사 강화'],
+        open: ['stays open through the pandemic', '팬데믹 속 개방 유지'], lockdown: ['locks down', '봉쇄 조치'], cash: ['cashes in on the tech boom', '기술 붐 차익 실현'], reinvest: ['reinvests in technology', '기술 재투자'] };
       void k;
       return pick(c, { h: `${A} ${CH[ch]?.[0] ?? ch}` }, { h: `${A}, ${CH[ch]?.[1] ?? ch}` });
     }

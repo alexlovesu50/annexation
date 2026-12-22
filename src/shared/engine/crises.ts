@@ -29,44 +29,93 @@ export const CRISES: Record<CrisisKind, { name: string; icon: string; text: stri
   drought: { name: 'Drought', icon: '☀', text: 'The rains have failed. 40% of your grain stores are lost.',
     choices: [{ id: 'ration', name: 'Ration food', text: 'Stability −4, approval −5.' },
       { id: 'import', name: 'Buy grain abroad', text: 'Spend 4 development: half the lost grain comes back.' }] },
+  flood: { name: 'Floods', icon: '🌊', text: 'Rivers have burst their banks. Next turn\'s income loses 2 development and a fifth of the grain is spoiled.',
+    choices: [{ id: 'cope', name: 'Let towns cope', text: 'Approval −4.' },
+      { id: 'relief', name: 'Send relief', text: 'Spend 3 development: approval +3, stability +1.' }] },
+  scandal: { name: 'Government scandal', icon: '🗞', text: 'A bribery scandal has reached the cabinet. Approval −4.',
+    choices: [{ id: 'deny', name: 'Deny everything', text: 'Approval −4 more, stability −1.' },
+      { id: 'sack', name: 'Sack the minister', text: 'Stability −2, approval +3.' }] },
+  strike: { name: 'General strike', icon: '✊', text: 'Unions have walked out across the country.',
+    choices: [{ id: 'wait', name: 'Wait it out', text: 'Next turn\'s income loses 3 development; approval −2.' },
+      { id: 'concede', name: 'Raise wages', text: 'Spend 3 development: inflation +0.5 points, approval +3.' },
+      { id: 'crush', name: 'Break the strike', text: 'Stability −3, approval −6.' }] },
+  protests: { name: 'Mass protests', icon: '📢', text: 'Crowds fill the squares demanding change. Stability −2.',
+    choices: [{ id: 'ignore', name: 'Ignore them', text: 'Stability −2, approval −3.' },
+      { id: 'talk', name: 'Open talks', text: 'Spend 2 development: approval +4.' },
+      { id: 'police', name: 'Send in the police', text: 'Stability +1, approval −7.' }] },
+  harvest: { name: 'Bumper harvest', icon: '🌾', text: 'Perfect weather: grain stores grow by 40%.',
+    choices: [{ id: 'store', name: 'Store it', text: 'Keep the grain; approval +2.' },
+      { id: 'export', name: 'Export the surplus', text: 'Sell 6 grain abroad for 4 development.' }] },
+  discovery: { name: 'New deposits found', icon: '⛏', text: 'Geologists have found rich iron and oil deposits.',
+    choices: [{ id: 'mine', name: 'Mine them ourselves', text: '+6 iron and +4 oil.' },
+      { id: 'sell', name: 'Sell the rights', text: '+6 development.' }] },
+  culture_wave: { name: 'Cultural wave', icon: '🎭', text: 'Your films and music are sweeping the world. Culture +2.',
+    choices: [{ id: 'enjoy', name: 'Enjoy it', text: 'Approval +4.' },
+      { id: 'promote', name: 'Promote it abroad', text: 'Spend 2 development: culture +4, relations +3 with every nation.' }] },
+  investment: { name: 'Investment boom', icon: '💼', text: 'Foreign money is pouring in. Your market rises 6%.',
+    choices: [{ id: 'welcome', name: 'Welcome it', text: '+5 development; inflation +0.5 points.' },
+      { id: 'screen', name: 'Screen it carefully', text: '+2 development; stability +1.' }] },
+  pandemic: { name: 'Pandemic', icon: '🦠', text: 'A new disease is spreading around the world. Approval −2.',
+    choices: [{ id: 'open', name: 'Stay open', text: 'Population −0.4%, approval −4, stability −1.' },
+      { id: 'lockdown', name: 'Lock down', text: 'Next turn\'s income loses 3 development; stability +1.' }] },
+  tech_boom: { name: 'Technology boom', icon: '🚀', text: 'A wave of new technology lifts every market 8%.',
+    choices: [{ id: 'cash', name: 'Cash in', text: '+3 development.' },
+      { id: 'reinvest', name: 'Reinvest', text: 'Tech stocks +10%, stability +1.' }] },
 };
 
-const CHANCE = 0.3;
-/** Once a turn, after the world moves: settle last turn's crises, maybe start a new one. */
+// A turn is a quarter: about two events a year reach each nation, good and bad alike.
+const WORLD_CHANCE = 0.12;   // something every nation must answer (~0.5 a year)
+const OWN_CHANCE = 0.38;     // something for one nation (~1.5 a year each)
+const WORLD_KINDS: CrisisKind[] = ['oil_shock', 'financial_crisis', 'pandemic', 'tech_boom'];
+const OWN_KINDS: CrisisKind[] = ['earthquake', 'drought', 'flood', 'scandal', 'strike', 'protests', 'refugees', 'breakthrough', 'harvest', 'discovery', 'culture_wave', 'investment'];
+const GOOD = new Set<CrisisKind>(['breakthrough', 'harvest', 'discovery', 'culture_wave', 'investment', 'tech_boom']);
+
+/** Once a turn, after the world moves: settle last turn's events, maybe start new ones. */
 export function crisisTurn(s: GameState) {
   const w = (s.world ??= { pollution: 10 });
   for (const c of w.crises ?? []) for (const id of c.nations) if (!c.choices[id]) choose(s, c, id, CRISES[c.kind].choices[0].id);
   w.crises = [];
   const all = activeHumans(s);
-  if (all.length < 2 || s.turn < 3 || rand(s) >= CHANCE) return;
-  const kinds = Object.keys(CRISES) as CrisisKind[];
-  const kind = kinds[Math.floor(rand(s) * kinds.length)];
-  const pick = () => all[Math.floor(rand(s) * all.length)];
-  let nations: string[] = [], origin: string | undefined;
-  switch (kind) {
-    case 'oil_shock': case 'financial_crisis': nations = all.map((p) => p.id); break;
-    case 'earthquake': case 'drought': nations = [pick().id]; break;
-    case 'breakthrough': nations = [[...all].sort((a, b) => (b.research?.length ?? 0) - (a.research?.length ?? 0))[Math.floor(rand(s) * Math.min(2, all.length))].id]; break;
-    case 'refugees': {
-      const from = [...all].sort((a, b) => (b.soc?.weariness ?? 0) + (b.hunger ? 50 : 0) - (a.soc?.weariness ?? 0) - (a.hunger ? 50 : 0))[0];
-      if (!from || ((from.soc?.weariness ?? 0) < 20 && !from.hunger)) return;
-      origin = from.id; nations = all.filter((p) => p.id !== from.id).map((p) => p.id);
-      break;
+  if (all.length < 2 || s.turn < 3) return;
+  if (rand(s) < WORLD_CHANCE) start(s, WORLD_KINDS[Math.floor(rand(s) * WORLD_KINDS.length)], all.map((p) => p.id));
+  for (const p of all) {
+    if (rand(s) >= OWN_CHANCE) continue;
+    let kind = OWN_KINDS[Math.floor(rand(s) * OWN_KINDS.length)], origin: string | undefined;
+    if (kind === 'refugees') {
+      const from = all.filter((o) => o.id !== p.id).sort((a, b) => (b.soc?.weariness ?? 0) + (b.hunger ? 50 : 0) - (a.soc?.weariness ?? 0) - (a.hunger ? 50 : 0))[0];
+      if (from && ((from.soc?.weariness ?? 0) >= 20 || from.hunger)) origin = from.id; else kind = 'drought';
     }
+    start(s, kind, [p.id], origin);
   }
+}
+
+function start(s: GameState, kind: CrisisKind, nations: string[], origin?: string) {
+  const w = s.world!;
   const c: Crisis = { id: newId(s, 'cr'), kind, turn: s.turn, nations, choices: {}, ...(origin ? { origin } : {}) };
-  w.crises.push(c);
+  (w.crises ??= []).push(c);
+  const mk = (id: string, k: number) => { if (s.markets?.[id]) s.markets[id] = Math.round(s.markets[id] * k * 10) / 10; };
   // what happens to everyone concerned straight away
   for (const id of nations) {
-    const p = getPlayer(s, id), f = finOf(p);
-    if (kind === 'oil_shock') { s.oilShockUntil = s.turn + 2; void f; }
-    if (kind === 'financial_crisis') { if (s.markets?.[id]) s.markets[id] = Math.round(s.markets[id] * 0.88 * 10) / 10; }
-    if (kind === 'earthquake') { p.pendingDevLoss += 3; p.stability = Math.max(5, stabilityOf(p) - 3); societyOf(p).pop *= 0.995; }
-    if (kind === 'drought') p.res.grain = Math.floor(p.res.grain * 0.6);
+    const p = getPlayer(s, id), q = societyOf(p);
+    const st = (d: number) => { p.stability = Math.max(5, Math.min(100, stabilityOf(p) + d)); };
+    switch (kind) {
+      case 'oil_shock': s.oilShockUntil = s.turn + 2; break;
+      case 'financial_crisis': mk(id, 0.88); break;
+      case 'earthquake': p.pendingDevLoss += 3; st(-3); q.pop *= 0.995; break;
+      case 'drought': p.res.grain = Math.floor(p.res.grain * 0.6); break;
+      case 'flood': p.pendingDevLoss += 2; p.res.grain = Math.floor(p.res.grain * 0.8); break;
+      case 'scandal': q.approval = Math.max(0, q.approval - 4); break;
+      case 'protests': st(-2); break;
+      case 'harvest': p.res.grain += Math.max(4, Math.floor(p.res.grain * 0.4)); break;
+      case 'culture_wave': p.culture = (p.culture ?? 0) + 2; break;
+      case 'investment': mk(id, 1.06); break;
+      case 'pandemic': q.approval = Math.max(0, q.approval - 2); break;
+      case 'tech_boom': mk(id, 1.08); break;
+    }
   }
   const who = nations.length === 1 ? getPlayer(s, nations[0]).name : origin ? getPlayer(s, origin).name : 'the world';
   log(s, `${CRISES[kind].icon} ${CRISES[kind].name}: ${who}.`);
-  news(s, { kind: 'crisis', a: origin ?? nations[0], tone: kind === 'breakthrough' ? 1 : -1, tag: kind, ...(nations.length > 1 ? { b: 'world' } : {}) });
+  news(s, { kind: 'crisis', a: origin ?? nations[0], tone: GOOD.has(kind) ? 1 : -1, tag: kind, ...(nations.length > 1 ? { b: 'world' } : {}) });
   // bots answer at once
   for (const id of nations) { const p = getPlayer(s, id); if (p.isBot) choose(s, c, id, botChoice(s, c, p)); }
 }
@@ -80,6 +129,16 @@ function botChoice(s: GameState, c: Crisis, p: Player): string {
     case 'breakthrough': return p.botStyle === 'dictator' || p.botStyle === 'expansionist' ? 'keep' : 'share';
     case 'refugees': return p.botStyle === 'dictator' || (p.soc?.foreign ?? 0) > 0.12 ? 'refuse' : 'accept';
     case 'drought': return dev >= 10 ? 'import' : 'ration';
+    case 'flood': return dev >= 8 ? 'relief' : 'cope';
+    case 'scandal': return p.botStyle === 'dictator' ? 'deny' : 'sack';
+    case 'strike': return p.botStyle === 'dictator' ? 'crush' : dev >= 8 ? 'concede' : 'wait';
+    case 'protests': return p.botStyle === 'dictator' ? 'police' : dev >= 6 ? 'talk' : 'ignore';
+    case 'harvest': return p.res.grain > 30 ? 'export' : 'store';
+    case 'discovery': return dev < 8 ? 'sell' : 'mine';
+    case 'culture_wave': return dev >= 8 ? 'promote' : 'enjoy';
+    case 'investment': return (finOf(p).inflation ?? 2) > 4 ? 'screen' : 'welcome';
+    case 'pandemic': return stabilityOf(p) < 45 ? 'lockdown' : 'open';
+    case 'tech_boom': return dev < 8 ? 'cash' : 'reinvest';
   }
 }
 
@@ -122,6 +181,28 @@ function choose(s: GameState, c: Crisis, pid: string, choice: string) {
     }
     case 'drought.ration': st(-4); q.approval = Math.max(0, q.approval - 5); break;
     case 'drought.import': spend(4); p.res.grain += Math.floor(p.res.grain / 0.6 * 0.4 / 2); break;
+    case 'flood.cope': q.approval = Math.max(0, q.approval - 4); break;
+    case 'flood.relief': spend(3); q.approval = Math.min(100, q.approval + 3); st(1); break;
+    case 'scandal.deny': q.approval = Math.max(0, q.approval - 4); st(-1); break;
+    case 'scandal.sack': st(-2); q.approval = Math.min(100, q.approval + 3); break;
+    case 'strike.wait': p.pendingDevLoss += 3; q.approval = Math.max(0, q.approval - 2); break;
+    case 'strike.concede': spend(3); f.inflation = (f.inflation ?? 2) + 0.5; q.approval = Math.min(100, q.approval + 3); break;
+    case 'strike.crush': st(-3); q.approval = Math.max(0, q.approval - 6); break;
+    case 'protests.ignore': st(-2); q.approval = Math.max(0, q.approval - 3); break;
+    case 'protests.talk': spend(2); q.approval = Math.min(100, q.approval + 4); break;
+    case 'protests.police': st(1); q.approval = Math.max(0, q.approval - 7); break;
+    case 'harvest.store': q.approval = Math.min(100, q.approval + 2); break;
+    case 'harvest.export': if (p.res.grain >= 6) { p.res.grain -= 6; p.res.dev = money(p.res.dev + 4 * priceOf(p)); } break;
+    case 'discovery.mine': p.res.iron += 6; p.res.oil += 4; break;
+    case 'discovery.sell': p.res.dev = money(p.res.dev + 6 * priceOf(p)); break;
+    case 'culture_wave.enjoy': q.approval = Math.min(100, q.approval + 4); break;
+    case 'culture_wave.promote': spend(2); p.culture = (p.culture ?? 0) + 4; for (const o of activeHumans(s)) if (o.id !== pid) adjustRelation(s, pid, o.id, 3); break;
+    case 'investment.welcome': p.res.dev = money(p.res.dev + 5 * priceOf(p)); f.inflation = (f.inflation ?? 2) + 0.5; break;
+    case 'investment.screen': p.res.dev = money(p.res.dev + 2 * priceOf(p)); st(1); break;
+    case 'pandemic.open': q.pop *= 0.996; q.approval = Math.max(0, q.approval - 4); st(-1); break;
+    case 'pandemic.lockdown': p.pendingDevLoss += 3; st(1); break;
+    case 'tech_boom.cash': p.res.dev = money(p.res.dev + 3 * priceOf(p)); break;
+    case 'tech_boom.reinvest': { const t = f.sectors?.tech; if (t) t.idx = Math.round(t.idx * 1.1 * 10) / 10; } st(1); break;
   }
   c.choices[pid] = choice;
   if (c.nations.length === 1 || c.kind === 'refugees') news(s, { kind: 'crisis_choice', a: pid, tone: 0, tag: `${c.kind}.${choice}` });

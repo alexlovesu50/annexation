@@ -140,6 +140,21 @@ describe('intelligence and crises', () => {
     crisisTurn(s);   // next turn: everyone has an answer
     expect(Object.keys(c.choices).length).toBe(c.nations.length);
   });
+  it('about two events a year reach each nation, good and bad', () => {
+    const s = toPurchase();
+    s.turn = 5;
+    let hits = 0, good = 0;
+    const turns = 400;
+    for (let i = 0; i < turns; i++) {
+      crisisTurn(s);
+      for (const c of s.world?.crises ?? []) { hits += c.nations.length; if (['breakthrough', 'harvest', 'discovery', 'culture_wave', 'investment', 'tech_boom'].includes(c.kind)) good += c.nations.length; }
+      for (const p of s.players) { p.res = { dev: 100, grain: 100, iron: 100, oil: 100, uranium: 0 }; p.stability = 60; }
+    }
+    const perYear = hits / s.players.filter((p) => !p.isIndependent).length / (turns / 4);
+    expect(perYear).toBeGreaterThan(1.6);
+    expect(perYear).toBeLessThan(2.6);
+    expect(good / hits).toBeGreaterThan(0.3);
+  });
 });
 
 describe('victory and the press', () => {

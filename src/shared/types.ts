@@ -273,7 +273,8 @@ export interface Intel {
   gridDown?: boolean;                 // power grid hit: next income is lower
   airDown?: number;                   // turn its radars are blinded
 }
-export type CrisisKind = 'oil_shock' | 'financial_crisis' | 'earthquake' | 'breakthrough' | 'refugees' | 'drought';
+export type CrisisKind = 'oil_shock' | 'financial_crisis' | 'earthquake' | 'breakthrough' | 'refugees' | 'drought'
+  | 'flood' | 'scandal' | 'strike' | 'protests' | 'harvest' | 'discovery' | 'culture_wave' | 'investment' | 'pandemic' | 'tech_boom';
 export interface Crisis { id: string; kind: CrisisKind; turn: number; nations: string[]; origin?: string; choices: Record<string, string> }
 /** A story for the newspapers: who, what, and whether it is good (+) or bad (−) news for the subject. */
 export interface NewsItem {
