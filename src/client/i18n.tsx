@@ -226,6 +226,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Research: (.+)$/, (_, n) => `연구: ${tr(n)}`],
   [/^(.+) refused peace\. The battle begins!$/, (_, n) => `${n}이(가) 평화를 거절했어요. 전투 시작!`],
   [/^· (\d+)\/(\d+) placed$/, (_, a, b) => `· ${b}칸 중 ${a} 사용`],
+  [/^Needs an empty territory that holds (\d+) cities \(this one holds (\d+)\)$/, (_, a, b) => `도시 ${a}개가 들어가는 빈 영토를 고르세요 (여기는 ${b}개)`],
   // battle log: unit types by name instead of their code
   [/^R(\d+): (\w+) \w+ joins the (attack|defence) in support$/, (_, r, u, x) => `R${r}: ${unitKo(u)} 지원 합류 (${x === 'attack' ? '공격' : '방어'} 측)`],
   [/^R(\d+): (\w+) \w+ (destroyed|routs|left the field)$/, (_, r, u, x) => `R${r}: ${unitKo(u)} ${x === 'destroyed' ? '격파' : x === 'routs' ? '패주' : '전장 이탈'}`],
