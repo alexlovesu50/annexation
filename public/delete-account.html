@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Delete your account · Annexation Online</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=4" />
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #16191e; color: #d6dae0; font: 16px/1.65 system-ui, -apple-system, "Noto Sans KR", sans-serif; word-break: keep-all; overflow-wrap: break-word; }
+  main { max-width: 680px; margin: 0 auto; padding: 24px 20px 56px; }
+  nav { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 24px 0 4px; } h2 { font-size: 18px; margin: 32px 0 6px; }
+  p { margin: 8px 0; } ul { margin: 8px 0; padding-left: 20px; } li { margin: 5px 0; }
+  a { color: #d9b677; } .date { color: #9aa2ae; font-size: 14px; }
+  button { font: inherit; color: inherit; background: none; border: 1px solid #3c4552; border-radius: 8px; padding: 4px 12px; cursor: pointer; }
+  html[lang=en] .ko, html[lang=ko] .en { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <nav><a href="/"><span class="en">Back to the game</span><span class="ko">게임으로 돌아가기</span></a><button id="lang"></button></nav>
+  <article class="en">
+    <h1>Delete your account</h1>
+    <p>You can delete your Annexation Online account yourself, in any web browser. You do not need the app.</p>
+    <h2>How</h2>
+    <ol>
+      <li>Open <a href="/">the game's home screen</a> and sign in.</li>
+      <li>Press <b>Delete account</b> under your ID.</li>
+      <li>Enter your password and press <b>Delete for good</b>.</li>
+    </ol>
+    <h2>What is deleted</h2>
+    <ul>
+      <li>Your ID, password and list of games, at once. You are signed out on every device.</li>
+      <li>Games you play only against the AI.</li>
+      <li>In games with other people: your name, messages, speeches and signatures. An AI plays on for your nation.</li>
+    </ul>
+    <p>This cannot be undone.</p>
+    <h2>What stays for a while</h2>
+    <p>Reports about chat stay for up to 90 days, and copies may stay for a short time in the hosting company's backups. See the <a href="/privacy.html">privacy policy</a>.</p>
+  </article>
+  <article class="ko">
+    <h1>계정 삭제</h1>
+    <p>Annexation Online 계정은 웹 브라우저에서 직접 삭제할 수 있어요. 앱이 없어도 돼요.</p>
+    <h2>방법</h2>
+    <ol>
+      <li><a href="/">게임 첫 화면</a>을 열고 로그인하세요.</li>
+      <li>ID 아래의 <b>계정 삭제</b>를 누르세요.</li>
+      <li>비밀번호를 입력하고 <b>영구 삭제</b>를 누르세요.</li>
+    </ol>
+    <h2>지워지는 것</h2>
+    <ul>
+      <li>ID, 비밀번호, 게임 목록이 바로 지워져요. 모든 기기에서 로그아웃돼요.</li>
+      <li>AI하고만 하던 게임이 지워져요.</li>
+      <li>다른 사람과 하던 게임에서는 내 이름, 메시지, 연설, 서명이 지워져요. 내 나라는 AI가 이어서 해요.</li>
+    </ul>
+    <p>되돌릴 수 없어요.</p>
+    <h2>잠시 남는 것</h2>
+    <p>채팅 신고 기록은 최대 90일, 호스팅 회사의 백업에는 짧은 기간 사본이 남을 수 있어요. 자세한 내용은 <a href="/privacy.html">개인정보처리방침</a>에 있어요.</p>
+  </article>
+</main>
+<script>
+  var root = document.documentElement, titles = { en: "Delete your account", ko: "계정 삭제" }, l = new URLSearchParams(location.search).get('lang');
+  try { l = l || localStorage.getItem('annex.lang'); } catch (e) {}
+  function show(x) { root.lang = x; document.title = titles[x] + ' · Annexation Online'; document.getElementById('lang').textContent = x === 'ko' ? 'English' : '한국어'; }
+  show(l === 'ko' || l === 'en' ? l : (navigator.language || '').toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en');
+  document.getElementById('lang').onclick = function () { show(root.lang === 'ko' ? 'en' : 'ko'); };
+</script>
+</body>
+</html>

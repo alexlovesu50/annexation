@@ -14,6 +14,7 @@ import { LangToggle } from './i18n';
 import { setTheme, useTheme } from './theme';
 import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
+import { DeleteAccount, PrivacyLink } from './Safety';
 import { login, logout, register, useAccount } from './account';
 
 // the game screen (3D globe, battles) loads on demand, so the home screen opens fast on phones
@@ -64,6 +65,7 @@ function Home() {
         </div>
         <SavedGames key={account?.name ?? '-'} />
         <InstallApp />
+        <div className="homefoot"><PrivacyLink /></div>
       </div>
     </div>
   );
@@ -85,9 +87,10 @@ function AccountBox() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   if (account) return (
-    <div className="account row">
+    <div className="account"><div className="row">
       <span className="grow">👤 <b data-notr="">{account.name}</b> <span className="muted">· <span>Your games are saved to your account.</span></span></span>
-      <button className="small" onClick={logout}>Sign out</button>
+      <button className="small" onClick={logout}>Sign out</button></div>
+      <DeleteAccount />
     </div>
   );
   if (!open) return (

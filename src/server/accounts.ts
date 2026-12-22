@@ -113,6 +113,21 @@ export function createAccounts(file: string) {
       save();
       return { ok: true, me: me(store.users[key]) };
     },
+    /** Deletes the account and everything in it. Asks for the password again; returns its games so their seats can go too. */
+    remove(token: unknown, password: unknown, who: string): { ok: true; games: AccountGame[] } | { ok: false; error: string } {
+      const key = userOf(token);
+      if (!key) return { ok: false, error: 'Signed out' };
+      const ip = 'ip ' + who, id = 'id ' + key, a = store.users[key];
+      if (locked(ip) || locked(id)) return { ok: false, error: 'Too many tries. Wait 10 minutes.' };
+      if (typeof password !== 'string' || password.length > 200 || !timingSafeEqual(Buffer.from(hashPw(password, a.salt), 'hex'), Buffer.from(a.hash, 'hex'))) {
+        failed(ip, MAX_FAILS); failed(id, MAX_FAILS_ID);
+        return { ok: false, error: 'Wrong password' };
+      }
+      delete store.users[key];
+      for (const [k, v] of Object.entries(store.sessions)) if (v.user === key) delete store.sessions[k];
+      save();
+      return { ok: true, games: a.games };
+    },
     logout(token: unknown) {
       if (typeof token !== 'string' || !store.sessions[hashToken(token)]) return;
       delete store.sessions[hashToken(token)];

@@ -4,6 +4,7 @@ import { CityValue, ControlNote } from './CityValue';
 import { armMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
 import { AvatarStack, Fold, HoldButton, Odo, ProgressButton, TabRow, pushToast, useExit, wipe } from './motion';
+import { BlockedList, PersonButton } from './Safety';
 import { useSheet } from './sheet';
 import { flushSync } from 'react-dom';
 import { IntelTab } from './IntelTab';
@@ -1159,8 +1160,10 @@ function ChatPanel({ s, me }: { s: GameState; me: string }) {
         {s.chat.map((m) => (
           <div key={m.id} className={'msg' + (m.from === 'system' ? ' sys' : '') + (m.to ? ' priv' : '')}>
             {m.from !== 'system' && <b style={{ color: color(m.from) }}>{name(m.from)}{m.to ? ` → ${m.to.filter((x) => x !== m.from).map(name).join(', ')}` : ''}: </b>}{m.text}
+            {m.from !== 'system' && <PersonButton s={s} me={me} id={m.from} messageId={m.id} />}
           </div>))}
       </div>
+      <BlockedList s={s} />
       <div className="row">
         <select value={to} onChange={(e) => setTo(e.target.value)} style={{ maxWidth: 110 }}>
           <option value="all">Everyone</option>

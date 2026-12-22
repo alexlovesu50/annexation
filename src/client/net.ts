@@ -117,6 +117,12 @@ socket.on('kicked', () => {
   saveSession(null); goHome();
   reportError('The host removed you from this game.');
 });
+// this seat's account was deleted, perhaps from another device
+socket.on('erased', () => {
+  const s = loadSession();
+  if (s) forgetGame(s.roomId, s.token);
+  saveSession(null); goHome();
+});
 socket.on('disconnect', () => { seated = false; });
 socket.on('connect', () => { void resumeSeat(); });
 
@@ -151,6 +157,17 @@ export async function act(a: Action): Promise<boolean> {
 export function kick(id: string) {
   socket.emit('kick', { id }, (r: { ok: boolean; error?: string }) => { if (!r.ok) reportError(r.error ?? 'Failed'); });
 }
+
+const ask = (ev: string, a: unknown) => new Promise<boolean>((done) => {
+  socket.timeout(8000).emit(ev, a, (err: unknown, r: { ok: boolean; error?: string }) => {
+    if (err || !r.ok) reportError(err ? 'The server did not answer. Try again.' : r.error ?? 'Failed');
+    done(!err && r.ok);
+  });
+});
+/** Tell the operator about another person in this game. */
+export const reportPerson = (a: { about: string; reason: string; note: string; messageId?: number }) => ask('report', a);
+/** Stop (or start again) seeing what someone writes in this game. */
+export const blockPerson = (id: string, on: boolean) => ask('block', { id, on });
 
 export function createRoom(name: string) {
   return new Promise<string | null>((resolve) => {

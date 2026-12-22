@@ -9,6 +9,7 @@ import { OPS } from '../shared/engine/intel';
 import { satCoverage } from '../shared/engine/space';
 import { BOT_STYLES } from '../shared/bot/styles';
 import { nationPower } from './PowerPanel';
+import { PersonButton, isPerson } from './Safety';
 
 const PARTY: Record<string, string> = { left: 'Left', centre: 'Centre', right: 'Right' };
 const fly = (t: number | null) => t !== null && window.dispatchEvent(new CustomEvent('annex:flyto', { detail: t }));
@@ -56,6 +57,7 @@ export function NationCard({ s, me, id, onClose }: { s: GameState; me: string; i
           {n.capitalTile !== null && <button className="small" onClick={() => { fly(n.capitalTile); onClose(); }}>📍 {'Capital'}</button>}
           <button className="small" onClick={onClose} aria-label="Close">✕</button>
         </div>
+        {isPerson(n, me) && <div className="nc-person"><span className="muted grow">{'Played by a person'}</span><PersonButton s={s} me={me} id={id} label /></div>}
 
         {pw && <section><h4>{'Overview'}</h4><div className="nc-grid">
           <span>{'Power index'}</span><b data-notr>{pw.index}</b>

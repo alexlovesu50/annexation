@@ -43,6 +43,18 @@ export function logout() {
   store(null);
 }
 
+/** Deletes the account and everything in it, here and on the server. */
+export async function deleteAccount(password: string): Promise<{ ok: boolean; error?: string }> {
+  if (!account) return { ok: false, error: 'Signed out' };
+  const r = await call('auth:delete', { token: account.token, password }) as { ok: boolean; error?: string };
+  if (!r.ok) return r;
+  try { localStorage.removeItem('annexation-name'); } catch { /* private mode */ }
+  setSavedGames([]);
+  try { localStorage.removeItem('annexation-session'); sessionStorage.removeItem('annexation-session'); } catch { /* private mode */ }
+  store(null);
+  return r;
+}
+
 // keep the server's list up to date whenever this device's list changes
 onGamesChanged((games) => { if (account) socket.emit('auth:games', { token: account.token, games }, () => {}); });
 

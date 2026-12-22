@@ -540,6 +540,7 @@ export interface GameState {
   negotiation: Negotiation | null;
   negotiationsThisTurn: number;
   chat: ChatMsg[];
+  blocked?: string[];       // only in what the server sends one person: whom they have blocked
   log: string[];
   news?: NewsItem[];
   oilPrice?: number;        // world oil price, development per barrel-unit at par

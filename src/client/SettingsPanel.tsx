@@ -6,6 +6,8 @@ import { musicPrefs, onMusic, setMusic } from './music';
 import { getLang, setLang } from './i18n';
 import { setTheme, useTheme } from './theme';
 import { RejoinLink } from './RejoinLink';
+import { useAccount } from './account';
+import { DeleteAccount, PrivacyLink } from './Safety';
 
 type Extra = { onHelp?: () => void; link?: string };
 
@@ -30,6 +32,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const lang = getLang();
   const theme = useTheme();
+  const account = useAccount();
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal settings" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Game settings">
@@ -79,6 +82,14 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
           </section>
         )}
 
+        {account && (
+          <section>
+            <h4>👤 {'Account'} · <span data-notr>{account.name}</span></h4>
+            <DeleteAccount onDone={() => { location.href = location.pathname; }} />
+          </section>
+        )}
+
+        <PrivacyLink />
         <small className="muted setversions"><span>{'Game version'}</span> <span data-notr>{__APP_VERSION__}</span> · <span>{'Security update'}</span> <span data-notr>{__SECURITY_PATCH__}</span></small>
       </div>
     </div>

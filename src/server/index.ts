@@ -13,6 +13,8 @@ import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
 import { OLD_RED, PLAYER_COLORS } from '../shared/data';
 import { createAccounts } from './accounts';
+import { createReports, isOperator, reportFrom } from './reports';
+import { erasePerson, hideBlocked } from '../shared/engine/people';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // hosting: point ANNEX_DATA_DIR at a persistent disk so games survive restarts and redeploys
@@ -22,7 +24,7 @@ const DATA_FILE = join(DATA_DIR, 'rooms.json');
 const DEV = process.argv.includes('--dev');
 const PORT = Number(DEV ? process.env.ANNEX_SERVER_PORT ?? 3001 : process.env.PORT ?? 3001);
 
-interface Room { state: GameState; tokens: Record<string, string>; seen?: number } // token -> playerId; seen = last time a person was there
+interface Room { state: GameState; tokens: Record<string, string>; seen?: number; blocks?: Record<string, string[]> } // token -> playerId; seen = last time a person was there; blocks: who has blocked whom
 const rooms = new Map<string, Room>();
 
 function load() {
@@ -50,6 +52,7 @@ function save() {
 }
 load();
 const accounts = createAccounts(join(DATA_DIR, 'accounts.json'));
+const reports = createReports(join(DATA_DIR, 'reports.json'));
 
 const app = express();
 app.disable('x-powered-by');
@@ -59,9 +62,18 @@ app.use((_req, res, next) => {
   next();
 });
 app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
+// the operator's list of reports (public/reports.html); closed unless ANNEX_ADMIN_KEY is set on the server
+const badKeys = createLimiter(10, 10 * 60_000);
+app.post('/api/reports', express.json({ limit: '4kb' }), (req, res) => {
+  const who = clientIp(req.headers, req.socket.remoteAddress ?? ''), a = (req.body ?? {}) as { key?: unknown; remove?: unknown };
+  if (badKeys.spent(who)) return void res.status(429).json({ ok: false });
+  if (!isOperator(a.key, process.env.ANNEX_ADMIN_KEY)) { badKeys.take(who); return void res.status(403).json({ ok: false }); }
+  if (a.remove !== undefined) reports.remove(a.remove);
+  res.set('Cache-Control', 'no-store').json({ ok: true, reports: reports.list() });
+});
 const dist = join(ROOT, 'dist');
 if (existsSync(dist)) {
-  app.use(express.static(dist));
+  app.use(express.static(dist, { extensions: ['html'] }));   // /privacy, /delete-account
   app.get('*', (_req, res) => res.sendFile(join(dist, 'index.html')));
 }
 const http = createServer(app);
@@ -84,7 +96,7 @@ function sendState(roomId: string) {
   for (const [, sock] of io.of('/').sockets) {
     if (sock.data.roomId !== roomId) continue;
     room.seen = Date.now();
-    sock.emit('state', redactFor(room.state, sock.data.playerId));
+    sock.emit('state', hideBlocked(redactFor(room.state, sock.data.playerId), room.blocks?.[sock.data.playerId]));
   }
 }
 function broadcast(roomId: string, now = false) {
@@ -155,6 +167,25 @@ const MAX_ROOMS = 400, MAX_SOCKETS_PER_IP = 60;
 const socketsBy = new Map<string, number>();
 /** Addresses the host has removed, per room. Kept in memory only, never saved. */
 const keptOut = new Map<string, Set<string>>();
+const reportsPer = createLimiter(10, 60 * 60_000);
+
+function dropRoom(id: string) {
+  rooms.delete(id); keptOut.delete(id);
+  clearTimeout(botTimers.get(id)); botTimers.delete(id);
+  clearTimeout(pendingSend.get(id)); pendingSend.delete(id); lastSent.delete(id);
+}
+
+/** Takes the person holding seat `t` out of a game: their name, words and seat. */
+function eraseSeat(roomId: string, t: string) {
+  const room = rooms.get(roomId), pid = seatOf(room?.tokens, t);
+  if (!room || !pid) return;
+  for (const x of io.of('/').sockets.values()) if (x.data.roomId === roomId && x.data.playerId === pid) { x.data.roomId = x.data.playerId = undefined; x.emit('erased'); }
+  for (const [k, id] of Object.entries(room.tokens)) if (id === pid) delete room.tokens[k];
+  if (room.blocks) delete room.blocks[pid];
+  if (!erasePerson(room.state, pid)) { dropRoom(roomId); save(); return; }
+  room.state.version++;
+  broadcast(roomId, true);
+}
 const roomOf = (id: unknown) => (typeof id === 'string' ? rooms.get(id.toUpperCase()) : undefined);
 const nameOr = (n: unknown, other: string) => (typeof n === 'string' && n.trim() ? n.trim() : other);
 
@@ -173,6 +204,11 @@ io.on('connection', (sock) => {
   on('auth:me', 1, (a, ack) => ack(accounts.me(a.token)));
   on('auth:games', 2, (a, ack) => ack(accounts.setGames(a.token, a.games)));
   on('auth:logout', 2, (a) => accounts.logout(a.token));
+  on('auth:delete', 20, (a, ack) => {
+    const r = accounts.remove(a.token, a.password, who);
+    if (r.ok) for (const g of r.games) { try { eraseSeat(g.roomId, g.token); } catch (e) { console.error(`Could not clear a seat in room ${g.roomId}:`, e); } }
+    ack(r.ok ? { ok: true } : r);
+  });
 
   on('create', 10, (a, ack) => {
     if (rooms.size >= MAX_ROOMS || !roomsPer.take(who)) return ack({ ok: false, error: 'Too many new games right now. Try again later.' });
@@ -220,6 +256,30 @@ io.on('connection', (sock) => {
       if (x.data.ip !== who) keptOut.set(roomId!, (keptOut.get(roomId!) ?? new Set()).add(x.data.ip as string));
       x.emit('kicked');
     }
+    ack({ ok: true });
+    broadcast(roomId!, true);
+  });
+
+  // another person in the game: report them to the operator, or stop seeing what they write
+  on('report', 5, (a, ack) => {
+    const { roomId, playerId } = sock.data as { roomId?: string; playerId?: string };
+    const room = roomId ? rooms.get(roomId) : undefined;
+    if (!room || !playerId) return ack({ ok: false, error: 'Not in a room' });
+    const r = reportFrom(room.state, playerId, a);
+    if (!r) return ack({ ok: false, error: 'Bad request' });
+    if (!reportsPer.take(who)) return ack({ ok: false, error: 'You have sent many reports. Try again in an hour.' });
+    reports.add(r);
+    console.log(`Report (${r.reason}) in room ${room.state.id}`);
+    ack({ ok: true });
+  });
+  on('block', 2, (a, ack) => {
+    const { roomId, playerId } = sock.data as { roomId?: string; playerId?: string };
+    const room = roomId ? rooms.get(roomId) : undefined;
+    if (!room || !playerId) return ack({ ok: false, error: 'Not in a room' });
+    const them = room.state.players.find((p) => p.id === a.id);
+    if (!them || them.id === playerId || them.isBot || them.isIndependent) return ack({ ok: false, error: 'Bad request' });
+    const rest = (room.blocks?.[playerId] ?? []).filter((x) => x !== them.id);
+    room.blocks = { ...room.blocks, [playerId]: a.on === false ? rest : [...rest, them.id] };
     ack({ ok: true });
     broadcast(roomId!, true);
   });
@@ -283,11 +343,12 @@ function prune() {
     r.seen ??= now; // rooms saved before this field existed get a fresh week
     const limit = r.state.phase === 'gameover' ? DAY : 7 * DAY;
     if (now - r.seen > limit && ![...io.of('/').sockets.values()].some((s) => s.data.roomId === id)) {
-      rooms.delete(id); keptOut.delete(id); botTimers.get(id) && clearTimeout(botTimers.get(id)); botTimers.delete(id);
+      dropRoom(id);
       console.log(`Pruned room ${id}`);
     }
   }
   save();
+  reports.prune();
 }
 setInterval(prune, 3_600_000);
 

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" />
+<title>신고 목록</title>
+<style>
+  :root { color-scheme: dark; } body { margin: 0 auto; max-width: 680px; padding: 20px; background: #16191e; color: #d6dae0; font: 15px/1.55 system-ui, "Noto Sans KR", sans-serif; overflow-wrap: anywhere; }
+  input, button { font: inherit; color: inherit; background: #20242b; border: 1px solid #3c4552; border-radius: 8px; padding: 8px 12px; } form { display: flex; gap: 8px; } input { flex: 1; min-width: 0; }
+  article { border: 1px solid #313845; border-radius: 10px; padding: 12px 14px; margin: 12px 0; } small { color: #9aa2ae; } p { margin: 6px 0; } ul { margin: 6px 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<h1 style="font-size:22px">신고 목록</h1>
+<form id="f"><input id="k" type="password" autocomplete="current-password" placeholder="운영자 키" aria-label="운영자 키" /><button>열기</button></form>
+<p id="m"></p><div id="l"></div>
+<script>
+  var WHY = { abuse: '욕설·괴롭힘', hate: '혐오 발언', sexual: '성적인 내용', spam: '도배·광고', name: '부적절한 이름', other: '기타' };
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, text) { var e = document.createElement(tag); if (text) e.textContent = text; return e; }   // text only: reports hold what strangers wrote
+  function load(remove) {
+    fetch('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: $('k').value, remove: remove }) }).then(function (r) {
+      if (r.status === 403) throw '키가 맞지 않거나, 서버에 운영자 키가 아직 없어요.';
+      if (r.status === 429) throw '여러 번 틀렸어요. 10분 뒤에 다시 해 주세요.';
+      if (!r.ok) throw '서버가 답하지 않아요.';
+      return r.json();
+    }).then(function (d) {
+      $('m').textContent = d.reports.length ? d.reports.length + '건' : '신고가 없어요.';
+      $('l').replaceChildren.apply($('l'), d.reports.map(function (r) {
+        var a = el('article');
+        a.append(el('b', r.about + ' · ' + (WHY[r.reason] || r.reason)), el('br'), el('small', new Date(r.at).toLocaleString('ko') + ' · 방 ' + r.room + ' · 신고한 사람 ' + r.by));
+        if (r.message) a.append(el('p', '신고한 메시지: ' + r.message));
+        if (r.note) a.append(el('p', '덧붙인 말: ' + r.note));
+        if (r.recent.length) { var u = el('ul'); r.recent.forEach(function (t) { u.append(el('li', t)); }); a.append(el('small', '최근 메시지'), u); }
+        var b = el('button', '처리함 (목록에서 지우기)'); b.onclick = function () { load(r.id); }; a.append(b);
+        return a;
+      }));
+    }).catch(function (e) { $('m').textContent = typeof e === 'string' ? e : '연결하지 못했어요.'; $('l').replaceChildren(); });
+  }
+  $('f').onsubmit = function (e) { e.preventDefault(); load(); };
+</script>
+</body>
+</html>
