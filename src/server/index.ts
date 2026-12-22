@@ -10,6 +10,7 @@ import { addPlayer, applyAction, createGame, redactFor, tick } from '../shared/e
 import { botAction, botFallback } from '../shared/bot';
 import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
+import { OLD_RED, PLAYER_COLORS } from '../shared/data';
 import { createAccounts, type AuthResult } from './accounts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -29,6 +30,8 @@ function load() {
     const raw = JSON.parse(readFileSync(DATA_FILE, 'utf8')) as Record<string, Room>;
     // rooms saved on an older map layout cannot be resumed
     for (const [id, r] of Object.entries(raw)) if (r.state.tiles.length === TILES.length) rooms.set(id, r);
+    // the old red-orange looked like the orange slot: repaint it red
+    for (const r of rooms.values()) for (const p of Object.values(r.state.players ?? {})) if ((p as { color?: string }).color === OLD_RED) (p as { color: string }).color = PLAYER_COLORS[0];
     console.log(`Loaded ${rooms.size} rooms`);
     setTimeout(() => { for (const id of rooms.keys()) scheduleBots(id); }, 1000);
   } catch (e) { console.error('Could not load rooms', e); }
