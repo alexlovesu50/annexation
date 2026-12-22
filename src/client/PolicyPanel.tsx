@@ -193,7 +193,21 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
   const debt = debtOf(p);
   const goldPx = goldPriceFor(s, p);
   const others = s.players.filter((x) => !x.isIndependent && x.alive);
-  return (
+  return (<>
+    <div className="section golddesk">
+      <h3>🪙 {'Buy & sell gold'}</h3>
+      <div className="kv">
+        <span>{'You hold'}</span><b>{f.gold} t</b>
+        <span>{'Price'}</span><b>{goldPx} <small className="muted">{'per tonne'}</small></b>
+      </div>
+      <div className="fin-row">
+        <span>{'Tonnes'}</span>
+        <NumInput min={0.1} max={1000} step={0.1} value={tonnes} onChange={setTonnes} />
+        <span className="muted">t</span>
+        <button className="small" disabled={!buying || p.res.dev < r1(goldPx * tonnes * 1.01)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < r1(goldPx * tonnes * 1.01), 'Not enough development'])} onClick={() => act({ t: 'tradeGold', tonnes })}>{`Buy (${r1(goldPx * tonnes * 1.01)})`}</button>
+        <button className="small" disabled={!buying || f.gold < tonnes} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [f.gold < tonnes, 'You do not hold that much gold'])} onClick={() => act({ t: 'tradeGold', tonnes: -tonnes })}>{`Sell (${r1(goldPx * tonnes * 0.99)})`}</button>
+      </div>
+    </div>
     <div className="section">
       <h3><Icon n="dev" size={14} />Treasury</h3>
       <div className="kv">
@@ -223,13 +237,6 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
 
       <BondBook s={s} p={p} buying={buying} />
 
-      <div className="fin-row">
-        <span>Gold</span>
-        <NumInput min={0.1} max={1000} step={0.1} value={tonnes} onChange={setTonnes} />
-        <span className="muted">t</span>
-        <button className="small" disabled={!buying || p.res.dev < r1(goldPx * tonnes * 1.01)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < r1(goldPx * tonnes * 1.01), 'Not enough development'])} onClick={() => act({ t: 'tradeGold', tonnes })}>{`Buy (${r1(goldPx * tonnes * 1.01)})`}</button>
-        <button className="small" disabled={!buying || f.gold < tonnes} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [f.gold < tonnes, 'You do not hold that much gold'])} onClick={() => act({ t: 'tradeGold', tonnes: -tonnes })}>{`Sell (${r1(goldPx * tonnes * 0.99)})`}</button>
-      </div>
 
       {has(p, 'central_bank') ? (
         <div className="fin-row" data-tip="Higher rates cool inflation and strengthen the currency but slow income (-1.5% per point above 3%). Lower rates speed income but heat prices and weaken the currency. Rates far from 3% unsettle the public.">
@@ -253,7 +260,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
       </>}
 
     </div>
-  );
+  </>);
 }
 
 function ScienceTree({ p, buying, turn }: { p: Player; buying: boolean; turn: number }) {
