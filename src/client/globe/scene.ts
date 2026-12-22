@@ -1,5 +1,6 @@
 // Three.js globe scene: textured earth, atmosphere, 3D unit models, animated moves and battle effects.
 import * as THREE from 'three';
+import { skipFrame, watchPanels } from './pace';
 import { spreadOut } from './spread';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TILES } from '../../shared/map';
@@ -62,11 +63,15 @@ export class GlobeScene {
   private fly?: { from: THREE.Vector3; to: THREE.Vector3; dist0: number; dist1: number; t: number; dur: number };
   private raf = 0;
   private clock = new THREE.Clock();
+  private time = 0;        // seconds of animation shown (stands still while the map is held)
+  private drawn = 0;       // when the last frame was drawn
+  private lively = 0;      // the camera is moving or a finger is on the map until then
+  private unwatch = () => {};
   private ro: ResizeObserver;
   private ray = new THREE.Raycaster();
   // place names: crisp HTML text placed over the globe each frame, more appear as you zoom in
   private labelHost = document.createElement('div');
-  private labels: { el: HTMLSpanElement; at: THREE.Vector3; w0: THREE.Vector3; w1: THREE.Vector3; area: number; on: boolean }[] = [];
+  private labels: { el: HTMLSpanElement; at: THREE.Vector3; w0: THREE.Vector3; w1: THREE.Vector3; area: number; wide: number; on: boolean }[] = [];
   private labelKey = '';
   setLabels(items: { tile: number; text: string; sub?: string }[]) {
     this.labelHost.textContent = '';
@@ -78,7 +83,7 @@ export class GlobeScene {
       if (sub) { const s = document.createElement('small'); s.textContent = sub; el.appendChild(s); }
       el.style.display = 'none';
       this.labelHost.appendChild(el);
-      return { el, at: mapToVec(t.x, t.y, 1.004), w0: mapToVec(x0, t.y, 1.004), w1: mapToVec(x1, t.y, 1.004), area: t.area, on: false };
+      return { el, at: mapToVec(t.x, t.y, 1.004), w0: mapToVec(x0, t.y, 1.004), w1: mapToVec(x1, t.y, 1.004), area: t.area, wide: [...text].reduce((s, ch) => s + (ch > '\u1100' ? 11.5 : 6.4), 10), on: false };
     });
     this.labelKey = '';
   }
@@ -100,7 +105,7 @@ export class GlobeScene {
         const span = Math.abs(b.x - a.x) / 2 * w;               // how wide the territory looks on screen
         show = p.z < 1 && x > -40 && x < w + 40 && y > -20 && y < h + 20 && span > 46;
         if (show) {
-          bw = [...L.el.firstChild!.textContent!].reduce((s, ch) => s + (ch > '\u1100' ? 11.5 : 6.4), 10); bh = L.el.childElementCount ? 26 : 15;
+          bw = L.wide; bh = L.el.childElementCount ? 26 : 15;
           const r: [number, number, number, number] = [x - bw / 2, y - bh / 2 + 13, x + bw / 2, y + bh / 2 + 13];
           show = !taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
           if (show) taken.push(r);
@@ -136,6 +141,9 @@ export class GlobeScene {
     this.controls.minDistance = 1.08;
     this.controls.maxDistance = 4.5;
     this.controls.zoomSpeed = 0.9;
+    this.controls.addEventListener('change', () => { this.lively = performance.now() + 300; });
+    this.renderer.domElement.addEventListener('pointerdown', () => { this.lively = performance.now() + 1000; });
+    this.unwatch = watchPanels(host);
 
     // lights: key light rides with the camera so the visible side is always lit
     this.scene.add(new THREE.AmbientLight(0xbfd4ff, 0.55));
@@ -225,6 +233,7 @@ export class GlobeScene {
   private resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
     this.renderer.setSize(w, h);
+    this.drawn = 0;   // resizing cleared the canvas: draw at once
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -633,9 +642,13 @@ export class GlobeScene {
 
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
+    const now = performance.now();
+    if (this.drawn && skipFrame(now, this.drawn, now < this.lively || !!this.fly || this.movers.length > 0 || this.shots.length > 0)) return;
+    this.drawn = now;
     const dt = Math.min(0.05, this.clock.getDelta());
+    this.time += dt;
     for (const b of this.satSpin) b.rotateZ(dt * 0.4);
-    const time = this.clock.elapsedTime;
+    const time = this.time;
     const dist = this.camera.position.length();
     this.controls.rotateSpeed = Math.max(0.05, (dist - 1) * 0.55);
     this.controls.zoomSpeed = Math.max(0.3, (dist - 1) * 0.8);
@@ -722,6 +735,7 @@ export class GlobeScene {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.unwatch();
     this.ro.disconnect();
     this.controls.dispose();
     this.renderer.dispose();

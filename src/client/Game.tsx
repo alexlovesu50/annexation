@@ -3,7 +3,9 @@ import { SettingsButton } from './SettingsPanel';
 import { CityValue, ControlNote } from './CityValue';
 import { armMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
-import { AvatarStack, Fold, Glide, HoldButton, Odo, ProgressButton, pushToast, useExit, wipe } from './motion';
+import { AvatarStack, Fold, HoldButton, Odo, ProgressButton, TabRow, pushToast, useExit, wipe } from './motion';
+import { useSheet } from './sheet';
+import { flushSync } from 'react-dom';
 import { IntelTab } from './IntelTab';
 import { SectionNav, useScrollMemory } from './SideScroll';
 import { CrisisCards, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
@@ -119,17 +121,19 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useLayoutEffect(() => {
     const side = sideRef.current, game = side?.closest<HTMLElement>('.game');
     if (!folded || !side || !game) return;
-    const fit = () => game.style.setProperty('--fold-h', `${Math.round(game.getBoundingClientRect().bottom - side.getBoundingClientRect().top)}px`);
+    const fit = () => { if (!side.style.height) game.style.setProperty('--fold-h', `${(side.offsetParent ?? game).clientHeight - side.offsetTop}px`); };   // not mid-glide
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(side); ro.observe(game);
     return () => ro.disconnect();
   }, [folded, sheet]);
   // drag the grip: the sheet follows the finger, then settles on the nearest height (a quick flick moves one step)
-  const drag = useRef<{ y0: number; h0: number; t0: number; game: HTMLElement; moved: boolean; from: 0 | 1 | 2 } | null>(null);
+  const sheetMove = useSheet(sideRef, sheet, folded ? 'folded' : tall ? 'tall' : 'open');
+  const drag = useRef<{ y0: number; h0: number; h: number; t0: number; top: number; moved: boolean; from: 0 | 1 | 2 } | null>(null);
   const heights = () => {
     const vh = innerHeight, upright = matchMedia('(orientation: portrait) and (min-width: 601px)').matches;
-    return [72, vh * (upright ? 0.4 : 0.46), vh - 120];
+    const bar = sideRef.current?.closest('.game')?.querySelector<HTMLElement>('.topbar')?.offsetHeight ?? 0;
+    return [72, vh * (upright ? 0.4 : 0.46), vh - bar - 120];
   };
   const dragged = useRef(false);
   const settle = (level: 0 | 1 | 2) => { setFolded(level === 0); setTall(level === 2); };
@@ -387,42 +391,33 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             data-tip={sheet ? 'Drag up or down to resize' : undefined}
             onPointerDown={(e) => {
               if (!sheet) return;
-              const side = (e.currentTarget as HTMLElement).closest('.side') as HTMLElement, game = side.closest('.game') as HTMLElement;
-              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-              drag.current = { y0: e.clientY, h0: side.getBoundingClientRect().height, t0: performance.now(), game, moved: false, from: folded ? 0 : tall ? 2 : 1 };
+              e.currentTarget.setPointerCapture(e.pointerId);
+              drag.current = { y0: e.clientY, h0: sheetMove.height(), h: 0, t0: performance.now(), top: heights()[2], moved: false, from: folded ? 0 : tall ? 2 : 1 };
             }}
             onPointerMove={(e) => {
               const d = drag.current; if (!d) return;
               const dy = e.clientY - d.y0;
               if (!d.moved && Math.abs(dy) < 6) return;
-              if (!d.moved) { d.moved = true; d.game.classList.add('sheet-drag'); if (folded) setFolded(false); }
-              const [, , top] = heights();
-              d.game.style.setProperty('--side-h', Math.max(72, Math.min(top, d.h0 - dy)) + 'px');
+              if (!d.moved) { d.moved = true; sheetMove.start(d.top); if (folded) setFolded(false); }
+              d.h = Math.max(72, Math.min(d.top, d.h0 - dy));
+              sheetMove.move(d.h);
             }}
             onPointerUp={(e) => {
-              const d = drag.current; drag.current = null; if (!d) return;
-              d.game.classList.remove('sheet-drag'); d.game.style.removeProperty('--side-h');
-              if (!d.moved) return;
+              const d = drag.current; drag.current = null; if (!d?.moved) return;
               dragged.current = true;
               const dy = e.clientY - d.y0, fast = Math.abs(dy) > 30 && performance.now() - d.t0 < 260;
-              const hs = heights(), h = d.h0 - dy;
-              const near = hs.reduce((b, x, i) => (Math.abs(x - h) < Math.abs(hs[b] - h) ? i : b), 0) as 0 | 1 | 2;
-              settle(near === d.from && fast ? (Math.max(0, Math.min(2, d.from + (dy < 0 ? 1 : -1))) as 0 | 1 | 2) : near);
+              const near = heights().reduce((b, x, i, hs) => (Math.abs(x - d.h) < Math.abs(hs[b] - d.h) ? i : b), 0) as 0 | 1 | 2;
+              const to = near === d.from && fast ? (Math.max(0, Math.min(2, d.from + (dy < 0 ? 1 : -1))) as 0 | 1 | 2) : near;
+              sheetMove.end(d.h, () => flushSync(() => settle(to)));
             }}
-            onPointerCancel={() => { const d = drag.current; drag.current = null; if (d) { d.game.classList.remove('sheet-drag'); d.game.style.removeProperty('--side-h'); } }}
+            onPointerCancel={() => { const d = drag.current; drag.current = null; if (d?.moved) sheetMove.end(d.h, () => flushSync(() => settle(d.from))); }}
             onClick={() => { if (dragged.current) { dragged.current = false; return; } if (!sheet) setFolded(!folded); else if (folded) settle(1); }}><span className="grip" />{folded ? '▴' : '▾'}</button>
           {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
-          <Glide className="tabs">
-            {GROUPS.map((g) => (
-              <button key={g.id} className={g === group ? 'on' : ''} onClick={() => setTab(g === group ? tab : lastPage.current[g.id] ?? g.pages[0].tab)}><span className="tabico" aria-hidden>{g.icon}</span>{g.label}{g !== group && dots(g) > 0 ? <i className="tabdot">{dots(g) > 99 ? '99+' : dots(g)}</i> : ''}</button>
-            ))}
-          </Glide>
-          {group.pages.length > 1 && <Glide key={group.id} className="subtabs pages">{group.pages.map((x) => (
-            <button key={x.tab} className={tab === x.tab ? 'on' : ''} onClick={() => setTab(x.tab)}>{x.label}{tab !== x.tab && waitingIn[x.tab] ? <i className="tabdot">{waitingIn[x.tab]}</i> : ''}</button>))}</Glide>}
-          {tab === 'chat' && <Glide className="subtabs pages">
-            <button className={chatView === 'chat' ? 'on' : ''} onClick={() => setChatView('chat')}>{'Chat'}</button>
-            <button className={chatView === 'news' ? 'on' : ''} onClick={() => setChatView('news')}>{'Newspaper'}</button>
-          </Glide>}
+          <TabRow className="tabs" on={group.id} onPick={(id) => { const g = GROUPS.find((x) => x.id === id)!; if (g !== group) setTab(lastPage.current[g.id] ?? g.pages[0].tab); }}
+            items={GROUPS.map((g) => ({ id: g.id, label: <><span className="tabico" aria-hidden>{g.icon}</span>{g.label}{g !== group && dots(g) > 0 ? <i className="tabdot">{dots(g) > 99 ? '99+' : dots(g)}</i> : ''}</> }))} />
+          {group.pages.length > 1 && <TabRow key={group.id} className="subtabs pages" on={tab} onPick={(id) => setTab(id as Tab)}
+            items={group.pages.map((x) => ({ id: x.tab, label: <>{x.label}{tab !== x.tab && waitingIn[x.tab] ? <i className="tabdot">{waitingIn[x.tab]}</i> : ''}</> }))} />}
+          {tab === 'chat' && <TabRow className="subtabs pages" on={chatView} onPick={(id) => setChatView(id as 'chat' | 'news')} items={[{ id: 'chat', label: 'Chat' }, { id: 'news', label: 'Newspaper' }]} />}
           <div className="sidebody" ref={bodyRef} onScroll={keepScroll}>
             {tab !== 'command' && tab !== 'chat' && <SectionNav key={tab} id={tab} box={bodyRef} />}
             {tab === 'command' && (
