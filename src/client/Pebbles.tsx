@@ -36,7 +36,7 @@ function whoActs(s: GameState, me: Player): { seats: { p: Player; done: boolean 
   const waitFor = (rest: Player[]) => (rest.length === 1 ? L(`Waiting for ${short(rest[0])}`, `${short(rest[0])} 기다리는 중`) : L(`Waiting for ${rest.length} nations`, `${rest.length}개국 기다리는 중`));
   const together = (done: (p: Player) => boolean, todo: string) => {
     const rest = all.filter((p) => !done(p)), mine = me.alive && !done(me);
-    return { seats: seats(done), now: null, mine, text: !rest.length ? L('One moment…', '잠시만요…') : !mine ? waitFor(rest) : rest.length === 1 && all.length > 1 ? L('Everyone waits for you', '나만 남았어요') : todo };
+    return { seats: seats(done), now: null, mine, text: !rest.length ? L('One moment…', '잠시만요…') : !mine ? waitFor(rest) : rest.length === 1 && all.length > 1 ? L('Only you left', '나만 남았어요') : todo };
   };
   const cur = (id: string, order: Player[], verb: [string, string], todo: string, done: (p: Player) => boolean) =>
     ({ seats: seats(done, order), now: id, mine: id === me.id, text: id === me.id ? todo : L(`${short(of(id))} ${verb[0]}`, `${short(of(id))} ${verb[1]}`) });
@@ -63,7 +63,7 @@ function whoActs(s: GameState, me: Player): { seats: { p: Player; done: boolean 
 function Seats({ who }: { who: ReturnType<typeof whoActs> }) {
   const at = who.seats.findIndex((x) => x.p.id === who.now);
   return (
-    <span className="seats" aria-hidden>
+    <span className="pseats" aria-hidden>
       {who.seats.map(({ p, done }) => <i key={p.id} className={done ? 'done' : ''} style={{ ['--c' as string]: p.color }} data-tip={p.name} />)}
       {at >= 0 && <em style={{ ['--at' as string]: at }} />}
     </span>);
@@ -80,7 +80,7 @@ export function Pebbles({ s, p, children }: { s: GameState; p: Player; children?
       <ol className="pebbles" key={setup ? 'setup' : turn}>
         {steps.map((x, i) => (
           <li key={x.label} className={'pebble' + (i === at ? ' on' : i < at ? ' done' : '')} data-tip={i === at ? undefined : `${x.label}: ${x.tip}`} aria-current={i === at ? 'step' : undefined}>
-            {i === at && <div className={'stage' + (who.mine ? ' mine' : '')}>
+            {i === at && <div className={'pstage' + (who.mine ? ' mine' : '')}>
               <div className="stinfo" data-tip={x.tip}>
                 <span className="stname"><b>{x.label}</b><Seats who={who} /></span>
                 <small data-notr="" role="status">{who.text}</small>

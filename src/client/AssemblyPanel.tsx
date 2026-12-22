@@ -21,10 +21,10 @@ const relColor = (r: number) => (r >= 20 ? 'var(--ok, #4ade80)' : r <= -20 ? '#f
 export function AssemblyPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
-      <TreatiesSection s={s} p={p} />
-      <Session s={s} p={p} />
       <RelationsWeb s={s} p={p} />
       <Relations s={s} p={p} />
+      <TreatiesSection s={s} p={p} />
+      <Session s={s} p={p} />
       <World s={s} />
       <History s={s} />
     </>

@@ -98,7 +98,7 @@ function RefusedBanner({ b, me, name }: { b: Battle; me: string; name: (o: strin
   const show = !!b.peaceRefused && b.peaceRefused !== me && b.stage !== 'peace' && b.stage !== 'done' && (me === b.attacker || me === b.defender);
   useEffect(() => { if (!show) return; setHidden(false); const t = setTimeout(() => setHidden(true), 6000); return () => clearTimeout(t); }, [show, b.id]);
   if (!show || hidden) return null;
-  return <div className="refused" onClick={() => setHidden(true)}>✋ {name(b.peaceRefused!)} refused peace. The battle begins!</div>;
+  return <div className="refused" onClick={() => setHidden(true)}>✋ {`${name(b.peaceRefused!)} refused peace. The battle begins!`}</div>;
 }
 
 function Peace({ b, me, name }: { b: Battle; me: string; name: (o: string) => string }) {

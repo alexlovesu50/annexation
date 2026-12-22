@@ -441,7 +441,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab === 'intel' && <IntelTab s={s} p={p} />}
             {tab === 'economy' && <EconomyPanel s={s} p={p} view={econView} setView={setEconView} />}
             {tab === 'science' && <SciencePanel s={s} p={p} />}
-            {tab === 'assembly' && <><ReferendumInbox s={s} p={p} /><NationsList s={s} p={p} /><AssemblyPanel s={s} p={p} /><CourtPanel s={s} p={p} /></>}
+            {tab === 'assembly' && <><ReferendumInbox s={s} p={p} /><AssemblyPanel s={s} p={p} /><CourtPanel s={s} p={p} /></>}
             {tab === 'trade' && <TradePanel s={s} p={p} sel={sel} selUnits={selUnits} />}
             {tab === 'chat' && (chatView === 'chat' ? <ChatPanel s={s} me={me} /> : <Newspaper s={s} me={me} />)}
           </div></>}
@@ -487,7 +487,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} aria-label={`${label} ${p.res[k]}`} data-tip={(RES_HELP[k].startsWith(label) ? RES_HELP[k] : `${label}: ${RES_HELP[k]}`) + (low && k === 'dev' ? `\nUpkeep due now: ${dueNow} — you are ${dueNow - p.res.dev} short.` : '') + (food ? `
 🌾 Your people eat ${food.need} a turn; a secure reserve is ${food.target} (${RESERVE_TURNS} turns).${p.hunger ? ` Hunger: ${p.hunger} short last turn — import grain.` : p.res.grain < food.target ? ' Reserve is low.' : ''}` : '')}>
         <Icon n={k} size={17} /><b><Odo value={p.res[k]} format={compact} /></b>
-        {sh && <i key={sh.at} className="shortbubble">need {sh.need > 0 ? `+${sh.need}` : 'more'}</i>}
+        {sh && <i key={sh.at} className="shortbubble">{sh.need > 0 ? `need +${sh.need}` : 'need more'}</i>}
       </span>
     );
   };
@@ -692,6 +692,8 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
   };
 
   const moving = s.phase === 'mil_move' || s.phase === 'mil_noncombat';
+  // what is done here comes first: the facts about the territory go below the orders or the shop
+  const factsBelow = moving || (s.phase === 'econ_purchase' && (ts.cities[p.id] ?? 0) > 0);
   const [spread, setSpread] = useState<Set<UnitType>>(new Set());   // unit types shown one by one
   const unitsSection = mine.length > 0 && (
         <div className="section">
@@ -750,7 +752,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
         {capHere && <span style={{ fontSize: 13 }}>★ {`Capital of ${capHere.name}`}</span>}
         {Object.entries(ts.cities).filter(([, n]) => n > 0).map(([o, n]) => (
           <span key={o} className="row" style={{ fontSize: 13, gap: 6 }}><span className="swatch" style={{ background: color(o) }} />{name(o)}: {n} {n === 1 ? 'city' : 'cities'}</span>))}
-        {!moving && <TileInfo s={s} p={p} tile={tile} />}
+        {!factsBelow && <TileInfo s={s} p={p} tile={tile} />}
         {others.length > 0 && <div style={{ fontSize: 13 }}>{summary(others).map(([k, n]) => {
           const [o, type] = k.split('|');
           return <div key={k} className="row" style={{ gap: 6 }}><UnitIcon type={type as UnitType} size={18} color={color(o)} />{n}× {UNITS[type as UnitType].name} <span className="muted">({name(o)})</span></div>;
@@ -758,7 +760,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
       </div>
       {moving && unitsSection}
       {s.phase === 'econ_purchase' && <><BuildPanel s={s} p={p} tile={tile} total={total} />{unitsSection}</>}
-      {moving && <div className="section"><TileInfo s={s} p={p} tile={tile} /></div>}
+      {factsBelow && <div className="section"><TileInfo s={s} p={p} tile={tile} /></div>}
       {t.kind === 'sea' && <SeaTile s={s} p={p} tile={tile} />}
       <SamAsat s={s} p={p} tile={tile} />
       <ReferendumTile s={s} p={p} tile={tile} />
@@ -959,7 +961,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
   const slotsLeft = beachhead ? 1 - s.tiles[tile].placedThisTurn : (s.tiles[viaTile].cities[p.id] ?? 0) - s.tiles[viaTile].placedThisTurn;
   return (
     <div className="section">
-      <h3><Icon n="build" size={14} />Build here <span className="muted" style={{ textTransform: 'none' }} data-tip={HELP.placed}>· {s.tiles[viaTile].placedThisTurn}/{s.tiles[viaTile].cities[p.id] ?? 0} placed</span></h3>
+      <h3><Icon n="build" size={14} />Build here <span className="muted" style={{ textTransform: 'none' }} data-tip={HELP.placed}>{`· ${s.tiles[viaTile].placedThisTurn}/${s.tiles[viaTile].cities[p.id] ?? 0} placed`}</span></h3>
       <div className="buildgrid">
         {items.map((it, i) => (
           <div key={i} style={{ display: 'contents' }}>
@@ -1006,6 +1008,7 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
         {p.lastWarCost && <span className="iconline muted" style={{ fontSize: 12 }} data-tip="Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in development (2 each).">{`Last turn's fighting (${p.lastWarCost.units} units): ${(['grain', 'iron', 'oil'] as const).filter((k) => p.lastWarCost![k]).map((k) => `${p.lastWarCost![k]} ${k}`).join(', ')}${p.lastWarCost.dev ? ` + ${p.lastWarCost.dev} development` : ''}`}</span>}
         {p.pendingDevLoss > 0 && <span className="iconline" style={{ color: '#ff8a80' }}><Icon n="missile" /> Bombing will cost {p.pendingDevLoss} development next turn</span>}
       </div>
+      <NationsList s={s} p={p} />
       <SocietyPanel s={s} p={p} />
       <NationStatus s={s} p={p} />
       <NationUnits s={s} p={p} />
@@ -1014,11 +1017,11 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
   );
 }
 
-/** Diplomacy tab: every nation at a glance. */
+/** Nation tab: cities and known forces of every nation at a glance. */
 function NationsList({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
-      <div className="section"><h3><Icon n="power" size={14} />Nations</h3>
+      <div className="section"><h3><Icon n="power" size={14} />Cities and forces</h3>
         {s.players.map((x) => (
           <div key={x.id} className="row" style={{ fontSize: 13 }}>
             <span className="swatch" style={{ background: x.color }} />

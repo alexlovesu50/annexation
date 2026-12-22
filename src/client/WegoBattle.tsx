@@ -531,7 +531,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
           <div className="wego-ready">
             {ready ? <span className="muted">Orders sent. Waiting for {waitingFor.join(', ')}…</span>
               : <button className={'primary magnet' + (pbUi.playing ? '' : ' pulse' + (waitingFor.length === 1 || (left !== null && left <= 15) ? ' urgent' : ''))} data-tip={HELP.clock} disabled={pbUi.playing} onClick={sendReady}>{pbUi.playing ? 'Watching the last round…' : <>Ready — play round {w.round} ▶</>}</button>}
-            {!ready && !auto && <small className="muted">Click a unit, pick an order, click the ground. Right-click: move / target. Shift-click: select more.</small>}
+            {!ready && !auto && <small className="muted">{matchMedia('(pointer: coarse)').matches ? 'Tap a unit, pick an order, then tap the ground.' : 'Click a unit, pick an order, click the ground. Right-click: move / target. Shift-click: select more.'}</small>}
             <label className="auto-battle" data-tip="The AI gives your orders every round. Switch off to take command again from the next round.">
               <input type="checkbox" className="switch" checked={auto} onChange={(e) => { void act({ t: 'wegoAuto', battleId: b.id, on: e.target.checked }); }} /> Auto battle</label>
             {auto && b.wegoAutoAt && <small className="muted">Next round in {Math.max(0, Math.ceil((b.wegoAutoAt - now) / 1000))}s</small>}
