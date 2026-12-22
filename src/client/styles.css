@@ -348,7 +348,6 @@ button.cantpay { opacity: .55; }
 .side { padding-bottom: env(safe-area-inset-bottom); }
 @media (max-width: 600px) {
   .topbar { gap: 6px 8px; padding: 6px 8px; }
-  .topbar .phase { font-size: 14px; flex: 1 1 100%; }
   .topbar .grow { display: none; }
   /* resources: one swipeable row instead of pushing the page wider */
   .res { flex: 1 1 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; gap: 6px; padding-bottom: 2px; }
@@ -479,10 +478,6 @@ input, select { background: rgba(13, 21, 38, .8); }
 
 /* ---- turn guide ---- */
 .turnguide { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; background: rgba(240, 180, 41, .08); border: 1px solid rgba(240, 180, 41, .35); }
-.tg-steps { display: flex; gap: 3px; }
-.tg-step { flex: 1; text-align: center; font-size: 11px; padding: 3px 0; border-radius: 5px; background: rgba(255,255,255,.05); color: var(--muted); cursor: help; white-space: nowrap; }
-.tg-step.done { color: #9fb0d0; background: rgba(255,255,255,.08); }
-.tg-step.on { background: var(--accent); color: #111; font-weight: 700; }
 .tg-now { margin: 0; font-size: 13.5px; line-height: 1.4; }
 .tg-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; flex-wrap: wrap; }
 .tabdot { font-style: normal; margin-left: 4px; background: var(--accent); color: #111; border-radius: 8px; padding: 0 5px; font-size: 11px; font-weight: 700; }
@@ -750,17 +745,33 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 .mainact { display: flex; gap: 6px; flex: 0 0 240px; min-width: 0; }
 .mainact > * { flex: 1 1 0; min-width: 0 !important; }
 .mainact > button { min-height: 35px; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; }
+.mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-out infinite; }   /* a bar this wide should glow, not tilt */
 .mainact > .mainnote { display: flex; align-items: center; justify-content: center; min-height: 33px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted, #94a3b8); font-size: 13px; }
+.mainact > .mainnote.mine { color: var(--accent); border-color: var(--accent); font-weight: 600; }
 /* desktop, one line: short of room, the side buttons drop their words */
-/* a long phase name is cut short; the turn number always shows */
-.topbar .phase { display: flex; align-items: baseline; white-space: nowrap; min-width: 0; }
-.topbar .phase > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .topbar .phase > small { flex: none; }
-@media (min-width: 1341px) { .topbar { flex-wrap: nowrap; } .topbar > :not(.phase):not(.grow) { flex-shrink: 0; } }
+/* the steps of a turn as pebbles (Pebbles.tsx). The row has a fixed width, so nothing beside it moves when one grows */
+.topbar .phase { display: flex; align-items: center; gap: 12px; white-space: nowrap; height: 28px; flex: none; }
+.turnno { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pebbles { position: relative; list-style: none; margin: 0; padding: 0; display: flex; align-items: center; justify-content: space-between; width: 196px; }
+.pebbles::before { content: ''; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px; background: rgba(148, 163, 184, .22); }
+.pebble { position: relative; display: grid; grid-template-columns: 0fr; align-items: center; box-sizing: border-box; height: 11px; padding: 0 6px; cursor: help;
+  border-radius: 58% 42% 52% 48% / 55% 52% 48% 45%; background: #3b4352; box-shadow: inset 0 1px 1px rgba(255,255,255,.16), 0 1px 2px rgba(0,0,0,.45);
+  transition: grid-template-columns .5s cubic-bezier(.3,1.35,.5,1), height .5s cubic-bezier(.3,1.35,.5,1), padding .5s cubic-bezier(.3,1.35,.5,1), border-radius .5s, background-color .4s; }
+.pebble:nth-child(even) { height: 10px; border-radius: 45% 55% 47% 53% / 52% 46% 54% 48%; }
+.pebble::after { content: ''; position: absolute; inset: -9px -7px; }   /* easier to point at */
+.pebble > span { overflow: hidden; min-width: 0; }
+.pebble i { display: block; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1; color: #14181f; opacity: 0; transition: opacity .2s; }
+.pebble.done { background: color-mix(in srgb, var(--accent) 62%, #3b4352); }
+.pebble.on { grid-template-columns: 1fr; height: 25px; padding: 0 12px; border-radius: 13px 12px 13px 12px / 12px 13px 12px 13px; background: var(--accent); }
+.pebble.on i { opacity: 1; transition: opacity .3s .18s; }
+.pebend { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .pebble, .pebble i { transition: none; } }
+@media (min-width: 1341px) { .topbar { flex-wrap: nowrap; } .topbar > :not(.grow) { flex-shrink: 0; } }
 @media (min-width: 1341px) and (max-width: 1480px) { .topbar { gap: 10px; } .topbar .lbl { display: none; } .topbar > button.small { min-width: 34px; } }
 /* narrower: two lines, both filled from edge to edge */
 @media (max-width: 1340px) {
   .topbar { gap: 5px 8px; }
-  .topbar > .phase { order: 0; line-height: 28px; max-width: 36%; }
+  .topbar > .phase { order: 0; }
   .topbar > .negchip { order: 1; }
   .topbar > .res { order: 2; flex: 1 1 0; justify-content: space-between; }
   .topbar > .grow { order: 3; flex: 0 0 100%; height: 0; margin-bottom: -5px; }
@@ -770,12 +781,13 @@ button.primary { background-origin: border-box; background-clip: border-box; }
   .topbar > button.small[aria-label="Settings"], .topbar > button.small[aria-label="설정"] { flex: 0 0 44px; }
   .topbar > .mainact { flex: 3 1 0; }
 }
-@media (max-width: 900px) { .topbar .waiting { display: none; } .topbar > .res { gap: 2px; } .topbar > .phase { max-width: 28%; } }
+@media (max-width: 900px) { .topbar .waiting { display: none; } .topbar > .res { gap: 2px; } }
 /* phones: the phase, the stores, then icons on both sides of the main action */
 @media (max-width: 760px) {
   .topbar { gap: 5px; }
   .topbar .lbl, .topbar .waiting, .topbar > .grow { display: none; }
-  .topbar > .phase { flex: 1 1 auto; line-height: inherit; max-width: none; }
+  .topbar > .phase { flex: 1 1 0; min-width: 0; font-size: 14px; }
+  .pebbles { flex: 1 1 0; width: auto; min-width: 0; }
   .topbar > .res { flex: 1 1 100%; }
   .topbar > button.small, .topbar > button.small[aria-label] { flex: 0 0 36px; min-width: 0; padding: 4px 0; }
   .topbar > .mainact { flex: 1 1 0; }
@@ -971,13 +983,26 @@ b.bad { color: #f87171; }
 .toastcard .grow { transition: opacity .2s; }
 .toasts:not(.open) .toastcard.back .grow { opacity: 0; }
 .toasts.open .toastcard .grow { opacity: 1; }
-.toasts.open .toastcard { transform: translateY(calc(var(--i) * 100% + var(--i) * 6px)); opacity: 1; }
 .toastcard.error { background: rgba(127, 29, 29, .95); border-color: var(--danger); }
 .toastcard.info { border-color: var(--accent); }
 .toastcard.hidden { opacity: 0; pointer-events: none; }
 .toastcard.leaving { opacity: 0; transform: translateY(calc(var(--i) * 7px - 14px)) scale(.92); pointer-events: none; }
 .toastx { border: 0; background: none; color: var(--muted); padding: 0 4px; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-18px) scale(.9); } }
+/* open: a list that scrolls when it is long. The side padding leaves room for the shadows and for a card on its way out */
+.toasts.open { box-sizing: content-box; padding: 0 14px; height: var(--list-h); max-height: min(56vh, 460px); overflow: hidden auto; align-content: start; overscroll-behavior: contain; scrollbar-width: none; }
+.toasts.open::-webkit-scrollbar { display: none; }
+.toasts.open.more { mask-image: linear-gradient(#000 calc(100% - 34px), transparent); -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent); }
+.toasts.open .toastcard { align-self: start; transform: translateY(var(--y, 0px)); opacity: var(--fade, 1); touch-action: pan-y; }
+.toasts.open .toastcard.leaving { opacity: 0; }
+/* closed: every card behind takes the height of the one on top */
+.toasts:not(.open) .toastcard { align-self: start; }
+.toasts:not(.open) .toastcard.back { box-sizing: border-box; height: var(--deck-h); overflow: hidden; }
+/* swiping a card to the side; on the closed deck a pull down opens it */
+.toastcard { translate: var(--dx, 0px) 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+.toastcard:not(.back):not(.leaving) { opacity: var(--fade, 1); }
+.toastcard.dragging { transition: none !important; cursor: grabbing; }
+.toastmore { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-variant-numeric: tabular-nums; }
 /* 4 hold to confirm */
 .holdbtn { position: relative; overflow: hidden; isolation: isolate; user-select: none; -webkit-user-select: none; touch-action: none; }
 .holdfill { position: absolute; inset: 0; background: rgba(239, 68, 68, .55); transform-origin: left; transform: scaleX(0); transition: transform .25s ease-out; z-index: -1; }
@@ -1074,7 +1099,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 /* calmer easing elsewhere */
 .av { transition: margin .32s var(--ease-out), transform .32s var(--ease-out); }
 .magnet { transition: translate .3s var(--ease-out); }
-.toastcard { transition: transform .36s var(--ease-out), opacity .3s ease; animation: toastIn .4s var(--ease-out); }
+.toastcard { transition: transform .36s var(--ease-out), translate .3s var(--ease-out), opacity .3s ease; animation: toastIn .4s var(--ease-out); }
 .mapctl-menu { animation: menuIn .22s var(--ease-out); }
 .modal { animation: fromOrigin .32s var(--ease-out); }
 input.switch::after, .glide::before, .odo-s, .toastcard, .holdfill { backface-visibility: hidden; }

@@ -37,6 +37,7 @@ import { ReferendumInbox, ReferendumTile } from './ReferendumPanel';
 import { CourtPanel } from './CourtPanel';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { TurnGuide } from './TurnGuide';
+import { Pebbles } from './Pebbles';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
@@ -450,6 +451,8 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
   const waitingP = nations.filter((x) => !x.ready), waiting = waitingP.map((x) => x.name);
   const totalN = nations.length, readyN = totalN - waitingP.length;
   const lastOne = !p.ready && waiting.length === 1; // everyone else is ready
+  const myPick = (s.phase === 'setup_capitals' && p.capitalTile === null)
+    || (s.phase === 'setup_cities' && s.cityPlacementOrder[s.cityPlacementCursor % s.cityPlacementOrder.length] === p.id);
   const shorts = useShortages();
   const dueNow = s.phase === 'econ_upkeep' && !p.upkeepPaid ? upkeepOf(s, p.id) : 0;
   const [power, setPower] = useState(false);
@@ -467,7 +470,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
   };
   return (
     <div className="topbar">
-      <div className="phase"><span>{PHASE_LABEL[s.phase]}</span><small>Turn {s.turn || '—'}</small></div>
+      <Pebbles phase={s.phase} turn={s.turn} />
       <div className="res">
         {resChip('dev', 'Development')}{resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
         <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b><Odo value={cityTotal(s, p.id)} format={compact} /></b></span>
@@ -494,8 +497,10 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
           </>
         ) : s.phase === 'setup_resources' && s.hostId === p.id ? (
           <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
+        ) : s.phase === 'setup_units' && Object.values(s.unitPool[p.id] ?? {}).some((n) => (n ?? 0) > 0) ? (
+          <button className="primary magnet" onClick={() => act({ t: 'autoPlaceUnits' })}>Auto-place the rest</button>
         ) : (
-          <span className="mainnote">{s.phase === 'gameover' ? 'Game over' : !p.alive ? 'Watching' : s.phase === 'mil_combat' ? 'Battles under way' : s.phase.startsWith('setup') ? 'Setting up' : 'One moment…'}</span>
+          <span className={'mainnote' + (myPick ? ' mine' : '')}>{s.phase === 'gameover' ? 'Game over' : !p.alive ? 'Watching' : s.phase === 'mil_combat' ? 'Battles under way' : myPick ? 'Your turn: pick on the map' : s.phase.startsWith('setup') ? 'Waiting for the others' : 'One moment…'}</span>
         )}
       </div>
       <SettingsButton onHelp={replayTutorial} link={rejoinLink()} />

@@ -179,6 +179,8 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^(.+) broke the Olympic truce\.$/, (_, n) => `${n}이(가) 올림픽 휴전을 깼어요.`],
   [/^🏛 (.+) broke the Non-Proliferation Treaty: it is under sanctions for 8 turns\.$/, (_, n) => `🏛 ${n}이(가) 핵확산금지조약을 어겨 8턴간 제재를 받아요.`],
   [/^(.+) was removed by the host\.$/, (_, n) => `방장이 ${n} 님을 내보냈어요.`],
+  [/^Round (\d+) \/ (\d+)$/, (_, a, b) => `라운드 ${a} / ${b}`],
+  [/^Ended after round (\d+)$/, (_, a) => `${a}라운드에 끝났어요`],
   [/^Requires (.+)$/, (_, n) => `${KO[n.replace(/\b\w/g, (x: string) => x.toUpperCase())] ?? n} 연구가 필요해요`],
   [/^Upkeep of ([\d.]+) paid\.$/, (_, n) => `유지비 ${n} 납부 완료.`],
   [/^Upkeep is ([\d.]+) development but you have ([\d.]+)\. Tap a territory, select units and Disband until you can pay\.$/, (_, d, h) => `유지비는 개발력 ${d}인데 ${h}밖에 없어요. 영토를 눌러 유닛을 고르고, 낼 수 있을 때까지 해산하세요.`],

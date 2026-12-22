@@ -1,4 +1,4 @@
-// Where we are in the turn and what to do now, in plain words. Sits at the top of the Command tab.
+// What to do now, in plain words. Sits at the top of the Command tab.
 import { useState } from 'react';
 import { Check } from './motion';
 import type { GameState, Player } from '../shared/types';
@@ -7,22 +7,11 @@ import { oilPlan } from '../shared/engine/energy';
 import { act } from './net';
 import { HELP } from './help';
 
-type Phase = GameState['phase'];
-const STEPS: { phases: Phase[]; label: string; tip: string }[] = [
-  { phases: ['econ_reconstitute'], label: 'Collect', tip: 'Start of the turn: every nation collects development and resources from its cities. Infantry in enemy cities annex them; you may raze a city instead. Usually nothing to do: the game skips it.' },
-  { phases: ['econ_upkeep'], label: 'Upkeep', tip: 'Your army costs development every turn. It is paid automatically if you can afford it; otherwise disband units first. Units that fought last turn also used up grain, iron or oil.' },
-  { phases: ['econ_purchase'], label: 'Buy', tip: 'Buy units, cities, wells and mines on your city tiles, research technology and trade.' },
-  { phases: ['mil_move'], label: 'Move', tip: 'Players take turns moving units and attacking, in rounds, until everyone passes.' },
-  { phases: ['mil_combat', 'mil_aftermove'], label: 'Battle', tip: 'Every attacked territory is fought out as a battle.' },
-  { phases: ['mil_noncombat'], label: 'Regroup', tip: 'Units that did not fight may still move; aircraft must land. Then a new turn starts.' },
-];
-
 export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: boolean }) {
-  // folded: just the steps and the action buttons; open: the explanation too
+  // folded: just the action buttons; open: the explanation too
   const [open, setOpen] = useState(() => localStorage.getItem('annex.tgOpen') === '1');
   const toggle = () => setOpen((o) => { localStorage.setItem('annex.tgOpen', o ? '0' : '1'); return !o; });
   if (s.phase === 'lobby' || s.phase === 'gameover' || s.phase.startsWith('setup') || !p.alive) return null;
-  const idx = STEPS.findIndex((st) => st.phases.includes(s.phase));
   const name = (id: string | null) => s.players.find((x) => x.id === id)?.name ?? '';
   let now = '', next = '', warn = '', hint = '';
   let action: JSX.Element | null = null;
@@ -75,11 +64,6 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
 
   return (
     <div className={'turnguide' + (open ? ' open' : ' folded')}>
-      <div className="tg-steps">
-        {STEPS.map((st, i) => (
-          <span key={st.label} className={'tg-step' + (i === idx ? ' on' : i < idx ? ' done' : '')} data-tip={st.tip}>{st.label}</span>
-        ))}
-      </div>
       {open && <p className="tg-now">{now}{warn && <> <b className="warnv">{warn}</b></>}</p>}
       {open && hint && <p className="tg-hint muted">{hint}</p>}
       {!open && warn && <b className="warnv tg-warn">{warn}</b>}

@@ -5,7 +5,7 @@ import type { GameState } from '../types';
 
 export type Sky2 = 'clear' | 'haze' | 'overcast' | 'rain' | 'storm' | 'fog' | 'snow';
 export interface Conditions { hour: number; sky: Sky2; lat: number }
-export const SKY_LABEL: Record<Sky2, string> = { clear: 'Clear', haze: 'Hazy', overcast: 'Overcast', rain: 'Rain', storm: 'Thunderstorm', fog: 'Fog', snow: 'Snow' };
+export const SKY_LABEL: Record<Sky2, string> = { clear: 'Clear sky', haze: 'Hazy', overcast: 'Overcast', rain: 'Rain', storm: 'Thunderstorm', fog: 'Fog', snow: 'Snow' };
 
 /**
  * The game's weather for the tile refined by geography, and the hour from a turn clock shifted by the territory's longitude.

@@ -2,7 +2,7 @@
 // Odometer numbers, decoding text, a toast stack, hold-to-confirm, a gliding tab pill, buttons that fill
 // with progress, menus that grow from where you clicked, skeleton → content, drawn checkmarks, rows that
 // collapse when removed, avatars that fan out, magnetic buttons and a circular wipe between map views.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { t, useLang } from './i18n';
 
@@ -96,33 +96,99 @@ export function Translate({ text, script, className, ms = 900, delay = 0 }: { te
 export interface ToastItem { id: number; text: string; kind: 'info' | 'error' | 'event'; at: number; go?: () => void }
 let toasts: ToastItem[] = [];
 let toastSeq = 0;
+let toastHeld = false;
 const toastSubs = new Set<() => void>();
 const emit = () => toastSubs.forEach((f) => f());
 export function pushToast(text: string, kind: ToastItem['kind'] = 'event', ms = kind === 'error' ? 4500 : 6500, go?: () => void) {
   const item = { id: ++toastSeq, text, kind, at: Date.now(), go };
-  toasts = [item, ...toasts].slice(0, 8);
+  toasts = [item, ...toasts].slice(0, 30);
   emit();
-  setTimeout(() => dismissToast(item.id), ms);
+  // while someone is reading the open list, nothing disappears under their finger
+  const expire = () => { if (toastHeld) setTimeout(expire, 1500); else dismissToast(item.id); };
+  setTimeout(expire, ms);
 }
 export function dismissToast(id: number) { toasts = toasts.filter((x) => x.id !== id); emit(); }
 
-/** Notifications pile up as a deck of cards; hover (or tap) fans the deck out into a list. */
+/** Notifications pile up as a deck of cards. Point at it, pull it down or tap it and it opens into a list that scrolls
+ * when it is long; any card can be swiped away to the side. */
 export function ToastStack() {
   const [, force] = useState(0);
   useEffect(() => { const f = () => force((x) => x + 1); toastSubs.add(f); return () => { toastSubs.delete(f); }; }, []);
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; el: HTMLElement; x: number; y: number; at: number; dir: '' | 'x' | 'y' } | null>(null);
+  const tall = useRef(0);
+  const moved = useRef(false);   // the click that ends a drag is not a tap
   const list = useExit(toasts, (x) => x.id, 320);
+
+  useEffect(() => { toastHeld = open; return () => { toastHeld = false; }; }, [open]);
+  useEffect(() => { if (!toasts.length) setOpen(false); }, [toasts.length]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [open]);
+  // cards differ in height, so the open list is laid out from what they really measure
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let y = 0;
+    el.querySelectorAll<HTMLElement>('.toastcard:not(.leaving)').forEach((c) => { c.style.setProperty('--y', y + 'px'); y += c.offsetHeight + 6; });
+    tall.current = y;
+    el.style.setProperty('--list-h', y + 'px');
+    if (!open) el.style.setProperty('--deck-h', (el.querySelector<HTMLElement>('.toastcard:not(.leaving)')?.offsetHeight ?? 40) + 'px');
+    if (!open) el.scrollTop = 0;
+    edge();
+  });
+  const edge = () => { const el = box.current; if (el) el.classList.toggle('more', open && el.scrollTop + el.clientHeight < tall.current - 8); };
+
+  const down = (id: number) => (e: RPointerEvent<HTMLElement>) => {
+    moved.current = false;
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+    drag.current = { id, el: e.currentTarget, x: e.clientX, y: e.clientY, at: performance.now(), dir: '' };
+  };
+  const move = (e: RPointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.dir) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      d.dir = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      moved.current = true;
+      if (d.dir === 'x') { d.el.setPointerCapture(e.pointerId); d.el.classList.add('dragging'); }
+    }
+    if (d.dir === 'x') { d.el.style.setProperty('--dx', dx + 'px'); d.el.style.setProperty('--fade', String(Math.max(.25, 1 - Math.abs(dx) / 320))); }
+    else if (!open && dy > 24) { setOpen(true); drag.current = null; }
+  };
+  const drop = (e: RPointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || d.dir !== 'x') return;
+    const dx = e.clientX - d.x, fast = Math.abs(dx) / Math.max(1, performance.now() - d.at) > .5;
+    const away = e.type === 'pointerup' && (Math.abs(dx) > 90 || (fast && Math.abs(dx) > 30));
+    d.el.classList.remove('dragging');
+    d.el.style.removeProperty('--fade');
+    d.el.style.setProperty('--dx', away ? (dx > 0 ? '110%' : '-110%') : '0px');
+    if (away) dismissToast(d.id);
+  };
+
   if (!list.length) return null;
   let live = 0;
   return (
-    <div className={'toasts' + (open ? ' open' : '')} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onClick={() => setOpen((o) => !o)} aria-live="polite">
+    <div ref={box} className={'toasts' + (open ? ' open' : '')} aria-live="polite" onScroll={edge}
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') setOpen(true); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !drag.current) setOpen(false); }}
+      onClickCapture={(e) => { if (moved.current) { moved.current = false; e.stopPropagation(); } }}
+      onClick={(e) => { if ((e.nativeEvent as PointerEvent).pointerType !== 'mouse') setOpen((o) => !o); }}>
       {list.map(({ item, leaving }) => {
         const i = leaving ? live : live++;
         return (
-          <div key={item.id} className={'toastcard ' + item.kind + (item.go ? ' go' : '') + (i > 0 ? ' back' : '') + (leaving ? ' leaving' : '') + (i >= 4 ? ' hidden' : '')} style={{ ['--i' as string]: i }}
+          <div key={item.id} className={'toastcard ' + item.kind + (item.go ? ' go' : '') + (i > 0 ? ' back' : '') + (leaving ? ' leaving' : '') + (i >= 4 && !open ? ' hidden' : '')} style={{ ['--i' as string]: i }}
+            onPointerDown={down(item.id)} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}
             onClick={item.go && (open || i === 0) ? (e) => { e.stopPropagation(); item.go!(); dismissToast(item.id); } : undefined}>
             <span className="grow">{item.text}</span>
             {item.go && <span className="toastgo">{'Go there'} ›</span>}
+            {!open && !leaving && i === 0 && toasts.length > 1 && <button className="small toastmore" aria-label="Show all notifications" onClick={(e) => { e.stopPropagation(); setOpen(true); }} data-notr="">+{toasts.length - 1}</button>}
             <button className="small toastx" aria-label="Dismiss" onClick={(e) => { e.stopPropagation(); dismissToast(item.id); }}>✕</button>
           </div>
         );
@@ -285,9 +351,10 @@ export function trackMagnets() {
     document.querySelectorAll<HTMLElement>('.magnet').forEach((el) => {
       const r = el.getBoundingClientRect();
       const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
-      const reach = Math.max(r.width, r.height) / 2 + 40;
-      const d = Math.hypot(dx, dy);
-      if (d < reach && !reduced()) { el.style.setProperty('--mx', `${dx * 0.22}px`); el.style.setProperty('--my', `${dy * 0.3}px`); el.classList.add('pulled'); }
+      // near means near the edge, and the lean is a few pixels at most: a wide button must not slide over its neighbours
+      const near = Math.abs(dx) < r.width / 2 + 30 && Math.abs(dy) < r.height / 2 + 30;
+      const lean = (v: number) => `${Math.max(-4, Math.min(4, v * 0.2))}px`;
+      if (near && !reduced()) { el.style.setProperty('--mx', lean(dx)); el.style.setProperty('--my', lean(dy)); el.classList.add('pulled'); }
       else if (el.classList.contains('pulled')) { el.style.setProperty('--mx', '0px'); el.style.setProperty('--my', '0px'); el.classList.remove('pulled'); }
     });
   };
