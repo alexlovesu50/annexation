@@ -3,7 +3,7 @@ import { Glide } from './motion';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { musicPrefs, onMusic, setMusic } from './music';
-import { getLang, setLang } from './i18n';
+import { LANGS, getLang, setLang } from './i18n';
 import { setTheme, useTheme } from './theme';
 import { RejoinLink } from './RejoinLink';
 import { useAccount } from './account';
@@ -62,9 +62,8 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
 
         <section>
           <h4>🌐 {'Language'}</h4>
-          <Glide className="seg">
-            <button className={lang === 'ko' ? 'on' : ''} onClick={() => lang !== 'ko' && setLang('ko')} data-notr>한국어</button>
-            <button className={lang === 'en' ? 'on' : ''} onClick={() => lang !== 'en' && setLang('en')} data-notr>English</button>
+          <Glide className="seg langs">
+            {LANGS.map(([l, name]) => <button key={l} lang={l} className={lang === l ? 'on' : ''} onClick={() => lang !== l && setLang(l)} data-notr>{name}</button>)}
           </Glide>
         </section>
 

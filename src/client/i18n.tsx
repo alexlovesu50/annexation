@@ -1,18 +1,43 @@
-/** Language setting. The UI is written in English; in Korean, visible text is swapped through the
- *  dictionary below as it appears on screen (text, tooltips, labels), and place names are translated. */
+/** Language setting. The UI is written in English; in the other languages, visible text is swapped through a
+ *  dictionary as it appears on screen (text, tooltips, labels), and place names are translated. Korean has its
+ *  own patterns below; Russian and Chinese use the templates of shared/phrases.ts, loaded when chosen. */
 import { useEffect, useState } from 'react';
 import { KO } from './i18n-ko';
 import { UNITS } from '../shared/data';
+import { translator } from '../shared/phrases';
 import type { UnitType } from '../shared/types';
 
-export type Lang = 'en' | 'ko';
+export type Lang = 'en' | 'ko' | 'ru' | 'zh';
+export const LANGS: [Lang, string][] = [['en', 'English'], ['ko', '한국어'], ['ru', 'Русский'], ['zh', '中文']];
 const KEY = 'annex.lang';
 
 export function getLang(): Lang {
   const v = localStorage.getItem(KEY);
-  if (v === 'en' || v === 'ko') return v;
-  return navigator.language?.toLowerCase().startsWith('ko') ? 'ko' : 'en';
+  return LANGS.some(([l]) => l === v) ? v as Lang : 'en';
 }
+/** The dictionary of the chosen language, when it is one that is loaded on demand. */
+let pack: { lang: Lang; tr: (x: string) => string; country: Record<string, string>; region: Record<string, string>; sea: Record<string, string> } | null = null;
+/** Korean for what the patterns below do not cover. */
+let koMore: ((x: string) => string) | null = null;
+export async function loadLang(lang = getLang()) {
+  if (lang === 'ko') {
+    const { ROWS } = await import('./i18n-ko-rows');
+    koMore = translator(KO, ROWS, { word: (x) => { const k = tr(Object.hasOwn(UNITS, x) ? UNITS[x as UnitType].name : x); return k === x ? undefined : k; } });
+    return;
+  }
+  if (lang !== 'ru' && lang !== 'zh') return;
+  const m = lang === 'ru' ? await import('./i18n-ru') : await import('./i18n-zh');
+  const p = pack = { lang, tr: (x: string) => x, country: m.COUNTRY, region: m.REGION, sea: m.SEA };
+  p.tr = translator(m.WORDS, m.ROWS, { list: lang === 'zh' ? '、' : ', ', word: (x) => {
+    const unit = Object.hasOwn(UNITS, x) ? UNITS[x as UnitType].name : undefined;
+    if (unit) return m.WORDS[unit];
+    if (!/ — /.test(x) && !Object.hasOwn(m.COUNTRY, x) && !Object.hasOwn(m.SEA, x.replace(/ (\d+|[IVXL]+)$/, ''))) return undefined;
+    const place = placeName(x, lang);
+    return place === x ? undefined : place;
+  } });
+}
+/** English and Korean side by side; the other languages translate the English. */
+export const L = (en: string, ko: string) => (getLang() === 'ko' ? ko : t(en));
 /** Switching reloads the page: every screen is redrawn in the new language and the game reconnects. */
 export function setLang(l: Lang) {
   localStorage.setItem(KEY, l);
@@ -66,16 +91,17 @@ const SEA: Record<string, string> = {
 /** A tile name split for display: the country (or sea) and the part of it. */
 export function placeParts(name: string, lang = getLang()): { main: string; sub?: string } {
   const [country, part] = name.split(' — ');
-  if (lang !== 'ko') return { main: country, sub: part };
+  const names = lang === 'ko' ? { country: COUNTRY, region: REGION, sea: SEA } : pack?.lang === lang ? pack : null;
+  if (!names) return { main: country, sub: part };
   const sea = name.match(/^(.*?)(?: (\d+|[IVXL]+))?$/);
-  if (sea && SEA[sea[1]]) return { main: SEA[sea[1]] + (sea[2] ? ' ' + sea[2] : '') };
+  if (sea && names.sea[sea[1]]) return { main: names.sea[sea[1]] + (sea[2] ? ' ' + sea[2] : '') };
   let sub: string | undefined;
-  if (part) { const m = part.match(/^(\w+)(?: (\d+))?$/); sub = m && REGION[m[1]] ? REGION[m[1]] + (m[2] ? ' ' + m[2] : '') : part; }
-  return { main: COUNTRY[country] ?? country, sub };
+  if (part) { const m = part.match(/^(\w+)(?: (\d+))?$/); sub = m && names.region[m[1]] ? names.region[m[1]] + (m[2] ? ' ' + m[2] : '') : part; }
+  return { main: names.country[country] ?? country, sub };
 }
 export function placeName(name: string, lang = getLang()) {
   const { main, sub } = placeParts(name, lang);
-  return sub ? `${main} ${lang === 'ko' ? '' : '— '}${sub}`.replace('  ', ' ') : main;
+  return !sub ? main : lang === 'en' ? `${main} — ${sub}` : `${main}${lang === 'ru' ? ',' : ''} ${sub}`;
 }
 
 // ---------- on-screen translation ----------
@@ -244,19 +270,28 @@ function tr(text: string): string {
   const hit = KO[text];
   if (hit !== undefined) return hit;
   for (const [re, f] of PATTERNS) { const m = text.match(re); if (m) return f(...m); }
-  if (/ — /.test(text) || COUNTRY[text] || SEA[text.replace(/ \d+$/, '')]) {
+  if (COUNTRY[text.split(' — ')[0]] || SEA[text.replace(/ \d+$/, '')]) {
     const p = placeName(text, 'ko');
     if (p !== text) return p;
   }
   return text;
 }
 
+/** Picks the right particle after a Korean word or a number: 유정을(를) -> 유정을. Foreign names keep both. */
+export const particles = (x: string) => x.replace(/([가-힣\d])(이\(가\)|을\(를\)|은\(는\)|와\(과\)|\(으\)로)/g, (_, c: string, p: string) => {
+  const end = /\d/.test(c) ? [21, 8, 0, 16, 0, 0, 1, 8, 8, 0][+c] : (c.charCodeAt(0) - 0xac00) % 28;   // the final consonant, 0 for none, 8 for ㄹ
+  return c + (p === '이(가)' ? (end ? '이' : '가') : p === '을(를)' ? (end ? '을' : '를') : p === '은(는)' ? (end ? '은' : '는') : p === '와(과)' ? (end ? '과' : '와') : end && end !== 8 ? '으로' : '로');
+});
+
 /** Translate one piece of on-screen text, keeping its surrounding spaces. */
 export function t(text: string): string {
-  if (getLang() !== 'ko') return text;
+  const lang = getLang();
+  if (lang === 'en' || (lang !== 'ko' && pack?.lang !== lang)) return text;
   const m = text.match(/^(\s*)([\s\S]*?)(\s*)$/)!;
   if (!m[2] || !/[A-Za-z]/.test(m[2])) return text;
-  const out = tr(m[2]);
+  let out = lang === 'ko' ? tr(m[2]) : pack!.tr(m[2]);
+  if (lang === 'ko' && out === m[2] && koMore) out = koMore(m[2]);
+  if (lang === 'ko') out = particles(out);
   return out === m[2] ? text : m[1] + out + m[3];
 }
 
@@ -289,9 +324,10 @@ function walk(root: Node) {
 
 let started = false;
 export function startTranslator() {
-  if (started || getLang() !== 'ko') return;
+  const lang = getLang();
+  if (started || lang === 'en') return;
   started = true;
-  document.documentElement.lang = 'ko';
+  document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
   walk(document.body);
   new MutationObserver((list) => {
     for (const m of list) {
@@ -310,8 +346,8 @@ export function LangToggle({ className = 'small' }: { className?: string }) {
   const l = useLang();
   useEffect(() => { startTranslator(); }, []);
   return (
-    <button className={className} data-notr="" aria-label="Language / 언어" title="Language / 언어" onClick={() => setLang(l === 'ko' ? 'en' : 'ko')}>
-      {l === 'ko' ? 'EN' : '한국어'}
-    </button>
+    <select className={'langpick ' + className} data-notr="" aria-label="Language" value={l} onChange={(e) => setLang(e.target.value as Lang)}>
+      {LANGS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+    </select>
   );
 }

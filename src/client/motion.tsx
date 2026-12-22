@@ -48,13 +48,13 @@ const SCRIPTS = [
   'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん',
   'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ가나다라마바사아자차카타파하고노도로모보소오조초',
 ];
-const HANGUL = SCRIPTS.length - 1;
+const OWN: Record<string, number> = { ru: 0, ko: SCRIPTS.length - 1 };
 /** The script a nation writes in: stable for its id, and never the reader's own language. */
 export function scriptOf(id: string, lang: string) {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const n = lang === 'ko' ? HANGUL : SCRIPTS.length;
-  return SCRIPTS[h % n];
+  const others = SCRIPTS.filter((_, i) => i !== OWN[lang]);
+  return others[h % others.length];
 }
 const pick = (g: string) => [...g][(Math.random() * [...g].length) | 0];
 

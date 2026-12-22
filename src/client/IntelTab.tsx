@@ -9,7 +9,7 @@ import { activeHumans } from '../shared/engine/helpers';
 import { OPS } from '../shared/engine/intel';
 import { satCoverage } from '../shared/engine/space';
 import { relationOf } from '../shared/engine/worldrules';
-import { getLang, placeName, t as tr } from './i18n';
+import { L, getLang, placeName, t as tr } from './i18n';
 import { Check, Glide } from './motion';
 import { CyberDefence, Dossier, OpsPanel } from './SocietyPanels';
 
@@ -17,7 +17,7 @@ const fly = (t: number) => window.dispatchEvent(new CustomEvent('annex:flyto', {
 type Op = NonNullable<NonNullable<Player['intel']>['ops']>[number];
 
 export function IntelTab({ s, p }: { s: GameState; p: Player }) {
-  const lang = getLang(), ko = lang === 'ko', L = (en: string, kr: string) => (ko ? kr : en);
+  const lang = getLang();
   const others = activeHumans(s).filter((x) => x.id !== p.id);
   const i = p.intel, ops = i?.ops ?? [];
   const [pick, setPick] = useState<string>('');
@@ -64,7 +64,7 @@ export function IntelTab({ s, p }: { s: GameState; p: Player }) {
   const cyber = (op: SpyOp) => !!OPS[op].cyber;
   const Line = ({ o, who }: { o: Op; who?: boolean }) => (
     <li className={o.by ? 'against' : o.ok ? 'good' : 'bad'}>
-      <span className="it-t">{ko ? `${o.turn}턴` : `T${o.turn}`}</span>
+      <span className="it-t">{L(`T${o.turn}`, `${o.turn}턴`)}</span>
       <span className="it-k">{o.by ? L('Against us', '피습') : cyber(o.op) ? L('Cyber', '사이버') : L('Agents', '요원')}</span>
       <span className="grow">{who && <b>{o.by ? nm(o.by) : nm(o.target)} </b>}{tr(OPS[o.op].name)}
         <small>{o.by ? L('We caught them', '우리가 적발') : result(o)}{!o.by && o.ok && o.caught ? L(' · exposed', ' · 발각됨') : ''}</small></span>

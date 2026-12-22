@@ -1,34 +1,40 @@
 // AI diplomacy talk: answers people who write to it, in the voice of its personality and according to
-// how it actually feels about them (grudges, targets, relative strength). Replies in Korean to Korean.
+// how it actually feels about them (grudges, targets, relative strength). Replies in the language it is written to
+// (Korean, Russian, Chinese, otherwise English).
 import type { Action, BotStyle, ChatMsg, GameState, Player } from '../types';
 import { isTarget, memoryOf, params, strength, styleOf, whim } from './personality';
 import { TILES } from '../map';
+import { translator } from '../phrases';
+import { CHAT } from './chat-lang';
 
 type Intent = 'peace' | 'threat' | 'trade' | 'ally' | 'insult' | 'greet' | 'why' | 'other'
   | 'sorry' | 'thanks' | 'strength' | 'yes' | 'no';
 type Mood = 'hostile' | 'wary' | 'friendly';
 
 const KW: [Intent, RegExp][] = [
-  ['peace', /peace|truce|ceasefire|stop (the )?(war|attack|fight)|forgive|평화|휴전|정전|화해|그만|멈춰|용서/i],
-  ['sorry', /sorry|apolog|미안|죄송|사과할/i],
-  ['thanks', /thank|thx|고마|감사|땡큐/i],
-  ['ally', /ally|alliance|together|team|join|partner|동맹|연합|같이|협력|손잡/i],
-  ['threat', /attack|destroy|crush|invade|war|kill|nuke|surrender|die|공격|침공|전쟁|박살|없애|죽|항복|핵|쳐들어/i],
-  ['trade', /trade|deal|offer|buy|sell|oil|iron|grain|food|exchange|거래|무역|교환|팔|사|석유|기름|철|곡물|식량|자원/i],
-  ['insult', /stupid|idiot|weak|loser|dumb|바보|멍청|약해|약골|찌질|병신|ㅂㅅ/i],
-  ['strength', /army|troops|strong|how many|forces|military|군대|병력|강해|강하|전력|군사력/i],
-  ['why', /why|what do you want|\?|왜|뭘 원|뭐 원|어떻게 생각|원하는/i],
-  ['greet', /^(hi|hello|hey|greetings|yo)\b|안녕|반가|하이|ㅎㅇ/i],
+  ['peace', /peace|truce|ceasefire|stop (the )?(war|attack|fight)|forgive|평화|휴전|정전|화해|그만|멈춰|용서|мир|перемири|прости|хватит|прекрати|和平|停战|停火|议和|讲和|原谅|住手/i],
+  ['sorry', /sorry|apolog|미안|죄송|사과할|извини|прошу прощения|对不起|抱歉|道歉/i],
+  ['thanks', /thank|thx|고마|감사|땡큐|спасибо|благодар|谢谢|感谢|多谢/i],
+  ['ally', /ally|alliance|together|team|join|partner|동맹|연합|같이|협력|손잡|союз|вместе|альянс|партн|сотруднич|同盟|结盟|盟友|联合|一起|合作/i],
+  ['threat', /attack|destroy|crush|invade|war|kill|nuke|surrender|die|공격|침공|전쟁|박살|없애|죽|항복|핵|쳐들어|атак|напад|уничтож|войн|сдава|убь|вторг|进攻|攻击|开战|战争|消灭|投降|入侵|核弹|打你/i],
+  ['trade', /trade|deal|offer|buy|sell|oil|iron|grain|food|exchange|거래|무역|교환|팔|사|석유|기름|철|곡물|식량|자원|торг|сделк|обмен|купить|куплю|прода|нефт|желез|зерн|贸易|交易|交换|买|卖|石油|铁|粮食|资源/i],
+  ['insult', /stupid|idiot|weak|loser|dumb|바보|멍청|약해|약골|찌질|병신|ㅂㅅ|дурак|идиот|слаб|туп|傻|笨|蠢|白痴|弱|垃圾/i],
+  ['strength', /army|troops|strong|how many|forces|military|군대|병력|강해|강하|전력|군사력|арми|войск|сильн|сил[аы]|军队|兵力|军力|强|多少兵/i],
+  ['why', /why|what do you want|\?|왜|뭘 원|뭐 원|어떻게 생각|원하는|почему|зачем|чего (вы|ты) хо|为什么|为何|想要什么|？/i],
+  ['greet', /^(hi|hello|hey|greetings|yo)\b|안녕|반가|하이|ㅎㅇ|привет|здравствуй|добрый|你好|您好|嗨/i],
 ];
-const YES = /^\s*(yes|yeah|yep|ok|okay|sure|deal|agreed|fine|좋아|좋습니다|좋다|그래|그러자|응|어|콜|오케이|ㅇㅋ|ㅇㅇ|수락|받을게|알겠)/i;
-const NO = /^\s*(no|nope|nah|never|싫|아니|안 ?돼|노|거절|ㄴㄴ|됐어)/i;
+const YES = /^\s*(yes|yeah|yep|ok|okay|sure|deal|agreed|fine|좋아|좋습니다|좋다|그래|그러자|응|어|콜|오케이|ㅇㅋ|ㅇㅇ|수락|받을게|알겠|да(?![а-яё])|хорошо|ладно|соглас|давай|好|行|可以|同意|是的|没问题|成交)/i;
+const NO = /^\s*(no|nope|nah|never|싫|아니|안 ?돼|노|거절|ㄴㄴ|됐어|нет(?![а-яё])|не |никогда|不|别|拒绝)/i;
 
 export function intentOf(text: string): Intent {
   for (const [k, re] of KW) if (re.test(text)) return k;
   return 'other';
 }
 
-const hasHangul = (t: string) => /[가-힣]/.test(t);
+type Tongue = 'en' | 'ko' | 'ru' | 'zh';
+export const tongueOf = (t: string): Tongue => (/[가-힣]/.test(t) ? 'ko' : /[а-яё]/i.test(t) ? 'ru' : /[\u4e00-\u9fff]/.test(t) && !/[\u3040-\u30ff]/.test(t) ? 'zh' : 'en');
+const same = (x: string) => x;
+const SAY: Record<Tongue, (en: string) => string> = { en: same, ko: same, ru: translator({}, CHAT.map(([en, ru]) => [en, ru])), zh: translator({}, CHAT.map(([en, , zh]) => [en, zh])) };
 
 type Lines = Record<BotStyle, Partial<Record<Intent | 'peace_yes' | 'peace_no', Record<Mood, string[]>>>>;
 type Bi = { en: Lines; ko: Lines };
@@ -177,7 +183,7 @@ function addressedTo(s: GameState, p: Player, m: ChatMsg): boolean {
   const bots = s.players.filter((x) => x.isBot && x.alive && !x.isIndependent);
   const named = bots.filter((b) => text.includes(b.name.toLowerCase()) || text.includes(b.name.toLowerCase().replace(/^ai\s+/, '')));
   if (named.length) return named.some((b) => b.id === p.id);
-  if (/\b(all|everyone)\b|모두|다들|여러분|전부/i.test(m.text)) return true;
+  if (/\b(all|everyone)\b|모두|다들|여러분|전부|(^|[^а-яё])все[мх]?([^а-яё]|$)|大家|所有人|各位/i.test(m.text)) return true;
   // general chatter: a single AI picks it up
   const pick = bots[Math.floor(whim(m.id, s.id) * bots.length)];
   return pick?.id === p.id;
@@ -187,16 +193,17 @@ const fill = (t: string, n: string, me: string) => t.replaceAll('{n}', n).replac
 
 type R = 'grain' | 'iron' | 'oil';
 const RES: R[] = ['grain', 'iron', 'oil'];
-const RES_RE: Record<R, RegExp> = { oil: /oil|석유|기름/i, iron: /iron|철/i, grain: /grain|food|곡물|식량|밀/i };
+const RES_RE: Record<R, RegExp> = { oil: /oil|석유|기름|нефт|石油/i, iron: /iron|철|желез|铁/i, grain: /grain|food|곡물|식량|밀|зерн|粮/i };
 const RES_KO: Record<R, string> = { oil: '석유', iron: '철', grain: '곡물' };
-const GIVE_RE = /i('ll| will| can)? give|we('ll| will)? give|offer you|for you|줄게|줄께|드릴|드리|줄 수|줄테니|줄 테니|보내줄|넘겨/i;
-const ATTACK_RE = /attack|hit|invade|crush|war on|strike|destroy|공격|쳐|치자|칠래|침공|박살|밀어|없애/i;
+const GIVE_RE = /i('ll| will| can)? give|we('ll| will)? give|offer you|for you|줄게|줄께|드릴|드리|줄 수|줄테니|줄 테니|보내줄|넘겨|(я|мы) (дам|дадим|отда)|предлага|给你|我(们)?给|送你/i;
+const ATTACK_RE = /attack|hit|invade|crush|war on|strike|destroy|공격|쳐|치자|칠래|침공|박살|밀어|없애|атак|напад|удар|уничтож|вторг|打|进攻|攻击|消灭|入侵/i;
 
 /** Things this AI knows about `o` that are worth bringing up. */
-function situation(s: GameState, p: Player, o: string, ko: boolean): string | null {
+function situation(s: GameState, p: Player, o: string, tongue: Tongue): string | null {
+  const ko = tongue === 'ko';
   const plain = styleOf(p) === 'expansionist' || styleOf(p) === 'dictator';
   // proud regimes speak down to people
-  const T = (k: string, e: string) => (ko ? (plain ? k.replace(/할 말입니까?/, '할 말이냐?').replace(/일입니다./, '일이다.').replace(/봤습니다./, '봤다.').replace(/않았습니다./, '않았다.').replace(/유효합니다./, '유효하다.').replace(/강하죠./, '강하다.').replace(/압니다./, '안다.') : k) : e);
+  const T = (k: string, e: string) => (ko ? (plain ? k.replace(/할 말입니까?/, '할 말이냐?').replace(/일입니다./, '일이다.').replace(/봤습니다./, '봤다.').replace(/않았습니다./, '않았다.').replace(/유효합니다./, '유효하다.').replace(/강하죠./, '강하다.').replace(/압니다./, '안다.') : k) : SAY[tongue](e));
   const mem = p.botMemory;
   const live = s.battles.filter((b) => b.stage !== 'done');
   const theyHit = live.find((b) => b.attacker === o && (b.defender === p.id || b.pool.includes(p.id)));
@@ -265,8 +272,8 @@ export function chatAction(s: GameState, p: Player): Action | null {
   }
 
   const from = s.players.find((x) => x.id === msg.from)!;
-  const ko = hasHangul(msg.text);
-  const T = (k: string, e: string) => (ko ? k : e);
+  const tongue = tongueOf(msg.text), ko = tongue === 'ko';
+  const T = (k: string, e: string) => (ko ? k : SAY[tongue](e));
   const lang = ko ? L.ko : L.en;
   const style = styleOf(p);
   const text = msg.text;
@@ -278,7 +285,7 @@ export function chatAction(s: GameState, p: Player): Action | null {
   let trade: Extract<Action, { t: 'botMemory' }>['trade'];
   const voice = (k: Intent | 'peace_yes' | 'peace_no', m = mood) => {
     const pool = lang[style][k]?.[m] ?? lang[style].other![m];
-    return fill(pick(pool, ...seed, 'v', thread.n), from.name, p.name);
+    return fill(SAY[tongue](pick(pool, ...seed, 'v', thread.n)), from.name, p.name);
   };
   const promise = () => { (mem.pacts ??= {})[from.id] = s.turn; delete mem.grudges[from.id]; if (mem.enemy === from.id) mem.enemy = undefined; mood = 'wary'; };
 
@@ -346,7 +353,7 @@ export function chatAction(s: GameState, p: Player): Action | null {
       parts.push(voice('peace_yes'), T('두 턴간 공격하지 않겠습니다. 전장에서 평화를 제안하면 받아들이죠.', 'We will not attack you for two turns, and will accept peace on the battlefield.'));
     } else {
       parts.push(voice('peace_no'));
-      const sit = situation(s, p, from.id, ko);
+      const sit = situation(s, p, from.id, tongue);
       if (sit && sit !== thread.sit) { parts.push(sit); thread.sit = sit; }
     }
     thread.ask = undefined;
@@ -389,7 +396,7 @@ export function chatAction(s: GameState, p: Player): Action | null {
       mood = 'hostile';
     }
     parts.push(voice(intent));
-    const sit = situation(s, p, from.id, ko);
+    const sit = situation(s, p, from.id, tongue);
     if (sit && sit !== thread.sit && whim(p.id, msg.id, 'sit') < 0.8) { parts.push(sit); thread.sit = sit; }
   }
 

@@ -1,6 +1,7 @@
 // The words under the headlines: which section a story belongs to, what happened (from the story's own figures),
 // and one reaction in the paper's own tone. Nothing here says more than the headline already tells every reader.
 import type { NewsItem } from '../shared/types';
+import { L, t } from './i18n';
 
 export type Section = 'war' | 'politics' | 'economy' | 'society';
 export const SECTION: Record<Section, [string, string]> = {
@@ -55,7 +56,7 @@ interface FactCtx { ko: boolean; A: string; B: string; P: string; op: string; tr
 /** What happened, in one or two plain sentences. */
 export function factOf(it: NewsItem, c: FactCtx): string {
   const { ko, A, B, P } = c, n = it.n ?? 0, m = it.m ?? 0, tag = it.tag ?? '';
-  const say = (en: string, kr: string) => (ko ? kr : en);
+  const say = (en: string, kr: string) => (ko ? kr : t(en));
   switch (it.kind) {
     case 'battle':
       if (tag === 'air') return say(`${A}'s air force beat ${B} in the skies over ${P}.`, `${P} 상공에서 벌어진 공중전에서 ${A} 공군이 ${B} 공군을 눌렀다.`);
@@ -87,7 +88,7 @@ export function factOf(it: NewsItem, c: FactCtx): string {
     case 'cyber': return say(`Systems in ${A} failed one after another. Investigators are looking for the source.`, `${A}의 전산망이 잇따라 멈췄다. 수사 당국이 공격의 출처를 쫓고 있다.`);
     case 'tech_theft': return say(`${A} discovered too late that research files had left the building.`, `${A} 연구소의 기밀 문서가 밖으로 나간 사실이 뒤늦게 드러났다.`);
     case 'sabotage': return say(`The blast shut down ${tag === 'oil' ? 'an oil well' : 'a mine'} at ${P}. The police do not rule out sabotage.`, `폭발로 ${P}의 ${tag === 'oil' ? '유정' : '광산'} 가동이 멈췄다. 수사 당국은 고의 파괴 가능성도 열어 두고 있다.`);
-    case 'crisis': { const f = CRISIS_FACT[tag]; return f ? f[ko ? 1 : 0] : ''; }
+    case 'crisis': { const f = CRISIS_FACT[tag]; return f ? L(...f) : ''; }
     case 'crisis_choice': return say(`The cabinet settled on its answer after a long night. The effects will show in the coming quarters.`, `내각은 긴 논의 끝에 대책을 정했다. 효과는 다음 분기부터 드러날 전망이다.`);
     case 'default': return say(`${A} will not repay its bonds. For now nobody abroad will lend to it.`, `${A} 정부가 국채를 갚지 못하겠다고 선언했다. 당분간 해외에서 돈을 빌리기 어렵다.`);
     case 'bonds': return say(`${A} sold bonds worth ${n} at ${m}% interest.`, `${A} 정부가 연 ${m}% 금리로 ${n} 규모의 국채를 발행했다.`);
@@ -125,12 +126,12 @@ const REACT: Record<Section, Record<Tone, [string, string][]>> = {
   },
 };
 export function hash(x: string) { let h = 7; for (const ch of x) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
-export function reactionOf(it: NewsItem, tone: Tone, ko: boolean, seed: string): string {
+export function reactionOf(it: NewsItem, tone: Tone, seed: string): string {
   const pool = REACT[sectionOf(it)][tone];
-  return pool[hash(seed + it.kind + it.a + (it.b ?? '') + it.turn) % pool.length][ko ? 1 : 0];
+  return L(...pool[hash(seed + it.kind + it.a + (it.b ?? '') + it.turn) % pool.length]);
 }
 const DESK: Record<Section, [string, string]> = { war: ['Defence desk', '국방부'], politics: ['Political desk', '정치부'], economy: ['Business desk', '경제부'], society: ['City desk', '사회부'] };
-export const deskOf = (it: NewsItem, home: boolean, ko: boolean) => (home ? DESK[sectionOf(it)][ko ? 1 : 0] : ko ? '국제부' : 'Foreign desk');
+export const deskOf = (it: NewsItem, home: boolean) => (home ? L(...DESK[sectionOf(it)]) : L('Foreign desk', '국제부'));
 
 export const ADS: [string, string, string, string][] = [
   ['WAR BONDS', 'Lend to your country. Paid back with interest.', '국채 청약 안내', '나라에 빌려주고 이자로 돌려받으세요.'],

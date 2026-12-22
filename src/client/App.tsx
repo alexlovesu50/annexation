@@ -148,7 +148,7 @@ function SavedGames() {
         return (
           <div key={g.roomId + g.token} className="savedgame">
             <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
-              <b>{g.roomId}{st?.name || g.name ? <span className="muted" style={{ fontWeight: 400 }}> · as {st?.name ?? g.name}</span> : null}</b>
+              <b>{g.roomId}{st?.name || g.name ? <span className="muted" style={{ fontWeight: 400 }}>{` · as ${st?.name ?? g.name}`}</span> : null}</b>
               <small className="muted"><Skeleton ready={!!st} width="60%">{label(st)}{st?.players ? ` · ${st.players.join(', ')}` : ''}</Skeleton></small>
             </div>
             <button className="primary" onClick={() => resumeGame(g)}>Continue</button>

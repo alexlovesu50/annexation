@@ -13,14 +13,15 @@
   h1 { font-size: 26px; line-height: 1.25; margin: 24px 0 4px; } h2 { font-size: 18px; margin: 32px 0 6px; }
   p { margin: 8px 0; } ul { margin: 8px 0; padding-left: 20px; } li { margin: 5px 0; }
   a { color: #d9b677; } .date { color: #9aa2ae; font-size: 14px; }
-  button { font: inherit; color: inherit; background: none; border: 1px solid #3c4552; border-radius: 8px; padding: 4px 12px; cursor: pointer; }
-  html[lang=en] .ko, html[lang=ko] .en { display: none; }
+  select { font: inherit; color: inherit; background: #16191e; border: 1px solid #3c4552; border-radius: 8px; padding: 4px 8px; }
+  html[lang=zh] body { word-break: normal; }
+  [data-l] { display: none; } html[lang=en] [data-l=en], html[lang=ko] [data-l=ko], html[lang=ru] [data-l=ru], html[lang=zh] [data-l=zh] { display: revert; }
 </style>
 </head>
 <body>
 <main>
-  <nav><a href="/"><span class="en">Back to the game</span><span class="ko">게임으로 돌아가기</span></a><button id="lang"></button></nav>
-  <article class="en">
+  <nav><a href="/"><span data-l="en">Back to the game</span><span data-l="ko">게임으로 돌아가기</span><span data-l="ru">Вернуться в игру</span><span data-l="zh">返回游戏</span></a><select id="lang" aria-label="Language"><option value="en">English</option><option value="ko">한국어</option><option value="ru">Русский</option><option value="zh">中文</option></select></nav>
+  <article data-l="en">
     <h1>Delete your account</h1>
     <p>You can delete your Annexation Online account yourself, in any web browser. You do not need the app.</p>
     <h2>How</h2>
@@ -39,7 +40,7 @@
     <h2>What stays for a while</h2>
     <p>Reports about chat stay for up to 90 days, and copies may stay for a short time in the hosting company's backups. See the <a href="/privacy.html">privacy policy</a>.</p>
   </article>
-  <article class="ko">
+  <article data-l="ko">
     <h1>계정 삭제</h1>
     <p>Annexation Online 계정은 웹 브라우저에서 직접 삭제할 수 있어요. 앱이 없어도 돼요.</p>
     <h2>방법</h2>
@@ -58,13 +59,52 @@
     <h2>잠시 남는 것</h2>
     <p>채팅 신고 기록은 최대 90일, 호스팅 회사의 백업에는 짧은 기간 사본이 남을 수 있어요. 자세한 내용은 <a href="/privacy.html">개인정보처리방침</a>에 있어요.</p>
   </article>
+  <article data-l="ru">
+    <h1>Удаление аккаунта</h1>
+    <p>Удалить аккаунт Annexation Online можно самостоятельно в любом браузере. Приложение не нужно.</p>
+    <h2>Как это сделать</h2>
+    <ol>
+      <li>Откройте <a href="/">главный экран игры</a> и войдите.</li>
+      <li>Нажмите <b>Удалить аккаунт</b> под своим ID.</li>
+      <li>Введите пароль и нажмите <b>Удалить навсегда</b>.</li>
+    </ol>
+    <h2>Что удаляется</h2>
+    <ul>
+      <li>ID, пароль и список игр — сразу. Вы выйдете из аккаунта на всех устройствах.</li>
+      <li>Игры только против ИИ.</li>
+      <li>В играх с другими людьми: ваше имя, сообщения, речи и подписи. За вашу страну доигрывает ИИ.</li>
+    </ul>
+    <p>Отменить это нельзя.</p>
+    <h2>Что остаётся на время</h2>
+    <p>Жалобы на чат хранятся до 90 дней, а в резервных копиях хостинга данные могут оставаться ещё недолго. Подробнее — в <a href="/privacy.html">политике конфиденциальности</a>.</p>
+  </article>
+  <article data-l="zh">
+    <h1>删除账号</h1>
+    <p>你可以在任何浏览器中自行删除 Annexation Online 账号，无需安装应用。</p>
+    <h2>操作方法</h2>
+    <ol>
+      <li>打开<a href="/">游戏首页</a>并登录。</li>
+      <li>点击 ID 下方的<b>删除账号</b>。</li>
+      <li>输入密码，然后点击<b>永久删除</b>。</li>
+    </ol>
+    <h2>会删除什么</h2>
+    <ul>
+      <li>你的 ID、密码和游戏列表会立即删除，所有设备都会退出登录。</li>
+      <li>只与 AI 对战的游戏。</li>
+      <li>与他人的游戏中：你的名字、消息、演说和签名。你的国家由 AI 继续。</li>
+    </ul>
+    <p>此操作无法撤销。</p>
+    <h2>会短期保留什么</h2>
+    <p>聊天举报最多保留 90 天，托管公司的备份中可能会短期保留副本。详见<a href="/privacy.html">隐私政策</a>。</p>
+  </article>
 </main>
 <script>
-  var root = document.documentElement, titles = { en: "Delete your account", ko: "계정 삭제" }, l = new URLSearchParams(location.search).get('lang');
+  var root = document.documentElement, titles = { en: "Delete your account", ko: "계정 삭제", ru: "Удаление аккаунта", zh: "删除账号" }, l = new URLSearchParams(location.search).get('lang');
   try { l = l || localStorage.getItem('annex.lang'); } catch (e) {}
-  function show(x) { root.lang = x; document.title = titles[x] + ' · Annexation Online'; document.getElementById('lang').textContent = x === 'ko' ? 'English' : '한국어'; }
-  show(l === 'ko' || l === 'en' ? l : (navigator.language || '').toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en');
-  document.getElementById('lang').onclick = function () { show(root.lang === 'ko' ? 'en' : 'ko'); };
+  var pick = document.getElementById('lang');
+  function show(x) { root.lang = x; document.title = titles[x] + ' · Annexation Online'; pick.value = x; }
+  show(Object.keys(titles).indexOf(l) >= 0 ? l : 'en');
+  pick.onchange = function () { show(pick.value); };
 </script>
 </body>
 </html>

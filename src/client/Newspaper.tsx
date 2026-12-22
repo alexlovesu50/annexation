@@ -10,13 +10,12 @@ import { TILES } from '../shared/map';
 import type { GameState, NewsItem, Party, Player } from '../shared/types';
 import { activeHumans } from '../shared/engine/helpers';
 import { relationOf } from '../shared/engine/worldrules';
-import { getLang, placeName, t as tr } from './i18n';
+import { L, getLang, placeName, t as tr, type Lang } from './i18n';
 import { useBack } from './back';
 import { ADS, SECTION, deskOf, factOf, hash, people, reactionOf, sectionOf, type Section } from './newsText';
 
 type Lean = 'left' | 'right' | 'centre' | 'state';
 interface Paper { id: string; nation: string; lean: Lean; en: string; ko: string }
-type L = 'en' | 'ko';
 
 export function papersOf(p: Player): Paper[] {
   const press = p.soc?.press ?? 70, n = p.name;
@@ -29,7 +28,7 @@ const LEAN: Record<Lean, [string, string]> = { left: ['Left-leaning', '진보 �
 
 // ---------- deciding the slant ----------
 type Angle = 'up' | 'down' | 'flat';
-interface Ctx { s: GameState; paper: Paper; home: Player; lang: L; name: (id?: string) => string; place: (t?: number) => string }
+interface Ctx { s: GameState; paper: Paper; home: Player; lang: Lang; name: (id?: string) => string; place: (t?: number) => string }
 
 /** How good the story is for the paper's own country (+ good, − bad, 0 not about us). */
 function homeTone(it: NewsItem, home: string) {
@@ -60,7 +59,7 @@ function angleFor(c: Ctx, it: NewsItem): Angle | null {
 
 // ---------- the headlines ----------
 type H = { h: string; d?: string };
-const pick = (c: Ctx, en: H, ko: H) => (c.lang === 'ko' ? ko : en);
+const pick = (c: Ctx, en: H, ko: H): H => (c.lang === 'ko' ? ko : c.lang === 'en' ? en : { h: tr(en.h), d: en.d && tr(en.d) });
 const sgn = (x: number) => (x >= 0 ? '+' : '') + x;
 const OPNAME: Record<string, [string, string]> = {
   network: ['planting agents', '요원 침투'], watch: ['spying on troops', '군사 동향 염탐'], steal_tech: ['stealing technology', '기술 탈취'],
@@ -224,7 +223,7 @@ const WEIGHT: Record<string, number> = { court_ruling: 7, court_defied: 7, court
   treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
 
 function editorial(c: Ctx): string {
-  const q = c.home.soc, f = c.home.fin, ko = c.lang === 'ko', lean = c.paper.lean;
+  const q = c.home.soc, f = c.home.fin, lean = c.paper.lean;
   if (!q) return '';
   const said: [string, string][] = [];
   if (lean === 'state') said.push(['Under wise leadership the nation goes from strength to strength.', '현명한 지도 아래 조국은 날로 번영하고 있다.']);
@@ -235,7 +234,7 @@ function editorial(c: Ctx): string {
   if (q.approval < 45 && lean !== 'state') said.push(lean === q.party ? ['The government must listen before it is too late.', '정부는 늦기 전에 민심을 들어야 한다.'] : ['This government has lost the country. Time for change.', '이 정부는 민심을 잃었다. 바꿀 때다.']);
   if (!said.length) said.push(lean === 'left' ? ['Growth must reach every household.', '성장의 과실은 모든 가정에 돌아가야 한다.'] : lean === 'right' ? ['A strong economy needs a strong defence.', '강한 경제에는 강한 국방이 필요하다.'] : ['Steady as she goes.', '안정 속의 전진.']);
   const pickOne = said[(c.s.turn + c.paper.lean.length) % said.length];
-  return ko ? pickOne[1] : pickOne[0];
+  return L(...pickOne);
 }
 
 // ---------- pictures ----------
@@ -286,9 +285,9 @@ type Story = { it: NewsItem; h: H; ang: Angle; score: number };
 
 /** One issue of one paper, laid out as a front page. It fits itself to the width it is given. */
 function FrontPage({ s, me, paper, issue }: { s: GameState; me: string; paper: Paper; issue: number }) {
-  const lang = getLang() as L, ko = lang === 'ko';
+  const lang = getLang(), ko = lang === 'ko';
   const home = s.players.find((x) => x.id === paper.nation)!;
-  const name = (pid?: string) => (pid === 'world' ? (ko ? '세계' : 'the world') : s.players.find((x) => x.id === pid)?.name ?? '?');
+  const name = (pid?: string) => (pid === 'world' ? (L('the world', '세계')) : s.players.find((x) => x.id === pid)?.name ?? '?');
   const place = (t?: number) => (t === undefined ? '' : placeName(TILES[t].name, lang));
   const c: Ctx = { s, paper, home, lang, name, place };
   const latest = issue === s.turn;
@@ -319,22 +318,22 @@ function FrontPage({ s, me, paper, issue }: { s: GameState; me: string; paper: P
   const where = (it: NewsItem) => (it.tile !== undefined ? place(it.tile) : name(it.a === 'world' ? home.id : it.a));
   const text = (x: Story) => {
     const fact = factOf(x.it, { ko, A: name(x.it.a), B: name(x.it.b), P: place(x.it.tile), op: lx(OPNAME, x.it.tag), treaty: lx(TREATY, x.it.tag), party: (k) => lx(PARTYN, k) });
-    return { fact, react: reactionOf(x.it, x.ang, ko, paper.id) };
+    return { fact, react: reactionOf(x.it, x.ang, paper.id) };
   };
   const deck = (x: Story) => x.h.d;
   /** The picture that belongs to a story: a graph for figures, otherwise the place it happened. */
   const picture = (x: Story, big: boolean) => {
     const it = x.it, who = s.players.find((pp) => pp.id === it.a);
     const from = (h: number[]) => Math.max(1, s.turn - h.length + 1);
-    if (latest && it.kind === 'oil_price' && (s.oilHistory?.length ?? 0) > 2) return { el: <Graph pts={s.oilHistory!.slice(-16)} first={from(s.oilHistory!.slice(-16))} />, cap: ko ? '국제 유가 추이' : 'The price of oil' };
-    if (latest && ['gdp', 'inflation', 'trade', 'bonds', 'default'].includes(it.kind) && who && (s.marketHistory?.[who.id]?.length ?? 0) > 2) { const h = s.marketHistory![who.id].slice(-16); return { el: <Graph pts={h} first={from(h)} />, cap: ko ? `${name(who.id)} 주가지수` : `Share index, ${name(who.id)}` }; }
+    if (latest && it.kind === 'oil_price' && (s.oilHistory?.length ?? 0) > 2) return { el: <Graph pts={s.oilHistory!.slice(-16)} first={from(s.oilHistory!.slice(-16))} />, cap: L('The price of oil', '국제 유가 추이') };
+    if (latest && ['gdp', 'inflation', 'trade', 'bonds', 'default'].includes(it.kind) && who && (s.marketHistory?.[who.id]?.length ?? 0) > 2) { const h = s.marketHistory![who.id].slice(-16); return { el: <Graph pts={h} first={from(h)} />, cap: L(`Share index, ${name(who.id)}`, `${name(who.id)} 주가지수`) }; }
     const tile = it.tile ?? who?.capitalTile ?? home.capitalTile;
     if (tile === null || tile === undefined) return null;
     const night = it.kind === 'blackout';
-    return { el: <Photo tile={tile} night={night} ratio={big ? 0.56 : 0.6} />, cap: it.tile !== undefined ? (ko ? `위성에서 본 ${place(tile)}` : `${place(tile)}, seen from orbit`) : night ? (ko ? `불 꺼진 ${name(who?.id)}의 밤` : `${name(who?.id)} by night`) : ko ? `${name(who?.id ?? home.id)} 수도 일대` : `The capital region of ${name(who?.id ?? home.id)}` };
+    return { el: <Photo tile={tile} night={night} ratio={big ? 0.56 : 0.6} />, cap: it.tile !== undefined ? (L(`${place(tile)}, seen from orbit`, `위성에서 본 ${place(tile)}`)) : night ? (L(`${name(who?.id)} by night`, `불 꺼진 ${name(who?.id)}의 밤`)) : L(`The capital region of ${name(who?.id ?? home.id)}`, `${name(who?.id ?? home.id)} 수도 일대`) };
   };
   const Figure = ({ x, big = false }: { x: Story; big?: boolean }) => { const pic = picture(x, big); return pic && <figure>{pic.el}<figcaption>{pic.cap}</figcaption></figure>; };
-  const Byline = ({ x }: { x: Story }) => <span className="by">{ko ? `【${where(x.it)}=${deskOf(x.it, isHome(x.it), ko)}】` : `${where(x.it).toUpperCase()} (${deskOf(x.it, isHome(x.it), ko)}) — `}</span>;
+  const Byline = ({ x }: { x: Story }) => <span className="by">{L(`${where(x.it).toUpperCase()} (${deskOf(x.it, isHome(x.it))}) — `, `【${where(x.it)}=${deskOf(x.it, isHome(x.it))}】`)}</span>;
 
   const weather = home.capitalTile !== null && latest ? s.weather?.[home.capitalTile] ?? 'clear' : null;
   const WX: Record<string, [string, string, string]> = { clear: ['☀', 'Fair', '맑음'], cloudy: ['☁', 'Cloudy', '흐림'], storm: ['⛈', 'Storms', '폭풍'] };
@@ -343,36 +342,36 @@ function FrontPage({ s, me, paper, issue }: { s: GameState; me: string; paper: P
   return (
     <article className={'fp lean-' + paper.lean} data-notr>
       <header className="fp-mast">
-        <div className="ear">{weather ? <><b>{ko ? '오늘 날씨' : 'Weather'}</b><span>{WX[weather][0]} {WX[weather][ko ? 2 : 1]}</span></> : <><b>{ko ? '지난 호' : 'Back issue'}</b><span>{ko ? `${issue}턴` : `Turn ${issue}`}</span></>}</div>
-        <div className="mh-name">{ko ? paper.ko : paper.en}</div>
-        <div className="ear right"><b>{LEAN[paper.lean][ko ? 1 : 0]}</b><span>{ko ? '언론 자유' : 'Press'} {Math.round(q?.press ?? 70)}</span></div>
+        <div className="ear">{weather ? <><b>{L('Weather', '오늘 날씨')}</b><span>{WX[weather][0]} {L(WX[weather][1], WX[weather][2])}</span></> : <><b>{L('Back issue', '지난 호')}</b><span>{L(`Turn ${issue}`, `${issue}턴`)}</span></>}</div>
+        <div className="mh-name">{L(paper.en, paper.ko)}</div>
+        <div className="ear right"><b>{L(...LEAN[paper.lean])}</b><span>{L('Press', '언론 자유')} {Math.round(q?.press ?? 70)}</span></div>
       </header>
-      <div className="fp-date"><span>{ko ? `제${issue}호` : `No. ${issue}`}</span><span>{ko ? `${y}년차 ${qn}분기` : `Year ${y}, quarter ${qn}`}</span><span>{abroad ? (ko ? '번역본' : 'Translated') : ko ? '1면' : 'Page 1'}</span></div>
+      <div className="fp-date"><span>{L(`No. ${issue}`, `제${issue}호`)}</span><span>{L(`Year ${y}, quarter ${qn}`, `${y}년차 ${qn}분기`)}</span><span>{abroad ? (L('Translated', '번역본')) : L('Page 1', '1면')}</span></div>
 
       <div className="fp-body">
         <div className="fp-main">
           {lead ? (() => { const b = text(lead); return (
             <section className={'fp-lead ang-' + lead.ang}>
-              <div className="kick">{SECTION[sectionOf(lead.it)][ko ? 1 : 0]}</div>
+              <div className="kick">{L(...SECTION[sectionOf(lead.it)])}</div>
               <h1>{X(lead.h.h, 0, 900)}</h1>
               {deck(lead) && <p className="deck">{X(deck(lead)!, 300)}</p>}
               <div className="fp-leadbody"><Figure x={lead} big /><div className="copy"><p><Byline x={lead} />{X(b.fact, 400)}</p><p>{X(b.react, 600)}</p></div></div>
-            </section>); })() : <section className="fp-lead"><h1>{ko ? '평온한 분기' : 'A quiet quarter'}</h1><p className="deck">{ko ? '큰 사건 없이 한 분기가 지나갔다.' : 'The quarter passed without great events.'}</p>{home.capitalTile !== null && <figure><Photo tile={home.capitalTile} ratio={0.5} /><figcaption>{ko ? `${home.name} 수도 일대` : `The capital region of ${home.name}`}</figcaption></figure>}</section>}
+            </section>); })() : <section className="fp-lead"><h1>{L('A quiet quarter', '평온한 분기')}</h1><p className="deck">{L('The quarter passed without great events.', '큰 사건 없이 한 분기가 지나갔다.')}</p>{home.capitalTile !== null && <figure><Photo tile={home.capitalTile} ratio={0.5} /><figcaption>{L(`The capital region of ${home.name}`, `${home.name} 수도 일대`)}</figcaption></figure>}</section>}
           {second.length > 0 && <div className={'fp-second n' + second.length}>{second.map((x, k) => { const b = text(x); return (
             <section key={k} className={'ang-' + x.ang}>{k === 0 && <Figure x={x} />}<h2>{X(x.h.h, 500 + k * 120, 600)}</h2>{deck(x) && <p className="deck">{X(deck(x)!, 600)}</p>}<p><Byline x={x} />{X(b.fact, 700)} {X(b.react, 800)}</p></section>); })}</div>}
           {sections.length > 0 && <div className={'fp-secs n' + sections.length}>{sections.map(({ k, list }) => (
-            <section key={k}><h5>{SECTION[k][ko ? 1 : 0]}</h5>
+            <section key={k}><h5>{L(...SECTION[k])}</h5>
               {list.map((x, j) => <div key={j} className={(j === 0 ? 'first' : 'also') + ' ang-' + x.ang}><h3>{X(x.h.h, 700 + j * 100, 550)}</h3>{j === 0 && <p>{X(x.h.d ?? '', 800)}{x.h.d ? ' ' : ''}{X(text(x).fact, 850)}</p>}</div>)}
             </section>))}</div>}
         </div>
         <aside className="fp-rail">
-          <section className="fp-ed"><h5>{ko ? '사설' : 'Editorial'}</h5><p>{editorial(c)}</p></section>
-          {latest && <section className="fp-fig"><h5>{ko ? '오늘의 지표' : 'The figures'}</h5>
-            {shares.length > 2 && <figure><Graph pts={shares.slice(-16)} first={Math.max(1, s.turn - Math.min(16, shares.length) + 1)} /><figcaption>{ko ? '주가지수' : 'Share index'}</figcaption></figure>}
-            <dl><dt>{ko ? '정부 지지율' : 'Approval'}</dt><dd>{shownApproval.toFixed(0)}%</dd><dt>{ko ? '물가 상승률' : 'Inflation'}</dt><dd>{(f?.inflation ?? 2).toFixed(1)}%</dd>
-              <dt>{ko ? '통화 가치' : 'Currency'}</dt><dd>{(f?.currency ?? 100).toFixed(0)}</dd><dt>{ko ? '유가' : 'Oil'}</dt><dd>{(s.oilPrice ?? 1.2).toFixed(2)}</dd></dl></section>}
-          {briefs.length > 0 && <section className="fp-briefs"><h5>{ko ? '단신' : 'In brief'}</h5>{briefs.map((x, k) => <p key={k}>{X(x.h.h, 900)}</p>)}</section>}
-          <section className="fp-ad"><small>{ko ? '광고' : 'Advertisement'}</small><b>{ad[ko ? 2 : 0]}</b><span>{ad[ko ? 3 : 1]}</span></section>
+          <section className="fp-ed"><h5>{L('Editorial', '사설')}</h5><p>{editorial(c)}</p></section>
+          {latest && <section className="fp-fig"><h5>{L('The figures', '오늘의 지표')}</h5>
+            {shares.length > 2 && <figure><Graph pts={shares.slice(-16)} first={Math.max(1, s.turn - Math.min(16, shares.length) + 1)} /><figcaption>{L('Share index', '주가지수')}</figcaption></figure>}
+            <dl><dt>{L('Approval', '정부 지지율')}</dt><dd>{shownApproval.toFixed(0)}%</dd><dt>{L('Inflation', '물가 상승률')}</dt><dd>{(f?.inflation ?? 2).toFixed(1)}%</dd>
+              <dt>{L('Currency', '통화 가치')}</dt><dd>{(f?.currency ?? 100).toFixed(0)}</dd><dt>{L('Oil', '유가')}</dt><dd>{(s.oilPrice ?? 1.2).toFixed(2)}</dd></dl></section>}
+          {briefs.length > 0 && <section className="fp-briefs"><h5>{L('In brief', '단신')}</h5>{briefs.map((x, k) => <p key={k}>{X(x.h.h, 900)}</p>)}</section>}
+          <section className="fp-ad"><small>{L('Advertisement', '광고')}</small><b>{L(ad[0], ad[2])}</b><span>{L(ad[1], ad[3])}</span></section>
         </aside>
       </div>
     </article>
@@ -385,13 +384,14 @@ function usePressFonts() {
     if (document.getElementById('press-fonts')) return;
     const l = document.createElement('link');
     l.id = 'press-fonts'; l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700;900&family=Playfair+Display:wght@700;900&display=swap';
+    const lang = getLang(), face = 'family=Noto+Serif' + (lang === 'ko' ? '+KR' : lang === 'zh' ? '+SC' : '');
+    l.href = `https://fonts.googleapis.com/css2?${face}:wght@400;700;900&family=Playfair+Display:wght@700;900&display=swap`;
     document.head.appendChild(l);
   }, []);
 }
 
 export function Newspaper({ s, me }: { s: GameState; me: string }) {
-  const lang = getLang() as L, ko = lang === 'ko';
+  const lang = getLang(), ko = lang === 'ko';
   usePressFonts();
   const papers = useMemo(() => activeHumans(s).flatMap(papersOf), [s]);
   const mine = papers.find((x) => x.nation === me);
@@ -411,21 +411,21 @@ export function Newspaper({ s, me }: { s: GameState; me: string }) {
   const wire = s.log.filter((l) => l.startsWith(`[T${s.turn}]`) || l.startsWith(`[T${s.turn - 1}]`)).slice(-14).reverse();
   const bar = (
     <div className="paperbar" data-notr>
-      <select className="paperpick" aria-label={ko ? '신문 고르기' : 'Choose a paper'} value={paper.id} onChange={(e) => setId(e.target.value)}>
-        {activeHumans(s).map((x) => <optgroup key={x.id} label={x.name}>{papersOf(x).map((pp) => <option key={pp.id} value={pp.id}>{ko ? pp.ko : pp.en} · {LEAN[pp.lean][ko ? 1 : 0]}</option>)}</optgroup>)}
+      <select className="paperpick" aria-label={L('Choose a paper', '신문 고르기')} value={paper.id} onChange={(e) => setId(e.target.value)}>
+        {activeHumans(s).map((x) => <optgroup key={x.id} label={x.name}>{papersOf(x).map((pp) => <option key={pp.id} value={pp.id}>{L(pp.en, pp.ko)} · {L(...LEAN[pp.lean])}</option>)}</optgroup>)}
       </select>
-      <span className="issues"><button className="small" aria-label={ko ? '이전 호' : 'Previous issue'} disabled={issue <= oldest} onClick={() => setBack(s.turn - issue + 1)}>‹</button>
-        <b>{ko ? `제${issue}호` : `No. ${issue}`}</b>
-        <button className="small" aria-label={ko ? '다음 호' : 'Next issue'} disabled={issue >= s.turn} onClick={() => setBack(Math.max(0, s.turn - issue - 1))}>›</button></span>
-      <button className="small" onClick={() => setBig((b) => !b)}>{big ? '✕' : ko ? '⤢ 펼치기' : '⤢ Open'}</button>
+      <span className="issues"><button className="small" aria-label={L('Previous issue', '이전 호')} disabled={issue <= oldest} onClick={() => setBack(s.turn - issue + 1)}>‹</button>
+        <b>{L(`No. ${issue}`, `제${issue}호`)}</b>
+        <button className="small" aria-label={L('Next issue', '다음 호')} disabled={issue >= s.turn} onClick={() => setBack(Math.max(0, s.turn - issue - 1))}>›</button></span>
+      <button className="small" onClick={() => setBig((b) => !b)}>{big ? '✕' : L('⤢ Open', '⤢ 펼치기')}</button>
     </div>
   );
   return (
     <div className="press">
       {bar}
       <div className="paper"><FrontPage s={s} me={me} paper={paper} issue={issue} /></div>
-      {big && createPortal(<div className="modal-back pressback" onClick={() => setBig(false)}><div className="modal broadsheet" role="dialog" aria-label={ko ? paper.ko : paper.en} onClick={(e) => e.stopPropagation()}>{bar}<div className="paper"><FrontPage s={s} me={me} paper={paper} issue={issue} /></div></div></div>, document.body)}
-      <details className="wire"><summary>{ko ? '통신 (전체 기록)' : 'Wire (full log)'}</summary>
+      {big && createPortal(<div className="modal-back pressback" onClick={() => setBig(false)}><div className="modal broadsheet" role="dialog" aria-label={L(paper.en, paper.ko)} onClick={(e) => e.stopPropagation()}>{bar}<div className="paper"><FrontPage s={s} me={me} paper={paper} issue={issue} /></div></div></div>, document.body)}
+      <details className="wire"><summary>{L('Wire (full log)', '통신 (전체 기록)')}</summary>
         <div className="blog" style={{ maxHeight: 'none' }}>{wire.map((l, k) => <div key={k}>{tr(l)}</div>)}
           {[...s.log].reverse().slice(wire.length, 200).map((l, k) => <div key={'o' + k} className="muted">{l}</div>)}</div></details>
     </div>

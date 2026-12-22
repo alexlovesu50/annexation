@@ -5,10 +5,9 @@ import type { ReactNode } from 'react';
 import type { GameState, Phase, Player } from '../shared/types';
 import { activeHumans, nextSeat } from '../shared/engine/helpers';
 import { act } from './net';
-import { getLang } from './i18n';
+import { L } from './i18n';
 import { HELP } from './help';
 
-const L = (en: string, ko: string) => (getLang() === 'ko' ? ko : en);
 
 /** Computer nations are called "AI Atlas": in the narrow stage the name alone is enough. */
 const short = (p?: Player) => (p?.name ?? "").replace(/^AI\s+/, "");

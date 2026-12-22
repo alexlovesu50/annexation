@@ -32,6 +32,19 @@ describe('AI chat', () => {
     expect(intentOf('안녕')).toBe('greet');
   });
 
+  it('answers in Russian and Chinese', () => {
+    const ask = (text: string) => {
+      let s = setupTwoPlayer();
+      s.players[1].isBot = true; s.players[1].botStyle = 'merchant';
+      s = talk(s, text);
+      return s.chat.filter((m) => m.from === 'p2').map((m) => m.text.replace(/Alice|Bob/g, '')).join(' ');
+    };
+    expect(['мир?', 'я вас уничтожу', 'обменяем нефть?', 'привет'].map(intentOf)).toEqual(['peace', 'threat', 'trade', 'greet']);
+    expect(['我们停战吧', '我要消灭你', '想交易石油吗', '你好'].map(intentOf)).toEqual(['peace', 'threat', 'trade', 'greet']);
+    for (const text of ['Привет!', 'Давай жить в мире', 'Предлагаю союз', 'Обменяем нефть на зерно?', 'Почему вы такие?', 'Насколько сильна ваша армия?']) expect([text, ask(text)]).toEqual([text, expect.stringMatching(/^[^a-z]*[а-яё][^a-z]*$/s)]);
+    for (const text of ['你好！', '我们和平相处吧', '结盟吗？', '用石油换粮食怎么样？', '你想要什么？', '你的军队有多强？']) expect([text, ask(text)]).toEqual([text, expect.stringMatching(/^[^a-z]*[\u4e00-\u9fff][^a-z]*$/s)]);
+  });
+
   it('answers a private message once, in the sender\'s language', () => {
     let s = setupTwoPlayer();
     s.players[1].isBot = true; s.players[1].botStyle = 'merchant';

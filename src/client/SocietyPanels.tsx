@@ -1,7 +1,7 @@
 // Panels for the people (Nation tab), victory roads, mobilisation and intelligence (Military tab), the trade
 // balance and tariffs (Trade tab), energy (Economy tab) and world crises (Command tab).
 import { Check, Glide, Translate, scriptOf } from './motion';
-import { getLang } from './i18n';
+import { L, getLang } from './i18n';
 import { useState } from 'react';
 import type { CrisisKind, GameState, MigrationPolicy, Player, PlantKind, SpyOp } from '../shared/types';
 import { act } from './net';
@@ -209,7 +209,6 @@ export function CyberDefence({ s, p }: { s: GameState; p: Player }) {
 
 /** The newest file our agents brought home, arriving as a classified document translated from their language. */
 export function Dossier({ s, p, nation }: { s: GameState; p: Player; nation: string }) {
-  const ko = getLang() === 'ko';
   const op = (p.intel?.ops ?? []).filter((o) => !o.by && o.ok && o.op !== 'network' && !OPS[o.op].cyber && o.target === nation && o.turn >= s.turn - 1).slice(-1)[0];
   if (!op) return null;
   const them = s.players.find((x) => x.id === op.target);
@@ -226,9 +225,9 @@ export function Dossier({ s, p, nation }: { s: GameState; p: Player; nation: str
   const k = `${op.turn}${op.op}${op.target}`;
   return (
     <div className="dossier" key={k}>
-      <span className="stamp">{ko ? '극비' : 'TOP SECRET'}</span>
-      <div className="hd"><Translate text={ko ? `정보 보고 · ${n} · ${op.turn}턴` : `Intelligence report · ${n} · T${op.turn}`} script={script} ms={600} /></div>
-      {lines.map(([en, kr], i) => <p key={i}><Translate text={ko ? kr : en} script={script} delay={500 + i * 500} ms={900} /></p>)}
+      <span className="stamp">{L('TOP SECRET', '극비')}</span>
+      <div className="hd"><Translate text={L(`Intelligence report · ${n} · T${op.turn}`, `정보 보고 · ${n} · ${op.turn}턴`)} script={script} ms={600} /></div>
+      {lines.map(([en, kr], i) => <p key={i}><Translate text={L(en, kr)} script={script} delay={500 + i * 500} ms={900} /></p>)}
     </div>
   );
 }

@@ -13,14 +13,15 @@
   h1 { font-size: 26px; line-height: 1.25; margin: 24px 0 4px; } h2 { font-size: 18px; margin: 32px 0 6px; }
   p { margin: 8px 0; } ul { margin: 8px 0; padding-left: 20px; } li { margin: 5px 0; }
   a { color: #d9b677; } .date { color: #9aa2ae; font-size: 14px; }
-  button { font: inherit; color: inherit; background: none; border: 1px solid #3c4552; border-radius: 8px; padding: 4px 12px; cursor: pointer; }
-  html[lang=en] .ko, html[lang=ko] .en { display: none; }
+  select { font: inherit; color: inherit; background: #16191e; border: 1px solid #3c4552; border-radius: 8px; padding: 4px 8px; }
+  html[lang=zh] body { word-break: normal; }
+  [data-l] { display: none; } html[lang=en] [data-l=en], html[lang=ko] [data-l=ko], html[lang=ru] [data-l=ru], html[lang=zh] [data-l=zh] { display: revert; }
 </style>
 </head>
 <body>
 <main>
-  <nav><a href="/"><span class="en">Back to the game</span><span class="ko">게임으로 돌아가기</span></a><button id="lang"></button></nav>
-  <article class="en">
+  <nav><a href="/"><span data-l="en">Back to the game</span><span data-l="ko">게임으로 돌아가기</span><span data-l="ru">Вернуться в игру</span><span data-l="zh">返回游戏</span></a><select id="lang" aria-label="Language"><option value="en">English</option><option value="ko">한국어</option><option value="ru">Русский</option><option value="zh">中文</option></select></nav>
+  <article data-l="en">
     <h1>Privacy policy</h1>
     <p class="date">In force from 23 December 2026</p>
     <p>Annexation Online is a strategy game you can play without an account. It has no ads and no tracking, and your data is not sold.</p>
@@ -56,7 +57,7 @@
     <h2>Changes</h2>
     <p>If this policy changes, the new version appears on this page with a new date.</p>
   </article>
-  <article class="ko">
+  <article data-l="ko">
     <h1>개인정보처리방침</h1>
     <p class="date">2026년 12월 23일부터 적용</p>
     <p>Annexation Online은 계정 없이도 할 수 있는 전략 게임이에요. 광고와 추적 기능이 없고, 개인정보를 팔지 않아요.</p>
@@ -92,13 +93,86 @@
     <h2>방침이 바뀌면</h2>
     <p>바뀐 내용을 새 날짜와 함께 이 페이지에 올려요.</p>
   </article>
+  <article data-l="ru">
+    <h1>Политика конфиденциальности</h1>
+    <p class="date">Действует с 23 декабря 2026 года</p>
+    <p>Annexation Online — стратегическая игра, в которую можно играть без аккаунта. В ней нет рекламы и слежки, ваши данные не продаются.</p>
+    <h2>Что хранится и зачем</h2>
+    <ul>
+      <li><b>Если вы создали аккаунт:</b> ваш ID, пароль (только в виде хеша scrypt, из которого его нельзя восстановить), время создания аккаунта и список ваших игр. Это позволяет продолжать игры на любом устройстве. Почту, телефон и настоящее имя мы не спрашиваем.</li>
+      <li><b>Когда вы играете:</b> введённое имя, ваши ходы, сообщения чата и речи, подписи под договорами. Без них игра не работает, и другие участники вашей игры их видят. Личные сообщения видят только их участники.</li>
+      <li><b>Если вы пожаловались на кого-то:</b> оба имени, причина и последние сообщения этого человека, чтобы жалобу можно было проверить.</li>
+      <li><b>Ваш IP-адрес:</b> хранится только в оперативной памяти сервера, чтобы останавливать атаки и не пускать тех, кого удалил хост. В файл игра его не записывает.</li>
+      <li><b>На вашем устройстве:</b> вход в аккаунт, список игр и настройки.</li>
+    </ul>
+    <h2>Сколько это хранится</h2>
+    <ul>
+      <li>Аккаунт: пока вы его не удалите. Вход действует 90 дней.</li>
+      <li>Игры: законченная игра удаляется через день после последнего открытия, незаконченная — через семь дней.</li>
+      <li>Жалобы: до 90 дней, даже если связанный с ними аккаунт удалён.</li>
+    </ul>
+    <p>В резервных копиях хостинга данные могут оставаться ещё недолго.</p>
+    <h2>Какие компании участвуют</h2>
+    <ul>
+      <li><b>Render</b> (США) размещает сервер игры и хранит данные, перечисленные выше. Соединение проходит через <b>Cloudflare</b> (США). Обе компании могут вести журналы подключений, например с IP-адресами.</li>
+      <li><b>Google Fonts</b> (США) предоставляет шрифты, поэтому при загрузке игры Google получает IP-адрес вашего устройства.</li>
+    </ul>
+    <p>Поэтому ваши данные могут обрабатываться за пределами вашей страны. Больше никому они не передаются, если этого не требует закон.</p>
+    <h2>Что вы можете сделать</h2>
+    <ul>
+      <li><b>Удалить аккаунт</b> в любое время на главном экране или в настройках игры. <a href="/delete-account.html">Что произойдёт при удалении</a>.</li>
+      <li><b>Заблокировать человека или пожаловаться</b> кнопкой ⋯ рядом с его сообщением или в карточке его страны.</li>
+      <li><b>Играть как гость</b> — тогда данные аккаунта вообще не хранятся.</li>
+    </ul>
+    <h2>Дети</h2>
+    <p>Игра не предназначена для детей младше 14 лет, и им не следует создавать аккаунт.</p>
+    <h2>Изменения</h2>
+    <p>Если политика изменится, новая версия появится на этой странице с новой датой.</p>
+  </article>
+  <article data-l="zh">
+    <h1>隐私政策</h1>
+    <p class="date">自 2026 年 12 月 23 日起生效</p>
+    <p>Annexation Online 是一款无需账号即可游玩的策略游戏。没有广告，没有跟踪，也不会出售你的数据。</p>
+    <h2>保存哪些内容，为什么</h2>
+    <ul>
+      <li><b>如果你创建账号：</b>保存你的 ID、密码（仅以无法还原的 scrypt 哈希形式保存）、账号创建时间和你参与的游戏列表，以便你在任何设备上继续游戏。不会询问邮箱、电话或真实姓名。</li>
+      <li><b>当你游玩时：</b>保存你输入的名字、你的操作、聊天消息和演说，以及条约签名。游戏运行离不开这些内容，同局玩家也能看到；私信只有收发双方能看到。</li>
+      <li><b>如果你举报他人：</b>保存双方名字、举报原因和对方最近的几条消息，以便核实。</li>
+      <li><b>你的 IP 地址：</b>仅保存在服务器内存中，用于阻止攻击，以及防止被房主移除的人再次进入。游戏不会将其写入文件。</li>
+      <li><b>在你自己的设备上：</b>保存登录状态、游戏列表和设置。</li>
+    </ul>
+    <h2>保存多久</h2>
+    <ul>
+      <li>账号：直到你删除为止。登录状态 90 天后失效。</li>
+      <li>游戏：已结束的游戏在最后一次打开的一天后删除，进行中的游戏在七天后删除。</li>
+      <li>举报：最多 90 天，即使相关账号已删除。</li>
+    </ul>
+    <p>托管公司的备份中可能会短期保留副本。</p>
+    <h2>涉及的其他公司</h2>
+    <ul>
+      <li><b>Render</b>（美国）托管游戏服务器并保存上述数据。访问流量会经过 <b>Cloudflare</b>（美国）。两家公司都可能保留 IP 地址等连接记录。</li>
+      <li><b>Google Fonts</b>（美国）提供字体，因此加载游戏时你设备的 IP 地址会传给 Google。</li>
+    </ul>
+    <p>这意味着你的数据可能在你所在国家或地区以外处理。除非法律要求，否则不会提供给其他任何人。</p>
+    <h2>你可以做什么</h2>
+    <ul>
+      <li><b>删除账号：</b>随时可在首页或游戏设置中操作。<a href="/delete-account.html">删除后会怎样</a></li>
+      <li><b>屏蔽或举报：</b>点击对方消息旁的 ⋯ 按钮，或在其国家卡片中操作。</li>
+      <li><b>以访客身份游玩：</b>完全不会保存账号信息。</li>
+    </ul>
+    <h2>儿童</h2>
+    <p>本游戏不面向 14 岁以下儿童，14 岁以下请勿创建账号。</p>
+    <h2>变更</h2>
+    <p>如本政策有变，新版本会连同新日期发布在此页面。</p>
+  </article>
 </main>
 <script>
-  var root = document.documentElement, titles = { en: "Privacy policy", ko: "개인정보처리방침" }, l = new URLSearchParams(location.search).get('lang');
+  var root = document.documentElement, titles = { en: "Privacy policy", ko: "개인정보처리방침", ru: "Политика конфиденциальности", zh: "隐私政策" }, l = new URLSearchParams(location.search).get('lang');
   try { l = l || localStorage.getItem('annex.lang'); } catch (e) {}
-  function show(x) { root.lang = x; document.title = titles[x] + ' · Annexation Online'; document.getElementById('lang').textContent = x === 'ko' ? 'English' : '한국어'; }
-  show(l === 'ko' || l === 'en' ? l : (navigator.language || '').toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en');
-  document.getElementById('lang').onclick = function () { show(root.lang === 'ko' ? 'en' : 'ko'); };
+  var pick = document.getElementById('lang');
+  function show(x) { root.lang = x; document.title = titles[x] + ' · Annexation Online'; pick.value = x; }
+  show(Object.keys(titles).indexOf(l) >= 0 ? l : 'en');
+  pick.onchange = function () { show(pick.value); };
 </script>
 </body>
 </html>

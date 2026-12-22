@@ -4,11 +4,10 @@ import { createPortal } from 'react-dom';
 import type { GameState, Player } from '../shared/types';
 import { deleteAccount, useAccount } from './account';
 import { useBack } from './back';
-import { getLang } from './i18n';
+import { L, getLang } from './i18n';
 import { pushToast } from './motion';
 import { blockPerson, reportPerson } from './net';
 
-const L = (en: string, ko: string) => (getLang() === 'ko' ? ko : en);
 export const isPerson = (p: Player | undefined, me: string) => !!p && p.id !== me && !p.isBot && !p.isIndependent;
 
 const REASONS: [string, string, string][] = [

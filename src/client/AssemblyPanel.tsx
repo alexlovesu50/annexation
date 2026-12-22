@@ -96,10 +96,10 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
         <div key={i} className="speech"><b>{nameOf(s, sp.by)}</b>: “<span>{sp.text}</span>”</div>
       ))}
       {open && m.by !== p.id && (
-        <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-          <input className="grow" placeholder="Speech (optional)" maxLength={240} value={speech} onChange={(e) => setSpeech(e.target.value)} />
+        <div className="ballot">
+          <input placeholder="Speech (optional)" maxLength={240} value={speech} onChange={(e) => setSpeech(e.target.value)} />
           {(['yes', 'no', 'abstain'] as Vote[]).map((v) => (
-            <button key={v} className={'small' + (mine === v ? ' primary' : '')} onClick={() => send(v)}>{v === 'yes' ? 'For' : v === 'no' ? 'Against' : 'Abstain'}</button>
+            <button key={v} className={'small' + (mine === v ? ' primary' : '')} aria-pressed={mine === v} onClick={() => send(v)}>{v === 'yes' ? 'For' : v === 'no' ? 'Against' : 'Abstain'}</button>
           ))}
         </div>
       )}
