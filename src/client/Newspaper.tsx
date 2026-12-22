@@ -4,12 +4,15 @@
 // its own leaning and hard on the other, the state press praises its own government and buries bad news,
 // and every paper sees the world from its own country.
 import { Translate, scriptOf } from './motion';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { TILES } from '../shared/map';
 import type { GameState, NewsItem, Party, Player } from '../shared/types';
 import { activeHumans } from '../shared/engine/helpers';
 import { relationOf } from '../shared/engine/worldrules';
 import { getLang, placeName, t as tr } from './i18n';
+import { useBack } from './back';
+import { ADS, SECTION, deskOf, factOf, hash, people, reactionOf, sectionOf, type Section } from './newsText';
 
 type Lean = 'left' | 'right' | 'centre' | 'state';
 interface Paper { id: string; nation: string; lean: Lean; en: string; ko: string }
@@ -111,10 +114,10 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
     case 'hunger':
       return us ? pick(c, { h: 'Empty shelves: the nation goes hungry' }, { h: '텅 빈 진열대, 굶주리는 국민' }) : pick(c, { h: `Hunger spreads in ${A}` }, { h: `${A}에 기근 확산` });
     case 'migration':
-      if (us && n > 0) return ang === 'up' ? pick(c, { h: `${Math.round(n * 1000)}k newcomers bring fresh hands`, d: 'Industry welcomes the workers.' }, { h: `이민자 ${Math.round(n * 1000)}천 명, 일손 보탠다`, d: '산업계 환영.' })
-        : ang === 'down' ? pick(c, { h: `${Math.round(n * 1000)}k arrive: can we cope?`, d: 'Schools and housing under strain.' }, { h: `${Math.round(n * 1000)}천 명 유입, 감당할 수 있나`, d: '학교와 주택이 한계에 달했다.' }) : pick(c, { h: `${Math.round(n * 1000)}k migrants arrived this quarter` }, { h: `이번 분기 이민자 ${Math.round(n * 1000)}천 명` });
-      if (us) return pick(c, { h: `${Math.round(-n * 1000)}k leave the country`, d: 'Young people look abroad.' }, { h: `${Math.round(-n * 1000)}천 명 해외로 떠나`, d: '청년들이 나라를 떠난다.' });
-      return pick(c, { h: `Migration: ${A} ${sgn(Math.round(n * 1000))}k` }, { h: `${A} 인구 이동 ${sgn(Math.round(n * 1000))}천 명` });
+      if (us && n > 0) return ang === 'up' ? pick(c, { h: `${Math.round(n * 1000)}k newcomers bring fresh hands`, d: 'Industry welcomes the workers.' }, { h: `이민자 ${people(n)} 명, 일손 보탠다`, d: '산업계 환영.' })
+        : ang === 'down' ? pick(c, { h: `${Math.round(n * 1000)}k arrive: can we cope?`, d: 'Schools and housing under strain.' }, { h: `${people(n)} 명 유입, 감당할 수 있나`, d: '학교와 주택이 한계에 달했다.' }) : pick(c, { h: `${Math.round(n * 1000)}k migrants arrived this quarter` }, { h: `이번 분기 이민자 ${people(n)} 명` });
+      if (us) return pick(c, { h: `${Math.round(-n * 1000)}k leave the country`, d: 'Young people look abroad.' }, { h: `${people(n)} 명 해외로 떠나`, d: '청년들이 나라를 떠난다.' });
+      return pick(c, { h: `Migration: ${A} ${sgn(Math.round(n * 1000))}k` }, { h: `${A} 인구 이동 ${n >= 0 ? '+' : '−'}${people(n)} 명` });
     case 'immigration':
       return pick(c, { h: `${A} sets borders to "${it.tag}"` }, { h: `${A} 이민 정책 '${it.tag === 'open' ? '개방' : it.tag === 'closed' ? '폐쇄' : '관리'}'로 전환` });
     case 'protest':
@@ -235,74 +238,196 @@ function editorial(c: Ctx): string {
   return ko ? pickOne[1] : pickOne[0];
 }
 
-export function Newspaper({ s, me }: { s: GameState; me: string }) {
-  const lang = getLang() as L;
-  const papers = useMemo(() => activeHumans(s).flatMap(papersOf), [s]);
-  const mine = papers.find((x) => x.nation === me);
-  const [id, setId] = useState(mine?.id ?? papers[0]?.id);
-  const paper = papers.find((x) => x.id === id) ?? mine ?? papers[0];
-  const home = s.players.find((x) => x.id === paper?.nation);
-  if (!paper || !home) return <div className="muted">—</div>;
-  const name = (pid?: string) => (pid === 'world' ? (lang === 'ko' ? '세계' : 'the world') : s.players.find((x) => x.id === pid)?.name ?? '?');
+// ---------- pictures ----------
+let earth: Record<string, Promise<HTMLImageElement>> = {};
+const earthImage = (file: 'color' | 'night') => (earth[file] ??= new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = `/assets/earth/${file}.jpg`; }));
+
+/** A printed photograph: the real satellite picture of a territory, its border inked in. */
+function Photo({ tile, night, wide = 24, ratio = 0.62 }: { tile: number; night?: boolean; wide?: number; ratio?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current, T = TILES[tile], g = cv?.getContext('2d');
+    if (!cv || !g) return;
+    let live = true;
+    void earthImage(night ? 'night' : 'color').then((im) => {
+      if (!live) return;
+      const W = cv.width, H = cv.height, K = 6, lat = 78 - T.y / K, lon = T.x / K - 169;   // map pixels to degrees (globe/geo.ts)
+      const span = Math.max(wide, Math.min(80, 10 * Math.sqrt(T.area) + 24)), tall = Math.min(100, span * ratio * Math.max(0.35, Math.cos((lat * Math.PI) / 180)));
+      const px = im.width / 360, sx = (lon + 180 - span / 2) * px, sy = Math.max(0, Math.min(im.height - tall * px, (90 - lat - tall / 2) * px));
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      for (const off of [-360, 0, 360]) g.drawImage(im, -(sx + off * px) * (W / (span * px)), -sy * (W / (span * px)) * (H / W) * (span / tall), im.width * (W / (span * px)), im.height * (H / (tall * px)));
+      const kx = W / span / K, ky = H / tall / K, top = 90 - sy / px;
+      g.setTransform(kx, 0, 0, ky, -(T.x * kx - W / 2), -(78 - top) * K * ky);
+      const path = new Path2D(T.path);
+      g.fillStyle = 'rgba(255,255,255,.22)'; g.fill(path);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      const line = new Path2D(); line.addPath(path, new DOMMatrix([kx, 0, 0, ky, -(T.x * kx - W / 2), -(78 - top) * K * ky]));
+      g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.75)'; g.stroke(line); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(line);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [tile, night, wide, ratio]);
+  return <span className="ph"><canvas ref={ref} width={560} height={Math.round(560 * ratio)} /></span>;
+}
+/** A small printed graph of a figure over time. */
+function Graph({ pts, first }: { pts: number[]; first?: number }) {
+  const lo = Math.min(...pts), hi = Math.max(...pts), W = 200, H = 84, y = (v: number) => H - 12 - ((v - lo) / (hi - lo || 1)) * (H - 26), x = (k: number) => 6 + (k / Math.max(1, pts.length - 1)) * (W - 12);
+  const d = pts.map((v, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  return (
+    <svg className="graph" viewBox={`0 0 ${W} ${H}`} aria-hidden>
+      {[0, 1, 2, 3].map((k) => <line key={k} x1="4" x2={W - 4} y1={14 + k * 19} y2={14 + k * 19} className="gl" />)}
+      <path d={`${d}L${x(pts.length - 1)},${H - 8}L${x(0)},${H - 8}Z`} className="ga" /><path d={d} className="gp" />
+      <circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1])} r="3.2" />
+      <text x="5" y={H - 1}>{first !== undefined ? `T${first}` : ''}</text><text x={W - 5} y="10" textAnchor="end">{pts[pts.length - 1].toFixed(hi < 20 ? 2 : 0)}</text>
+    </svg>
+  );
+}
+
+type Story = { it: NewsItem; h: H; ang: Angle; score: number };
+
+/** One issue of one paper, laid out as a front page. It fits itself to the width it is given. */
+function FrontPage({ s, me, paper, issue }: { s: GameState; me: string; paper: Paper; issue: number }) {
+  const lang = getLang() as L, ko = lang === 'ko';
+  const home = s.players.find((x) => x.id === paper.nation)!;
+  const name = (pid?: string) => (pid === 'world' ? (ko ? '세계' : 'the world') : s.players.find((x) => x.id === pid)?.name ?? '?');
   const place = (t?: number) => (t === undefined ? '' : placeName(TILES[t].name, lang));
   const c: Ctx = { s, paper, home, lang, name, place };
-  const stories = (s.news ?? []).filter((it) => it.turn >= s.turn - 2).map((it) => {
+  const latest = issue === s.turn;
+  const stories = (s.news ?? []).filter((it) => it.turn <= issue && it.turn >= issue - 1).map((it): Story | null => {
     const ang = angleFor(c, it);
     if (ang === null) return null;
     const h = write(c, it, ang);
     if (!h) return null;
     const near = it.a === home.id || it.b === home.id ? 2.2 : 1;
-    const age = [1, 0.6, 0.35][s.turn - it.turn] ?? 0.2;
-    return { it, h, ang, score: (WEIGHT[it.kind] ?? 2) * near * age * (1 + Math.abs(it.tone) * 0.2) };
-  }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => b.score - a.score);
-  const lead = stories[0], rest = stories.slice(1, 9);
-  const y = Math.floor((s.turn - 1) / 4) + 1, qn = ((s.turn - 1) % 4) + 1;
+    return { it, h, ang, score: (WEIGHT[it.kind] ?? 2) * near * (it.turn === issue ? 1 : 0.4) * (1 + Math.abs(it.tone) * 0.2) };
+  }).filter((x): x is Story => !!x).sort((a, b) => b.score - a.score);
+  // the top of the page never carries two stories of one kind
+  const lead = stories[0], used = new Set(lead ? [lead] : []), kinds = new Set(lead ? [lead.it.kind] : []);
+  const second: Story[] = [];
+  for (const x of stories) { if (second.length === 2) break; if (!used.has(x) && !kinds.has(x.it.kind)) { second.push(x); used.add(x); kinds.add(x.it.kind); } }
+  const left = stories.filter((x) => !used.has(x));
+  const sections = (['war', 'politics', 'economy', 'society'] as Section[]).map((k) => ({ k, list: left.filter((x) => sectionOf(x.it) === k).slice(0, 4) })).filter((x) => x.list.length > 0);
+  const inSections = new Set(sections.flatMap((x) => x.list));
+  const briefs = left.filter((x) => !inSections.has(x)).slice(0, 6);
+
   const q = home.soc, f = home.fin;
   const shownApproval = paper.lean === 'state' ? Math.max(q?.approval ?? 50, 72) : q?.approval ?? 50;
   const abroad = paper.nation !== me, script = scriptOf(paper.nation, lang);
-  const X = (text: string, delay = 0, ms = 700) => (abroad ? <Translate key={paper.id + text} text={text} script={script} delay={delay} ms={ms} /> : text);
-  const wire = s.log.filter((l) => l.startsWith(`[T${s.turn}]`) || l.startsWith(`[T${s.turn - 1}]`)).slice(-14).reverse();
+  const X = (text: string, delay = 0, ms = 700) => (abroad ? <Translate key={paper.id + issue + text} text={text} script={script} delay={delay} ms={ms} /> : text);
+  const y = Math.floor((issue - 1) / 4) + 1, qn = ((issue - 1) % 4) + 1;
+  const lx = (k: Record<string, [string, string]>, key?: string) => (key && k[key] ? k[key][ko ? 1 : 0] : key ?? '');
+  const isHome = (it: NewsItem) => it.a === home.id || it.b === home.id;
+  const where = (it: NewsItem) => (it.tile !== undefined ? place(it.tile) : name(it.a === 'world' ? home.id : it.a));
+  const text = (x: Story) => {
+    const fact = factOf(x.it, { ko, A: name(x.it.a), B: name(x.it.b), P: place(x.it.tile), op: lx(OPNAME, x.it.tag), treaty: lx(TREATY, x.it.tag), party: (k) => lx(PARTYN, k) });
+    return { fact, react: reactionOf(x.it, x.ang, ko, paper.id) };
+  };
+  const deck = (x: Story) => x.h.d;
+  /** The picture that belongs to a story: a graph for figures, otherwise the place it happened. */
+  const picture = (x: Story, big: boolean) => {
+    const it = x.it, who = s.players.find((pp) => pp.id === it.a);
+    const from = (h: number[]) => Math.max(1, s.turn - h.length + 1);
+    if (latest && it.kind === 'oil_price' && (s.oilHistory?.length ?? 0) > 2) return { el: <Graph pts={s.oilHistory!.slice(-16)} first={from(s.oilHistory!.slice(-16))} />, cap: ko ? '국제 유가 추이' : 'The price of oil' };
+    if (latest && ['gdp', 'inflation', 'trade', 'bonds', 'default'].includes(it.kind) && who && (s.marketHistory?.[who.id]?.length ?? 0) > 2) { const h = s.marketHistory![who.id].slice(-16); return { el: <Graph pts={h} first={from(h)} />, cap: ko ? `${name(who.id)} 주가지수` : `Share index, ${name(who.id)}` }; }
+    const tile = it.tile ?? who?.capitalTile ?? home.capitalTile;
+    if (tile === null || tile === undefined) return null;
+    const night = it.kind === 'blackout';
+    return { el: <Photo tile={tile} night={night} ratio={big ? 0.56 : 0.6} />, cap: it.tile !== undefined ? (ko ? `위성에서 본 ${place(tile)}` : `${place(tile)}, seen from orbit`) : night ? (ko ? `불 꺼진 ${name(who?.id)}의 밤` : `${name(who?.id)} by night`) : ko ? `${name(who?.id ?? home.id)} 수도 일대` : `The capital region of ${name(who?.id ?? home.id)}` };
+  };
+  const Figure = ({ x, big = false }: { x: Story; big?: boolean }) => { const pic = picture(x, big); return pic && <figure>{pic.el}<figcaption>{pic.cap}</figcaption></figure>; };
+  const Byline = ({ x }: { x: Story }) => <span className="by">{ko ? `【${where(x.it)}=${deskOf(x.it, isHome(x.it), ko)}】` : `${where(x.it).toUpperCase()} (${deskOf(x.it, isHome(x.it), ko)}) — `}</span>;
+
+  const weather = home.capitalTile !== null && latest ? s.weather?.[home.capitalTile] ?? 'clear' : null;
+  const WX: Record<string, [string, string, string]> = { clear: ['☀', 'Fair', '맑음'], cloudy: ['☁', 'Cloudy', '흐림'], storm: ['⛈', 'Storms', '폭풍'] };
+  const shares = s.marketHistory?.[home.id] ?? [];
+  const ad = ADS[hash(paper.id + issue) % ADS.length];
   return (
-    <div className={'paper lean-' + paper.lean}>
-      <div data-notr>
-        <select className="paperpick" value={paper.id} onChange={(e) => setId(e.target.value)}>
-          {activeHumans(s).map((x) => <optgroup key={x.id} label={x.name}>{papersOf(x).map((pp) => <option key={pp.id} value={pp.id}>{lang === 'ko' ? pp.ko : pp.en} · {LEAN[pp.lean][lang === 'ko' ? 1 : 0]}</option>)}</optgroup>)}
-        </select>
-        <div className="masthead">
-          <div className="mh-name">{lang === 'ko' ? paper.ko : paper.en}</div>
-          <div className="mh-meta">
-            <span>{lang === 'ko' ? `${y}년차 ${qn}분기 · ${s.turn}턴` : `Year ${y}, Q${qn} · Turn ${s.turn}`}</span>
-            <span>{LEAN[paper.lean][lang === 'ko' ? 1 : 0]} · {lang === 'ko' ? '언론 자유' : 'Press freedom'} {q?.press ?? 70}</span>
-          </div>
+    <article className={'fp lean-' + paper.lean} data-notr>
+      <header className="fp-mast">
+        <div className="ear">{weather ? <><b>{ko ? '오늘 날씨' : 'Weather'}</b><span>{WX[weather][0]} {WX[weather][ko ? 2 : 1]}</span></> : <><b>{ko ? '지난 호' : 'Back issue'}</b><span>{ko ? `${issue}턴` : `Turn ${issue}`}</span></>}</div>
+        <div className="mh-name">{ko ? paper.ko : paper.en}</div>
+        <div className="ear right"><b>{LEAN[paper.lean][ko ? 1 : 0]}</b><span>{ko ? '언론 자유' : 'Press'} {Math.round(q?.press ?? 70)}</span></div>
+      </header>
+      <div className="fp-date"><span>{ko ? `제${issue}호` : `No. ${issue}`}</span><span>{ko ? `${y}년차 ${qn}분기` : `Year ${y}, quarter ${qn}`}</span><span>{abroad ? (ko ? '번역본' : 'Translated') : ko ? '1면' : 'Page 1'}</span></div>
+
+      <div className="fp-body">
+        <div className="fp-main">
+          {lead ? (() => { const b = text(lead); return (
+            <section className={'fp-lead ang-' + lead.ang}>
+              <div className="kick">{SECTION[sectionOf(lead.it)][ko ? 1 : 0]}</div>
+              <h1>{X(lead.h.h, 0, 900)}</h1>
+              {deck(lead) && <p className="deck">{X(deck(lead)!, 300)}</p>}
+              <div className="fp-leadbody"><Figure x={lead} big /><div className="copy"><p><Byline x={lead} />{X(b.fact, 400)}</p><p>{X(b.react, 600)}</p></div></div>
+            </section>); })() : <section className="fp-lead"><h1>{ko ? '평온한 분기' : 'A quiet quarter'}</h1><p className="deck">{ko ? '큰 사건 없이 한 분기가 지나갔다.' : 'The quarter passed without great events.'}</p>{home.capitalTile !== null && <figure><Photo tile={home.capitalTile} ratio={0.5} /><figcaption>{ko ? `${home.name} 수도 일대` : `The capital region of ${home.name}`}</figcaption></figure>}</section>}
+          {second.length > 0 && <div className={'fp-second n' + second.length}>{second.map((x, k) => { const b = text(x); return (
+            <section key={k} className={'ang-' + x.ang}>{k === 0 && <Figure x={x} />}<h2>{X(x.h.h, 500 + k * 120, 600)}</h2>{deck(x) && <p className="deck">{X(deck(x)!, 600)}</p>}<p><Byline x={x} />{X(b.fact, 700)} {X(b.react, 800)}</p></section>); })}</div>}
+          {sections.length > 0 && <div className={'fp-secs n' + sections.length}>{sections.map(({ k, list }) => (
+            <section key={k}><h5>{SECTION[k][ko ? 1 : 0]}</h5>
+              {list.map((x, j) => <div key={j} className={(j === 0 ? 'first' : 'also') + ' ang-' + x.ang}><h3>{X(x.h.h, 700 + j * 100, 550)}</h3>{j === 0 && <p>{X(x.h.d ?? '', 800)}{x.h.d ? ' ' : ''}{X(text(x).fact, 850)}</p>}</div>)}
+            </section>))}</div>}
         </div>
-        {abroad && <div className="xlate-tag">{lang === 'ko' ? '해외 신문 · 번역본' : 'Foreign press · translated'}</div>}
-        {lead ? <div className={'lead ang-' + lead.ang}>
-          <h2>{X(lead.h.h, 0, 900)}</h2>
-          {lead.h.d && <p>{X(lead.h.d, 300)}</p>}
-        </div> : <div className="lead"><h2>{lang === 'ko' ? '평온한 한 주' : 'A quiet week'}</h2></div>}
-        <div className="cols">
-          <div className="stories">{rest.map((x, k) => (
-            <div key={k} className={'story ang-' + x.ang}><h4>{X(x.h.h, 500 + k * 120, 550)}</h4>{x.h.d && <p>{X(x.h.d, 600 + k * 120, 550)}</p>}<small>{lang === 'ko' ? `${x.it.turn}턴` : `T${x.it.turn}`}</small></div>))}</div>
-          <aside>
-            <div className="box">
-              <h5>{lang === 'ko' ? '사설' : 'Editorial'}</h5>
-              <p className="ed">“{editorial(c)}”</p>
-            </div>
-            <div className="box">
-              <h5>{lang === 'ko' ? '경제 지표' : 'Indicators'}</h5>
-              <div className="kv small">
-                <span>{lang === 'ko' ? '정부 지지율' : 'Approval'}</span><b>{shownApproval.toFixed(0)}%</b>
-                <span>{lang === 'ko' ? '물가' : 'Inflation'}</span><b>{(f?.inflation ?? 2).toFixed(1)}%</b>
-                <span>{lang === 'ko' ? '통화 가치' : 'Currency'}</span><b>{(f?.currency ?? 100).toFixed(0)}</b>
-                <span>{lang === 'ko' ? '유가' : 'Oil'}</span><b>{(s.oilPrice ?? 1.2).toFixed(2)}</b>
-              </div>
-            </div>
-          </aside>
-        </div>
+        <aside className="fp-rail">
+          <section className="fp-ed"><h5>{ko ? '사설' : 'Editorial'}</h5><p>{editorial(c)}</p></section>
+          {latest && <section className="fp-fig"><h5>{ko ? '오늘의 지표' : 'The figures'}</h5>
+            {shares.length > 2 && <figure><Graph pts={shares.slice(-16)} first={Math.max(1, s.turn - Math.min(16, shares.length) + 1)} /><figcaption>{ko ? '주가지수' : 'Share index'}</figcaption></figure>}
+            <dl><dt>{ko ? '정부 지지율' : 'Approval'}</dt><dd>{shownApproval.toFixed(0)}%</dd><dt>{ko ? '물가 상승률' : 'Inflation'}</dt><dd>{(f?.inflation ?? 2).toFixed(1)}%</dd>
+              <dt>{ko ? '통화 가치' : 'Currency'}</dt><dd>{(f?.currency ?? 100).toFixed(0)}</dd><dt>{ko ? '유가' : 'Oil'}</dt><dd>{(s.oilPrice ?? 1.2).toFixed(2)}</dd></dl></section>}
+          {briefs.length > 0 && <section className="fp-briefs"><h5>{ko ? '단신' : 'In brief'}</h5>{briefs.map((x, k) => <p key={k}>{X(x.h.h, 900)}</p>)}</section>}
+          <section className="fp-ad"><small>{ko ? '광고' : 'Advertisement'}</small><b>{ad[ko ? 2 : 0]}</b><span>{ad[ko ? 3 : 1]}</span></section>
+        </aside>
       </div>
-      <details className="wire"><summary>{lang === 'ko' ? '통신 (전체 기록)' : 'Wire (full log)'}</summary>
-        <div className="blog" style={{ maxHeight: 'none' }}>{wire.map((l, i) => <div key={i}>{tr(l)}</div>)}
-          {[...s.log].reverse().slice(wire.length, 200).map((l, i) => <div key={'o' + i} className="muted">{l}</div>)}</div></details>
+    </article>
+  );
+}
+
+/** Serif faces for the printed page, fetched the first time a paper is opened. */
+function usePressFonts() {
+  useEffect(() => {
+    if (document.getElementById('press-fonts')) return;
+    const l = document.createElement('link');
+    l.id = 'press-fonts'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700;900&family=Playfair+Display:wght@700;900&display=swap';
+    document.head.appendChild(l);
+  }, []);
+}
+
+export function Newspaper({ s, me }: { s: GameState; me: string }) {
+  const lang = getLang() as L, ko = lang === 'ko';
+  usePressFonts();
+  const papers = useMemo(() => activeHumans(s).flatMap(papersOf), [s]);
+  const mine = papers.find((x) => x.nation === me);
+  const [id, setId] = useState(mine?.id ?? papers[0]?.id);
+  const [back, setBack] = useState(0);   // how many issues back from today's
+  const [big, setBig] = useState(false);
+  useBack(big, () => setBig(false));
+  useEffect(() => {
+    if (!big) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setBig(false); };
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, [big]);
+  const paper = papers.find((x) => x.id === id) ?? mine ?? papers[0];
+  if (!paper) return <div className="muted">—</div>;
+  const oldest = Math.max(1, s.news?.[0]?.turn ?? s.turn), issue = Math.max(Math.min(oldest, s.turn), s.turn - back);
+  const wire = s.log.filter((l) => l.startsWith(`[T${s.turn}]`) || l.startsWith(`[T${s.turn - 1}]`)).slice(-14).reverse();
+  const bar = (
+    <div className="paperbar" data-notr>
+      <select className="paperpick" aria-label={ko ? '신문 고르기' : 'Choose a paper'} value={paper.id} onChange={(e) => setId(e.target.value)}>
+        {activeHumans(s).map((x) => <optgroup key={x.id} label={x.name}>{papersOf(x).map((pp) => <option key={pp.id} value={pp.id}>{ko ? pp.ko : pp.en} · {LEAN[pp.lean][ko ? 1 : 0]}</option>)}</optgroup>)}
+      </select>
+      <span className="issues"><button className="small" aria-label={ko ? '이전 호' : 'Previous issue'} disabled={issue <= oldest} onClick={() => setBack(s.turn - issue + 1)}>‹</button>
+        <b>{ko ? `제${issue}호` : `No. ${issue}`}</b>
+        <button className="small" aria-label={ko ? '다음 호' : 'Next issue'} disabled={issue >= s.turn} onClick={() => setBack(Math.max(0, s.turn - issue - 1))}>›</button></span>
+      <button className="small" onClick={() => setBig((b) => !b)}>{big ? '✕' : ko ? '⤢ 펼치기' : '⤢ Open'}</button>
+    </div>
+  );
+  return (
+    <div className="press">
+      {bar}
+      <div className="paper"><FrontPage s={s} me={me} paper={paper} issue={issue} /></div>
+      {big && createPortal(<div className="modal-back pressback" onClick={() => setBig(false)}><div className="modal broadsheet" role="dialog" aria-label={ko ? paper.ko : paper.en} onClick={(e) => e.stopPropagation()}>{bar}<div className="paper"><FrontPage s={s} me={me} paper={paper} issue={issue} /></div></div></div>, document.body)}
+      <details className="wire"><summary>{ko ? '통신 (전체 기록)' : 'Wire (full log)'}</summary>
+        <div className="blog" style={{ maxHeight: 'none' }}>{wire.map((l, k) => <div key={k}>{tr(l)}</div>)}
+          {[...s.log].reverse().slice(wire.length, 200).map((l, k) => <div key={'o' + k} className="muted">{l}</div>)}</div></details>
     </div>
   );
 }

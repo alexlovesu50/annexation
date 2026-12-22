@@ -524,8 +524,27 @@ function Banner({ s, me, placing, aim }: { s: GameState; me: string; placing: Un
   } else if (s.phase === 'setup_units') text = placing ? `Click your city tile (sea units: adjacent sea) to place ${UNITS[placing].name}.` : 'Choose a unit type in the Command panel, or auto-place.';
   else if (s.phase === 'mil_move') text = s.moveCursor === me ? 'Your move: select units, click a destination. Extra destinations cost 1 oil.' : `${name(s.moveCursor)} is moving…`;
   else if (s.phase === 'mil_combat') text = 'Battles are being fought. Check the Command panel.';
+  // a hint about the step fades after five seconds that could really be read; what still needs an answer stays
+  const read = useReadFor(text, 5000, !!aim || !!s.icbm || s.phase === 'gameover');
   if (!text) return null;
-  return <div className="banner">{text}</div>;
+  return <div className={'banner' + (read ? ' gone' : '')} aria-hidden={read || undefined}>{text}</div>;
+}
+/** True once `text` has been in plain sight for `ms`: the clock stands still while a notice, the opening, a battle, a
+ * window or a tutorial card covers it. */
+function useReadFor(text: string, ms: number, never: boolean) {
+  const [done, setDone] = useState('');
+  useEffect(() => {
+    if (!text || never) return;
+    setDone('');
+    let left = ms;
+    const id = setInterval(() => {
+      if (document.hidden || document.querySelector('.toastcard, .intro, .bscreen, .modal-back, .tut')) return;
+      left -= 250;
+      if (left <= 0) { clearInterval(id); setDone(text); }
+    }, 250);
+    return () => clearInterval(id);
+  }, [text, ms, never]);
+  return !never && done === text && text !== '';
 }
 
 function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, setIcbmTargets, setAim }: {
