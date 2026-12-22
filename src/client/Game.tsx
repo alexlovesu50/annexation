@@ -5,7 +5,7 @@ import { armMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
 import { AvatarStack, Fold, Glide, HoldButton, Odo, ProgressButton, pushToast, useExit, wipe } from './motion';
 import { CrisisCards, IntelPanel, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { padOf } from '../shared/engine/space';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
@@ -103,6 +103,17 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [sheet, setSheet] = useState(() => typeof matchMedia === 'function' && matchMedia(sheetQuery).matches);
   useEffect(() => { const m = matchMedia(sheetQuery); const h = () => setSheet(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, []);
   const [tall, setTall] = useState(false);
+  // a lowered panel is as tall as its text: measure it, so what floats above it (legend, zoom, tips) keeps the same gap
+  const sideRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const side = sideRef.current, game = side?.closest<HTMLElement>('.game');
+    if (!folded || !side || !game) return;
+    const fit = () => game.style.setProperty('--fold-h', `${Math.round(game.getBoundingClientRect().bottom - side.getBoundingClientRect().top)}px`);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(side); ro.observe(game);
+    return () => ro.disconnect();
+  }, [folded, sheet]);
   // drag the grip: the sheet follows the finger, then settles on the nearest height (a quick flick moves one step)
   const drag = useRef<{ y0: number; h0: number; t0: number; game: HTMLElement; moved: boolean; from: 0 | 1 | 2 } | null>(null);
   const heights = () => {
@@ -348,7 +359,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {hover !== null && <span className="muted lg-hover">· {TILES[hover].name}{TILES[hover].kind === 'land' ? ` · ${SIZE_LABEL[TILES[hover].size]}, ${TILES[hover].deposit} ${'★'.repeat(TILES[hover].richness ?? 1)}` : ''}</span>}
           </div>
         </div>
-        <div className={'side' + (folded ? ' folded' : '') + (sheet && tall && !folded ? ' tall' : '')}>
+        <div ref={sideRef} className={'side' + (folded ? ' folded' : '') + (sheet && tall && !folded ? ' tall' : '')}>
           <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Drag to resize the command panel'}
             data-tip={sheet ? 'Drag up or down to resize' : undefined}
             onPointerDown={(e) => {

@@ -530,7 +530,7 @@ details.more[open] > summary { margin-bottom: 8px; }
 .foldbtn { position: absolute; top: 4px; right: 6px; z-index: 3; padding: 2px 10px; font-size: 13px; line-height: 1.2; background: rgba(28,40,68,.7); border-radius: 8px; }
 .foldbtn .grip { display: none; }
 .side .tabs { padding-right: 44px; }
-.game:has(.side.folded) { --side-w: 0px; --side-h: 92px; }
+.game:has(.side.folded) { --side-w: 0px; --side-h: var(--fold-h, 72px); }
 .main > .side.folded { top: auto; bottom: 10px; right: 10px; width: min(360px, calc(100% - 20px)); height: auto; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; }
 .minitile { padding: 10px 52px 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; cursor: default; }
 .minitile.muted { cursor: pointer; }
@@ -540,7 +540,6 @@ details.more[open] > summary { margin-bottom: 8px; }
   .side .tabs { padding-right: 0; padding-top: 10px; }
   .main > .side.folded { left: 0; right: 0; bottom: 0; width: auto; border-radius: 14px 14px 0 0; border-width: 1px 0 0; padding-bottom: env(safe-area-inset-bottom); }
   .minitile { padding: 16px 14px 10px; }
-  .game:has(.side.folded) { --side-h: 96px; }
 }
 
 /* ---- place names over the globe ---- */
@@ -1197,6 +1196,7 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 /* bottom sheet, second step up: the panel rises over most of the map */
 @media (max-width: 900px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px) {
   .main > .side { transition: height .28s cubic-bezier(.2,.7,.2,1); }
+  .mapwrap .legend, .zoomctl { transition: bottom .28s cubic-bezier(.2,.7,.2,1); }
   .game:has(.side.tall) { --side-h: calc(100dvh - var(--top-h, 0px) - 120px); }
   .main > .side.tall { box-shadow: 0 -12px 30px rgba(0,0,0,.45); }
   .foldbtn { touch-action: none; }
@@ -1209,7 +1209,7 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 .turnguide.folded .tg-foot { flex-wrap: nowrap; }
 .tg-warn { font-size: 12px; }
 /* while the grip is dragged the sheet follows the finger with no easing */
-.game.sheet-drag .main > .side { transition: none; }
+.game.sheet-drag .main > .side, .game.sheet-drag .mapwrap .legend, .game.sheet-drag .zoomctl { transition: none; }
 @media (max-width: 900px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px) {
   .foldbtn { cursor: grab; padding: 8px 60px 6px; }
   .game.sheet-drag .foldbtn { cursor: grabbing; }
@@ -1217,6 +1217,8 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 /* map zoom buttons sit above the bottom sheet; on touch screens pinch zooms, so only "home" stays */
 .zoomctl { position: absolute; right: 10px; bottom: calc(var(--side-h, 0px) + 10px); display: flex; flex-direction: column; gap: 4px; z-index: 4; }
 .mapwrap .legend { max-width: calc(100% - 70px - var(--side-w, 0px)); }
+/* on wide screens the lowered panel sits in the right corner, so the legend stays down in the left one */
+@media (min-width: 901px) { .game:has(.side.folded) .mapwrap .legend { bottom: 10px; max-width: calc(100% - 400px); } }
 .lg-item { display: inline-flex; align-items: center; gap: 4px; max-width: 110px; }
 .lg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (pointer: coarse) { .zoomctl .zbtn { display: none; } .lg-hover { display: none; } }
