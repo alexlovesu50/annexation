@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAccounts } from '../src/server/accounts';
 import { clientIp, createBudget, createLimiter, createOn, roomCode, seatOf } from '../src/server/guard';
-import { addPlayer, applyAction, createGame, redactFor } from '../src/shared/engine';
+import { addPlayer, applyAction, createGame, redactFor, removePerson } from '../src/shared/engine';
 import { setupTwoPlayer } from './helpers';
 
 describe('server guards', () => {
@@ -79,6 +79,15 @@ describe('what players are sent', () => {
     expect(you.botMemory!.talk).toBeUndefined();
     expect(you.botMemory!.grudges).toEqual({ p1: 1 });
     expect(s.players.every((p) => p.projects && p.intel!.ops)).toBe(true);   // the real game is untouched
+  });
+  it('only the host can send a person out, only from the lobby, and never themselves', () => {
+    const s = createGame('T', 'p1', 'A', 1); addPlayer(s, 'p2', 'B'); addPlayer(s, 'p3', 'C');
+    expect(() => removePerson(s, 'p2', 'p3')).toThrow();
+    for (const id of ['p1', 'nobody', undefined, null, {}]) expect(() => removePerson(s, 'p1', id)).toThrow();
+    removePerson(s, 'p1', 'p2');
+    expect(s.players.map((p) => [p.id, p.seat])).toEqual([['p1', 0], ['p3', 1]]);
+    s.phase = 'econ_purchase';
+    expect(() => removePerson(s, 'p1', 'p3')).toThrow(/started/);
   });
   it('someone without a seat sees no hidden forces', () => {
     const s = setupTwoPlayer();

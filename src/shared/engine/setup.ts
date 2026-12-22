@@ -88,6 +88,17 @@ export function removeBot(s: GameState, pid: string, id: string) {
   systemChat(s, `${p.name} left.`);
 }
 
+/** The host sends a person out of the lobby. (The server also takes back their seat token.) */
+export function removePerson(s: GameState, pid: string, id: unknown) {
+  check(pid === s.hostId, 'Only the host can remove players');
+  check(s.phase === 'lobby', 'Game already started');
+  const p = s.players.find((x) => x.id === id);
+  check(p && !p.isBot && p.id !== s.hostId, 'Not a player you can remove');
+  s.players = s.players.filter((x) => x !== p);
+  s.players.forEach((x, i) => { x.seat = i; });
+  systemChat(s, `${p.name} was removed by the host.`);
+}
+
 /** A starter kit as the host sent it, with every number made whole and kept within what the map can carry. */
 function cleanKit(k: StarterKit): StarterKit {
   check(k && typeof k === 'object' && k.res && typeof k.res === 'object' && k.units && typeof k.units === 'object', 'Bad starter kit');

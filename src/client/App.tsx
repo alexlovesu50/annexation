@@ -3,7 +3,8 @@ import { STARTER_KITS, UNITS, UNIT_ORDER, kitStacks } from '../shared/data';
 import type { BotStyle, GameState, StarterKit, UnitType } from '../shared/types';
 import { BOT_STYLES, DEFAULT_BOT_STYLE, styleLabel } from '../shared/bot/styles';
 import { HELP, TipLayer, WhyDisabled, why } from './help';
-import { act, createRoom, forgetGame, joinRoom, leaveRoom, onError, peekGames, rejoinLink, resumeGame, savedGames, useGame, type GameStatus, type SavedGame } from './net';
+import { act, createRoom, forgetGame, joinRoom, kick, leaveRoom, onError, peekGames, rejoinLink, resumeGame, savedGames, useGame, type GameStatus, type SavedGame } from './net';
+import { RejoinLink } from './RejoinLink';
 import { UnitSymbols } from './icons';
 import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
@@ -181,6 +182,7 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
                   {p.id === s.hostId && <span className="muted">(host)</span>}{p.id === me && <span className="muted">(you)</span>}
                   {!p.connected && !p.isBot && <span className="muted">· offline</span>}
                   {host && p.isBot && <button className="small" style={{ marginLeft: 'auto' }} onClick={() => act({ t: 'removeBot', id: p.id })}>Remove</button>}
+                  {host && !p.isBot && p.id !== me && <KickButton id={p.id} />}
                 </div>
                 {p.isBot && (host
                   ? <select className="pstyle" value={p.botStyle ?? DEFAULT_BOT_STYLE}
@@ -230,19 +232,29 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
             <Field label={<span data-tip={HELP.negotiationSec}>Negotiation (s)</span>}><KitNum host={host} v={s.settings.negotiationSeconds} on={(v) => act({ t: 'updateSettings', settings: { negotiationSeconds: v } })} /></Field>
           </div>
         </div>
+        <details className="rejoin">
+          <summary>{'Play on another device'}</summary>
+          <div className="col" style={{ gap: 6 }}><RejoinLink link={rejoinLink()} /></div>
+        </details>
         <Tutorial id="lobby" />
         <div className="startbar">
           {host
             ? <>
                 <button className="primary" disabled={s.players.length < 2} data-why={'Needs at least two players'} onClick={() => act({ t: 'startGame' })}>Start game</button>
-                {s.players.length < 2 && <p className="muted" style={{ fontSize: 12, margin: 0 }}>Need at least 2 players. Share the room code, or add an AI player to play solo.</p>}
+                {s.players.length < 2 && <p className="muted startnote">{'Invite a friend or add an AI player to start.'}</p>}
               </>
-            : <p className="muted" style={{ margin: 0 }}>Waiting for the host to start…</p>}
+            : <p className="muted startnote">Waiting for the host to start…</p>}
         </div>
-        <p className="muted" style={{ fontSize: 12, margin: 0 }}>Lost connection? This device rejoins automatically. Rejoin link for another device: <span className="mono" style={{ wordBreak: 'break-all' }}>{rejoinLink()}</span> <span className="warnnote">{'Keep this link to yourself: whoever opens it plays as you.'}</span></p>
       </div>
     </div>
   );
+}
+
+/** Removes a person from the lobby; the first tap only asks, so a slip of the finger does nothing. */
+function KickButton({ id }: { id: string }) {
+  const [sure, setSure] = useState(false);
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
+  return <button className={'small' + (sure ? ' danger' : '')} style={{ marginLeft: 'auto' }} onClick={() => (sure ? kick(id) : setSure(true))}>{sure ? 'Tap again to remove' : 'Send out'}</button>;
 }
 
 function Field({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {

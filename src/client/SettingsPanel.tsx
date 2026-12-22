@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { musicPrefs, onMusic, setMusic } from './music';
 import { getLang, setLang } from './i18n';
 import { setTheme, useTheme } from './theme';
+import { RejoinLink } from './RejoinLink';
 
 type Extra = { onHelp?: () => void; link?: string };
 
@@ -19,7 +20,6 @@ export function SettingsButton(x: Extra) {
 }
 
 function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
   const [p, setP] = useState(musicPrefs());
   useEffect(() => onMusic(() => setP(musicPrefs())), []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
@@ -70,12 +70,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
         {link && (
           <section>
             <h4>🔗 {'Play on another device'}</h4>
-            <small className="muted">{'This device rejoins by itself. To continue on another phone or computer, open this link there.'}</small>
-            <small className="warnnote">{'Keep this link to yourself: whoever opens it plays as you.'}</small>
-            <div className="row" style={{ gap: 6 }}>
-              <input readOnly value={link} className="mono grow" style={{ fontSize: 12 }} onFocus={(e) => e.target.select()} data-notr />
-              <button className="small" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true), () => {}); }}>{copied ? 'Copied ✓' : 'Copy'}</button>
-            </div>
+            <RejoinLink link={link} />
           </section>
         )}
 

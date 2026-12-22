@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { clientIp, createBudget, createLimiter, createOn, roomCode, seatOf } from './guard';
-import { addPlayer, applyAction, createGame, redactFor, tick } from '../shared/engine';
+import { addPlayer, applyAction, createGame, redactFor, removePerson, tick } from '../shared/engine';
 import { botAction, botFallback } from '../shared/bot';
 import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
@@ -153,6 +153,8 @@ function bind(sock: Socket, roomId: string, pid: string) {
 const roomsPer = createLimiter(20, 10 * 60_000), accountsPer = createLimiter(10, 60 * 60_000), badCodes = createLimiter(20, 10 * 60_000);
 const MAX_ROOMS = 400, MAX_SOCKETS_PER_IP = 60;
 const socketsBy = new Map<string, number>();
+/** Addresses the host has removed, per room. Kept in memory only, never saved. */
+const keptOut = new Map<string, Set<string>>();
 const roomOf = (id: unknown) => (typeof id === 'string' ? rooms.get(id.toUpperCase()) : undefined);
 const nameOr = (n: unknown, other: string) => (typeof n === 'string' && n.trim() ? n.trim() : other);
 
@@ -162,6 +164,7 @@ io.on('connection', (sock) => {
   socketsBy.set(who, open);
   sock.on('disconnect', () => { const n = (socketsBy.get(who) ?? 1) - 1; if (n > 0) socketsBy.set(who, n); else socketsBy.delete(who); });
   if (open > MAX_SOCKETS_PER_IP) { sock.disconnect(true); return; }
+  sock.data.ip = who;
   const on = createOn(sock, createBudget(30, 120));
 
   // accounts: optional sign-in that keeps a person's games on the server
@@ -188,6 +191,7 @@ io.on('connection', (sock) => {
     if (badCodes.spent(who)) return ack({ ok: false, error: 'Too many tries. Wait 10 minutes.' });
     const room = roomOf(a.roomId);
     if (!room) { badCodes.take(who); return ack({ ok: false, error: 'Room not found' }); }
+    if (keptOut.get(room.state.id)?.has(who)) return ack({ ok: false, error: 'The host removed you from this game.' });
     if (room.state.phase !== 'lobby') return ack({ ok: false, error: 'Game already started — use your rejoin link' });
     let n = room.state.players.length + 1;
     while (room.state.players.some((p) => p.id === `p${n}`)) n++;
@@ -199,6 +203,25 @@ io.on('connection', (sock) => {
     bind(sock, room.state.id, pid);
     ack({ ok: true, roomId: room.state.id, token: t, playerId: pid });
     broadcast(room.state.id, true);
+  });
+
+  // the host sends someone out of the lobby: their seat token stops working, and they cannot walk straight back in
+  on('kick', 2, (a, ack) => {
+    const { roomId, playerId } = sock.data as { roomId?: string; playerId?: string };
+    const room = roomId ? rooms.get(roomId) : undefined;
+    if (!room || !playerId) return ack({ ok: false, error: 'Not in a room' });
+    try { removePerson(room.state, playerId, a.id); } catch (e) { return ack({ ok: false, error: (e as Error).message }); }
+    room.state.version++;
+    for (const [t, id] of Object.entries(room.tokens)) if (id === a.id) delete room.tokens[t];
+    for (const x of io.of('/').sockets.values()) {
+      if (x.data.roomId !== roomId || x.data.playerId !== a.id) continue;
+      x.data.roomId = x.data.playerId = undefined;
+      // someone on the host's own network is most likely at the same table: only taken off the list, not kept out
+      if (x.data.ip !== who) keptOut.set(roomId!, (keptOut.get(roomId!) ?? new Set()).add(x.data.ip as string));
+      x.emit('kicked');
+    }
+    ack({ ok: true });
+    broadcast(roomId!, true);
   });
 
   on('resume', 3, (a, ack) => {
@@ -260,7 +283,7 @@ function prune() {
     r.seen ??= now; // rooms saved before this field existed get a fresh week
     const limit = r.state.phase === 'gameover' ? DAY : 7 * DAY;
     if (now - r.seen > limit && ![...io.of('/').sockets.values()].some((s) => s.data.roomId === id)) {
-      rooms.delete(id); botTimers.get(id) && clearTimeout(botTimers.get(id)); botTimers.delete(id);
+      rooms.delete(id); keptOut.delete(id); botTimers.get(id) && clearTimeout(botTimers.get(id)); botTimers.delete(id);
       console.log(`Pruned room ${id}`);
     }
   }

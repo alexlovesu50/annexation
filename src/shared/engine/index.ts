@@ -31,7 +31,7 @@ import { commissionWork, denounce, openEmbassy, propose, resolveAssembly, sendAi
 bindEconomy(startEconomicPhase);
 
 export { RuleError };
-export { createGame, addPlayer } from './setup';
+export { createGame, addPlayer, removePerson } from './setup';
 
 export interface ApplyResult { ok: boolean; error?: string; state: GameState }
 

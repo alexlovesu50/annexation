@@ -98,10 +98,25 @@ function resumeSeat(): Promise<boolean> {
   if (!resume) { seatReady(); return Promise.resolve(false); }
   return new Promise((done) => socket.emit('resume', resume, (r: { ok: boolean; playerId?: string; roomId?: string; token?: string }) => {
     if (r.ok) { me = r.playerId!; saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! }); emit(); }
-    else { forgetGame(resume.roomId, resume.token); saveSession(null); }
+    else {
+      forgetGame(resume.roomId, resume.token); saveSession(null);
+      if (current?.phase === 'lobby') goHome();   // removed from the lobby while offline
+    }
     seatReady(); done(r.ok);
   }));
 }
+/** Back to the home screen without a seat. */
+function goHome() {
+  current = null; me = null;
+  if (location.search) history.replaceState(null, '', location.pathname);
+  emit();
+}
+socket.on('kicked', () => {
+  const s = loadSession();
+  if (s) forgetGame(s.roomId, s.token);
+  saveSession(null); goHome();
+  reportError('The host removed you from this game.');
+});
 socket.on('disconnect', () => { seated = false; });
 socket.on('connect', () => { void resumeSeat(); });
 
@@ -130,6 +145,11 @@ export async function act(a: Action): Promise<boolean> {
   }
   if (!r.ok && r.error) reportError(r.error);
   return r.ok;
+}
+
+/** The host sends a person out of the lobby. */
+export function kick(id: string) {
+  socket.emit('kick', { id }, (r: { ok: boolean; error?: string }) => { if (!r.ok) reportError(r.error ?? 'Failed'); });
 }
 
 export function createRoom(name: string) {
