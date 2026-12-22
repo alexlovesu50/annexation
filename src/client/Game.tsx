@@ -283,9 +283,13 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => {
     const g = gameRef.current, bar = g?.querySelector('.topbar');
     if (!g || !bar) return;
-    const ro = new ResizeObserver(() => g.style.setProperty('--top-h', `${(bar as HTMLElement).offsetHeight}px`));
+    const ro = new ResizeObserver(() => {
+      const h = `${(bar as HTMLElement).offsetHeight}px`;
+      g.style.setProperty('--top-h', h);
+      document.documentElement.style.setProperty('--game-top-h', h); // toasts live outside .game
+    });
     ro.observe(bar);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); document.documentElement.style.removeProperty('--game-top-h'); };
   }, []);
 
   return (

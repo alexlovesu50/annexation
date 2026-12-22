@@ -656,6 +656,7 @@ export const KO: Record<string, string> = {
   "No damage": "피해 없음",
   "Miss": "빗나감",
   "Destroyed": "파괴",
+  "Weather at the launch pad lowers today's chance": "발사대 날씨 때문에 오늘 성공률이 낮아요",
   "Upkeep paid.": "유지비를 냈어요.",
   "Upkeep next turn": "다음 턴 유지비",
   "fuel": "연료",

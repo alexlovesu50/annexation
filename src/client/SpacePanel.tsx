@@ -39,7 +39,7 @@ export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
         {(['leo', 'meo'] as Orbit[]).filter((o) => mastered(p, o)).map((o) => (
           <div key={o} className="row" style={{ gap: 6, fontSize: 13 }}>
             <button className={'small' + (canAfford(SAT_COST[o], p.res) ? '' : ' cantpay')} disabled={mine.length >= MAX_SATELLITES} data-why={'Satellite limit reached'} data-tip={(o === 'leo' ? SPACE_HELP.leo : SPACE_HELP.meo) + `\nSuccess today: ${pctOf(launchChance(s, p, o))}`}
-              onClick={() => act({ t: 'launchSatellite', kind: o, tile: p.capitalTile ?? 0 })}>🛰 {o === 'leo' ? 'Launch low-orbit' : 'Launch medium-orbit'} <span className="muted">{pctOf(launchChance(s, p, o))}</span></button>
+              onClick={() => act({ t: 'launchSatellite', kind: o, tile: p.capitalTile ?? 0 })}>🛰 {o === 'leo' ? 'Launch low-orbit' : 'Launch medium-orbit'} <Odds s={s} p={p} o={o} /></button>
             <Cost c={SAT_COST[o]} have={p.res} />
           </div>
         ))}
@@ -73,7 +73,7 @@ export function SpaceTilePanel({ s, p, tile }: { s: GameState; p: Player; tile: 
       {!canGeo ? null : polar ? <small className="muted">Geostationary satellites cannot see the polar regions.</small> : <>
         <div className="row" style={{ gap: 6, fontSize: 13 }}>
           <button className={'small' + (canAfford(SAT_COST.geo, p.res) ? '' : ' cantpay')} disabled={mine.length >= MAX_SATELLITES} data-why={'Satellite limit reached'} data-tip={SPACE_HELP.geo}
-            onClick={() => act({ t: 'launchSatellite', kind: 'geo', tile })}>Launch geostationary over {TILES[tile].name} <span className="muted">{pctOf(launchChance(s, p, 'geo'))}</span></button>
+            onClick={() => act({ t: 'launchSatellite', kind: 'geo', tile })}>Launch geostationary over {TILES[tile].name} <Odds s={s} p={p} o="geo" /></button>
           <Cost c={SAT_COST.geo} have={p.res} />
         </div>
         {mine.filter((x) => x.kind === 'geo' && x.tile !== tile).map((x) => (
@@ -93,6 +93,12 @@ export function SpaceTilePanel({ s, p, tile }: { s: GameState; p: Player; tile: 
 }
 
 const pctOf = (x: number) => `${Math.round(x * 100)}%`;
+/** Today's chance, with the weather's cut shown so a storm doesn't look like a bug. */
+function Odds({ s, p, o, bold }: { s: GameState; p: Player; o: Orbit; bold?: boolean }) {
+  const pad = padOf(s, p), wx = pad === null ? null : launchConditions(s, pad).weather;
+  const cut = wx === 'storm' ? 40 : wx === 'cloudy' ? 10 : 0;
+  return <span className={bold ? '' : 'muted'}>{bold ? <b>{pctOf(launchChance(s, p, o))}</b> : pctOf(launchChance(s, p, o))}{cut ? <span className="warnv" data-tip="Weather at the launch pad lowers today's chance"> {wx === 'storm' ? '⛈' : '☁'} −{cut}%</span> : null}</span>;
+}
 const WX: Record<string, string> = { clear: '☀ Clear', cloudy: '☁ Cloudy', storm: '⛈ Storm' };
 
 /** The program: pad, the orbit ladder with success rates, and the next test flight. */
@@ -120,7 +126,7 @@ function Program({ s, p }: { s: GameState; p: Player }) {
           <div key={o} className={'orbit' + (done ? ' done' : locked ? ' locked' : '')}>
             <span className="oname">{done ? '✓' : locked ? '🔒' : '◌'} {ORBIT_NAME[o]}</span>
             <span className="relbar" data-tip={`Rocket reliability ${pctOf(rel)} · today ${pctOf(today)}`}><i style={{ width: pctOf(rel) }} /><em style={{ left: pctOf(today) }} /></span>
-            <b>{pctOf(today)}</b>
+            <Odds s={s} p={p} o={o} bold />
             <span className="muted tally" data-tip="Successful / all flights (tests and launches)">{r ? `${r.testOk + r.launchOk}/${r.tests + r.launches}` : '0/0'}</span>
           </div>
         );
@@ -129,7 +135,7 @@ function Program({ s, p }: { s: GameState; p: Player }) {
         <div className="row" style={{ gap: 6, fontSize: 13 }}>
           <button className={'small' + (canAfford(TEST_LAUNCH_COST[next], p.res) ? '' : ' cantpay')} disabled={!buying || pr.testTurn === s.turn} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [pr.testTurn === s.turn, 'Already tested this turn'])}
             data-tip={`Test flight to ${ORBIT_NAME[next]}: ${TESTS_TO_MASTER[next] - (pr.orbits[next]?.testOk ?? 0)} more success(es) to master it. One a turn.`}
-            onClick={() => act({ t: 'testLaunch', orbit: next })}>🧪 {'Test flight'} <span className="muted">{pctOf(launchChance(s, p, next))}</span></button>
+            onClick={() => act({ t: 'testLaunch', orbit: next })}>🧪 {'Test flight'} <Odds s={s} p={p} o={next} /></button>
           <Cost c={TEST_LAUNCH_COST[next]} have={p.res} />
         </div>
       )}
