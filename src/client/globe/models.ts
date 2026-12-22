@@ -1,5 +1,6 @@
 // Procedural low-poly unit models. Built facing +X, standing on y=0, about 1 unit long.
 import * as THREE from 'three';
+import { KEPT } from '../revive';
 import type { UnitType } from '../../shared/types';
 import { realUnit } from './assets';
 
@@ -171,7 +172,7 @@ export function badge(n: number, color: string) {
   let m = badgeCache.get(key);
   if (!m) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-    const c = cv.getContext('2d')!;
+    const c = cv.getContext('2d', KEPT)!;
     c.fillStyle = '#0b1220'; c.strokeStyle = color; c.lineWidth = 6;
     c.beginPath(); c.arc(32, 32, 27, 0, Math.PI * 2); c.fill(); c.stroke();
     c.fillStyle = '#fff'; c.font = '800 34px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';

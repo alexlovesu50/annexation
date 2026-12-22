@@ -1,5 +1,6 @@
 // Three.js globe scene: textured earth, atmosphere, 3D unit models, animated moves and battle effects.
 import * as THREE from 'three';
+import { KEPT, watchContext } from '../revive';
 import { skipFrame, watchPanels } from './pace';
 import { spreadOut } from './spread';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -67,6 +68,11 @@ export class GlobeScene {
   private drawn = 0;       // when the last frame was drawn
   private lively = 0;      // the camera is moving or a finger is on the map until then
   private unwatch = () => {};
+  private unwatchContext = () => {};
+  /** The painted map may be gone (back from another app): paint it again. */
+  onRepaint?: () => void;
+  /** The browser did not give the 3D context back: a new scene is needed. */
+  onDead?: () => void;
   private ro: ResizeObserver;
   private ray = new THREE.Raycaster();
   // place names: crisp HTML text placed over the globe each frame, more appear as you zoom in
@@ -171,6 +177,7 @@ export class GlobeScene {
     const ground = canvasTex(false), over = canvasTex(true);
     this.baseCanvas = ground.cv; this.baseTex = ground.t;
     this.canvas = over.cv; this.tex = over.t;
+    this.unwatchContext = watchContext(this.renderer, [this.baseCanvas, this.canvas], () => { this.drawn = 0; this.onRepaint?.(); }, () => this.onDead?.());
     const sphere = new THREE.SphereGeometry(1, 192, 128);
     this.globe = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ map: this.baseTex, roughness: 0.82, metalness: 0.05 }));
     this.scene.add(this.globe);
@@ -280,7 +287,6 @@ export class GlobeScene {
   /** Real relief and city lights once the optional earth textures are available. */
   setEarth(e: EarthImages) {
     const m = this.globe.material as THREE.MeshStandardMaterial;
-    if (e.bump) { m.bumpMap = e.bump; m.bumpScale = 2.5; }
     if (e.night) { m.emissiveMap = e.night; m.emissive = new THREE.Color(0xffc477); m.emissiveIntensity = 0.35; }
     if (e.color) { m.roughness = 0.9; }
     m.needsUpdate = true;
@@ -736,9 +742,13 @@ export class GlobeScene {
   dispose() {
     cancelAnimationFrame(this.raf);
     this.unwatch();
+    this.unwatchContext();
     this.ro.disconnect();
     this.controls.dispose();
     this.renderer.dispose();
+    // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever
+    this.renderer.forceContextLoss();
+    this.baseCanvas.width = this.canvas.width = 0;
     this.renderer.domElement.remove();
     this.labelHost.remove();
   }
@@ -770,7 +780,7 @@ let glow: THREE.Texture | null = null;
 function glowTexture() {
   if (glow) return glow;
   const cv = document.createElement('canvas'); cv.width = cv.height = 32;
-  const c = cv.getContext('2d')!;
+  const c = cv.getContext('2d', KEPT)!;
   const g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   c.fillStyle = g; c.fillRect(0, 0, 32, 32);
@@ -795,7 +805,7 @@ function stars() {
 function cloudTexture() {
   const W = 1024, H = 512;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const c = cv.getContext('2d')!;
+  const c = cv.getContext('2d', KEPT)!;
   for (let i = 0; i < 1400; i++) {
     const x = Math.random() * W, y = H * (0.1 + 0.8 * Math.random());
     const r = 6 + Math.random() * 28;

@@ -2,6 +2,7 @@
 // when a file is missing the game keeps using the procedural models and painted map.
 import * as THREE from 'three';
 import { paintParts } from './paintParts';
+import { retry } from '../revive';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { UnitType } from '../../shared/types';
@@ -17,16 +18,16 @@ export const classicModels = () => { try { return localStorage.getItem('annex.mo
 export function setClassicModels(on: boolean) { try { localStorage.setItem('annex.models', on ? 'classic' : 'new'); } catch { /* private mode */ } location.reload(); }
 
 // ---------- earth imagery ----------
-export interface EarthImages { color?: HTMLImageElement; bump?: THREE.Texture; night?: THREE.Texture }
+export interface EarthImages { color?: HTMLImageElement; night?: THREE.Texture }
 let earth: Promise<EarthImages> | null = null;
 
 function image(url: string) {
-  return new Promise<HTMLImageElement | undefined>((res) => {
+  return retry(() => new Promise<HTMLImageElement>((res, rej) => {
     const im = new Image();
     im.onload = () => res(im);
-    im.onerror = () => res(undefined);
+    im.onerror = rej;
     im.src = url;
-  });
+  })).catch(() => undefined);
 }
 async function texture(url: string, srgb: boolean) {
   const im = await image(url);
@@ -37,13 +38,14 @@ async function texture(url: string, srgb: boolean) {
   return t;
 }
 
-/** Equirectangular (lon −180…180, lat 90…−90) satellite colour, elevation bump and night lights. */
+/** Equirectangular (lon −180…180, lat 90…−90) satellite colour and night lights. */
 export function loadEarth() {
   earth ??= (async () => {
-    const [color, bump, night] = await Promise.all([
-      image(BASE + 'earth/color.jpg'), texture(BASE + 'earth/bump.jpg', false), texture(BASE + 'earth/night.jpg', true),
+    const [color, night] = await Promise.all([
+      image(BASE + 'earth/color.jpg'), texture(BASE + 'earth/night.jpg', true),
     ]);
-    return { color, bump, night };
+    if (!color || !night) earth = null;   // the next map to open asks again
+    return { color, night };
   })();
   return earth;
 }
@@ -58,14 +60,14 @@ export function loadUnitModels() {
     if (classicModels()) return 0;
     let manifest: Record<string, UnitEntry>;
     try {
-      const r = await fetch(BASE + 'units/manifest.json');
+      const r = await retry(() => fetch(BASE + 'units/manifest.json'));
       if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return 0;
       manifest = await r.json();
     } catch { return 0; }
     const loader = new GLTFLoader();
     await Promise.all(Object.entries(manifest).map(async ([id, e]) => {
       try {
-        const lods = await Promise.all(e.lods.map((f) => loader.loadAsync(`${BASE}units/${id}/${f}`).then((g) => paintParts(normalize(g.scene, e), id))));
+        const lods = await Promise.all(e.lods.map((f) => retry(() => loader.loadAsync(`${BASE}units/${id}/${f}`)).then((g) => paintParts(normalize(g.scene, e), id))));
         lodSets.set(id as UnitType, lods);
         entries.set(id as UnitType, e);
       } catch (err) { console.warn(`[assets] ${id}: falling back to procedural model`, err); }
@@ -288,7 +290,7 @@ export function loadStructure(id: string) {
   let p = structures.get(id);
   if (!p && classicModels()) { p = Promise.resolve(null); structures.set(id, p); }
   if (!p) {
-    p = new GLTFLoader().loadAsync(`${BASE}structures/${id}/model.glb`)
+    p = retry(() => new GLTFLoader().loadAsync(`${BASE}structures/${id}/model.glb`))
       .then((g) => {
         bakeSkins(g.scene);
         const spec = STRUCTURE[id] ?? { lods: [] };

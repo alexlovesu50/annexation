@@ -2,6 +2,7 @@
 // wheels, farmland with a windmill, airbases, radars, enrichment plants and bunkers. Built facing +X,
 // standing on y=0, about 1 unit across. Moving parts are returned so the scene can animate them.
 import * as THREE from 'three';
+import { KEPT } from '../revive';
 
 export interface Animated {
   rock: { obj: THREE.Object3D; amp: number; speed: number; ph: number }[];   // rotate.z = sin(t·speed+ph)·amp
@@ -157,7 +158,7 @@ let windowTex: THREE.CanvasTexture | null = null;
 function windows() {
   if (windowTex) return windowTex;
   const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
-  const c = cv.getContext('2d')!;
+  const c = cv.getContext('2d', KEPT)!;
   c.fillStyle = '#000'; c.fillRect(0, 0, 64, 128);
   for (let y = 4; y < 124; y += 9) for (let x = 4; x < 60; x += 10) {
     const r = Math.sin(x * 12.9 + y * 78.2) * 43758.5;

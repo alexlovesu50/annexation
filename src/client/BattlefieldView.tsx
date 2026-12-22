@@ -26,6 +26,7 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
   const cond: Conditions = { ...game, ...override };
   const atmoRef = useRef<{ set: (c: Conditions) => void } | null>(null);
   const host = useRef<HTMLDivElement>(null);
+  const [gen, setGen] = useState(0);   // built again if the 3D context is lost for good
   const cities = Object.values(s.tiles[b.tile].cities).reduce((a, x) => a + x, 0);
   const from = attackOrigin(s, b);
   const unitKey = [...(b.force[b.attacker] ?? []), ...(b.force[b.defender] ?? [])].filter((id) => s.units[id]).join(',');
@@ -33,7 +34,7 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
   useEffect(() => {
     const el = host.current!;
     const field = generateBattlefield(b.tile, { from, cities });
-    const fsn = createFieldScene(el, field, cond);
+    const fsn = createFieldScene(el, field, cond, () => setGen((n) => n + 1));
     atmoRef.current = { set: fsn.setConditions };
     // same opening positions the WEGO battle uses
     const w = createWego(wegoInput(s, b, 1));
@@ -56,7 +57,7 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
     });
     return () => { fsn.dispose(); atmoRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [b.tile, from, cities, unitKey]);
+  }, [b.tile, from, cities, unitKey, gen]);
 
   useEffect(() => { atmoRef.current?.set(cond); }, [cond.hour, cond.sky]); // eslint-disable-line react-hooks/exhaustive-deps
 

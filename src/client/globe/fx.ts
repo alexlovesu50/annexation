@@ -1,9 +1,10 @@
 // Lightweight sprite particle effects: explosions, smoke, shockwaves, muzzle flashes.
 import * as THREE from 'three';
+import { KEPT } from '../revive';
 
 function radial(stops: [number, string][]) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-  const c = cv.getContext('2d')!;
+  const c = cv.getContext('2d', KEPT)!;
   const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (const [o, col] of stops) g.addColorStop(o, col);
   c.fillStyle = g; c.fillRect(0, 0, 64, 64);
@@ -14,7 +15,7 @@ const glowTex = radial([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,240,200,.9)
 const smokeTex = radial([[0, 'rgba(90,90,90,.85)'], [0.5, 'rgba(60,60,60,.45)'], [1, 'rgba(40,40,40,0)']]);
 const ringTex = (() => {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-  const c = cv.getContext('2d')!;
+  const c = cv.getContext('2d', KEPT)!;
   const g = c.createRadialGradient(64, 64, 40, 64, 64, 64);
   g.addColorStop(0, 'rgba(255,200,120,0)'); g.addColorStop(0.7, 'rgba(255,220,160,.9)'); g.addColorStop(1, 'rgba(255,160,60,0)');
   c.fillStyle = g; c.fillRect(0, 0, 128, 128);

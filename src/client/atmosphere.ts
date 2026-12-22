@@ -1,6 +1,7 @@
 // Natural lighting for battlefields: physically based sky, sun from local time, image-based ambient light,
 // weather (overcast, rain, snow, fog, storms with lightning) and filmic post-processing.
 import * as THREE from 'three';
+import { KEPT } from './revive';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -171,7 +172,7 @@ export class Atmosphere {
 
 function cloudLayer(size: number) {
   const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S;
-  const ctx = cv.getContext('2d')!;
+  const ctx = cv.getContext('2d', KEPT)!;
   for (let i = 0; i < 900; i++) {
     const x = Math.random() * S, y = Math.random() * S, r = 10 + Math.random() * 60;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);

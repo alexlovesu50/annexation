@@ -12,20 +12,38 @@ import { placeParts } from '../i18n';
 
 const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '');
 
-export function GlobeView({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover }: MapProps) {
+/** The globe. If the browser takes its 3D context away for good it is built again, looking at the same place. */
+export function GlobeView(props: MapProps) {
+  const [gen, setGen] = useState(0);
+  const eye = useRef<[number, number, number] | null>(null);
+  return <Globe key={gen} {...props} eye={eye} tries={gen} rebuild={() => setGen((n) => n + 1)} />;
+}
+
+function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover, eye, tries, rebuild }: MapProps & { eye: { current: [number, number, number] | null }; tries: number; rebuild: () => void }) {
   const [satModel, setSatModel] = useState(false);
   const [structModels, setStructModels] = useState(false);   // rebuild facilities once their models have loaded   // redraw satellites once their model has loaded
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<GlobeScene | null>(null);
+  const flown = useRef(false);
+  const [paint, setPaint] = useState(0);   // counts the times the painted map had to be done over
   const [earthImg, setEarthImg] = useState<HTMLImageElement | undefined>();
   const prev = useRef<{ units: Record<string, Unit>; cities: Record<number, string>; battles: Set<string> } | null>(null);
 
   useEffect(() => {
-    const g = new GlobeScene(host.current!);
+    let g: GlobeScene;
+    try { g = new GlobeScene(host.current!); } catch (err) {
+      // right after a loss the browser may refuse a new context for a moment
+      console.warn('[globe] no 3D context', err);
+      const again = tries < 8 ? setTimeout(rebuild, 2000) : 0;
+      return () => clearTimeout(again);
+    }
     scene.current = g;
+    if (eye.current) { g.camera.position.set(...eye.current); flown.current = true; }
+    g.onRepaint = () => setPaint((n) => n + 1);
+    g.onDead = rebuild;
     if (import.meta.env.DEV) (window as unknown as { __globe: GlobeScene }).__globe = g; // debugging hook
-    return () => { g.dispose(); scene.current = null; };
-  }, []);
+    return () => { eye.current = g.camera.position.toArray(); g.dispose(); scene.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (scene.current) { scene.current.onTile = onTile; scene.current.onHover = onHover; } });
 
   // repaint the texture only when something drawn on it changed
@@ -51,7 +69,7 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
     if (!g) return;
     paintBase(g.baseCanvas, mode, earthImg);
     g.baseChanged();
-  }, [mode, earthImg]);
+  }, [mode, earthImg, paint]);
   const latest = useRef(s); latest.current = s;
   const paintRaf = useRef(0);
   useEffect(() => {
@@ -63,7 +81,7 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
       g.textureChanged();
     });
     return () => cancelAnimationFrame(paintRaf.current);
-  }, [paintKey, mode, sets, me, earthImg]);
+  }, [paintKey, mode, sets, me, earthImg, paint]);
 
   // optional high-fidelity assets (realism v2 M3)
   useEffect(() => {
@@ -95,7 +113,6 @@ export function GlobeView({ s, me, selected, highlight, attackable, boosted, mod
   useEffect(() => { const h = (e: Event) => { const t = (e as CustomEvent<number>).detail; if (TILES[t]) scene.current?.flyTo(t, 1.8); }; window.addEventListener('annex:flyto', h); return () => window.removeEventListener('annex:flyto', h); }, []);
   // first view: my capital
   const capital = s.players.find((p) => p.id === me)?.capitalTile ?? null;
-  const flown = useRef(false);
   useEffect(() => {
     if (capital === null || flown.current || !scene.current) return;
     flown.current = true;

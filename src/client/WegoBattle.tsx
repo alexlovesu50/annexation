@@ -1,5 +1,6 @@
 // Realism v2 M6: WEGO battle screen. Plan orders on the real terrain, press Ready, then watch the round play out.
 import { useEffect, useRef, useState } from 'react';
+import { KEPT } from './revive';
 import * as THREE from 'three';
 import { generateBattlefield } from '../shared/battlefield';
 import { UNITS } from '../shared/data';
@@ -125,6 +126,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
   const [draft, setDraft] = useState<Record<string, Order>>({});
   const [sel, setSel] = useState<string[]>([]);
   const [mode, setMode] = useState<Mode>(null);
+  const [gen, setGen] = useState(0);   // the battlefield is built again if the 3D context is lost for good
   const [speed, setSpeed] = useState(1);
   const [pbUi, setPbUi] = useState<{ playing: boolean; step: number }>({ playing: false, step: STEPS });
   const host = useRef<HTMLDivElement>(null);
@@ -164,7 +166,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
   useEffect(() => {
     const el = host.current!;
     const field = generateBattlefield(b.tile, { from: w.from, cities: w.cities });
-    const fs = createFieldScene(el, field, cond);
+    const fs = createFieldScene(el, field, cond, () => setGen((n) => n + 1));
     const { scene, toWorld } = fs;
     const unitsG = new THREE.Group(), ordersG = new THREE.Group(), fxG = new THREE.Group(), ghostsG = new THREE.Group();
     scene.add(unitsG, ordersG, fxG, ghostsG);
@@ -192,7 +194,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     };
     const labelTex = (u: WUnit, mine: boolean) => {
       const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-      const x = c.getContext('2d')!;
+      const x = c.getContext('2d', KEPT)!;
       x.fillStyle = 'rgba(8,12,20,.72)'; x.beginPath(); x.roundRect(0, 6, 256, 52, 12); x.fill();
       x.strokeStyle = color(u.owner); x.lineWidth = 4; x.stroke();
       // health: strength 3/2/1 shown as 100/67/33 HP
@@ -213,7 +215,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     let fx: Fx[] = [];
     const glow = (() => {
       const c = document.createElement('canvas'); c.width = c.height = 64;
-      const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      const x = c.getContext('2d', KEPT)!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
       g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
       x.fillStyle = g; x.fillRect(0, 0, 64, 64);
       return new THREE.CanvasTexture(c);
@@ -242,7 +244,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     /** Floating text over a unit or a spot: what a strike or barrage did ("-1", "MISS"). */
     const tag = (pos: THREE.Vector3, text: string, col: string, life = 1.8, big = 1) => {
       const c = document.createElement('canvas'); c.width = 320; c.height = 80;
-      const x = c.getContext('2d')!;
+      const x = c.getContext('2d', KEPT)!;
       x.font = '900 50px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.lineJoin = 'round'; x.lineWidth = 10; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText(text, 160, 42); x.fillStyle = col; x.fillText(text, 160, 42);
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
@@ -475,7 +477,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     if (w.round > 1) startPlayback(); // joined right after a round: show it
     return () => { dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('contextmenu', noMenu); fs.dispose(); ctl.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [b.id, b.tile]);
+  }, [b.id, b.tile, gen]);
 
   // hotkeys
   useEffect(() => {

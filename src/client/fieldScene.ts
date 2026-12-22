@@ -1,6 +1,7 @@
 // Shared 3D scene for the real-terrain battlefield: terrain, water, vegetation, towns, sky and weather, camera.
 // Used by the battlefield preview and by the WEGO battle screen.
 import * as THREE from 'three';
+import { watchContext } from './revive';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Cover, type Battlefield } from '../shared/battlefield';
 import { buildScatter, buildTerrain, buildWater } from './battlefield3d';
@@ -23,7 +24,7 @@ export interface FieldScene {
   dispose: () => void;
 }
 
-export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Conditions): FieldScene {
+export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Conditions, rebuild: () => void): FieldScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   el.appendChild(renderer.domElement);
@@ -49,7 +50,9 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   const lampMat = new THREE.PointsMaterial({ color: new THREE.Color(0xffc879).multiplyScalar(3), size: 0.05, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   scene.add(new THREE.Points(lampGeo, lampMat));
   const terrainMat = terrain.material as THREE.MeshStandardMaterial;
+  let now = cond;
   const setConditions = (c: Conditions) => {
+    now = c;
     atmo.set(c);
     lampMat.opacity = Math.min(1, atmo.night * 1.4);
     terrainMat.roughness = 0.93 - atmo.wet * 0.45;
@@ -83,6 +86,8 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   resize();
   const ro = new ResizeObserver(resize); ro.observe(el);
   const frames: ((dt: number, t: number) => void)[] = [];
+  // the light of the sky is drawn on the graphics card itself: do it again after a loss
+  const unwatch = watchContext(renderer, [], () => setConditions(now), rebuild);
   let raf = 0;
   const t0 = performance.now();
   let last = t0;
@@ -99,7 +104,7 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   return {
     scene, camera, controls, renderer, atmo, size, heightAt, setConditions, toWorld, pick,
     onFrame: (fn) => frames.push(fn),
-    dispose: () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); atmo.dispose(); renderer.dispose(); el.removeChild(renderer.domElement); },
+    dispose: () => { cancelAnimationFrame(raf); unwatch(); ro.disconnect(); controls.dispose(); atmo.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.removeChild(renderer.domElement); },
   };
 }
 

@@ -4,6 +4,7 @@
 // its own leaning and hard on the other, the state press praises its own government and buries bad news,
 // and every paper sees the world from its own country.
 import { Translate, scriptOf } from './motion';
+import { KEPT } from './revive';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TILES } from '../shared/map';
@@ -245,7 +246,7 @@ const earthImage = (file: 'color' | 'night') => (earth[file] ??= new Promise((ok
 function Photo({ tile, night, wide = 24, ratio = 0.62 }: { tile: number; night?: boolean; wide?: number; ratio?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const cv = ref.current, T = TILES[tile], g = cv?.getContext('2d');
+    const cv = ref.current, T = TILES[tile], g = cv?.getContext('2d', KEPT);
     if (!cv || !g) return;
     let live = true;
     void earthImage(night ? 'night' : 'color').then((im) => {
