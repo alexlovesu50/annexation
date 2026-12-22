@@ -934,12 +934,14 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .press .wire { margin-top: 10px; font-size: 12px; }
 .paper { container-type: inline-size; color: #1d1913; border-radius: 3px; box-shadow: 0 8px 26px rgba(0,0,0,.45);
   background: radial-gradient(120% 80% at 50% 0, transparent 60%, rgba(120, 90, 40, .12)), #f2ecdf; }
-.fp { --ink: #1d1913; --rule: #1d191355; padding: 12px 12px 14px; font: 400 12.5px/1.62 'Noto Serif KR', Georgia, 'Nanum Myeongjo', AppleMyungjo, Batang, serif; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.fp { --ink: #1d1913; --rule: #1d191355; padding: 12px 12px 14px; font: 400 12.5px/1.62 'Noto Serif KR', Georgia, 'Nanum Myeongjo', AppleMyungjo, Batang, serif; color: var(--ink); word-break: keep-all; overflow-wrap: break-word; }
 .fp h1, .fp h2, .fp h3 { margin: 0; font-weight: 900; letter-spacing: -.02em; text-wrap: balance; color: inherit; }
-.fp p { margin: 0; text-align: justify; word-break: normal; } .fp figure { margin: 0; }
-.fp-mast { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-.fp .ear { font-size: 10px; line-height: 1.35; display: grid; justify-self: start; border: 1px solid var(--rule); padding: 3px 6px; } .fp .ear.right { justify-self: end; text-align: right; }
-.fp .mh-name { font: 900 25px/1.15 'Playfair Display', 'Noto Serif KR', Georgia, serif; letter-spacing: -.01em; text-align: center; text-wrap: balance; }
+.fp p { margin: 0; text-align: left; word-break: normal; } .fp figure { margin: 0; }
+/* narrow: the name across the whole page, the two boxes on one line under it, however long the nation is called */
+.fp-mast { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: center; gap: 7px 8px; }
+.fp .mh-name { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+.fp .ear { font-size: 10px; line-height: 1.35; display: flex; gap: 6px; white-space: nowrap; border: 1px solid var(--rule); padding: 2px 6px; } .fp .ear.right { text-align: right; }
+.fp .mh-name { font: 900 clamp(24px, 8cqi, 34px)/1.12 'Playfair Display', 'Noto Serif KR', Georgia, serif; letter-spacing: -.01em; text-align: center; text-wrap: balance; }
 .fp.lean-state .mh-name { color: #8a1c1c; } .fp.lean-left .mh-name { color: #6d1f47; } .fp.lean-right .mh-name { color: #1d3d70; }
 .fp-date { display: flex; justify-content: space-between; margin: 8px 0 10px; padding: 2px 1px; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); font-size: 10.5px; position: relative; }
 .fp-date::before { content: ''; position: absolute; left: 0; right: 0; top: 1px; border-top: 1px solid var(--ink); }
@@ -956,13 +958,13 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .fp .graph { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: #fbf7ec; }
 .fp .graph .gl { stroke: #1d191322; stroke-width: .6; } .fp .graph .gp { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; } .fp .graph .ga { fill: #1d191318; } .fp .graph text { font: 700 8px 'Noto Serif KR', serif; fill: var(--ink); }
 .fp-second { display: grid; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--ink); gap: 0 17px; grid-template-columns: 1fr; }
-.fp-second.n2 { grid-template-columns: 1fr 1fr; } .fp-second section + section { border-left: 1px solid var(--rule); margin-left: -9px; padding-left: 8px; }
+.fp-second.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fp-second section + section { border-left: 1px solid var(--rule); margin-left: -9px; padding-left: 8px; }
 .fp-second h2 { font-size: 16.5px; line-height: 1.28; margin: 5px 0 4px; } .fp-second section > h2:first-child { margin-top: 0; } .fp-second .deck { font-size: 12px; margin: 0 0 3px; }
 .fp h5 { margin: 0 0 6px; font: 700 11.5px/1 inherit; font-family: inherit; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); padding: 5px 0; color: inherit; }
-.fp-secs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 17px; margin-top: 13px; } .fp-secs.n1 { grid-template-columns: 1fr; } .fp-secs.n3 > :first-child { grid-column: 1 / -1; }
+.fp-secs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 17px; margin-top: 13px; } .fp-secs.n1 { grid-template-columns: 1fr; } .fp-secs.n3 > :first-child { grid-column: 1 / -1; }
 .fp-secs .first h3 { font-size: 14.5px; line-height: 1.32; margin-bottom: 3px; } .fp-secs .first p { font-size: 12px; }
 .fp-secs .also { border-top: 1px dotted var(--rule); margin-top: 6px; padding-top: 5px; } .fp-secs .also h3 { font-size: 12.5px; line-height: 1.38; font-weight: 700; letter-spacing: -.01em; }
-.fp-rail { margin-top: 13px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 17px; align-content: start; }
+.fp-rail { margin-top: 13px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 17px; align-content: start; }
 .fp-ed p { font-weight: 700; font-size: 13.5px; line-height: 1.6; text-align: left; }
 .fp-fig dl { display: grid; grid-template-columns: 1fr auto; margin: 5px 0 0; font-size: 11.5px; line-height: 1.75; } .fp-fig dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; } .fp-fig dt, .fp-fig dd { border-bottom: 1px dotted var(--rule); }
 .fp-briefs p { font-size: 11.5px; line-height: 1.45; text-align: left; padding-left: 11px; position: relative; margin-bottom: 5px; } .fp-briefs p::before { content: ''; position: absolute; left: 0; top: .48em; width: 5px; height: 5px; background: var(--ink); }
@@ -971,7 +973,7 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .broadsheet { width: min(1040px, 100%); max-width: none; max-height: calc(100dvh - 24px); overflow: auto; padding: 10px; box-sizing: border-box; }
 .broadsheet .paperbar { position: sticky; top: -10px; z-index: 2; margin: -10px -10px 8px; padding: 10px; background: inherit; }
 @container (min-width: 620px) {
-  .fp { padding: 20px 24px 24px; font-size: 13.5px; } .fp .mh-name { font-size: 46px; } .fp .ear { font-size: 11.5px; padding: 6px 10px; } .fp-date { font-size: 12px; }
+  .fp { padding: 20px 24px 24px; font-size: 13.5px; } .fp-lead .copy p, .fp-second p:not(.deck) { text-align: justify; } .fp-mast { grid-template-columns: auto minmax(0, 1fr) auto; } .fp .mh-name { grid-column: 2; font-size: 46px; } .fp .ear { display: grid; gap: 0; font-size: 11.5px; padding: 6px 10px; } .fp-date { font-size: 12px; }
   .fp-body { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 0 25px; } .fp-rail { grid-template-columns: 1fr; margin: 0; border-left: 1px solid var(--rule); padding-left: 12px; margin-left: -13px; gap: 16px; }
   .fp-lead h1 { font-size: clamp(34px, 5.2cqi, 54px); } .fp .deck { font-size: 16px; } .fp-leadbody { grid-template-columns: 1.45fr 1fr; gap: 16px; } .fp-lead .copy { columns: 1; }
   .fp-second h2 { font-size: 21px; } .fp-second .deck { font-size: 13.5px; } .fp-secs .first h3 { font-size: 16.5px; } .fp-secs .first p { font-size: 13px; } .fp-secs .also h3 { font-size: 13.5px; }
