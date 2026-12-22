@@ -13,7 +13,12 @@ export function SettingsButton(x: Extra) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="small iconbtn" data-tip="Game settings" aria-label="Settings" onClick={() => setOpen(true)}>⚙</button>
+      <button className="small iconbtn" data-tip="Game settings" aria-label="Settings" onClick={() => setOpen(true)}>
+        <svg className="ico" viewBox="0 0 16 16" width={16} height={16} fill="none" stroke="currentColor" aria-hidden>
+          <circle cx="8" cy="8" r="3.7" strokeWidth={2.4} />
+          <path strokeWidth={2.6} d="M8 .9v2.6M8 12.5v2.6M.9 8h2.6M12.5 8h2.6M2.98 2.98l1.84 1.84M11.18 11.18l1.84 1.84M2.98 13.02l1.84-1.84M11.18 4.82l1.84-1.84" />
+        </svg>
+      </button>
       {open && createPortal(<SettingsModal {...x} onClose={() => setOpen(false)} />, document.body)}
     </>
   );

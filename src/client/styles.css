@@ -743,20 +743,44 @@ button.primary { background-origin: border-box; background-clip: border-box; }
   box-shadow: 0 0 16px rgba(56,225,255,.15); animation: menuDrop .16s ease-out; }
 .mapctl-menu button { text-align: left; white-space: nowrap; }
 @keyframes menuDrop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-/* phones: the top bar's buttons share one row (labels are icons there) */
-@media (max-width: 760px) {
-  .topbar { column-gap: 5px; }
-  .topbar > button, .topbar > .negchip { flex: 0 1 auto; min-width: 0; }
-  .topbar > button { padding: 6px 8px; }
-  .topbar > button.small { padding: 4px 7px; min-width: 32px; }
-}
-@media (max-width: 360px) { .topbar { column-gap: 3px; } .topbar > button, .topbar > button.small { padding: 4px 5px; min-width: 28px; } }
-@media (max-width: 760px) {
-  .topbar .phase { flex: 1 1 auto; order: 0; }
+/* top bar: everything in a button sits in its middle, and the main action keeps one place and width in every phase */
+.topbar button { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.topbar button .ico, .topbar button svg { display: block; flex: none; }
+.topbar .holdlbl { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.mainact { display: flex; gap: 6px; flex: 0 0 240px; min-width: 0; }
+.mainact > * { flex: 1 1 0; min-width: 0 !important; }
+.mainact > button { min-height: 35px; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; }
+.mainact > .mainnote { display: flex; align-items: center; justify-content: center; min-height: 33px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted, #94a3b8); font-size: 13px; }
+/* desktop, one line: short of room, the side buttons drop their words */
+/* a long phase name is cut short; the turn number always shows */
+.topbar .phase { display: flex; align-items: baseline; white-space: nowrap; min-width: 0; }
+.topbar .phase > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .topbar .phase > small { flex: none; }
+@media (min-width: 1341px) { .topbar { flex-wrap: nowrap; } .topbar > :not(.phase):not(.grow) { flex-shrink: 0; } }
+@media (min-width: 1341px) and (max-width: 1480px) { .topbar { gap: 10px; } .topbar .lbl { display: none; } .topbar > button.small { min-width: 34px; } }
+/* narrower: two lines, both filled from edge to edge */
+@media (max-width: 1340px) {
+  .topbar { gap: 5px 8px; }
+  .topbar > .phase { order: 0; line-height: 28px; max-width: 36%; }
   .topbar > .negchip { order: 1; }
-  .topbar > .res { order: 2; }
-  .topbar > :not(.phase):not(.negchip):not(.res) { order: 3; }
+  .topbar > .res { order: 2; flex: 1 1 0; justify-content: space-between; }
+  .topbar > .grow { order: 3; flex: 0 0 100%; height: 0; margin-bottom: -5px; }
+  .topbar > .waiting { order: 2; }   /* comes and goes: on the first line, so the buttons below never move */
+  .topbar > button, .topbar > .mainact { order: 4; }
+  .topbar > button.small { flex: 1 1 0; min-height: 35px; }
+  .topbar > button.small[aria-label="Settings"], .topbar > button.small[aria-label="설정"] { flex: 0 0 44px; }
+  .topbar > .mainact { flex: 3 1 0; }
 }
+@media (max-width: 900px) { .topbar .waiting { display: none; } .topbar > .res { gap: 2px; } .topbar > .phase { max-width: 28%; } }
+/* phones: the phase, the stores, then icons on both sides of the main action */
+@media (max-width: 760px) {
+  .topbar { gap: 5px; }
+  .topbar .lbl, .topbar .waiting, .topbar > .grow { display: none; }
+  .topbar > .phase { flex: 1 1 auto; line-height: inherit; max-width: none; }
+  .topbar > .res { flex: 1 1 100%; }
+  .topbar > button.small, .topbar > button.small[aria-label] { flex: 0 0 36px; min-width: 0; padding: 4px 0; }
+  .topbar > .mainact { flex: 1 1 0; }
+}
+@media (max-width: 360px) { .topbar { gap: 4px; } .topbar > button.small, .topbar > button.small[aria-label] { flex-basis: 32px; } .mainact > button { padding: 6px 4px; font-size: 12px; } }
 /* the seas (SeaPanel.tsx) */
 .seastats { display: flex; gap: 14px; font-size: 13px; }
 .seastats b { letter-spacing: 2px; color: #7dd3fc; font-weight: 600; }

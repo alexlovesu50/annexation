@@ -479,24 +479,25 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       {negLeft !== null && <span className="negchip" data-tip="Negotiation in progress">🕊 {Math.floor(negLeft / 60)}:{String(negLeft % 60).padStart(2, '0')} <button className="small" aria-label="Vote to end" onClick={() => act({ t: 'endNegotiation' })}>⏹<span className="lbl"> Vote to end</span></button></span>}
       {neg && !neg.endsAt && <span className="negchip" data-tip={`${s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate`}>🕊<span className="nm">{s.players.find((x) => x.id === neg.requestedBy)?.name}</span>?
         {neg.requestedBy !== p.id && <button className="small primary" aria-label="Agree" onClick={() => act({ t: 'requestNegotiation' })}>✓<span className="lbl"> Agree</span></button>}</span>}
-      {!neg && p.alive && s.phase !== 'gameover' && s.turn > 0 && <button className="small" data-tip={HELP.negotiate} disabled={s.negotiationsThisTurn >= 2} data-why={'Two negotiations per turn at most'} onClick={() => act({ t: 'requestNegotiation' })}>🕊<span className="lbl"> Call negotiation</span></button>}
-      {simultaneous && p.alive && (
-        <>
-          {waiting.length > 0 && <span className="waiting"><AvatarStack label="Waiting" people={waitingP} /></span>}
+      {p.alive && s.phase !== 'gameover' && <button className="small" data-tip={HELP.negotiate} disabled={!!neg || s.turn < 1 || s.negotiationsThisTurn >= 2} data-why={neg ? 'Negotiation in progress' : s.turn < 1 ? 'Only once the game has begun' : 'Two negotiations per turn at most'} onClick={() => act({ t: 'requestNegotiation' })}>🕊<span className="lbl"> Call negotiation</span></button>}
+      {simultaneous && p.alive && waiting.length > 0 && <span className="waiting"><AvatarStack label="Waiting" people={waitingP} /></span>}
+      {/* the main action: always the same place and width, only what is inside changes with the phase */}
+      <div className="mainact">
+        {simultaneous && p.alive ? (
           <ProgressButton active={p.ready} progress={readyN / Math.max(1, totalN)} className={p.ready ? '' : 'primary pulse magnet' + (lastOne ? ' urgent' : '')}
             tip={p.ready ? 'Click to take back your Ready.' : lastOne ? HELP.readyNow : HELP.ready} onClick={() => act({ t: 'setReady', ready: !p.ready })}
             label="Ready ✓" activeLabel={`${readyN}/${totalN} ready`} />
-        </>
-      )}
-      {s.phase === 'mil_move' && s.moveCursor === p.id && !s.icbm && !p.doneMoving && (
-        <button data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>{'Pass turn'}</button>
-      )}
-      {s.phase === 'mil_move' && p.alive && (
-        <button className={(p.doneMoving ? 'on' : 'primary pulse') + ' magnet'} data-tip={p.doneMoving ? 'Click to take back: you move again when your turn comes round.' : HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Done moving · undo' : 'Done moving ✓'}</button>
-      )}
-      {s.phase === 'setup_resources' && s.hostId === p.id && (
-        <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
-      )}
+        ) : s.phase === 'mil_move' && p.alive ? (
+          <>
+            {!p.doneMoving && <button data-tip={HELP.endTurn} disabled={s.moveCursor !== p.id || !!s.icbm} data-why={'Not your turn to move'} onClick={() => act({ t: 'endMoveTurn' })}>{'Pass turn'}</button>}
+            <button className={(p.doneMoving ? 'on' : 'primary pulse') + ' magnet'} data-tip={p.doneMoving ? 'Click to take back: you move again when your turn comes round.' : HELP.doneMoving} onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>{p.doneMoving ? 'Done moving · undo' : 'Done moving ✓'}</button>
+          </>
+        ) : s.phase === 'setup_resources' && s.hostId === p.id ? (
+          <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
+        ) : (
+          <span className="mainnote">{s.phase === 'gameover' ? 'Game over' : !p.alive ? 'Watching' : s.phase === 'mil_combat' ? 'Battles under way' : s.phase.startsWith('setup') ? 'Setting up' : 'One moment…'}</span>
+        )}
+      </div>
       <SettingsButton onHelp={replayTutorial} link={rejoinLink()} />
       <HoldButton className="small leave" tip='Leave to the home screen. The game is saved: continue it any time from "Your games".' onConfirm={leaveRoom}><svg className="ico" viewBox="0 0 16 16" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M8 1.8v6" /><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0" /></svg><span className="lbl"> Leave</span></HoldButton>
     </div>
