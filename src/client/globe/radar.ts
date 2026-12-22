@@ -63,6 +63,26 @@ function fan(mx: number, my: number, pos: THREE.Vector3, q: THREE.Quaternion, ra
   return grp;
 }
 
+/** A thin line from the radar out to `rad`, pointing north. A ribbon, not a GL line: those are one device pixel wide, hardly visible on a phone. */
+function needle(mx: number, my: number, pos: THREE.Vector3, q: THREE.Quaternion, rad: number, rgb: [number, number, number]) {
+  const inv = q.clone().invert(), sx = stretch(my), half = rad * 0.005, RINGS = 12;
+  const P: number[] = [], C: number[] = [], I: number[] = [];
+  for (let j = 0; j <= RINGS; j++) {
+    for (const side of [-half, half]) {
+      const v = mapToVec(mx + side * sx, my - (rad * j) / RINGS, 1.0014).sub(pos).applyQuaternion(inv);
+      P.push(v.x, v.y, v.z); C.push(rgb[0], rgb[1], rgb[2], 0.85 - 0.35 * (j / RINGS));
+    }
+    if (j) { const a = (j - 1) * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4));
+  g.setIndex(I);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  mesh.renderOrder = 3;
+  return mesh;
+}
+
 /**
  * Aim a radar station and, for the viewer's own radars, draw its coverage.
  * `model` is already placed on the globe; (mx, my) is its map position. Returns the rig to animate and the beam
@@ -82,9 +102,9 @@ export function rigRadar(model: THREE.Object3D, dish: THREE.Object3D | null, mx:
   const outer = new THREE.Group(); outer.position.copy(pos); outer.quaternion.copy(q);
   const inner = new THREE.Group(); outer.add(inner);
   if (full) {
-    // phased array: all round, with a brighter sweep turning in it
+    // phased array: all round, with one thin line turning to show that it is on
     outer.add(fan(mx, my, pos, q, rad, 360, on ? green : grey, on ? 0.2 : 0.12, on ? 0.03 : 0.02));
-    if (on) inner.add(fan(mx, my, pos, q, rad, 26, green, 0.4, 0.06));
+    if (on) inner.add(needle(mx, my, pos, q, rad, green));
   } else {
     inner.add(fan(mx, my, pos, q, rad, arc, on ? green : grey, on ? 0.3 : 0.15, on ? 0.04 : 0.02));
     // a searching radar sweeps the whole circle: mark its reach
