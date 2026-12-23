@@ -111,6 +111,8 @@ export interface Nuke {
 }
 
 export type MissileKind = 'SRBM' | 'IRBM' | 'ICBM';
+/** Every ballistic missile: the conventional ones, the nuclear MRBM and the nuclear ICBM (NICBM). */
+export type ArsenalId = MissileKind | 'MRBM' | 'NICBM';
 /** A conventional ballistic missile waiting on its launcher. */
 export interface Missile { id: string; owner: string; kind: MissileKind; tile: number }
 /** What a missile is aimed at: the enemy's units there, or one of their facilities (as with bomber raids). */
@@ -183,6 +185,7 @@ export interface Player {
   doneMoving?: boolean;              // passes automatically for the rest of this movement sub-phase
   alive: boolean;
   hasEnrichTech: boolean;
+  alarmed?: Partial<Record<ArsenalId, string[]>>; // nations each missile it developed has already upset
   warhead?: WarheadProgram; // nuclear tests held and how many worked
   space?: SpaceProgram;  // launch pad, test flights and the orbits it has mastered
   hasSpace?: boolean;    // Space Launch researched: may launch satellites and anti-satellite missiles

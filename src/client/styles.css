@@ -1351,9 +1351,16 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 .airpolicy-note { display: block; font-size: 11.5px; line-height: 1.4; margin: 4px 0 6px; }
 .padnote { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 9px; margin-bottom: 8px; }
 /* ballistic missiles */
-.msl-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
-.msl-kind { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); font-size: 11px; }
-.msl-kind b { font-size: 13px; color: var(--muted); } .msl-kind.ok { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); } .msl-kind.ok b { color: var(--text); }
+.msl-list { display: grid; gap: 5px; }
+.msl-kind { border-radius: 9px; border: 1px solid var(--line); font-size: 13px; }
+.msl-kind summary { display: grid; gap: 3px; padding: 7px 9px; cursor: pointer; list-style: none; } .msl-kind summary::-webkit-details-marker { display: none; }
+.msl-top { display: flex; align-items: center; gap: 8px; } .msl-top b { min-width: 62px; color: var(--muted); }
+.msl-kind.ok { color: var(--text); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); } .msl-kind.ok .msl-top b { color: var(--text); }
+.msl-n { font-weight: 700; font-variant-numeric: tabular-nums; }
+.msl-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 11.5px; }
+.msl-anger { color: #ef8a7a; margin-left: auto; }
+.msl-more { display: grid; gap: 4px; padding: 0 9px 8px; }
+.msl-part { display: grid; gap: 4px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; }
 .msl-row { font-size: 13px; padding: 3px 0; }
 .strikecard { position: absolute; left: 50%; top: calc(var(--top-h, 0px) + 64px); transform: translateX(-50%); z-index: 8; width: min(420px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 8px;
   padding: 12px; border-radius: 12px; background: rgba(20, 24, 32, .95); border: 1px solid rgba(239,106,90,.5); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
@@ -1490,8 +1497,4 @@ select.langpick { width: auto; flex: none; padding: 6px 8px; font-size: 13px; }
 /* a passing hint and a notice share the top of the map: the notice first, the hint after it */
 body:has(.toastcard:not(.leaving)) .banner.brief { opacity: 0; transition-duration: .2s; }
 /* nuclear tests: one dot per success a warhead needs */
-.warheads { display: grid; gap: 4px; margin: 4px 0; font-size: 12.5px; }
-.warheads > div { display: grid; grid-template-columns: minmax(0, 1fr) auto 30px; align-items: center; gap: 8px; }
-.warheads .done .wname { color: #86efac; }
 .wdots { display: inline-flex; gap: 5px; } .wdots i { width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #facc15; opacity: .55; } .wdots i.on { background: #facc15; opacity: 1; }
-.warheads .tally { font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }

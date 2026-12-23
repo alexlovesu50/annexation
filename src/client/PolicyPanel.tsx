@@ -11,6 +11,7 @@ import {
 } from '../shared/engine/finance';
 import { ART, ART_ORDER, artCost, tourismOf } from '../shared/engine/worldrules';
 import { act } from './net';
+import { InRange, arsenalOfTech } from './MissilePanel';
 import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
@@ -46,7 +47,7 @@ export function EconomyPanel({ s, p, view, setView }: { s: GameState; p: Player;
 
 /** Science tab. */
 export function SciencePanel({ s, p }: { s: GameState; p: Player }) {
-  return <><OnlyInPurchase s={s} what="Research happens in the purchasing step. You can look around now." /><ScienceTree p={p} buying={s.phase === 'econ_purchase'} turn={s.turn} /></>;
+  return <><OnlyInPurchase s={s} what="Research happens in the purchasing step. You can look around now." /><ScienceTree s={s} p={p} buying={s.phase === 'econ_purchase'} turn={s.turn} /></>;
 }
 
 function StatePanel({ s, p }: { s: GameState; p: Player }) {
@@ -263,7 +264,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
   </>);
 }
 
-function ScienceTree({ p, buying, turn }: { p: Player; buying: boolean; turn: number }) {
+function ScienceTree({ s, p, buying, turn }: { s: GameState; p: Player; buying: boolean; turn: number }) {
   const left = researchSlots(p) - (p.projects?.length ?? 0);
   const done = p.research?.length ?? 0;
   return (
@@ -294,6 +295,7 @@ function ScienceTree({ p, buying, turn }: { p: Player; buying: boolean; turn: nu
                       : <button className={'small' + (ok && buying && left > 0 && canAfford(cost, p.res) ? ' primary' : '')} disabled={!ok || !buying || left <= 0} onClick={() => act({ t: 'research', tech: t.id as TechId })}>Start research</button>}
                   </div>
                   <span className="teff">{t.effect}</span>
+                  {!got && arsenalOfTech(t.id) && <InRange s={s} p={p} k={arsenalOfTech(t.id)!} />}
                   {!got && !busy && <div className="row" style={{ gap: 6, fontSize: 12 }}>
                     <Cost c={cost} have={p.res} />
                     {!ok && <span className="muted">{`needs ${t.requires.filter((r) => !has(p, r)).map((r) => TECH_BY_ID[r].name).join(', ')}`}</span>}

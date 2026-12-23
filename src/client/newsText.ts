@@ -8,7 +8,9 @@ export const SECTION: Record<Section, [string, string]> = {
   war: ['Defence & security', '국방·안보'], politics: ['Politics & diplomacy', '정치·외교'],
   economy: ['Economy', '경제'], society: ['Society & science', '사회·과학'],
 };
+const mk = (tag: string) => (tag === 'NICBM' ? L('nuclear ICBM', '핵 ICBM') : tag);
 const KIND: Record<string, Section> = {
+  nuke_test: 'war', missile_dev: 'war',
   battle: 'war', mobilise: 'war', spy_caught: 'war', cyber_caught: 'war', cyber: 'war', sabotage: 'war', tech_theft: 'war',
   election: 'politics', censorship: 'politics', frenzy: 'politics', council: 'politics', treaty: 'politics', referendum: 'politics',
   court_filed: 'politics', court_ruling: 'politics', court_complied: 'politics', court_defied: 'politics',
@@ -92,6 +94,7 @@ export function factOf(it: NewsItem, c: FactCtx): string {
     case 'crisis_choice': return say(`The cabinet settled on its answer after a long night. The effects will show in the coming quarters.`, `내각은 긴 논의 끝에 대책을 정했다. 효과는 다음 분기부터 드러날 전망이다.`);
     case 'default': return say(`${A} will not repay its bonds. For now nobody abroad will lend to it.`, `${A} 정부가 국채를 갚지 못하겠다고 선언했다. 당분간 해외에서 돈을 빌리기 어렵다.`);
     case 'bonds': return say(`${A} sold bonds worth ${n} at ${m}% interest.`, `${A} 정부가 연 ${m}% 금리로 ${n} 규모의 국채를 발행했다.`);
+    case 'missile_dev': return say(`${A} finished work on the ${mk(tag)}. Capitals within its range are reviewing their defences.`, `${J(A, '이', '가')} ${mk(tag)} 개발을 마쳤다. 사거리 안에 든 나라들은 방어 태세를 점검하고 있다.`);
     case 'nuke_test': return tag === 'ok' ? say(`Stations on every continent recorded the blast beneath ${P}. Experts say ${A} is a step closer to a warhead for its missiles.`, `전 세계 관측소가 ${P} 지하의 폭발을 감지했다. 전문가들은 ${J(A, '이', '가')} 미사일 탄두에 한 걸음 다가섰다고 본다.`)
       : say(`The tremor beneath ${P} was weaker than expected. Experts think the device of ${A} did not work as planned.`, `${P} 지하에서 감지된 진동은 예상보다 약했다. 전문가들은 ${A}의 장치가 제대로 작동하지 않은 것으로 본다.`);
     case 'launch': return say(`The rocket of ${A} reached ${ORBIT[tag]?.[0] ?? 'orbit'} and released its satellite.`, `${A}의 로켓이 ${ORBIT[tag]?.[1] ?? '궤도'}에 올라 위성을 무사히 내려놓았다.`);

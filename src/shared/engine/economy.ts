@@ -12,6 +12,7 @@ import {
   money, pay, priceOf, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, payUpkeep, welcomes, withinCapitalReach,
 } from './helpers';
 import { warheadReady } from './warhead';
+import { missileAlarm } from './arsenal';
 import { unitCost } from '../tech';
 import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier, researchTurn } from './finance';
 import { checkVictory, trackVictory } from './victory';
@@ -39,7 +40,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   if (!first) feedNations(s);
   referendumTurn(s);
   if (!first) courtTurn(s);
-  if (!first) { researchTurn(s); societyTurn(s); energyTurn(s); tradeTurn(s); }
+  if (!first) { researchTurn(s); societyTurn(s); energyTurn(s); tradeTurn(s); missileAlarm(s); }
   financeTurn(s);
   worldTurn(s);
   if (!first) crisisTurn(s);

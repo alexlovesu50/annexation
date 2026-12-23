@@ -1,4 +1,4 @@
-// Military tab: the road to nuclear weapons. Enrichment first, then tests until a warhead fits a missile.
+// The nuclear part of the missile panel: enrichment first, then tests until a warhead fits a missile.
 import type { GameState, Player } from '../shared/types';
 import { ENRICH_TECH_COSTS, NUKE_TEST_ANGER, NUKE_TEST_COST, WARHEAD_TESTS } from '../shared/data';
 import { TILES } from '../shared/map';
@@ -11,29 +11,17 @@ import { act } from './net';
 
 const pct = (x: number) => Math.round(x * 100) + '%';
 
-export function NuclearPanel({ s, p }: { s: GameState; p: Player }) {
+export function NuclearTests({ s, p }: { s: GameState; p: Player }) {
   const buying = s.phase === 'econ_purchase', banned = inForce(s, 'nuclear_test_ban');
   if (!p.hasEnrichTech) return (
-    <div className="section"><h3>☢ {'Nuclear'}</h3>
+    <div className="msl-part"><b>☢ {'Nuclear warheads'}</b>
       <div className="row"><button disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'buyEnrichTech' })}>Research Enrichment Technology</button><Cost c={ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, 2)]} have={p.res} /></div>
     </div>
   );
   const w = warheadOf(p), site = testSite(s, p), tested = w.turn === s.turn, chance = testChance(p);
   return (
-    <div className="section"><h3>☢ {'Nuclear'}</h3>
-      <span style={{ fontSize: 13 }}>{`☢ Enrichment Technology acquired · ${ownedEnrichment(s, p.id)} enrichment centers`}</span>
-      <div className="warheads">
-        {(['MRBM', 'ICBM'] as const).map((k) => {
-          const need = WARHEAD_TESTS[k], ok = Math.min(w.ok, need), done = warheadReady(p, k);
-          return (
-            <div key={k} className={done ? 'done' : ''}>
-              <span className="wname">{done ? '✓' : '◌'} {k === 'MRBM' ? 'MRBM warhead' : 'ICBM warhead'}</span>
-              <span className="wdots" data-tip="Successful nuclear tests / tests this warhead needs">{Array.from({ length: need }, (_, i) => <i key={i} className={i < ok ? 'on' : ''} />)}</span>
-              <span className="muted tally" data-notr>{ok}/{need}</span>
-            </div>
-          );
-        })}
-      </div>
+    <div className="msl-part"><b>☢ {'Nuclear warheads'}</b>
+      <small className="muted">{`☢ Enrichment Technology acquired · ${ownedEnrichment(s, p.id)} enrichment centers`}</small>
       {!warheadReady(p, 'ICBM') && <>
         <div className="row" style={{ gap: 6, fontSize: 13 }}>
           <button className={'small' + (canAfford(NUKE_TEST_COST, p.res) ? '' : ' cantpay')} disabled={!buying || tested || banned || site === null}
