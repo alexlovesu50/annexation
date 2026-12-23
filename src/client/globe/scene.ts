@@ -529,6 +529,14 @@ export class GlobeScene {
 
   /** Units destroyed on a tile. */
   boom(t: number, k = 1) { this.fx.explode(tileVec(t, 1.001), k); }
+  /** A nuclear explosion: fireball after fireball, and a pale ring for the pulse. */
+  nuke(t: number) {
+    const p = tileVec(t, 1.001);
+    this.fx.flash(p.clone().multiplyScalar(1.01), 9, 0xffffff);
+    this.fx.shockwave(p, 0.35, 2.6, 0xffd27a);
+    setTimeout(() => this.fx.shockwave(p, 0.6, 3.4, 0x9cc4ff), 350);
+    [0, 180, 420, 760].forEach((ms, i) => setTimeout(() => this.fx.explode(p.clone().multiplyScalar(1 + i * 0.008), 3.4 - i * 0.5), ms));
+  }
   /** Tile changed hands. */
   capture(t: number, color: string) {
     const p = tileVec(t, 1.001);

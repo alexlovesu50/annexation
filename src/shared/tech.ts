@@ -6,7 +6,7 @@ import { UNITS } from './data';
 export type TechField = 'science' | 'physics' | 'military' | 'naval' | 'economy' | 'culture' | 'society';
 export type TechId =
   | 'scientific_method' | 'electromagnetism' | 'radio' | 'radar_theory' | 'computing' | 'phased_array'
-  | 'rocketry' | 'srbm' | 'irbm' | 'icbm' | 'guided_missiles' | 'solid_rocket_motors' | 'guidance_control' | 'hit_to_kill' | 'metallurgy' | 'composite_armor'
+  | 'rocketry' | 'srbm' | 'mrbm' | 'irbm' | 'icbm' | 'guided_missiles' | 'solid_rocket_motors' | 'guidance_control' | 'hit_to_kill' | 'metallurgy' | 'composite_armor'
   | 'naval_engineering' | 'aegis' | 'sm2' | 'sm6' | 'sm3'
   | 'industrialization' | 'green_revolution' | 'banking' | 'central_bank' | 'stock_exchange'
   | 'printing' | 'philosophy' | 'fine_arts' | 'broadcasting' | 'internet'
@@ -36,7 +36,8 @@ export const TECH: TechNode[] = [
   { id: 'phased_array', name: 'Phased-Array Radar', field: 'physics', requires: ['radar_theory', 'computing'], cost: { dev: 24, iron: 4 }, effect: 'Radar sites detect another 15% better. Needed for Aegis.' },
   { id: 'rocketry', name: 'Rocketry', field: 'military', requires: [], cost: { dev: 14, iron: 2, oil: 2 }, effect: 'Leads to guided missiles and the SM-3.' },
   { id: 'srbm', name: 'Short-Range Ballistic Missiles', field: 'military', requires: ['rocketry'], cost: { dev: 16, iron: 3, oil: 2 }, effect: 'Build SRBMs on your city territories: they strike enemy troops or facilities up to 3 territories away.' },
-  { id: 'irbm', name: 'Intermediate-Range Ballistic Missiles', field: 'military', requires: ['srbm', 'solid_rocket_motors'], cost: { dev: 24, iron: 4, oil: 3 }, effect: 'Build IRBMs: reach 8 territories and destroy up to two units.' },
+  { id: 'mrbm', name: 'Medium-Range Ballistic Missiles', field: 'military', requires: ['srbm'], cost: { dev: 20, iron: 3, oil: 2 }, effect: 'Build MRBMs: strike up to 5 territories away.' },
+  { id: 'irbm', name: 'Intermediate-Range Ballistic Missiles', field: 'military', requires: ['mrbm', 'solid_rocket_motors'], cost: { dev: 24, iron: 4, oil: 3 }, effect: 'Build IRBMs: reach 8 territories and destroy up to two units.' },
   { id: 'icbm', name: 'Intercontinental Ballistic Missiles', field: 'military', requires: ['irbm', 'guidance_control'], cost: { dev: 34, iron: 6, oil: 4 }, effect: 'Build ICBMs: strike anywhere on Earth. Only SM-3 ships and Hit-to-Kill SAMs can stop them.' },
   { id: 'guided_missiles', name: 'Guided Missiles', field: 'military', requires: ['rocketry', 'radio'], cost: { dev: 20, iron: 3, oil: 2 }, effect: 'SAM batteries hit 10% more often.' },
   { id: 'solid_rocket_motors', name: 'Solid Rocket Motors', field: 'military', requires: ['rocketry'], cost: { dev: 18, iron: 3, oil: 2 }, effect: 'Launch vehicles: SAM batteries reach 250 km farther and climb to 40 km.' },

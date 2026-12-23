@@ -54,7 +54,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
   const paintKey = useMemo(() => {
     const live = s.phase !== 'lobby' && !!me && s.players.some((p) => p.id === me);
     return JSON.stringify([
-      s.tiles.map((t) => t.cities),
+      s.tiles.map((t) => t.cities), s.tiles.map((t, i) => (t.fallout ? [i, t.fallout, s.turn] : 0)).filter(Boolean),
       live ? [...observedTiles(s, me!)].sort((a, b) => a - b) : null,
       me ? [...coveredBy(s, me)] : null,
       s.players.map((p) => [p.color, p.capitalTile, p.capitalGeneral ? s.units[p.capitalGeneral]?.tile : null]),
@@ -117,6 +117,13 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     if (shaken.current !== null) tests.forEach((p, i) => { if (!shaken.current!.split(' ').includes(now[i])) scene.current?.boom(p.warhead!.site!, 1.8); });
     shaken.current = now.join(' ');
   }, [s.players]);
+  // a nuclear weapon in anger: a great fireball, and the pulse running outwards
+  const zeros = useRef<Map<number, number> | null>(null);
+  useEffect(() => {
+    const now = new Map(s.tiles.flatMap((t, i) => (t.fallout?.zero ? [[i, t.fallout.zero] as const] : [])));
+    if (zeros.current) for (const [t, n] of now) if (n > (zeros.current.get(t) ?? 0)) { scene.current?.flyTo(t, 1.9); scene.current?.nuke(t); }
+    zeros.current = now;
+  }, [s.tiles]);
 
   useEffect(() => { const h = (e: Event) => { const t = (e as CustomEvent<number>).detail; if (TILES[t]) scene.current?.flyTo(t, 1.8); }; window.addEventListener('annex:flyto', h); return () => window.removeEventListener('annex:flyto', h); }, []);
   // first view: my capital

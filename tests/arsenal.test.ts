@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction } from '../src/shared/engine';
-import { ARSENAL, missileAlarm, nationsInRange, seedAlarms } from '../src/shared/engine/arsenal';
+import { missileAlarm, nationsInRange, seedAlarms } from '../src/shared/engine/arsenal';
 import { ownCities } from '../src/shared/engine/helpers';
 import { relationOf } from '../src/shared/engine/worldrules';
 import { TILES, tilesWithin } from '../src/shared/map';
@@ -40,20 +39,10 @@ describe('developing a ballistic missile alarms the nations in its range', () =>
     expect(r()).toBe(start - 18);
     expect(s.news!.filter((n) => n.kind === 'missile_dev')).toHaveLength(2);
   });
-  it('a finished nuclear warhead counts too, right after the test', () => {
-    const s = apart(4);
-    s.phase = 'econ_purchase';
-    Object.assign(P(s), { hasEnrichTech: true, ready: false, warhead: { tests: 9, ok: 2 } });
-    P(s).res = { dev: 500, grain: 50, iron: 50, oil: 50, uranium: 60 };
-    let t = s;
-    for (let k = 0; k < 30 && P(t).warhead!.ok < 3; k++) { t.turn++; const a = applyAction(t, 'p1', { t: 'testNuke' }); if (!a.ok) throw new Error(a.error); t = a.state; }
-    expect(P(t).alarmed!.MRBM).toEqual(['p2']);
-  });
   it('games begun before the rule are not punished for old missiles', () => {
     const s = apart(2), before = relationOf(s, 'p1', 'p2');
     delete P(s).alarmed; P(s).research = ['rocketry', 'srbm'];
     seedAlarms(s); missileAlarm(s);
     expect(relationOf(s, 'p1', 'p2')).toBe(before);
-    expect(ARSENAL.map((k) => k.range)).toEqual([...ARSENAL.map((k) => k.range)].sort((a, b) => a - b));
   });
 });

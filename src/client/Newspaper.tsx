@@ -8,7 +8,7 @@ import { KEPT } from './revive';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TILES } from '../shared/map';
-import type { ArsenalId, GameState, NewsItem, Party, Player } from '../shared/types';
+import type { MissileKind, GameState, NewsItem, Party, Player } from '../shared/types';
 import { activeHumans } from '../shared/engine/helpers';
 import { relationOf } from '../shared/engine/worldrules';
 import { L, getLang, placeName, t as tr, type Lang } from './i18n';
@@ -128,6 +128,9 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
     case 'frenzy':
       if (us) return c.paper.lean === 'state' ? null as unknown as H : pick(c, { h: 'Rumours run wild: the street boils over', d: 'Headlines outrun the facts; the government pleads for calm.' }, { h: '걷잡을 수 없는 소문, 거리가 들끓다', d: '사실보다 앞서간 헤드라인에 정부는 자제를 호소.' });
       return pick(c, { h: `Media frenzy grips ${A}` }, { h: `${A}, 언론발 선동 열풍` });
+    case 'censure':
+      if (it.tag === 'seat') return us ? pick(c, { h: 'We lost our seat on the Security Council', d: 'The bomb cost us our veto.' }, { h: '우리, 상임이사국 지위 박탈', d: '핵 사용의 대가로 거부권을 잃었다.' }) : pick(c, { h: `${A} thrown off the Security Council`, d: 'The price of using the bomb.' }, { h: `${A}, 상임이사국 지위 박탈`, d: '핵무기 사용의 대가다.' });
+      return us ? pick(c, { h: 'The world punishes us for the bomb', d: 'Sanctions begin at once.' }, { h: '세계, 우리에게 핵 사용 책임 물어', d: '제재가 즉시 시작된다.' }) : pick(c, { h: `The world punishes ${A} for the bomb`, d: 'Sanctions begin at once.' }, { h: `세계, ${A}에 핵 사용 책임 물어`, d: '제재가 즉시 시작된다.' });
     case 'council':
       return us ? pick(c, { h: 'A permanent seat on the Security Council!', d: 'A voice, and a veto, at the top table.' }, { h: '안보리 상임이사국 진출!', d: '세계 최고 무대에서 발언권과 거부권을 얻다.' })
         : pick(c, { h: `${A} joins the Security Council` }, { h: `${A}, 안보리 상임이사국 진출` });
@@ -207,10 +210,13 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
     case 'launch_fail':
       return us ? (ang === 'down' ? pick(c, { h: 'Rocket explodes: billions up in smoke' }, { h: '로켓 폭발, 막대한 예산 공중분해' }) : pick(c, { h: 'Launch setback; engineers learn lessons' }, { h: '발사 실패, 값진 교훈 얻어' })) : pick(c, { h: `${A} rocket fails` }, { h: `${A} 로켓 발사 실패` });
     case 'missile_dev': {
-      const near = !!c.s.players.find((x) => x.id === it.a)?.alarmed?.[it.tag as ArsenalId]?.includes(home);
+      const near = !!c.s.players.find((x) => x.id === it.a)?.alarmed?.[it.tag as MissileKind]?.includes(home);
       if (us) return ang === 'down' ? pick(c, { h: 'New missile alarms the neighbours' }, { h: '새 미사일에 이웃 나라들 불안' }) : pick(c, { h: 'Our new missile is ready', d: 'Nobody will take us lightly now.' }, { h: '신형 미사일 개발 완료', d: '이제 누구도 우리를 얕보지 못한다.' });
       return near ? pick(c, { h: `${A}'s missiles can reach us`, d: 'The government demands an explanation.' }, { h: `${A} 미사일, 우리도 사정권`, d: '정부는 해명을 요구했다.' }) : pick(c, { h: `${A} develops a new missile` }, { h: `${A}, 신형 미사일 개발` });
     }
+    case 'nuke_strike':
+      if (us) return ang === 'down' ? pick(c, { h: `We dropped the bomb on ${P}`, d: 'What have we done?' }, { h: `우리가 ${P}에 핵을 떨어뜨렸다`, d: '우리는 무슨 짓을 한 것인가.' }) : pick(c, { h: `Nuclear strike on ${P}`, d: 'The government calls it unavoidable.' }, { h: `${P} 핵 타격`, d: '정부는 불가피한 선택이었다고 밝혔다.' });
+      return them ? pick(c, { h: `Nuclear attack on ${P}`, d: `${A} struck without mercy.` }, { h: `${P} 핵 공격 받아`, d: `${A}의 무자비한 공격이었다.` }) : pick(c, { h: `${A} uses a nuclear weapon`, d: `A cloud rises over ${P}.` }, { h: `${A}, 핵무기 사용`, d: `${P} 하늘에 버섯구름이 솟았다.` });
     case 'nuke_test': {
       const ok = it.tag === 'ok';
       if (us) return !ok ? pick(c, { h: 'Our nuclear test fizzles', d: 'Scientists promise another try.' }, { h: '핵실험, 기대에 못 미쳐', d: '연구진은 다시 시도하겠다고 밝혔다.' })
@@ -234,7 +240,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
 }
 
 const WEIGHT: Record<string, number> = { court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
-  treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
+  treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
 
 function editorial(c: Ctx): string {
   const q = c.home.soc, f = c.home.fin, lean = c.paper.lean;

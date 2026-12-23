@@ -4,6 +4,7 @@ import { has } from '../tech';
 import { TILES, tilesWithin } from '../map';
 import { canPay, ownCities, priceOf, unitsAt } from '../engine/helpers';
 import { bound } from '../engine/worldrules';
+import { irradiated, jammed } from '../engine/blast';
 import { MISSILES, MISSILE_KINDS, MISSILES_PER_TILE, missileVictims, missilesOf } from '../engine/missiles';
 import { VALUE, isTarget, styleOf } from './personality';
 
@@ -16,7 +17,7 @@ export function missileBuyAction(s: GameState, p: Player): Action | null {
   if (!kind) return null;
   if (p.res.dev - MISSILES[kind].cost.dev * priceOf(p) < 14 * priceOf(p)) return null;   // troops and upkeep first
   const home = p.capitalTile !== null && ownCities(s, p.capitalTile, p.id) > 0 ? p.capitalTile : s.tiles.findIndex((_, t) => ownCities(s, t, p.id) > 0);
-  if (home < 0 || missilesOf(s, p.id).filter((m) => m.tile === home).length >= MISSILES_PER_TILE) return null;
+  if (home < 0 || irradiated(s, home) || missilesOf(s, p.id).filter((m) => m.tile === home).length >= MISSILES_PER_TILE) return null;
   return { t: 'buyMissile', tile: home, kind };
 }
 
@@ -25,6 +26,7 @@ export function missileFireAction(s: GameState, p: Player): Action | null {
   if (s.icbm) return null;
   let best: { a: Action; v: number } | null = null;
   for (const m of missilesOf(s, p.id)) {
+    if (jammed(s, m.tile)) continue;
     for (const [t] of tilesWithin(m.tile, Math.min(MISSILES[m.kind].range, 60))) {
       if (TILES[t].kind === 'sea' && m.kind === 'SRBM') continue;
       for (const o of missileVictims(s, p.id, t)) {

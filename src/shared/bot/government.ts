@@ -6,10 +6,11 @@ import { TECH, canResearch, has, researchCost, researchSlots, type TechId } from
 import { canBuildCultural, CULTURAL_COST, INFLATION_TARGET, NEUTRAL_RATE, debtOf, finOf, goldPriceFor, inflationOf, marketIndex, stabilityOf, yieldQuote } from '../engine/finance';
 import { canPay, contested, money, ownCities, priceOf } from '../engine/helpers';
 import { styleOf } from './personality';
+import { irradiated } from '../engine/blast';
 
 const PRIORITY: Record<BotStyle, TechId[]> = {
   expansionist: ['industrialization', 'metallurgy', 'power_grid', 'banking', 'central_bank', 'rocketry', 'srbm', 'electromagnetism', 'composite_armor', 'radio', 'guided_missiles', 'naval_engineering'],
-  dictator: ['metallurgy', 'industrialization', 'power_grid', 'banking', 'central_bank', 'rocketry', 'srbm', 'solid_rocket_motors', 'irbm', 'electromagnetism', 'radio', 'guided_missiles', 'banking', 'composite_armor', 'naval_engineering', 'radar_theory'],
+  dictator: ['metallurgy', 'industrialization', 'power_grid', 'banking', 'central_bank', 'rocketry', 'srbm', 'solid_rocket_motors', 'mrbm', 'irbm', 'electromagnetism', 'radio', 'guided_missiles', 'banking', 'composite_armor', 'naval_engineering', 'radar_theory'],
   merchant: ['banking', 'industrialization', 'power_grid', 'stock_exchange', 'central_bank', 'printing', 'green_revolution', 'fine_arts', 'naval_engineering', 'rocketry', 'scientific_method', 'computing', 'nuclear_power'],
   neutral: ['printing', 'banking', 'philosophy', 'electromagnetism', 'radio', 'radar_theory', 'industrialization', 'power_grid', 'rocketry', 'fine_arts', 'scientific_method', 'central_bank', 'renewable_energy', 'computing', 'nuclear_power'],
   opportunist: ['banking', 'industrialization', 'electromagnetism', 'power_grid', 'scientific_method', 'radio', 'rocketry', 'computing', 'nuclear_power', 'metallurgy', 'central_bank', 'stock_exchange'],
@@ -57,7 +58,7 @@ export function governmentLast(s: GameState, p: Player, threatened: boolean): Ac
   const f = finOf(p);
   const style = styleOf(p);
   if (style === 'neutral' || style === 'merchant') {
-    const tile = s.tiles.findIndex((t, i) => ownCities(s, i, p.id) > 0 && !contested(s, i) && t.placedThisTurn < ownCities(s, i, p.id) && canBuildCultural(s, p, i));
+    const tile = s.tiles.findIndex((t, i) => ownCities(s, i, p.id) > 0 && !irradiated(s, i) && !contested(s, i) && t.placedThisTurn < ownCities(s, i, p.id) && canBuildCultural(s, p, i));
     if (tile >= 0 && canPay(p, CULTURAL_COST)) return { t: 'buy', item: 'cultural', tile };
   }
   if (!threatened) {

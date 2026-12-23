@@ -1,20 +1,23 @@
-// Conventional ballistic missiles: short-range (SRBM), intermediate-range (IRBM) and intercontinental (ICBM).
+// Ballistic missiles: short (SRBM), medium (MRBM), intermediate (IRBM) range and intercontinental (ICBM).
 // Researched in the weapons tree, built on your city territories in the purchasing step and fired during
 // your military turn at enemy troops or facilities in range. SAM batteries and Aegis SM-3 can intercept them.
-// (Nuclear MRBM/ICBM warheads are a separate system: see nukes.ts.)
-import { UNITS } from '../data';
-import { TILES, hexDistance, isLand } from '../map';
+// Each carries a conventional or a nuclear warhead. Armed with a nuclear one it is kept in `s.nukes` (see nukes.ts).
+import { UNITS, WARHEAD_COST, WARHEAD_TESTS } from '../data';
+import { TILES, hexDistance, isLand, isSea } from '../map';
 import { rand } from '../rng';
-import type { GameState, Missile, MissileAim, MissileKind, RaidTarget, Unit } from '../types';
-import { has, type TechId } from '../tech';
+import type { GameState, Missile, MissileAim, MissileKind, Player, RaidTarget, Unit, Warhead } from '../types';
+import { TECH_BY_ID, has, type TechId } from '../tech';
 import { missileDefense } from './airdefense';
 import { check, getPlayer, log, nameOf, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
 import { checkNotBound } from './treaties';
-import { adjustRelation } from './worldrules';
-import { news } from './helpers';
+import { adjustRelation, inForce } from './worldrules';
+import { news, soleCityOwner } from './helpers';
+import { irradiated, jammed } from './blast';
+import { warheadReady } from './warhead';
 
 export const MISSILES: Record<MissileKind, { name: string; range: number; tech: TechId; cost: { dev: number; iron: number; oil: number }; kills: number; devHit: number; samPk: number }> = {
   SRBM: { name: 'Short-range ballistic missile', range: 3, tech: 'srbm', cost: { dev: 6, iron: 2, oil: 1 }, kills: 1, devHit: 4, samPk: 0.35 },
+  MRBM: { name: 'Medium-range ballistic missile', range: 5, tech: 'mrbm', cost: { dev: 9, iron: 2, oil: 2 }, kills: 1, devHit: 5, samPk: 0.3 },
   IRBM: { name: 'Intermediate-range ballistic missile', range: 8, tech: 'irbm', cost: { dev: 12, iron: 3, oil: 2 }, kills: 2, devHit: 6, samPk: 0.25 },
   ICBM: { name: 'Intercontinental ballistic missile', range: 99, tech: 'icbm', cost: { dev: 22, iron: 5, oil: 3 }, kills: 2, devHit: 8, samPk: 0.12 },
 };
@@ -27,19 +30,82 @@ export const canBuildMissile = (s: GameState, pid: string, kind: MissileKind) =>
 export const missileRange = (kind: MissileKind) => MISSILES[kind].range;
 export const inMissileRange = (m: Missile, target: number) => hexDistance(m.tile, target, MISSILES[m.kind].range) <= MISSILES[m.kind].range;
 
-export function buyMissile(s: GameState, pid: string, tile: number, kind: MissileKind) {
+export function buyMissile(s: GameState, pid: string, tile: number, kind: MissileKind, warhead: Warhead = 'conventional') {
   check(s.phase === 'econ_purchase', 'Build missiles in the purchasing step');
   check(MISSILES[kind], 'Unknown missile');
   const p = getPlayer(s, pid);
-  check(has(p, MISSILES[kind].tech), `Research ${kind === 'SRBM' ? 'Short-Range Ballistic Missiles' : kind === 'IRBM' ? 'Intermediate-Range Ballistic Missiles' : 'Intercontinental Ballistic Missiles'} first`);
+  check(has(p, MISSILES[kind].tech), `Research ${TECH_BY_ID[MISSILES[kind].tech].name} first`);
+  if (warhead === 'nuclear') return buyNuclear(s, p, tile, kind);
   check(isLand(tile) && ownCities(s, tile, pid) > 0, 'Missiles are based on a territory with your city');
   check(withinCapitalReach(s, p, tile), 'Out of reach of your floating capital');
-  check(missilesOf(s, pid).length < MISSILE_STOCK_MAX, `At most ${MISSILE_STOCK_MAX} missiles in stock`);
-  check(missilesOf(s, pid).filter((m) => m.tile === tile).length < MISSILES_PER_TILE, `At most ${MISSILES_PER_TILE} missiles on one territory`);
+  check(!irradiated(s, tile), 'Radiation: nothing can be built here yet');
+  roomFor(s, pid, tile);
   pay(p, MISSILES[kind].cost, `a ${kind}`);
   const id = newId(s, 'm');
   (s.missiles ??= {})[id] = { id, owner: pid, kind, tile };
   log(s, `${p.name} built an ${kind} in ${TILES[tile].name}.`);
+}
+
+function roomFor(s: GameState, pid: string, tile: number) {
+  check(missilesOf(s, pid).length < MISSILE_STOCK_MAX, `At most ${MISSILE_STOCK_MAX} missiles in stock`);
+  check(missilesOf(s, pid).filter((m) => m.tile === tile).length < MISSILES_PER_TILE, `At most ${MISSILES_PER_TILE} missiles on one territory`);
+}
+
+/** Why this nation cannot fit a nuclear warhead to this missile now, or null. */
+export function noWarhead(s: GameState, p: Player, kind: MissileKind): string | null {
+  if (inForce(s, 'nuclear_test_ban')) return 'The Non-Proliferation Treaty forbids new nuclear weapons and enrichment';
+  if (!p.hasEnrichTech) return 'Requires Enrichment Technology';
+  if (!warheadReady(p, kind)) return `Needs ${WARHEAD_TESTS[kind]} successful nuclear tests for an ${kind} warhead`;
+  let centers = 0;
+  for (let t = 0; t < s.tiles.length; t++) if (soleCityOwner(s, t) === p.id) centers += s.tiles[t].enrichment;
+  return centers >= 2 ? null : 'Requires two uranium enrichment centers';
+}
+const both = (a: { dev: number; iron: number; oil: number }) => ({ ...a, dev: a.dev + WARHEAD_COST.dev, uranium: WARHEAD_COST.uranium });
+export const nuclearCost = (kind: MissileKind) => both(MISSILES[kind].cost);
+
+/** A missile with a nuclear warhead: on a territory with your city, or aboard your submarine beside your coast. */
+function buyNuclear(s: GameState, p: Player, tile: number, kind: MissileKind) {
+  const no = noWarhead(s, p, kind);
+  check(!no, no ?? '');
+  let onSub: string | undefined;
+  if (isSea(tile)) {
+    const sub = unitsAt(s, tile, p.id).find((u) => u.type === 'submarine' && !Object.values(s.nukes).some((n) => n.onSub === u.id));
+    check(sub, 'Sea-based nukes need one of your submarines (without a nuke) in that tile');
+    check(TILES[tile].neighbors.some((n) => ownCities(s, n, p.id) > 0), 'Submarine must be adjacent to your cities');
+    onSub = sub!.id;
+  } else {
+    check(ownCities(s, tile, p.id) > 0, 'Land-based nukes go on a tile with your city');
+    check(withinCapitalReach(s, p, tile), 'Out of reach of your floating capital');
+    check(!irradiated(s, tile), 'Radiation: nothing can be built here yet');
+  }
+  pay(p, nuclearCost(kind), 'a nuclear weapon');
+  const id = newId(s, 'n');
+  s.nukes[id] = { id, owner: p.id, kind, tile, onSub };
+  log(s, `${p.name} built a nuclear weapon (${kind}).`);
+}
+
+/** Purchasing step: swap the warhead of a missile. Taking a nuclear one off gives its uranium back. */
+export function armMissile(s: GameState, pid: string, id: string, warhead: Warhead) {
+  check(s.phase === 'econ_purchase', 'Warheads are changed in the purchasing step');
+  const p = getPlayer(s, pid);
+  if (warhead === 'nuclear') {
+    const m = s.missiles?.[id];
+    check(m && m.owner === pid, 'Choose one of your missiles');
+    const no = noWarhead(s, p, m!.kind);
+    check(!no, no ?? '');
+    pay(p, WARHEAD_COST, 'a nuclear warhead');
+    delete s.missiles![id];
+    s.nukes[id] = { id, owner: pid, kind: m!.kind, tile: m!.tile };
+  } else {
+    const n = s.nukes[id];
+    check(n && n.owner === pid && !n.launched, 'Choose one of your missiles');
+    check(!n.onSub, 'Bring the missile ashore first');
+    roomFor(s, pid, n.tile);
+    delete s.nukes[id];
+    (s.missiles ??= {})[id] = { id, owner: pid, kind: n.kind, tile: n.tile };
+    p.res.uranium += WARHEAD_COST.uranium;
+  }
+  log(s, `${p.name} fitted a ${warhead} warhead to an ${(s.nukes[id] ?? s.missiles![id]).kind}.`);
 }
 
 /** Who can be struck on a tile: unfriendly nations with units (or, for facilities and development, cities) there. */
@@ -57,7 +123,7 @@ function samIntercept(s: GameState, victim: string, target: number, kind: Missil
   const vp = getPlayer(s, victim);
   if (kind === 'ICBM' && !has(vp, 'hit_to_kill')) return false;
   const near = new Set([target, ...TILES[target].neighbors]);
-  const sams = Object.values(s.units).filter((u) => u.owner === victim && u.type === 'sam' && near.has(u.tile) && !u.battle && (u.salvos ?? 2) > 0).slice(0, 2);
+  const sams = Object.values(s.units).filter((u) => u.owner === victim && u.type === 'sam' && near.has(u.tile) && !u.battle && !jammed(s, u.tile) && (u.salvos ?? 2) > 0).slice(0, 2);
   for (const sam of sams) {
     sam.salvos = (sam.salvos ?? 2) - 1;
     const pk = MISSILES[kind].samPk + (has(vp, 'guided_missiles') ? 0.1 : 0);
@@ -78,6 +144,7 @@ export function fireMissile(s: GameState, pid: string, missileId: string, target
   check(m && m.owner === pid, 'Choose one of your missiles');
   check(TILES[target], 'Bad target');
   check(inMissileRange(m!, target), `${m!.kind} range is ${MISSILES[m!.kind].range} territories`);
+  check(!jammed(s, m!.tile), 'The pulse has knocked out the launchers here');
   checkNotBound(s, pid, target);
   const victims = missileVictims(s, pid, target);
   const victim = victimId && victims.includes(victimId) ? victimId : victims[0];

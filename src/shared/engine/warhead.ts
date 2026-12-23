@@ -2,13 +2,13 @@
 import { NUKE_TEST_ANGER, NUKE_TEST_COST, WARHEAD_TESTS } from '../data';
 import { TILES, isLand } from '../map';
 import { has } from '../tech';
-import type { GameState, Player } from '../types';
+import type { GameState, MissileKind, Player } from '../types';
 import { check, getPlayer, log, news, pay, soleCityOwner, systemChat } from './helpers';
 import { rand } from '../rng';
 import { adjustRelation, inForce } from './worldrules';
 
 export const warheadOf = (p: Player) => p.warhead ?? { tests: 0, ok: 0 };
-export const warheadReady = (p: Player, kind: 'MRBM' | 'ICBM') => warheadOf(p).ok >= WARHEAD_TESTS[kind];
+export const warheadReady = (p: Player, kind: MissileKind) => warheadOf(p).ok >= WARHEAD_TESTS[kind];
 
 /** Chance the next test works: every test teaches something, a success more than a fizzle, and physics helps. */
 export function testChance(p: Player) {
@@ -46,8 +46,9 @@ export function testNuke(s: GameState, pid: string) {
   const said = worked ? `☢ ${p.name} carried out a nuclear test in ${TILES[site].name}. It worked.` : `☢ ${p.name} carried out a nuclear test in ${TILES[site].name}. It fizzled.`;
   log(s, said); systemChat(s, said);
   news(s, { kind: 'nuke_test', a: pid, tone: -1, tile: site, n: w.ok, tag: worked ? 'ok' : 'fail' });
-  for (const kind of ['MRBM', 'ICBM'] as const) if (worked && w.ok === WARHEAD_TESTS[kind]) {
-    const done = `☢ ${p.name} now has a nuclear warhead that fits an ${kind}.`;
+  const fits = worked ? (Object.keys(WARHEAD_TESTS) as MissileKind[]).filter((k) => w.ok === WARHEAD_TESTS[k]) : [];
+  if (fits.length) {
+    const done = `☢ ${p.name} now has a nuclear warhead that fits: ${fits.join(', ')}.`;
     log(s, done); systemChat(s, done);
   }
 }

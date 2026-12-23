@@ -12,7 +12,7 @@ import { SectionNav, useScrollMemory } from './SideScroll';
 import { CrisisCards, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
 import { useLayoutEffect, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { padOf } from '../shared/engine/space';
-import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
+import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ICBM_STEP, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { reachAll, type PathResult } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
@@ -28,7 +28,8 @@ import { BattleView } from './BattleView';
 import { TerrainPreview } from './BattlefieldView';
 import { AirDefensePanel, SamAsat, TileAirPanel } from './AirPanel';
 import { NationCard } from './NationCard';
-import { MissileArsenal, MissileBuy, MissilesHere, StrikeCard } from './MissilePanel';
+import { jammed, outputShare } from '../shared/engine/blast';
+import { BlastNote, MissileArsenal, MissileBuy, MissilesHere, StrikeCard } from './MissilePanel';
 import { MISSILES, missileVictims } from '../shared/engine/missiles';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
@@ -43,6 +44,7 @@ import { CourtPanel } from './CourtPanel';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { TurnGuide } from './TurnGuide';
 import { MoveButtons, Pebbles } from './Pebbles';
+import { t as tr } from './i18n';
 import { markSeen, wasSeen } from './seen';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
@@ -88,7 +90,7 @@ const GROUPS: { id: string; icon: string; label: string; pages: { tab: Tab; labe
   { id: 'diplomacy', icon: '🕊', label: 'Diplomacy', pages: [{ tab: 'assembly', label: 'International' }, { tab: 'trade', label: 'Trade' }] },
   { id: 'news', icon: '💬', label: 'News', pages: [{ tab: 'chat', label: 'Chat' }] },
 ];
-type Aim = { kind: 'mrbm'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | { kind: 'missile'; missileId: string } | null;
+type Aim = { kind: 'nuke'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | { kind: 'missile'; missileId: string } | null;
 
 
 /** Paths are searched once per game state (states are never changed in place on the client), unit kind, owner and tile. */
@@ -153,7 +155,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [nationCard, setNationCard] = useState<string | null>(null);
   const [strike, setStrike] = useState<{ missileId: string; target: number } | null>(null);
   useEffect(() => { const h = (e: Event) => { setStrike(null); setAim({ kind: 'missile', missileId: (e as CustomEvent<string>).detail }); setFolded(true); }; window.addEventListener('annex:missileAim', h); return () => window.removeEventListener('annex:missileAim', h); }, []);
-  useEffect(() => { const h = (e: Event) => { setStrike(null); setAim({ kind: 'mrbm', nukeId: (e as CustomEvent<string>).detail }); setFolded(true); }; window.addEventListener('annex:nukeAim', h); return () => window.removeEventListener('annex:nukeAim', h); }, []);
+  useEffect(() => { const h = (e: Event) => { setStrike(null); setAim({ kind: 'nuke', nukeId: (e as CustomEvent<string>).detail }); setFolded(true); }; window.addEventListener('annex:nukeAim', h); return () => window.removeEventListener('annex:nukeAim', h); }, []);
   const [icbmTargets, setIcbmTargets] = useState<Record<string, number>>({});
   const [openBattle, setOpenBattle] = useState<string | null>(null);
   const [terrainTile, setTerrainTile] = useState<number | null>(null);
@@ -218,14 +220,14 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     const n = s.nukes[aim.nukeId];
     if (!n) return new Set<number>();
     if (aim.kind === 'nukeMove') return new Set(TILES[n.tile].neighbors);
-    return new Set(tilesWithin(n.tile, aim.kind === 'mrbm' ? MRBM_RANGE : ICBM_STEP).keys());
+    return new Set(tilesWithin(n.tile, aim.kind === 'nuke' ? Math.min(MISSILES[n.kind].range, 60) : ICBM_STEP).keys());
   }, [aim, s.nukes, s.missiles, s.units]);
 
   const onTile = async (t: number) => {
     if (aim) {
       if (!aimSet.has(t)) { setAim(null); return; }
       if (aim.kind === 'missile') { setStrike({ missileId: aim.missileId, target: t }); setAim(null); return; }
-      if (aim.kind === 'mrbm') { if (confirm(`Fire MRBM at ${TILES[t].name}? This cannot be undone.`)) await act({ t: 'launchMRBM', nukeId: aim.nukeId, target: t }); }
+      if (aim.kind === 'nuke') { if (confirm(tr(`Fire a nuclear ${s.nukes[aim.nukeId]?.kind} at ${TILES[t].name}? This cannot be undone.`))) await act({ t: 'launchNuke', nukeId: aim.nukeId, target: t }); }
       else if (aim.kind === 'icbm') setIcbmTargets({ ...icbmTargets, [aim.nukeId]: t });
       else await act({ t: 'moveNuke', nukeId: aim.nukeId, dest: t });
       setAim(null);
@@ -528,7 +530,7 @@ function Banner({ s, me, placing, aim }: { s: GameState; me: string; placing: Un
   // only what this player has to do: who everybody waits for stands in the turn bar
   let text = '';
   if (aim?.kind === 'missile') text = 'Pick a target: highlighted territories hold enemy forces in range. Tap elsewhere to cancel.';
-  else if (aim) text = aim.kind === 'nukeMove' ? 'Click an adjacent tile to move the nuke' : `Click a target tile (range ${aim.kind === 'mrbm' ? MRBM_RANGE : ICBM_STEP}). Click elsewhere to cancel.`;
+  else if (aim) text = aim.kind === 'nukeMove' ? 'Click an adjacent tile to move the nuke' : `Click a target tile (range ${aim.kind === 'nuke' ? MISSILES[s.nukes[aim.nukeId]?.kind ?? 'SRBM'].range : ICBM_STEP}). Click elsewhere to cancel.`;
   else if (s.phase === 'gameover') text = s.winReason ?? 'Game over';
   else if (s.icbm) text = `☢ ICBM exchange — ${s.icbm.step === 'respond' ? 'responding' : 'steering'}: ${name(s.icbm.order[s.icbm.cursor])}`;
   else if (s.phase === 'setup_resources') text = s.hostId === me ? 'Review the resource layout (G/I/O), then confirm.' : '';
@@ -627,7 +629,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
     }
     if (st.step !== 'respond' && mine) {
       const flying = st.launched.filter((id) => s.nukes[id]?.owner === p.id);
-      parts.push(<div key="im" className="section"><h3><Icon n="missile" size={14} />Steer your ICBMs ({st.step === 'move1' ? 'first' : 'second'} 4 tiles)</h3>
+      parts.push(<div key="im" className="section"><h3><Icon n="missile" size={14} />{`Steer your ICBMs (${st.step === 'move1' ? 'first' : 'second'} ${ICBM_STEP} tiles)`}</h3>
         {flying.map((id) => <div key={id} className="row" style={{ fontSize: 13 }}>
           <span className="grow">☢ over {TILES[s.nukes[id].tile].name} → {icbmTargets[id] !== undefined ? TILES[icbmTargets[id]].name : '(stay)'}</span>
           <button className="small" onClick={() => setAim({ kind: 'icbm', nukeId: id })}>Aim</button></div>)}
@@ -778,7 +780,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
             <div key={n.id} className="row msl-row">
               <span className="grow">☢ {n.kind} · {name(n.owner)}{n.onSub ? ' (on sub)' : ''}{n.launched ? ' · in flight' : ''}</span>
               {n.owner === p.id && !n.launched && (s.phase === 'mil_move' && s.moveCursor === p.id || s.phase === 'mil_noncombat') && !s.icbm && (
-                n.kind === 'MRBM' ? <button className="small danger" onClick={() => setAim({ kind: 'mrbm', nukeId: n.id })}>Fire</button>
+                n.kind !== 'ICBM' ? <button className="small danger" disabled={!n.onSub && jammed(s, tile)} data-why="The pulse has knocked out the launchers here" onClick={() => setAim({ kind: 'nuke', nukeId: n.id })}>Fire</button>
                   : <HoldButton ms={1400} tip="Launch this ICBM. Other nations may respond." onConfirm={() => act({ t: 'launchICBMs', nukeIds: [n.id] })}>Launch</HoldButton>)}
               {n.owner === p.id && s.phase === 'mil_noncombat' && !n.onSub && <button className="small" onClick={() => setAim({ kind: 'nukeMove', nukeId: n.id })}>Move</button>}
               {n.owner !== p.id && isLand(tile) && s.phase.startsWith('mil_') && <button className="small" onClick={() => act({ t: 'stealNuke', nukeId: n.id })}>Seize</button>}
@@ -864,6 +866,7 @@ const DEPOSIT_NAME = { grain: 'Fertile farmland', iron: 'Iron ore', oil: 'Oil fi
 function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
   const t = TILES[tile], ts = s.tiles[tile];
   if (t.kind === 'sea') return <div className="tileinfo"><span className="muted">Open sea · no resources. Ships are built here from a neighbouring city tile.</span></div>;
+  const share = outputShare(s, tile);
   const myCities = ts.cities[p.id] ?? 0;
   const owners = Object.values(ts.cities).filter((n) => n > 0).length;
   const has = SOURCES.filter((k) => tileYield(t.deposit, t.richness, ts.sources[k], k) > 0);
@@ -875,6 +878,7 @@ function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
   const wellName = k === 'oil' ? 'oil well' : k === 'iron' ? 'iron mine' : 'farmland';
   return (
     <div className="tileinfo">
+      <BlastNote s={s} tile={tile} />
       <CityValue s={s} me={p.id} tile={tile} />
       <ControlNote s={s} tile={tile} />
       {s.players.filter((x) => padOf(s, x) === tile).map((x) => <div key={x.id} className="padnote"><span aria-hidden>🚀</span> <span>{'Launch pad'}</span> <span className="cn-nation"><i style={{ background: x.color }} /><span data-notr>{x.name}</span></span></div>)}
@@ -886,10 +890,10 @@ function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <span className="muted">Produces</span>
-        {has.length ? has.map((k) => <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} /><b>+{tileYield(t.deposit, t.richness, ts.sources[k], k)}</b></span>)
+        {has.length ? has.map((k) => <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} /><b>+{tileYield(t.deposit, t.richness, ts.sources[k], k) * share}</b></span>)
           : <span>nothing yet</span>}
-        <span className="row" style={{ gap: 3 }}><Icon n="dev" size={14} /><b>+2</b><span className="muted">per city</span></span>
-        {ts.enrichment > 0 && <span className="row" style={{ gap: 3 }}><Icon n="uranium" size={14} /><b>+{ts.enrichment}</b></span>}
+        <span className="row" style={{ gap: 3 }}><Icon n="dev" size={14} /><b>+{2 * share}</b><span className="muted">per city</span></span>
+        {ts.enrichment > 0 && <span className="row" style={{ gap: 3 }}><Icon n="uranium" size={14} /><b>+{ts.enrichment * share}</b></span>}
       </div>
       <span className="muted" style={{ fontSize: 12 }}>{has.length || ts.enrichment ? collect : 'No natural resources on this tile.'}</span>
       {Object.values(ts.bunkers).some((n) => n) && <span style={{ fontSize: 12 }}>{Object.entries(ts.bunkers).filter(([, n]) => n).map(([o, n]) => `${s.players.find((x) => x.id === o)?.name ?? o} bunkers ×${n} `)}</span>}
@@ -912,7 +916,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
   const t = TILES[tile];
   const mine = s.tiles[tile].cities[p.id] ?? 0;
   const contested = Object.keys(s.tiles[tile].cities).filter((o) => s.tiles[tile].cities[o] > 0).length > 1;
-  const items: { item: BuyItem; label: string; cost: Partial<Record<string, number>>; via?: number; nukeKind?: 'MRBM' | 'ICBM' }[] = [];
+  const items: { item: BuyItem; label: string; cost: Partial<Record<string, number>>; via?: number }[] = [];
   if (isLand(tile) && mine > 0 && !contested) {
     for (const u of UNIT_ORDER) if (UNITS[u].domain !== 'sea' && (u !== 'sam' || p.tech?.sam)) items.push({ item: u, label: UNITS[u].name, cost: UNITS[u].cost });
     if (total < t.cap) items.push({ item: 'city', label: `City (#${total + 1})`, cost: cityCost(total) });
@@ -957,7 +961,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
         {items.map((it, i) => (
           <div key={i} style={{ display: 'contents' }}>
             <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <Cost c={it.cost} have={p.res} />{UNITS[it.item as UnitType] && <small className="muted upk" data-tip="Upkeep: development paid every turn to keep this unit"><Icon n="upkeep" size={12} />{money(UNITS[it.item as UnitType].upkeep * priceOf(p))}</small>}{it.item === 'city' && newPeople !== null && <small className="popgain" data-tip="A new city brings people: your population grows by this much at the next turn"><Icon n="people" size={12} /><span data-notr>+{newPeople >= 1 ? newPeople.toFixed(1) : newPeople.toFixed(2)}M</span></small>}</span>
-            <button className={'small' + (!canAfford(it.cost, p.res) ? ' cantpay' : UNITS[it.item as UnitType] && slotsLeft > 0 ? ' primary pulse' : '')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via, nukeKind: it.nukeKind })}>Buy</button>
+            <button className={'small' + (!canAfford(it.cost, p.res) ? ' cantpay' : UNITS[it.item as UnitType] && slotsLeft > 0 ? ' primary pulse' : '')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via })}>Buy</button>
           </div>))}
       </div>
       {independents.length > 0 && isLand(tile) && mine > 0 && (

@@ -22,9 +22,8 @@ import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battle
 import { redactLog, wegoView } from '../wego/view';
 import { aimSatellite, coveredBy, launchAsat, buildLaunchPad, launchSatellite, testLaunch, observedTiles, researchSpace } from './space';
 import { testNuke } from './warhead';
-import { missileAlarm } from './arsenal';
-import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
-import { buyMissile, fireMissile } from './missiles';
+import { icbmMove, icbmRespond, launchICBMs, launchNuke, moveNuke, stealNuke } from './nukes';
+import { armMissile, buyMissile, fireMissile } from './missiles';
 import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
 import { resolveIndependentGifts } from './independents';
 import { declineTreaty, proposeTreaty, renounceTreaty, signTreaty } from './treaties';
@@ -120,7 +119,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'quantitativeEasing': requireAlive(s, pid); return quantitativeEasing(s, pid, a.amount);
     case 'buildLaunchPad': requireAlive(s, pid); return buildLaunchPad(s, pid, a.tile);
     case 'testLaunch': requireAlive(s, pid); return testLaunch(s, pid, a.orbit);
-    case 'testNuke': requireAlive(s, pid); testNuke(s, pid); return missileAlarm(s);
+    case 'testNuke': requireAlive(s, pid); return testNuke(s, pid);
     case 'launchSatellite': return launchSatellite(s, pid, a.kind, a.tile);
     case 'aimSatellite': return aimSatellite(s, pid, a.satId, a.tile);
     case 'callReferendum': requireAlive(s, pid); return callReferendum(s, pid, a.tile);
@@ -164,8 +163,9 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'doneMoving': requireAlive(s, pid); return setDoneMoving(s, pid, !!a.done);
     case 'sack': return sackCapital(s, pid, a.unitId);
     case 'capitalToGeneral': return capitalToGeneral(s, pid, a.generalId);
-    case 'launchMRBM': return launchMRBM(s, pid, a.nukeId, a.target);
-    case 'buyMissile': return buyMissile(s, pid, a.tile, a.kind);
+    case 'launchNuke': return launchNuke(s, pid, a.nukeId, a.target);
+    case 'buyMissile': return buyMissile(s, pid, a.tile, a.kind, a.warhead);
+    case 'armMissile': return armMissile(s, pid, a.id, a.warhead);
     case 'fireMissile': return fireMissile(s, pid, a.missileId, a.target, a.aim, a.victim);
     case 'launchICBMs': return launchICBMs(s, pid, a.nukeIds);
     case 'icbmRespond': return icbmRespond(s, pid, a.nukeIds);

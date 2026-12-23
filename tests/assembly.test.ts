@@ -53,7 +53,7 @@ describe('World Assembly', () => {
     let t = s;
     for (let i = 0; i < 3; i++) t = must(t, 'p1', { t: 'buy', item: 'infantry', tile: cap });
     expect(applyAction(t, 'p1', { t: 'buy', item: 'infantry', tile: cap }).ok).toBe(false);
-    expect(applyAction(s, 'p1', { t: 'buy', item: 'nuke', tile: cap, nukeKind: 'MRBM' }).ok).toBe(false);
+    expect(applyAction(s, 'p1', { t: 'buyMissile', tile: cap, kind: 'MRBM', warhead: 'nuclear' }).ok).toBe(false);
   });
 });
 

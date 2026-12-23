@@ -1,132 +1,154 @@
 // Ballistic missiles, conventional and nuclear, in one place: what each can reach and whom it alarms, the arsenal
 // with Fire buttons, nuclear tests, building missiles on a city
 // territory, and choosing what to strike once a target territory is picked on the map.
-import type { ArsenalId, GameState, MissileAim, MissileKind, Player } from '../shared/types';
-import { NUKE_COST, WARHEAD_TESTS } from '../shared/data';
+import type { GameState, MissileAim, MissileKind, Player, Warhead } from '../shared/types';
+import { WARHEAD_COST, WARHEAD_TESTS } from '../shared/data';
 import { TILES } from '../shared/map';
 import { has, TECH_BY_ID } from '../shared/tech';
-import { MISSILES, MISSILE_KINDS, MISSILE_STOCK_MAX, MISSILES_PER_TILE, missileVictims, missilesOf } from '../shared/engine/missiles';
+import { MISSILES, MISSILE_KINDS, MISSILE_STOCK_MAX, MISSILES_PER_TILE, missileVictims, missilesOf, noWarhead, nuclearCost } from '../shared/engine/missiles';
 import { RAID_LABEL, raidTargetsAt, unitsAt, ownCities } from '../shared/engine/helpers';
-import { ARSENAL, developed, nationsInRange, type ArsenalKind } from '../shared/engine/arsenal';
-import { ownedEnrichment } from '../shared/engine/economy';
-import { warheadOf, warheadReady } from '../shared/engine/warhead';
-import type { ReactNode } from 'react';
+import { MISSILE_ANGER, nationsInRange } from '../shared/engine/arsenal';
+import { empTurns, hotTurns, irradiated, jammed, rebuildTurns } from '../shared/engine/blast';
+import { warheadOf } from '../shared/engine/warhead';
+import { useState, type ReactNode } from 'react';
 import { act } from './net';
 import { Cost, canAfford } from './help';
-import { HoldButton } from './motion';
-import { NuclearTests, WarheadHint } from './NuclearPanel';
+import { Glide, HoldButton } from './motion';
+import { NuclearTests } from './NuclearPanel';
 
 const canFireNow = (s: GameState, me: string) => !s.icbm && ((s.phase === 'mil_move' && s.moveCursor === me) || s.phase === 'mil_noncombat');
-const far = (n: number) => (n >= 99 ? '∞' : String(n));
-const range = (k: MissileKind) => far(MISSILES[k].range);
+const range = (k: MissileKind) => (MISSILES[k].range >= 99 ? '∞' : String(MISSILES[k].range));
 export const aimMissile = (id: string) => window.dispatchEvent(new CustomEvent('annex:missileAim', { detail: id }));
 const aimNuke = (id: string) => window.dispatchEvent(new CustomEvent('annex:nukeAim', { detail: id }));
 
 /** Nations a missile kind can reach from your cities, and what developing it does (or did) to relations. */
-export function InRange({ s, p, k }: { s: GameState; p: Player; k: ArsenalKind }) {
-  const all = nationsInRange(s, p.id, k.range), done = developed(p, k.id);
+export function InRange({ s, p, k }: { s: GameState; p: Player; k: MissileKind }) {
+  const all = nationsInRange(s, p.id, MISSILES[k].range), done = has(p, MISSILES[k].tech);
   return (
     <small className="msl-reach">
       {all.length ? <><span className="muted">{'In range'}</span>
         {all.map((id) => { const o = s.players.find((x) => x.id === id)!; return <span key={id} className="cn-nation"><i style={{ background: o.color }} /><span data-notr>{o.name}</span></span>; })}
-        {!done && <span className="msl-anger" data-tip="When you develop this missile, relations with every nation in its range fall by this much. Nations that come within range later react too.">{`relations −${k.anger}`}</span>}</>
+        {!done && <span className="msl-anger" data-tip="When you develop this missile, relations with every nation in its range fall by this much. Nations that come within range later react too.">{`relations −${MISSILE_ANGER[k]}`}</span>}</>
         : <span className="muted">{'No nation in range'}</span>}
     </small>
   );
 }
-export const arsenalOfTech = (tech: string) => ARSENAL.find((k) => !k.nuclear && MISSILES[k.id as MissileKind].tech === tech);
+export const missileOfTech = (tech: string) => MISSILE_KINDS.find((k) => MISSILES[k].tech === tech);
 
-/** The missile list: one row for each kind, shortest range first. Tap a row for its cost and what it needs. */
+/** The missile list: one row for each kind, shortest range first. Tap a row for its costs and what it needs. */
 function Kinds({ s, p }: { s: GameState; p: Player }) {
-  const stock = (id: ArsenalId) => (id === 'MRBM' || id === 'NICBM')
-    ? Object.values(s.nukes).filter((n) => n.owner === p.id && n.kind === (id === 'MRBM' ? 'MRBM' : 'ICBM')).length
-    : missilesOf(s, p.id).filter((m) => m.kind === id).length;
+  const nukes = Object.values(s.nukes).filter((n) => n.owner === p.id), plain = missilesOf(s, p.id), tests = warheadOf(p).ok;
   return (
     <div className="msl-list">
-      {ARSENAL.map((k) => {
-        const ok = developed(p, k.id), n = stock(k.id), nk = k.id === 'MRBM' ? 'MRBM' : 'ICBM', need = WARHEAD_TESTS[nk];
-        const spec = k.nuclear ? null : MISSILES[k.id as MissileKind];
+      {MISSILE_KINDS.map((k) => {
+        const spec = MISSILES[k], ok = has(p, spec.tech), need = WARHEAD_TESTS[k], hot = tests >= need;
+        const n = plain.filter((m) => m.kind === k).length, nn = nukes.filter((m) => m.kind === k).length;
         return (
-          <details key={k.id} className={'msl-kind' + (ok ? ' ok' : '')}>
+          <details key={k} className={'msl-kind' + (ok || nn ? ' ok' : '')}>
             <summary>
               <span className="msl-top">
-                <b>{k.nuclear ? '☢ ' : '🚀 '}<span data-notr>{k.label}</span></b>
-                <small className="muted">{k.nuclear ? 'nuclear' : 'conventional'}</small>
-                <small className="grow">{'range'} <span data-notr>{far(k.range)}</span></small>
-                {ok ? <span className="msl-n" data-tip="Missiles you have"><span data-notr>×{n}</span></span>
-                  : k.nuclear && p.hasEnrichTech ? <span className="wdots" data-tip="Successful nuclear tests / tests this warhead needs">{Array.from({ length: need }, (_, i) => <i key={i} className={i < warheadOf(p).ok ? 'on' : ''} />)}</span>
-                  : <span aria-hidden>🔒</span>}
+                <b data-notr>{k}</b>
+                <small className="grow">{'range'} <span data-notr>{range(k)}</span></small>
+                {ok ? <span className="msl-n" data-tip="Missiles with a conventional warhead"><span data-notr>🚀 ×{n}</span></span> : <span aria-hidden>🔒</span>}
+                {hot || nn ? <span className="msl-n nuke" data-tip="Missiles with a nuclear warhead"><span data-notr>☢ ×{nn}</span></span>
+                  : <span className="wdots" data-tip="Successful nuclear tests / tests this warhead needs">{Array.from({ length: need }, (_, i) => <i key={i} className={i < tests ? 'on' : ''} />)}</span>}
               </span>
               <InRange s={s} p={p} k={k} />
             </summary>
             <div className="msl-more">
-              <small>{spec ? TECH_BY_ID[spec.tech].effect : 'Destroys half of the cities and troops on the territory it hits.'}</small>
-              {!ok && <small className="muted">{spec ? <>{'Research'}: <span>{TECH_BY_ID[spec.tech].name}</span></>
-                : `Needs ${need} successful nuclear tests for an ${nk} warhead`}</small>}
-              <span className="row" style={{ gap: 6, fontSize: 12 }}><span className="muted">{'Cost of one'}</span> <Cost c={spec ? spec.cost : NUKE_COST} have={p.res} /></span>
+              <small>{TECH_BY_ID[spec.tech].effect}</small>
+              {!ok && <small className="muted">{'Research'}: <span>{TECH_BY_ID[spec.tech].name}</span></small>}
+              <span className="row" style={{ gap: 6, fontSize: 12 }}><span className="muted">{'Conventional'}</span> <Cost c={spec.cost} have={p.res} /></span>
+              <span className="row" style={{ gap: 6, fontSize: 12 }}><span className="muted">☢ {'Nuclear'}</span> <Cost c={nuclearCost(k)} have={p.res} /></span>
+              {!hot && <small className="muted">{`Needs ${need} successful nuclear tests for an ${k} warhead`}</small>}
             </div>
           </details>
         );
       })}
+      <small className="muted">{'A nuclear warhead destroys half of the cities and troops it hits. Radiation stops all production there and next door until it is rebuilt, and the pulse kills radars, air defence and vehicles.'}</small>
     </div>
   );
 }
 
-/** Military tab: every ballistic missile, yours to fire, and the nuclear tests. */
+/** Military tab: every ballistic missile, yours to arm and fire, and the nuclear tests. */
 export function MissileArsenal({ s, p }: { s: GameState; p: Player }) {
   const mine = missilesOf(s, p.id), nukes = Object.values(s.nukes).filter((n) => n.owner === p.id && !n.launched);
-  const any = ARSENAL.some((k) => developed(p, k.id));
   return (
     <div className="section"><h3>🚀 {'Ballistic missiles'}</h3>
       <Kinds s={s} p={p} />
       <div className="msl-part"><b>{'Your missiles'}{mine.length > 0 && <small className="muted" data-notr> {mine.length}/{MISSILE_STOCK_MAX}</small>}</b>
-        {!mine.length && !nukes.length && <small className="muted">{any
+        {!mine.length && !nukes.length && <small className="muted">{MISSILE_KINDS.some((k) => has(p, MISSILES[k].tech))
           ? 'Build missiles on one of your city territories in the purchasing step (tap the territory → Build).'
           : 'Research Short-Range Ballistic Missiles under Nation → Science (Weapons) to start.'}</small>}
-        {mine.map((m) => <Row key={m.id} s={s} p={p} id={m.id} kind={m.kind} where={TILES[m.tile].name} />)}
-        {nukes.map((n) => <Row key={n.id} s={s} p={p} id={n.id} kind={n.kind} where={TILES[n.tile].name} nuclear />)}
+        {mine.map((m) => <Row key={m.id} s={s} p={p} id={m.id} kind={m.kind} tile={m.tile} />)}
+        {nukes.map((n) => <Row key={n.id} s={s} p={p} id={n.id} kind={n.kind} tile={n.tile} nuclear sub={!!n.onSub} />)}
       </div>
       <NuclearTests s={s} p={p} />
     </div>
   );
 }
 
-/** One missile with its Fire button (a nuclear ICBM is launched first and steered afterwards). */
-function Row({ s, p, id, kind, where, nuclear }: { s: GameState; p: Player; id: string; kind: string; where: string; nuclear?: boolean }) {
-  const fire = canFireNow(s, p.id), wait = 'Fire during your military turn (movement or regroup)';
+/** One missile: change its warhead in the purchasing step, fire it in the military turn (a nuclear ICBM is launched first and steered afterwards). */
+function Row({ s, p, id, kind, tile, nuclear, sub }: { s: GameState; p: Player; id: string; kind: MissileKind; tile: number; nuclear?: boolean; sub?: boolean }) {
+  const dead = !sub && jammed(s, tile), fire = canFireNow(s, p.id) && !dead;
+  const wait = dead ? 'The pulse has knocked out the launchers here' : 'Fire during your military turn (movement or regroup)';
+  const no = nuclear ? (sub ? 'Bring the missile ashore first' : null) : noWarhead(s, p, kind);
   return (
     <div className="row msl-row">
-      <span className="grow">{nuclear ? '☢ ' : ''}<b data-notr>{kind}</b> <span className="muted">· <span>{where}</span></span></span>
-      {nuclear && kind === 'ICBM' ? <HoldButton ms={1400} disabled={!fire} tip={fire ? 'Launch this ICBM. Other nations may respond.' : wait} onConfirm={() => act({ t: 'launchICBMs', nukeIds: [id] })}>Launch</HoldButton>
+      <span className="grow">{nuclear ? '☢' : '🚀'} <b data-notr>{kind}</b> <span className="muted">· <span>{TILES[tile].name}</span></span></span>
+      {s.phase === 'econ_purchase'
+        ? <button className={'small' + (!nuclear && !no && !canAfford(WARHEAD_COST, p.res) ? ' cantpay' : '')} disabled={!!no} data-why={no ?? undefined}
+          data-tip={nuclear ? 'Take the nuclear warhead off. Its uranium comes back.' : 'Fit a nuclear warhead: 8 development and 6 uranium.'}
+          onClick={() => act({ t: 'armMissile', id, warhead: nuclear ? 'conventional' : 'nuclear' })}>{nuclear ? 'Make conventional' : '☢ Fit nuclear'}</button>
+        : nuclear && kind === 'ICBM' ? <HoldButton ms={1400} disabled={!fire} tip={fire ? 'Launch this ICBM. Other nations may respond.' : wait} onConfirm={() => act({ t: 'launchICBMs', nukeIds: [id] })}>Launch</HoldButton>
         : <button className="small danger" disabled={!fire} data-why={wait} data-tip={fire ? 'Pick a target territory on the map' : wait} onClick={() => (nuclear ? aimNuke(id) : aimMissile(id))}>{'Fire'}</button>}
     </div>
   );
 }
 
-/** Territory panel: build a missile here, conventional or nuclear (your city territory, or your submarine by your coast). */
+/** Territory panel: build a missile here and choose its warhead (your city territory, or your submarine by your coast). */
 export function MissileBuy({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
+  const [pick, setPick] = useState<Warhead>('conventional');
   if (s.phase !== 'econ_purchase') return null;
-  const sea = TILES[tile].kind === 'sea', cities = s.tiles[tile].cities;
+  const sea = TILES[tile].kind === 'sea';
   if (sea ? !unitsAt(s, tile, p.id).some((u) => u.type === 'submarine') || !TILES[tile].neighbors.some((n) => ownCities(s, n, p.id) > 0) : ownCities(s, tile, p.id) === 0) return null;
-  const kinds = sea ? [] : MISSILE_KINDS.filter((k) => has(p, MISSILES[k].tech));
-  const enriched = p.hasEnrichTech && ownedEnrichment(s, p.id) >= 2 && !Object.keys(cities).some((o) => o !== p.id && cities[o] > 0);
-  const nukes = enriched ? (['MRBM', 'ICBM'] as const).filter((k) => warheadReady(p, k)) : [];
-  if (!kinds.length && !enriched) return null;
+  const kinds = MISSILE_KINDS.filter((k) => has(p, MISSILES[k].tech));
+  if (!kinds.length || (sea && !kinds.some((k) => !noWarhead(s, p, k)))) return null;
+  const nuclear = sea || pick === 'nuclear';
   const here = missilesOf(s, p.id).filter((m) => m.tile === tile).length;
   const full = here >= MISSILES_PER_TILE || missilesOf(s, p.id).length >= MISSILE_STOCK_MAX;
+  const hot = !sea && irradiated(s, tile);
   return (
-    <div className="section"><h3>🚀 {'Missiles'} {!sea && <span className="muted" style={{ textTransform: 'none' }} data-notr>· {here}/{MISSILES_PER_TILE}</span>}</h3>
+    <div className="section"><h3>🚀 {'Missiles'} {!nuclear && <span className="muted" style={{ textTransform: 'none' }} data-notr>· {here}/{MISSILES_PER_TILE}</span>}</h3>
+      {sea ? <small className="muted">☢ {'Nuclear warhead'} · {'on a submarine'}</small> : <Glide className="seg">
+        <button className={!nuclear ? 'on' : ''} onClick={() => setPick('conventional')}>{'Conventional'}</button>
+        <button className={nuclear ? 'on' : ''} onClick={() => setPick('nuclear')}>☢ {'Nuclear'}</button>
+      </Glide>}
       <div className="buildgrid">
-        {kinds.map((k) => <div key={k} style={{ display: 'contents' }}>
-          <span className="row" style={{ gap: 6 }}><b data-notr>{k}</b> <small className="muted">{'range'} <span data-notr>{range(k)}</span></small> <Cost c={MISSILES[k].cost} have={p.res} /></span>
-          <button className="small" disabled={full} data-why={'No more missile room here (4 per territory, 12 in all)'} onClick={() => act({ t: 'buyMissile', tile, kind: k })}>{'Buy'}</button>
-        </div>)}
-        {nukes.map((k) => <div key={'n' + k} style={{ display: 'contents' }}>
-          <span className="row" style={{ gap: 6 }}><b>☢ <span data-notr>{k}</span></b> <small className="muted">{'range'} <span data-notr>{far(ARSENAL.find((x) => x.id === (k === 'MRBM' ? 'MRBM' : 'NICBM'))!.range)}</span>{sea && <> · {'on a submarine'}</>}</small> <Cost c={NUKE_COST} have={p.res} /></span>
-          <button className={'small' + (canAfford(NUKE_COST, p.res) ? '' : ' cantpay')} onClick={() => act({ t: 'buy', item: 'nuke', tile, nukeKind: k })}>{'Buy'}</button>
-        </div>)}
+        {kinds.map((k) => {
+          const cost = nuclear ? nuclearCost(k) : MISSILES[k].cost;
+          const no = hot ? 'Radiation: nothing can be built here yet' : nuclear ? noWarhead(s, p, k) : full ? 'No more missile room here (4 per territory, 12 in all)' : null;
+          return <div key={k} style={{ display: 'contents' }}>
+            <span className="row" style={{ gap: 6 }}><b data-notr>{k}</b> <small className="muted">{'range'} <span data-notr>{range(k)}</span></small> <Cost c={cost} have={p.res} /></span>
+            <button className={'small' + (canAfford(cost, p.res) ? '' : ' cantpay')} disabled={!!no} data-why={no ?? undefined} onClick={() => act({ t: 'buyMissile', tile, kind: k, warhead: nuclear ? 'nuclear' : 'conventional' })}>{'Buy'}</button>
+          </div>;
+        })}
       </div>
-      <WarheadHint s={s} p={p} />
+      {nuclear && <small className="muted">{'Upkeep of a nuclear missile: 4 development a turn.'}</small>}
+      {nuclear && kinds.every((k) => noWarhead(s, p, k)) && <small className="muted">{noWarhead(s, p, kinds[0])}</small>}
+    </div>
+  );
+}
+
+/** What a nuclear explosion left on a territory, and for how long. */
+export function BlastNote({ s, tile }: { s: GameState; tile: number }) {
+  const hot = hotTurns(s, tile), all = rebuildTurns(s, tile), emp = empTurns(s, tile);
+  if (!hot && !all && !emp) return null;
+  return (
+    <div className="blastnote">
+      {hot > 0 && <span><b>☢ {'Radiation'}</b> {`no production or building for ${hot} turns`}</span>}
+      {all > hot && <span><b>🏗 {'Rebuilding'}</b> {hot ? `then half output for ${all - hot} turns` : `half output for ${all} turns`}</span>}
+      {emp > 0 && <span><b>⚡ {'EMP'}</b> {`radars, air defence, airbases, missiles and vehicles are dead for ${emp} turns`}</span>}
     </div>
   );
 }

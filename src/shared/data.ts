@@ -90,10 +90,15 @@ export const WAR_COST: Record<UnitType, { grain?: number; iron?: number; oil?: n
 };
 export const WAR_SHORT_DEV = 2;
 export const BUNKER_COST = { dev: 20, grain: 4, iron: 4, oil: 4 };
-export const NUKE_COST = { dev: 12, uranium: 6 };
+/** A nuclear warhead, on top of the missile that carries it. */
+export const WARHEAD_COST = { dev: 8, uranium: 6 };
+/** Around ground zero (0), its neighbours (1) and theirs (2): turns of radiation, of rebuilding after it, and of EMP. */
+export const BLAST = [{ hot: 8, rebuild: 6, emp: 3 }, { hot: 4, rebuild: 4, emp: 2 }, { hot: 0, rebuild: 0, emp: 1 }];
+/** What using a nuclear weapon costs in relations: with nations hit, and with everyone else. */
+export const NUKE_USE_ANGER = { hit: 40, others: 15 };
 /** Nuclear tests that must succeed before a warhead fits a missile. History's first devices were far too big for one:
  *  it took most nations about four tests to reach a missile warhead, and more to shrink it for a long-range missile. */
-export const WARHEAD_TESTS = { MRBM: 3, ICBM: 5 } as const;
+export const WARHEAD_TESTS = { SRBM: 3, MRBM: 3, IRBM: 4, ICBM: 5 } as const;
 export const NUKE_TEST_COST = { dev: 8, uranium: 2 };
 /** What every other nation's opinion of a testing nation drops by, each test. */
 export const NUKE_TEST_ANGER = 5;
@@ -155,8 +160,8 @@ export const MAX_BUNKERS = 3;
 export const BUNKER_CAPACITY = 4;
 export const TRANSPORT_CAPACITY = 4;
 export const CARRIER_CAPACITY = 4;
-export const MRBM_RANGE = 4;
-export const ICBM_STEP = 4;
+/** A nuclear ICBM is steered twice, this far each time: together anywhere on Earth. */
+export const ICBM_STEP = 9;
 export const MAX_TACTICAL_PIECES = 32;
 
 export const STARTER_KITS: StarterKit[] = [

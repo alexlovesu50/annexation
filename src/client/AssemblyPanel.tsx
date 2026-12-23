@@ -3,7 +3,7 @@
 import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player, Proposal, ResolutionKind, Vote } from '../shared/types';
-import { COUNCIL_FROM, SESSION_EVERY, councilOf, embassyCost, nextSession, sessionOpen, tally } from '../shared/engine/assembly';
+import { COUNCIL_FROM, SESSION_EVERY, councilOf, embassyCost, nextSession, sessionOpen, strikesOf, tally } from '../shared/engine/assembly';
 import {
   FIELD_NAME, RESOLUTIONS, RESOLUTION_ORDER, hasEmbassy, inForce, influenceOf, relationLabel, relationOf, sanctioned, votesOf, type Field,
 } from '../shared/engine/worldrules';
@@ -50,7 +50,7 @@ function Session({ s, p }: { s: GameState; p: Player }) {
         <span data-tip="Soft power: culture, great works of art, embassies and aid given.">Influence</span>
         <b>{influenceOf(p)}</b>
       </div>
-      <div className="council" data-tip="Permanent members of the Security Council can veto a new seat. The first members are the nations with the most votes at the first session from turn 10; more join by a two-thirds vote. A seat is lost under sanctions. Diplomatic victory needs one.">
+      <div className="council" data-tip="Permanent members of the Security Council can veto a new seat. The first members are the nations with the most votes at the first session from turn 10; more join by a two-thirds vote. A seat is lost under sanctions, or by a two-thirds vote after using a nuclear weapon. Diplomatic victory needs one.">
         <span>🛡 {'Security Council'}</span>
         {councilOf(s).length ? councilOf(s).map((id) => { const n = s.players.find((x) => x.id === id); return n ? <span key={id} className="chip"><span className="swatch" style={{ background: n.color }} />{n.name}</span> : null; })
           : <span className="muted">{`Founded on turn ${Math.max(COUNCIL_FROM, nextSession(s))}`}</span>}
@@ -74,7 +74,7 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
   const spec = RESOLUTIONS[m.kind];
   const [speech, setSpeech] = useState('');
   const t = tally(s, m);
-  const mine = m.votes[p.id];
+  const mine = m.votes[p.id], accused = !!spec.judged && m.target === p.id;
   const send = (v: Vote) => { act({ t: 'vote', proposalId: m.id, vote: v, speech: speech.trim() || undefined }); setSpeech(''); };
   return (
     <div className="motion">
@@ -85,7 +85,8 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
       </div>
       {t.unanimous && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs every nation to vote for it.'}</div>}
       {spec.veto && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; a permanent member can veto it.'}{t.vetoedBy?.length ? <b className="bad"> ⛔ {'Veto'}: {t.vetoedBy.map((id) => nameOf(s, id)).join(', ')}</b> : null}</div>}
-      <div className="muted" style={{ fontSize: 12 }}><span>{`Tabled by ${nameOf(s, m.by)}.`}</span> <span>{spec.text}</span></div>
+      {spec.judged && <div className="muted" style={{ fontSize: 11.5 }}>{accused ? 'You stand accused: you may speak, but you have no vote.' : 'Needs two thirds of the votes of the other nations; nobody can veto it.'}</div>}
+      <div className="muted" style={{ fontSize: 12 }}><span>{m.by === 'assembly' ? 'Tabled by the Assembly itself.' : `Tabled by ${nameOf(s, m.by)}.`}</span> <span>{spec.text}</span></div>
       <div className="votes">
         {nations(s).map((n) => {
           const v = m.votes[n.id];
@@ -98,8 +99,8 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
       {open && m.by !== p.id && (
         <div className="ballot">
           <input placeholder="Speech (optional)" maxLength={240} value={speech} onChange={(e) => setSpeech(e.target.value)} />
-          {(['yes', 'no', 'abstain'] as Vote[]).map((v) => (
-            <button key={v} className={'small' + (mine === v ? ' primary' : '')} aria-pressed={mine === v} onClick={() => send(v)}>{v === 'yes' ? 'For' : v === 'no' ? 'Against' : 'Abstain'}</button>
+          {((accused ? ['abstain'] : ['yes', 'no', 'abstain']) as Vote[]).map((v) => (
+            <button key={v} className={'small' + (mine === v ? ' primary' : '')} aria-pressed={mine === v} onClick={() => send(v)}>{v === 'yes' ? 'For' : v === 'no' ? 'Against' : accused ? 'Speak' : 'Abstain'}</button>
           ))}
         </div>
       )}
@@ -111,7 +112,8 @@ function Table({ s, p }: { s: GameState; p: Player }) {
   const [kind, setKind] = useState<ResolutionKind>('free_trade');
   const spec = RESOLUTIONS[kind];
   const others = nations(s).filter((x) => x.id !== p.id);
-  const choices = spec.target === 'host' ? nations(s) : others;
+  const guilty = others.filter((x) => strikesOf(s, x.id).length > 0);
+  const choices = kind === 'nuclear_censure' ? guilty : spec.target === 'host' ? nations(s) : others;
   const [target, setTarget] = useState<string>('');
   const tgt = spec.target ? (choices.some((x) => x.id === target) ? target : choices[0]?.id) : undefined;
   const fields = Object.keys(FIELD_NAME) as Field[];
@@ -122,7 +124,7 @@ function Table({ s, p }: { s: GameState; p: Player }) {
         <select value={kind} onChange={(e) => setKind(e.target.value as ResolutionKind)}>
           {fields.map((f) => (
             <optgroup key={f} label={FIELD_NAME[f]}>
-              {RESOLUTION_ORDER.filter((k) => RESOLUTIONS[k].field === f).map((k) => <option key={k} value={k}>{RESOLUTIONS[k].name}</option>)}
+              {RESOLUTION_ORDER.filter((k) => RESOLUTIONS[k].field === f && (k !== 'nuclear_censure' || guilty.length > 0)).map((k) => <option key={k} value={k}>{RESOLUTIONS[k].name}</option>)}
             </optgroup>))}
         </select>
         {spec.target && <select value={tgt} onChange={(e) => setTarget(e.target.value)}>

@@ -2,6 +2,7 @@
 // bring there. Units project power to their own tile and, fading with distance, to tiles nearby. Computed from
 // whatever units the viewer can see, so the picture is only as good as your intelligence.
 import { TILES } from '../map';
+import { jammed } from './blast';
 import type { GameState, UnitType } from '../types';
 
 export type Domain = 'air' | 'sea';
@@ -35,7 +36,7 @@ export function controlMap(s: GameState, domain: Domain): Control[] {
     const [v, r] = spec;
     for (const [t, d] of around(u.tile, r)) add(t, u.owner, v / (1 + d));
   }
-  if (domain === 'air') for (let t = 0; t < s.tiles.length; t++) for (const [o, n] of Object.entries(s.tiles[t].airbases ?? {})) if (n > 0) for (const [x, d] of around(t, 1)) add(x, o, n / (1 + d));
+  if (domain === 'air') for (let t = 0; t < s.tiles.length; t++) if (!jammed(s, t)) for (const [o, n] of Object.entries(s.tiles[t].airbases ?? {})) if (n > 0) for (const [x, d] of around(t, 1)) add(x, o, n / (1 + d));
   return TILES.map((t, i) => {
     if (domain === 'sea' && t.kind !== 'sea') return { owner: null, power: {}, dominance: 0, contested: false };
     const ranked = Object.entries(power[i]).sort((a, b) => b[1] - a[1]);

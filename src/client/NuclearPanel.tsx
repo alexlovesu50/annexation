@@ -1,6 +1,6 @@
 // The nuclear part of the missile panel: enrichment first, then tests until a warhead fits a missile.
 import type { GameState, Player } from '../shared/types';
-import { ENRICH_TECH_COSTS, NUKE_TEST_ANGER, NUKE_TEST_COST, WARHEAD_TESTS } from '../shared/data';
+import { ENRICH_TECH_COSTS, NUKE_TEST_ANGER, NUKE_TEST_COST } from '../shared/data';
 import { TILES } from '../shared/map';
 import { ownedEnrichment } from '../shared/engine/economy';
 import { testChance, testSite, warheadOf, warheadReady } from '../shared/engine/warhead';
@@ -36,11 +36,4 @@ export function NuclearTests({ s, p }: { s: GameState; p: Player }) {
       {w.tests > 0 && <small className="muted">{`Tests held: ${w.tests}, successful: ${w.ok}`}</small>}
     </div>
   );
-}
-
-/** In the build list: why no nuclear missile is offered yet. */
-export function WarheadHint({ s, p }: { s: GameState; p: Player }) {
-  if (!p.hasEnrichTech || warheadReady(p, 'ICBM') || ownedEnrichment(s, p.id) < 2) return null;
-  const k = warheadReady(p, 'MRBM') ? 'ICBM' : 'MRBM';
-  return <small className="muted">☢ {`${k}: ${WARHEAD_TESTS[k] - warheadOf(p).ok} more successful nuclear tests needed (Military tab).`}</small>;
 }

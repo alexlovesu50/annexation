@@ -12,13 +12,13 @@ function ready() {
   const s = setupTwoPlayer();
   s.phase = 'econ_purchase';
   const p = P(s);
-  p.hasEnrichTech = true; p.ready = false;
+  p.hasEnrichTech = true; p.ready = false; p.research = ['rocketry', 'srbm', 'mrbm', 'solid_rocket_motors', 'irbm', 'guidance_control', 'icbm'];
   p.res = { dev: 500, grain: 50, iron: 50, oil: 50, uranium: 60 };
   s.tiles[p.capitalTile!].enrichment = 2;
   return s;
 }
 const run = (s: GameState, a: Action) => { const r = applyAction(s, 'p1', a); if (!r.ok) throw new Error(r.error); return r.state; };
-const buy = (s: GameState, kind: 'MRBM' | 'ICBM') => applyAction(s, 'p1', { t: 'buy', item: 'nuke', tile: P(s).capitalTile!, nukeKind: kind });
+const buy = (s: GameState, kind: 'MRBM' | 'ICBM') => applyAction(s, 'p1', { t: 'buyMissile', tile: P(s).capitalTile!, kind, warhead: 'nuclear' });
 
 describe('nuclear warhead tests', () => {
   it('no missile without tests, the medium one after three successes, the long one after five', () => {

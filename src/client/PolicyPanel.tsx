@@ -11,7 +11,7 @@ import {
 } from '../shared/engine/finance';
 import { ART, ART_ORDER, artCost, tourismOf } from '../shared/engine/worldrules';
 import { act } from './net';
-import { InRange, arsenalOfTech } from './MissilePanel';
+import { InRange, missileOfTech } from './MissilePanel';
 import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
@@ -295,7 +295,7 @@ function ScienceTree({ s, p, buying, turn }: { s: GameState; p: Player; buying: 
                       : <button className={'small' + (ok && buying && left > 0 && canAfford(cost, p.res) ? ' primary' : '')} disabled={!ok || !buying || left <= 0} onClick={() => act({ t: 'research', tech: t.id as TechId })}>Start research</button>}
                   </div>
                   <span className="teff">{t.effect}</span>
-                  {!got && arsenalOfTech(t.id) && <InRange s={s} p={p} k={arsenalOfTech(t.id)!} />}
+                  {!got && missileOfTech(t.id) && <InRange s={s} p={p} k={missileOfTech(t.id)!} />}
                   {!got && !busy && <div className="row" style={{ gap: 6, fontSize: 12 }}>
                     <Cost c={cost} have={p.res} />
                     {!ok && <span className="muted">{`needs ${t.requires.filter((r) => !has(p, r)).map((r) => TECH_BY_ID[r].name).join(', ')}`}</span>}

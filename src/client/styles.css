@@ -1498,3 +1498,5 @@ select.langpick { width: auto; flex: none; padding: 6px 8px; font-size: 13px; }
 body:has(.toastcard:not(.leaving)) .banner.brief { opacity: 0; transition-duration: .2s; }
 /* nuclear tests: one dot per success a warhead needs */
 .wdots { display: inline-flex; gap: 5px; } .wdots i { width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #facc15; opacity: .55; } .wdots i.on { background: #facc15; opacity: 1; }
+.msl-n.nuke { color: #facc15; }
+.blastnote { display: grid; gap: 4px; padding: 7px 9px; margin-bottom: 8px; border-radius: 9px; font-size: 12.5px; border: 1px solid rgba(250,204,21,.45); background: rgba(250,204,21,.08); }

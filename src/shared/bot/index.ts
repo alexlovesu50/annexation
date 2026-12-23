@@ -9,6 +9,7 @@ import { societyAction } from './society';
 import { foodNeed } from '../engine/food';
 import { UNITS, cityCost, maxWells, wellCost , WAR_COST, WAR_SHORT_DEV } from '../data';
 import { TILES, hexDistance, isLand, tilesWithin } from '../map';
+import { irradiated, outputShare } from '../engine/blast';
 import type { Action, Battle, GameState, Player, Side, TMove, Unit, UnitType } from '../types';
 import {
   canPay, cityTotal, contested, domainOf, isFriendlyTile, movesLeft, ownCities, soleCityOwner,
@@ -177,7 +178,7 @@ function wellAction(s: GameState, p: Player): Action | null {
     for (let t = 0; t < s.tiles.length; t++) {
       const ts = s.tiles[t], T = TILES[t];
       if (T.deposit !== k || ts.sources[k] >= maxWells(T.deposit, T.richness, k)) continue;
-      if (!isLand(t) || contested(s, t) || ownCities(s, t, p.id) === 0 || !withinCapitalReach(s, p, t) || unfriendlyOwners(s, t, p.id, true).length) continue;
+      if (!isLand(t) || contested(s, t) || ownCities(s, t, p.id) === 0 || irradiated(s, t) || !withinCapitalReach(s, p, t) || unfriendlyOwners(s, t, p.id, true).length) continue;
       if (ts.placedThisTurn >= ownCities(s, t, p.id)) continue;
       const c = wellCost(ts.sources[k] + 1);
       if (p.res.dev >= c.dev + 8 && p.res.iron >= c.iron) return { t: 'buildWell', tile: t, source: k };
@@ -193,13 +194,13 @@ function upkeepAction(s: GameState, p: Player): Action | null {
 }
 
 function canBuildVia(s: GameState, p: Player, via: number) {
-  return ownCities(s, via, p.id) > 0 && !contested(s, via) && unfriendlyOwners(s, via, p.id, true).length === 0
+  return ownCities(s, via, p.id) > 0 && !irradiated(s, via) && !contested(s, via) && unfriendlyOwners(s, via, p.id, true).length === 0
     && withinCapitalReach(s, p, via) && s.tiles[via].placedThisTurn < ownCities(s, via, p.id);
 }
 
 function income(s: GameState, pid: string) {
   let n = 0;
-  for (let t = 0; t < s.tiles.length; t++) if (!contested(s, t)) n += (s.tiles[t].cities[pid] ?? 0) * 2;
+  for (let t = 0; t < s.tiles.length; t++) if (!contested(s, t)) n += (s.tiles[t].cities[pid] ?? 0) * 2 * outputShare(s, t);
   return n;
 }
 
@@ -284,7 +285,7 @@ function purchaseAction(s: GameState, p: Player): Action {
     let best: { a: Action; score: number } | null = null;
     const consider = (tile: number, via: number, score: number) => {
       const cost = cityCost(totalCities(s, tile));
-      if (!canPay(p, cost)) return;
+      if (!canPay(p, cost) || irradiated(s, tile)) return;
       if (!best || score > best.score) best = { a: { t: 'buy', item: 'city', tile, via }, score };
     };
     for (const via of vias) {

@@ -17,6 +17,12 @@ export const SESSION_EVERY = 2;
 export const ARMS_LIMIT = 3;
 /** The Security Council is founded at the first session from this turn: the nations with the most Assembly votes take permanent seats. */
 export const COUNCIL_FROM = 10;
+/** A nuclear strike can be brought before the Assembly for this many turns; the first session after it does so by itself. */
+export const STRIKE_MEMORY = 12;
+const CENSURE_SANCTIONS = 6;
+export const strikesOf = (s: GameState, pid: string) => (s.assembly?.strikes ?? []).filter((x) => x.by === pid && x.turn >= s.turn - STRIKE_MEMORY);
+/** It answered a nuclear attack on itself. */
+export const struckFirst = (s: GameState, pid: string) => { const own = strikesOf(s, pid)[0]; return !!own && (s.assembly?.strikes ?? []).some((x) => x.victim === pid && x.by !== pid && x.turn <= own.turn && x.turn >= own.turn - STRIKE_MEMORY && s.assembly!.strikes!.indexOf(x) < s.assembly!.strikes!.indexOf(own)); };
 export const councilSeats = (n: number) => (n >= 5 ? 3 : 2);
 export const councilOf = (s: GameState) => s.assembly?.council ?? [];
 export const onCouncil = (s: GameState, pid: string) => councilOf(s).includes(pid);
@@ -51,7 +57,8 @@ export function propose(s: GameState, pid: string, kind: ResolutionKind, target?
   } else target = undefined;
   check(!a.proposals.some((x) => x.kind === kind && x.target === target), 'That is already on the agenda');
   check(!inForce(s, kind, target), 'That resolution is already in force');
-  if (kind === 'council_seat') { check(!!s.assembly?.council, `The Security Council is founded at the first session from turn ${COUNCIL_FROM}`); check(!onCouncil(s, target!), 'Already a permanent member'); }
+  if (kind === 'council_seat') { check(!!s.assembly?.council, `The Security Council is founded at the first session from turn ${COUNCIL_FROM}`); check(!onCouncil(s, target!), 'Already a permanent member'); check(!inForce(s, 'nuclear_censure', target), 'Barred from the Security Council for using a nuclear weapon'); }
+  if (kind === 'nuclear_censure') check(strikesOf(s, target!).length > 0, 'That nation has not used a nuclear weapon lately');
   if (kind === 'global_vaccination') check(Object.keys(worldOf(s).epidemic?.cases ?? {}).length > 0, 'There is no epidemic to fight');
   const p: Proposal = { id: newId(s, 'r'), kind, by: pid, target, turn: s.turn, votes: { [pid]: 'yes' }, speeches: [] };
   a.proposals.push(p);
@@ -64,6 +71,7 @@ export function vote(s: GameState, pid: string, proposalId: string, v: Vote, spe
   check(p, 'No such resolution');
   check(v === 'yes' || v === 'no' || v === 'abstain', 'Vote yes, no or abstain');
   check(!(p!.by === pid && v !== 'yes'), 'You must support your own resolution');
+  check(!(RESOLUTIONS[p!.kind].judged && p!.target === pid && v !== 'abstain'), 'The accused may speak but not vote');
   p!.votes[pid] = v;
   const text = (speech ?? '').trim().slice(0, 240);
   if (text) {
@@ -76,17 +84,18 @@ export function vote(s: GameState, pid: string, proposalId: string, v: Vote, spe
  *  a unanimous one (the reserve currency) only if every nation votes yes. */
 export function tally(s: GameState, p: Proposal) {
   let yes = 0, no = 0, total = 0;
+  const spec = RESOLUTIONS[p.kind], unanimous = !!spec.unanimous;
   for (const n of nations(s)) {
+    if (spec.judged && n.id === p.target) continue;
     const w = votesOf(n);
     total += w;
     const v = p.votes[n.id];
     if (v === 'yes') yes += w; else if (v === 'no') no += w;
   }
   const r1 = (x: number) => Math.round(x * 10) / 10;
-  const spec = RESOLUTIONS[p.kind], unanimous = !!spec.unanimous;
   const vetoedBy = spec.veto ? councilOf(s).filter((id) => p.votes[id] === 'no') : [];
   const passes = unanimous ? nations(s).every((n) => p.votes[n.id] === 'yes')
-    : spec.veto ? !vetoedBy.length && yes >= total * (2 / 3) : yes > no && yes >= total * 0.4;
+    : spec.judged ? yes > 0 && yes >= total * (2 / 3) : spec.veto ? !vetoedBy.length && yes >= total * (2 / 3) : yes > no && yes >= total * 0.4;
   return { yes: r1(yes), no: r1(no), total: r1(total), passes, unanimous, vetoedBy };
 }
 
@@ -94,7 +103,7 @@ export function tally(s: GameState, p: Proposal) {
 function councilTurn(s: GameState) {
   const a = assemblyOf(s);
   if (!a.council && s.turn >= COUNCIL_FROM) {
-    const all = nations(s);
+    const all = nations(s).filter((x) => !inForce(s, 'nuclear_censure', x.id));
     a.council = [...all].sort((x, y) => votesOf(y) - votesOf(x) || (y.fin?.gdp ?? 0) - (x.fin?.gdp ?? 0)).slice(0, councilSeats(all.length)).map((x) => x.id);
     log(s, `🏛 The Security Council is founded. Permanent members: ${a.council.map((id) => nameOf(s, id)).join(', ')}.`);
     systemChat(s, `🏛 Security Council founded: ${a.council.map((id) => nameOf(s, id)).join(', ')}.`);
@@ -118,7 +127,7 @@ export function resolveAssembly(s: GameState) {
     // a vote is remembered: siding with the author warms relations, opposing cools them
     for (const [id, v] of Object.entries(p.votes)) {
       if (id === p.by) continue;
-      if (v === 'yes') adjustRelation(s, id, p.by, 3); else if (v === 'no') adjustRelation(s, id, p.by, -3);
+      if (p.by === 'assembly') { /* nobody to thank or blame */ } else if (v === 'yes') adjustRelation(s, id, p.by, 3); else if (v === 'no') adjustRelation(s, id, p.by, -3);
       if (p.target && p.target !== id && spec.target === 'nation') adjustRelation(s, id, p.target, v === 'yes' ? -8 : v === 'no' ? 4 : 0);
     }
     const what = `${spec.name}${p.target ? ` (${nameOf(s, p.target)})` : ''}`;
@@ -152,9 +161,37 @@ function adopt(s: GameState, p: Proposal) {
     case 'council_seat':
       if (target && !onCouncil(s, target.id)) { assemblyOf(s).council = [...councilOf(s), target.id]; news(s, { kind: 'council', a: target.id, tone: 1 }); }
       break;
+    case 'nuclear_censure':
+      if (target) {
+        const a = assemblyOf(s), seat = onCouncil(s, target.id);
+        if (seat) { a.council = councilOf(s).filter((x) => x !== target.id); log(s, `🏛 ${target.name} lost its permanent seat on the Security Council.`); }
+        a.active = a.active.filter((r) => !(r.kind === 'sanctions' && r.target === target.id && r.until < s.turn + CENSURE_SANCTIONS));
+        if (!sanctioned(s, target.id)) a.active.push({ id: newId(s, 'r'), kind: 'sanctions', by: 'assembly', target: target.id, from: s.turn, until: s.turn + CENSURE_SANCTIONS });
+        news(s, { kind: 'censure', a: target.id, tone: -1, tag: seat ? 'seat' : undefined });
+      }
+      break;
     case 'condemn_aggression':
       if (target) target.stability = Math.max(5, stabilityOf(target) - 10);
       break;
+  }
+}
+
+/** A nuclear weapon was used in anger: the world will not forget. */
+export function recordStrike(s: GameState, by: string, victim?: string) {
+  const a = assemblyOf(s);
+  a.strikes = [...(a.strikes ?? []).filter((x) => x.turn >= s.turn - STRIKE_MEMORY * 2), { by, victim, turn: s.turn }];
+}
+/** A session opens: every nation that used a nuclear weapon since the last one is brought before it. */
+export function tableStrikes(s: GameState) {
+  if (!sessionTurn(s.turn)) return;
+  const a = s.assembly;
+  for (const x of a?.strikes ?? []) {
+    if (x.tabled) continue;
+    x.tabled = true;
+    const who = s.players.find((p) => p.id === x.by);
+    if (!who?.alive || inForce(s, 'nuclear_censure', x.by) || a!.proposals.some((p) => p.kind === 'nuclear_censure' && p.target === x.by)) continue;
+    a!.proposals.push({ id: newId(s, 'r'), kind: 'nuclear_censure', by: 'assembly', target: x.by, turn: s.turn, votes: {}, speeches: [] });
+    systemChat(s, `🏛 ${who.name} stands before the World Assembly for using a nuclear weapon. Vote this turn.`);
   }
 }
 

@@ -12,6 +12,11 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.24 — Warheads, Fallout and Judgment (2026-12-23)
+- **7.24.0**: Every ballistic missile (SRBM, MRBM, IRBM, ICBM) carries either a conventional or a nuclear warhead: choose it when you buy the missile, or swap it later in the purchasing step (8 development and 6 uranium; the uranium comes back when it is removed). A nuclear warhead needs enrichment, two enrichment centers and enough successful tests: 3 for SRBM and MRBM, 4 for IRBM, 5 for ICBM. The MRBM is now a missile of its own with its own research (range 5).
+  A nuclear explosion leaves radiation: ground zero produces nothing and cannot be built on for 8 turns, its neighbours for 4, followed by 6 and 4 turns of rebuilding at half output. The map shows a radiation sign with the turns left. The electromagnetic pulse reaches one territory further and shuts down radars, air defence, airbases, missiles, launch pads and vehicles for 1 to 3 turns.
+  Using a nuclear weapon costs 40 relations with the nations hit and 15 with all others, and brings the attacker before the next session of the World Assembly. Two thirds of the votes of the other nations (no veto, and the accused cannot vote) strip its permanent seat on the Security Council, bar it from one for 12 turns and put it under sanctions for 6.
+
 ## 7.23 — Missiles alarm the nations in range (2026-12-23)
 - **7.23.0**: Developing a ballistic missile worsens relations with every nation in its range, once for each kind: SRBM −8, MRBM and IRBM −10, both ICBMs −12. A nation that comes within range later reacts the same way. SRBM, MRBM, IRBM and both ICBMs now share one panel in the Military tab, with their range, the nations they reach, your stock, Fire buttons and nuclear tests.
 

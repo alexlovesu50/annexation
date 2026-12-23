@@ -106,9 +106,9 @@ export function payNominal(p: Player, cost: Partial<Res>, what: string) {
 export function totalMove(u: Unit) { return UNITS[u.type].move + u.moveBonus; }
 /** Entrenched units spend a point climbing out of their positions (realism v2 §1). */
 export const leaveCost = (u: Unit) => (UNITS[u.type].domain === 'land' && u.stance === 'entrenched' && (u.dig ?? 0) > 0 ? 1 : 0);
-export function movesLeft(u: Unit) { return totalMove(u) - u.moveUsed - leaveCost(u); }
+export function movesLeft(u: Unit) { return Math.max(0, totalMove(u) - u.moveUsed - leaveCost(u)); }
 /** The most a unit can still travel this turn if it buys every oil boost it may (see MOVE_CAP). */
-export function reachLeft(u: Unit) { return MOVE_CAP[u.type] - u.moveUsed - leaveCost(u); }
+export function reachLeft(u: Unit) { return Math.max(0, MOVE_CAP[u.type] - u.moveUsed - leaveCost(u)); }
 
 /** Tile where the player's capital currently sits (fixed or on a general). */
 export function capitalLocation(s: GameState, p: Player): number | null {

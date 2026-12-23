@@ -8,11 +8,10 @@ export const SECTION: Record<Section, [string, string]> = {
   war: ['Defence & security', '국방·안보'], politics: ['Politics & diplomacy', '정치·외교'],
   economy: ['Economy', '경제'], society: ['Society & science', '사회·과학'],
 };
-const mk = (tag: string) => (tag === 'NICBM' ? L('nuclear ICBM', '핵 ICBM') : tag);
 const KIND: Record<string, Section> = {
-  nuke_test: 'war', missile_dev: 'war',
+  nuke_test: 'war', nuke_strike: 'war', missile_dev: 'war',
   battle: 'war', mobilise: 'war', spy_caught: 'war', cyber_caught: 'war', cyber: 'war', sabotage: 'war', tech_theft: 'war',
-  election: 'politics', censorship: 'politics', frenzy: 'politics', council: 'politics', treaty: 'politics', referendum: 'politics',
+  election: 'politics', censorship: 'politics', frenzy: 'politics', council: 'politics', censure: 'politics', treaty: 'politics', referendum: 'politics',
   court_filed: 'politics', court_ruling: 'politics', court_complied: 'politics', court_defied: 'politics',
   gdp: 'economy', inflation: 'economy', tariff: 'economy', trade: 'economy', bonds: 'economy', default: 'economy', oil_price: 'economy', blackout: 'economy',
 };
@@ -79,6 +78,7 @@ export function factOf(it: NewsItem, c: FactCtx): string {
     case 'protest': return say(`Marches against the war went on in the main cities of ${A}.`, `${A} 주요 도시에서 전쟁에 반대하는 행진이 이어졌다.`);
     case 'censorship': return say(`New rules in ${A} leave editors with less room to print what they know.`, `${A} 정부의 새 규정으로 언론사가 다룰 수 있는 내용이 줄었다.`);
     case 'frenzy': return say(`One unconfirmed report after another has shaken public opinion in ${A}.`, `확인되지 않은 보도가 잇따르면서 ${A}의 여론이 크게 흔들리고 있다.`);
+    case 'censure': return say(`Two thirds of the World Assembly found ${A} guilty of using a nuclear weapon. Trade with it is banned for 6 turns, and it cannot sit on the Security Council for 12.`, `세계 총회의 3분의 2가 ${A}의 핵무기 사용을 단죄했다. 6턴 동안 교역이 금지되고, 12턴 동안 상임이사국이 될 수 없다.`);
     case 'council': return say(`The World Assembly voted ${A} onto the Security Council. It now holds a veto.`, `세계 총회 표결로 ${J(A, '이', '가')} 상임이사국 자리를 얻었다. 앞으로 거부권을 행사할 수 있다.`);
     case 'treaty': return say(`Delegates of ${A} and ${B} signed the ${c.treaty}.`, `${A} 대표단과 ${B} 대표단이 ${c.treaty} 문서에 서명했다.`);
     case 'referendum': return say(`${n}% of voters in ${P} chose ${A}. The territory passes to it from ${B}.`, `${P} 주민투표에서 ${n}%가 ${A} 편입에 찬성했다. 이 지역은 ${B}에서 ${J(A, '으로', '로')} 넘어간다.`);
@@ -94,7 +94,8 @@ export function factOf(it: NewsItem, c: FactCtx): string {
     case 'crisis_choice': return say(`The cabinet settled on its answer after a long night. The effects will show in the coming quarters.`, `내각은 긴 논의 끝에 대책을 정했다. 효과는 다음 분기부터 드러날 전망이다.`);
     case 'default': return say(`${A} will not repay its bonds. For now nobody abroad will lend to it.`, `${A} 정부가 국채를 갚지 못하겠다고 선언했다. 당분간 해외에서 돈을 빌리기 어렵다.`);
     case 'bonds': return say(`${A} sold bonds worth ${n} at ${m}% interest.`, `${A} 정부가 연 ${m}% 금리로 ${n} 규모의 국채를 발행했다.`);
-    case 'missile_dev': return say(`${A} finished work on the ${mk(tag)}. Capitals within its range are reviewing their defences.`, `${J(A, '이', '가')} ${mk(tag)} 개발을 마쳤다. 사거리 안에 든 나라들은 방어 태세를 점검하고 있다.`);
+    case 'nuke_strike': return say(`The explosion flattened half of ${P}. Radiation has emptied the surrounding districts, and phones, radars and engines went dead for hundreds of kilometres.`, `폭발로 ${P}의 절반이 무너졌다. 주변 지역은 방사능으로 텅 비었고, 수백 킬로미터 안의 전화와 레이더, 차량이 한꺼번에 멈췄다.`);
+    case 'missile_dev': return say(`${A} finished work on the ${tag}. Capitals within its range are reviewing their defences.`, `${J(A, '이', '가')} ${tag} 개발을 마쳤다. 사거리 안에 든 나라들은 방어 태세를 점검하고 있다.`);
     case 'nuke_test': return tag === 'ok' ? say(`Stations on every continent recorded the blast beneath ${P}. Experts say ${A} is a step closer to a warhead for its missiles.`, `전 세계 관측소가 ${P} 지하의 폭발을 감지했다. 전문가들은 ${J(A, '이', '가')} 미사일 탄두에 한 걸음 다가섰다고 본다.`)
       : say(`The tremor beneath ${P} was weaker than expected. Experts think the device of ${A} did not work as planned.`, `${P} 지하에서 감지된 진동은 예상보다 약했다. 전문가들은 ${A}의 장치가 제대로 작동하지 않은 것으로 본다.`);
     case 'launch': return say(`The rocket of ${A} reached ${ORBIT[tag]?.[0] ?? 'orbit'} and released its satellite.`, `${A}의 로켓이 ${ORBIT[tag]?.[1] ?? '궤도'}에 올라 위성을 무사히 내려놓았다.`);

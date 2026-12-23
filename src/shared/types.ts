@@ -103,16 +103,15 @@ export interface Satellite {
 export interface Nuke {
   id: string;
   owner: string;
-  kind: 'MRBM' | 'ICBM';
+  kind: MissileKind;       // the missile that carries it
   tile: number;
   onSub?: string;
   launched?: boolean;
   movedNonCombat?: boolean;
 }
 
-export type MissileKind = 'SRBM' | 'IRBM' | 'ICBM';
-/** Every ballistic missile: the conventional ones, the nuclear MRBM and the nuclear ICBM (NICBM). */
-export type ArsenalId = MissileKind | 'MRBM' | 'NICBM';
+export type MissileKind = 'SRBM' | 'MRBM' | 'IRBM' | 'ICBM';
+export type Warhead = 'conventional' | 'nuclear';
 /** A conventional ballistic missile waiting on its launcher. */
 export interface Missile { id: string; owner: string; kind: MissileKind; tile: number }
 /** What a missile is aimed at: the enemy's units there, or one of their facilities (as with bomber raids). */
@@ -130,6 +129,8 @@ export interface TileState {
   airbases?: Record<string, number>;  // owner -> airbase count
   radars?: RadarSite[];
   marine?: { owner: string; kind: MarineKind }[]; // fishing fleets and oil rigs (sea territories)
+  /** after a nuclear explosion: last turn of radiation, of rebuilding and of the pulse; explosions right here */
+  fallout?: { hot: number; rebuilt: number; emp: number; zero?: number };
   sorties?: Record<string, number>;   // owner -> interceptor sorties flown from this tile this turn
 }
 
@@ -185,7 +186,7 @@ export interface Player {
   doneMoving?: boolean;              // passes automatically for the rest of this movement sub-phase
   alive: boolean;
   hasEnrichTech: boolean;
-  alarmed?: Partial<Record<ArsenalId, string[]>>; // nations each missile it developed has already upset
+  alarmed?: Partial<Record<MissileKind, string[]>>; // nations each missile it developed has already upset
   warhead?: WarheadProgram; // nuclear tests held and how many worked
   space?: SpaceProgram;  // launch pad, test flights and the orbits it has mastered
   hasSpace?: boolean;    // Space Launch researched: may launch satellites and anti-satellite missiles
@@ -436,13 +437,14 @@ export type ResolutionKind =
   | 'free_trade' | 'sanctions' | 'development_fund'
   | 'pandemic_preparedness' | 'global_vaccination'
   | 'condemn_aggression' | 'arms_limitation' | 'nuclear_test_ban'
-  | 'reserve_currency' | 'council_seat';
+  | 'reserve_currency' | 'council_seat' | 'nuclear_censure';
 export type Vote = 'yes' | 'no' | 'abstain';
 export interface Speech { by: string; stance: Vote; text: string }
 export interface Proposal { id: string; kind: ResolutionKind; by: string; target?: string; turn: number; votes: Record<string, Vote>; speeches: Speech[] }
 export interface Resolution { id: string; kind: ResolutionKind; by: string; target?: string; from: number; until: number }
 export interface AssemblyRecord { turn: number; kind: ResolutionKind; by: string; target?: string; passed: boolean; yes: number; no: number }
-export interface Assembly { proposals: Proposal[]; active: Resolution[]; history: AssemblyRecord[]; council?: string[] }   // council: permanent Security Council members
+export interface Assembly { proposals: Proposal[]; active: Resolution[]; history: AssemblyRecord[]; council?: string[];   // council: permanent Security Council members
+  strikes?: { by: string; victim?: string; turn: number; tabled?: boolean }[] }   // nuclear weapons used in anger
 export interface WorldState {
   pollution: number;                       // 0-100
   epidemic?: { cases: Record<string, number>; recovered?: string[] }; // nation -> turn it fell ill; recovered nations are immune
@@ -574,7 +576,7 @@ export type Action =
   | { t: 'buildWell'; tile: number; source: SourceKey }
   | { t: 'raze'; tile: number }
   | { t: 'disband'; unitIds: string[] }
-  | { t: 'buy'; item: BuyItem; tile: number; via?: number; nukeKind?: 'MRBM' | 'ICBM'; forIndependent?: string; facing?: number }
+  | { t: 'buy'; item: BuyItem; tile: number; via?: number; forIndependent?: string; facing?: number }
   | { t: 'buyEnrichTech' }
   | { t: 'buyTech'; track: TechTrack }
   | { t: 'researchSpace' }
@@ -627,8 +629,9 @@ export type Action =
   | { t: 'doneMoving'; done: boolean }
   | { t: 'sack'; unitId: string }
   | { t: 'capitalToGeneral'; generalId: string }
-  | { t: 'launchMRBM'; nukeId: string; target: number }
-  | { t: 'buyMissile'; tile: number; kind: MissileKind }
+  | { t: 'launchNuke'; nukeId: string; target: number }
+  | { t: 'buyMissile'; tile: number; kind: MissileKind; warhead?: Warhead }
+  | { t: 'armMissile'; id: string; warhead: Warhead }
   | { t: 'fireMissile'; missileId: string; target: number; aim: MissileAim; victim?: string }
   | { t: 'launchICBMs'; nukeIds: string[] }
   | { t: 'icbmRespond'; nukeIds: string[] }
@@ -662,4 +665,4 @@ export type Action =
   | { t: 'setEnergy'; reserveTurns: number; sell: boolean }
   | { t: 'respondCrisis'; id: string; choice: string };
 
-export type BuyItem = UnitType | 'city' | 'enrichment' | 'bunker' | 'nuke' | 'airbase' | 'radar' | 'cultural';
+export type BuyItem = UnitType | 'city' | 'enrichment' | 'bunker' | 'airbase' | 'radar' | 'cultural';

@@ -4,15 +4,15 @@ import { societyTurn } from './society';
 import { tradeTurn } from './trade';
 import { crisisTurn } from './crises';
 import { buyAirStructure } from './airdefense';
-import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, NUKE_COST, UNITS, WARHEAD_TESTS, cityCost, maxWells, tileYield, wellCost } from '../data';
+import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, UNITS, cityCost, maxWells, tileYield, wellCost } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { Action, GameState, SourceKey, UnitType } from '../types';
 import {
   activeHumans, addUnit, check, cityOwners, domainOf, contested, getPlayer, killCapital, log, newId, ownCities,
   money, pay, priceOf, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, payUpkeep, welcomes, withinCapitalReach,
 } from './helpers';
-import { warheadReady } from './warhead';
 import { missileAlarm } from './arsenal';
+import { clearBlast, irradiated, outputShare, stun } from './blast';
 import { unitCost } from '../tech';
 import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier, researchTurn } from './finance';
 import { checkVictory, trackVictory } from './victory';
@@ -20,7 +20,7 @@ import { clearMarineNotes, maritimeTurn } from './maritime';
 import { feedNations } from './food';
 import { referendumTurn } from './referendum';
 import { courtTurn } from './court';
-import { countUnitBought, worldDevFactor, worldGrainFactor, worldOilFactor, worldTurn } from './assembly';
+import { tableStrikes, countUnitBought, worldDevFactor, worldGrainFactor, worldOilFactor, worldTurn } from './assembly';
 import { inForce } from './worldrules';
 import { treatyTurn } from './treaties';
 import { digIn, placeNew } from './deploy';
@@ -33,7 +33,9 @@ export function startEconomicPhase(s: GameState, first = false) {
   digIn(s);
   for (const u of Object.values(s.units)) {
     u.moveUsed = 0; u.moveBonus = 0; u.fought = false; u.battle = undefined; u.raid = false; u.enteredFrom = undefined;
+    stun(s, u);
   }
+  clearBlast(s);
   for (const p of s.players) { p.capitalMovedThisTurn = false; p.upkeepPaid = false; }
   annexCities(s);
   collectResources(s, first);
@@ -43,6 +45,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   if (!first) { researchTurn(s); societyTurn(s); energyTurn(s); tradeTurn(s); missileAlarm(s); }
   financeTurn(s);
   worldTurn(s);
+  tableStrikes(s);
   if (!first) crisisTurn(s);
   clearMarineNotes(s);
   maritimeTurn(s);
@@ -116,15 +119,15 @@ function collectResources(s: GameState, first: boolean) {
       const ts = s.tiles[tile];
       const mine = ts.cities[p.id] ?? 0;
       if (!mine || contested(s, tile)) continue;
-      const t = TILES[tile];
-      dev += mine * 2;
-      grain += tileYield(t.deposit, t.richness, ts.sources.grain, 'grain');
-      iron += tileYield(t.deposit, t.richness, ts.sources.iron, 'iron');
-      oil += tileYield(t.deposit, t.richness, ts.sources.oil, 'oil');
-      uranium += ts.enrichment;
+      const t = TILES[tile], k = outputShare(s, tile);
+      dev += mine * 2 * k;
+      grain += tileYield(t.deposit, t.richness, ts.sources.grain, 'grain') * k;
+      iron += tileYield(t.deposit, t.richness, ts.sources.iron, 'iron') * k;
+      oil += tileYield(t.deposit, t.richness, ts.sources.oil, 'oil') * k;
+      uranium += ts.enrichment * k;
     }
     dev = money(dev * devMultiplier(p) * worldDevFactor(s, p) * priceOf(p)); grain = Math.floor(grain * grainMultiplier(p) * worldGrainFactor(s)); iron = Math.floor(iron * ironMultiplier(p));
-    oil = Math.floor(oil * worldOilFactor(s));
+    oil = Math.floor(oil * worldOilFactor(s)); uranium = Math.floor(uranium);
     const f = finOf(p);
     f.lastOil = oil;
     f.lastIncome = { grain, iron, oil, uranium };
@@ -195,6 +198,7 @@ function sourceTileOk(s: GameState, pid: string, via: number) {
   const p = getPlayer(s, pid);
   check(ownCities(s, via, pid) > 0, 'Items are built from your cities');
   check(!contested(s, via), 'Nothing can be produced in a contested tile');
+  check(!irradiated(s, via), 'Radiation: nothing can be built here yet');
   check(unfriendlyOwners(s, via, pid, true).length === 0, 'Enemy units occupy that tile');
   check(withinCapitalReach(s, p, via), 'Your floating capital limits building to the general\'s tile and its neighbours');
   check(s.tiles[via].placedThisTurn < ownCities(s, via, pid), `This tile can place at most ${ownCities(s, via, pid)} items per turn`);
@@ -226,6 +230,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
   if (item === 'city' && a.via === undefined && ownCities(s, tile, pid) === 0) {
     // a beachhead: troops holding empty land can found the first city there
     check(isLand(tile), 'Cities go on land');
+    check(!irradiated(s, tile), 'Radiation: nothing can be built here yet');
     check(totalCities(s, tile) === 0, 'Foreign cities here are annexed by your infantry at the start of each turn (2 per infantry)');
     check(unfriendlyOwners(s, tile, pid, true).length === 0, 'Enemy units still hold this land');
     check(unitsAt(s, tile, pid).some((u) => domainOf(u.type) === 'land' && !u.carriedBy), 'Your land units must hold this territory to found a city');
@@ -246,6 +251,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     } else {
       check(tdata.neighbors.includes(via), 'New cities go in or adjacent to your city tile');
       check(isLand(tile), 'Cities go on land');
+      check(!irradiated(s, tile), 'Radiation: nothing can be built here yet');
       check(total === 0 && unfriendlyOwners(s, tile, pid).length === 0, 'Adjacent target must be empty');
     }
     pay(p, cityCost(total), 'a city');
@@ -273,29 +279,6 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     return;
   }
   if (item === 'airbase' || item === 'radar') return buyAirStructure(s, pid, item, tile, a.facing);
-  if (item === 'nuke') check(!inForce(s, 'nuclear_test_ban'), 'The Non-Proliferation Treaty forbids new nuclear weapons and enrichment');
-  if (item === 'nuke') {
-    check(p.hasEnrichTech, 'Requires Enrichment Technology');
-    check(ownedEnrichment(s, pid) >= 2, 'Requires two uranium enrichment centers');
-    check(a.nukeKind === 'MRBM' || a.nukeKind === 'ICBM', 'Choose MRBM or ICBM');
-    check(warheadReady(p, a.nukeKind), `Needs ${WARHEAD_TESTS[a.nukeKind]} successful nuclear tests for an ${a.nukeKind} warhead`);
-    let onSub: string | undefined;
-    if (isSea(tile)) {
-      const sub = unitsAt(s, tile, pid).find((u) => u.type === 'submarine' && !Object.values(s.nukes).some((n) => n.onSub === u.id));
-      check(sub, 'Sea-based nukes need one of your submarines (without a nuke) in that tile');
-      check(tdata.neighbors.some((n) => ownCities(s, n, pid) > 0), 'Submarine must be adjacent to your cities');
-      onSub = sub.id;
-    } else {
-      check(ownCities(s, tile, pid) > 0, 'Land-based nukes go on a tile with your city');
-      check(withinCapitalReach(s, p, tile), 'Out of reach of your floating capital');
-    }
-    pay(p, NUKE_COST, 'a nuclear weapon');
-    const id = newId(s, 'n');
-    s.nukes[id] = { id, owner: pid, kind: a.nukeKind, tile, onSub };
-    log(s, `${p.name} built a nuclear weapon (${a.nukeKind}).`);
-    return;
-  }
-
   // units
   const type = item as UnitType;
   const spec = UNITS[type];

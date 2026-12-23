@@ -8,6 +8,7 @@ import { TILES, hexDistance, isLand } from '../map';
 import { has } from '../tech';
 import { rand, shuffle } from '../rng';
 import type { AirEvent, AirPolicy, Altitude, GameState, Player, RadarMode, RadarSite, TechTrack, Unit } from '../types';
+import { irradiated, jammed } from './blast';
 import { leoGround, nearestTile, orbitClock, pruneSatellites } from './space';
 import { check, contested, getPlayer, log, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
 
@@ -104,6 +105,7 @@ export function buyAirStructure(s: GameState, pid: string, item: 'airbase' | 'ra
   check(isLand(tile), 'Build on land');
   check(ownCities(s, tile, pid) > 0, 'Build in a territory with your cities');
   check(!contested(s, tile), 'Nothing can be built in a contested tile');
+  check(!irradiated(s, tile), 'Radiation: nothing can be built here yet');
   check(unfriendlyOwners(s, tile, pid, true).length === 0, 'Enemy units occupy that tile');
   check(withinCapitalReach(s, p, tile), 'Out of reach of your floating capital');
   check(s.tiles[tile].placedThisTurn < ownCities(s, tile, pid), `This tile can place at most ${ownCities(s, tile, pid)} items per turn`);
@@ -143,7 +145,7 @@ const ALT_LABEL: Record<Altitude, string> = { high: 'high altitude', low: 'low a
 function radarsOf(s: GameState, owner: string) {
   const out: { site: RadarSite; tile: number }[] = [];
   if (s.players.find((x) => x.id === owner)?.intel?.airDown === s.turn) return out;   // blinded by a cyber attack
-  s.tiles.forEach((ts, tile) => ts.radars?.forEach((site) => { if (site.owner === owner) out.push({ site, tile }); }));
+  s.tiles.forEach((ts, tile) => ts.radars?.forEach((site) => { if (site.owner === owner && !jammed(s, tile)) out.push({ site, tile }); }));
   return out;
 }
 
@@ -204,7 +206,7 @@ export function resolveFlight(s: GameState, pid: string, planes: Unit[], from: n
         const sensors: { tile: number; site: RadarSite | null; label: string; aegis?: boolean }[] = radars.map((r) => ({ tile: r.tile, site: r.site, label: `radar in ${TILES[r.tile].name}` }));
         if (has(d, 'aegis')) for (const ship of aegisShips(s, d.id)) if (hexDistance(ship.tile, seg, 1) <= 1) sensors.push({ tile: ship.tile, site: null, label: `Aegis radar of a ${UNITS[ship.type].name.toLowerCase()}`, aegis: true });
         for (const u of unitsAt(s, seg, d.id)) {
-          if (u.type === 'sam') sensors.push({ tile: seg, site: null, label: 'SAM fire-control radar' });
+          if (u.type === 'sam' && !jammed(s, seg)) sensors.push({ tile: seg, site: null, label: 'SAM fire-control radar' });
           if (u.type === 'aaa' && alt === 'low') sensors.push({ tile: seg, site: null, label: 'AAA spotters' });
         }
         for (const sn of sensors) {
@@ -222,7 +224,7 @@ export function resolveFlight(s: GameState, pid: string, planes: Unit[], from: n
       // 2. interceptors from airbases in range
       if (!intercepted) {
         const range = INTERCEPT_RANGE_KM(techOf(d, 'avionics'));
-        const ready = Object.values(s.units).filter((u) => u.owner === d.id && u.type === 'fighter' && !u.battle && !u.raid && !u.carriedBy && !u.fought
+        const ready = Object.values(s.units).filter((u) => u.owner === d.id && u.type === 'fighter' && !u.battle && !u.raid && !u.carriedBy && !u.fought && !jammed(s, u.tile)
           && (s.tiles[u.tile].airbases?.[d.id] ?? 0) > 0 && distKm(u.tile, seg) <= range);
         const pool: Unit[] = [];
         for (const f of ready) {
@@ -244,7 +246,7 @@ export function resolveFlight(s: GameState, pid: string, planes: Unit[], from: n
       // 3. SAM batteries covering this segment
       const samTier = techOf(d, 'sam');
       if (samTier > 0) {
-        const sams = Object.values(s.units).filter((u) => u.owner === d.id && u.type === 'sam' && !u.battle && !samFired.has(u.id)
+        const sams = Object.values(s.units).filter((u) => u.owner === d.id && u.type === 'sam' && !u.battle && !jammed(s, u.tile) && !samFired.has(u.id)
           && (u.salvos ?? SAM_SALVOS) > 0 && samCovers(d, u.tile, seg));
         for (const sam of sams) {
           const targets = alive();
@@ -356,7 +358,7 @@ export const AEGIS_HULLS: string[] = ['destroyer', 'cruiser'];
 export const AEGIS_SALVOS = 2;
 /** Destroyers and cruisers of a nation with the Aegis Combat System. */
 export function aegisShips(s: GameState, pid: string) {
-  return Object.values(s.units).filter((u) => u.owner === pid && AEGIS_HULLS.includes(u.type) && !u.battle);
+  return Object.values(s.units).filter((u) => u.owner === pid && AEGIS_HULLS.includes(u.type) && !u.battle && !jammed(s, u.tile));
 }
 /** Better radio and radar science sharpens every radar site. */
 function radarBonus(p: Player) {
@@ -372,7 +374,7 @@ export function missileDefense(s: GameState, launcher: string, from: number, tar
   const path = [from, ...airRoute(from, target)];
   const near = (u: Unit) => Math.min(...path.map((t) => hexDistance(u.tile, t, 2)));
   const ships = Object.values(s.units)
-    .filter((u) => u.owner !== launcher && AEGIS_HULLS.includes(u.type) && !u.battle && has(s.players.find((p) => p.id === u.owner), 'sm3') && near(u) <= 2)
+    .filter((u) => u.owner !== launcher && AEGIS_HULLS.includes(u.type) && !u.battle && !jammed(s, u.tile) && has(s.players.find((p) => p.id === u.owner), 'sm3') && near(u) <= 2)
     .sort((a, b) => hexDistance(a.tile, target, 9) - hexDistance(b.tile, target, 9)).slice(0, 2);
   for (const ship of ships) {
     const by = getPlayer(s, ship.owner);
@@ -396,6 +398,7 @@ export function samAsat(s: GameState, pid: string, samId: string, satId: string)
   const sam = s.units[samId];
   check(sam && sam.owner === pid && sam.type === 'sam', 'Pick one of your SAM batteries');
   check(!sam!.battle, 'That battery is in combat');
+  check(!jammed(s, sam!.tile), 'The pulse has knocked out the launchers here');
   check((sam!.salvos ?? SAM_SALVOS) > 0, 'That battery has no salvos left this turn');
   const sat = (s.satellites ?? []).find((x) => x.id === satId);
   check(sat && sat.owner !== pid, 'Pick a foreign satellite');

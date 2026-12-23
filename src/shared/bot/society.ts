@@ -1,5 +1,6 @@
 // Bots and society: borders, the press, mobilisation, tariffs (tit for tat), and spies against their rivals.
 import { DIPLO, diploMarks } from '../engine/victory';
+import { irradiated } from '../engine/blast';
 import { has } from '../tech';
 import type { Action, GameState, MigrationPolicy, Player, PlantKind } from '../types';
 import { PLANTS, capacityOf, oilPlan, energyDemand, energyOf } from '../engine/energy';
@@ -48,7 +49,7 @@ export function societyAction(s: GameState, p: Player): Action | null {
         const c = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, ENRICH_TECH_COSTS.length - 1)];
         if (canPay(p, c) && dev >= c.dev * k + 25) return { t: 'buyEnrichTech' };
       } else if (canPay(p, ENRICHMENT_COST) && dev >= ENRICHMENT_COST.dev * k + 10) {
-        const tile = s.tiles.findIndex((t, i) => ownCities(s, i, p.id) > 0 && !contested(s, i) && unfriendlyOwners(s, i, p.id, true).length === 0
+        const tile = s.tiles.findIndex((t, i) => ownCities(s, i, p.id) > 0 && !irradiated(s, i) && !contested(s, i) && unfriendlyOwners(s, i, p.id, true).length === 0
           && withinCapitalReach(s, p, i) && t.placedThisTurn < ownCities(s, i, p.id));
         if (tile >= 0) return { t: 'buy', item: 'enrichment', tile };
       }

@@ -2,6 +2,7 @@ import { controlMap, type Domain } from '../shared/engine/control';
 // "Is this city worth defending?": a territory's people, development and resources for the nation that
 // holds its cities, its share of that nation's income, and how it ranks among the nation's territories.
 import { TILES } from '../shared/map';
+import { outputShare } from '../shared/engine/blast';
 import { tileYield } from '../shared/data';
 import { devMultiplier, grainMultiplier, ironMultiplier } from '../shared/engine/finance';
 import { worldDevFactor } from '../shared/engine/assembly';
@@ -16,11 +17,11 @@ function outputOf(s: GameState, p: Player, tile: number, devK: number): Out {
   const ts = s.tiles[tile], t = TILES[tile], n = ts.cities[p.id] ?? 0;
   const shared = Object.entries(ts.cities).some(([o, c]) => o !== p.id && c > 0);
   if (!n || shared) return { dev: 0, grain: 0, iron: 0, oil: 0, uranium: 0, score: 0 };
-  const dev = n * 2 * devK;
-  const grain = tileYield(t.deposit, t.richness, ts.sources.grain, 'grain') * grainMultiplier(p);
-  const iron = tileYield(t.deposit, t.richness, ts.sources.iron, 'iron') * ironMultiplier(p);
-  const oil = tileYield(t.deposit, t.richness, ts.sources.oil, 'oil');
-  const uranium = ts.enrichment;
+  const k = outputShare(s, tile), dev = n * 2 * devK * k;
+  const grain = tileYield(t.deposit, t.richness, ts.sources.grain, 'grain') * grainMultiplier(p) * k;
+  const iron = tileYield(t.deposit, t.richness, ts.sources.iron, 'iron') * ironMultiplier(p) * k;
+  const oil = tileYield(t.deposit, t.richness, ts.sources.oil, 'oil') * k;
+  const uranium = ts.enrichment * k;
   // the same yardstick as the economy's real output: resources count half a development point, uranium two
   return { dev, grain, iron, oil, uranium, score: dev + (grain + iron + oil) / 2 + uranium * 2 };
 }

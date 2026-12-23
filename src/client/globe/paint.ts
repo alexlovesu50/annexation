@@ -1,5 +1,6 @@
 // Paints the political/terrain map into an equirectangular canvas used as the globe texture.
 import { MAP, TILES } from '../../shared/map';
+import { hotTurns, irradiated, jammed, rebuildTurns } from '../../shared/engine/blast';
 import type { GameState } from '../../shared/types';
 import { tileGeoms } from './geo';
 import { coveredBy, observedTiles } from '../../shared/engine/space';
@@ -92,6 +93,7 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
   const sat = !!earth;
   const geoms = tileGeoms();
   const colors = Object.fromEntries(s.players.map((p) => [p.id, p.color]));
+  const blast = s.tiles.flatMap((t, i) => (t.fallout ? [i] : []));
   // fog of war: what this player can see, and what its satellites watch (§8)
   const seen = me && s.phase !== 'lobby' && s.players.some((p) => p.id === me) ? observedTiles(s, me) : null;
   const satView = me ? coveredBy(s, me) : new Set<number>();
@@ -130,6 +132,20 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       if (!fill) { if (t.kind === 'land') { c.fillStyle = 'rgba(30,36,46,.6)'; c.fill(geoms[t.id].path); } continue; }
       c.fillStyle = fill; c.fill(geoms[t.id].path);
       if (ctl[t.id].contested) { c.strokeStyle = '#fca5a5'; c.lineWidth = 1.4; c.setLineDash([3, 2]); c.stroke(geoms[t.id].path); c.setLineDash([]); }
+    }
+    // after a nuclear explosion: radiation, the slow rebuilding, and the electromagnetic pulse
+    if (blast.length) for (const t of blast) {
+      if (!onCanvas(geoms[t].box, dx, 2)) continue;
+      const hot = irradiated(s, t), path = geoms[t].path;
+      if (hot || rebuildTurns(s, t)) {
+        c.fillStyle = hot ? 'rgba(190,220,40,.17)' : 'rgba(150,120,70,.2)'; c.fill(path);
+        c.save(); c.clip(path);
+        const [x0, y0, x1, y1] = geoms[t].box, h = y1 - y0;
+        c.strokeStyle = hot ? 'rgba(20,24,8,.34)' : 'rgba(30,22,10,.28)'; c.lineWidth = hot ? 1.5 : 1;
+        c.beginPath(); for (let x = x0; x < x1 + h; x += 7) { c.moveTo(x, y0); c.lineTo(x - h, y1); } c.stroke();
+        c.restore();
+      }
+      if (jammed(s, t)) { c.strokeStyle = 'rgba(150,190,255,.95)'; c.lineWidth = 1.6; c.setLineDash([1.5, 3]); c.stroke(path); c.setLineDash([]); }
     }
     // fog: unseen territories are dimmed and hatched; satellite coverage gets a cyan rim
     if (seen) for (const t of TILES) {
@@ -178,6 +194,19 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       }
     }
     c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    // the trefoil and the turns left: nothing can be rebuilt here yet
+    for (const t of blast) {
+      const hot = hotTurns(s, t);
+      if (!hot || !onCanvas(geoms[t].box, dx, 25)) continue;
+      const k = Math.max(0.6, Math.min(1.05, 0.42 + Math.sqrt(TILES[t].area) * 0.36));
+      c.save(); c.translate(TILES[t].x + 15 * k, TILES[t].y - 11 * k); c.scale(k, k);
+      c.fillStyle = '#facc15'; c.strokeStyle = '#111'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, 7, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#111';
+      for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + Math.PI / 3 + (i * 2 * Math.PI) / 3; c.beginPath(); c.arc(0, 0, 5.6, a - Math.PI / 6, a + Math.PI / 6); c.arc(0, 0, 2, a + Math.PI / 6, a - Math.PI / 6, true); c.fill(); }
+      c.beginPath(); c.arc(0, 0, 1.2, 0, Math.PI * 2); c.fill();
+      c.font = 'bold 7px sans-serif'; c.lineWidth = 2; c.fillStyle = '#fde047'; c.strokeText(String(hot), 0, 11.5); c.fillText(String(hot), 0, 11.5);
+      c.restore();
+    }
     // names + markers
     for (const t of TILES) {
       if (!onCanvas(geoms[t.id].box, dx, 25)) continue;

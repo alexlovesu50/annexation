@@ -1,14 +1,14 @@
 /** AI nations in the World Assembly and in diplomacy: they table resolutions that suit their temperament,
  *  vote by self-interest and friendship (with a short speech), open embassies, send aid, denounce rivals
  *  and commission great works. */
-import { onCouncil } from '../engine/assembly';
+import { onCouncil, strikesOf, struckFirst } from '../engine/assembly';
 import { hegemony } from '../engine/victory';
 import type { Action, ArtKind, BotStyle, GameState, Player, Proposal, ResolutionKind, Vote } from '../types';
 import { has } from '../tech';
 import { canPay, priceOf } from '../engine/helpers';
 import { finOf, stabilityOf } from '../engine/finance';
 import { sessionOpen, embassyCost, worldOf, assemblyOf } from '../engine/assembly';
-import { ART, ART_ORDER, artCost, allied, hasEmbassy, inForce, relationOf } from '../engine/worldrules';
+import { ART, ART_ORDER, RESOLUTIONS, artCost, allied, hasEmbassy, inForce, relationOf } from '../engine/worldrules';
 import { memoryOf, strength, styleOf, whim } from './personality';
 
 const alive = (s: GameState) => s.players.filter((x) => x.alive && !x.isIndependent);
@@ -50,6 +50,12 @@ export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind
     case 'maritime_task_force': v = pick({ merchant: 2, neutral: 1.4, opportunist: 0.8, expansionist: 0.2, dictator: -0.5 }) + (p.lanes?.length ?? 0) * 0.5; break;
     case 'law_of_the_sea': v = pick({ neutral: 1.6, merchant: 1.2, opportunist: 0.4, expansionist: -0.8, dictator: -1 }); break;
     case 'arms_limitation': v = (strongest ? -2 : 1) + pick({ neutral: 1.5, merchant: 0.8, expansionist: -2, dictator: -2.5 }); break;
+    case 'nuclear_censure':
+      if (t === me) return -5;
+      // the bomb frightens everyone; allies look away, and a nation that only struck back is judged less harshly
+      v = 1.6 - relationOf(s, me, t!) / 40 + (enemy ? 1.5 : 0) + (strikesOf(s, t!).some((x) => x.victim === me) ? 3 : 0)
+        - (allied(s, me, t!) ? 2.5 : 0) - (struckFirst(s, t!) ? 1.8 : 0) + pick({ neutral: 0.8, merchant: 0.3, dictator: -0.9 });
+      break;
     case 'council_seat': {
       if (t === me) { v = 5; break; }
       if (enemy) return -5;
@@ -85,6 +91,7 @@ const SPEECH: Record<ResolutionKind, [string, string]> = {
   law_of_the_sea: ['The seas should be shared under law, not by force.', 'Our waters are ours; no convention will decide that.'],
   free_trade: ['Open markets make every nation richer.', 'Free trade only serves the richest nations.'],
   council_seat: ['A nation that keeps the peace deserves a voice in keeping it.', 'More vetoes mean a Council that can decide nothing.'],
+  nuclear_censure: ['Whoever drops the bomb cannot sit in judgment over peace.', 'Punishment will not rebuild a single city. We need talks.'],
   reserve_currency: ['A trusted money everyone holds makes trade cheaper for all of us.', 'No single nation should print the world\'s money.'],
   sanctions: ['Aggression must have a price. No trade with the aggressor.', 'Sanctions punish ordinary people, not their rulers.'],
   development_fund: ['A poorer neighbor is a dangerous neighbor. Let us share.', 'Each nation must stand on its own feet.'],
@@ -102,12 +109,14 @@ function voteAction(s: GameState, p: Player): Action | null {
   const todo = assemblyOf(s).proposals.find((x) => !x.votes[p.id]);
   if (!todo) return null;
   const v = judgeResolution(s, p, todo);
-  const vote: Vote = v > 0.5 ? 'yes' : v < -0.5 ? 'no' : 'abstain';
+  const accused = RESOLUTIONS[todo.kind].judged && todo.target === p.id;
+  const vote: Vote = accused ? 'abstain' : v > 0.5 ? 'yes' : v < -0.5 ? 'no' : 'abstain';
   // speak on about half the motions (always when it concerns us)
   const concerns = todo.target === p.id;
   const speak = concerns || whim(p.id, todo.id, 'speak') < 0.5;
   let speech: string | undefined;
-  if (speak && vote !== 'abstain') {
+  if (accused) speech = 'We did what we had to do to survive.';
+  else if (speak && vote !== 'abstain') {
     speech = concerns ? (vote === 'yes' ? SPEECH_HOST : SPEECH_SELF_TARGET) : SPEECH[todo.kind][vote === 'yes' ? 0 : 1];
   }
   return { t: 'vote', proposalId: todo.id, vote, speech };
@@ -139,7 +148,7 @@ function proposalFor(s: GameState, p: Player): { kind: ResolutionKind; target?: 
     case 'opportunist': if (poor) ideas.push({ kind: 'development_fund' }); ideas.push({ kind: 'free_trade' }); break;
   }
   // a nation without a Council seat asks for one
-  if (s.assembly?.council && !onCouncil(s, p.id)) ideas.unshift({ kind: 'council_seat', target: p.id });
+  if (s.assembly?.council && !onCouncil(s, p.id) && !inForce(s, 'nuclear_censure', p.id)) ideas.unshift({ kind: 'council_seat', target: p.id });
   // a nation with most of the marks of financial hegemony asks the world to adopt its money
   { const h = hegemony(s, p); if ([h.lowestYield, h.topIndex, h.allHold].filter(Boolean).length >= 2 && !inForce(s, 'reserve_currency', p.id)) ideas.unshift({ kind: 'reserve_currency', target: p.id }); }
   const a = assemblyOf(s);

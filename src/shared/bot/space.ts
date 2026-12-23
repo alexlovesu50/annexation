@@ -2,6 +2,7 @@
 // they decide from their own fogged view, so satellites are as valuable to them as to a human.
 import { ASAT_COST, ASAT_RANGE, LAUNCH_PAD_COST, MAX_SATELLITES, SAT_COST, TEST_LAUNCH_COST } from '../data';
 import { TILES, hexDistance, isLand } from '../map';
+import { irradiated } from '../engine/blast';
 import type { Action, BotStyle, GameState, Player, Res } from '../types';
 import { canPay, upkeepOf } from '../engine/helpers';
 import { SUPPORT_MAX, supportCandidates } from '../engine/battle';
@@ -59,7 +60,7 @@ export function spaceAction(s: GameState, p: Player): Action | null {
     const mine = (i: number) => (s.tiles[i]?.cities[p.id] ?? 0);
     const site = p.capitalTile !== null && mine(p.capitalTile) > 0 ? p.capitalTile
       : s.tiles.map((_, i) => i).filter((i) => isLand(i) && mine(i) > 0).sort((x, y) => mine(y) - mine(x))[0];
-    return site !== undefined && site !== null && spare(s, p, LAUNCH_PAD_COST) ? { t: 'buildLaunchPad', tile: site } : null;
+    return site !== undefined && site !== null && !irradiated(s, site) && spare(s, p, LAUNCH_PAD_COST) ? { t: 'buildLaunchPad', tile: site } : null;
   }
   // test flights: toward low orbit first, then up to geostationary if it wants a watcher there; never in a storm
   const next = nextOrbit(p);

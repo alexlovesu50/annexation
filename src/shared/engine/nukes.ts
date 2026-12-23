@@ -1,29 +1,35 @@
-// Nuclear weapons, Manual 6.4.0 §VI.
-import { BUNKER_CAPACITY, ICBM_STEP, MRBM_RANGE, UNITS } from '../data';
+// Nuclear weapons, Manual 6.4.0 §VI: missiles that carry a nuclear warhead.
+import { BUNKER_CAPACITY, ICBM_STEP, NUKE_USE_ANGER, UNITS } from '../data';
 import { missileDefense } from './airdefense';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { GameState, Unit } from '../types';
 import {
-  activeHumans, check, cityOwners, domainOf, getPlayer, log, nameOf, removeUnit, systemChat, unfriendlyOwners, unitsAt,
+  activeHumans, check, cityOwners, domainOf, getPlayer, log, nameOf, news, removeUnit, systemChat, unfriendlyOwners, unitsAt,
 } from './helpers';
 import { checkVictory } from './victory';
-import { nuclearViolation, worldOf } from './assembly';
+import { recordStrike, nuclearViolation, worldOf } from './assembly';
+import { jammed, spreadBlast } from './blast';
+import { MISSILES } from './missiles';
+import { adjustRelation } from './worldrules';
 
 function canFire(s: GameState, pid: string) {
   if (s.phase === 'mil_move') return s.moveCursor === pid;
   return s.phase === 'mil_noncombat';
 }
 
-export function launchMRBM(s: GameState, pid: string, nukeId: string, target: number) {
+/** Every kind but the ICBM flies straight to its target. */
+export function launchNuke(s: GameState, pid: string, nukeId: string, target: number) {
   check(!s.icbm, 'An ICBM exchange is underway');
   check(canFire(s, pid), 'Fire nuclear weapons during your military turn');
   const n = s.nukes[nukeId];
-  check(n && n.owner === pid && n.kind === 'MRBM', 'Choose one of your MRBMs');
+  check(n && n.owner === pid && n.kind !== 'ICBM' && !n.launched, 'Choose one of your missiles');
+  check(n.onSub || !jammed(s, n.tile), 'The pulse has knocked out the launchers here');
   check(TILES[target], 'Bad target');
-  check(hexDistance(n.tile, target, MRBM_RANGE) <= MRBM_RANGE, `MRBM range is ${MRBM_RANGE} tiles`);
+  const range = MISSILES[n.kind].range;
+  check(hexDistance(n.tile, target, range) <= range, `${n.kind} range is ${range} territories`);
   delete s.nukes[nukeId];
   nuclearViolation(s, pid);
-  systemChat(s, `☢ ${nameOf(s, pid)} fired an MRBM at ${TILES[target].name}!`);
+  systemChat(s, `☢ ${nameOf(s, pid)} fired a nuclear ${n.kind} at ${TILES[target].name}!`);
   if (missileDefense(s, pid, n.tile, target)) return;
   detonate(s, target, pid);
   checkVictory(s);
@@ -36,6 +42,7 @@ export function launchICBMs(s: GameState, pid: string, nukeIds: string[]) {
   for (const id of nukeIds) {
     const n = s.nukes[id];
     check(n && n.owner === pid && n.kind === 'ICBM' && !n.launched, 'Choose your unlaunched ICBMs');
+    check(n.onSub || !jammed(s, n.tile), 'The pulse has knocked out the launchers here');
   }
   // order: launcher, then players to the launcher's left (clockwise)
   const hs = activeHumans(s).map((p) => p.id);
@@ -53,7 +60,7 @@ function skipIdleResponders(s: GameState) {
   const st = s.icbm!;
   while (st.step === 'respond' && st.cursor < st.order.length) {
     const pid = st.order[st.cursor];
-    if (Object.values(s.nukes).some((n) => n.owner === pid && n.kind === 'ICBM' && !n.launched)) return;
+    if (Object.values(s.nukes).some((n) => n.owner === pid && n.kind === 'ICBM' && !n.launched && (n.onSub || !jammed(s, n.tile)))) return;
     st.cursor++;
   }
   if (st.step === 'respond') { st.step = 'move1'; st.cursor = 0; skipIdleMovers(s); }
@@ -86,6 +93,7 @@ export function icbmRespond(s: GameState, pid: string, nukeIds: string[]) {
   for (const id of nukeIds) {
     const n = s.nukes[id];
     check(n && n.owner === pid && n.kind === 'ICBM' && !n.launched, 'Choose your unlaunched ICBMs');
+    check(n.onSub || !jammed(s, n.tile), 'The pulse has knocked out the launchers here');
     n.launched = true;
     st.launched.push(id);
     st.origin[id] = n.tile;
@@ -114,6 +122,7 @@ export function icbmMove(s: GameState, pid: string, moves: Record<string, number
 export function detonate(s: GameState, tile: number, by: string) {
   const w = worldOf(s); w.pollution = Math.min(100, w.pollution + 6);
   const ts = s.tiles[tile];
+  condemn(s, tile, by);
   const parts: string[] = [];
   let citiesLost = 0;
   for (const o of cityOwners(s, tile)) { const d = Math.floor(ts.cities[o] / 2); ts.cities[o] -= d; citiesLost += d; }
@@ -144,6 +153,18 @@ export function detonate(s: GameState, tile: number, by: string) {
   }
   log(s, `☢ Nuclear detonation in ${TILES[tile].name} by ${nameOf(s, by)}: destroyed ${parts.join(', ') || 'nothing but some very warm fish'}.`);
   systemChat(s, `☢ Detonation in ${TILES[tile].name}: ${parts.join(', ') || 'no effect except some very warm fish'}.`);
+  const hot = spreadBlast(s, tile);
+  const fall = `☢ Radiation covers ${hot} territories around ${TILES[tile].name}, and the pulse kills electronics further out. They must be rebuilt.`;
+  log(s, fall); systemChat(s, fall);
+}
+
+/** The world turns against whoever uses a nuclear weapon, the nations under the cloud most of all. */
+function condemn(s: GameState, tile: number, by: string) {
+  const hit = new Set([tile, ...TILES[tile].neighbors].flatMap((t) => [...cityOwners(s, t), ...(t === tile ? unitsAt(s, t).map((u) => u.owner) : [])]));
+  for (const o of s.players) if (!o.isIndependent && o.alive && o.id !== by) adjustRelation(s, o.id, by, -(hit.has(o.id) ? NUKE_USE_ANGER.hit : NUKE_USE_ANGER.others));
+  const victim = [...hit].find((o) => o !== by);
+  recordStrike(s, by, victim);
+  news(s, { kind: 'nuke_strike', a: by, b: victim, tone: -1, tile });
 }
 
 export function moveNuke(s: GameState, pid: string, nukeId: string, dest: number, subId?: string) {

@@ -5,6 +5,7 @@ import { watched } from './intel';
 import { ASAT_COST, ASAT_PK, ASAT_RANGE, LAUNCH_PAD_COST, MAX_SATELLITES, SAT_COST, TESTS_TO_MASTER, TEST_LAUNCH_COST } from '../data';
 import { TILES, hexDistance, isLand } from '../map';
 import { rand } from '../rng';
+import { irradiated, jammed } from './blast';
 import type { GameState, Orbit, OrbitRecord, Player, Satellite, SpaceProgram } from '../types';
 import { has } from '../tech';
 import { news } from './helpers';
@@ -145,6 +146,7 @@ export function buildLaunchPad(s: GameState, pid: string, tile: number) {
   check(has(p, 'rocketry'), 'Requires Rocketry');
   check(isLand(tile) && (s.tiles[tile]?.cities[pid] ?? 0) > 0, 'Build it in a territory with your cities');
   check(padOf(s, p) === null, 'You already have a launch pad');
+  check(!irradiated(s, tile), 'Radiation: nothing can be built here yet');
   pay(p, LAUNCH_PAD_COST, 'a launch pad');
   program(p).pad = tile;
   log(s, `🚀 ${p.name} built a launch pad in ${TILES[tile].name}.`);
@@ -157,6 +159,7 @@ export function testLaunch(s: GameState, pid: string, o: Orbit) {
   check(ORBITS.includes(o), 'Unknown orbit');
   const pad = padOf(s, p);
   check(pad !== null, 'Build a launch pad first');
+  check(!irradiated(s, pad!) && !jammed(s, pad!), 'The launch pad is out of action after the explosion');
   check(!mastered(p, o), `You have already mastered ${ORBIT_NAME[o]}`);
   check(nextOrbit(p) === o, `Master ${ORBIT_NAME[nextOrbit(p)!]} first`);
   check(programOf(p).testTurn !== s.turn, 'One test flight a turn');
@@ -185,6 +188,7 @@ export function launchSatellite(s: GameState, pid: string, kind: Orbit, tile: nu
   check(mastered(p, kind), `Master ${ORBIT_NAME[kind]} with test flights first`);
   const pad = padOf(s, p);
   check(p.alive && pad !== null, 'You need a launch pad');
+  check(!irradiated(s, pad!) && !jammed(s, pad!), 'The launch pad is out of action after the explosion');
   check((s.satellites ?? []).filter((x) => x.owner === pid).length < MAX_SATELLITES, `At most ${MAX_SATELLITES} satellites`);
   if (kind === 'geo') aimable(tile);
   pay(p, SAT_COST[kind], `a ${ORBIT_NAME[kind]} satellite`);
