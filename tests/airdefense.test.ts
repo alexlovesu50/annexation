@@ -146,5 +146,6 @@ describe('facility strikes', () => {
     for (let g = 0; g < 8 && after.phase === 'mil_move'; g++) after = must(after, after.moveCursor!, { t: 'endMoveTurn' });
     expect(after.tiles[cap].sources.oil).toBeLessThan(2);
     expect(after.log.some((l) => /destroyed \d oil well/.test(l))).toBe(true);
+    expect(after.players.find((p) => p.id === 'ai1')!.attackedBy?.p1).toBe(after.turn);   // a trading neutral may now strike back
   });
 });

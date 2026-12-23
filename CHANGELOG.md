@@ -13,6 +13,7 @@ Security updates have a date of their own (`securityPatch` in package.json), sho
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
 ## 7.26 — National Paths (2026-12-24)
+- **7.26.1**: A bombing raid without a battle, or the annexation of undefended cities, also counts as an attack: a trading neutral may strike back.
 - **7.26.0**: From turn 5 each nation can choose, once and for good, what kind of country it is. Each path has its own strengths, weaknesses and victories, and closes the other victories.
   Military power: spends twice its output in a turn before prices rise, borrows cheaper, and takes tribute (3% of output) from nations with less than half its forces and no strong ally; its culture grows half as fast and others trust it less. New victory: Sphere of influence.
   Trading neutral: sells 25% more abroad, earns interest on its treasury and pays no trading fees; it may only attack nations that attacked it. New victory: Centre of world trade.

@@ -1,4 +1,5 @@
 // Strategic battle orchestration and strategic bombing. Manual 6.4.0 §IV B.
+import { rememberAttack } from './paths';
 import { MAX_TACTICAL_PIECES, UNITS } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { pick, rand, shuffle } from '../rng';
@@ -621,6 +622,7 @@ function resolveRaids(s: GameState) {
       .sort((a, c) => (s.tiles[tile].cities[c] ?? 0) - (s.tiles[tile].cities[a] ?? 0));
     const victim = victims[0];
     if (!victim) continue;
+    rememberAttack(s, owner, victim);
     // interceptors: victims' fighters within one tile of the target
     const interceptors = Object.values(s.units).filter((u) => u.type === 'fighter' && victims.includes(u.owner)
       && !u.battle && !u.raid && !usedInterceptors.has(u.id) && hexDistance(u.tile, tile, 1) <= 1);

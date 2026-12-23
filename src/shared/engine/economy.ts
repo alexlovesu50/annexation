@@ -18,7 +18,7 @@ import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, gra
 import { checkVictory, trackVictory } from './victory';
 import { clearMarineNotes, maritimeTurn } from './maritime';
 import { onPath } from '../paths';
-import { pathTurn } from './paths';
+import { pathTurn, rememberAttack } from './paths';
 import { feedNations } from './food';
 import { referendumTurn } from './referendum';
 import { courtTurn } from './court';
@@ -98,6 +98,7 @@ function annexCities(s: GameState) {
         if (quota <= 0) break;
         const take = Math.min(quota, ts.cities[v] ?? 0);
         if (!take) continue;
+        rememberAttack(s, pid, v);
         ts.cities[v] -= take;
         ts.cities[pid] = (ts.cities[pid] ?? 0) + take;
         quota -= take;
