@@ -43,6 +43,7 @@ import { CourtPanel } from './CourtPanel';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { TurnGuide } from './TurnGuide';
 import { MoveButtons, Pebbles } from './Pebbles';
+import { markSeen, wasSeen } from './seen';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
@@ -523,40 +524,44 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
 
 function Banner({ s, me, placing, aim }: { s: GameState; me: string; placing: UnitType | null; aim: Aim }) {
   const name = (id: string | null) => s.players.find((x) => x.id === id)?.name ?? '';
+  // only what this player has to do: who everybody waits for stands in the turn bar
   let text = '';
   if (aim?.kind === 'missile') text = 'Pick a target: highlighted territories hold enemy forces in range. Tap elsewhere to cancel.';
   else if (aim) text = aim.kind === 'nukeMove' ? 'Click an adjacent tile to move the nuke' : `Click a target tile (range ${aim.kind === 'mrbm' ? MRBM_RANGE : ICBM_STEP}). Click elsewhere to cancel.`;
   else if (s.phase === 'gameover') text = s.winReason ?? 'Game over';
   else if (s.icbm) text = `☢ ICBM exchange — ${s.icbm.step === 'respond' ? 'responding' : 'steering'}: ${name(s.icbm.order[s.icbm.cursor])}`;
-  else if (s.phase === 'setup_resources') text = s.hostId === me ? 'Review the resource layout (G/I/O), then confirm.' : 'Host is reviewing the resource layout…';
-  else if (s.phase === 'setup_capitals') text = s.players.find((x) => x.id === me)?.capitalTile === null ? `Pick your capital: a highlighted territory that holds ${s.stacksToPlace[me]?.[0]} cities.` : 'Waiting for other capitals…';
+  else if (s.phase === 'setup_resources') text = s.hostId === me ? 'Review the resource layout (G/I/O), then confirm.' : '';
+  else if (s.phase === 'setup_capitals') text = s.players.find((x) => x.id === me)?.capitalTile === null ? `Pick your capital: a highlighted territory that holds ${s.stacksToPlace[me]?.[0]} cities.` : '';
   else if (s.phase === 'setup_cities') {
     const cur = s.cityPlacementOrder[s.cityPlacementCursor % s.cityPlacementOrder.length];
-    text = cur === me ? `Place your next ${s.stacksToPlace[me][0]} cities on a highlighted territory.` : `${name(cur)} is placing cities…`;
+    text = cur === me ? `Place your next ${s.stacksToPlace[me][0]} cities on a highlighted territory.` : '';
   } else if (s.phase === 'setup_units') text = placing ? `Click your city tile (sea units: adjacent sea) to place ${UNITS[placing].name}.` : 'Choose a unit type in the Command panel, or auto-place.';
-  else if (s.phase === 'mil_move') text = s.moveCursor === me ? 'Your move: select units, click a destination. Extra destinations cost 1 oil.' : `${name(s.moveCursor)} is moving…`;
+  else if (s.phase === 'mil_move') text = s.moveCursor === me ? 'Your move: select units, click a destination. Extra destinations cost 1 oil.' : '';
   else if (s.phase === 'mil_combat') text = 'Battles are being fought. Check the Command panel.';
-  // a hint about the step fades after five seconds that could really be read; what still needs an answer stays
-  const read = useReadFor(text, 5000, !!aim || !!s.icbm || s.phase === 'gameover');
+  // a hint about the step fades after a few seconds that could really be read, and the ones that come back every turn
+  // are shown once; what still needs an answer stays
+  const stays = !!aim || !!s.icbm || s.phase === 'gameover';
+  const read = useReadFor(text, 3500, stays, s.phase.startsWith('mil'));
   if (!text) return null;
-  return <div className={'banner' + (read ? ' gone' : '')} aria-hidden={read || undefined}>{text}</div>;
+  return <div className={'banner' + (read ? ' gone' : '') + (stays ? '' : ' brief')} aria-hidden={read || undefined}>{text}</div>;
 }
 /** True once `text` has been in plain sight for `ms`: the clock stands still while a notice, the opening, a battle, a
  * window or a tutorial card covers it. */
-function useReadFor(text: string, ms: number, never: boolean) {
+function useReadFor(text: string, ms: number, never: boolean, once: boolean) {
   const [done, setDone] = useState('');
+  const old = once && !never && done !== text && wasSeen(text);
   useEffect(() => {
-    if (!text || never) return;
+    if (!text || never || (once && wasSeen(text))) return;
     setDone('');
     let left = ms;
     const id = setInterval(() => {
       if (document.hidden || document.querySelector('.toastcard, .intro, .bscreen, .modal-back, .tut')) return;
       left -= 250;
-      if (left <= 0) { clearInterval(id); setDone(text); }
+      if (left <= 0) { clearInterval(id); if (once) markSeen(text); setDone(text); }
     }, 250);
     return () => clearInterval(id);
-  }, [text, ms, never]);
-  return !never && done === text && text !== '';
+  }, [text, ms, never, once]);
+  return old || (!never && done === text && text !== '');
 }
 
 function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, setIcbmTargets, setAim }: {

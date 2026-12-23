@@ -108,6 +108,8 @@ export function pushToast(text: string, kind: ToastItem['kind'] = 'event', ms = 
   const expire = () => { if (toastHeld) setTimeout(expire, 1500); else dismissToast(item.id); };
   setTimeout(expire, ms);
 }
+/** Calls `f` whenever the notices on screen change. */
+export function onToasts(f: () => void) { toastSubs.add(f); return () => { toastSubs.delete(f); }; }
 export function dismissToast(id: number) { toasts = toasts.filter((x) => x.id !== id); emit(); }
 
 /** Notifications pile up as a deck of cards. Point at it, pull it down or tap it and it opens into a list that scrolls

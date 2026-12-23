@@ -1,6 +1,7 @@
 // First-visit tutorials: the first time a screen opens, a short card explains it. "?" in the top bar replays
 // the one for the screen in front. Seen cards are remembered on this device.
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { forgetSeen } from './seen';
 
 interface Tut { title: string; steps: string[]; prio: number }
 
@@ -107,6 +108,7 @@ export function replayTutorial() {
   for (const id of open) if (!best || TUTORIALS[id].prio >= TUTORIALS[best].prio) best = id;
   forced = best;
   off = false; localStorage.removeItem(OFF);
+  forgetSeen();
   emit();
 }
 

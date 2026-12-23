@@ -1487,3 +1487,5 @@ select.langpick { width: auto; flex: none; padding: 6px 8px; font-size: 13px; }
 @media (max-width: 760px) { :root:lang(ru) .stname { gap: 6px; } :root:lang(ru) .stname b { font-size: 12.5px; letter-spacing: -.02em; } :root:lang(ru) .pstage:has(.handon) .stname b { font-size: 11px; } }
 /* phones: the emblem and the buttons share the first line, the name gets the full width below */
 @media (max-width: 560px) { .home-head { position: relative; display: block; } .home-tools { position: absolute; right: 0; top: 0; } .home-head .title-emblem { display: block; } select.langpick { max-width: 104px; } }
+/* a passing hint and a notice share the top of the map: the notice first, the hint after it */
+body:has(.toastcard:not(.leaving)) .banner.brief { opacity: 0; transition-duration: .2s; }

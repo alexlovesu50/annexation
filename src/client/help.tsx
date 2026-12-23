@@ -1,7 +1,8 @@
 // Player guidance: explanations for every number and choice, and alerts when a resource runs short.
 import { useEffect, useState } from 'react';
 import { Icon } from './ui-icons';
-import { pushToast } from './motion';
+import { onToasts, pushToast } from './motion';
+import { markSeen, readTime, wasSeen } from './seen';
 import { t } from './i18n';
 
 export type ResKey = 'dev' | 'grain' | 'iron' | 'oil' | 'uranium';
@@ -132,27 +133,69 @@ export function WhyDisabled() {
   return null;
 }
 
-/** One floating explanation for whatever element with `data-tip` is under the pointer (or focused); kept inside the window. */
+/** One floating explanation for whatever element with `data-tip` is under the pointer (or reached by keyboard); kept
+ * inside the window. A mouse gets it for as long as it points. A finger gets it by tapping, for as long as it takes to
+ * read; a button, which is tapped to do something, explains itself the first time only and never over a notice. */
 export function TipLayer() {
   const [tip, setTip] = useState<{ text: string; x: number; y: number; above: boolean } | null>(null);
   useEffect(() => {
-    let cur: Element | null = null;
-    const show = (el: Element | null) => {
-      const t = el?.closest('[data-tip]');
-      if (t === cur) return;
-      cur = t ?? null;
-      const text = t?.getAttribute('data-tip');
-      if (!t || !text) return setTip(null);
+    let cur: Element | null = null, timer = 0, touch = false, down: { x: number; y: number; el: Element | null } | null = null;
+    const hide = () => { clearTimeout(timer); cur = null; setTip(null); };
+    const place = (t: Element, text: string) => {
       const r = t.getBoundingClientRect(), above = r.bottom + 120 > window.innerHeight;
-      setTip({ text, x: r.left + r.width / 2, y: above ? r.top - 8 : r.bottom + 8, above });
+      let y = above ? r.top - 8 : r.bottom + 8;
+      // below the notices, not on top of them
+      if (!above) for (const c of document.querySelectorAll('.toastcard:not(.leaving):not(.hidden)')) { const q = c.getBoundingClientRect(); if (q.bottom > y && q.top < y + 60) y = q.bottom + 8; }
+      setTip({ text, x: r.left + r.width / 2, y, above });
     };
-    const over = (e: Event) => show(e.target as Element);
-    const hide = () => { cur = null; setTip(null); };
-    document.addEventListener('mouseover', over);
-    document.addEventListener('focusin', over);
+    const show = (el: Element | null) => {
+      const t = el?.closest('[data-tip]') ?? null;
+      if (t === cur) return;
+      const text = t?.getAttribute('data-tip');
+      if (!t || !text) return hide();
+      cur = t; place(t, text);
+    };
+    const over = (e: PointerEvent) => { if (e.pointerType === 'mouse') show(e.target as Element); };
+    const focus = (e: Event) => { if (!touch && (e.target as Element).matches(':focus-visible')) show(e.target as Element); };
+    const press = (e: PointerEvent) => {
+      touch = e.pointerType !== 'mouse';
+      const was = cur, el = e.target as Element;
+      hide();
+      if (!touch) cur = el.closest('[data-tip]');   // clicked: quiet until the mouse comes back to it
+      // tapping what is being explained closes the explanation
+      else down = { x: e.clientX, y: e.clientY, el: was && was.contains(el) ? null : el };
+    };
+    const lift = (e: PointerEvent) => {
+      const d = down; down = null;
+      if (!touch || !d?.el || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
+      const t = d.el.closest('[data-tip]'), text = t?.getAttribute('data-tip');
+      if (!t || !text) return;
+      const button = t.closest('button');
+      if (button?.disabled) return;   // WhyDisabled answers
+      const once = !!button && !button.classList.contains('holdbtn');
+      if (once && (wasSeen(text) || document.querySelector('.toastcard:not(.leaving)'))) return;
+      if (once) markSeen(text);
+      cur = t; place(t, text);
+      timer = window.setTimeout(hide, readTime(text, once ? 3500 : 9000));
+    };
+    // a notice arrived: a button's bubble makes way, any other moves below it
+    const notice = () => requestAnimationFrame(() => {
+      if (!touch || !cur) return;
+      if (cur.closest('button')) return hide();
+      const text = cur.getAttribute('data-tip');
+      if (text && cur.isConnected) place(cur, text); else hide();
+    });
+    const quiet = onToasts(notice);
+    document.addEventListener('pointerover', over);
+    document.addEventListener('focusin', focus);
     document.addEventListener('scroll', hide, true);
-    document.addEventListener('pointerdown', hide);
-    return () => { document.removeEventListener('mouseover', over); document.removeEventListener('focusin', over); document.removeEventListener('scroll', hide, true); document.removeEventListener('pointerdown', hide); };
+    document.addEventListener('pointerdown', press, true);
+    document.addEventListener('pointerup', lift, true);
+    return () => {
+      quiet(); clearTimeout(timer);
+      document.removeEventListener('pointerover', over); document.removeEventListener('focusin', focus); document.removeEventListener('scroll', hide, true);
+      document.removeEventListener('pointerdown', press, true); document.removeEventListener('pointerup', lift, true);
+    };
   }, []);
   if (!tip) return null;
   const W = 280, x = Math.max(8 + W / 2, Math.min(window.innerWidth - 8 - W / 2, tip.x));
