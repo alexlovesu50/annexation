@@ -1489,3 +1489,9 @@ select.langpick { width: auto; flex: none; padding: 6px 8px; font-size: 13px; }
 @media (max-width: 560px) { .home-head { position: relative; display: block; } .home-tools { position: absolute; right: 0; top: 0; } .home-head .title-emblem { display: block; } select.langpick { max-width: 104px; } }
 /* a passing hint and a notice share the top of the map: the notice first, the hint after it */
 body:has(.toastcard:not(.leaving)) .banner.brief { opacity: 0; transition-duration: .2s; }
+/* nuclear tests: one dot per success a warhead needs */
+.warheads { display: grid; gap: 4px; margin: 4px 0; font-size: 12.5px; }
+.warheads > div { display: grid; grid-template-columns: minmax(0, 1fr) auto 30px; align-items: center; gap: 8px; }
+.warheads .done .wname { color: #86efac; }
+.wdots { display: inline-flex; gap: 5px; } .wdots i { width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #facc15; opacity: .55; } .wdots i.on { background: #facc15; opacity: 1; }
+.warheads .tally { font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }

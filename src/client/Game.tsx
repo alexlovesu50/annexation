@@ -12,7 +12,7 @@ import { SectionNav, useScrollMemory } from './SideScroll';
 import { CrisisCards, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
 import { useLayoutEffect, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { padOf } from '../shared/engine/space';
-import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
+import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ICBM_STEP, MRBM_RANGE, NUKE_COST, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { reachAll, type PathResult } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
@@ -43,6 +43,8 @@ import { CourtPanel } from './CourtPanel';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { TurnGuide } from './TurnGuide';
 import { MoveButtons, Pebbles } from './Pebbles';
+import { NuclearPanel, WarheadHint } from './NuclearPanel';
+import { warheadReady } from '../shared/engine/warhead';
 import { markSeen, wasSeen } from './seen';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
@@ -596,8 +598,6 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
       <p style={{ margin: 0, fontSize: 13 }}>{p.upkeepPaid ? 'Paid.' : `Due: ${upkeepOf(s, p.id)} development (you have ${p.res.dev}). Select units on the map and disband them until you can pay.`}</p></div>);
   }
   if (s.phase === 'econ_purchase') {
-    const cost = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, 2)];
-    void cost;
     if (p.capitalGeneral) parts.push(<div key="cap" className="section"><h3><Icon n="flag" size={14} />Capital</h3><button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button></div>);
     const ready = recruitTiles(s, p);
     parts.push(<div key="recruit" className="section"><h3><Icon n="people" size={14} />Recruit</h3>
@@ -927,15 +927,15 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
     if (p.hasEnrichTech) items.push({ item: 'enrichment', label: 'Enrichment center', cost: ENRICHMENT_COST });
     if (canBuildCultural(s, p, tile)) items.push({ item: 'cultural', label: 'Cultural center (museum, theatre): +2 culture', cost: CULTURAL_COST });
     if (p.hasEnrichTech && ownedEnrichment(s, p.id) >= 2) {
-      items.push({ item: 'nuke', label: 'Nuke (MRBM, range 4)', cost: NUKE_COST, nukeKind: 'MRBM' });
-      items.push({ item: 'nuke', label: 'Nuke (ICBM, range 8)', cost: NUKE_COST, nukeKind: 'ICBM' });
+      if (warheadReady(p, 'MRBM')) items.push({ item: 'nuke', label: 'Nuke (MRBM, range 4)', cost: NUKE_COST, nukeKind: 'MRBM' });
+      if (warheadReady(p, 'ICBM')) items.push({ item: 'nuke', label: 'Nuke (ICBM, range 8)', cost: NUKE_COST, nukeKind: 'ICBM' });
     }
   }
   if (isSea(tile)) {
     const via = t.neighbors.find((n) => (s.tiles[n].cities[p.id] ?? 0) > 0);
     if (via !== undefined) {
       for (const u of UNIT_ORDER) if (UNITS[u].domain === 'sea') items.push({ item: u, label: UNITS[u].name + (has(p, 'aegis') && AEGIS_HULLS.includes(u) ? ' (Aegis)' : ''), cost: unitCost(p, u), via });
-      if (p.hasEnrichTech && ownedEnrichment(s, p.id) >= 2) items.push({ item: 'nuke', label: 'Nuke on submarine (MRBM)', cost: NUKE_COST, nukeKind: 'MRBM' }, { item: 'nuke', label: 'Nuke on submarine (ICBM)', cost: NUKE_COST, nukeKind: 'ICBM' });
+      if (p.hasEnrichTech && ownedEnrichment(s, p.id) >= 2) for (const k of ['MRBM', 'ICBM'] as const) if (warheadReady(p, k)) items.push({ item: 'nuke', label: `Nuke on submarine (${k})`, cost: NUKE_COST, nukeKind: k });
     }
   }
   if (isLand(tile) && total === 0) {
@@ -970,6 +970,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
             <button className={'small' + (!canAfford(it.cost, p.res) ? ' cantpay' : UNITS[it.item as UnitType] && slotsLeft > 0 ? ' primary pulse' : '')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via, nukeKind: it.nukeKind })}>Buy</button>
           </div>))}
       </div>
+      <WarheadHint s={s} p={p} />
       {independents.length > 0 && isLand(tile) && mine > 0 && (
         <details style={{ fontSize: 12 }}><summary className="muted">Gift units to an independent nation</summary>
           {independents.map((ind) => (
@@ -1036,8 +1037,6 @@ function NationsList({ s, p }: { s: GameState; p: Player }) {
 
 /** Military tab: deployment, air defence, air and sea control, space and nuclear programmes. */
 function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
-  const cost = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, 2)];
-  const buying = s.phase === 'econ_purchase';
   return (
     <>
       <div className="section"><h3><Icon n="land" size={14} />Deployment</h3><AutoDeployButton s={s} p={p} /></div>
@@ -1051,10 +1050,7 @@ function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
       <AirDefensePanel s={s} p={p} />
       <MissileArsenal s={s} p={p} />
       <SpaceSection s={s} p={p} />
-      <div className="section"><h3>☢ {'Nuclear'}</h3>
-        {p.hasEnrichTech ? <span style={{ fontSize: 13 }}>☢ Enrichment Technology acquired · {ownedEnrichment(s, p.id)} enrichment centers</span>
-          : <div className="row"><button disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'buyEnrichTech' })}>Research Enrichment Technology</button><Cost c={cost} have={p.res} /></div>}
-      </div>
+      <NuclearPanel s={s} p={p} />
     </>
   );
 }

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { clientIp, createBudget, createLimiter, createOn, roomCode, seatOf } from './guard';
 import { addPlayer, applyAction, createGame, redactFor, removePerson, tick } from '../shared/engine';
+import { grantOldWarheads } from '../shared/engine/warhead';
 import { botAction, botFallback } from '../shared/bot';
 import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
@@ -35,6 +36,7 @@ function load() {
     for (const [id, r] of Object.entries(raw)) if (r.state.tiles.length === TILES.length) rooms.set(id, r);
     // the old red-orange looked like the orange slot: repaint it red
     for (const r of rooms.values()) for (const p of Object.values(r.state.players ?? {})) if ((p as { color?: string }).color === OLD_RED) (p as { color: string }).color = PLAYER_COLORS[0];
+    for (const r of rooms.values()) if (r.state.players) grantOldWarheads(r.state);
     console.log(`Loaded ${rooms.size} rooms`);
     setTimeout(() => { for (const id of rooms.keys()) scheduleBots(id); }, 1000);
   } catch (e) { console.error('Could not load rooms', e); }

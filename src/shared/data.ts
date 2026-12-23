@@ -91,6 +91,12 @@ export const WAR_COST: Record<UnitType, { grain?: number; iron?: number; oil?: n
 export const WAR_SHORT_DEV = 2;
 export const BUNKER_COST = { dev: 20, grain: 4, iron: 4, oil: 4 };
 export const NUKE_COST = { dev: 12, uranium: 6 };
+/** Nuclear tests that must succeed before a warhead fits a missile. History's first devices were far too big for one:
+ *  it took most nations about four tests to reach a missile warhead, and more to shrink it for a long-range missile. */
+export const WARHEAD_TESTS = { MRBM: 3, ICBM: 5 } as const;
+export const NUKE_TEST_COST = { dev: 8, uranium: 2 };
+/** What every other nation's opinion of a testing nation drops by, each test. */
+export const NUKE_TEST_ANGER = 5;
 export const ENRICH_TECH_COSTS = [
   { dev: 60, iron: 35, oil: 5 },
   { dev: 50, iron: 25, oil: 4 },

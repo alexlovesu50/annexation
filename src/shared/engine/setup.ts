@@ -28,7 +28,7 @@ export function createGame(id: string, hostId: string, hostName: string, seed = 
 export function newPlayer(id: string, name: string, seat: number, color: string): Player {
   return {
     id, name, color, seat, res: { dev: 0, grain: 0, iron: 0, oil: 0, uranium: 0 },
-    capitalTile: null, capitalGeneral: null, capitalMovedThisTurn: false, alive: true, hasEnrichTech: false,
+    capitalTile: null, capitalGeneral: null, capitalMovedThisTurn: false, alive: true, hasEnrichTech: false, warhead: { tests: 0, ok: 0 },
     ready: false, connected: true, isIndependent: false, pendingDevLoss: 0, upkeepPaid: false,
   };
 }

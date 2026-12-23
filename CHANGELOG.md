@@ -12,6 +12,9 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.22 — Nuclear tests (2026-12-23)
+- **7.22.0**: A nation must test its nuclear warheads before it can build nuclear weapons: 3 successful tests for the MRBM warhead, 5 for the ICBM warhead. One test a turn, in the purchase phase, for development and 2 uranium; the chance of success starts at 65% and rises with every test. Each test costs 5 relations with every nation, and the Non-Proliferation Treaty forbids tests. Launching is unchanged, and nations that already hold nuclear weapons keep their warheads.
+
 ## 7.21 — More world events (2026-12-22)
 - **7.21.0**: Events now reach each nation about twice a year, good and bad: floods, scandals, strikes, protests, bumper harvests, new deposits, cultural waves and investment booms for one nation; pandemics and technology booms for the whole world, alongside the old crises.
 

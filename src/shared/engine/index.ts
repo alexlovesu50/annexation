@@ -21,6 +21,7 @@ import { capitalToGeneral, endMoveTurn, setDoneMoving, endNonCombat, loadCargo, 
 import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoAuto, wegoOrders, wegoReinforce, wegoSupport, wegoTick } from './battle';
 import { redactLog, wegoView } from '../wego/view';
 import { aimSatellite, coveredBy, launchAsat, buildLaunchPad, launchSatellite, testLaunch, observedTiles, researchSpace } from './space';
+import { testNuke } from './warhead';
 import { icbmMove, icbmRespond, launchICBMs, launchMRBM, moveNuke, stealNuke } from './nukes';
 import { buyMissile, fireMissile } from './missiles';
 import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
@@ -118,6 +119,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'quantitativeEasing': requireAlive(s, pid); return quantitativeEasing(s, pid, a.amount);
     case 'buildLaunchPad': requireAlive(s, pid); return buildLaunchPad(s, pid, a.tile);
     case 'testLaunch': requireAlive(s, pid); return testLaunch(s, pid, a.orbit);
+    case 'testNuke': requireAlive(s, pid); return testNuke(s, pid);
     case 'launchSatellite': return launchSatellite(s, pid, a.kind, a.tile);
     case 'aimSatellite': return aimSatellite(s, pid, a.satId, a.tile);
     case 'callReferendum': requireAlive(s, pid); return callReferendum(s, pid, a.tile);

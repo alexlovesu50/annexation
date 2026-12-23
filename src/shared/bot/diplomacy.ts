@@ -14,6 +14,8 @@ import { memoryOf, strength, styleOf, whim } from './personality';
 const alive = (s: GameState) => s.players.filter((x) => x.alive && !x.isIndependent);
 const attackedBy = (s: GameState, p: Player, o: string) => (memoryOf(p).grudges[o] ?? -99) >= s.turn - 3;
 const aggressor = (s: GameState, o: string) => s.battles.some((b) => b.attacker === o && !s.players.find((x) => x.id === b.defender)?.isIndependent);
+/** Testing alarms the neighbours before the first weapon is built. */
+const goesNuclear = (s: GameState, id: string) => hasNukes(s, id) || (s.players.find((p) => p.id === id)?.warhead?.tests ?? 0) > 0;
 const hasNukes = (s: GameState, id: string) => Object.values(s.nukes).some((n) => n.owner === id);
 
 /** How much this AI likes a resolution (positive: vote yes). */
@@ -129,7 +131,7 @@ function proposalFor(s: GameState, p: Player): { kind: ResolutionKind; target?: 
   switch (st) {
     case 'merchant': ideas.push({ kind: 'free_trade' }, { kind: 'world_expo', target: p.id }); if (poor) ideas.push({ kind: 'development_fund' }); break;
     case 'neutral': ideas.push({ kind: 'cultural_exchange' }, { kind: 'pandemic_preparedness' });
-      if (others.some((o) => hasNukes(s, o.id))) ideas.push({ kind: 'nuclear_test_ban' });
+      if (others.some((o) => goesNuclear(s, o.id))) ideas.push({ kind: 'nuclear_test_ban' });
       if (!others.every((o) => strength(s, o.id) <= strength(s, p.id))) ideas.push({ kind: 'arms_limitation' });
       break;
     case 'dictator': ideas.push({ kind: 'olympics', target: p.id }); break;

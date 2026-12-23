@@ -92,6 +92,8 @@ export function factOf(it: NewsItem, c: FactCtx): string {
     case 'crisis_choice': return say(`The cabinet settled on its answer after a long night. The effects will show in the coming quarters.`, `내각은 긴 논의 끝에 대책을 정했다. 효과는 다음 분기부터 드러날 전망이다.`);
     case 'default': return say(`${A} will not repay its bonds. For now nobody abroad will lend to it.`, `${A} 정부가 국채를 갚지 못하겠다고 선언했다. 당분간 해외에서 돈을 빌리기 어렵다.`);
     case 'bonds': return say(`${A} sold bonds worth ${n} at ${m}% interest.`, `${A} 정부가 연 ${m}% 금리로 ${n} 규모의 국채를 발행했다.`);
+    case 'nuke_test': return tag === 'ok' ? say(`Stations on every continent recorded the blast beneath ${P}. Experts say ${A} is a step closer to a warhead for its missiles.`, `전 세계 관측소가 ${P} 지하의 폭발을 감지했다. 전문가들은 ${J(A, '이', '가')} 미사일 탄두에 한 걸음 다가섰다고 본다.`)
+      : say(`The tremor beneath ${P} was weaker than expected. Experts think the device of ${A} did not work as planned.`, `${P} 지하에서 감지된 진동은 예상보다 약했다. 전문가들은 ${A}의 장치가 제대로 작동하지 않은 것으로 본다.`);
     case 'launch': return say(`The rocket of ${A} reached ${ORBIT[tag]?.[0] ?? 'orbit'} and released its satellite.`, `${A}의 로켓이 ${ORBIT[tag]?.[1] ?? '궤도'}에 올라 위성을 무사히 내려놓았다.`);
     case 'launch_fail': return say(`The rocket of ${A} never reached ${ORBIT[tag]?.[0] ?? 'orbit'}. Engineers are going through the data.`, `${A}의 로켓이 ${ORBIT[tag]?.[1] ?? '궤도'}에 이르지 못했다. 기술진이 비행 자료를 살피고 있다.`);
     case 'tariff': return say(`The duty on goods from ${B} goes from ${m}% to ${n}%.`, `${B}산 제품에 매기는 관세가 ${m}%에서 ${J(String(n) + '%', '로', '로')} 바뀐다.`);

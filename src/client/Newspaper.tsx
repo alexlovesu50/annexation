@@ -206,6 +206,14 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       return us ? pick(c, { h: 'Liftoff! Our satellite reaches orbit' }, { h: '발사 성공! 우리 위성 궤도 진입' }) : pick(c, { h: `${A} puts a satellite in orbit` }, { h: `${A}, 위성 궤도 안착` });
     case 'launch_fail':
       return us ? (ang === 'down' ? pick(c, { h: 'Rocket explodes: billions up in smoke' }, { h: '로켓 폭발, 막대한 예산 공중분해' }) : pick(c, { h: 'Launch setback; engineers learn lessons' }, { h: '발사 실패, 값진 교훈 얻어' })) : pick(c, { h: `${A} rocket fails` }, { h: `${A} 로켓 발사 실패` });
+    case 'nuke_test': {
+      const ok = it.tag === 'ok';
+      if (us) return !ok ? pick(c, { h: 'Our nuclear test fizzles', d: 'Scientists promise another try.' }, { h: '핵실험, 기대에 못 미쳐', d: '연구진은 다시 시도하겠다고 밝혔다.' })
+        : ang === 'down' ? pick(c, { h: 'We set off the bomb. At what price?', d: 'Neighbours recall their ambassadors.' }, { h: '핵실험 강행, 그 대가는', d: '이웃 나라들이 대사를 불러들였다.' })
+        : pick(c, { h: 'Nuclear test succeeds', d: 'The ground shook on schedule.' }, { h: '핵실험 성공', d: '땅은 예정대로 흔들렸다.' });
+      return ok ? pick(c, { h: `${A} tests a nuclear bomb`, d: 'Seismographs around the world jumped.' }, { h: `${A}, 핵실험 강행`, d: '전 세계 지진계가 일제히 흔들렸다.' })
+        : pick(c, { h: `${A}'s nuclear test falls short` }, { h: `${A} 핵실험, 실패한 듯` });
+    }
     case 'treaty':
       return pick(c, { h: `${A} and ${B} sign ${lx(TREATY, it.tag)}` }, { h: `${A}·${B} ${lx(TREATY, it.tag)} 체결` });
     case 'referendum':
@@ -221,7 +229,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
 }
 
 const WEIGHT: Record<string, number> = { court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
-  treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
+  treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
 
 function editorial(c: Ctx): string {
   const q = c.home.soc, f = c.home.fin, lean = c.paper.lean;

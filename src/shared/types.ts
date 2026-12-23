@@ -85,6 +85,9 @@ export type Orbit = 'leo' | 'meo' | 'geo';
 export interface OrbitRecord { tests: number; testOk: number; launches: number; launchOk: number }
 export interface SpaceProgram { pad?: number; orbits: Partial<Record<Orbit, OrbitRecord>>; unlocked: Orbit[]; testTurn?: number }
 
+/** Nuclear tests: held, worked, the turn and place of the last one. */
+export interface WarheadProgram { tests: number; ok: number; turn?: number; site?: number }
+
 export interface Satellite {
   id: string;
   owner: string;
@@ -180,6 +183,7 @@ export interface Player {
   doneMoving?: boolean;              // passes automatically for the rest of this movement sub-phase
   alive: boolean;
   hasEnrichTech: boolean;
+  warhead?: WarheadProgram; // nuclear tests held and how many worked
   space?: SpaceProgram;  // launch pad, test flights and the orbits it has mastered
   hasSpace?: boolean;    // Space Launch researched: may launch satellites and anti-satellite missiles
   tech?: Partial<Record<TechTrack, number>>;
@@ -595,6 +599,7 @@ export type Action =
   | { t: 'launchSatellite'; kind: Orbit; tile: number }
   | { t: 'buildLaunchPad'; tile: number }
   | { t: 'testLaunch'; orbit: Orbit }
+  | { t: 'testNuke' }
   | { t: 'aimSatellite'; satId: string; tile: number }
   | { t: 'callReferendum'; tile: number }
   | { t: 'answerReferendum'; id: string; allow: boolean }

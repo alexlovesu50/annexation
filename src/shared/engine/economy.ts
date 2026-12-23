@@ -4,13 +4,14 @@ import { societyTurn } from './society';
 import { tradeTurn } from './trade';
 import { crisisTurn } from './crises';
 import { buyAirStructure } from './airdefense';
-import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, NUKE_COST, UNITS, cityCost, maxWells, tileYield, wellCost } from '../data';
+import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, NUKE_COST, UNITS, WARHEAD_TESTS, cityCost, maxWells, tileYield, wellCost } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { Action, GameState, SourceKey, UnitType } from '../types';
 import {
   activeHumans, addUnit, check, cityOwners, domainOf, contested, getPlayer, killCapital, log, newId, ownCities,
   money, pay, priceOf, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, payUpkeep, welcomes, withinCapitalReach,
 } from './helpers';
+import { warheadReady } from './warhead';
 import { unitCost } from '../tech';
 import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier, researchTurn } from './finance';
 import { checkVictory, trackVictory } from './victory';
@@ -276,6 +277,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     check(p.hasEnrichTech, 'Requires Enrichment Technology');
     check(ownedEnrichment(s, pid) >= 2, 'Requires two uranium enrichment centers');
     check(a.nukeKind === 'MRBM' || a.nukeKind === 'ICBM', 'Choose MRBM or ICBM');
+    check(warheadReady(p, a.nukeKind), `Needs ${WARHEAD_TESTS[a.nukeKind]} successful nuclear tests for an ${a.nukeKind} warhead`);
     let onSub: string | undefined;
     if (isSea(tile)) {
       const sub = unitsAt(s, tile, pid).find((u) => u.type === 'submarine' && !Object.values(s.nukes).some((n) => n.onSub === u.id));

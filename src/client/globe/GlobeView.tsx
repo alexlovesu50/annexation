@@ -110,6 +110,14 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     fresh.forEach((e, i) => setTimeout(() => scene.current?.airEvent(e), i * 260));
   }, [s.airEvents]);
 
+  // a nuclear test flashes where the shaft was dug
+  const shaken = useRef<string | null>(null);
+  useEffect(() => {
+    const tests = s.players.filter((p) => p.warhead?.tests && p.warhead.site !== undefined), now = tests.map((p) => p.id + p.warhead!.tests);
+    if (shaken.current !== null) tests.forEach((p, i) => { if (!shaken.current!.split(' ').includes(now[i])) scene.current?.boom(p.warhead!.site!, 1.8); });
+    shaken.current = now.join(' ');
+  }, [s.players]);
+
   useEffect(() => { const h = (e: Event) => { const t = (e as CustomEvent<number>).detail; if (TILES[t]) scene.current?.flyTo(t, 1.8); }; window.addEventListener('annex:flyto', h); return () => window.removeEventListener('annex:flyto', h); }, []);
   // first view: my capital
   const capital = s.players.find((p) => p.id === me)?.capitalTile ?? null;
