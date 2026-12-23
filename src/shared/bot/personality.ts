@@ -2,7 +2,9 @@
 // and talks. Pure functions over the game state.
 import { foodReserveTarget } from '../engine/food';
 import type { Action, BotMemory, BotStyle, GameState, Player, Trade, TradeBundle, UnitType } from '../types';
-import { cityTotal } from '../engine/helpers';
+import { cityTotal, money, priceOf } from '../engine/helpers';
+import { fx } from '../engine/finance';
+import { mayStrike } from '../engine/paths';
 import { alliesOf, bound, relationOf, sanctioned } from '../engine/worldrules';
 import { DEFAULT_BOT_STYLE } from './styles';
 
@@ -73,6 +75,7 @@ export function isTarget(s: GameState, p: Player, o: string): boolean {
     return op.allegiance?.[p.id] === 'hostile' && ['opportunist', 'expansionist', 'dictator'].includes(styleOf(p));
   }
   if (!op.alive) return false;
+  if (!mayStrike(s, p, o)) return false; // a trading neutral only strikes back
   if (bound(s, p.id, o)) return false;   // a treaty in force: renounce it first
   if (grudge) return true;
   if (mem?.focus?.id === o && mem.focus.until >= s.turn) return true;
@@ -166,9 +169,11 @@ export function observe(s: GameState, p: Player): Action | null {
 
 const RES_KEYS = ['grain', 'iron', 'oil'] as const;
 
-function bundleValue(s: GameState, p: Player, b: TradeBundle) {
+function bundleValue(s: GameState, p: Player, b: TradeBundle, payer?: Player) {
   let v = 0;
   for (const [k, n] of Object.entries(b.res ?? {})) {
+    // money: what it is worth in their own prices; a treasury running dry makes it dearer
+    if (k === 'dev') { v += ((n ?? 0) * (payer ? fx(payer, p) : 1)) / priceOf(p) * (1 + Math.max(0, (10 - p.res.dev / priceOf(p)) / 40)); continue; }
     const stock = p.res[k as 'grain'] ?? 0;
     const need = k === 'uranium' ? 3 : 1 + Math.max(0, (20 - stock) / 20);
     v += (n ?? 0) * need;
@@ -192,7 +197,7 @@ export function judgeTrade(s: GameState, p: Player, t: Trade): boolean {
 /** How this AI judges an offer, in words a person can act on. */
 export function explainTrade(s: GameState, p: Player, t: Trade): { accept: boolean; reasons: string[]; gets: number; gives: number } {
   const style = styleOf(p);
-  const gets = bundleValue(s, p, t.give);
+  const gets = bundleValue(s, p, t.give, s.players.find((x) => x.id === t.from));
   const gives = bundleValue(s, p, t.take);
   const reasons: string[] = [];
   if (!canAfford(s, p, t.take)) return { accept: false, gets, gives, reasons: ['They do not have what you ask for.'] };
@@ -233,7 +238,10 @@ export function tradeOffer(s: GameState, p: Player): Action | null {
   // food first: a nation short of its grain reserve buys grain
   const lack = hungry ? 'grain' : [...RES_KEYS].sort((a, b) => p.res[a] - p.res[b])[0];
   const surplus = [...RES_KEYS].filter((k) => k !== lack).sort((a, b) => p.res[b] - p.res[a])[0];
-  if (surplus === lack || p.res[surplus] < (hungry ? 16 : 30) || (!hungry && p.res[lack] >= 15)) return null;
+  if (!hungry && p.res[lack] >= 15) return null;
+  // nothing to barter with: pay for it, if there is money to spare
+  const cash = surplus === lack || p.res[surplus] < (hungry ? 16 : 30);
+  if (cash && p.res.dev < (hungry ? 14 : 24) * priceOf(p)) return null;
   const partners = s.players.filter((x) => !x.isIndependent && x.alive && x.id !== p.id && mem.proposed[x.id] !== s.turn
     && !isTarget(s, p, x.id) && x.res[lack] >= 12 + (lack === 'grain' ? foodReserveTarget(s, x.id) / 2 : 0) && !sanctioned(s, x.id) && !sanctioned(s, p.id))
     .sort((a, b) => b.res[lack] - a.res[lack]);
@@ -243,6 +251,13 @@ export function tradeOffer(s: GameState, p: Player): Action | null {
   const give = 8;
   const take = style === 'neutral' ? 6 : style === 'merchant' ? 8 : 7;
   mem.proposed[partner.id] = s.turn;
+  if (cash) {
+    const dev = money(take * 1.35 * priceOf(p));
+    return {
+      t: 'botMemory', memory: mem, say: `${p.name} offers to buy ${take} ${lack} for ${dev}.`, sayTo: [partner.id],
+      trade: { to: partner.id, give: { res: { dev }, units: [], cities: [] }, take: { res: { [lack]: take }, units: [], cities: [] } },
+    };
+  }
   const pitch = style === 'merchant' ? `${p.name} offers ${give} ${surplus} for ${take} ${lack}. A fair deal for both of us.`
     : style === 'neutral' ? undefined
     : `The Supreme Leader graciously offers ${give} ${surplus} for ${take} ${lack}.`;

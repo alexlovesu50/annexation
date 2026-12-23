@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 export type Part = 'body' | 'team' | 'rubber' | 'track' | 'gun' | 'glass' | 'deck' | 'hull' | 'antifoul' | 'boot'
-  | 'super' | 'white' | 'solar' | 'gold' | 'helmet' | 'boots' | 'under' | 'nozzle' | 'ground';
+  | 'super' | 'white' | 'solar' | 'gold' | 'helmet' | 'boots' | 'under' | 'nozzle' | 'ground' | 'stone' | 'slate' | 'brick' | 'shell';
 
 /** Base finish per part; `wash` is how much of the owner's colour the part takes (team = all of it). */
 const FINISH: Record<Part, { color: number; rough: number; metal: number; wash: number }> = {
@@ -28,6 +28,10 @@ const FINISH: Record<Part, { color: number; rough: number; metal: number; wash: 
   under: { color: 0xaab2bb, rough: 0.55, metal: 0.4, wash: 0.05 },
   nozzle: { color: 0x2a2b2e, rough: 0.5, metal: 0.8, wash: 0 },
   ground: { color: 0x6d7366, rough: 0.95, metal: 0, wash: 0 },
+  stone: { color: 0xd8ccb4, rough: 0.85, metal: 0, wash: 0 },
+  slate: { color: 0x5d6b73, rough: 0.7, metal: 0.15, wash: 0 },
+  brick: { color: 0xa97457, rough: 0.9, metal: 0, wash: 0 },
+  shell: { color: 0xf6f3ea, rough: 0.35, metal: 0.05, wash: 0 },
 };
 const PARTS = Object.keys(FINISH) as Part[];
 
@@ -75,6 +79,8 @@ const RULES: Record<string, Rule> = {
   general: (t) => (t.h < 0.1 ? 'boots' : t.h > 0.9 ? 'team' : 'body'),
   renewables: (t) => (t.h > 0.3 ? 'white' : t.n.y > 0.7 && t.h > 0.03 ? 'solar' : 'ground'),
   radar: (t) => (t.h > 0.47 ? 'white' : t.h > 0.3 && t.h < 0.36 ? 'team' : 'super'),
+  museum: (t) => (t.h > 0.66 ? 'team' : t.n.y > 0.55 && t.h > 0.4 ? 'slate' : 'stone'),
+  opera: (t) => (t.h > 0.24 ? 'shell' : t.n.y > 0.8 ? 'stone' : t.h > 0.12 ? 'glass' : 'brick'),
   satellite: (t) => (t.w > 0.42 ? 'solar' : 'gold'),
 };
 

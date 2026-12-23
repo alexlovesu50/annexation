@@ -11,6 +11,8 @@ import { groundPoint, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, inTile, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap, vecToMap } from './geo';
 import { badge, buildUnit, UNIT_LENGTH } from './models';
 import { realStructure, spinParts } from './assets';
+import { buildLandmark } from './landmarks';
+import type { LandmarkId } from '../../shared/landmarks';
 import { animateRadars, rigRadar, type RadarRig } from './radar';
 import { Fx } from './fx';
 import { airbase, bunker, city, emptyAnim, enrichment, farm, launchPad, mine, nuclearPlant, pumpjack, radar, renewablePlant, thermalPlant, type Animated } from './facilities';
@@ -326,8 +328,12 @@ export class GlobeScene {
   /** Structure models arrived: rebuild the facilities with them. */
   structuresChanged() { this.facKey = ''; }
 
+  private marks: Record<number, { owner: string; design: LandmarkId }[]> = {};
+  /** The landmarks standing on the map (great works of architecture). Call before setFacilities. */
+  setLandmarks(m: Record<number, { owner: string; design: LandmarkId }[]>) { this.marks = m; }
+
   setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}, pads: Record<number, string> = {}) {
-    const key = JSON.stringify([tiles.map((t) => [t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors, pads]);
+    const key = JSON.stringify([this.marks, tiles.map((t) => [t.cultural, t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors, pads]);
     if (key === this.facKey) return;
     this.facKey = key;
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
@@ -339,6 +345,7 @@ export class GlobeScene {
     const a = this.facAnim;
     const radarOf = new Map<THREE.Object3D, { site: RadarSite; dish: THREE.Object3D | null }>();
     // slots around the tile centre (map units), clear of the city badges and the unit stacks
+    const LANDMARK_SLOTS: [number, number][] = [[4, -16], [15, -9], [-16, -9]];
     const SLOTS: [number, number][] = [[-11, -1], [11, -1], [-12, 9], [12, 9], [0, -13], [-4, 15], [6, 15]];
     tiles.forEach((ts, t) => {
       const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
@@ -388,16 +395,26 @@ export class GlobeScene {
         this.facilities.add(b);
       });
       if (Object.values(ts.bunkers).some((n) => n > 0)) items.push(bunker());
+      // cultural centres: the museum
+      for (const [o, n] of Object.entries(ts.cultural ?? {})) if (n > 0 && ts.cities[o]) { const m = realStructure('museum', colors[o] ?? accent, 1.15 + Math.min(n, 3) * 0.15); if (m) items.push(m); }
+      // landmarks have places of their own, on the open side of the skyline
+      (this.marks[t] ?? []).slice(0, 3).forEach((l, i) => {
+        const col = colors[l.owner] ?? accent;
+        const m = (l.design === 'opera' && realStructure('opera', col, 1.1)) || buildLandmark(l.design, col);
+        const wrap = new THREE.Group(); wrap.add(m); wrap.userData.slot = LANDMARK_SLOTS[i];
+        m.scale.multiplyScalar(1.3);
+        items.push(wrap);
+      });
       if (!items.length) return;
       const k = markerScale(t);
       items.forEach((obj, i) => {
-        const [dx, dy] = SLOTS[i % SLOTS.length];
-        const ring = Math.floor(i / SLOTS.length);
+        const [dx, dy] = (obj.userData.slot as [number, number] | undefined) ?? SLOTS[i % SLOTS.length];
+        const ring = obj.userData.slot ? 0 : Math.floor(i / SLOTS.length);
         const mx = TILES[t].x + dx * k * (1 + ring * 0.5), my = TILES[t].y + dy * k * (1 + ring * 0.5);
         const pos = mapToVec(mx, my);
         const { east } = frameAt(pos);
         obj.scale.multiplyScalar(UNIT_SIZE * 1.6 * k);
-        occupy(t, pos, UNIT_SIZE * 1.6 * k * 0.45);
+        occupy(t, pos, UNIT_SIZE * 1.6 * k * (obj.userData.slot ? 0.75 : 0.45));
         orient(obj, pos.multiplyScalar(1.0003), east);
         this.facilities.add(obj);
         const rd = radarOf.get(obj);

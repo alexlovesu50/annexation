@@ -1,6 +1,7 @@
 /** AI nations in the World Assembly and in diplomacy: they table resolutions that suit their temperament,
  *  vote by self-interest and friendship (with a short speech), open embassies, send aid, denounce rivals
  *  and commission great works. */
+import { worksLeft } from '../paths';
 import { onCouncil, strikesOf, struckFirst } from '../engine/assembly';
 import { hegemony } from '../engine/victory';
 import type { Action, ArtKind, BotStyle, GameState, Player, Proposal, ResolutionKind, Vote } from '../types';
@@ -191,7 +192,7 @@ export function diplomacyAction(s: GameState, p: Player, threatened: boolean, st
     if (sick && whim(p.id, s.turn, sick.id, 'aid') < 0.5) return { t: 'sendAid', nation: sick.id, dev: Math.round(4 * px * 10) / 10 };
   }
   // great works: the cultured nations most, others when rich
-  if (!(p.works ?? []).some((w) => w.turn === s.turn)) {
+  if (worksLeft(p, s.turn) > 0) {
     const keen = st === 'neutral' || st === 'merchant' ? 1 : st === 'dictator' ? 0.6 : 0.35;
     if (whim(p.id, s.turn, 'art') < keen) {
       const kinds = ART_ORDER.filter((k) => has(p, ART[k].needs)).sort((a, b) => (ART[b].tourism + ART[b].culture) - (ART[a].tourism + ART[a].culture));

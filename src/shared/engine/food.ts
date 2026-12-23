@@ -3,7 +3,7 @@
 // of a few turns' food keeps people calm; running out means hunger, unrest and lost output.
 import type { GameState, Player } from '../types';
 import { log, money } from './helpers';
-import { stabilityOf } from './finance';
+import { nominalGdp, stabilityOf } from './finance';
 
 /** Grain a nation's people eat a turn: per territory, n cities eat n·(0.16 + 0.04·n). */
 export function foodNeed(s: GameState, pid: string) {
@@ -41,7 +41,7 @@ export function feedNations(s: GameState) {
     p.res.grain = 0;
     p.hunger = short;
     const frac = short / need;
-    const lost = money(p.res.dev * 0.3 * frac);
+    const lost = money(Math.min(p.res.dev, nominalGdp(p)) * 0.3 * frac);
     p.res.dev = money(p.res.dev - lost);
     p.stability = Math.max(5, stabilityOf(p) - Math.round(3 + 12 * frac));
     log(s, `🌾 Food shortage in ${p.name}: ${short} grain short of ${need}. Output fell by ${lost} and unrest grew. Import grain or farm more.`);

@@ -8,19 +8,19 @@ import { t } from './i18n';
 export type ResKey = 'dev' | 'grain' | 'iron' | 'oil' | 'uranium';
 
 export const RES_HELP: Record<ResKey, string> = {
-  dev: 'Development: money of the nation. Comes from your cities every turn. Pays for almost everything and for upkeep (each unit costs development every turn).',
+  dev: 'Money: what the treasury holds. Your cities bring it in every turn; it pays for almost everything, upkeep too. What you do not spend stays, but inflation eats it.',
   grain: 'Grain: food. Every territory rich in grain gives it each turn (1-3 by ★) to a nation with a city there; grain sources add more. Needed for infantry, artillery, generals and some ships.',
   iron: 'Iron: steel for armour and guns. Iron-rich territories where you have a city give 1-3 per turn (★); iron sources add more. Needed for tanks, artillery, warships and buildings.',
   oil: 'Oil: fuel. Oil-rich territories where you have a city give 1-3 per turn (★); oil sources add more. Needed for tanks, aircraft and submarines; during movement 1 oil buys an extra destination or +2 movement.',
   uranium: 'Uranium: produced by enrichment centers (needs Enrichment Technology). Used for nuclear tests, weapons and power plants.',
 };
 const RES_ICON = new Set<string>(['dev', 'grain', 'iron', 'oil', 'uranium']);
-const RES_NAME: Record<string, string> = { dev: 'development', grain: 'grain', iron: 'iron', oil: 'oil', uranium: 'uranium' };
+const RES_NAME: Record<string, string> = { dev: 'money', grain: 'grain', iron: 'iron', oil: 'oil', uranium: 'uranium' };
 export const RES_SHORT: Record<ResKey, string> = { dev: 'D', grain: 'G', iron: 'I', oil: 'O', uranium: 'U' };
 
 export const HELP = {
-  cities: 'Cities you own in total. Each city produces development every turn and lets its territory place one purchase per turn.',
-  upkeep: 'Development you pay at the start of every turn to keep your units. Heavier units cost more: infantry 0.5, tanks 1.5, fighters 2.5, battleships 4.5, carriers 5. Engines also burn fuel from your oil every turn (tanks 0.3, fighters 0.4, battleships and carriers 0.8; infantry none); oil you lack is imported at the world price and added to the development bill. If you cannot pay, you must disband units. Fighting costs extra: units that fought use up grain, iron or oil at the end of the turn.',
+  cities: 'Cities you own in total. Each city produces money every turn and lets its territory place one purchase per turn.',
+  upkeep: 'Money you pay at the start of every turn to keep your units. Heavier units cost more: infantry 0.5, tanks 1.5, fighters 2.5, battleships 4.5, carriers 5. Engines also burn fuel from your oil every turn (tanks 0.3, fighters 0.4, battleships and carriers 0.8; infantry none); oil you lack is imported at the world price and added to the money bill. If you cannot pay, you must disband units. Fighting costs extra: units that fought use up grain, iron or oil at the end of the turn.',
   ready: 'Press when you are done with this step. The game moves on once every player is ready.',
   readyNow: 'Everyone else is ready: the game is waiting for you.',
   doneMoving: 'You will not move again this turn: when the move comes round it skips you. Press again to take it back.',
@@ -58,8 +58,8 @@ export function flashShort(res: ResKey, need: number) { const s = { res, need, a
 
 /** Recognise the engine's "not enough" errors and point at the resource that ran short. */
 export function shortFromError(e: string) {
-  const keys = '(dev|development|grain|iron|oil|uranium)';
-  const norm = (k: string): ResKey => (k === 'development' ? 'dev' : k) as ResKey;
+  const keys = '(dev|money|grain|iron|oil|uranium)';
+  const norm = (k: string): ResKey => (k === 'money' ? 'dev' : k) as ResKey;
   let m = e.match(new RegExp(`Not enough ${keys}.*need ([\\d.]+), have ([\\d.]+)`));
   if (m) return flashShort(norm(m[1]), +m[2] - +m[3]);
   m = e.match(new RegExp(`Needs ([\\d.]+) ${keys}`));
@@ -84,12 +84,12 @@ export function useShortages() {
   return shorts;
 }
 
-/** The viewing player's price level: development costs shown and checked here grow with it (set by Game each render). */
+/** The viewing player's price level: money costs shown and checked here grow with it (set by Game each render). */
 let PRICE = 1;
 export const setPriceLevel = (x: number | undefined) => { PRICE = x ?? 1; };
 const real = (c: Partial<Record<string, number>>) => (c.dev ? { ...c, dev: Math.round(c.dev * PRICE * 10) / 10 } : c);
 
-/** A cost such as "4D 3I 1O" with the parts you cannot pay marked. Development is shown at today's prices. */
+/** A cost such as "4D 3I 1O" with the parts you cannot pay marked. Money is shown at today's prices. */
 export function Cost({ c: c0, have }: { c: Partial<Record<string, number>>; have?: Partial<Record<ResKey, number>> }) {
   const c = real(c0);
   const parts = Object.entries(c).filter(([, v]) => v) as [ResKey, number][];

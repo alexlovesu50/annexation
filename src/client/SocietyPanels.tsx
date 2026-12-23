@@ -11,7 +11,9 @@ import { NumInput } from './NumInput';
 import { has } from '../shared/tech';
 import { activeHumans, priceOf } from '../shared/engine/helpers';
 import { approvalDrivers, labour, societyOf } from '../shared/engine/society';
-import { diploMarks, greatPower, hegemony, HOLD_TURNS, victoryProgress } from '../shared/engine/victory';
+import { diploMarks, greatPower, hegemony, holdOf, OWN_ROADS, victoryProgress } from '../shared/engine/victory';
+import { walked } from '../shared/paths';
+import { PathMarks } from './PathPanel';
 import { OPS, OPS_PER_TURN, cyberCost, opBlock, opChance } from '../shared/engine/intel';
 import { MAX_TARIFF, tariffOn } from '../shared/engine/trade';
 import { OIL_BASE, PLANTS, capacityOf, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
@@ -85,16 +87,18 @@ export function VictoryPanel({ s, p }: { s: GameState; p: Player }) {
       <h3>🏆 {'Roads to victory'}</h3>
       <span style={{ fontSize: 12 }}>• {'Be the last nation with a capital.'}</span>
       <span style={{ fontSize: 12 }}>• {'Fully annex every strategic resource tile.'}</span>
-      <GreatPower s={s} p={p} />
+      {!walked(p, s.turn) && <GreatPower s={s} p={p} />}
+      {p.path && <small className="muted">{'Your national path opens these roads and closes the others.'}</small>}
       {v.map((x) => (
         <div key={x.id} className="vic">
           <div className="row"><span className="grow">{x.label}</span><b>{Math.round(x.value * 100)}%</b></div>
           <Meter v={x.value * 100} color={x.value >= 0.75 ? '#fbbf24' : '#7c5cff'} />
           <small className="muted">{x.detail}</small>
+          {OWN_ROADS.includes(x.id) && <PathMarks s={s} p={p} />}
           {x.id === 'econ' && <EconMarks s={s} p={p} />}
           {x.id === 'diplo' && <DiploMarks s={s} p={p} />}
-          {x.holding !== undefined && <small className="good">⏳ {'Hold it'} {x.holding}/{HOLD_TURNS}</small>}
-          {x.blocked && <small className="bad">{'Reached, but you are not yet a world power (see above).'}</small>}
+          {x.holding !== undefined && <small className="good">⏳ {'Hold it'} {x.holding}/{holdOf(x.id)}</small>}
+          {x.blocked && <small className="bad">{p.path ? walked(p, s.turn) ? 'Reached, but your standing in the world is too low for it.' : 'Reached, but your nation has not walked its path long enough.' : 'Reached, but you are not yet a world power (see above).'}</small>}
         </div>))}
       <RivalsNear s={s} p={p} />
     </div>
@@ -152,7 +156,7 @@ function RivalsNear({ s, p }: { s: GameState; p: Player }) {
   const near = activeHumans(s).filter((x) => x.id !== p.id).flatMap((x) => victoryProgress(s, x).filter((v) => v.value >= 0.6).map((v) => ({ x, v })));
   // a nation holding a reached victory: the world has a few turns left to stop it
   if (!near.length) return null;
-  return <div className="warnbox">{near.map(({ x, v }) => <div key={x.id + v.id}>⚠ <b>{x.name}</b> · {v.label} {Math.round(v.value * 100)}%{v.holding !== undefined && <> · ⏳ {v.holding}/{HOLD_TURNS}</>}</div>)}</div>;
+  return <div className="warnbox">{near.map(({ x, v }) => <div key={x.id + v.id}>⚠ <b>{x.name}</b> · {v.label} {Math.round(v.value * 100)}%{v.holding !== undefined && <> · ⏳ {v.holding}/{holdOf(v.id)}</>}</div>)}</div>;
 }
 
 // ---------- Military tab ----------
@@ -161,7 +165,7 @@ export function MobilisePanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <div className="section">
       <h3>📯 {'Mobilisation'}</h3>
-      <Info text="General mobilisation: land units cost 1 development less, but factories lose workers (income −10%), energy demand rises 10%, approval drops 3 and war weariness grows every turn. War weariness builds with every battle and lost city and fades in peace; above 30 it erodes stability." />
+      <Info text="General mobilisation: land units cost 1 money less, but factories lose workers (income −10%), energy demand rises 10%, approval drops 3 and war weariness grows every turn. War weariness builds with every battle and lost city and fades in peace; above 30 it erodes stability." />
       <div className="kv">
         <Row k="War weariness" v={`${q.weariness.toFixed(0)}`} warn={q.weariness > 30} />
       </div>
@@ -190,7 +194,7 @@ export function OpsPanel({ s, p, t }: { s: GameState; p: Player; t: Player }) {
           <div key={op} className={'op' + (block ? ' off' : '')} data-tip={spec.text}>
             <span className="grow">{spec.cyber ? '💻' : '🕵'} {spec.name}</span>
             <small className="muted">{block ?? `${Math.round(ch * 100)}%`}</small>
-            <button className="small" disabled={!buying || !!block || p.res.dev < spec.dev * priceOf(p)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [block, block ?? ''], [p.res.dev < spec.dev * priceOf(p), 'Not enough development'])} onClick={() => act({ t: 'spyOp', nation: t.id, op })}>{(spec.dev * priceOf(p)).toFixed(1)}</button>
+            <button className="small" disabled={!buying || !!block || p.res.dev < spec.dev * priceOf(p)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [block, block ?? ''], [p.res.dev < spec.dev * priceOf(p), 'Not enough money'])} onClick={() => act({ t: 'spyOp', nation: t.id, op })}>{(spec.dev * priceOf(p)).toFixed(1)}</button>
           </div>);
       })}</div>
     </div>
@@ -325,7 +329,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
           return (
             <div key={k} className="row plant" data-tip={spec.text}>
               <span className="grow">{spec.icon} {spec.name} <b>×{e.plants[k]}</b></span>
-              {ok ? <button className="small" disabled={!buying || p.res.dev < spec.cost.dev * priceOf(p) || p.res.iron < spec.cost.iron} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < spec.cost.dev * priceOf(p), 'Not enough development'], [p.res.iron < spec.cost.iron, 'Not enough iron'])} onClick={() => act({ t: 'buildPlant', kind: k })}>
+              {ok ? <button className="small" disabled={!buying || p.res.dev < spec.cost.dev * priceOf(p) || p.res.iron < spec.cost.iron} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < spec.cost.dev * priceOf(p), 'Not enough money'], [p.res.iron < spec.cost.iron, 'Not enough iron'])} onClick={() => act({ t: 'buildPlant', kind: k })}>
                 + {(spec.cost.dev * priceOf(p)).toFixed(1)}💰 {spec.cost.iron}⛏</button>
                 : <small className="muted">{'Research'} {spec.tech === 'renewable_energy' ? 'Renewable Energy' : 'Nuclear Power'}</small>}
             </div>);

@@ -1,3 +1,4 @@
+import type { PathId } from './paths';
 import type { TechId } from './tech';
 import type { Order, WBattle } from './wego/sim';
 // Core data model for Annexation 6.4.0 (online edition).
@@ -134,7 +135,7 @@ export interface TileState {
   sorties?: Record<string, number>;   // owner -> interceptor sorties flown from this tile this turn
 }
 
-/** What a strategic raid aims at: the cities (development) or one kind of facility. */
+/** What a strategic raid aims at: the cities (money) or one kind of facility. */
 export type RaidTarget = 'dev' | 'enrichment' | 'oil' | 'iron' | 'grain' | 'airbase' | 'radar' | 'bunker';
 
 /** A radar either holds its beam on one bearing (track: full strength there) or turns it all the way round (search: every direction, weaker). */
@@ -228,13 +229,17 @@ export interface Player {
   lanes?: SeaLane[];               // merchant sea lanes this nation runs
   marineBlocked?: number[];        // sea territories where its facilities were blockaded this turn
   embassies?: string[];            // nations we have an embassy in
-  aidGiven?: number;               // development sent as aid (influence)
+  aidGiven?: number;               // money sent as aid (influence)
   denounced?: Record<string, number>; // nation -> turn we last denounced it
   boughtUnits?: number;            // new units this turn (arms limitation)
   soc?: Society;                   // people, opinion, elections, war weariness
   intel?: Intel;                   // spy networks and cyber
   tariffs?: Record<string, number>; // nation -> tariff on its goods, percent
   energy?: Energy;
+  path?: PathId;                   // the kind of country it chose to become (paths.ts), and when
+  pathTurn?: number;
+  tribute?: number;                // money received this turn from its sphere of influence
+  attackedBy?: Record<string, number>; // nation -> last turn it attacked us
 }
 export type PlantKind = 'thermal' | 'renewable' | 'nuclear';
 /** Power: plants, how much oil to keep in reserve, and last turn's balance. */
@@ -296,7 +301,7 @@ export type Sector = 'agri' | 'energy' | 'industry' | 'defense' | 'tech' | 'cons
 export interface SectorState { idx: number; earn: number; out: number; cap: number; hist?: number[]; drivers?: Record<string, number> }
 export interface Bond { id: string; amount: number; rate: number; issued: number; due: number; held?: Record<string, number>; heldFx?: Record<string, number> } // held: the part other nations bought
 export interface Finance {
-  gdp: number;            // output last turn, in development
+  gdp: number;            // output last turn, in money
   prevGdp: number;
   bonds: Bond[];
   policyRate: number;     // central bank rate, percent
@@ -304,6 +309,7 @@ export interface Finance {
   gold: number;           // gold reserve, tonnes
   stocks: Record<string, number>; // shares held in each nation's market
   issuedThisTurn: number;
+  spent?: number;         // bought this turn, before any rush surcharge (see rushOf)
   defaultedUntil?: number; // shut out of the bond market until this turn
   lastCoupon?: number;
   lastYield?: number;
@@ -463,10 +469,10 @@ export interface Treaty {
   ended?: { how: 'expired' | 'renounced' | 'declined' | 'lapsed'; by?: string; turn: number };
 }
 export type ArtKind = 'literature' | 'music' | 'painting' | 'architecture' | 'film' | 'digital';
-export interface GreatWork { id: string; kind: ArtKind; title: string; turn: number }
+export interface GreatWork { id: string; kind: ArtKind; title: string; turn: number; design?: string; tile?: number }   // design, tile: landmarks (see landmarks.ts)
 
 export interface TradeBundle {
-  res: Partial<Record<'grain' | 'iron' | 'oil' | 'uranium', number>>;
+  res: Partial<Record<'dev' | 'grain' | 'iron' | 'oil' | 'uranium', number>>;   // dev: money, counted in the giver's own currency
   units: string[];
   cities: { tile: number; count: number }[];
 }
@@ -500,7 +506,7 @@ export interface GameState {
   version: number;
   phase: Phase;
   turn: number;
-  /** world gold price (development per tonne at par currency) and each nation's stock index */
+  /** world gold price (money per tonne at par currency) and each nation's stock index */
   goldPrice?: number;
   assembly?: Assembly;
   treaties?: Treaty[];
@@ -552,7 +558,7 @@ export interface GameState {
   blocked?: string[];       // only in what the server sends one person: whom they have blocked
   log: string[];
   news?: NewsItem[];
-  oilPrice?: number;        // world oil price, development per barrel-unit at par
+  oilPrice?: number;        // world oil price, money per barrel-unit at par
   oilHistory?: number[];
   oilShockUntil?: number;
   victoryTrack?: { econ: Record<string, number>; hold?: Record<string, number> };   // hold: "pid:road" -> turns a reached victory has been kept
@@ -596,7 +602,8 @@ export type Action =
   | { t: 'openEmbassy'; nation: string }
   | { t: 'sendAid'; nation: string; dev: number }
   | { t: 'denounce'; nation: string }
-  | { t: 'commissionWork'; kind: ArtKind }
+  | { t: 'choosePath'; path: PathId }
+  | { t: 'commissionWork'; kind: ArtKind; design?: string; tile?: number }
   | { t: 'proposeTreaty'; kind: TreatyKind; with: string[]; signature: SignatureInput }
   | { t: 'signTreaty'; treatyId: string; signature: SignatureInput }
   | { t: 'declineTreaty'; treatyId: string }

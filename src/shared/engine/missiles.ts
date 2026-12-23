@@ -9,6 +9,7 @@ import type { GameState, Missile, MissileAim, MissileKind, Player, RaidTarget, U
 import { TECH_BY_ID, has, type TechId } from '../tech';
 import { missileDefense } from './airdefense';
 import { check, getPlayer, log, nameOf, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
+import { checkNeutral, rememberAttack } from './paths';
 import { checkNotBound } from './treaties';
 import { adjustRelation, inForce } from './worldrules';
 import { news, soleCityOwner } from './helpers';
@@ -108,7 +109,7 @@ export function armMissile(s: GameState, pid: string, id: string, warhead: Warhe
   log(s, `${p.name} fitted a ${warhead} warhead to an ${(s.nukes[id] ?? s.missiles![id]).kind}.`);
 }
 
-/** Who can be struck on a tile: unfriendly nations with units (or, for facilities and development, cities) there. */
+/** Who can be struck on a tile: unfriendly nations with units (or, for facilities and money, cities) there. */
 export function missileVictims(s: GameState, pid: string, target: number) {
   return unfriendlyOwners(s, target, pid).filter((o) => !getPlayer(s, o).isIndependent || unitsAt(s, target, o).length > 0);
 }
@@ -146,12 +147,14 @@ export function fireMissile(s: GameState, pid: string, missileId: string, target
   check(inMissileRange(m!, target), `${m!.kind} range is ${MISSILES[m!.kind].range} territories`);
   check(!jammed(s, m!.tile), 'The pulse has knocked out the launchers here');
   checkNotBound(s, pid, target);
+  checkNeutral(s, pid, target);
   const victims = missileVictims(s, pid, target);
   const victim = victimId && victims.includes(victimId) ? victimId : victims[0];
   check(victim, 'No enemy there to strike');
   const kind = m!.kind, from = m!.tile, me = nameOf(s, pid), them = nameOf(s, victim!), where = TILES[target].name;
   delete s.missiles![missileId];
   adjustRelation(s, victim!, pid, -10);
+  rememberAttack(s, pid, victim!);
   const ev = { from, to: target, owner: pid, victim: victim!, kind, turn: s.turn, result: '' };
   (s.missileEvents ??= []).push(ev);
   if (s.missileEvents.length > 16) s.missileEvents.splice(0, s.missileEvents.length - 16);
@@ -172,7 +175,7 @@ export function fireMissile(s: GameState, pid: string, missileId: string, target
   void ts;
 }
 
-/** One facility destroyed (or development lost), like a bomber raid with a single aircraft. */
+/** One facility destroyed (or money lost), like a bomber raid with a single aircraft. */
 function strikeFacility(s: GameState, tile: number, victim: string, target: RaidTarget, devHit: number): string {
   const ts = s.tiles[tile];
   const them = nameOf(s, victim);
@@ -183,7 +186,7 @@ function strikeFacility(s: GameState, tile: number, victim: string, target: Raid
   if (target === 'bunker' && (ts.bunkers[victim] ?? 0) > 0) { ts.bunkers[victim]--; return `${them}'s bunker destroyed`; }
   const loss = Math.min(2 * (ts.cities[victim] ?? 0), devHit);
   getPlayer(s, victim).pendingDevLoss += loss;
-  return loss ? `${them} loses ${loss} development next turn` : 'it hit nothing';
+  return loss ? `${them} loses ${loss} money next turn` : 'it hit nothing';
 }
 
 /** Start of the military phase: missiles on a territory their owner no longer holds are lost. */

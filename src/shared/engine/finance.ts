@@ -1,25 +1,28 @@
 /** National finance, inflation, culture and stability.
  *  One turn is one quarter (4 turns = 1 year): interest rates and inflation are quoted per year.
- *  Development is spent or lost every turn, so a treasury stores value in gold or shares, and borrows by issuing bonds.
- *  Money is counted to one decimal; the price level (1.00 at the start) scales every development cost and upkeep. */
+ *  Money not spent stays in the treasury, where inflation eats it; gold and shares keep their value, and bonds borrow.
+ *  A turn's purchases beyond the nation's output cost more and push prices up (rushOf).
+ *  Money is counted to one decimal; the price level (1.00 at the start) scales every money cost and upkeep. */
 import { energyFactor, energyInflation } from './energy';
 import { societyFactor } from './society';
+import { onPath } from '../paths';
 import { rand } from '../rng';
 import { TECH_BY_ID, canResearch, has, inResearch, researchChance, researchCost, researchSlots, type TechId } from '../tech';
 import type { Bond, Finance, GameState, Player, Sector } from '../types';
 import { inForce, relationOf, worksCulture } from './worldrules';
 import { SECTORS, sectorIndex, sectorTurn } from './sectors';
 import { news } from './helpers';
-import { activeHumans, check, cityTotal, getPlayer, log, money, newId, pay, payNominal, priceOf, systemChat } from './helpers';
+import { activeHumans, buyingRoom, check, cityTotal, getPlayer, log, money, newId, pay, payNominal, priceOf, systemChat } from './helpers';
 
 export const TURNS_PER_YEAR = 4;
 export const BOND_TERM = 8;           // turns until a bond matures (two years)
-export const GOLD_BASE = 10;          // development per tonne at par, in starting prices
+export const GOLD_BASE = 10;          // money per tonne at par, in starting prices
 export const STABILITY_BASE = 70;
 export const INFLATION_TARGET = 2;    // percent a year
 export const NEUTRAL_RATE = 3;        // policy rate that neither heats nor cools the economy
 export const CULTURAL_COST = { dev: 14, iron: 1 };
 const TRADE_FEE = 0.01;
+const feeOf = (p: Player) => (onPath(p, 'trade') ? 0 : TRADE_FEE);
 
 export function finOf(p: Player): Finance {
   p.fin ??= { gdp: 0, prevGdp: 0, bonds: [], policyRate: NEUTRAL_RATE, currency: 100, gold: 0, stocks: {}, issuedThisTurn: 0 };
@@ -64,7 +67,7 @@ export function yieldParts(s: GameState, p: Player) {
   const backstop = Math.min(2, (6 * (f.creditSupport ?? 0)) / nominalGdp(p));
   const dflt = defaulted(s, p) ? 10 : 0;
   const politics = (inForce(s, 'sanctions', p.id) ? 2 : 0) + (inForce(s, 'condemn_aggression', p.id) ? 1.5 : 0) - (inForce(s, 'reserve_currency', p.id) ? 1 : 0);
-  const premium = risk + stab + war - goldCut + fx + infl - backstop + dflt + politics;
+  const premium = risk + stab + war - goldCut + fx + infl - backstop + dflt + politics - (onPath(p, 'power') ? 1.5 : 0);
   return { policy: round2(policy), premium: round2(premium), fair: round1(Math.min(45, Math.max(0.25, policy + premium))) };
 }
 
@@ -88,7 +91,7 @@ export function bondBids(s: GameState, p: Player): AuctionFill[] {
     if (homeLeft > a) bids.push({ by: 'home', amount: money(homeLeft - a), ask: round2(fair + 1.2) });
   }
   // other nations: friends lend cheaper, investors from high-rate countries want more
-  if (!defaulted(s, p)) for (const q of s.players) {
+  if (!defaulted(s, p) && !onPath(p, 'self')) for (const q of s.players) {
     if (q.id === p.id || !q.alive || q.isIndependent || !has(q, 'banking')) continue;
     if (inForce(s, 'sanctions', p.id) || inForce(s, 'sanctions', q.id)) continue;
     const rel = relationOf(s, q.id, p.id);
@@ -228,17 +231,17 @@ export function tradeGold(s: GameState, pid: string, tonnes: number) {
   check(amountOk(Math.abs(tonnes), 0.1, 1000), 'Trade at least 0.1 tonnes');
   const price = goldPriceFor(s, p);
   if (tonnes > 0) {
-    payNominal(p, { dev: money(price * tonnes * (1 + TRADE_FEE)) }, 'gold');
+    payNominal(p, { dev: money(price * tonnes * (1 + feeOf(p))) }, 'gold');
     f.gold = round1(f.gold + tonnes);
   } else {
     check(f.gold + 1e-9 >= -tonnes, 'Not that much gold in reserve');
     f.gold = round1(f.gold + tonnes);
-    p.res.dev = money(p.res.dev + price * -tonnes * (1 - TRADE_FEE));
+    p.res.dev = money(p.res.dev + price * -tonnes * (1 - feeOf(p)));
   }
 }
 
 /** Money moving between two nations' currencies (and price levels). */
-const fx = (from: Player, to: Player) => (finOf(from).currency / finOf(to).currency) * (priceOf(to) / priceOf(from));
+export const fx = (from: Player, to: Player) => (finOf(from).currency / finOf(to).currency) * (priceOf(to) / priceOf(from));
 /** Buying pushes a market up, selling pushes it down: big orders against a small economy move it most. */
 function impact(s: GameState, nation: Player, value: number, sector?: Sector) {
   const k = Math.max(-0.12, Math.min(0.12, ((sector ? 1.5 : 0.4) * value) / nominalGdp(nation)));
@@ -261,10 +264,11 @@ export function invest(s: GameState, pid: string, nation: string, dev: number, s
   check(target.alive && !target.isIndependent, 'That market is closed');
   check(amountOk(dev, 0.5, 1000), 'Invest at least 0.5');
   check(nation === pid || !inForce(s, 'sanctions', nation), 'Sanctions forbid investing there');
+  check(nation === pid || !onPath(p, 'self'), 'A self-reliant nation does not buy shares abroad');
   check(!sector || (SECTORS.includes(sector) && target.fin?.sectors?.[sector]), 'No such sector yet');
   payNominal(p, { dev }, 'shares');
   const key = sector ? `${nation}.${sector}` : nation;
-  const local = dev * fx(p, target) * (1 - TRADE_FEE);   // in their money
+  const local = dev * fx(p, target) * (1 - feeOf(p));   // in their money
   f.stocks[key] = round2((f.stocks[key] ?? 0) + (local * 100) / marketIndex(s, key));
   impact(s, target, local, sector);
   capitalFlow(s, p, target, dev);
@@ -281,7 +285,7 @@ export function divest(s: GameState, pid: string, key: string, shares: number) {
   const local = (shares * marketIndex(s, key)) / 100;
   f.stocks[key] = round2(held - shares);
   if (f.stocks[key] <= 0) delete f.stocks[key];
-  p.res.dev = money(p.res.dev + (local / fx(p, target)) * (1 - TRADE_FEE));
+  p.res.dev = money(p.res.dev + (local / fx(p, target)) * (1 - feeOf(p)));
   impact(s, target, -local, sector);
   capitalFlow(s, p, target, -local / fx(p, target));
 }
@@ -381,7 +385,7 @@ export function quantitativeEasing(s: GameState, pid: string, amount: number) {
 }
 
 // ---------- income modifiers ----------
-/** Multiplier on (real) development income: technology, the policy rate and public order. */
+/** Multiplier on (real) money income: technology, the policy rate and public order. */
 export function devMultiplier(p: Player) {
   const st = stabilityOf(p);
   return (1 + (has(p, 'industrialization') ? 0.1 : 0)) * (1 + (NEUTRAL_RATE - rateOf(p)) * 0.015) * (st >= 50 ? 1 : 0.6 + 0.008 * st) * societyFactor(p) * energyFactor(p);
@@ -395,6 +399,8 @@ export function culturePerTurn(s: GameState, p: Player) {
   c += worksCulture(p);
   if (has(p, 'broadcasting')) c *= 1.5;
   if (has(p, 'internet')) c *= 1.5;
+  if (onPath(p, 'culture')) c *= 1.5;
+  if (onPath(p, 'power')) c *= 0.5;
   return Math.floor(c);
 }
 
@@ -408,10 +414,11 @@ export function inflationDrivers(s: GameState, p: Player) {
     borrowing: (8 * f.issuedThisTurn) / gdp,
     money: (14 * (f.qeThisTurn ?? 0)) / gdp,
     war: p.lastWarCost || s.battles.some((b) => b.attacker === p.id || b.defender === p.id) ? 0.8 : 0,
-    currency: (100 - f.currency) / 25,
+    currency: onPath(p, 'self') ? 0 : (100 - f.currency) / 25,
     boom: Math.max(0, growth) * 3,
     credit: Math.max(-0.5, Math.min(1.5, (f.creditGrowth ?? 0) * 15)),   // households borrowing to spend
-    energy: energyInflation(s, p),
+    energy: onPath(p, 'self') ? 0 : energyInflation(s, p) / 2,
+    rush: Math.min(4, 5 * Math.max(0, (f.spent ?? 0) / buyingRoom(p) - 1)),                 // buying more than the economy can make
     tariffs: f.trade && f.trade.m > 0 ? Math.min(2, (f.trade.tariffRev / f.trade.m) * 5) : 0,
   };
 }
@@ -452,15 +459,16 @@ export function financeTurn(s: GameState) {
     const f = finOf(p);
     // 0. inflation (yearly %): last turn's rate, borrowing, money creation, war and the currency push it; it moves gradually
     const d = inflationDrivers(s, p);
-    const push = INFLATION_TARGET + d.rate + d.borrowing + d.money + d.war + d.currency + d.boom + d.credit;
+    const push = INFLATION_TARGET + d.rate + d.borrowing + d.money + d.war + d.currency + d.boom + d.credit + d.rush + d.energy + d.tariffs;
     f.inflation = round2(Math.max(-3, Math.min(40, 0.6 * inflationOf(p) + 0.4 * push)));
     f.priceLevel = Math.round(priceOf(p) * (1 + f.inflation / 100 / TURNS_PER_YEAR) * 10000) / 10000;
-    f.issuedThisTurn = 0; f.qeThisTurn = 0; f.bondBoughtThisTurn = 0;
+    f.issuedThisTurn = 0; f.spent = 0; f.qeThisTurn = 0; f.bondBoughtThisTurn = 0;
     const support = f.supportThisTurn ?? 0;
     f.supportThisTurn = 0;
     f.creditSupport = money((f.creditSupport ?? 0) / 2);
     p.researchedThisTurn = 0;
-    // 1. coupons, then bonds that mature
+    // 1. a trading neutral's bankers put its treasury to work (up to a year's output); coupons, then bonds that mature
+    if (onPath(p, 'trade')) p.res.dev = money(p.res.dev + 0.01 * Math.min(p.res.dev, nominalGdp(p) * TURNS_PER_YEAR));
     let due = 0;
     for (const b of f.bonds) due += coupon(b.amount, b.rate);
     due = round2(due);
@@ -492,7 +500,7 @@ export function financeTurn(s: GameState) {
     const rate = rateOf(p);
     let st = stabilityOf(p);
     // drifts toward a calm level that culture raises (up to +20)
-    const calm = STABILITY_BASE + Math.min(20, (p.culture ?? 0) / 12);
+    const calm = STABILITY_BASE + (onPath(p, 'self') ? 5 : 0) + Math.min(20, (p.culture ?? 0) / 12);
     st += (calm - st) * (0.1 + (has(p, 'philosophy') ? 0.05 : 0));
     st -= lost * 4; st += Math.min(3, gained);
     st -= Math.max(0, Math.abs(rate - NEUTRAL_RATE) - 3) * 1.5;

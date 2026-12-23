@@ -1,5 +1,6 @@
 // What you know about one nation: tap its name in the map legend. Built only from the state the server
 // sends you, so anything hidden by the fog of war stays hidden here too.
+import { PATHS } from '../shared/paths';
 import { createPortal } from 'react-dom';
 import type { GameState } from '../shared/types';
 import { TILES } from '../shared/map';
@@ -63,12 +64,13 @@ export function NationCard({ s, me, id, onClose }: { s: GameState; me: string; i
           <span>{'Power index'}</span><b data-notr>{pw.index}</b>
           <span>{'Cities'}</span><b data-notr>{pw.cities}</b>
           <span>{'Population'}</span><b data-notr>{pw.pop}M</b>
-          <span>{'Development / turn'}</span><b data-notr>{pw.income.dev}</b>
+          <span>{'Money / turn'}</span><b data-notr>{pw.income.dev}</b>
           <span>{'Technology'}</span><b data-notr>{pw.tech}/{pw.techMax}</b>
           <span>{'Space · nuclear'}</span><b>{pw.space ? '🛰' : '—'} · {pw.enrich ? '☢' : '—'}</b>
         </div></section>}
 
         <section><h4>{'Government'}</h4><div className="nc-grid">
+          {n.path && <><span>{'National path'}</span><b>{PATHS[n.path].name}</b></>}
           <span>{'System'}</span><b>{regime}</b>
           {soc && <><span>{'Ruling party'}</span><b>{PARTY[soc.party]}</b>
             <span>{'Approval'}</span><b data-notr>{Math.round(soc.approval)}%</b>

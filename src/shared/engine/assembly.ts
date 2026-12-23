@@ -8,6 +8,9 @@ import { rand } from '../rng';
 import { has } from '../tech';
 import type { ArtKind, GameState, Player, Proposal, ResolutionKind, Vote } from '../types';
 import { activeHumans, check, getPlayer, log, money, newId, news, pay, payNominal, priceOf, systemChat } from './helpers';
+import { onPath, worksLeft } from '../paths';
+import { rememberAttack } from './paths';
+import { LANDMARK_NAME, landmarkSite, landmarksOf, nextDesign } from '../landmarks';
 import { finOf, stabilityOf } from './finance';
 import {
   ART, RESOLUTIONS, adjustRelation, cooperationPartners, artCost, hasEmbassy, inForce, relationBaseline, relationOf, sanctioned, tourismOf, votesOf,
@@ -205,10 +208,10 @@ export function nuclearViolation(s: GameState, pid: string) {
 }
 
 // ---------- income effects ----------
-/** Multiplier on development income from the world: sanctions, free trade, epidemics, renewables. */
+/** Multiplier on money income from the world: sanctions, free trade, epidemics, renewables. */
 export function worldDevFactor(s: GameState, p: Player) {
   let k = 1;
-  if (sanctioned(s, p.id)) k *= 0.8;
+  if (sanctioned(s, p.id)) k *= onPath(p, 'self') ? 1 : 0.8;
   else if (inForce(s, 'free_trade')) k *= 1.04;
   if (has(p, 'renewable_energy')) k *= 1.05;
   k *= 1 + 0.03 * Math.min(3, cooperationPartners(s, p.id));
@@ -234,6 +237,7 @@ export function worldTurn(s: GameState) {
     if (!att || att.isIndependent || !def || def.isIndependent || seen.has(att.id + def.id)) continue;
     seen.add(att.id + def.id);
     adjustRelation(s, att.id, def.id, -12);
+    rememberAttack(s, att.id, def.id);
     if (inForce(s, 'olympics') && !seen.has('olympic' + att.id)) {
       seen.add('olympic' + att.id);
       att.stability = Math.max(5, stabilityOf(att) - 8);
@@ -375,14 +379,21 @@ export function denounce(s: GameState, pid: string, nation: string) {
 }
 
 /** Great works: one a turn, each kind needs its technology. */
-export function commissionWork(s: GameState, pid: string, kind: ArtKind) {
+export function commissionWork(s: GameState, pid: string, kind: ArtKind, design?: string, tile?: number) {
   inPurchase(s);
   const p = getPlayer(s, pid);
   const spec = ART[kind];
   check(spec, 'Unknown art form');
   check(has(p, spec.needs), `Requires ${spec.needs.replace(/_/g, ' ')}`);
-  check(!(p.works ?? []).some((w) => w.turn === s.turn), 'One great work a turn');
+  check(worksLeft(p, s.turn) > 0, onPath(p, 'culture') ? 'Two great works a turn' : 'One great work a turn');
   pay(p, artCost(p, kind), spec.name);
+  if (kind === 'architecture') {
+    const d = nextDesign(p, design), site = landmarkSite(s, p, tile);
+    const nth = landmarksOf(p).filter((w) => w.design === d).length + 1, title = LANDMARK_NAME[d] + (nth > 1 ? ` ${nth}` : '');
+    (p.works ??= []).push({ id: newId(s, 'w'), kind, title, turn: s.turn, design: d, ...(site !== null ? { tile: site } : {}) });
+    log(s, `🏛 ${p.name} built a landmark: ${title}.`);
+    return;
+  }
   const n = s.players.reduce((a, x) => a + (x.works ?? []).filter((w) => w.kind === kind).length, 0) + 1;
   const title = `${spec.title} No. ${n}`;
   (p.works ??= []).push({ id: newId(s, 'w'), kind, title, turn: s.turn });

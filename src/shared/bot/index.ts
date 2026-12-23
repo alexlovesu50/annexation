@@ -14,6 +14,7 @@ import type { Action, Battle, GameState, Player, Side, TMove, Unit, UnitType } f
 import {
   canPay, cityTotal, contested, domainOf, isFriendlyTile, movesLeft, ownCities, soleCityOwner,
   totalCities, unfriendlyOwners, unitsAt, upkeepOf, withinCapitalReach,
+  rushOf,
 } from '../engine/helpers';
 import { actorFor, reinforceCandidates, retreatTile } from '../engine/battle';
 import { allLegalMoves, applyTMove, autoPlacement } from '../engine/tactical';
@@ -299,7 +300,9 @@ function purchaseAction(s: GameState, p: Player): Action {
     return best ? (best as { a: Action }).a : null;
   };
 
-  for (const f of wantUnits ? [buyUnit, buyCity] : [buyCity, buyUnit]) {
+  // haste is dear: in peace stop at the first surcharge, in danger pay up to half as much again
+  const rush = rushOf(p);
+  for (const f of rush > (threatened ? 1.5 : 1.05) ? [] : wantUnits ? [buyUnit, buyCity] : [buyCity, buyUnit]) {
     const a = f();
     if (a) return a;
   }
@@ -345,7 +348,7 @@ function moveAction(s: GameState, p: Player): Action {
   return { t: 'endMoveTurn' };
 }
 
-/** Resources a force would burn in one battle, and what that costs the nation (missing resources at 2 development). */
+/** Resources a force would burn in one battle, and what that costs the nation (missing resources at 2 money). */
 function supplyCost(p: Player, units: Unit[], spent = { grain: 0, iron: 0, oil: 0 }) {
   const need = { grain: 0, iron: 0, oil: 0 };
   for (const u of units) { const c = WAR_COST[u.type]; need.grain += c.grain ?? 0; need.iron += c.iron ?? 0; need.oil += c.oil ?? 0; }
@@ -398,7 +401,7 @@ function bestAttack(s: GameState, p: Player, movers: Unit[], air: Unit[], isTgt:
     }
     const sent = ids.map((id) => s.units[id]);
     const cost = supplyCost(p, sent, spent);
-    // a war we cannot feed: missing supplies would eat the development we need for upkeep
+    // a war we cannot feed: missing supplies would eat the money we need for upkeep
     if (cost.devShort > Math.max(0, p.res.dev - upkeepOf(s, p.id))) continue;
     const score = enemyCities * 2 + sourceCount(s, t) * 6 + (capital ? 12 : 0) - def * 0.5 - cost.total * 0.35 - cost.devShort * 0.5;
     if (score > 0 && (!best || score > best.score)) best = { ids, dest: t, score };

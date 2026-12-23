@@ -3,7 +3,10 @@ import type { GameState, Player } from '../types';
 import { mastered } from './space';
 import { alliesOf, relationOf } from './worldrules';
 import { UNITS } from '../data';
-import { bondHoldings, marketIndex } from './finance';
+import { TURNS_PER_YEAR, bondHoldings, foreignHeld, marketIndex, nominalGdp, reservesOf } from './finance';
+import { PATHS, walked } from '../paths';
+import { sphereOf } from './paths';
+import { foodReserveTarget } from './food';
 import { inForce } from './worldrules';
 import { activeHumans, log, soleCityOwner, systemChat } from './helpers';
 import { onCouncil } from './assembly';
@@ -49,7 +52,7 @@ export function checkVictory(s: GameState): boolean {
 
 // ---------- other roads to victory: economy, culture, diplomacy, science ----------
 export const ECON_TURNS = 5;          // turns in a row holding all four marks of financial hegemony
-export const CULTURE_WIN = 600;
+export const CULTURE_WIN = 900;
 export const CULTURE_LEAD = 2.5;
 /** Cultural victory: the military must be at least this high in the ranking (or allied with the strongest). */
 export const CULTURE_MIL_RANK = 2;   // times the next nation's culture
@@ -78,9 +81,47 @@ export function diploMarks(s: GameState, p: Player) {
   ];
   return { list, met: list.filter((x) => x.ok).length, all: list.every((x) => x.ok) };
 }
+/** Roads that belong to one national path. */
+export const OWN_ROADS = ['sphere', 'hub', 'endure'];
+export const ENDURE_TURNS = 12;
+/** Turns a reached victory must be kept. */
+export const holdOf = (road: string) => (road === 'endure' ? ENDURE_TURNS : HOLD_TURNS);
+export const SPHERE_WINS = 5;       // battles a military power must have won
+export interface PathMark { id: string; ok: boolean; v: string; part: number }
+/** What a nation's own path asks of it. */
+export function pathMarks(s: GameState, p: Player): PathMark[] {
+  const all = rivals(s), others = all.filter((x) => x.id !== p.id), f = p.fin;
+  const mark = (id: string, ok: boolean, v: string, part = ok ? 1 : 0): PathMark => ({ id, ok, v, part: Math.max(0, Math.min(1, part)) });
+  const fighting = s.battles.some((b) => b.attacker === p.id || b.defender === p.id);
+  if (p.path === 'power') {
+    const need = Math.max(1, Math.ceil(others.length / 2)), n = sphereOf(s, p).length, won = p.record?.won ?? 0, rank = greatPower(s, p).milRank;
+    return [mark('sphere', n >= need, `${n}/${need}`, n / need), mark('strongest', rank === 1, `#${rank}`), mark('wins', won >= SPHERE_WINS, `${won}/${SPHERE_WINS}`, won / SPHERE_WINS)];
+  }
+  if (p.path === 'trade') {
+    const year = nominalGdp(p) * TURNS_PER_YEAR, wealth = p.res.dev + reservesOf(s, p).total;
+    const flow = (x: Player) => (x.fin?.trade?.x ?? 0) + (x.fin?.trade?.m ?? 0), rank = all.filter((x) => flow(x) > flow(p)).length + 1;
+    const need = Math.ceil(others.length * 2 / 3), n = others.filter((x) => relationOf(s, p.id, x.id) >= 20).length;
+    return [mark('wealth', wealth >= year, `${Math.round((100 * wealth) / year)}%`, wealth / year), mark('trader', rank === 1 && flow(p) > 0, `#${rank}`, 1 / rank), mark('friends', n >= need, `${n}/${need}`, n / Math.max(1, need)), mark('peace', !fighting, '')];
+  }
+  if (p.path === 'self') {
+    const grain = foodReserveTarget(s, p.id), el = p.energy?.last, avg = all.reduce((a, x) => a + (x.fin?.gdp ?? 0), 0) / Math.max(1, all.length), out = (f?.gdp ?? 0) / Math.max(1, avg);
+    const owed = (f?.bonds ?? []).some((b) => foreignHeld(b) > 0), st = stabilityOf(p);
+    return [mark('food', p.res.grain >= grain, `${Math.floor(p.res.grain)}/${grain}`, p.res.grain / Math.max(1, grain)), mark('power', !!el && el.short <= 0 && el.bought <= 0, ''), mark('debt', !owed, ''),
+      mark('calm', st >= 80, `${Math.round(st)}/80`, st / 80), mark('output', out >= 0.9, `${Math.round(out * 100)}%`, out / 0.9)];
+  }
+  return [];
+}
 /** The standing a road needs besides its own goals: diplomacy asks only for the economy (its own list covers arms). */
 export function standing(s: GameState, p: Player, road: string) {
   const gp = greatPower(s, p);
+  // a nation that has walked its own path is measured by that path, not by leading in everything
+  if (OWN_ROADS.includes(road)) return walked(p, s.turn);
+  if (walked(p, s.turn)) {
+    const half = gp.econRank <= Math.ceil(rivals(s).length / 2);
+    if (p.path === 'power') return gp.milRank === 1;
+    if (p.path === 'trade') return road === 'econ' || half;
+    return half;
+  }
   if (road === 'diplo') return gp.econOk;
   if (road === 'culture') return gp.econOk && (gp.milRank <= CULTURE_MIL_RANK || gp.allied); // a cultural power needs arms in the front rank, not the very first
   return gp.ok;
@@ -115,7 +156,7 @@ export function trackVictory(s: GameState) {
     if (v.id === 'econ') continue;                       // the economy already counts its own streak
     const was = hold[k] ?? 0;
     hold[k] = v.value >= 1 && standing(s, p, v.id) ? was + 1 : 0;
-    if (hold[k] === 1) { log(s, `⚠ ${p.name} has reached a ${v.label}: it wins if it keeps it for ${HOLD_TURNS} turns.`); systemChat(s, `⚠ ${p.name}: ${v.label} — ${HOLD_TURNS} turns to stop it.`); }
+    if (hold[k] === 1) { log(s, `⚠ ${p.name} has reached a ${v.label}: it wins if it keeps it for ${holdOf(v.id)} turns.`); systemChat(s, `⚠ ${p.name}: ${v.label} — ${holdOf(v.id)} turns to stop it.`); }
   }
 }
 
@@ -150,7 +191,7 @@ export function victoryProgress(s: GameState, p: Player) {
     const held = s.victoryTrack?.hold?.[p.id + ':' + v.id] ?? 0;
     const reached = v.value >= 1 && ok;
     const value = v.id === 'econ' ? (ok ? v.value : Math.min(v.value, 0.95))
-      : reached ? Math.min(1, 0.95 + 0.05 * held / HOLD_TURNS) : Math.min(v.value, 0.95);
+      : reached ? Math.min(1, 0.95 + 0.05 * held / holdOf(v.id)) : Math.min(v.value, 0.95);
     return { ...v, value, blocked: v.value >= 1 && !ok, holding: v.id !== 'econ' && reached ? held : undefined };
   });
 }
@@ -167,7 +208,13 @@ function rawProgress(s: GameState, p: Player) {
   const min = (...xs: number[]) => Math.max(0, Math.min(1, ...xs));
   const rec = p.record ?? { won: 0, lost: 0 }, fought = rec.won + rec.lost, rate = fought ? rec.won / fought : 0;
   const gp = greatPower(s, p);
-  return ([
+  const own = pathMarks(s, p), met = own.filter((x) => x.ok).length;
+  const ownRoad = p.path && p.path !== 'culture' ? [{
+    power: { id: 'sphere', label: 'Sphere of influence', reason: 'brought half the world under its shadow' },
+    trade: { id: 'hub', label: 'Centre of world trade', reason: 'became the market and the bank of the world' },
+    self: { id: 'endure', label: 'Unbowed nation', reason: 'stood on its own and outlasted everyone' },
+  }[p.path]].map((r) => ({ ...r, detail: `${met}/${own.length} conditions`, value: many ? min(met === own.length ? 1 : Math.min(0.99, own.reduce((a, x) => a + x.part, 0) / own.length)) : 0 })) : [];
+  const list = ([
     { id: 'military', label: 'Military supremacy', reason: 'proved the strongest armed forces in the world',
       detail: `Battles ${fought}/${MIL_BATTLES} · won ${Math.round(rate * 100)}% (needs ${Math.round(MIL_WINRATE * 100)}%) · strongest military ${gp.milRank === 1 ? '✓' : '✗'}`,
       value: many ? min(fought / MIL_BATTLES, rate / MIL_WINRATE, gp.milRank === 1 ? 1 : 0.9) : 0 },
@@ -184,4 +231,6 @@ function rawProgress(s: GameState, p: Player) {
       detail: `${techs}/${TECH_WIN} of ${TECH.length} technologies · geostationary orbit ${mastered(p, 'geo') ? '✓' : '✗'}`,
       value: min(techs / TECH_WIN, mastered(p, 'geo') ? 1 : 0.99) },
   ]);
+  // a chosen path closes the roads that are not its own
+  return p.path ? [...ownRoad, ...list.filter((v) => PATHS[p.path!].roads.includes(v.id))] : list;
 }

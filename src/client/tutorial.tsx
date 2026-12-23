@@ -20,12 +20,12 @@ export const TUTORIALS = {
     'Your buying range spreads from the capital, so pick land near resources (switch to Terrain view to see them).'] },
   setup_cities: { prio: 0, title: 'Place your cities', steps: [
     'Players take turns placing city stacks on highlighted land.',
-    'Cities make development every turn, and a city on resource-rich land also produces that resource.'] },
+    'Cities make money every turn, and a city on resource-rich land also produces that resource.'] },
   setup_units: { prio: 0, title: 'Place your starting army', steps: [
     'Pick a unit type in the Command panel, then tap one of your city territories to place it. Sea units go on adjacent sea.',
     '"Auto-place" spreads them for you.'] },
   econ_upkeep: { prio: 0, title: 'Upkeep', steps: [
-    'Your army costs development every turn. Pay it here, or disband units you cannot afford.',
+    'Your army costs money every turn. Pay it here, or disband units you cannot afford.',
     'Press Ready when done.'] },
   econ_purchase: { prio: 0, title: 'Buying', steps: [
     'Tap one of your city territories to buy units there (one purchase per city per turn). Pulsing buttons are things you can afford now.',
@@ -48,10 +48,10 @@ export const TUTORIALS = {
   chat: { prio: 1, title: 'Diplomacy chat', steps: [
     'Write to everyone or pick recipients for a private message. AI nations answer in your language.',
     'Ask them for peace, trades, an alliance or a joint attack ("let\'s attack X"). What they promise really changes how they act.'] },
-  nation: { prio: 1, title: 'Your nation', steps: ['How your country is doing: capital, upkeep, stability, prices, culture and the arts, and the units you field.', 'Culture steadies your nation. Stability below 50 cuts income and makes borrowing expensive.'] },
+  nation: { prio: 1, title: 'Your nation', steps: ['How your country is doing: capital, upkeep, stability, prices, culture and the arts, and the units you field.', 'Culture steadies your nation. Stability below 50 cuts income and makes borrowing expensive.', 'From turn 5, choose a national path here: military power, trading neutral, culture and science, or self-reliance. The choice is for good and decides which victories are open to you.'] },
   military: { prio: 1, title: 'Military', steps: ['Deployment, air defence (radars, SAMs, fighter tech), who holds the skies and seas, and your space and nuclear programmes.'] },
   intel: { prio: 1, title: 'Intelligence', steps: ['Everything you know about the others: what agents, hackers, satellites and your own troops have found, one file per nation.', 'Plant agents first. Then you can watch their forces, steal technology, sabotage or meddle. Every operation can be caught.'] },
-  economy: { prio: 1, title: 'Economy', steps: ['Treasury: development left over is lost at the end of the turn. Keep value in gold, foreign bonds or shares, and borrow by issuing bonds; buyers at the auction set your yield.', 'Banks: policy and lending rates, household loans, national debt and foreign reserves. Markets: national indices and six sectors moved by output, investment and technology.'] },
+  economy: { prio: 1, title: 'Economy', steps: ['Treasury: money you do not spend stays, but inflation eats it, and buying far beyond your output in one turn costs more. Gold, foreign bonds and shares keep their value; issue bonds to borrow; buyers at the auction set your yield.', 'Banks: policy and lending rates, household loans, national debt and foreign reserves. Markets: national indices and six sectors moved by output, investment and technology.'] },
   science: { prio: 1, title: 'Science', steps: ['Research technologies in seven fields. Each one changes the rules: better radars, Aegis ships with SM missiles, cheaper ships, more income, more culture.'] },
   assembly: { prio: 1, title: 'Diplomacy', steps: [
     'The World Assembly meets every 2 turns. Each nation may table one resolution on culture, the environment, the economy, health or security, and every nation votes.',

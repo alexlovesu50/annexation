@@ -6,7 +6,7 @@ export interface UnitSpec {
   cost: { dev: number; grain: number; iron: number; oil: number };
   move: number;
   tactical: string;
-  /** Development paid every turn to keep the unit: soldiers are cheap to keep, heavy ships and aircraft dear. */
+  /** Money paid every turn to keep the unit: soldiers are cheap to keep, heavy ships and aircraft dear. */
   upkeep: number;
 }
 
@@ -82,7 +82,7 @@ export const SIZE_LABEL = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Huge' } as
 
 export const ENRICHMENT_COST = { dev: 20, grain: 0, iron: 10, oil: 0 };
 /** Combat supplies: what each unit that fought this turn (battle, raid, interception) uses up.
- *  Charged at the end of the turn; anything missing is paid in development (2 per unit of resource), or owed with next upkeep. */
+ *  Charged at the end of the turn; anything missing is paid in money (2 per unit of resource), or owed with next upkeep. */
 export const WAR_COST: Record<UnitType, { grain?: number; iron?: number; oil?: number }> = {
   infantry: { grain: 1 }, general: { grain: 1 }, mech: { grain: 1, oil: 1 }, tank: { oil: 1, iron: 1 }, artillery: { iron: 2 },
   sam: { iron: 1 }, aaa: { iron: 1 }, fighter: { oil: 2 }, bomber: { oil: 2, iron: 1 },
@@ -120,7 +120,7 @@ export const TECH_TRACKS = ['radar', 'sam', 'avionics', 'ecm', 'stealth'] as con
 export const TECH_LABEL: Record<(typeof TECH_TRACKS)[number], string> = { radar: 'Radar', sam: 'SAM', avionics: 'Avionics', ecm: 'ECM (jamming)', stealth: 'Stealth' };
 export const TECH_MAX: Record<(typeof TECH_TRACKS)[number], number> = { radar: 5, sam: 3, avionics: 3, ecm: 3, stealth: 2 };
 // ---- space (§8) ----
-// development does not carry over between turns, so every price must fit in one turn's surplus
+// within reach of one good turn; a nation can also save up for them
 export const SPACE_TECH_COST = { dev: 18, iron: 5, oil: 2 };
 export const SAT_COST = { geo: { dev: 18, iron: 4, oil: 2 }, meo: { dev: 15, iron: 4, oil: 2 }, leo: { dev: 12, iron: 3, oil: 1 } } as const;
 export const LAUNCH_PAD_COST = { dev: 14, iron: 5, oil: 1 };

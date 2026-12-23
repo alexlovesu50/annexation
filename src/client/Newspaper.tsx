@@ -131,6 +131,12 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
     case 'censure':
       if (it.tag === 'seat') return us ? pick(c, { h: 'We lost our seat on the Security Council', d: 'The bomb cost us our veto.' }, { h: '우리, 상임이사국 지위 박탈', d: '핵 사용의 대가로 거부권을 잃었다.' }) : pick(c, { h: `${A} thrown off the Security Council`, d: 'The price of using the bomb.' }, { h: `${A}, 상임이사국 지위 박탈`, d: '핵무기 사용의 대가다.' });
       return us ? pick(c, { h: 'The world punishes us for the bomb', d: 'Sanctions begin at once.' }, { h: '세계, 우리에게 핵 사용 책임 물어', d: '제재가 즉시 시작된다.' }) : pick(c, { h: `The world punishes ${A} for the bomb`, d: 'Sanctions begin at once.' }, { h: `세계, ${A}에 핵 사용 책임 물어`, d: '제재가 즉시 시작된다.' });
+    case 'path': return ({
+      power: pick(c, { h: `${A} chooses the way of arms` }, { h: `${A}, 군사 강국의 길 선택` }),
+      trade: pick(c, { h: `${A} declares itself a trading neutral` }, { h: `${A}, 무역 중립국 선언` }),
+      culture: pick(c, { h: `${A} bets on culture and science` }, { h: `${A}, 문화와 과학에 승부` }),
+      self: pick(c, { h: `${A} vows to stand on its own` }, { h: `${A}, 자립 선언` }),
+    } as Record<string, ReturnType<typeof pick>>)[it.tag ?? 'self'];
     case 'council':
       return us ? pick(c, { h: 'A permanent seat on the Security Council!', d: 'A voice, and a veto, at the top table.' }, { h: '안보리 상임이사국 진출!', d: '세계 최고 무대에서 발언권과 거부권을 얻다.' })
         : pick(c, { h: `${A} joins the Security Council` }, { h: `${A}, 안보리 상임이사국 진출` });
@@ -239,7 +245,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
   return pick(c, { h: `${A}: ${it.kind}` }, { h: `${A}: ${it.kind}` });
 }
 
-const WEIGHT: Record<string, number> = { court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
+const WEIGHT: Record<string, number> = { path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
   treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
 
 function editorial(c: Ctx): string {

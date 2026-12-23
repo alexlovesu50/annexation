@@ -15,10 +15,10 @@ export const OPS: Record<SpyOp, { name: string; dev: number; base: number; net: 
   network:    { name: 'Plant agents', dev: 5, base: 0.65, net: 0, text: 'Build up an agent network (up to 3). Every other spy operation needs one.' },
   watch:      { name: 'Watch their forces', dev: 3, base: 0.75, net: 1, text: 'See their units and cities through the fog of war for two turns.' },
   steal_tech: { name: 'Steal a technology', dev: 8, base: 0.4, net: 1, text: 'Take one technology they have that you could research next.' },
-  sabotage:   { name: 'Sabotage', dev: 6, base: 0.5, net: 1, text: 'Wreck one of their oil wells or mines (or cost them 2 development).' },
+  sabotage:   { name: 'Sabotage', dev: 6, base: 0.5, net: 1, text: 'Wreck one of their oil wells or mines (or cost them 2 money).' },
   meddle:     { name: 'Meddle in politics', dev: 6, base: 0.45, net: 2, text: 'Approval of their government falls by 10 (twice that just before an election).' },
   cyber_bank: { name: 'Hack their banks', dev: 7, base: 0.5, net: 0, cyber: true, text: 'Their stock market falls 8%, their currency 3%, and more households fall behind.' },
-  cyber_grid: { name: 'Black out the grid', dev: 7, base: 0.5, net: 0, cyber: true, text: 'Their next development income is 15% lower.' },
+  cyber_grid: { name: 'Black out the grid', dev: 7, base: 0.5, net: 0, cyber: true, text: 'Their next money income is 15% lower.' },
   cyber_air:  { name: 'Blind their radars', dev: 7, base: 0.45, net: 0, cyber: true, text: 'Their radars see nothing during this turn\'s military phase.' },
 };
 export const OPS_PER_TURN = 2;

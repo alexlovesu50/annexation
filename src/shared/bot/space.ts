@@ -21,7 +21,7 @@ const SPACE: Record<BotStyle, { from: number; leo: number; geo: number }> = {
 
 /** Spend only with a small reserve left. */
 const spare = (s: GameState, p: Player, cost: Partial<Res>) =>
-  canPay(p, cost); // development does not carry over: what is left at the end of the turn is lost anyway
+  canPay(p, cost);
 
 /** The rival worth watching: a nation it wants to attack, else the biggest other nation. */
 function rivalCapital(s: GameState, p: Player): number | null {

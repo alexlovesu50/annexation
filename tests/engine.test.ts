@@ -275,7 +275,7 @@ describe('beachheads', () => {
 });
 
 describe('combat supplies', () => {
-  it('units that fought use up resources; shortfalls are paid in development or owed with upkeep', async () => {
+  it('units that fought use up resources; shortfalls are paid in money or owed with upkeep', async () => {
     const { chargeWarCosts } = await import('../src/shared/engine/military');
     const { upkeepOf } = await import('../src/shared/engine/helpers');
     const s = setupTwoPlayer();
@@ -288,7 +288,7 @@ describe('combat supplies', () => {
     const base = upkeepOf(s, 'p1');
     chargeWarCosts(s);
     expect(p.res.grain).toBe(4); expect(p.res.iron).toBe(4);   // rations + tank shells
-    expect(p.res.dev).toBe(8);                                 // 1 missing oil -> 2 development
+    expect(p.res.dev).toBe(8);                                 // 1 missing oil -> 2 money
     expect(p.lastWarCost).toMatchObject({ units: 2, oil: 1, dev: 2 });
     p.res.dev = 0; p.res.oil = 0;
     chargeWarCosts(s);

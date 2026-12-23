@@ -17,6 +17,8 @@ import { unitCost } from '../tech';
 import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier, researchTurn } from './finance';
 import { checkVictory, trackVictory } from './victory';
 import { clearMarineNotes, maritimeTurn } from './maritime';
+import { onPath } from '../paths';
+import { pathTurn } from './paths';
 import { feedNations } from './food';
 import { referendumTurn } from './referendum';
 import { courtTurn } from './court';
@@ -45,6 +47,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   if (!first) { researchTurn(s); societyTurn(s); energyTurn(s); tradeTurn(s); missileAlarm(s); }
   financeTurn(s);
   worldTurn(s);
+  if (!first) pathTurn(s);
   tableStrikes(s);
   if (!first) crisisTurn(s);
   clearMarineNotes(s);
@@ -69,7 +72,7 @@ export function setSubphase(s: GameState, phase: GameState['phase']) {
     for (const p of activeHumans(s)) {
       const due = upkeepOf(s, p.id);
       if (payUpkeep(s, p)) p.ready = true;
-      else systemChat(s, `Upkeep due: ${due} development, you have ${p.res.dev}. Disband units until you can pay.`, [p.id]);
+      else systemChat(s, `Upkeep due: ${due} money, you have ${p.res.dev}. Disband units until you can pay.`, [p.id]);
     }
   }
 }
@@ -113,7 +116,6 @@ function annexCities(s: GameState) {
 
 function collectResources(s: GameState, first: boolean) {
   for (const p of activeHumans(s)) {
-    if (!first) p.res.dev = 0;
     let dev = 0, grain = 0, iron = 0, oil = 0, uranium = 0;
     for (let tile = 0; tile < s.tiles.length; tile++) {
       const ts = s.tiles[tile];
@@ -127,6 +129,7 @@ function collectResources(s: GameState, first: boolean) {
       uranium += ts.enrichment * k;
     }
     dev = money(dev * devMultiplier(p) * worldDevFactor(s, p) * priceOf(p)); grain = Math.floor(grain * grainMultiplier(p) * worldGrainFactor(s)); iron = Math.floor(iron * ironMultiplier(p));
+    if (onPath(p, 'self')) { grain = Math.floor(grain * 1.2); iron = Math.floor(iron * 1.2); oil *= 1.2; }
     oil = Math.floor(oil * worldOilFactor(s)); uranium = Math.floor(uranium);
     const f = finOf(p);
     f.lastOil = oil;

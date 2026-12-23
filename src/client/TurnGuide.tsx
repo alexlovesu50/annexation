@@ -29,9 +29,9 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
     case 'econ_upkeep': {
       const due = upkeepOf(s, p.id);
       const fuel = upkeepBill(s, p.id);
-      now = p.upkeepPaid ? 'Upkeep paid.' : `Upkeep is ${due} development${fuel.short > 0 ? ` (with ${fuel.importDev} for imported fuel)` : ''} but you have ${p.res.dev}. Tap a territory, select units and Disband until you can pay.`;
+      now = p.upkeepPaid ? 'Upkeep paid.' : `Upkeep is ${due} money${fuel.short > 0 ? ` (with ${fuel.importDev} for imported fuel)` : ''} but you have ${p.res.dev}. Tap a territory, select units and Disband until you can pay.`;
       next = 'Then: buying.';
-      action = p.upkeepPaid ? ready() : <button className="primary small" disabled={p.res.dev < due} data-why={'Not enough development to pay the upkeep'} onClick={() => act({ t: 'setReady', ready: true })}>Pay {due} & continue</button>;
+      action = p.upkeepPaid ? ready() : <button className="primary small" disabled={p.res.dev < due} data-why={'Not enough money to pay the upkeep'} onClick={() => act({ t: 'setReady', ready: true })}>Pay {due} & continue</button>;
       break;
     }
     case 'econ_purchase':

@@ -53,7 +53,7 @@ export function IntelTab({ s, p }: { s: GameState; p: Player }) {
       case 'network': return L('Agents in place', '요원 침투 성공');
       case 'watch': return g.units ? L(`${sum(g)} units found`, `병력 ${sum(g)}기 확인`) : L('Forces mapped', '병력 위치 확보');
       case 'steal_tech': { const x = TECH.find((k) => k.id === g.tech); return x ? L(`Stole ${x.name}`, `${tr(x.name)} 기술 확보`) : L('Technology stolen', '기술 확보'); }
-      case 'sabotage': return g.tile !== undefined ? L(`${g.src === 'oil' ? 'Oil well' : 'Mine'} wrecked in ${place(g.tile)}`, `${place(g.tile)} ${g.src === 'oil' ? '유정' : '광산'} 파괴`) : L('They lose 2 development', '상대 개발력 2 손실');
+      case 'sabotage': return g.tile !== undefined ? L(`${g.src === 'oil' ? 'Oil well' : 'Mine'} wrecked in ${place(g.tile)}`, `${place(g.tile)} ${g.src === 'oil' ? '유정' : '광산'} 파괴`) : L('They lose 2 money', '상대 자금 2 손실');
       case 'meddle': return L(`Government approval −${g.n ?? 10}`, `정부 지지율 −${g.n ?? 10}`);
       case 'cyber_bank': return L('Shares −8%, currency −3%', '주가 −8%, 통화 가치 −3%');
       case 'cyber_grid': return L('Next income −15%', '다음 수입 −15%');

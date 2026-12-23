@@ -12,7 +12,7 @@ const KIND: Record<string, Section> = {
   nuke_test: 'war', nuke_strike: 'war', missile_dev: 'war',
   battle: 'war', mobilise: 'war', spy_caught: 'war', cyber_caught: 'war', cyber: 'war', sabotage: 'war', tech_theft: 'war',
   election: 'politics', censorship: 'politics', frenzy: 'politics', council: 'politics', censure: 'politics', treaty: 'politics', referendum: 'politics',
-  court_filed: 'politics', court_ruling: 'politics', court_complied: 'politics', court_defied: 'politics',
+  court_filed: 'politics', court_ruling: 'politics', court_complied: 'politics', court_defied: 'politics', path: 'politics',
   gdp: 'economy', inflation: 'economy', tariff: 'economy', trade: 'economy', bonds: 'economy', default: 'economy', oil_price: 'economy', blackout: 'economy',
 };
 const ECO_CRISIS = new Set(['oil_shock', 'financial_crisis', 'investment', 'tech_boom', 'strike', 'discovery']);
@@ -79,6 +79,12 @@ export function factOf(it: NewsItem, c: FactCtx): string {
     case 'censorship': return say(`New rules in ${A} leave editors with less room to print what they know.`, `${A} 정부의 새 규정으로 언론사가 다룰 수 있는 내용이 줄었다.`);
     case 'frenzy': return say(`One unconfirmed report after another has shaken public opinion in ${A}.`, `확인되지 않은 보도가 잇따르면서 ${A}의 여론이 크게 흔들리고 있다.`);
     case 'censure': return say(`Two thirds of the World Assembly found ${A} guilty of using a nuclear weapon. Trade with it is banned for 6 turns, and it cannot sit on the Security Council for 12.`, `세계 총회의 3분의 2가 ${A}의 핵무기 사용을 단죄했다. 6턴 동안 교역이 금지되고, 12턴 동안 상임이사국이 될 수 없다.`);
+    case 'path': switch (tag) {
+      case 'power': return say(`${A} is putting its army first. Smaller neighbours are counting their own divisions.`, `${J(A, '이', '가')} 군사 강국의 길을 택했다. 작은 이웃 나라들은 자국 병력을 헤아려 보고 있다.`);
+      case 'trade': return say(`${A} says it will take no side in wars and will trade with everyone.`, `${J(A, '은', '는')} 어느 전쟁에서도 편을 들지 않고 모든 나라와 거래하겠다고 선언했다.`);
+      case 'culture': return say(`${A} will put its schools, laboratories and stages before its barracks.`, `${J(A, '이', '가')} 병영보다 학교와 연구소, 무대에 먼저 투자하기로 했다.`);
+      default: return say(`${A} means to feed, fuel and defend itself without help from abroad.`, `${J(A, '은', '는')} 식량과 연료, 국방을 해외 도움 없이 해결하겠다고 밝혔다.`);
+    }
     case 'council': return say(`The World Assembly voted ${A} onto the Security Council. It now holds a veto.`, `세계 총회 표결로 ${J(A, '이', '가')} 상임이사국 자리를 얻었다. 앞으로 거부권을 행사할 수 있다.`);
     case 'treaty': return say(`Delegates of ${A} and ${B} signed the ${c.treaty}.`, `${A} 대표단과 ${B} 대표단이 ${c.treaty} 문서에 서명했다.`);
     case 'referendum': return say(`${n}% of voters in ${P} chose ${A}. The territory passes to it from ${B}.`, `${P} 주민투표에서 ${n}%가 ${A} 편입에 찬성했다. 이 지역은 ${B}에서 ${J(A, '으로', '로')} 넘어간다.`);

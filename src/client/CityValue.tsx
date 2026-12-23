@@ -1,5 +1,5 @@
 import { controlMap, type Domain } from '../shared/engine/control';
-// "Is this city worth defending?": a territory's people, development and resources for the nation that
+// "Is this city worth defending?": a territory's people, money and resources for the nation that
 // holds its cities, its share of that nation's income, and how it ranks among the nation's territories.
 import { TILES } from '../shared/map';
 import { outputShare } from '../shared/engine/blast';
@@ -22,7 +22,7 @@ function outputOf(s: GameState, p: Player, tile: number, devK: number): Out {
   const iron = tileYield(t.deposit, t.richness, ts.sources.iron, 'iron') * ironMultiplier(p) * k;
   const oil = tileYield(t.deposit, t.richness, ts.sources.oil, 'oil') * k;
   const uranium = ts.enrichment * k;
-  // the same yardstick as the economy's real output: resources count half a development point, uranium two
+  // the same yardstick as the economy's real output: resources count half a unit of money, uranium two
   return { dev, grain, iron, oil, uranium, score: dev + (grain + iron + oil) / 2 + uranium * 2 };
 }
 
@@ -73,7 +73,7 @@ export function CityValue({ s, me, tile }: { s: GameState; me: string; tile: num
       <div className="cv-grid">
         <span className="muted">{'Cities'}</span><b data-notr>{cities}</b>
         {pop !== null && <><span className="muted">{'Population'}</span><b data-notr>≈ {pop >= 1 ? pop.toFixed(1) : pop.toFixed(2)}M</b></>}
-        <span className="muted">{'Development'}</span><b className="row" style={{ gap: 3 }} data-notr><Icon n="dev" size={13} />+{money(here.dev)}</b>
+        <span className="muted">{'Money'}</span><b className="row" style={{ gap: 3 }} data-notr><Icon n="dev" size={13} />+{money(here.dev)}</b>
         {(here.grain > 0 || here.iron > 0 || here.oil > 0 || here.uranium > 0) && <><span className="muted">{'Resources'}</span>
           <b className="row" style={{ gap: 8 }} data-notr>
             {here.grain > 0 && <span className="row" style={{ gap: 2 }}><Icon n="grain" size={13} />+{Math.floor(here.grain)}</span>}

@@ -12,6 +12,19 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.26 — National Paths (2026-12-24)
+- **7.26.0**: From turn 5 each nation can choose, once and for good, what kind of country it is. Each path has its own strengths, weaknesses and victories, and closes the other victories.
+  Military power: spends twice its output in a turn before prices rise, borrows cheaper, and takes tribute (3% of output) from nations with less than half its forces and no strong ally; its culture grows half as fast and others trust it less. New victory: Sphere of influence.
+  Trading neutral: sells 25% more abroad, earns interest on its treasury and pays no trading fees; it may only attack nations that attacked it. New victory: Centre of world trade.
+  Culture and science: culture grows 50% faster and research succeeds more often; the army costs 20% more to keep.
+  Self-reliance: grain, iron and oil output +20%, and sanctions, energy prices and exchange rates do not touch it; foreign trade falls by 60% and it can neither sell bonds nor buy shares abroad. New victory: Unbowed nation.
+  A nation that has walked its path for 10 turns no longer has to lead the world in everything to win. AI nations choose a path by temperament, standing and the turn of the game.
+
+## 7.25 — Money and Landmarks (2026-12-24)
+- **7.25.0**: Development is now money. What a nation does not spend stays in its treasury, where inflation slowly eats it.
+  Buying more than a quarter beyond the nation's output in one turn makes everything dearer, up to double, and pushes prices up. Money can be traded between nations at the exchange rate, and AI nations offer to buy with it. Taking a capital seizes half its treasury. Energy prices and tariffs now count in inflation.
+  Architecture commissions are now 13 landmarks, each built in a territory of your choice and shown on the globe. Each great work costs 15% more than the last, and the cultural victory needs 900 culture instead of 600.
+
 ## 7.24 — Warheads, Fallout and Judgment (2026-12-23)
 - **7.24.0**: Every ballistic missile (SRBM, MRBM, IRBM, ICBM) carries either a conventional or a nuclear warhead: choose it when you buy the missile, or swap it later in the purchasing step (8 development and 6 uranium; the uranium comes back when it is removed). A nuclear warhead needs enrichment, two enrichment centers and enough successful tests: 3 for SRBM and MRBM, 4 for IRBM, 5 for ICBM. The MRBM is now a missile of its own with its own research (range 5).
   A nuclear explosion leaves radiation: ground zero produces nothing and cannot be built on for 8 turns, its neighbours for 4, followed by 6 and 4 turns of rebuilding at half output. The map shows a radiation sign with the turns left. The electromagnetic pulse reaches one territory further and shuts down radars, air defence, airbases, missiles, launch pads and vehicles for 1 to 3 turns.

@@ -3,7 +3,7 @@ import { addUnit, payUpkeep, upkeepBill } from '../src/shared/engine/helpers';
 import { setupTwoPlayer } from './helpers';
 
 describe('fuel upkeep', () => {
-  it('burns oil first, then imports what is missing for development', () => {
+  it('burns oil first, then imports what is missing for money', () => {
     const s = setupTwoPlayer();
     const p = s.players[0];
     for (const u of Object.values(s.units)) if (u.owner === p.id) delete s.units[u.id];
@@ -17,7 +17,7 @@ describe('fuel upkeep', () => {
     expect(payUpkeep(s, p)).toBe(true);
     expect(p.res.oil).toBeCloseTo(8.5);
     expect(p.res.dev).toBeCloseTo(dev0 - b.pay);
-    // out of oil: the fuel is imported and paid in development
+    // out of oil: the fuel is imported and paid in money
     p.res.oil = 0.5; p.upkeepPaid = false;
     b = upkeepBill(s, p.id);
     expect(b.short).toBeCloseTo(1);

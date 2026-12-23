@@ -62,7 +62,7 @@ export function CourtPanel({ s, p }: { s: GameState; p: Player }) {
                   <button className="small danger" data-tip={L('The case goes on without you; every nation thinks a little less of you.', '재판은 그대로 열려요. 모든 나라와 관계가 조금 나빠져요.')}
                     onClick={() => act({ t: 'answerCase', id: c.id, accept: false })}>{L('Refuse', '거부')}</button></>}
                 {!c.counsel[side] && (side === 'by' || c.accepted !== false) && <button className="small" data-tip={L('Each judge 6 points likelier to side with you', '판사 한 명 한 명의 판단에 6%p 유리')}
-                  disabled={p.res.dev < COUNSEL_COST.dev * priceOf(p)} data-why={'Not enough development'} onClick={() => act({ t: 'hireCounsel', id: c.id })}>👔 {L('Counsel', '변호인단')} {cost(COUNSEL_COST.dev)}</button>}
+                  disabled={p.res.dev < COUNSEL_COST.dev * priceOf(p)} data-why={'Not enough money'} onClick={() => act({ t: 'hireCounsel', id: c.id })}>👔 {L('Counsel', '변호인단')} {cost(COUNSEL_COST.dev)}</button>}
                 {c.counsel[side] && <span className="muted small">👔 {L('Counsel hired', '변호인단 선임')}</span>}
               </div>
             </>}
@@ -95,7 +95,7 @@ export function CourtPanel({ s, p }: { s: GameState; p: Player }) {
             <div className="muted small">{L(c.facts[0], c.facts[1])}</div>
             <div className="row" style={{ gap: 6, alignItems: 'center' }}>
               <span className="grow small">{L('Chance to win', '승소 가능성')} <b className={c.w >= 0.6 ? 'goodv' : c.w < 0.4 ? 'warnv' : ''}>{pct(c.w)}</b></span>
-              <button className="small primary" disabled={p.res.dev < FILING_COST.dev * priceOf(p)} data-why={'Not enough development'} data-tip={L(COURT_KIND[c.kind].remedy, COURT_KIND[c.kind].remedyKo)}
+              <button className="small primary" disabled={p.res.dev < FILING_COST.dev * priceOf(p)} data-why={'Not enough money'} data-tip={L(COURT_KIND[c.kind].remedy, COURT_KIND[c.kind].remedyKo)}
                 onClick={() => act({ t: 'fileCase', kind: c.kind, vs: c.vs, tile: c.tile, evidence: c.evidence })}>⚖️ {L('File', '제소')} {cost(FILING_COST.dev)}</button>
             </div>
           </div>))}</div>}

@@ -73,7 +73,7 @@ export function SeaLanes({ s, p }: { s: GameState; p: Player }) {
   return (
     <div className="section">
       <h3>🚢 {'Sea lanes'} <span className="muted" style={{ textTransform: 'none' }}>{lanes.length}/{MAX_LANES}</span></h3>
-      <Info text={`A merchant fleet earns development each turn for you and half as much for your partner. Pirates may seize a ship on unescorted stretches: you pay a ransom and the lane shuts for a turn. Your warships, your allies' — or with a Combined Maritime Task Force in force, any navy's — escort the stretch they sit on.`} />
+      <Info text={`A merchant fleet earns money each turn for you and half as much for your partner. Pirates may seize a ship on unescorted stretches: you pay a ransom and the lane shuts for a turn. Your warships, your allies' — or with a Combined Maritime Task Force in force, any navy's — escort the stretch they sit on.`} />
       {tf && <div className="ok" style={{ fontSize: 12 }}>🛡 {'Combined Maritime Task Force in force'}</div>}
       {lanes.map((l) => {
         const risk = laneRisk(s, p.id, l);
@@ -83,7 +83,7 @@ export function SeaLanes({ s, p }: { s: GameState; p: Player }) {
           <div key={l.id} className="lane">
             <div className="row" style={{ gap: 6 }}>
               <span className="swatch" style={{ background: color(l.to) }} /><b className="grow">{name(l.to)}</b>
-              <span data-tip="Development a turn (your partner gets half)">💰 +{Math.round(laneIncome(s, l) * 10) / 10}</span>
+              <span data-tip="Money a turn (your partner gets half)">💰 +{Math.round(laneIncome(s, l) * 10) / 10}</span>
               <span className={'risk' + (risk > 0.25 ? ' hot' : risk > 0.1 ? ' warm' : '')} data-tip="Chance pirates seize a ship this turn">☠ {pct(risk)}</span>
               <button className="small" aria-label="Close lane" data-tip="Close this lane" onClick={() => act({ t: 'closeLane', laneId: l.id })}>✕</button>
             </div>

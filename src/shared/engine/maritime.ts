@@ -190,7 +190,7 @@ export function laneRisk(s: GameState, owner: string, lane: SeaLane) {
   }
   return 1 - safe;
 }
-/** Development a lane earns its owner (and its partner, half) a turn. */
+/** Money a lane earns its owner (and its partner, half) a turn. */
 export const laneIncome = (s: GameState, lane: SeaLane) => 3 * (inForce(s, 'free_trade') ? 1.5 : 1) * (1 + Math.min(0.5, lane.path.length / 20));
 
 // ---------- the turn ----------

@@ -668,7 +668,7 @@ function executeRaid(s: GameState, tile: number, owner: string, target: RaidTarg
     const cap = 2 * (ts.cities[victim] ?? 0);
     const loss = Math.min(cap, n * 8);
     getPlayer(s, victim).pendingDevLoss += loss;
-    log(s, `${who}'s bombers struck ${where}: ${nameOf(s, victim)} loses ${loss} development next turn.`);
+    log(s, `${who}'s bombers struck ${where}: ${nameOf(s, victim)} loses ${loss} money next turn.`);
   }
   for (const u of bombers) u.fought = true;
 }

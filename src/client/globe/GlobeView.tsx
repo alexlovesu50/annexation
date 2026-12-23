@@ -6,6 +6,7 @@ import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
 import { paintBase, paintMap } from './paint';
 import { coveredBy, observedTiles, orbitClock } from '../../shared/engine/space';
+import { landmarkMap, landmarksOf } from '../../shared/landmarks';
 import { loadEarth, loadStructure, loadUnitModels } from './assets';
 import { TILES } from '../../shared/map';
 import { placeParts } from '../i18n';
@@ -89,7 +90,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     loadEarth().then((e) => { if (!live) return; scene.current?.setEarth(e); if (e.color) setEarthImg(e.color); });
     loadUnitModels().then((n) => { if (live && n) scene.current?.modelsChanged(); });
     loadStructure('satellite').then((m) => { if (live && m) setSatModel(true); });
-    Promise.all(['radar', 'mrbm_launcher', 'renewables'].map(loadStructure)).then((ms) => { if (live && ms.some(Boolean)) { scene.current?.structuresChanged(); setStructModels(true); } });
+    Promise.all(['radar', 'mrbm_launcher', 'renewables', 'museum', 'opera'].map(loadStructure)).then((ms) => { if (live && ms.some(Boolean)) { scene.current?.structuresChanged(); setStructModels(true); } });
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -109,6 +110,14 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     seenAir.current = last;
     fresh.forEach((e, i) => setTimeout(() => scene.current?.airEvent(e), i * 260));
   }, [s.airEvents]);
+
+  // your new landmark: go and look at it
+  const unveiled = useRef<number | null>(null);
+  useEffect(() => {
+    const pl = s.players.find((p) => p.id === me), own = pl ? landmarksOf(pl) : [];
+    if (unveiled.current !== null && own.length > unveiled.current) { const t = own.at(-1)!.tile ?? pl!.capitalTile; if (t != null) scene.current?.flyTo(t, 1.5); }
+    unveiled.current = own.length;
+  }, [s.players, me]);
 
   // a nuclear test flashes where the shaft was dug
   const shaken = useRef<string | null>(null);
@@ -169,6 +178,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
       if (mine) g.flyTo(mine.tile, 1.6);
     }
     g.setUnits(s.units, colors);
+    g.setLandmarks(landmarkMap(s));
     g.setFacilities(s.tiles, colors, [...Object.values(s.nukes ?? {}), ...Object.values(s.missiles ?? {}).map((m) => ({ id: m.id, owner: m.owner, tile: m.tile, kind: (m.kind === 'ICBM' ? 'ICBM' : 'MRBM') as 'ICBM' | 'MRBM' }))],
       plantSites(s),
       { me: me ?? null, radarTier: s.players.find((pl) => pl.id === me)?.tech?.radar ?? 0 },

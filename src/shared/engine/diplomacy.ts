@@ -1,15 +1,16 @@
 // Trading, tile permissions, negotiation time and chat. Manual 6.4.0 §I, §II A, §II C.
 import { TILES } from '../map';
 import type { GameState, TradeBundle } from '../types';
-import { activeHumans, check, getPlayer, log, nameOf, newId, systemChat } from './helpers';
+import { activeHumans, check, getPlayer, log, money, nameOf, newId, systemChat } from './helpers';
+import { capitalFlow, fx } from './finance';
 import { adjustRelation, inForce, sanctioned } from './worldrules';
 
 function validateBundle(s: GameState, owner: string, b: TradeBundle) {
   const p = getPlayer(s, owner);
   for (const [k, v] of Object.entries(b.res ?? {})) {
-    check(['grain', 'iron', 'oil', 'uranium'].includes(k), 'Development cannot be traded');
-    check(Number.isInteger(v) && v! >= 0, 'Bad amount');
-    check(p.res[k as 'grain'] >= v!, `${p.name} lacks ${v} ${k}`);
+    check(['dev', 'grain', 'iron', 'oil', 'uranium'].includes(k), 'That cannot be traded');
+    check(Number.isFinite(v) && v! >= 0 && (k === 'dev' ? Math.abs(v! * 10 - Math.round(v! * 10)) < 1e-6 : Number.isInteger(v)), 'Bad amount');
+    check(p.res[k as 'grain'] >= v!, `${p.name} lacks ${v} ${k === 'dev' ? 'money' : k}`);
   }
   for (const id of b.units ?? []) {
     const u = s.units[id];
@@ -23,7 +24,12 @@ function validateBundle(s: GameState, owner: string, b: TradeBundle) {
 
 function transfer(s: GameState, from: string, to: string, b: TradeBundle) {
   const pf = getPlayer(s, from), pt = getPlayer(s, to);
-  for (const [k, v] of Object.entries(b.res ?? {})) { pf.res[k as 'grain'] -= v!; pt.res[k as 'grain'] += v!; }
+  for (const [k, v] of Object.entries(b.res ?? {})) {
+    if (!v) continue;
+    // money changes hands at the exchange rate, and paying abroad presses a little on the payer's currency
+    if (k === 'dev') { const got = money(v * fx(pf, pt)); pf.res.dev = money(pf.res.dev - v); pt.res.dev = money(pt.res.dev + got); capitalFlow(s, pf, pt, v); continue; }
+    pf.res[k as 'grain'] -= v; pt.res[k as 'grain'] += v;
+  }
   for (const id of b.units ?? []) {
     s.units[id].owner = to;
     for (const c of Object.values(s.units)) if (c.carriedBy === id) c.owner = to;

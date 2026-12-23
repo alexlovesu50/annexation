@@ -27,6 +27,7 @@ import { armMissile, buyMissile, fireMissile } from './missiles';
 import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, proposeTrade, requestNegotiation, respondTrade } from './diplomacy';
 import { resolveIndependentGifts } from './independents';
 import { declineTreaty, proposeTreaty, renounceTreaty, signTreaty } from './treaties';
+import { choosePath } from './paths';
 import { commissionWork, denounce, openEmbassy, propose, resolveAssembly, sendAid, vote } from './assembly';
 
 bindEconomy(startEconomicPhase);
@@ -114,7 +115,8 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'openEmbassy': requireAlive(s, pid); return openEmbassy(s, pid, a.nation);
     case 'sendAid': requireAlive(s, pid); return sendAid(s, pid, a.nation, a.dev);
     case 'denounce': requireAlive(s, pid); return denounce(s, pid, a.nation);
-    case 'commissionWork': requireAlive(s, pid); return commissionWork(s, pid, a.kind);
+    case 'choosePath': requireAlive(s, pid); return choosePath(s, pid, a.path);
+    case 'commissionWork': requireAlive(s, pid); return commissionWork(s, pid, a.kind, a.design, a.tile);
     case 'creditSupport': requireAlive(s, pid); return creditSupport(s, pid, a.dev);
     case 'quantitativeEasing': requireAlive(s, pid); return quantitativeEasing(s, pid, a.amount);
     case 'buildLaunchPad': requireAlive(s, pid); return buildLaunchPad(s, pid, a.tile);
@@ -191,7 +193,7 @@ function setReady(s: GameState, pid: string, ready: boolean, now: number) {
   check(SIMULTANEOUS.has(s.phase), 'Nothing to ready up for right now');
   if (s.phase === 'econ_upkeep' && ready && !p.upkeepPaid) {
     const due = upkeepOf(s, pid);
-    check(payUpkeep(s, p), `Upkeep is ${due} development — disband units first`);
+    check(payUpkeep(s, p), `Upkeep is ${due} money — disband units first`);
   }
   p.ready = ready;
   void now;

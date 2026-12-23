@@ -14,8 +14,8 @@ const short = (p?: Player) => (p?.name ?? "").replace(/^AI\s+/, "");
 
 export interface Step { phases: Phase[]; label: string; tip: string }
 export const STEPS: Step[] = [
-  { phases: ['econ_reconstitute'], label: 'Collect', tip: 'Start of the turn: every nation collects development and resources from its cities. Infantry in enemy cities annex them; you may raze a city instead. Usually nothing to do: the game skips it.' },
-  { phases: ['econ_upkeep'], label: 'Upkeep', tip: 'Your army costs development every turn. It is paid automatically if you can afford it; otherwise disband units first. Units that fought last turn also used up grain, iron or oil.' },
+  { phases: ['econ_reconstitute'], label: 'Collect', tip: 'Start of the turn: every nation collects money and resources from its cities. Infantry in enemy cities annex them; you may raze a city instead. Usually nothing to do: the game skips it.' },
+  { phases: ['econ_upkeep'], label: 'Upkeep', tip: 'Your army costs money every turn. It is paid automatically if you can afford it; otherwise disband units first. Units that fought last turn also used up grain, iron or oil.' },
   { phases: ['econ_purchase'], label: 'Buy', tip: 'Buy units, cities, wells and mines on your city tiles, research technology and trade.' },
   { phases: ['mil_move'], label: 'Move', tip: 'Players take turns moving units and attacking, in rounds, until everyone passes.' },
   { phases: ['mil_combat', 'mil_aftermove'], label: 'Battle', tip: 'Every attacked territory is fought out as a battle.' },

@@ -16,7 +16,7 @@ import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ICBM_STEP, SIZE
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { reachAll, type PathResult } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
-import { capitalLocation, cityTotal, money, priceOf, isFriendlyTile, movesLeft, reachLeft, RAID_LABEL, raidTargetsAt, unfriendlyOwners, upkeepBill, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
+import { capitalLocation, cityTotal, money, priceOf, isFriendlyTile, movesLeft, reachLeft, RAID_LABEL, raidTargetsAt, rushOf, unfriendlyOwners, upkeepBill, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
 import { ownedEnrichment } from '../shared/engine/economy';
 import { validUnitPlacement } from '../shared/engine/setup';
 import { styleLabel } from '../shared/bot/styles';
@@ -49,10 +49,12 @@ import { markSeen, wasSeen } from './seen';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
 import { useBack } from './back';
+import { PathPanel } from './PathPanel';
+import { fx } from '../shared/engine/finance';
+import { RushNote } from './PolicyPanel';
 import { EconomyPanel, NationStatus, SciencePanel, type EconView } from './PolicyPanel';
 import { AssemblyPanel } from './AssemblyPanel';
 import { DIPLO_LEGEND, type MapMode } from './diplomap';
-import { classicModels, setClassicModels } from './globe/assets';
 import { sessionOpen } from '../shared/engine/assembly';
 import { has, unitCost } from '../shared/tech';
 import { CULTURAL_COST, canBuildCultural } from '../shared/engine/finance';
@@ -105,7 +107,7 @@ function reachOf(s: GameState, u: Unit) {
 }
 export function Game({ s, me }: { s: GameState; me: string }) {
   const p = s.players.find((x) => x.id === me)!;
-  setPriceLevel(p?.fin?.priceLevel);
+  setPriceLevel((p?.fin?.priceLevel ?? 1) * (p ? rushOf(p) : 1));
   const [sel, setSel] = useState<number | null>(null);
   const [ctlOpen, setCtlOpen] = useState(false);   // map options menu (top left of the map)
   const [selUnits, setSelUnits] = useState<Set<string>>(new Set());
@@ -378,7 +380,6 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             <button className={'small' + (mode === 'diplomacy' ? ' primary' : '')} onClick={(e) => wipe(e, () => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy'))}>{mode === 'diplomacy' ? <>🏳 {'Political view'}</> : <>🕊 {'Diplomatic map'}</>}</button>
             <button className={'small' + (mode === 'air' ? ' primary' : '')} data-tip="Who holds the skies: fighters, bombers, air defence and airbases, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'air' ? 'political' : 'air'))}>✈ {'Air control'}</button>
             <button className={'small' + (mode === 'sea' ? ' primary' : '')} data-tip="Who holds the seas: warships, submarines and carriers, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'sea' ? 'political' : 'sea'))}>⚓ {'Sea control'}</button>
-            <button className="small" data-tip={classicModels() ? 'Switch to the detailed unit and satellite models' : 'Switch back to the original simple models'} onClick={() => setClassicModels(!classicModels())}>{classicModels() ? <>✨ {'New models'}</> : <>🧊 {'Classic models'}</>}</button>
             </div>}
           </div>
           <div className="legend">
@@ -508,7 +509,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         ) : null}
       </Pebbles>
       <div className="res">
-        {resChip('dev', 'Development')}{resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
+        {resChip('dev', 'Money')}{resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
         <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b><Odo value={cityTotal(s, p.id)} format={compact} /></b></span>
         <span className="reschip stat" data-tip={`Upkeep: ${HELP.upkeep}`}><Icon n="upkeep" size={17} /><b><Odo value={upkeepOf(s, p.id)} format={compact} /></b></span>
       </div>
@@ -596,12 +597,13 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   }
   if (s.phase === 'econ_upkeep') {
     parts.push(<div key="up" className="section"><h3><Icon n="upkeep" size={14} />Upkeep</h3>
-      <p style={{ margin: 0, fontSize: 13 }}>{p.upkeepPaid ? 'Paid.' : `Due: ${upkeepOf(s, p.id)} development (you have ${p.res.dev}). Select units on the map and disband them until you can pay.`}</p></div>);
+      <p style={{ margin: 0, fontSize: 13 }}>{p.upkeepPaid ? 'Paid.' : `Due: ${upkeepOf(s, p.id)} money (you have ${p.res.dev}). Select units on the map and disband them until you can pay.`}</p></div>);
   }
   if (s.phase === 'econ_purchase') {
     if (p.capitalGeneral) parts.push(<div key="cap" className="section"><h3><Icon n="flag" size={14} />Capital</h3><button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button></div>);
     const ready = recruitTiles(s, p);
     parts.push(<div key="recruit" className="section"><h3><Icon n="people" size={14} />Recruit</h3>
+      <RushNote p={p} />
       {ready.length ? <>
         <span style={{ fontSize: 12 }}>You can afford new units. Pick a city tile:</span>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{ready.slice(0, 6).map(({ tile, left }) => (
@@ -960,7 +962,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
       <div className="buildgrid">
         {items.map((it, i) => (
           <div key={i} style={{ display: 'contents' }}>
-            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <Cost c={it.cost} have={p.res} />{UNITS[it.item as UnitType] && <small className="muted upk" data-tip="Upkeep: development paid every turn to keep this unit"><Icon n="upkeep" size={12} />{money(UNITS[it.item as UnitType].upkeep * priceOf(p))}</small>}{it.item === 'city' && newPeople !== null && <small className="popgain" data-tip="A new city brings people: your population grows by this much at the next turn"><Icon n="people" size={12} /><span data-notr>+{newPeople >= 1 ? newPeople.toFixed(1) : newPeople.toFixed(2)}M</span></small>}</span>
+            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <Cost c={it.cost} have={p.res} />{UNITS[it.item as UnitType] && <small className="muted upk" data-tip="Upkeep: money paid every turn to keep this unit"><Icon n="upkeep" size={12} />{money(UNITS[it.item as UnitType].upkeep * priceOf(p))}</small>}{it.item === 'city' && newPeople !== null && <small className="popgain" data-tip="A new city brings people: your population grows by this much at the next turn"><Icon n="people" size={12} /><span data-notr>+{newPeople >= 1 ? newPeople.toFixed(1) : newPeople.toFixed(2)}M</span></small>}</span>
             <button className={'small' + (!canAfford(it.cost, p.res) ? ' cantpay' : UNITS[it.item as UnitType] && slotsLeft > 0 ? ' primary pulse' : '')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via })}>Buy</button>
           </div>))}
       </div>
@@ -998,12 +1000,13 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
       <div className="section"><h3><span className="swatch" style={{ background: p.color }} />{p.name}</h3>
         <span className="iconline"><Icon n="flag" /> Capital: {cap !== null ? TILES[cap].name : '—'}{p.capitalGeneral ? ' (floating on a general)' : ''}</span>
         {(() => { const b = upkeepBill(s, p.id); return <span className="iconline" data-tip={HELP.upkeep}><Icon n="upkeep" /> {'Upkeep next turn'}: <b data-notr>{b.dev}</b> <Icon n="dev" size={13} />
-          {b.fuel > 0 && <span data-tip="Fuel the units burn each turn, taken from your oil. What you lack is imported at the world oil price and paid in development."> · ⛽ <b data-notr>{b.fuel}</b> <Icon n="oil" size={13} /> {'fuel'}{b.short > 0 && <span className="warnv"> ({'Fuel short'} <span data-notr>{b.short}</span>, {'imported for'} <span data-notr>{b.importDev}</span>)</span>}</span>}</span>; })()}
-        {(p.warDebt ?? 0) > 0 && <span className="iconline" style={{ color: '#ffb4a2' }}>{`${p.warDebt} development owed for combat supplies: taken from next turn's income.`}</span>}
-        {p.lastWarCost && <span className="iconline muted" style={{ fontSize: 12 }} data-tip="Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in development (2 each).">{`Last turn's fighting (${p.lastWarCost.units} units): ${(['grain', 'iron', 'oil'] as const).filter((k) => p.lastWarCost![k]).map((k) => `${p.lastWarCost![k]} ${k}`).join(', ')}${p.lastWarCost.dev ? ` + ${p.lastWarCost.dev} development` : ''}`}</span>}
-        {p.pendingDevLoss > 0 && <span className="iconline" style={{ color: '#ff8a80' }}><Icon n="missile" /> Bombing will cost {p.pendingDevLoss} development next turn</span>}
+          {b.fuel > 0 && <span data-tip="Fuel the units burn each turn, taken from your oil. What you lack is imported at the world oil price and paid in money."> · ⛽ <b data-notr>{b.fuel}</b> <Icon n="oil" size={13} /> {'fuel'}{b.short > 0 && <span className="warnv"> ({'Fuel short'} <span data-notr>{b.short}</span>, {'imported for'} <span data-notr>{b.importDev}</span>)</span>}</span>}</span>; })()}
+        {(p.warDebt ?? 0) > 0 && <span className="iconline" style={{ color: '#ffb4a2' }}>{`${p.warDebt} money owed for combat supplies: taken from next turn's income.`}</span>}
+        {p.lastWarCost && <span className="iconline muted" style={{ fontSize: 12 }} data-tip="Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in money (2 each).">{`Last turn's fighting (${p.lastWarCost.units} units): ${(['grain', 'iron', 'oil'] as const).filter((k) => p.lastWarCost![k]).map((k) => `${p.lastWarCost![k]} ${k}`).join(', ')}${p.lastWarCost.dev ? ` + ${p.lastWarCost.dev} money` : ''}`}</span>}
+        {p.pendingDevLoss > 0 && <span className="iconline" style={{ color: '#ff8a80' }}><Icon n="missile" /> Bombing will cost {p.pendingDevLoss} money next turn</span>}
       </div>
       <NationsList s={s} p={p} />
+      <PathPanel s={s} p={p} />
       <SocietyPanel s={s} p={p} />
       <NationStatus s={s} p={p} />
       <NationUnits s={s} p={p} />
@@ -1032,14 +1035,12 @@ function NationsList({ s, p }: { s: GameState; p: Player }) {
 function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
-      <div className="section"><h3><Icon n="land" size={14} />Deployment</h3><AutoDeployButton s={s} p={p} /></div>
-      <MobilisePanel s={s} p={p} />
-      <div className="section"><h3>🗺 {'Control of the skies and seas'}</h3>
-        <div className="row" style={{ gap: 6 }}>
-          <button className="small" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'air' }))}>✈ {'Air control'}</button>
-          <button className="small" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'sea' }))}>⚓ {'Sea control'}</button>
-        </div>
+      <div className="section"><h3><Icon n="land" size={14} />Deployment</h3><AutoDeployButton s={s} p={p} />
+        <div className="ctl-links"><small className="muted">🗺 {'On the map'}</small>
+          <button className="linkish" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'air' }))}>✈ {'Air control'}</button>
+          <button className="linkish" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'sea' }))}>⚓ {'Sea control'}</button></div>
       </div>
+      <MobilisePanel s={s} p={p} />
       <AirDefensePanel s={s} p={p} />
       <MissileArsenal s={s} p={p} />
       <SpaceSection s={s} p={p} />
@@ -1060,10 +1061,11 @@ function NationUnits({ s, p }: { s: GameState; p: Player }) {
   );
 }
 
+const TRADED = ['dev', 'grain', 'iron', 'oil', 'uranium'] as const;
 function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: number | null; selUnits: Set<string> }) {
   const others = s.players.filter((x) => !x.isIndependent && x.alive && x.id !== p.id);
   const [to, setTo] = useState(others[0]?.id ?? '');
-  const empty = { grain: 0, iron: 0, oil: 0, uranium: 0 };
+  const empty = { dev: 0, grain: 0, iron: 0, oil: 0, uranium: 0 };
   const [give, setGive] = useState({ ...empty });
   const [take, setTake] = useState({ ...empty });
   const [giveCities, setGiveCities] = useState(0);
@@ -1071,9 +1073,15 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
   const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
   const open = s.phase.startsWith('econ_');
   const offers = useExit(s.trades, (x) => x.id);
-  const fmt = (b: GameState['trades'][number]['give']) => [
-    ...Object.entries(b.res).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`),
-    b.units.length ? `${b.units.length} units` : '', ...b.cities.map((c) => `${c.count} cities in ${TILES[c.tile].name}`)].filter(Boolean).join(', ') || 'nothing';
+  const fmt = (b: GameState['trades'][number]['give']) => {
+    const res = TRADED.filter((k) => b.res[k]);
+    return <span className="tradeitems">
+      {res.map((k) => <span key={k} className="iconline" data-notr><Icon n={k} />{b.res[k]}</span>)}
+      {b.units.length > 0 && <span>{`${b.units.length} units`}</span>}
+      {b.cities.map((c) => <span key={c.tile}>{`${c.count} cities in ${TILES[c.tile].name}`}</span>)}
+      {!res.length && !b.units.length && !b.cities.length && <span>nothing</span>}
+    </span>;
+  };
   const send = async () => {
     const strip = (o: typeof give) => Object.fromEntries(Object.entries(o).filter(([, v]) => v > 0));
     const ok = await act({
@@ -1090,7 +1098,7 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
       {offers.length > 0 && <div className="section"><h3><Icon n="trade" size={14} />Offers</h3>
         {offers.map(({ item: t, leaving }) => (
           <Fold key={t.id} leaving={leaving}><div className="col" style={{ fontSize: 13, gap: 4 }}>
-            <span>{name(t.from)} gives <b>{fmt(t.give)}</b> for <b>{fmt(t.take)}</b> from {name(t.to)}</span>
+            <span className="offer"><span data-notr>{name(t.from)}</span>{fmt(t.give)}<i aria-hidden>⇄</i><span data-notr>{name(t.to)}</span>{fmt(t.take)}</span>
             <div className="row">{t.to === p.id ? <><button className="small primary" onClick={() => act({ t: 'respondTrade', tradeId: t.id, accept: true })}>Accept</button>
               <button className="small" onClick={() => act({ t: 'respondTrade', tradeId: t.id, accept: false })}>Decline</button></>
               : <button className="small" onClick={() => act({ t: 'cancelTrade', tradeId: t.id })}>Withdraw</button>}</div>
@@ -1099,17 +1107,17 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
       <div className="section"><h3><Icon n="trade" size={14} />New offer</h3>
         {!open && <span className="muted" style={{ fontSize: 13 }}>Trading opens during the economic phase.</span>}
         <select value={to} onChange={(e) => setTo(e.target.value)}>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
-        {(() => { const o = s.players.find((x) => x.id === to); return o ? <span className="muted iconline" style={{ fontSize: 12, gap: 8 }}>They hold: {(['grain', 'iron', 'oil', 'uranium'] as const).map((k) => <span key={k} className="iconline"><Icon n={k} />{o.res[k]}</span>)}</span> : null; })()}
+        {(() => { const o = s.players.find((x) => x.id === to); return o ? <span className="muted iconline" style={{ fontSize: 12, gap: 8 }}>They hold: {TRADED.map((k) => <span key={k} className="iconline"><Icon n={k} />{o.res[k]}</span>)}</span> : null; })()}
         <div className="buildgrid">
           <b style={{ fontSize: 12 }}>You give</b><span />
-          {(['grain', 'iron', 'oil', 'uranium'] as const).map((k) => <div key={k} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k}</span>
-            <NumInput min={0} decimals={0} value={give[k]} onChange={(n) => setGive({ ...give, [k]: n })} /></div>)}
+          {TRADED.map((k) => <div key={k} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k === 'dev' ? 'money' : k}</span>
+            <NumInput min={0} decimals={k === 'dev' ? 1 : 0} value={give[k]} onChange={(n) => setGive({ ...give, [k]: n })} /></div>)}
           {sel !== null && (s.tiles[sel].cities[p.id] ?? 0) > 0 && <><span>cities in {TILES[sel].name}</span>
             <NumInput min={0} max={s.tiles[sel].cities[p.id]} decimals={0} value={giveCities} onChange={setGiveCities} /></>}
           {selUnits.size > 0 && <><span>{`${selUnits.size} selected units`}</span><input type="checkbox" checked={withUnits} onChange={(e) => setWithUnits(e.target.checked)} /></>}
           <b style={{ fontSize: 12 }}>You receive</b><span />
-          {(['grain', 'iron', 'oil', 'uranium'] as const).map((k) => <div key={k + 't'} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k}</span>
-            <NumInput min={0} decimals={0} value={take[k]} onChange={(n) => setTake({ ...take, [k]: n })} /></div>)}
+          {TRADED.map((k) => <div key={k + 't'} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k === 'dev' ? 'money' : k}</span>
+            <NumInput min={0} decimals={k === 'dev' ? 1 : 0} value={take[k]} onChange={(n) => setTake({ ...take, [k]: n })} /></div>)}
         </div>
         {(() => {
           const ai = s.players.find((x) => x.id === to && x.isBot);
@@ -1126,9 +1134,10 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
           );
         })()}
         <button className="primary" disabled={!open || !to} data-why={why([!to, 'Choose a destination first'])} onClick={send}>Send offer</button>
-        <span className="muted" style={{ fontSize: 12 }}>Development cannot be traded.</span>
+        {(() => { const o = s.players.find((x) => x.id === to); return o && (give.dev > 0 || take.dev > 0) ? <small className="muted">{give.dev > 0 && <span>{`Your ${give.dev} is worth ${Math.round(give.dev * fx(p, o) * 10) / 10} in their money.`} </span>}{take.dev > 0 && <span>{`Their ${take.dev} is worth ${Math.round(take.dev * fx(o, p) * 10) / 10} in your money.`}</span>}</small> : null; })()}
         <details className="more"><summary>How AI nations judge trades</summary>
           <ul className="tradehelp">
+            <li>Money counts at the exchange rate, and a little more when their treasury runs dry.</li>
             <li>Each resource is worth 1 to them, up to 2 when they hold less than 20 of it. Uranium is worth 3, units twice their strength, a city 6.</li>
             <li>Neutral states accept small losses (up to 25%). Opportunists want an even deal. Merchants want 10% profit, expansionists 30%.</li>
             <li>Dictatorships swing with their mood: generous when cordial, demanding (50% profit) when hostile.</li>

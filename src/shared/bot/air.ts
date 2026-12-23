@@ -28,7 +28,7 @@ export function airDefensePurchase(s: GameState, p: Player, canBuild: (tile: num
   if (s.turn < 2 || p.capitalTile === null) return null;
   const cap = p.capitalTile;
   const keen = DEFENSIVE[p.botStyle ?? 'opportunist'] ?? 0.5;
-  const reserve = 4 + (1 - keen) * 16; // keep this much development for the army
+  const reserve = 4 + (1 - keen) * 16; // keep this much money for the army
   const spare = (cost: { dev: number }) => canPay(p, cost) && p.res.dev - cost.dev >= reserve;
   const research = (track: TechTrack): Action | null => {
     const tier = techOf(p, track);

@@ -12,5 +12,7 @@
   Not used: the facility models (the procedural ones are animated and read better on the globe), cities, capital, missile,
   and the unit models replaced by the Tripo ones above.
 
-The original procedural models stay in `src/client/globe/models.ts` and `facilities.ts`. They are used whenever a model file is missing,
-or when a player picks "Classic models" on the map.
+  `museum.glb` stands where a nation has cultural centres, `opera.glb` is one of the landmarks (great works of architecture).
+  The other landmarks are built in code (`src/client/globe/landmarks.ts`).
+
+While a unit's model is loading, a plain marker in the owner's colour stands in for it (`src/client/globe/models.ts`).

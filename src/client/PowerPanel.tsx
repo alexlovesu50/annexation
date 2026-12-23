@@ -87,7 +87,7 @@ export function nationPower(s: GameState, me: string): NationPower[] {
 interface Row { icon: IconName; label: string; tip: string; get: (n: NationPower) => number; fog?: boolean; fmt?: (n: NationPower) => string }
 const GROUPS: { title: string; icon: IconName; rows: Row[] }[] = [
   { title: 'Economy', icon: 'dev', rows: [
-    { icon: 'dev', label: 'Development / turn', tip: '2 per city on territory that is not contested. Pays for everything.', get: (n) => n.income.dev },
+    { icon: 'dev', label: 'Money / turn', tip: '2 per city on territory that is not contested. Pays for everything.', get: (n) => n.income.dev },
     { icon: 'grain', label: 'Grain / turn', tip: 'From grain sources in city territory.', get: (n) => n.income.grain },
     { icon: 'iron', label: 'Iron / turn', tip: 'From iron sources in city territory.', get: (n) => n.income.iron },
     { icon: 'oil', label: 'Oil / turn', tip: 'From oil sources in city territory. Fuels aircraft, armour and moves.', get: (n) => n.income.oil },
@@ -292,7 +292,7 @@ function WorldCityRanking({ s, me, onClose, setWorld }: { s: GameState; me: stri
       <small className="muted cr-legend">{'Every nation\'s city territories. Troops count only the units you can see.'}{myBest >= 0 && <> · {'Your best'}: <b data-notr>#{myBest + 1}</b></>}</small>
       <div className="power-scroll"><table className="cr-table">
         <thead><tr><th>#</th><th>{'Territory'}</th><th>{'Nation'}</th>
-          {head('output', 'Output', 'Development plus resources each turn (resources count half)')}
+          {head('output', 'Output', 'Money plus resources each turn (resources count half)')}
           {head('pop', 'Population', 'People living there, in millions')}
           {head('forces', 'Troops', 'Units of that nation you can see on this territory')}
         </tr></thead>
@@ -350,7 +350,7 @@ function CityRanking({ s, me, onClose }: { s: GameState; me: string; onClose: ()
       <small className="muted cr-legend"><span className="cr-own"><i style={{ background: color(me) }} /></span>{'Coloured dots show whose cities are in the territory. Threat: foreign forces nearby (by nation, unit count), against your troops there.'}</small>
       <div className="power-scroll"><table className="cr-table">
         <thead><tr><th>#</th><th>{'Territory'}</th>
-          {head('output', 'Output', 'Development plus resources each turn (resources count half)')}
+          {head('output', 'Output', 'Money plus resources each turn (resources count half)')}
           {head('pop', 'Population', 'People living there, in millions')}
           {head('forces', 'Troops', 'How many of your units are on this territory')}
           {head('threat', 'Threat', 'Non-allied foreign forces you can see on or next to this territory, compared with your troops there')}

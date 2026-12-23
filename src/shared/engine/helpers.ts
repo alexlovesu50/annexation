@@ -1,3 +1,4 @@
+import { onPath } from '../paths';
 import { UNITS, MOVE_CAP } from '../data';
 import { TILES } from '../map';
 import type { Domain, GameState, Player, RaidTarget, Res, ResKey, Unit, UnitType } from '../types';
@@ -81,20 +82,27 @@ export function isOwnFriendlyTile(s: GameState, tile: number, pid: string) {
 }
 
 // ---------- money ----------
-/** Money is counted to one decimal. Prices of everything made or kept (development costs, upkeep)
+/** Money is counted to one decimal. Prices of everything made or kept (money costs, upkeep)
  *  follow the nation's price level, which inflation pushes up every turn. */
 export const money = (x: number) => Math.round(x * 10) / 10;
 export const priceOf = (p: Pick<Player, 'fin'>) => p.fin?.priceLevel ?? 1;
-/** A cost in today's prices: the development part grows with the price level. */
-export function priced(p: Pick<Player, 'fin'>, cost: Partial<Res>): Partial<Res> {
-  return cost.dev ? { ...cost, dev: money(cost.dev * priceOf(p)) } : cost;
+/** What a nation can buy in one turn at normal prices: a quarter more than its output (money saved up can only be spent so fast). */
+export const buyingRoom = (p: Pick<Player, 'fin' | 'path'>) => money(Math.max(20, (p.fin?.gdp ?? 0) * (onPath(p, 'power') ? 2 : 1.25)) * priceOf(p));
+/** Orders beyond that outrun the nation's own industry: they are filled from abroad and in haste, dearer the further it goes (up to double). */
+export const rushOf = (p: Pick<Player, 'fin' | 'path'>) => 1 + Math.round(Math.max(0, Math.min(1, (p.fin?.spent ?? 0) / buyingRoom(p) - 1)) * 20) / 20;
+/** A cost in today's prices: the money part grows with the price level, and with haste. */
+export function priced(p: Pick<Player, 'fin' | 'path'>, cost: Partial<Res>): Partial<Res> {
+  return cost.dev ? { ...cost, dev: money(cost.dev * priceOf(p) * rushOf(p)) } : cost;
 }
 export function canPay(p: Player, cost: Partial<Res>) {
   const c = priced(p, cost);
   return (Object.keys(c) as ResKey[]).every((k) => p.res[k] + 1e-9 >= (c[k] ?? 0));
 }
 /** Pay a real cost (scaled by the price level). */
-export function pay(p: Player, cost: Partial<Res>, what: string) { payNominal(p, priced(p, cost), what); }
+export function pay(p: Player, cost: Partial<Res>, what: string) {
+  payNominal(p, priced(p, cost), what);
+  if (cost.dev && p.fin) p.fin.spent = money((p.fin.spent ?? 0) + cost.dev * priceOf(p));
+}
 /** Pay an amount already in today's money (bonds, gold, shares). */
 export function payNominal(p: Player, cost: Partial<Res>, what: string) {
   for (const k of Object.keys(cost) as ResKey[]) {
@@ -173,22 +181,23 @@ export const FUEL: Record<UnitType, number> = {
   infantry: 0, mech: 0.15, general: 0.1, tank: 0.3, artillery: 0.1, aaa: 0, sam: 0.1,
   destroyer: 0.3, cruiser: 0.5, battleship: 0.8, carrier: 0.8, submarine: 0.25, transport: 0.2, fighter: 0.4, bomber: 0.5,
 };
-/** The upkeep bill: pay and supplies in development, fuel from the oil stock; fuel you lack is imported at the world price. */
+/** The upkeep bill: pay and supplies in money, fuel from the oil stock; fuel you lack is imported at the world price. */
 export function upkeepBill(s: GameState, pid: string) {
   let base = 0, fuel = 0;
   for (const u of Object.values(s.units)) if (u.owner === pid) { base += UNITS[u.type].upkeep; fuel += FUEL[u.type]; }
   for (const n of Object.values(s.nukes)) if (n.owner === pid) base += 4;
   const p = s.players.find((x) => x.id === pid);
   const k = p ? priceOf(p) : 1;
+  if (onPath(p, 'culture')) base *= 1.2;
   fuel = Math.round(fuel * 10) / 10;
   const oil = Math.min(fuel, Math.max(0, Math.floor((p?.res.oil ?? 0) * 10) / 10));
   const short = Math.round((fuel - oil) * 10) / 10;
   const importDev = money(short * (s.oilPrice ?? 1.2) * k);
   return { pay: money(base * k), fuel, oil, short, importDev, dev: money(base * k + importDev) };
 }
-/** Development due at upkeep (pay, plus any fuel that has to be imported). */
+/** Money due at upkeep (pay, plus any fuel that has to be imported). */
 export function upkeepOf(s: GameState, pid: string) { return upkeepBill(s, pid).dev; }
-/** Settles the upkeep bill if the nation can: development and the fuel from its oil. */
+/** Settles the upkeep bill if the nation can: money and the fuel from its oil. */
 export function payUpkeep(s: GameState, p: Player): boolean {
   const b = upkeepBill(s, p.id);
   if (p.res.dev + 1e-9 < b.dev) return false;
@@ -219,7 +228,7 @@ export function raidTargetsAt(s: GameState, tile: number, pid: string): RaidTarg
 }
 
 export const RAID_LABEL: Record<RaidTarget, string> = {
-  dev: 'the cities (development)', oil: 'oil wells', iron: 'iron mines', grain: 'farmland', enrichment: 'enrichment centers',
+  dev: 'the cities (money)', oil: 'oil wells', iron: 'iron mines', grain: 'farmland', enrichment: 'enrichment centers',
   airbase: 'the airbase', radar: 'the radar', bunker: 'bunkers',
 };
 

@@ -25,8 +25,8 @@ const LOOKBACK = 12;
 export const COURT_KIND: Record<CourtKind, { icon: string; name: string; ko: string; remedy: string; remedyKo: string }> = {
   maritime: { icon: '🌊', name: 'Maritime boundary', ko: '해양 경계 획정', remedy: 'The sea goes to the winner; the other side\'s rigs and fleets there must leave.', remedyKo: '승소국이 해역을 갖고, 상대국의 시추선·어선단은 철수해요.' },
   territory: { icon: '🗺', name: 'Unlawful occupation', ko: '불법 점령', remedy: 'The occupier must hand the territory back.', remedyKo: '점령국은 영토를 반환해야 해요.' },
-  treaty: { icon: '📜', name: 'Treaty violation', ko: '조약 위반', remedy: `Reparations of ${REPARATIONS.treaty} development.`, remedyKo: `배상금 개발 ${REPARATIONS.treaty}.` },
-  espionage: { icon: '🕵', name: 'Espionage', ko: '간첩 행위', remedy: `Compensation of ${REPARATIONS.espionage} development, and the spy network is dismantled.`, remedyKo: `배상금 개발 ${REPARATIONS.espionage}, 간첩망 해체.` },
+  treaty: { icon: '📜', name: 'Treaty violation', ko: '조약 위반', remedy: `Reparations of ${REPARATIONS.treaty} money.`, remedyKo: `배상금 ${REPARATIONS.treaty}.` },
+  espionage: { icon: '🕵', name: 'Espionage', ko: '간첩 행위', remedy: `Compensation of ${REPARATIONS.espionage} money, and the spy network is dismantled.`, remedyKo: `배상금 ${REPARATIONS.espionage}, 간첩망 해체.` },
 };
 
 export interface Claim { kind: CourtKind; vs: string; tile?: number; evidence: number; merit: number; facts: [string, string] }

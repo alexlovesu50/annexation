@@ -7,6 +7,9 @@ import {
   money, nextSeat, ownCities, priceOf, raidTargetsAt, removeUnit, soleCityOwner, systemChat, totalMove, unfriendlyOwners, unitsAt, welcomes, withinCapitalReach,
 } from './helpers';
 import { beginCombatPhase, createOrJoinBattle } from './battle';
+import { fx } from './finance';
+import { onPath } from '../paths';
+import { checkNeutral } from './paths';
 import { checkNotBound } from './treaties';
 import { independentsAct } from './independents';
 import { syncNukeOwnership } from './nukes';
@@ -135,7 +138,7 @@ export function chargeWarCosts(s: GameState) {
     if (dev > now) p.warDebt = money((p.warDebt ?? 0) + dev - now);
     p.lastWarCost = { units, grain: used.grain, iron: used.iron, oil: used.oil, dev };
     const parts = (['grain', 'iron', 'oil'] as const).filter((k) => used[k]).map((k) => `${used[k]} ${k}`);
-    systemChat(s, `Combat supplies for ${units} unit${units > 1 ? 's' : ''} that fought: ${parts.join(', ')}${dev ? `; ${dev} development to cover what was missing${dev > now ? ` (${dev - now} taken from next turn's income)` : ''}` : ''}.`, [p.id]);
+    systemChat(s, `Combat supplies for ${units} unit${units > 1 ? 's' : ''} that fought: ${parts.join(', ')}${dev ? `; ${dev} money to cover what was missing${dev > now ? ` (${dev - now} taken from next turn's income)` : ''}` : ''}.`, [p.id]);
   }
 }
 
@@ -312,7 +315,7 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
     }
   }
 
-  if (!nonCombat) checkNotBound(s, pid, dest);
+  if (!nonCombat) { checkNotBound(s, pid, dest); checkNeutral(s, pid, dest); }
   // apply
   p.res.oil -= oilNeeded;
   const isRaid = !!raidTarget;
@@ -448,9 +451,12 @@ export function sackCapital(s: GameState, pid: string, unitId: string) {
     victim.res[k] -= take;
     attacker.res[k] += take;
   }
+  const all = onPath(attacker, 'power'), cash = all ? victim.res.dev : money(victim.res.dev / 2);
+  victim.res.dev = money(victim.res.dev - cash);
+  attacker.res.dev = money(attacker.res.dev + cash * fx(victim, attacker));
   s.movesThisTurn++;
   s.passesInRow = 0;
-  log(s, `${attacker.name} sacked ${victim.name}'s capital and seized half their strategic resources!`);
+  log(s, `${attacker.name} sacked ${victim.name}'s capital and seized ${all ? 'its treasury and half its' : 'half its treasury and'} strategic resources!`);
   // evacuate to a general if one is within a general's move (3 tiles)
   const gens = Object.values(s.units).filter((g) => g.owner === victim.id && g.type === 'general');
   const reachable = gens.find((g) => g.tile === u.tile || bfsReach(g.tile, u.tile, UNITS.general.move));

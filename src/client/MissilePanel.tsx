@@ -98,7 +98,7 @@ function Row({ s, p, id, kind, tile, nuclear, sub }: { s: GameState; p: Player; 
       <span className="grow">{nuclear ? '☢' : '🚀'} <b data-notr>{kind}</b> <span className="muted">· <span>{TILES[tile].name}</span></span></span>
       {s.phase === 'econ_purchase'
         ? <button className={'small' + (!nuclear && !no && !canAfford(WARHEAD_COST, p.res) ? ' cantpay' : '')} disabled={!!no} data-why={no ?? undefined}
-          data-tip={nuclear ? 'Take the nuclear warhead off. Its uranium comes back.' : 'Fit a nuclear warhead: 8 development and 6 uranium.'}
+          data-tip={nuclear ? 'Take the nuclear warhead off. Its uranium comes back.' : 'Fit a nuclear warhead: 8 money and 6 uranium.'}
           onClick={() => act({ t: 'armMissile', id, warhead: nuclear ? 'conventional' : 'nuclear' })}>{nuclear ? 'Make conventional' : '☢ Fit nuclear'}</button>
         : nuclear && kind === 'ICBM' ? <HoldButton ms={1400} disabled={!fire} tip={fire ? 'Launch this ICBM. Other nations may respond.' : wait} onConfirm={() => act({ t: 'launchICBMs', nukeIds: [id] })}>Launch</HoldButton>
         : <button className="small danger" disabled={!fire} data-why={wait} data-tip={fire ? 'Pick a target territory on the map' : wait} onClick={() => (nuclear ? aimNuke(id) : aimMissile(id))}>{'Fire'}</button>}
@@ -134,7 +134,7 @@ export function MissileBuy({ s, p, tile }: { s: GameState; p: Player; tile: numb
           </div>;
         })}
       </div>
-      {nuclear && <small className="muted">{'Upkeep of a nuclear missile: 4 development a turn.'}</small>}
+      {nuclear && <small className="muted">{'Upkeep of a nuclear missile: 4 money a turn.'}</small>}
       {nuclear && kinds.every((k) => noWarhead(s, p, k)) && <small className="muted">{noWarhead(s, p, kinds[0])}</small>}
     </div>
   );

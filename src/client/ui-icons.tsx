@@ -1,5 +1,5 @@
 // Small UI glyphs (16x16 viewBox) for resources and the key game concepts. Each has its own colour so a
-// number can be read by shape and colour before the label: gold development, wheat grain, steel iron,
+// number can be read by shape and colour before the label: gold money, wheat grain, steel iron,
 // black-green oil, radioactive uranium.
 import type { CSSProperties } from 'react';
 
@@ -18,7 +18,7 @@ const C: Record<IconName, string> = {
 };
 
 const P: Record<IconName, JSX.Element> = {
-  // gold coin with a gear notch: development = money + industry
+  // gold coin with a gear notch: money = money + industry
   dev: <><circle cx="8" cy="8" r="6.2" /><path d="M8 4.2v7.6M10.3 5.6c-.5-.6-1.3-.9-2.3-.9-1.3 0-2.2.7-2.2 1.6 0 2.1 4.6 1.2 4.6 3.4 0 .9-1 1.7-2.4 1.7-1.1 0-2-.4-2.5-1.1" fill="none" stroke="#3a2a00" strokeWidth="1.3" strokeLinecap="round" /></>,
   // ear of wheat
   grain: <><path d="M8 15V5" fill="none" stroke="currentColor" strokeWidth="1.3" /><ellipse cx="8" cy="3.2" rx="1.3" ry="2" /><ellipse cx="6" cy="6.2" rx="1.2" ry="1.9" transform="rotate(-35 6 6.2)" /><ellipse cx="10" cy="6.2" rx="1.2" ry="1.9" transform="rotate(35 10 6.2)" /><ellipse cx="6" cy="9.4" rx="1.2" ry="1.9" transform="rotate(-35 6 9.4)" /><ellipse cx="10" cy="9.4" rx="1.2" ry="1.9" transform="rotate(35 10 9.4)" /></>,

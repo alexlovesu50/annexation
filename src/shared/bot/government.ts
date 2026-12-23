@@ -1,11 +1,13 @@
 /** AI nations run their science and treasury: research by temperament, borrow in danger,
- *  keep leftover development in gold or shares (it would be lost at the end of the turn). */
-import { inForce } from '../engine/worldrules';
+ *  keep a cash reserve, and put what is beyond it in gold or shares (inflation eats idle cash). */
+import { inForce, relationOf } from '../engine/worldrules';
+import { milPower } from '../engine/victory';
+import { PATH_FROM, type PathId } from '../paths';
 import type { Action, BotStyle, GameState, Player } from '../types';
 import { TECH, canResearch, has, researchCost, researchSlots, type TechId } from '../tech';
 import { canBuildCultural, CULTURAL_COST, INFLATION_TARGET, NEUTRAL_RATE, debtOf, finOf, goldPriceFor, inflationOf, marketIndex, stabilityOf, yieldQuote } from '../engine/finance';
 import { canPay, contested, money, ownCities, priceOf } from '../engine/helpers';
-import { styleOf } from './personality';
+import { styleOf, whim } from './personality';
 import { irradiated } from '../engine/blast';
 
 const PRIORITY: Record<BotStyle, TechId[]> = {
@@ -18,6 +20,7 @@ const PRIORITY: Record<BotStyle, TechId[]> = {
 
 /** Early in the purchasing step: raise money when threatened, research, steer the central bank. */
 export function governmentFirst(s: GameState, p: Player, threatened: boolean): Action | null {
+  { const path = pathFor(s, p); if (path) return { t: 'choosePath', path }; }
   const f = finOf(p);
   const px = priceOf(p), need = money(12 * px);
   if (threatened && p.res.dev < need) {
@@ -53,6 +56,22 @@ export function governmentFirst(s: GameState, p: Player, threatened: boolean): A
   return null;
 }
 
+/** What kind of country to become: temperament first, bent by how the nation stands in the world. */
+function pathFor(s: GameState, p: Player): PathId | null {
+  if (p.path || s.turn < PATH_FROM + Math.floor(whim(p.id, 'when') * 4)) return null;
+  const others = s.players.filter((x) => x.alive && !x.isIndependent && x.id !== p.id);
+  const liked = others.reduce((a, x) => a + relationOf(s, p.id, x.id), 0) / Math.max(1, others.length);
+  const first = (f: (x: Player) => number) => others.every((x) => f(p) >= f(x));
+  const alone = liked < -15 || inForce(s, 'sanctions', p.id), k = whim(p.id, s.id, p.capitalTile ?? 0, s.tiles.findIndex((t) => t.sources.oil > 0), 'path'); // differs from game to game
+  switch (styleOf(p)) {
+    case 'expansionist': return alone && k < 0.3 ? 'self' : 'power';
+    case 'dictator': return alone && k < 0.6 ? 'self' : 'power';
+    case 'merchant': return k < 0.8 ? 'trade' : 'culture';
+    case 'neutral': return k < 0.6 ? 'culture' : k < 0.8 ? 'self' : 'trade';
+    default: return first((x) => milPower(s, x.id)) ? 'power' : first((x) => x.fin?.gdp ?? 0) ? 'trade' : alone ? 'self' : 'culture';
+  }
+}
+
 /** End of the purchasing step: culture, repay dear debt, then store what is left. */
 export function governmentLast(s: GameState, p: Player, threatened: boolean): Action | null {
   const f = finOf(p);
@@ -65,15 +84,17 @@ export function governmentLast(s: GameState, p: Player, threatened: boolean): Ac
     const dear = [...f.bonds].sort((a, b) => b.rate - a.rate).find((b) => p.res.dev >= b.amount + 4 * priceOf(p));
     if (dear) return { t: 'repayBond', bondId: dear.id };
   }
-  // reserves are bought only in calm times (in danger the money goes to armies)
-  if (threatened) return null;
-  if (has(p, 'stock_exchange') && (style === 'merchant' || style === 'opportunist') && p.res.dev >= 6 * priceOf(p)) {
-    const markets = s.players.filter((x) => x.alive && !x.isIndependent && (x.id === p.id || !inForce(s, 'sanctions', x.id)));
+  // reserves are bought only in calm times (in danger the money goes to armies), with what is beyond a cash cushion:
+  // half a turn's output, less when prices are running away
+  // (in danger the cushion is a full turn's output: the war chest)
+  const cash = money(Math.max(6, f.gdp * (threatened ? 1 : inflationOf(p) > 5 ? 0.2 : 0.5)) * priceOf(p)), idle = p.res.dev - cash;
+  if (has(p, 'stock_exchange') && (style === 'merchant' || style === 'opportunist') && idle >= 6 * priceOf(p)) {
+    const markets = s.players.filter((x) => x.alive && !x.isIndependent && (x.id === p.id || p.path !== 'self') && (x.id === p.id || !inForce(s, 'sanctions', x.id)));
     const best = markets.sort((a, b) => (stabilityOf(b) + marketIndex(s, b.id) / 10) - (stabilityOf(a) + marketIndex(s, a.id) / 10))[0];
-    if (best) return { t: 'invest', nation: best.id, dev: Math.max(0.5, Math.floor(p.res.dev * 5) / 10) };
+    if (best) return { t: 'invest', nation: best.id, dev: Math.max(0.5, Math.floor(idle * 5) / 10) };
   }
   if (has(p, 'banking')) {
-    const t = Math.floor((p.res.dev / (goldPriceFor(s, p) * 1.01)) * 10) / 10;
+    const t = Math.floor((idle / (goldPriceFor(s, p) * 1.01)) * 10) / 10;
     if (t >= 0.5) return { t: 'tradeGold', tonnes: t };
   }
   return null;

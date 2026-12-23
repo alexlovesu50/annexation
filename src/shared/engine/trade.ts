@@ -2,6 +2,7 @@
 // economies on good terms trade most. A cheap currency sells more abroad, a tariff keeps goods out (and earns
 // a little, and raises prices). Exports, imports and income from foreign assets make the current account,
 // which in turn moves the currency.
+import { onPath } from '../paths';
 import type { GameState, Player } from '../types';
 import { activeHumans, check, getPlayer, log, money, news, priceOf } from './helpers';
 import { bondHoldings, coupon, finOf, foreignHeld, nominalGdp } from './finance';
@@ -11,7 +12,7 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 export const MAX_TARIFF = 60;
 export const tariffOn = (p: Player, from: string) => p.tariffs?.[from] ?? 0;
 
-/** What `a` sells to `b` in a turn (in real development), and why. */
+/** What `a` sells to `b` in a turn (in real money), and why. */
 export function exportsTo(s: GameState, a: Player, b: Player) {
   const fa = finOf(a), fb = finOf(b);
   if (fa.gdp <= 0 || fb.gdp <= 0) return 0;
@@ -23,7 +24,8 @@ export function exportsTo(s: GameState, a: Player, b: Player) {
   const lane = (a.lanes ?? []).some((l) => l.to === b.id) || (b.lanes ?? []).some((l) => l.to === a.id) ? 1.3 : 1;
   const price = (fb.currency / fa.currency) ** 1.1;            // a weak currency makes your goods cheap abroad
   const t = tariffOn(b, a.id) * (inForce(s, 'free_trade') ? 0.5 : 1);
-  return Math.max(0, base * relK * war * sanc * lane * price * (1 - t / 100) ** 1.5);
+  const path = (onPath(a, 'trade') ? 1.25 : 1) * (onPath(a, 'self') || onPath(b, 'self') ? 0.4 : 1);
+  return Math.max(0, base * relK * war * sanc * lane * price * path * (1 - t / 100) ** 1.5);
 }
 
 /** Once a turn, before the treasury: trade flows, tariff revenue, the current account. */

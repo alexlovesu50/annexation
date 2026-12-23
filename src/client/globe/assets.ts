@@ -1,5 +1,5 @@
 // Realism v2 M3: optional high-fidelity assets. Everything here is a progressive upgrade —
-// when a file is missing the game keeps using the procedural models and painted map.
+// when a file is missing the game keeps using plain markers and the painted map.
 import * as THREE from 'three';
 import { paintParts } from './paintParts';
 import { retry } from '../revive';
@@ -13,9 +13,6 @@ import type { UnitType } from '../../shared/types';
 interface UnitEntry { lods: string[]; yaw?: number; size?: number; paint?: number; cutBelow?: number; credit?: string }
 const entries = new Map<UnitType, UnitEntry>();
 const BASE = '/assets/';
-/** Players can keep the original procedural models (Settings: classic models). */
-export const classicModels = () => { try { return localStorage.getItem('annex.models') === 'classic'; } catch { return false; } };
-export function setClassicModels(on: boolean) { try { localStorage.setItem('annex.models', on ? 'classic' : 'new'); } catch { /* private mode */ } location.reload(); }
 
 // ---------- earth imagery ----------
 export interface EarthImages { color?: HTMLImageElement; night?: THREE.Texture }
@@ -57,7 +54,6 @@ let units: Promise<number> | null = null;
 /** Loads every model listed in the manifest; resolves with how many unit types got a real model. */
 export function loadUnitModels() {
   units ??= (async () => {
-    if (classicModels()) return 0;
     let manifest: Record<string, UnitEntry>;
     try {
       const r = await retry(() => fetch(BASE + 'units/manifest.json'));
@@ -70,7 +66,7 @@ export function loadUnitModels() {
         const lods = await Promise.all(e.lods.map((f) => retry(() => loader.loadAsync(`${BASE}units/${id}/${f}`)).then((g) => paintParts(normalize(g.scene, e), id))));
         lodSets.set(id as UnitType, lods);
         entries.set(id as UnitType, e);
-      } catch (err) { console.warn(`[assets] ${id}: falling back to procedural model`, err); }
+      } catch (err) { console.warn(`[assets] ${id}: no model, a plain marker stands in`, err); }
     }));
     return lodSets.size;
   })();
@@ -209,6 +205,8 @@ const STRUCTURE: Record<string, StructureEntry> = {
   // the dish and its yoke sit on a narrow pedestal neck: cut there and turn the dish about the neck
   radar: { lods: [], spin: [{ pivot: [0.007, 0, -0.06], axis: 'y', above: 0.47 }] },
   mrbm_launcher: { lods: [], yaw: 90 },
+  museum: { lods: [], yaw: 0 },
+  opera: { lods: [] },
   // four wind turbines along the back, rotors facing +Z in front of their nacelles
   renewables: { lods: [], spin: [rotor(-0.397), rotor(-0.18), rotor(0.169), rotor(0.386)] },
 };
@@ -288,7 +286,6 @@ export function spinParts(obj: THREE.Object3D) {
 /** Loads one structure model; resolves null (and the procedural model stays) when it is missing. */
 export function loadStructure(id: string) {
   let p = structures.get(id);
-  if (!p && classicModels()) { p = Promise.resolve(null); structures.set(id, p); }
   if (!p) {
     p = retry(() => new GLTFLoader().loadAsync(`${BASE}structures/${id}/model.glb`))
       .then((g) => {

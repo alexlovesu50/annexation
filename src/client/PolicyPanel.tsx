@@ -10,6 +10,10 @@ import {
   marketIndex, stabilityOf, yieldQuote,
 } from '../shared/engine/finance';
 import { ART, ART_ORDER, artCost, tourismOf } from '../shared/engine/worldrules';
+import { worksLeft } from '../shared/paths';
+import { LANDMARK_IDS, LANDMARK_NAME, landmarkSite, landmarksOf, nextDesign } from '../shared/landmarks';
+import { TILES } from '../shared/map';
+import { buyingRoom, rushOf } from '../shared/engine/helpers';
 import { act } from './net';
 import { InRange, missileOfTech } from './MissilePanel';
 import { Cost, canAfford, why } from './help';
@@ -61,9 +65,9 @@ function StatePanel({ s, p }: { s: GameState; p: Player }) {
         <b style={{ color: st >= 60 ? 'var(--ok, #4ade80)' : st >= 40 ? '#facc15' : '#f87171' }}>{st}</b>
         <span data-tip="Culture made each turn: 1 per 8 cities, printing, cultural centers (2 each); broadcasting and the internet raise it by half each. Culture steadies the nation and impresses other nations.">Culture</span>
         <b>{p.culture ?? 0} <small className="muted">{`+${culturePerTurn(s, p)}/turn`}</small></b>
-        <span data-tip="Rise in prices, per year (4 turns = 1 year). 2% is healthy. Above 3% it erodes stability; above 5% people are angry and lenders demand more. Every development cost and upkeep rises with the price level.">Inflation</span>
+        <span data-tip="Rise in prices, per year (4 turns = 1 year). 2% is healthy. Above 3% it erodes stability; above 5% people are angry and lenders demand more. Every money cost and upkeep rises with the price level.">Inflation</span>
         <b style={{ color: inflColor(f.inflation ?? INFLATION_TARGET) }}>{`${(f.inflation ?? INFLATION_TARGET).toFixed(1)}%/yr`}<small className="muted">{` · prices ×${(f.priceLevel ?? 1).toFixed(2)}`}</small></b>
-        <span data-tip="Real output last turn (in starting prices): development plus half the raw resources.">Economy (GDP)</span>
+        <span data-tip="Real output last turn (in starting prices): money plus half the raw resources.">Economy (GDP)</span>
         <b>{f.gdp}{f.prevGdp ? <small className="muted">{` (${f.gdp >= f.prevGdp ? '+' : ''}${Math.round(((f.gdp - f.prevGdp) / Math.max(1, f.prevGdp)) * 100)}%)`}</small> : null}</b>
         <span data-tip="Value of your currency (100 = par). Gold reserves, higher rates and stability strengthen it; debt and default weaken it. A strong currency buys gold and foreign shares cheaply.">Currency</span>
         <b>{f.currency}</b>
@@ -122,15 +126,20 @@ function Markets({ s, p }: { s: GameState; p: Player }) {
 
 function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
   const works = p.works ?? [];
-  const doneNow = works.some((w) => w.turn === s.turn);
+  const doneNow = worksLeft(p, s.turn) <= 0;
   const t = Math.round(tourismOf(s, p) * 10) / 10;
+  const [want, setWant] = useState<string>();
+  const [at, setAt] = useState<number>();
+  const mine = landmarksOf(p).map((w) => w.design), fresh = LANDMARK_IDS.filter((d) => !mine.includes(d)), designs = fresh.length ? fresh : LANDMARK_IDS;
+  const design = nextDesign(p, want), site = landmarkSite(s, p, at);
+  const sites = s.tiles.map((_, i) => i).filter((i) => landmarkSite(s, p, i) === i);
   return (
     <div className="section">
       <h3><Icon n="people" size={14} />Arts</h3>
-      <Info text="Commission great works: each adds culture every turn, draws tourists (development, more in peacetime) and raises your influence in the World Assembly. One a turn; each costs 15% more than the last." />
+      <Info text="Commission great works (landmarks stand on the globe): each adds culture every turn, draws tourists (money, more in peacetime) and raises your influence in the World Assembly. One a turn; each costs 15% more than the last." />
       {works.length > 0 && <div className="kv" style={{ fontSize: 12.5 }}>
         <span>Great works</span><b>{works.length}</b>
-        <span data-tip="Development a turn from visitors (in starting prices). Sanctions stop it; war halves it.">Tourism</span><b>{`+${t}/turn`}</b>
+        <span data-tip="Money a turn from visitors (in starting prices). Sanctions stop it; war halves it.">Tourism</span><b>{`+${t}/turn`}</b>
       </div>}
       <div className="techlist">
         {ART_ORDER.map((k) => {
@@ -139,9 +148,13 @@ function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
             <div key={k} className={'tech' + (ok ? ' open' : ' locked')}>
               <div className="row" style={{ gap: 6 }}>
                 <b className="grow">{a.name}</b>
-                <button className={'small' + (ok && buying && !doneNow && canAfford(cost, p.res) ? ' primary' : '')} disabled={!ok || !buying || doneNow} data-why={why([!ok, 'Research the prerequisites first'], [!buying, 'Only in the purchasing step of the economy phase'], [doneNow, 'Already done this turn'])} onClick={() => act({ t: 'commissionWork', kind: k })}>Commission</button>
+                <button className={'small' + (ok && buying && !doneNow && canAfford(cost, p.res) ? ' primary' : '')} disabled={!ok || !buying || doneNow} data-why={why([!ok, 'Research the prerequisites first'], [!buying, 'Only in the purchasing step of the economy phase'], [doneNow, 'Already done this turn'])} onClick={() => act(k === 'architecture' ? { t: 'commissionWork', kind: k, design, ...(site !== null ? { tile: site } : {}) } : { t: 'commissionWork', kind: k })}>Commission</button>
               </div>
               <span className="teff">{`Culture +${a.culture}/turn · tourism +${a.tourism}`}</span>
+              {k === 'architecture' && ok && <div className="lmpick">
+                <select value={design} onChange={(e) => setWant(e.target.value)} aria-label="Landmark">{designs.map((d) => <option key={d} value={d}>{LANDMARK_NAME[d]}</option>)}</select>
+                <select value={site ?? ''} onChange={(e) => setAt(Number(e.target.value))} aria-label="Where">{sites.map((i) => <option key={i} value={i}>{TILES[i].name}</option>)}</select>
+              </div>}
               <div className="row" style={{ gap: 6, fontSize: 12 }}>
                 <Cost c={cost} have={p.res} />
                 {!ok && <span className="muted">{`needs ${TECH_BY_ID[a.needs].name}`}</span>}
@@ -163,7 +176,7 @@ function InflationWhy({ s, p }: { s: GameState; p: Player }) {
   const d = inflationDrivers(s, p);
   const rows: [string, number][] = [
     ['Policy rate', d.rate], ['Borrowing this turn', d.borrowing], ['New money (bond buybacks)', d.money],
-    ['War spending', d.war], ['Weak currency', d.currency], ['Boom', d.boom], ['Household credit', d.credit],
+    ['War spending', d.war], ['Weak currency', d.currency], ['Boom', d.boom], ['Household credit', d.credit], ['Buying beyond output', d.rush], ['Energy prices', d.energy], ['Tariffs', d.tariffs],
   ];
   return (
     <details className="more">
@@ -180,6 +193,25 @@ function InflationWhy({ s, p }: { s: GameState; p: Player }) {
 const Frag = ({ k, v }: { k: string; v: string }) => <><span>{k}</span><b>{v}</b></>;
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
+/** The nation's cash, and how much of it can be spent this turn before haste makes everything dearer. */
+function Cash({ p }: { p: Player }) {
+  const room = buyingRoom(p), spent = finOf(p).spent ?? 0, over = rushOf(p);
+  return (
+    <div className="cash">
+      <div className="kv">
+        <span>{'In the treasury'}</span><b data-notr>{p.res.dev}</b>
+        <span data-tip="Your industry can only make so much in a turn: a quarter more than your output (twice, for a military power). What you buy beyond that comes from abroad in haste: dearer, up to double, and it pushes prices up.">{'Bought this turn'}</span><b data-notr style={over > 1 ? { color: '#facc15' } : undefined}>{r1(spent)} / {r1(room)}</b>
+      </div>
+      <div className="meter"><b style={{ width: `${Math.min(100, (100 * spent) / room)}%`, background: over > 1 ? '#facc15' : 'var(--ok, #4ade80)' }} /></div>
+      <small className="muted">{over > 1 ? `Everything costs ${Math.round((over - 1) * 100)}% more until next turn.` : 'What you do not spend stays here. Inflation slowly eats it.'}</small>
+    </div>);
+}
+/** In the purchasing step, only once haste has made things dearer. */
+export function RushNote({ p }: { p: Player }) {
+  const over = rushOf(p);
+  return over > 1 ? <small className="rushnote">⏫ {`You are buying more than your industry can make: everything costs ${Math.round((over - 1) * 100)}% more until next turn.`}</small> : null;
+}
+
 function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
   const f = finOf(p);
   const [amt, setAmt] = useState(10);
@@ -188,13 +220,15 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
   const [qe, setQe] = useState(5);
   if (!has(p, 'banking')) return (
     <div className="section"><h3><Icon n="dev" size={14} />Treasury</h3>
-      <span className="muted" style={{ fontSize: 13 }}>Research Banking to issue government bonds and hold gold. Development left unspent is lost at the end of each turn; gold and shares keep their value.</span></div>
+      <Cash p={p} />
+      <span className="muted" style={{ fontSize: 13 }}>Research Banking to issue government bonds and to hold gold, which inflation does not eat.</span></div>
   );
   const quote = yieldQuote(s, p, amt);
   const debt = debtOf(p);
   const goldPx = goldPriceFor(s, p);
   const others = s.players.filter((x) => !x.isIndependent && x.alive);
   return (<>
+    <div className="section"><h3><Icon n="dev" size={14} />Cash</h3><Cash p={p} /></div>
     <div className="section golddesk">
       <h3>🪙 {'Buy & sell gold'}</h3>
       <div className="kv">
@@ -205,7 +239,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         <span>{'Tonnes'}</span>
         <NumInput min={0.1} max={1000} step={0.1} value={tonnes} onChange={setTonnes} />
         <span className="muted">t</span>
-        <button className="small" disabled={!buying || p.res.dev < r1(goldPx * tonnes * 1.01)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < r1(goldPx * tonnes * 1.01), 'Not enough development'])} onClick={() => act({ t: 'tradeGold', tonnes })}>{`Buy (${r1(goldPx * tonnes * 1.01)})`}</button>
+        <button className="small" disabled={!buying || p.res.dev < r1(goldPx * tonnes * 1.01)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < r1(goldPx * tonnes * 1.01), 'Not enough money'])} onClick={() => act({ t: 'tradeGold', tonnes })}>{`Buy (${r1(goldPx * tonnes * 1.01)})`}</button>
         <button className="small" disabled={!buying || f.gold < tonnes} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [f.gold < tonnes, 'You do not hold that much gold'])} onClick={() => act({ t: 'tradeGold', tonnes: -tonnes })}>{`Sell (${r1(goldPx * tonnes * 0.99)})`}</button>
       </div>
     </div>
@@ -232,7 +266,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         {f.bonds.map((b) => (
           <div key={b.id} className="row" style={{ gap: 6, fontSize: 12.5 }}>
             <span className="grow">{`${b.amount} at ${b.rate}% · due turn ${b.due}`}{b.held ? <small className="muted"> 🌐</small> : null}</span>
-            <button className="small" disabled={!buying || p.res.dev < b.amount} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < b.amount, 'Not enough development'])} onClick={() => act({ t: 'repayBond', bondId: b.id })}>Repay</button>
+            <button className="small" disabled={!buying || p.res.dev < b.amount} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < b.amount, 'Not enough money'])} onClick={() => act({ t: 'repayBond', bondId: b.id })}>Repay</button>
           </div>))}
       </div>}
 
@@ -251,7 +285,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
           <span>Credit support</span>
           <NumInput min={0.5} max={1000} step={0.5} value={sup} onChange={setSup} />
           <span className="muted">{(f.creditSupport ?? 0) > 0 ? `active ${f.creditSupport}` : ''}</span>
-          <button className="small" disabled={!buying || p.res.dev < sup} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < sup, 'Not enough development'])} onClick={() => act({ t: 'creditSupport', dev: sup })}>Support</button>
+          <button className="small" disabled={!buying || p.res.dev < sup} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < sup, 'Not enough money'])} onClick={() => act({ t: 'creditSupport', dev: sup })}>Support</button>
         </div>
         <div className="fin-row" data-tip="The central bank buys back government bonds with newly created money. Debt and interest fall at once, but inflation rises and the currency weakens. At most half a turn's output each turn.">
           <span>Bond buyback (QE)</span>
