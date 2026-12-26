@@ -39,7 +39,7 @@ function ensure() {
 function load(sc: Scene): Promise<AudioBuffer | null> {
   let p = loads.get(sc);
   if (!p) {
-    p = fetch(FILE[sc]).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b))
+    p = fetch(FILE[sc]).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((b) => ctx!.decodeAudioData(b))
       .then((b) => { buffers.set(sc, b); return b; })
       .catch(() => { loads.delete(sc); return null; });
     loads.set(sc, p);
@@ -119,20 +119,22 @@ async function play(sc: Scene) {
 }
 async function begin() {
   ensure();
-  if (ctx?.state === 'suspended') await ctx.resume();
+  // not awaited: until the browser allows sound the promise stays open; what is queued meanwhile starts when it does
+  if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {});
   await play(wanted);
   // fetch the other scenes' music in the background, so changing scene is instant
   for (const sc of Object.keys(FILE) as Scene[]) void load(sc);
 }
-/** Start on the first click or key press anywhere (browsers allow sound only after one). */
+/** Start with the player's first tap, click or key, and pick up again whenever the sound was stopped or failed to load.
+ *  Browsers allow sound on a mouse press, but on a touch screen only once the finger is lifted: so both are heard. */
+let armed = false;
 export function armMusic() {
-  const go = () => { window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go); if (prefs.on) void begin(); };
-  window.addEventListener('pointerdown', go);
-  window.addEventListener('keydown', go);
+  if (armed) return;
+  armed = true;
+  const wake = () => { if (prefs.on && (!voice || ctx?.state !== 'running')) void begin(); };
+  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, wake, { capture: true, passive: true });
   // Phones and some browsers suspend the audio when the screen locks or the tab is hidden; wake it up again.
-  const wake = () => { if (ctx && ctx.state !== 'running' && prefs.on && document.visibilityState === 'visible') void ctx.resume(); };
-  document.addEventListener('visibilitychange', wake);
-  window.addEventListener('pointerdown', wake);
+  document.addEventListener('visibilitychange', () => { if (ctx && document.visibilityState === 'visible') wake(); });
 }
 /** For checking from the console: what is playing. */
 (window as unknown as { __music: () => unknown }).__music = () => ({ scene, wanted, state: ctx?.state, loaded: [...buffers.keys()], sources: voice?.srcs.length ?? 0, on: prefs.on, vol: prefs.vol });

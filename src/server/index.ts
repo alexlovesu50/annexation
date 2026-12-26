@@ -77,6 +77,9 @@ app.post('/api/reports', express.json({ limit: '4kb' }), (req, res) => {
 const dist = join(ROOT, 'dist');
 if (existsSync(dist)) {
   app.use(express.static(dist, { extensions: ['html'] }));   // /privacy, /delete-account
+  // pages left open since before the music was replaced still ask for it by its old name
+  for (const s of ['nation', 'battle', 'diplomacy', 'ending']) app.get(`/assets/audio/${s}.m4a`, (_req, res) => res.redirect(302, `/assets/audio/archon-${s}.m4a`));
+  app.get('/assets/*', (_req, res) => void res.status(404).end());   // a missing file is not the page
   app.get('*', (_req, res) => res.sendFile(join(dist, 'index.html')));
 }
 const http = createServer(app);
