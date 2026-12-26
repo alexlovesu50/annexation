@@ -5,6 +5,7 @@ import { has } from '../tech';
 import type { GameState, MigrationPolicy, Party, Player, Society } from '../types';
 import { activeHumans, check, cityTotal, getPlayer, log, news } from './helpers';
 import { finOf, stabilityOf, steady } from './finance';
+import { electionDay, leaderDrivers, leaderTurn } from './leader';
 
 export const ELECTION_EVERY = 8;   // two years
 const round = (x: number, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
@@ -71,6 +72,7 @@ export function approvalDrivers(s: GameState, p: Player) {
     media: (q.press < 40 ? (40 - q.press) * 0.2 : 0) - (q.repress ?? 0) * 0.25 - (q.frenzy === s.turn ? 5 : 0),
     mobilised: q.mobilised ? -3 : 0,
     season: near ? -2 : 0,
+    ...leaderDrivers(p),
   };
 }
 
@@ -136,6 +138,7 @@ export function societyTurn(s: GameState) {
     if (q.weariness >= 50 && fought) news(s, { kind: 'protest', a: p.id, n: Math.round(q.weariness), tone: -2 });
 
     // opinion
+    leaderTurn(s, p, lost);
     const d = approvalDrivers(s, p);
     q.drivers = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, round(v, 1)]));
     const target = clamp(52 + Object.values(d).reduce((a, b) => a + b, 0), 5, 95);
@@ -178,6 +181,7 @@ function election(s: GameState, p: Player) {
     q.approval = Math.min(100, q.approval + 4);
     log(s, `🗳 ${p.name}: the ${was} government was ${rigged ? 'declared re-elected' : 're-elected'} (${share.toFixed(0)}%).`);
   }
+  electionDay(p, won);
   (q.elections ??= []).push({ turn: s.turn, party: q.party, share: round(share, 1), won, ...(rigged ? { rigged } : {}) });
   news(s, { kind: 'election', a: p.id, n: Math.round(share), tone: won ? 1 : -1, tag: rigged ? 'rigged' : won ? was : `${was}>${q.party}` });
 }

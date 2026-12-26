@@ -1686,3 +1686,37 @@ html.calm .modal.unitguide { background: #1d2128; }
 .ug-all tbody th { position: sticky; left: 0; padding-left: 0; text-align: left; background: #151b27; z-index: 1; } html.calm .ug-all tbody th { background: #1d2128; }
 .ug-all th button { display: flex; min-height: 32px; white-space: nowrap; text-align: left; align-items: center; gap: 7px; background: none; border: 0; padding: 0; font: inherit; color: inherit; } .ug-all tbody tr { cursor: pointer; }
 .ug-link { display: inline-flex; align-items: center; gap: 6px; text-align: left; } .ug-open { margin: 0 0 8px; }
+
+/* ---- the leader and the speaker's platform ---- */
+.section.leader { display: flex; flex-direction: column; gap: 8px; }
+.ld-top { display: flex; align-items: center; gap: 12px; } .ld-top small { color: var(--muted); font-size: 12px; } .ld-top small.warnv { color: #ff8a80; }
+.ld-charm { display: flex; flex-direction: column; line-height: 1.15; } .ld-charm b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.ld-meter { position: relative; margin-bottom: 4px; } .ld-meter b { background: linear-gradient(90deg, #8f7434, #e6c46a); } .ld-meter::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.45); }
+.ld-last { color: var(--muted); font-size: 12px; }
+.ld-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; background: rgba(255,255,255,.04); } .ld-row.on { background: rgba(217,180,91,.12); }
+.ld-row .grow { display: flex; flex-direction: column; gap: 1px; min-width: 0; } .ld-row b { font-size: 13.5px; word-break: keep-all; } .ld-row small { font-size: 12px; color: var(--muted); word-break: keep-all; }
+.ld-row em { font-style: normal; font-weight: 600; font-size: 11px; color: #f0cf7c; margin-left: 6px; white-space: nowrap; } .ld-row button { flex: none; white-space: nowrap; } .ld-ic { font-size: 18px; } .ld-row .ld-due { flex: none; color: #f0cf7c; }
+.ld-folds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .ld-folds button { min-height: 38px; font-size: 13px; white-space: nowrap; } .ld-folds button.on { border-color: #d9b45b; }
+
+.podium-back { z-index: 4200; }
+.modal.podium { width: min(520px, 96vw); max-height: 94dvh; display: flex; flex-direction: column; overflow: hidden; background: rgba(17, 22, 32, .97); }
+html.calm .modal.podium { background: #1d2128; }
+.pd-body { overflow: auto; min-height: 0; padding: 4px 14px 16px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, .4) transparent; }
+.pd-screen { position: relative; flex: none; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #0a1120; box-shadow: inset 0 0 0 1px rgba(255,255,255,.09); transition: box-shadow .4s; }
+.pd-screen.on { box-shadow: 0 0 0 2px #e0483c; }
+.pd-stage, .pd-screen video { position: absolute; inset: 0; width: 100%; height: 100%; } .pd-screen video { object-fit: cover; transform: scaleX(-1); }
+.pd-live { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px; background: rgba(10,14,22,.78); color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pd-live i { width: 8px; height: 8px; border-radius: 50%; background: #ff4d3d; animation: pdOn 1.4s ease-in-out infinite; } @keyframes pdOn { 50% { opacity: .3; } }
+.pd-band { position: absolute; left: 0; bottom: 14px; display: flex; flex-direction: column; padding: 6px 16px 7px 13px; border-left: 4px solid var(--nation); background: linear-gradient(90deg, rgba(8,12,22,.92), rgba(8,12,22,.7)); color: #fff; } .pd-band b { font-size: 15px; } .pd-band span { font-size: 12px; color: #cbd5e6; }
+.pd-lab { color: var(--muted); font-size: 12px; text-align: center; word-break: keep-all; }
+.pd-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .pd-themes button { display: flex; flex-direction: column; gap: 7px; align-items: stretch; text-align: left; padding: 9px 11px; min-height: 46px; } .pd-themes button.on { border-color: #d9b45b; background: rgba(217,180,91,.16); }
+.pd-want { display: block; height: 4px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; } .pd-want b { display: block; height: 100%; background: #d9b45b; border-radius: 3px; }
+.pd-about, .pd-safe, .pd-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); word-break: keep-all; } .pd-safe { font-size: 12px; } .pd-note { color: #ffb4a2; }
+.pd-cam { display: flex; align-items: center; gap: 9px; font-size: 13.5px; min-height: 32px; } .pd-main { min-height: 48px; font-size: 16px; font-weight: 700; flex: none; }
+.pd-alt { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; flex: none; } .pd-alt small { color: var(--muted); font-size: 12px; }
+.pd-script { flex: none; min-height: 190px; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #05080f; border: 1px solid rgba(255,255,255,.08); text-align: center; white-space: normal; }
+.pd-script p { margin: 0; word-break: keep-all; text-wrap: balance; line-height: 1.45; font-weight: 500; animation: fadeIn .35s; } .pd-script .now { font-size: 20px; font-weight: 700; color: #fff; } .pd-script .past, .pd-script .soon { font-size: 14px; color: #6f7c92; }
+.pd-level { height: 8px; border-radius: 5px; background: rgba(255,255,255,.08); overflow: hidden; flex: none; } .pd-level div { height: 100%; width: 100%; clip-path: inset(0 98% 0 0); background: linear-gradient(90deg, #4ade80 55%, #facc15 80%, #f87171); transition: clip-path .07s linear; }
+.pd-score { display: flex; align-items: center; gap: 14px; } .pd-score b { font-size: 46px; line-height: 1; font-variant-numeric: tabular-nums; color: #f0cf7c; } .pd-score span { font-size: 16px; font-weight: 600; word-break: keep-all; }
+.pd-bars { display: grid; gap: 8px; } .pd-bars > div { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 10px; font-size: 13px; } .pd-bars i { height: 8px; border-radius: 5px; background: rgba(255,255,255,.08); overflow: hidden; } .pd-bars i b { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #8f7434, #e6c46a); }
+.pd-effect { margin: 0; font-size: 15px; font-weight: 700; text-align: center; } .pd-two { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; } .pd-two button { min-height: 46px; }

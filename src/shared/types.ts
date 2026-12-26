@@ -279,9 +279,24 @@ export interface Society {
   elections?: { turn: number; party: Party; share: number; won: boolean; rigged?: boolean }[];
   weariness: number;      // war weariness 0-100
   mobilised?: boolean;
+  leader?: Leader;
   press: number;          // press freedom 0-100
   cities?: number;
   hist?: { turn: number; pop: number; approval: number; weariness: number; old: number }[];
+}
+export type SpeechTheme = 'economy' | 'peace' | 'unity' | 'strength';
+export type SpeechStage = 'home' | 'world';
+export type PledgeKind = 'food' | 'prices' | 'growth' | 'power' | 'homes' | 'peace';
+/** A public promise: `goal` is the figure to reach, `held` how many turns in a row it has been met. */
+export interface Pledge { kind: PledgeKind; turn: number; due: number; goal: number; held?: number; want?: boolean }
+export interface Leader {
+  charm: number;                       // 0-100, 50 = average
+  speeches?: { turn: number; theme: SpeechTheme; stage: SpeechStage; score: number; live?: boolean; approval: number; charm: number }[];
+  visited?: number; visits?: Record<string, number>;   // turn of the last state visit, and of the last one to each nation
+  pledges?: Pledge[];
+  record?: { kind: PledgeKind; turn: number; kept: boolean }[];
+  calm?: number;                       // turn of the last call for peace
+  boast?: number;                      // turn of the last promise of better days
 }
 export type SpyOp = 'network' | 'watch' | 'steal_tech' | 'sabotage' | 'meddle' | 'cyber_bank' | 'cyber_grid' | 'cyber_air';
 /** What an operation brought home, kept for the intelligence tab. */
@@ -673,6 +688,9 @@ export type Action =
   | { t: 'setImmigration'; policy: MigrationPolicy }
   | { t: 'setPress'; level: number }
   | { t: 'setMobilisation'; on: boolean }
+  | { t: 'speech'; theme: SpeechTheme; stage: SpeechStage; delivery?: number }
+  | { t: 'stateVisit'; nation: string }
+  | { t: 'pledge'; kind: PledgeKind }
   | { t: 'setTariff'; nation: string; rate: number }
   | { t: 'spyOp'; nation: string; op: SpyOp }
   | { t: 'cyberDefense' }

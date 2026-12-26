@@ -36,7 +36,7 @@ interface Ctx { s: GameState; paper: Paper; home: Player; lang: Lang; name: (id?
 /** How good the story is for the paper's own country (+ good, − bad, 0 not about us). */
 function homeTone(it: NewsItem, home: string) {
   if (it.a === home) return it.tone;
-  if (it.b === home) return it.kind === 'treaty' ? it.tone : -it.tone;
+  if (it.b === home) return it.kind === 'treaty' || it.kind === 'visit' ? it.tone : -it.tone;
   return 0;
 }
 function angleFor(c: Ctx, it: NewsItem): Angle | null {
@@ -139,6 +139,21 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       culture: pick(c, { h: `${A} bets on culture and science` }, { h: `${A}, 문화와 과학에 승부` }),
       self: pick(c, { h: `${A} vows to stand on its own` }, { h: `${A}, 자립 선언` }),
     } as Record<string, ReturnType<typeof pick>>)[it.tag ?? 'self'];
+    case 'speech': {
+      const world = (it.tag ?? '').startsWith('world'), great = (it.n ?? 50) >= 75;
+      if (world) return pick(c, { h: us ? 'Our leader speaks to the world' : `${A} takes the floor at the World Assembly` }, { h: us ? '우리 지도자, 세계 앞에 서다' : `${A} 지도자, 세계 총회 연설` });
+      if (us) return great ? pick(c, { h: 'A speech to remember', d: 'Crowds stayed in the square long after the broadcast.' }, { h: '오래 남을 연설', d: '방송이 끝난 뒤에도 광장의 인파는 흩어지지 않았다.' })
+        : pick(c, { h: 'The leader addresses the nation' }, { h: '지도자, 대국민 연설' });
+      return pick(c, { h: `The leader of ${A} addresses the nation` }, { h: `${A} 지도자, 대국민 연설` });
+    }
+    case 'visit':
+      return us ? pick(c, { h: `Our leader is received in ${B}` }, { h: `우리 지도자, ${B} 국빈 방문` }) : it.b === c.home.id ? pick(c, { h: `The leader of ${A} comes to visit us` }, { h: `${A} 지도자, 우리나라 국빈 방문` }) : pick(c, { h: `${A} and ${B} shake hands` }, { h: `${A}·${B} 정상회담` });
+    case 'pledge': {
+      const how = (it.tag ?? '').split('.')[0];
+      if (how === 'made') return pick(c, { h: us ? 'A promise to the people' : `A promise to the public in ${A}` }, { h: us ? '국민 앞에 내건 약속' : `${A} 지도자, 대국민 공약` });
+      if (how === 'kept') return pick(c, { h: us ? 'Promise kept' : `${A} keeps its promise` }, { h: us ? '약속, 지켜졌다' : `${A}, 공약 이행` });
+      return pick(c, { h: us ? 'Promise broken' : `Broken promise in ${A}` }, { h: us ? '지켜지지 않은 약속' : `${A}, 공약 파기` });
+    }
     case 'council':
       return us ? pick(c, { h: 'A permanent seat on the Security Council!', d: 'A voice, and a veto, at the top table.' }, { h: '안보리 상임이사국 진출!', d: '세계 최고 무대에서 발언권과 거부권을 얻다.' })
         : pick(c, { h: `${A} joins the Security Council` }, { h: `${A}, 안보리 상임이사국 진출` });
@@ -248,7 +263,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
 }
 
 const WEIGHT: Record<string, number> = { path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
-  treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
+  speech: 3, visit: 3, pledge: 4, treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
 
 function editorial(c: Ctx): string {
   const q = c.home.soc, f = c.home.fin, lean = c.paper.lean;

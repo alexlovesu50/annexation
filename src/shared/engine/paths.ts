@@ -3,6 +3,7 @@ import { NEUTRAL_TURNS, PATHS, PATH_FROM, PATH_IDS, TRIBUTE, onPath, type PathId
 import type { GameState, Player } from '../types';
 import { fx, nominalGdp } from './finance';
 import { activeHumans, check, getPlayer, log, money, nameOf, news, systemChat, unfriendlyOwners } from './helpers';
+import { brokePeace } from './leader';
 import { milPower } from './victory';
 import { adjustRelation, alliesOf } from './worldrules';
 
@@ -48,7 +49,11 @@ export function pathTurn(s: GameState) {
 /** Remember who attacked whom: a trading neutral may only strike back. */
 export function rememberAttack(s: GameState, attacker: string, victim: string) {
   const v = s.players.find((p) => p.id === victim);
-  if (v && !v.isIndependent && attacker !== victim) (v.attackedBy ??= {})[attacker] = s.turn;
+  if (v && !v.isIndependent && attacker !== victim) {
+    const a = s.players.find((p) => p.id === attacker);
+    if (a) brokePeace(s, a, victim);
+    (v.attackedBy ??= {})[attacker] = s.turn;
+  }
 }
 export const mayStrike = (s: GameState, p: Player, other: string) => !onPath(p, 'trade') || (p.attackedBy?.[other] ?? -99) >= s.turn - NEUTRAL_TURNS;
 export function checkNeutral(s: GameState, pid: string, dest: number) {

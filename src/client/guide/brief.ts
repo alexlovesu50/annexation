@@ -6,6 +6,8 @@ import { PATHS, PATH_FROM } from '../../shared/paths';
 import { TECH, has } from '../../shared/tech';
 import type { GameState, Player } from '../../shared/types';
 import { sessionOpen } from '../../shared/engine/assembly';
+import { pledgeState } from '../../shared/engine/leader';
+import { PLEDGE } from '../promises';
 import { nominalGdp } from '../../shared/engine/finance';
 import { foodNeed, foodReserveTarget } from '../../shared/engine/food';
 import { activeHumans } from '../../shared/engine/helpers';
@@ -53,6 +55,8 @@ export const WHY: Record<string, M> = {
   frenzy: ['media frenzy', '언론 선동', 'истерия в прессе', '媒体煽动'],
   approval: ['the government\'s approval', '정부 지지도', 'рейтинг правительства', '政府支持率'],
   election: ['election result', '선거 결과', 'итоги выборов', '选举结果'],
+  speech: ['your speech', '연설', 'ваша речь', '演讲'],
+  pledge: ['promises to the public', '공약 이행 여부', 'обещания народу', '对民众的承诺'],
   treaty: ['treaty renounced', '조약 파기', 'разрыв договора', '废除条约'],
 };
 /** What to do about it. */
@@ -67,7 +71,7 @@ export const FIX: Record<string, { tip: M; go?: Go }> = {
   food: { tip: ['Buy grain or build farmland.', '곡물을 사들이거나 농지를 늘리세요.', 'Купите зерно или расширьте поля.', '购买粮食或开垦农田。'], go: { tab: 'trade' } },
   power: { tip: ['Build a power plant, or buy oil for the ones you have.', '발전소를 짓거나, 발전소에 쓸 석유를 확보하세요.', 'Постройте электростанцию или купите для них нефть.', '建造发电厂，或为现有电厂购买石油。'], go: { tab: 'economy', econ: 'energy' } },
   press: { tip: ['Leave the press alone and the shock fades.', '언론을 그대로 두면 충격이 가라앉아요.', 'Оставьте прессу в покое, и это пройдёт.', '不再干预媒体，影响会逐渐消退。'], go: { tab: 'nation', el: '.section.soc' } },
-  approval: { tip: ['Lower prices, peace and growth win people back.', '물가 안정, 평화, 성장이 민심을 되돌려요.', 'Низкие цены, мир и рост вернут доверие.', '稳定物价、和平与增长能挽回民心。'], go: { tab: 'nation', el: '.section.soc' } },
+  approval: { tip: ['Lower prices, peace and growth win people back. So does a good speech.', '물가 안정, 평화, 성장이 민심을 되돌려요. 연설도 도움이 돼요.', 'Низкие цены, мир и рост вернут доверие.', '稳定物价、和平与增长能挽回民心。'], go: { tab: 'nation', el: '.section.soc' } },
 };
 /** What pushed prices. */
 export const PUSH: Record<string, M> = {
@@ -101,6 +105,8 @@ export const REL: Record<string, M> = {
   treaty: ['a treaty', '조약', 'договор', '条约'],
   ally: ['an attack on an ally', '동맹국 공격', 'нападение на союзника', '盟友遭袭'],
   tribute: ['tribute', '조공', 'дань', '贡金'],
+  visit: ['a state visit', '국빈 방문', 'государственный визит', '国事访问'],
+  speech: ['a speech', '연설', 'речь', '演讲'],
   referendum: ['a referendum', '주민투표', 'референдум', '公投'],
 };
 
@@ -148,6 +154,9 @@ export const T = {
   path: ['You can now choose what kind of country to become.', '이제 어떤 나라가 될지 고를 수 있어요.', 'Теперь можно выбрать путь страны.', '现在可以选择国家道路了。'],
   pathTip: ['It opens its own victories and closes the others, for good.', '노선마다 열리는 승리가 다르고, 한 번 고르면 바꿀 수 없어요.', 'Он открывает свои победы и навсегда закрывает прочие.', '道路会开启专属胜利并永久关闭其他胜利。'],
   election: ['Election next turn, and only {n}% support the government.', '다음 턴이 선거인데 지지율이 {n}%뿐이에요.', 'Выборы через ход, а рейтинг всего {n}%.', '下回合举行选举，支持率仅 {n}%。'],
+  pledgeKept: ['You kept your promise: {x}.', '공약을 지켰어요: {x}.', 'Обещание сдержано: {x}.', '承诺已兑现：{x}。'],
+  pledgeBroken: ['A promise was broken: {x}.', '공약을 못 지켰어요: {x}.', 'Обещание нарушено: {x}.', '承诺落空：{x}。'],
+  pledgeDue: ['Your promise is due next turn: {x}.', '다음 턴이 공약 기한이에요: {x}.', 'Срок обещания — следующий ход: {x}.', '承诺下回合到期：{x}。'],
   electionNow: ['The government changed hands: approval had fallen too low.', '선거에서 져 정부가 바뀌었어요.', 'Власть сменилась: выборы проиграны.', '选举失利，政府更迭。'],
   labs: ['The laboratories are idle.', '연구실이 비어 있어요.', 'Лаборатории простаивают.', '实验室处于闲置状态。'],
   labsTip: ['Every technology changes a rule in your favour.', '기술 하나하나가 규칙을 우리에게 유리하게 바꿔요.', 'Каждая технология меняет правила в вашу пользу.', '每项技术都会让规则对您有利。'],
@@ -244,6 +253,10 @@ export function briefing(s: GameState, p: Player): Item[] {
   const el = p.soc?.elections?.at(-1);
   if (el && el.turn === s.turn && !el.won) add('election', '🗳', 'warn', 53, T.electionNow, undefined, { go: { tab: 'nation', el: '.section.soc' } });
   else if (p.soc && p.soc.nextElection === s.turn + 1 && p.soc.approval < 50) add('election', '🗳', 'warn', 55, T.election, { n: Math.round(p.soc.approval) }, { tip: FIX.approval.tip, go: { tab: 'nation', el: '.section.soc' } });
+  const lead = p.soc?.leader, home: Go = { tab: 'nation', el: '.section.leader' };
+  for (const r of (lead?.record ?? []).filter((r) => r.turn === s.turn)) add('pledge.' + r.kind, '📣', r.kept ? 'good' : 'warn', r.kept ? 30 : 54, r.kept ? T.pledgeKept : T.pledgeBroken, { x: say(PLEDGE[r.kind].name) }, { go: home });
+  const dueNext = lead?.pledges?.find((x) => x.due === s.turn + 1 && !pledgeState(s, p, x.kind, x.goal).ok);
+  if (dueNext) add('pledgeDue', '📣', 'warn', 47, T.pledgeDue, { x: say(PLEDGE[dueNext.kind].name) }, { go: home });
   if (s.turn >= 2 && !p.projects?.length && (p.research?.length ?? 0) < TECH.length) add('labs', '🔬', 'info', 42, T.labs, undefined, { tip: T.labsTip, go: { tab: 'science' }, key: 'labs' });
   return out.sort((x, y) => y.w - x.w);
 }

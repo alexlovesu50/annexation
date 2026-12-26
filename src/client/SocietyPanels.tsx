@@ -23,7 +23,7 @@ import { why } from './help';
 
 const PARTY: Record<string, string> = { left: 'Left', centre: 'Centre', right: 'Right' };
 const PARTY_C: Record<string, string> = { left: '#f472b6', centre: '#a78bfa', right: '#38bdf8' };
-const DRIVER: Record<string, string> = { stability: 'Stability', prices: 'Prices', growth: 'Growth', war: 'War', hunger: 'Hunger', migration: 'Immigration', media: 'State media', mobilised: 'Mobilisation', season: 'Campaign season' };
+const DRIVER: Record<string, string> = { stability: 'Stability', prices: 'Prices', growth: 'Growth', war: 'War', hunger: 'Hunger', migration: 'Immigration', media: 'State media', mobilised: 'Mobilisation', season: 'Campaign season', charm: 'Leader', hope: 'Promises' };
 const Row = ({ k, v, tip, warn }: { k: string; v: string; tip?: string; warn?: boolean }) => <><span data-tip={tip}>{k}</span><b className={warn ? 'warnv' : ''}>{v}</b></>;
 const Meter = ({ v, color, tip }: { v: number; color: string; tip?: string }) => (
   <div className="meter" data-tip={tip}><b style={{ width: `${Math.max(1, Math.min(100, v))}%`, background: `linear-gradient(90deg, ${color}66, ${color})` }} /></div>

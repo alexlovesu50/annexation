@@ -2,7 +2,7 @@
 import { DIPLO, diploMarks } from '../engine/victory';
 import { irradiated } from '../engine/blast';
 import { has } from '../tech';
-import type { Action, GameState, MigrationPolicy, Player, PlantKind } from '../types';
+import type { Action, GameState, MigrationPolicy, Player, PlantKind, PledgeKind, SpeechTheme } from '../types';
 import { PLANTS, capacityOf, oilPlan, energyDemand, energyOf } from '../engine/energy';
 import { activeHumans, priceOf } from '../engine/helpers';
 import { inForce, relationOf } from '../engine/worldrules';
@@ -11,9 +11,32 @@ import { canPay, contested, ownCities, unfriendlyOwners, withinCapitalReach } fr
 import { ENRICHMENT_COST, ENRICH_TECH_COSTS } from '../data';
 import { OPS, cyberCost, opBlock } from '../engine/intel';
 import { tariffOn } from '../engine/trade';
+import { VISIT_COST, moods, pledgeBlock, speechBlock, visitBlock, wanted } from '../engine/leader';
 
 const PRESS: Record<string, number> = { dictator: 20, expansionist: 45 };
 const BORDERS: Record<string, MigrationPolicy> = { merchant: 'open', dictator: 'closed' };
+
+/** The leader: a speech every third turn when people grumble or a vote is near, promises the nation can keep, and state
+ *  visits by the friendlier temperaments. Nobody who means to attack calls for peace. */
+function leaderAction(s: GameState, p: Player, others: Player[]): Action | null {
+  if (s.turn < 3) return null;
+  const q = p.soc!, l = q.leader, style = p.botStyle ?? 'neutral', gentle = style === 'neutral' || style === 'merchant';
+  const uneasy = q.approval < 55 || q.nextElection - s.turn <= 2;
+  if (uneasy && s.turn - (l?.speeches?.at(-1)?.turn ?? -9) >= 3 && !speechBlock(s, p, 'home')) {
+    const m = moods(s, p), f = p.fin, sinking = !!f && f.prevGdp > 0 && f.gdp < f.prevGdp * 0.97;
+    const say = (['economy', 'unity', 'strength', 'peace'] as SpeechTheme[]).filter((t) => t === 'peace' ? gentle : t === 'economy' ? !sinking || m.economy >= 1 : true).sort((a, b) => m[b] - m[a])[0];
+    return { t: 'speech', theme: say, stage: 'home' };
+  }
+  if (uneasy && !l?.pledges?.length && !(l?.record ?? []).some((x) => !x.kept && s.turn - x.turn < 6)) {
+    const kind = (['power', 'prices', 'food', 'growth'] as PledgeKind[]).find((k) => (k === 'growth' ? !!p.fin && p.fin.gdp > p.fin.prevGdp * 1.03 : wanted(s, p, k)) && !pledgeBlock(s, p, k));
+    if (kind) return { t: 'pledge', kind };
+  }
+  if ((gentle || style === 'opportunist') && !p.ready && s.turn - (l?.visited ?? -9) >= 3 && p.res.dev >= (VISIT_COST.dev + 22) * priceOf(p)) {
+    const host = others.filter((o) => o.alive && relationOf(s, p.id, o.id) > -20 && relationOf(s, p.id, o.id) < 60 && !visitBlock(s, p, o.id)).sort((a, b) => relationOf(s, p.id, a.id) - relationOf(s, p.id, b.id))[0];
+    if (host) return { t: 'stateVisit', nation: host.id };
+  }
+  return null;
+}
 
 export function societyAction(s: GameState, p: Player): Action | null {
   if (!s.phase.startsWith('econ_') || !p.soc) return null;
@@ -27,6 +50,8 @@ export function societyAction(s: GameState, p: Player): Action | null {
   if (!q.mobilised && fought >= 2) return { t: 'setMobilisation', on: true };
   if (q.mobilised && !fought && q.weariness < 10) return { t: 'setMobilisation', on: false };
   const others = activeHumans(s).filter((o) => o.id !== p.id);
+  const lead = leaderAction(s, p, others);
+  if (lead) return lead;
   for (const o of others) {
     const theirs = tariffOn(o, p.id), mine = tariffOn(p, o.id);
     const want = theirs >= 5 ? theirs : relationOf(s, p.id, o.id) < -40 && (style === 'dictator' || style === 'expansionist') ? 15 : 0;

@@ -6,6 +6,7 @@ import { Newspaper } from './Newspaper';
 import { AvatarStack, Fold, HoldButton, Odo, ProgressButton, TabRow, pushToast, useExit, wipe } from './motion';
 import { BlockedList, PersonButton } from './Safety';
 import { useSheet } from './sheet';
+import { LeaderPanel } from './LeaderPanel';
 import { T as UG, UnitGuide, openUnitGuide } from './UnitGuide';
 import { payload } from '../shared/wego/stats';
 import { flushSync } from 'react-dom';
@@ -1059,6 +1060,7 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
       </div>
       <HoldingsPanel s={s} p={p} />
       <PathPanel s={s} p={p} />
+      <LeaderPanel s={s} p={p} />
       <SocietyPanel s={s} p={p} />
       <NationStatus s={s} p={p} />
       <NationUnits s={s} p={p} />

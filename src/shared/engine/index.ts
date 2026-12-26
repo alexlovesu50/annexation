@@ -2,6 +2,7 @@ import type { Action, GameState, Player } from '../types';
 import { alliesOf } from './worldrules';
 import { buildPlant, setEnergy } from './energy';
 import { setImmigration, setMobilisation, setPress } from './society';
+import { pledge, speech, stateVisit } from './leader';
 import { setTariff } from './trade';
 import { cyberDefense, spyOp } from './intel';
 import { respondCrisis } from './crises';
@@ -73,6 +74,9 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'setImmigration': requireAlive(s, pid); return setImmigration(s, pid, a.policy);
     case 'setPress': requireAlive(s, pid); return setPress(s, pid, a.level);
     case 'setMobilisation': requireAlive(s, pid); return setMobilisation(s, pid, a.on);
+    case 'speech': requireAlive(s, pid); return speech(s, pid, a.theme, a.stage, a.delivery);
+    case 'stateVisit': requireAlive(s, pid); return stateVisit(s, pid, a.nation);
+    case 'pledge': requireAlive(s, pid); return pledge(s, pid, a.kind);
     case 'setTariff': requireAlive(s, pid); return setTariff(s, pid, a.nation, a.rate);
     case 'spyOp': requireAlive(s, pid); spyOp(s, pid, a.nation, a.op); return;
     case 'cyberDefense': requireAlive(s, pid); return cyberDefense(s, pid);

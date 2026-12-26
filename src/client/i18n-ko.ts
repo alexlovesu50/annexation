@@ -494,6 +494,8 @@ export const KO: Record<string, string> = {
   "Hunger": "기아",
   "Immigration": "이민",
   "State media": "관영 언론",
+  "Leader": "지도자",
+  "Promises": "공약",
   "Mobilisation": "동원령",
   "Campaign season": "선거철",
   "Approval of the government": "정부 지지율",

@@ -5,6 +5,7 @@ import type { GameState, SignatureInput, Treaty, TreatyKind } from '../types';
 import { news } from './helpers';
 import { activeHumans, check, getPlayer, log, newId, systemChat, unfriendlyOwners } from './helpers';
 import { steady } from './finance';
+import { charm } from './leader';
 import { TREATIES, adjustRelation, alliesOf, bound } from './worldrules';
 
 const DRAFT_TURNS = 2;       // an unsigned draft lapses after this many turns
@@ -63,6 +64,7 @@ export function signTreaty(s: GameState, pid: string, treatyId: string, sig: Sig
     t!.from = s.turn;
     t!.until = s.turn + TREATIES[t!.kind].turns;
     for (const a of t!.parties) for (const b of t!.parties) if (a < b) adjustRelation(s, a, b, t!.kind === 'peace' ? 10 : 6, 'treaty');
+    for (const x of t!.parties) charm(getPlayer(s, x), 2);
     news(s, { kind: 'treaty', a: t!.parties[0], b: t!.parties[1], tone: 1, tag: t!.kind });
     log(s, `📜 ${list(s, t!.parties)} signed a ${TREATIES[t!.kind].name} (until turn ${t!.until}).`);
     systemChat(s, `📜 Signed: ${TREATIES[t!.kind].name} between ${list(s, t!.parties)}, in force until turn ${t!.until}.`);

@@ -129,6 +129,8 @@ export function setMusic(p: Partial<Prefs>) {
   if (!prefs.on) leave(); else void begin();
   listeners.forEach((f) => f());
 }
+/** Silence while the player speaks into the microphone; the choice in the settings is left alone. */
+export function hush(on: boolean) { if (master && ctx) master.gain.setTargetAtTime(on ? 0 : prefs.vol, ctx.currentTime, on ? 0.15 : 0.6); }
 export const onMusic = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 
 /** Load the scene's music if needed and switch to it, unless the scene changed again meanwhile. */

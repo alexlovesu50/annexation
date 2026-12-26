@@ -12,6 +12,13 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.27 — The Leader (2026-12-26)
+- **7.27.0**: Every nation has a leader whose charm (50 is average) raises or lowers public opinion every turn, up to 10 points either way, and slowly returns to the middle.
+  Speeches: once a turn, to the nation or before the World Assembly, on everyday life, peace, unity or resolve. A subject people worry about counts for more, and speaking often counts for less. The player can give the speech in person into the microphone, and the delivery is scored on their own device, or let a spokesperson read it. Words have a price: attacking within 4 turns of a call for peace costs 10 charm, and promising better days before the economy shrinks costs 4.
+  State visits: once a turn, for 3 money, they warm relations and add charm. Visiting a hostile nation pleases a people tired of war and annoys one that is not.
+  Promises: up to two at a time with 4 turns to keep them (food, prices, growth, power, new cities, no attacks). Keeping one that people ask for is worth 8 points of opinion; breaking any costs 7 points and 9 charm.
+  Signed treaties, resolutions adopted on your proposal and aid also add charm; lost battles and hunger take it away. A government that falls brings a new leader. AI nations speak, travel and make promises too.
+
 ## 7.26 — National Paths (2026-12-24)
 - **7.26.3**: Aircraft that fly far carry more fuel and fewer weapons. Bombers bring their full load up to 3 territories away and 40% at 12; fighters bring theirs up to 2 and 40% at 8. This counts in bombing raids, in attacks and when aircraft join a battle from afar. Aircraft defending their own territory are always fully armed.
 - **7.26.2**: Low- and medium-orbit satellites are launched to watch a territory of your choice instead of into a random orbit. The track passes over it as often as physics allows and then repeats, every 2 turns in low orbit and every 8 in medium orbit. The tilt of the orbit cannot be less than the latitude of the launch pad. AI nations watch their main rival.

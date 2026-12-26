@@ -11,7 +11,7 @@ export const SECTION: Record<Section, [string, string]> = {
 const KIND: Record<string, Section> = {
   nuke_test: 'war', nuke_strike: 'war', missile_dev: 'war',
   battle: 'war', mobilise: 'war', spy_caught: 'war', cyber_caught: 'war', cyber: 'war', sabotage: 'war', tech_theft: 'war',
-  election: 'politics', censorship: 'politics', frenzy: 'politics', council: 'politics', censure: 'politics', treaty: 'politics', referendum: 'politics',
+  election: 'politics', censorship: 'politics', frenzy: 'politics', council: 'politics', speech: 'politics', visit: 'politics', pledge: 'politics', censure: 'politics', treaty: 'politics', referendum: 'politics',
   court_filed: 'politics', court_ruling: 'politics', court_complied: 'politics', court_defied: 'politics', path: 'politics',
   gdp: 'economy', inflation: 'economy', tariff: 'economy', trade: 'economy', bonds: 'economy', default: 'economy', oil_price: 'economy', blackout: 'economy',
 };
@@ -85,6 +85,13 @@ export function factOf(it: NewsItem, c: FactCtx): string {
       case 'culture': return say(`${A} will put its schools, laboratories and stages before its barracks.`, `${J(A, '이', '가')} 병영보다 학교와 연구소, 무대에 먼저 투자하기로 했다.`);
       default: return say(`${A} means to feed, fuel and defend itself without help from abroad.`, `${J(A, '은', '는')} 식량과 연료, 국방을 해외 도움 없이 해결하겠다고 밝혔다.`);
     }
+    case 'speech': return tag.startsWith('world')
+      ? say(`The leader of ${A} addressed the World Assembly. Delegates listened to the end before they returned to their notes.`, `${A} 지도자가 세계 총회 연단에 섰다. 각국 대표단은 끝까지 자리를 지켰다.`)
+      : say(`The leader of ${A} spoke to the nation on every channel this evening.`, `${A} 지도자가 저녁 시간 모든 채널을 통해 대국민 연설을 했다.`);
+    case 'visit': return say(`The leader of ${A} was received in the capital of ${B}. Talks went on past midnight.`, `${A} 지도자가 ${B} 수도에서 영접을 받았다. 회담은 자정을 넘겨 이어졌다.`);
+    case 'pledge': return tag.startsWith('made') ? say(`The leader of ${A} put a promise to the public in writing and gave it one year.`, `${A} 지도자가 1년 기한을 걸고 국민 앞에 약속했다.`)
+      : tag.startsWith('kept') ? say(`A promise made in public has been carried out in ${A}.`, `${A} 정부가 국민 앞에 한 약속을 지켰다.`)
+      : say(`The promise was made in public, and so is the disappointment in ${A}.`, `국민 앞에서 한 약속이었던 만큼 ${A} 여론의 실망도 크다.`);
     case 'council': return say(`The World Assembly voted ${A} onto the Security Council. It now holds a veto.`, `세계 총회 표결로 ${J(A, '이', '가')} 상임이사국 자리를 얻었다. 앞으로 거부권을 행사할 수 있다.`);
     case 'treaty': return say(`Delegates of ${A} and ${B} signed the ${c.treaty}.`, `${A} 대표단과 ${B} 대표단이 ${c.treaty} 문서에 서명했다.`);
     case 'referendum': return say(`${n}% of voters in ${P} chose ${A}. The territory passes to it from ${B}.`, `${P} 주민투표에서 ${n}%가 ${A} 편입에 찬성했다. 이 지역은 ${B}에서 ${J(A, '으로', '로')} 넘어간다.`);

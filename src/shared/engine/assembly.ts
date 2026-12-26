@@ -10,6 +10,7 @@ import type { ArtKind, GameState, Player, Proposal, ResolutionKind, Vote } from 
 import { activeHumans, check, getPlayer, log, money, newId, news, pay, payNominal, priceOf, systemChat } from './helpers';
 import { onPath, worksLeft } from '../paths';
 import { rememberAttack } from './paths';
+import { charm } from './leader';
 import { LANDMARK_NAME, landmarkSite, landmarksOf, nextDesign } from '../landmarks';
 import { finOf, stabilityOf, steady } from './finance';
 import {
@@ -136,6 +137,8 @@ export function resolveAssembly(s: GameState) {
     const what = `${spec.name}${p.target ? ` (${nameOf(s, p.target)})` : ''}`;
     if (!t.passes) { log(s, t.vetoedBy?.length ? `🏛 ${what} was vetoed by ${t.vetoedBy.map((id) => nameOf(s, id)).join(', ')}.` : `🏛 The Assembly rejected ${what}: ${t.yes} for, ${t.no} against.`); continue; }
     log(s, `🏛 The Assembly adopted ${what}: ${t.yes} for, ${t.no} against.`);
+    const author = s.players.find((x) => x.id === p.by);
+    if (author) charm(author, 3);
     systemChat(s, `🏛 Resolution adopted: ${what}. ${spec.text}`);
     if (p.kind === 'reserve_currency') a.active = a.active.filter((r) => r.kind !== 'reserve_currency');   // one reserve currency at a time
     a.active.push({ id: p.id, kind: p.kind, by: p.by, target: p.target, from: s.turn, until: s.turn + spec.turns });
@@ -365,6 +368,7 @@ export function sendAid(s: GameState, pid: string, nation: string, dev: number) 
   o.res.dev = money(o.res.dev + real * priceOf(o));
   p.aidGiven = Math.round(((p.aidGiven ?? 0) + real) * 10) / 10;
   adjustRelation(s, pid, nation, Math.min(25, real * 2), 'aid');
+  charm(p, Math.min(2, real / 5));
   log(s, `${p.name} sent ${money(dev)} in aid to ${o.name}.`);
 }
 
