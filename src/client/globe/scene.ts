@@ -140,9 +140,9 @@ export class GlobeScene {
   setCapitals(tiles: number[], word: string) {
     for (const L of this.labels) {
       const cap = tiles.includes(L.tile), tag = L.el.querySelector('em');
-      if (cap === !!L.cap && (!cap || tag?.textContent === '★ ' + word)) continue;
+      if (cap === !!L.cap && (!cap || tag?.textContent === word)) continue;
       L.cap = cap; tag?.remove(); L.el.classList.toggle('cap', cap);
-      if (cap) { const e = document.createElement('em'); e.textContent = '★ ' + word; L.el.prepend(e); }
+      if (cap) { const e = document.createElement('em'); e.textContent = word; L.el.prepend(e); }
     }
     this.labelKey = '';
   }
@@ -548,7 +548,7 @@ export class GlobeScene {
   }
   /** A count that keeps a readable size on screen at any zoom. */
   private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit, capital = false) {
-    b.material = cityBadgeMat(b.material); b.scale.setScalar(capital ? 0.041 : 0.026); if (capital) b.renderOrder = 11; b.position.copy(at);
+    b.material = cityBadgeMat(b.material); b.scale.setScalar(capital ? 0.038 : 0.026); if (capital) b.renderOrder = 11; b.position.copy(at);
     b.userData = { hit, tile, reach: 0.001 }; this.facilities.add(b);
   }
 

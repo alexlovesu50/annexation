@@ -62,11 +62,14 @@ export function badge(n: number | string, color: string, capital = false) {
   return drawn(n + color + capital, (c) => {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     if (!capital) { disc(c, 34, 25, '#0b1220', color, 6); c.fillStyle = '#fff'; c.font = '800 32px Inter, sans-serif'; c.fillText(String(n), 32, 36); return; }
-    // the seat of government: a gold seal in the nation's colour, a large star on top
-    disc(c, 39, 22, color, '#1c1503', 5); disc(c, 39, 22, color, '#ffce45', 3.4);
-    c.lineJoin = 'round'; c.strokeStyle = 'rgba(8,12,20,.85)'; c.lineWidth = 5; c.fillStyle = '#fff'; c.font = '800 25px Inter, sans-serif'; c.strokeText(String(n), 32, 43); c.fillText(String(n), 32, 43);
-    c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 6.6 : 14.5; c.lineTo(32 + Math.cos(a) * r, 16 + Math.sin(a) * r); } c.closePath();
-    c.strokeStyle = '#1c1503'; c.lineWidth = 3.4; c.stroke(); c.fillStyle = '#ffd24a'; c.fill();
+    // the seat of government: the same badge within a fine ring of old gold, a small star set into it
+    const gold = c.createLinearGradient(8, 6, 56, 62); gold.addColorStop(0, '#f6e7b8'); gold.addColorStop(0.45, '#c9a254'); gold.addColorStop(0.7, '#a37c35'); gold.addColorStop(1, '#ecd595');
+    c.beginPath(); c.arc(32, 36, 26.6, 0, Math.PI * 2); c.fillStyle = 'rgba(8,11,18,.92)'; c.fill();
+    c.beginPath(); c.arc(32, 36, 25, 0, Math.PI * 2); c.strokeStyle = gold; c.lineWidth = 2.8; c.stroke();
+    disc(c, 36, 19.6, '#0b1220', color, 5);
+    c.fillStyle = '#fbf3dc'; c.font = '700 25px Inter, sans-serif'; c.fillText(String(n), 32, 37.6);
+    const star = (r: number) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.42 : r; c.lineTo(32 + Math.cos(a) * q, 10.5 + Math.sin(a) * q); } c.closePath(); };
+    star(7.4); c.lineJoin = 'round'; c.strokeStyle = '#0a0e17'; c.lineWidth = 4; c.stroke(); c.fillStyle = gold; c.fill();
   });
 }
 

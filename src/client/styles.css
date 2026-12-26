@@ -545,8 +545,9 @@ details.more[open] > summary { margin-bottom: 8px; }
   font: 600 11.5px/1.05 Inter, system-ui, sans-serif; color: rgba(255,255,255,.9); letter-spacing: .02em;
   text-shadow: 0 0 3px rgba(0,0,0,.95), 0 1px 2px rgba(0,0,0,.9); }
 .glabel small { display: block; font-size: 9.5px; font-weight: 500; color: rgba(226,232,240,.75); }
-.glabel.cap { color: #ffe08a; font-size: 13px; font-weight: 700; z-index: 1; }
-.glabel em { display: block; width: max-content; margin: 0 auto 2px; padding: 1px 6px 1.5px; border-radius: 9px; font: 800 9.5px/1.25 Inter, system-ui, sans-serif; letter-spacing: .03em; color: #201600; background: #ffce45; text-shadow: none; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.glabel.cap { color: #f3e6c4; font-size: 12.5px; font-weight: 700; z-index: 1; }
+.glabel em { display: flex; align-items: center; justify-content: center; gap: 5px; width: max-content; margin: 0 auto 2px; font: 700 10px/1.2 Inter, system-ui, sans-serif; letter-spacing: .12em; color: #f0d48c; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.glabel em::before, .glabel em::after { content: ''; width: 11px; height: 1px; background: linear-gradient(90deg, transparent, #cfae62); box-shadow: 0 0 2px rgba(0,0,0,.8); } .glabel em::after { transform: scaleX(-1); }
 .glabels { z-index: 0; }
 .mapwrap .legend, .mapwrap .mapctl, .mapwrap .banner, .mapwrap .movebar { z-index: 4; }
 .landok, .landbad { font-size: 12.5px; padding: 5px 8px; border-radius: 7px; margin: 2px 0 6px; }
