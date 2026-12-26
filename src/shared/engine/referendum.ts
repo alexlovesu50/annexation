@@ -7,7 +7,7 @@ import { rand } from '../rng';
 import type { GameState, Player, Referendum } from '../types';
 import { news } from './helpers';
 import { capitalLocation, check, contested, getPlayer, log, newId, pay, systemChat } from './helpers';
-import { finOf, stabilityOf } from './finance';
+import { finOf, stabilityOf, steady } from './finance';
 import { adjustRelation, influenceOf, relationOf } from './worldrules';
 
 export const REFERENDUM_COST = { dev: 10 };
@@ -92,11 +92,11 @@ export function answerReferendum(s: GameState, pid: string, id: string, allow: b
   if (allow) {
     r!.status = 'campaign';
     log(s, `🗳 ${p.name} allows a referendum in ${TILES[r!.tile].name}. The vote is at the start of next turn.`);
-    adjustRelation(s, pid, r!.by, 3);
+    adjustRelation(s, pid, r!.by, 3, 'referendum');
   } else {
     s.referendums = s.referendums!.filter((x) => x.id !== id);
     (s.referendumCooldown ??= {})[r!.tile] = s.turn + 4;
-    adjustRelation(s, pid, r!.by, -5);
+    adjustRelation(s, pid, r!.by, -5, 'referendum');
     log(s, `🗳 ${p.name} refused to let ${TILES[r!.tile].name} vote on joining ${by.name}.`);
   }
 }
@@ -117,12 +117,12 @@ export function referendumTurn(s: GameState) {
     if (result < 0.5) {
       log(s, `🗳 ${TILES[r.tile].name} voted to stay with ${owner.name}: ${pctStr} yes.`);
       systemChat(s, `🗳 ${TILES[r.tile].name} voted NO to joining ${by.name} (${pctStr} yes).`);
-      if (!owner.isIndependent) adjustRelation(s, r.by, r.owner, -3);
+      if (!owner.isIndependent) adjustRelation(s, r.by, r.owner, -3, 'referendum');
       continue;
     }
     transferTerritory(s, r.tile, r.owner, r.by);
-    by.stability = Math.min(100, stabilityOf(by) + 3);
-    if (!owner.isIndependent) { adjustRelation(s, r.by, r.owner, -10); owner.stability = Math.max(5, stabilityOf(owner) - 4); }
+    steady(by, 3, 'referendum');
+    if (!owner.isIndependent) { adjustRelation(s, r.by, r.owner, -10, 'referendum'); steady(owner, -4, 'referendum'); }
     news(s, { kind: 'referendum', a: r.by, b: r.owner, tile: r.tile, n: Math.round(result * 100), tone: 1 });
     log(s, `🗳 ${TILES[r.tile].name} voted to join ${by.name}: ${pctStr} yes. Its cities are now ${by.name}'s.`);
     systemChat(s, `🗳 ${TILES[r.tile].name} voted YES (${pctStr}) and joined ${by.name} peacefully.`);

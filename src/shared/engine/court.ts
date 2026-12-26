@@ -13,7 +13,7 @@ import type { CourtCase, CourtKind, GameState, Player } from '../types';
 import { activeHumans, check, getPlayer, log, money, nameOf, newId, news, pay, payNominal, priceOf, systemChat } from './helpers';
 import { adjustRelation } from './worldrules';
 import { referendumOwner, transferTerritory } from './referendum';
-import { stabilityOf } from './finance';
+import { steady } from './finance';
 
 export const JUDGES = 15;
 export const FILING_COST = { dev: 4 };
@@ -121,7 +121,7 @@ export function fileCase(s: GameState, pid: string, kind: CourtKind, vs: string,
   const where = tile !== undefined ? ` over ${TILES[tile].name}` : '';
   log(s, `⚖ ${p.name} brought a case against ${nameOf(s, vs)} at the International Court: ${COURT_KIND[kind].name.toLowerCase()}${where}. The judges rule next turn.`);
   systemChat(s, `⚖ ${p.name} is taking you to the International Court (${COURT_KIND[kind].name.toLowerCase()}${where}). Accept or refuse the court's jurisdiction.`, [vs]);
-  adjustRelation(s, pid, vs, -4);
+  adjustRelation(s, pid, vs, -4, 'court');
   return c;
 }
 
@@ -134,7 +134,7 @@ export function answerCase(s: GameState, pid: string, id: string, accept: boolea
   if (accept) log(s, `⚖ ${p.name} accepts the court's jurisdiction in the case brought by ${nameOf(s, c!.by)}.`);
   else {
     log(s, `⚖ ${p.name} refuses to recognise the court in the case brought by ${nameOf(s, c!.by)}. The judges will hear it anyway.`);
-    for (const o of activeHumans(s)) if (o.id !== pid) adjustRelation(s, pid, o.id, o.id === c!.by ? -3 : -1);
+    for (const o of activeHumans(s)) if (o.id !== pid) adjustRelation(s, pid, o.id, o.id === c!.by ? -3 : -1, 'court');
   }
 }
 
@@ -173,17 +173,17 @@ function carryOut(s: GameState, c: CourtCase) {
     if (c.kind === 'espionage' && p.intel) p.intel.nets[c.by] = 0;
   }
   c.status = 'closed'; c.outcome = 'complied';
-  adjustRelation(s, c.vs, c.by, 5);
-  for (const o of activeHumans(s)) if (o.id !== c.vs && o.id !== c.by) adjustRelation(s, c.vs, o.id, 2);
+  adjustRelation(s, c.vs, c.by, 5, 'court');
+  for (const o of activeHumans(s)) if (o.id !== c.vs && o.id !== c.by) adjustRelation(s, c.vs, o.id, 2, 'court');
   news(s, { kind: 'court_complied', a: c.vs, b: c.by, tone: 0.5, tag: c.kind, tile: c.tile });
   log(s, `⚖ ${p.name} complied with the court's ruling in favour of ${by.name}.`);
 }
 function defy(s: GameState, c: CourtCase) {
   const p = getPlayer(s, c.vs), by = getPlayer(s, c.by);
   c.status = 'closed'; c.outcome = 'defied';
-  adjustRelation(s, c.vs, c.by, -15);
-  for (const o of activeHumans(s)) if (o.id !== c.vs && o.id !== c.by) adjustRelation(s, c.vs, o.id, -6);
-  p.stability = Math.max(5, stabilityOf(p) - 4);
+  adjustRelation(s, c.vs, c.by, -15, 'court');
+  for (const o of activeHumans(s)) if (o.id !== c.vs && o.id !== c.by) adjustRelation(s, c.vs, o.id, -6, 'court');
+  steady(p, -4, 'court');
   p.courtDefied = s.turn;
   news(s, { kind: 'court_defied', a: c.vs, b: c.by, tone: -2, tag: c.kind, tile: c.tile });
   log(s, `⚖ ${p.name} defied the International Court's ruling in favour of ${by.name}. Nations around the world condemn it.`);
@@ -221,7 +221,7 @@ export function courtTurn(s: GameState) {
     log(s, `⚖ The International Court ruled ${won ? yes : JUDGES - yes}–${won ? JUDGES - yes : yes} for ${nameOf(s, winner)} in ${nameOf(s, c.by)} v. ${nameOf(s, c.vs)}.`);
     systemChat(s, `⚖ Ruling: ${nameOf(s, winner)} wins ${nameOf(s, c.by)} v. ${nameOf(s, c.vs)} (${Math.max(yes, JUDGES - yes)}–${Math.min(yes, JUDGES - yes)}).`);
     if (c.kind === 'maritime' && c.tile !== undefined) { award(s, c.tile, winner, loser); c.status = 'closed'; c.outcome = won ? 'won' : 'lost'; continue; }
-    if (!won) { c.status = 'closed'; c.outcome = 'lost'; adjustRelation(s, c.by, c.vs, -3); continue; }
+    if (!won) { c.status = 'closed'; c.outcome = 'lost'; adjustRelation(s, c.by, c.vs, -3, 'court'); continue; }
     c.status = 'pending'; c.due = s.turn + COMPLY_TURNS; c.outcome = 'won';
     systemChat(s, `⚖ The court ruled against you. ${COURT_KIND[c.kind].remedy} You have until turn ${c.due} to comply.`, [c.vs]);
   }

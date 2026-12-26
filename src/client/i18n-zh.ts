@@ -1679,6 +1679,7 @@ export const WORDS: Record<string, string> = {
   "Marble Temple": "大理石神庙",
   "money": "资金",
   "nothing": "无",
+  "The side panel: Command for what to do now, then Nation, Economy, Military, Diplomacy and News. The handbook in the settings explains every step.": "侧面板：“指挥”显示当前要务，其后是国家、经济、军事、外交与新闻。设置中的手册会讲解每个步骤。",
 };
 
 /** Sentences with names and numbers in them, and the words of the newspapers (see shared/phrases.ts). */
@@ -3215,6 +3216,7 @@ export const ROWS: Row[] = [
   ["{A} wins — annexed every strategic resource!", "{A} 获胜：吞并了全部战略资源！"],
   ["{#n} cities in {T}", "{T} 的 {#n} 座城市"],
   ["From turn 5, choose a national path here: military power, trading neutral, culture and science, or self-reliance. The choice is for good and decides which victories are open to you.", "从第 5 回合起可在此选择国家道路：军事强国、贸易中立国、文化科学之国或自立之国。一经选择不可更改，并决定可走的胜利途径。"],
+  ["+{#n} more city tiles", "另有 {#n} 处城市地块"],
   ["Map options", "地图选项"],
   ["Message…", "输入消息…"],
   ["Close lane", "关闭航线"],

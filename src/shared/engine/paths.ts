@@ -37,7 +37,7 @@ export function pathTurn(s: GameState) {
       if (due <= 0) continue;
       q.res.dev = money(q.res.dev - due);
       got += due * fx(q, p);
-      adjustRelation(s, q.id, p.id, -1);
+      adjustRelation(s, q.id, p.id, -1, 'tribute');
     }
     p.tribute = money(got);
     p.res.dev = money(p.res.dev + got);

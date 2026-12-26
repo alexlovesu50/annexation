@@ -11,7 +11,7 @@ import { activeHumans, check, getPlayer, log, money, newId, news, pay, payNomina
 import { onPath, worksLeft } from '../paths';
 import { rememberAttack } from './paths';
 import { LANDMARK_NAME, landmarkSite, landmarksOf, nextDesign } from '../landmarks';
-import { finOf, stabilityOf } from './finance';
+import { finOf, stabilityOf, steady } from './finance';
 import {
   ART, RESOLUTIONS, adjustRelation, cooperationPartners, artCost, hasEmbassy, inForce, relationBaseline, relationOf, sanctioned, tourismOf, votesOf,
 } from './worldrules';
@@ -130,8 +130,8 @@ export function resolveAssembly(s: GameState) {
     // a vote is remembered: siding with the author warms relations, opposing cools them
     for (const [id, v] of Object.entries(p.votes)) {
       if (id === p.by) continue;
-      if (p.by === 'assembly') { /* nobody to thank or blame */ } else if (v === 'yes') adjustRelation(s, id, p.by, 3); else if (v === 'no') adjustRelation(s, id, p.by, -3);
-      if (p.target && p.target !== id && spec.target === 'nation') adjustRelation(s, id, p.target, v === 'yes' ? -8 : v === 'no' ? 4 : 0);
+      if (p.by === 'assembly') { /* nobody to thank or blame */ } else if (v === 'yes') adjustRelation(s, id, p.by, 3, 'vote'); else if (v === 'no') adjustRelation(s, id, p.by, -3, 'vote');
+      if (p.target && p.target !== id && spec.target === 'nation') adjustRelation(s, id, p.target, v === 'yes' ? -8 : v === 'no' ? 4 : 0, 'vote');
     }
     const what = `${spec.name}${p.target ? ` (${nameOf(s, p.target)})` : ''}`;
     if (!t.passes) { log(s, t.vetoedBy?.length ? `🏛 ${what} was vetoed by ${t.vetoedBy.map((id) => nameOf(s, id)).join(', ')}.` : `🏛 The Assembly rejected ${what}: ${t.yes} for, ${t.no} against.`); continue; }
@@ -152,12 +152,12 @@ function adopt(s: GameState, p: Proposal) {
       if (target) { const fee = money(Math.min(target.res.dev, 8 * priceOf(target))); target.res.dev = money(target.res.dev - fee); }
       break;
     case 'olympics':
-      if (target) { target.culture = (target.culture ?? 0) + 10; target.stability = Math.min(100, stabilityOf(target) + 5); }
+      if (target) { target.culture = (target.culture ?? 0) + 10; steady(target, 5, 'games'); }
       break;
     case 'global_vaccination':
       for (const n of nations(s)) {
         n.res.dev = money(Math.max(0, n.res.dev - 3 * priceOf(n)));
-        n.stability = Math.min(100, stabilityOf(n) + 3);
+        steady(n, 3, 'health');
       }
       if (s.world) s.world.epidemic = undefined;
       break;
@@ -174,7 +174,7 @@ function adopt(s: GameState, p: Proposal) {
       }
       break;
     case 'condemn_aggression':
-      if (target) target.stability = Math.max(5, stabilityOf(target) - 10);
+      if (target) steady(target, -10, 'censure');
       break;
   }
 }
@@ -203,7 +203,7 @@ export function nuclearViolation(s: GameState, pid: string) {
   if (!inForce(s, 'nuclear_test_ban') || sanctioned(s, pid)) return;
   const a = assemblyOf(s);
   a.active.push({ id: newId(s, 'r'), kind: 'sanctions', by: 'assembly', target: pid, from: s.turn, until: s.turn + 8 });
-  for (const n of nations(s)) adjustRelation(s, n.id, pid, -25);
+  for (const n of nations(s)) adjustRelation(s, n.id, pid, -25, 'nuclear');
   systemChat(s, `🏛 ${nameOf(s, pid)} broke the Non-Proliferation Treaty: it is under sanctions for 8 turns.`);
 }
 
@@ -236,12 +236,12 @@ export function worldTurn(s: GameState) {
     const att = s.players.find((x) => x.id === b.attacker), def = s.players.find((x) => x.id === b.defender);
     if (!att || att.isIndependent || !def || def.isIndependent || seen.has(att.id + def.id)) continue;
     seen.add(att.id + def.id);
-    adjustRelation(s, att.id, def.id, -12);
+    adjustRelation(s, att.id, def.id, -12, 'attack');
     rememberAttack(s, att.id, def.id);
     if (inForce(s, 'olympics') && !seen.has('olympic' + att.id)) {
       seen.add('olympic' + att.id);
-      att.stability = Math.max(5, stabilityOf(att) - 8);
-      for (const n of all) adjustRelation(s, n.id, att.id, -10);
+      steady(att, -8, 'truce');
+      for (const n of all) adjustRelation(s, n.id, att.id, -10, 'truce');
       events.push(`${att.name} broke the Olympic truce.`);
     }
   }
@@ -249,7 +249,7 @@ export function worldTurn(s: GameState) {
   for (const a of all) for (const b of all) {
     if (a.id >= b.id) continue;
     const r = relationOf(s, a.id, b.id), base = relationBaseline(s, a, b) + (inForce(s, 'cultural_exchange') ? 5 : 0);
-    adjustRelation(s, a.id, b.id, Math.round((base - r) * 0.08));
+    adjustRelation(s, a.id, b.id, Math.round((base - r) * 0.08), 'time');
   }
 
   // resolutions in force
@@ -258,7 +258,7 @@ export function worldTurn(s: GameState) {
     const host = r.target ? s.players.find((x) => x.id === r.target && x.alive) : undefined;
     switch (r.kind) {
       case 'world_expo':
-        if (host) { host.culture = (host.culture ?? 0) + 3; host.res.dev = money(host.res.dev + 2 * priceOf(host)); host.stability = Math.min(100, stabilityOf(host) + 1); }
+        if (host) { host.culture = (host.culture ?? 0) + 3; host.res.dev = money(host.res.dev + 2 * priceOf(host)); steady(host, 1, 'games'); }
         break;
       case 'cultural_exchange':
         for (const p of all) {
@@ -296,12 +296,12 @@ export function worldTurn(s: GameState) {
   if (w.pollution > 50 && rand(s) < w.pollution / 400) {
     const p = all[Math.floor(rand(s) * all.length)];
     if (p) {
-      p.stability = Math.max(5, stabilityOf(p) - 5);
+      steady(p, -5, 'climate');
       p.res.grain = Math.floor(p.res.grain * 0.75);
       events.push(`A climate disaster struck ${p.name}: harvests lost and people shaken.`);
     }
   }
-  if (w.pollution > 60) for (const p of all) p.stability = Math.max(5, stabilityOf(p) - 1);
+  if (w.pollution > 60) for (const p of all) steady(p, -1, 'climate');
 
   // epidemics
   const prepared = inForce(s, 'pandemic_preparedness') ? 0.5 : 1;
@@ -322,7 +322,7 @@ export function worldTurn(s: GameState) {
         if (rand(s) < 0.35 * prepared * (has(p, 'public_health') ? 0.5 : 1)) { ep.cases[p.id] = s.turn; events.push(`🦠 The epidemic reached ${p.name}.`); }
         continue;
       }
-      p.stability = Math.max(5, stabilityOf(p) - (has(p, 'public_health') ? 1.5 : 3));
+      steady(p, has(p, 'public_health') ? -1.5 : -3, 'epidemic');
       if (s.turn - since >= (has(p, 'vaccines') ? 1 : 3)) { delete ep.cases[p.id]; (ep.recovered ??= []).push(p.id); }
     }
     for (const id of Object.keys(ep.cases)) if (!all.some((p) => p.id === id)) delete ep.cases[id];
@@ -351,7 +351,7 @@ export function openEmbassy(s: GameState, pid: string, nation: string) {
   check(!hasEmbassy(p, nation), 'You already have an embassy there');
   pay(p, embassyCost(p), 'an embassy');
   (p.embassies ??= []).push(nation);
-  adjustRelation(s, pid, nation, 10);
+  adjustRelation(s, pid, nation, 10, 'embassy');
   log(s, `${p.name} opened an embassy in ${o.name}.`);
 }
 
@@ -364,7 +364,7 @@ export function sendAid(s: GameState, pid: string, nation: string, dev: number) 
   const real = dev / priceOf(p);
   o.res.dev = money(o.res.dev + real * priceOf(o));
   p.aidGiven = Math.round(((p.aidGiven ?? 0) + real) * 10) / 10;
-  adjustRelation(s, pid, nation, Math.min(25, real * 2));
+  adjustRelation(s, pid, nation, Math.min(25, real * 2), 'aid');
   log(s, `${p.name} sent ${money(dev)} in aid to ${o.name}.`);
 }
 
@@ -373,8 +373,8 @@ export function denounce(s: GameState, pid: string, nation: string) {
   const p = getPlayer(s, pid), o = otherNation(s, pid, nation);
   check((p.denounced?.[nation] ?? -99) < s.turn - 1, 'You denounced them very recently');
   (p.denounced ??= {})[nation] = s.turn;
-  adjustRelation(s, pid, nation, -20);
-  o.stability = Math.max(5, stabilityOf(o) - 2);
+  adjustRelation(s, pid, nation, -20, 'denounced');
+  steady(o, -2, 'denounced');
   log(s, `📢 ${p.name} publicly denounced ${o.name}.`);
 }
 

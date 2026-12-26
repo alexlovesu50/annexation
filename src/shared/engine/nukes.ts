@@ -161,7 +161,7 @@ export function detonate(s: GameState, tile: number, by: string) {
 /** The world turns against whoever uses a nuclear weapon, the nations under the cloud most of all. */
 function condemn(s: GameState, tile: number, by: string) {
   const hit = new Set([tile, ...TILES[tile].neighbors].flatMap((t) => [...cityOwners(s, t), ...(t === tile ? unitsAt(s, t).map((u) => u.owner) : [])]));
-  for (const o of s.players) if (!o.isIndependent && o.alive && o.id !== by) adjustRelation(s, o.id, by, -(hit.has(o.id) ? NUKE_USE_ANGER.hit : NUKE_USE_ANGER.others));
+  for (const o of s.players) if (!o.isIndependent && o.alive && o.id !== by) adjustRelation(s, o.id, by, -(hit.has(o.id) ? NUKE_USE_ANGER.hit : NUKE_USE_ANGER.others), 'nuclear');
   const victim = [...hit].find((o) => o !== by);
   recordStrike(s, by, victim);
   news(s, { kind: 'nuke_strike', a: by, b: victim, tone: -1, tile });

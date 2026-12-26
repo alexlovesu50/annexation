@@ -4,7 +4,7 @@
 import type { GameState, SignatureInput, Treaty, TreatyKind } from '../types';
 import { news } from './helpers';
 import { activeHumans, check, getPlayer, log, newId, systemChat, unfriendlyOwners } from './helpers';
-import { stabilityOf } from './finance';
+import { steady } from './finance';
 import { TREATIES, adjustRelation, alliesOf, bound } from './worldrules';
 
 const DRAFT_TURNS = 2;       // an unsigned draft lapses after this many turns
@@ -62,7 +62,7 @@ export function signTreaty(s: GameState, pid: string, treatyId: string, sig: Sig
     t!.status = 'in_force';
     t!.from = s.turn;
     t!.until = s.turn + TREATIES[t!.kind].turns;
-    for (const a of t!.parties) for (const b of t!.parties) if (a < b) adjustRelation(s, a, b, t!.kind === 'peace' ? 10 : 6);
+    for (const a of t!.parties) for (const b of t!.parties) if (a < b) adjustRelation(s, a, b, t!.kind === 'peace' ? 10 : 6, 'treaty');
     news(s, { kind: 'treaty', a: t!.parties[0], b: t!.parties[1], tone: 1, tag: t!.kind });
     log(s, `📜 ${list(s, t!.parties)} signed a ${TREATIES[t!.kind].name} (until turn ${t!.until}).`);
     systemChat(s, `📜 Signed: ${TREATIES[t!.kind].name} between ${list(s, t!.parties)}, in force until turn ${t!.until}.`);
@@ -74,7 +74,7 @@ export function declineTreaty(s: GameState, pid: string, treatyId: string) {
   check(t && t.status === 'draft' && t.parties.includes(pid), 'No such draft');
   t!.status = 'ended';
   t!.ended = { how: 'declined', by: pid, turn: s.turn };
-  if (t!.by !== pid) adjustRelation(s, pid, t!.by, -2);
+  if (t!.by !== pid) adjustRelation(s, pid, t!.by, -2, 'treaty');
   systemChat(s, `📜 ${nameOf(s, pid)} declined the ${TREATIES[t!.kind].name}.`, t!.parties.filter((x) => x !== pid));
 }
 
@@ -85,10 +85,10 @@ export function renounceTreaty(s: GameState, pid: string, treatyId: string) {
   check(t && t.status === 'in_force' && t.parties.includes(pid), 'No such treaty in force');
   t!.status = 'ended';
   t!.ended = { how: 'renounced', by: pid, turn: s.turn };
-  for (const o of t!.parties) if (o !== pid) adjustRelation(s, pid, o, -25);
-  for (const n of activeHumans(s)) if (!t!.parties.includes(n.id)) adjustRelation(s, pid, n.id, -5);
+  for (const o of t!.parties) if (o !== pid) adjustRelation(s, pid, o, -25, 'treaty');
+  for (const n of activeHumans(s)) if (!t!.parties.includes(n.id)) adjustRelation(s, pid, n.id, -5, 'treaty');
   const me = getPlayer(s, pid);
-  me.stability = Math.max(5, stabilityOf(me) - 2);
+  steady(me, -2, 'treaty');
   log(s, `📜 ${me.name} renounced the ${TREATIES[t!.kind].name} with ${list(s, t!.parties.filter((x) => x !== pid))}.`);
   systemChat(s, `📜 ${me.name} renounced the ${TREATIES[t!.kind].name}.`);
 }
@@ -118,7 +118,7 @@ export function treatyTurn(s: GameState) {
     for (const ally of alliesOf(s, b.defender)) {
       if (ally === b.attacker || told.has(ally + b.attacker)) continue;
       told.add(ally + b.attacker);
-      adjustRelation(s, ally, b.attacker, -10);
+      adjustRelation(s, ally, b.attacker, -10, 'ally');
       systemChat(s, `🛡 Your ally ${nameOf(s, b.defender)} was attacked by ${nameOf(s, b.attacker)}.`, [ally]);
     }
   }

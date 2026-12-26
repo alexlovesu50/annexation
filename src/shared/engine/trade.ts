@@ -56,7 +56,7 @@ export function tradeTurn(s: GameState) {
     if (f.tradeHist.length > 40) f.tradeHist.splice(0, f.tradeHist.length - 40);
     if (nominalGdp(p) > 0 && Math.abs(nx) / f.gdp >= 0.08) news(s, { kind: 'trade', a: p.id, n: r2(nx), tone: nx > 0 ? 1 : -1 });
     // standing tariffs keep souring relations a little
-    for (const [id, t] of Object.entries(p.tariffs ?? {})) if (t >= 10) adjustRelation(s, p.id, id, -Math.round(t / 10));
+    for (const [id, t] of Object.entries(p.tariffs ?? {})) if (t >= 10) adjustRelation(s, p.id, id, -Math.round(t / 10), 'tariff');
   }
 }
 
@@ -70,8 +70,8 @@ export function setTariff(s: GameState, pid: string, nation: string, rate: numbe
   if (was === now) return;
   (p.tariffs ??= {})[nation] = now;
   if (!now) delete p.tariffs[nation];
-  if (now > was) adjustRelation(s, pid, nation, -Math.round((now - was) / 2));
-  else adjustRelation(s, pid, nation, Math.round((was - now) / 4));
+  if (now > was) adjustRelation(s, pid, nation, -Math.round((now - was) / 2), 'tariff');
+  else adjustRelation(s, pid, nation, Math.round((was - now) / 4), 'tariff');
   log(s, `🚢 ${p.name} ${now > was ? 'raised' : 'cut'} its tariff on ${o.name} to ${now}%.`);
   news(s, { kind: 'tariff', a: pid, b: nation, n: now, m: was, tone: now > was ? -1 : 1 });
 }

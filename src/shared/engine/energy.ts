@@ -7,7 +7,7 @@
 import { has } from '../tech';
 import type { Energy, GameState, Player, PlantKind } from '../types';
 import { activeHumans, check, getPlayer, log, money, news, pay, priceOf } from './helpers';
-import { finOf, nominalGdp, stabilityOf } from './finance';
+import { finOf, nominalGdp, stabilityOf, steady } from './finance';
 
 export const OIL_BASE = 1.2;
 /** Energy a turn the old grid every nation starts with can make (from oil, 2 energy each). */
@@ -103,7 +103,7 @@ export function energyTurn(s: GameState) {
     e.last = { demand: x.demand, thermal: r2(thermalOut), renewable: r2(x.renewable), nuclear: r2(x.nuclear), oilBurned: r2((burnt.get(p.id) ?? 0) + covered),
       uranium: x.uranium, bought: r2(bought), cost, sold: r2(sold), revenue, short: shortFrac, price };
     if (shortFrac > 0) {
-      p.stability = Math.max(5, Math.round(stabilityOf(p) - shortFrac * 10));
+      steady(p, Math.round(stabilityOf(p) - shortFrac * 10) - stabilityOf(p), 'power');
       if (shortFrac >= 0.15) { log(s, `🔌 ${p.name} ran out of energy: ${Math.round(shortFrac * 100)}% of demand unmet${x.unserved > 0 ? ' (too few power plants)' : ''}. Factories stand still.`); news(s, { kind: 'blackout', a: p.id, n: Math.round(shortFrac * 100), tone: -2 }); }
     }
     (e.hist ??= []).push({ turn: s.turn, demand: x.demand, supply: r2(x.demand - missing), stock: p.res.oil, price });

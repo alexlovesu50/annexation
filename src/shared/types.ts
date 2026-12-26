@@ -240,7 +240,12 @@ export interface Player {
   pathTurn?: number;
   tribute?: number;                // money received this turn from its sphere of influence
   attackedBy?: Record<string, number>; // nation -> last turn it attacked us
+  tally?: { stability?: Record<string, number>; prices?: Record<string, number> };   // what moved them since the last briefing
+  brief?: Brief;                   // the chief of staff's report for this turn (engine/brief.ts)
 }
+export interface BriefFigures { stability: number; inflation: number; approval: number; weariness: number; cities: number; gdp: number; rel: Record<string, number> }
+/** The nation's own figures a turn ago and now; why stability moved, what pushed prices, and why each relation changed. */
+export interface Brief { turn: number; was: BriefFigures; now: BriefFigures; why: Record<string, number>; push: Record<string, number>; relWhy: Record<string, Record<string, number>> }
 export type PlantKind = 'thermal' | 'renewable' | 'nuclear';
 /** Power: plants, how much oil to keep in reserve, and last turn's balance. */
 export interface Energy {
@@ -514,6 +519,7 @@ export interface GameState {
   goldHistory?: number[];
   world?: WorldState;
   relations?: Record<string, number>;   // 'a|b' (ids sorted) -> -100..100
+  relWhy?: Record<string, Record<string, number>>;   // why each of them changed since the last briefing (server only)
   markets?: Record<string, number>;
   settings: GameSettings;
   hostId: string;

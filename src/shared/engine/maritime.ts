@@ -113,7 +113,7 @@ export function buildMarine(s: GameState, pid: string, tile: number, kind: Marin
   (ts.marine ??= []).push({ owner: pid, kind });
   const rivals = claim.filter((o) => o !== pid);
   if (rivals.length && !inForce(s, 'law_of_the_sea')) {
-    for (const o of rivals) adjustRelation(s, pid, o, -6);
+    for (const o of rivals) adjustRelation(s, pid, o, -6, 'sea');
     log(s, `⚓ ${p.name} put a ${MARINE_LABEL[kind]} into the disputed waters of ${TILES[tile].name}, claimed also by ${rivals.map((o) => getPlayer(s, o).name).join(', ')}.`);
   } else log(s, `⚓ ${p.name} put a ${MARINE_LABEL[kind]} to work in ${TILES[tile].name}.`);
 }
@@ -159,7 +159,7 @@ export function establishLane(s: GameState, pid: string, to: string) {
   check(path, `No sea route between your coasts and ${q.name}'s`);
   pay(p, LANE_COST, 'a merchant fleet');
   (p.lanes ??= []).push({ id: newId(s, 'lane'), to, path: path!, est: s.turn });
-  adjustRelation(s, pid, to, 4);
+  adjustRelation(s, pid, to, 4, 'trade');
   log(s, `🚢 ${p.name} opened a sea lane to ${q.name} (${path!.length} sea territories).`);
 }
 export function closeLane(s: GameState, pid: string, laneId: string) {
@@ -218,7 +218,7 @@ export function maritimeTurn(s: GameState) {
       const by = blockadedBy(s, t, m.owner);
       if (by) { (p.marineBlocked ??= []).push(t); continue; }
       if (m.kind === 'fishery') p.res.grain += MARINE_YIELD.fishery; else p.res.oil += MARINE_YIELD.rig;
-      if (!inForce(s, 'law_of_the_sea')) for (const o of claim) if (o !== m.owner && !friction.has(m.owner + o + t)) { friction.add(m.owner + o + t); adjustRelation(s, m.owner, o, -1); }
+      if (!inForce(s, 'law_of_the_sea')) for (const o of claim) if (o !== m.owner && !friction.has(m.owner + o + t)) { friction.add(m.owner + o + t); adjustRelation(s, m.owner, o, -1, 'sea'); }
     }
   });
   // 3. merchant shipping: income, and pirate attacks on unescorted stretches

@@ -4,7 +4,7 @@ import { rand } from '../rng';
 import { has } from '../tech';
 import type { GameState, MigrationPolicy, Party, Player, Society } from '../types';
 import { activeHumans, check, cityTotal, getPlayer, log, news } from './helpers';
-import { finOf, stabilityOf } from './finance';
+import { finOf, stabilityOf, steady } from './finance';
 
 export const ELECTION_EVERY = 8;   // two years
 const round = (x: number, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
@@ -121,17 +121,17 @@ export function societyTurn(s: GameState) {
       : q.weariness * 0.8;
     if (q.mobilised) q.weariness += 1.5;
     q.weariness = round(clamp(q.weariness, 0, 100), 1);
-    if (q.weariness > 30) p.stability = Math.max(5, stabilityOf(p) - (q.weariness - 30) / 25);
-    if (q.party === 'left') p.stability = Math.min(100, stabilityOf(p) + 0.5);
-    if (q.party === 'right') p.stability = Math.max(5, stabilityOf(p) - 0.3);
-    if (q.foreign > 0.15) p.stability = Math.max(5, stabilityOf(p) - (q.foreign - 0.15) * 10);
+    if (q.weariness > 30) steady(p, -(q.weariness - 30) / 25, 'war');
+    if (q.party === 'left') steady(p, 0.5, 'party');
+    if (q.party === 'right') steady(p, -0.3, 'party');
+    if (q.foreign > 0.15) steady(p, -(q.foreign - 0.15) * 10, 'migration');
     // the press: above PRESS_AGITATION a free press can whip up the public; crackdowns hurt by how hard they are, and linger
     if (q.press > PRESS_AGITATION && rand(s) < (q.press - PRESS_AGITATION) / 30) {
       q.frenzy = s.turn;
-      p.stability = Math.max(5, stabilityOf(p) - 3);
+      steady(p, -3, 'frenzy');
       news(s, { kind: 'frenzy', a: p.id, tone: -1 });
     }
-    if ((q.repress ?? 0) > 0) { p.stability = Math.max(5, stabilityOf(p) - q.repress! / 20); q.repress = q.repress! < 1 ? 0 : round(q.repress! * 0.5, 1); }
+    if ((q.repress ?? 0) > 0) { steady(p, -q.repress! / 20, 'press'); q.repress = q.repress! < 1 ? 0 : round(q.repress! * 0.5, 1); }
     p.stability = Math.round(stabilityOf(p));
     if (q.weariness >= 50 && fought) news(s, { kind: 'protest', a: p.id, n: Math.round(q.weariness), tone: -2 });
 
@@ -141,7 +141,7 @@ export function societyTurn(s: GameState) {
     const target = clamp(52 + Object.values(d).reduce((a, b) => a + b, 0), 5, 95);
     q.approval = round(clamp(q.approval + (target - q.approval) * 0.35, 0, 100), 1);
     // a trusted government keeps the peace; a despised one loses the streets
-    p.stability = Math.round(clamp(stabilityOf(p) + clamp((q.approval - 50) / 25, -1.5, 1), 5, 100));
+    steady(p, clamp((q.approval - 50) / 25, -1.5, 1), 'approval'); p.stability = Math.round(stabilityOf(p));
     if (p.intel?.gridDown) p.intel.gridDown = undefined;
 
     // elections every two years
@@ -171,10 +171,10 @@ function election(s: GameState, p: Player) {
     // the opposition takes over: from the centre, whichever side is further from the old government's mistakes
     q.party = was === 'centre' ? (q.weariness > 30 || (finOf(p).inflation ?? 0) > 5 ? 'left' : 'right') : was === 'left' ? (rand(s) < 0.6 ? 'right' : 'centre') : (rand(s) < 0.6 ? 'left' : 'centre');
     q.approval = 60;
-    p.stability = Math.max(5, stabilityOf(p) - 4);
+    steady(p, -4, 'election');
     log(s, `🗳 ${p.name}: the government lost the election (${share.toFixed(0)}%). The ${q.party} opposition takes power.`);
   } else {
-    if (rigged) p.stability = Math.max(5, stabilityOf(p) - 3);
+    if (rigged) steady(p, -3, 'election');
     q.approval = Math.min(100, q.approval + 4);
     log(s, `🗳 ${p.name}: the ${was} government was ${rigged ? 'declared re-elected' : 're-elected'} (${share.toFixed(0)}%).`);
   }
@@ -202,7 +202,7 @@ export function setPress(s: GameState, pid: string, level: number) {
   // any crackdown shakes the country, by how hard it is (not how low the press ends up), and the shock lingers
   const cut = was - q.press;
   if (cut > 0) {
-    p.stability = Math.max(5, stabilityOf(p) - Math.round(cut / 5));
+    steady(p, -Math.round(cut / 5), 'press');
     q.repress = (q.repress ?? 0) + cut;
     q.approval = Math.max(0, q.approval - cut / 4);
     if (cut >= 5) news(s, { kind: 'censorship', a: pid, n: q.press, tone: -1 });

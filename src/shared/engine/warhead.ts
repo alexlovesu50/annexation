@@ -42,7 +42,7 @@ export function testNuke(s: GameState, pid: string) {
   w.tests++;
   if (worked) w.ok++;
   // an underground blast shows on every seismograph on earth
-  for (const o of s.players) if (!o.isIndependent && o.alive && o.id !== pid) adjustRelation(s, o.id, pid, -NUKE_TEST_ANGER);
+  for (const o of s.players) if (!o.isIndependent && o.alive && o.id !== pid) adjustRelation(s, o.id, pid, -NUKE_TEST_ANGER, 'nuclear');
   const said = worked ? `☢ ${p.name} carried out a nuclear test in ${TILES[site].name}. It worked.` : `☢ ${p.name} carried out a nuclear test in ${TILES[site].name}. It fizzled.`;
   log(s, said); systemChat(s, said);
   news(s, { kind: 'nuke_test', a: pid, tone: -1, tile: site, n: w.ok, tag: worked ? 'ok' : 'fail' });

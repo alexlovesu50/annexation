@@ -7,11 +7,14 @@ import type { ArtKind, GameState, Player, ResolutionKind, TreatyKind } from '../
 // ---------- relations ----------
 const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 export const relationOf = (s: GameState, a: string, b: string) => (a === b ? 100 : s.relations?.[key(a, b)] ?? 0);
-export function adjustRelation(s: GameState, a: string, b: string, d: number) {
+/** `why` names the cause for the chief of staff's report. */
+export function adjustRelation(s: GameState, a: string, b: string, d: number, why = 'other') {
   if (a === b) return;
   s.relations ??= {};
   const k = key(a, b);
-  s.relations[k] = Math.round(Math.max(-100, Math.min(100, (s.relations[k] ?? 0) + d)));
+  const was = s.relations[k] ?? 0;
+  s.relations[k] = Math.round(Math.max(-100, Math.min(100, was + d)));
+  if (s.relations[k] !== was) { const w = ((s.relWhy ??= {})[k] ??= {}); w[why] = (w[why] ?? 0) + s.relations[k] - was; }
 }
 export const hasEmbassy = (p: Player, other: string) => !!p.embassies?.includes(other);
 /** Where relations settle without new events: embassies on both or either side keep them warmer. */

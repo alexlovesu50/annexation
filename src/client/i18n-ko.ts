@@ -428,6 +428,7 @@ export const KO: Record<string, string> = {
   "Banks": "은행",
   "Control of the skies and seas": "제공권·제해권",
   "Nuclear": "핵",
+  "The side panel: Command for what to do now, then Nation, Economy, Military, Diplomacy and News. The handbook in the settings explains every step.": "옆 패널: 명령은 지금 할 일, 그다음은 국가·경제·군사·외교·소식이에요. 설정의 안내서에서 단계마다 자세히 볼 수 있어요.",
   "money": "자금",
   "nothing": "없음",
   "Military power": "군사 강국",

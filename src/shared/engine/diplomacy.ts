@@ -65,7 +65,7 @@ export function respondTrade(s: GameState, pid: string, tradeId: string, accept:
   validateBundle(s, t.to, t.take);
   transfer(s, t.from, t.to, t.give);
   transfer(s, t.to, t.from, t.take);
-  adjustRelation(s, t.from, t.to, inForce(s, 'free_trade') ? 8 : 4);
+  adjustRelation(s, t.from, t.to, inForce(s, 'free_trade') ? 8 : 4, 'trade');
   log(s, `${nameOf(s, t.from)} and ${nameOf(s, t.to)} completed a trade.`);
   systemChat(s, `Trade accepted by ${nameOf(s, pid)}.`, [t.from, t.to]);
 }

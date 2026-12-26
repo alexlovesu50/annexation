@@ -34,7 +34,7 @@ export function missileAlarm(s: GameState) {
       p.alarmed![k] = [...(known ?? []), ...fresh];
       if (!known) news(s, { kind: 'missile_dev', a: p.id, tone: -1, n: fresh.length, tag: k });
       if (!fresh.length) continue;
-      for (const o of fresh) adjustRelation(s, o, p.id, -MISSILE_ANGER[k]);
+      for (const o of fresh) adjustRelation(s, o, p.id, -MISSILE_ANGER[k], 'missile');
       const names = fresh.map((o) => s.players.find((x) => x.id === o)!.name).join(', ');
       const said = known ? `🚀 Now within range of ${p.name}'s ${k}: ${names}. Relations −${MISSILE_ANGER[k]}.`
         : `🚀 ${p.name} developed the ${k}. Nations in range: ${names}. Relations −${MISSILE_ANGER[k]}.`;

@@ -7,7 +7,7 @@ import { rand } from '../rng';
 import { TECH, canResearch, has } from '../tech';
 import type { GameState, Intel, Player, SpyFinding, SpyOp } from '../types';
 import { check, getPlayer, log, news, pay } from './helpers';
-import { finOf, stabilityOf } from './finance';
+import { finOf, steady } from './finance';
 import { societyOf } from './society';
 import { adjustRelation } from './worldrules';
 
@@ -73,9 +73,9 @@ export function spyOp(s: GameState, pid: string, nation: string, op: SpyOp) {
   (i.ops ??= []).push({ turn: s.turn, op, target: t.id, ok, caught, ...(Object.keys(got).length ? { got } : {}) });
   if (i.ops.length > 30) i.ops.splice(0, i.ops.length - 30);
   if (caught) {
-    adjustRelation(s, pid, nation, op === 'meddle' || spec.cyber ? -30 : -20);
+    adjustRelation(s, pid, nation, op === 'meddle' || spec.cyber ? -30 : -20, 'spy');
     if (!spec.cyber) i.nets[t.id] = Math.max(0, (i.nets[t.id] ?? 0) - 1);
-    t.stability = Math.min(100, stabilityOf(t) + 2);                         // the country rallies
+    steady(t, 2, 'rally');                         // the country rallies
     const ti = intelOf(t);
     (ti.ops ??= []).push({ turn: s.turn, op, target: t.id, ok, caught: true, by: pid });
     log(s, `🕵 ${t.name} caught ${p.name} ${spec.cyber ? 'behind a cyber attack' : 'spying'} (${spec.name.toLowerCase()}).`);

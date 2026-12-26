@@ -827,4 +827,5 @@ export const ROWS: Row[] = [
   ["{#n} units", "유닛 {#n}개"],
   ["{#n} cities in {T}", "{T}의 도시 {#n}개"],
   ["From turn 5, choose a national path here: military power, trading neutral, culture and science, or self-reliance. The choice is for good and decides which victories are open to you.", "5턴부터 여기서 국가 노선을 고를 수 있어요: 군사 강국, 무역 중립국, 문화·과학국, 자립국. 한 번 고르면 바꿀 수 없고, 열리는 승리가 달라져요."],
+  ["+{#n} more city tiles", "외 도시 {#n}곳"],
 ];

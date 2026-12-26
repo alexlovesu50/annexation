@@ -10,7 +10,7 @@ import { flushSync } from 'react-dom';
 import { IntelTab } from './IntelTab';
 import { SectionNav, useScrollMemory } from './SideScroll';
 import { CrisisCards, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
-import { useLayoutEffect, Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useLayoutEffect, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { padOf } from '../shared/engine/space';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ICBM_STEP, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
@@ -47,7 +47,11 @@ import { MoveButtons, Pebbles } from './Pebbles';
 import { t as tr } from './i18n';
 import { markSeen, wasSeen } from './seen';
 import { explainTrade } from '../shared/bot/personality';
-import { TUTORIALS, Tutorial, replayTutorial, type TutId } from './tutorial';
+import { TUTORIALS, Tutorial, muteTips, playedBefore, replayTutorial, type TutId } from './tutorial';
+import { ElenaCard } from './guide/ElenaCard';
+import { Story } from './guide/Story';
+import { keep, useKept } from './guide/state';
+import type { Go } from './guide/brief';
 import { useBack } from './back';
 import { PathPanel } from './PathPanel';
 import { fx } from '../shared/engine/finance';
@@ -105,6 +109,7 @@ function reachOf(s: GameState, u: Unit) {
   if (!r) { r = reachAll(s, u); m.set(k, r); }
   return r;
 }
+const Handbook = lazy(() => import('./guide/Handbook').then((m) => ({ default: m.Handbook })));
 export function Game({ s, me }: { s: GameState; me: string }) {
   const p = s.players.find((x) => x.id === me)!;
   setPriceLevel((p?.fin?.priceLevel ?? 1) * (p ? rushOf(p) : 1));
@@ -291,6 +296,16 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     setTab(r.tab); setFolded(false);
     if (r.el) setTimeout(() => { const el = document.querySelector(r.el!); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('flash'); setTimeout(() => el?.classList.remove('flash'), 1600); }, 120);
   };
+  // the chief of staff's card and the handbook lead to the place where a thing is done
+  const goFor = (g: Go) => {
+    if (g.tile !== undefined) { setTab('command'); window.dispatchEvent(new CustomEvent('annex:flyto', { detail: g.tile })); return; }
+    if (g.econ) setEconView(g.econ);
+    if (g.tab === 'command') setSel(null);
+    goTo(g);
+  };
+  const [book, setBook] = useState(false);
+  useEffect(() => { const h = () => setBook(true); window.addEventListener('annex:handbook', h); return () => window.removeEventListener('annex:handbook', h); }, []);
+  const kept = useKept(), opening = !kept.story && (s.phase.startsWith('setup') || s.turn <= 1) && s.phase !== 'gameover';
   const toastFrom = useRef<number | null>(null);
   useEffect(() => {
     const lastId = s.chat.at(-1)?.id ?? 0;
@@ -428,6 +443,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab !== 'command' && tab !== 'chat' && <SectionNav key={tab} id={tab} box={bodyRef} />}
             {tab === 'command' && (
               <>
+                {sel === null && <ElenaCard s={s} p={p} go={goFor} />}
                 {sel === null && <CrisisCards s={s} p={p} />}
                 {sel === null && <TurnGuide s={s} p={p} hasSel={false} />}
                 {sel !== null && <TilePanel s={s} p={p} tile={sel} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
@@ -448,6 +464,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           </div></>}
         </div>
       </div>
+      {book && <Suspense fallback={null}><Handbook s={s} p={p} go={goFor} onClose={() => setBook(false)} /></Suspense>}
+      {opening && <Story s={s} p={p} onDone={(guide) => { if (guide === false) muteTips(); keep({ story: true, guide: guide ?? !playedBefore() ? 'on' : 'over' }); }} />}
       <Tutorial id="welcome" />
       {s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}
       {s.negotiation?.endsAt && <Tutorial id="negotiation" />}
@@ -488,7 +506,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} aria-label={`${label} ${p.res[k]}`} data-tip={(RES_HELP[k].startsWith(label) ? RES_HELP[k] : `${label}: ${RES_HELP[k]}`) + (low && k === 'dev' ? `\nUpkeep due now: ${dueNow} — you are ${dueNow - p.res.dev} short.` : '') + (food ? `
 🌾 Your people eat ${food.need} a turn; a secure reserve is ${food.target} (${RESERVE_TURNS} turns).${p.hunger ? ` Hunger: ${p.hunger} short last turn — import grain.` : p.res.grain < food.target ? ' Reserve is low.' : ''}` : '')}>
         <Icon n={k} size={17} /><b><Odo value={p.res[k]} format={compact} /></b>
-        {sh && <i key={sh.at} className="shortbubble">{sh.need > 0 ? `need +${sh.need}` : 'need more'}</i>}
+        {sh && shorts[k] && <i key={sh.at} className="shortbubble">{sh.need > 0 ? `need +${sh.need}` : 'need more'}</i>}
       </span>
     );
   };
@@ -559,7 +577,7 @@ function useReadFor(text: string, ms: number, never: boolean, once: boolean) {
     setDone('');
     let left = ms;
     const id = setInterval(() => {
-      if (document.hidden || document.querySelector('.toastcard, .intro, .bscreen, .modal-back, .tut')) return;
+      if (document.hidden || document.querySelector('.toastcard, .intro, .story, .bscreen, .modal-back, .tut')) return;
       left -= 250;
       if (left <= 0) { clearInterval(id); if (once) markSeen(text); setDone(text); }
     }, 250);
@@ -602,7 +620,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   if (s.phase === 'econ_purchase') {
     if (p.capitalGeneral) parts.push(<div key="cap" className="section"><h3><Icon n="flag" size={14} />Capital</h3><button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button></div>);
     const ready = recruitTiles(s, p);
-    parts.push(<div key="recruit" className="section"><h3><Icon n="people" size={14} />Recruit</h3>
+    parts.push(<div key="recruit" className="section recruit"><h3><Icon n="people" size={14} />Recruit</h3>
       <RushNote p={p} />
       {ready.length ? <>
         <span style={{ fontSize: 12 }}>You can afford new units. Pick a city tile:</span>

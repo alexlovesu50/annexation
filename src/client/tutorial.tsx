@@ -2,6 +2,7 @@
 // the one for the screen in front. Seen cards are remembered on this device.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { forgetSeen } from './seen';
+import { Portrait } from './guide/Portrait';
 
 interface Tut { title: string; steps: string[]; prio: number }
 
@@ -14,7 +15,7 @@ export const TUTORIALS = {
     'Drag to turn the globe, scroll or pinch to zoom. Tap a territory to see its terrain, resources, cities and units.',
     'The top bar shows your resources. Hover or tap a chip to learn what it is for. "?" replays these tips.',
     'Each turn has an economic phase (collect, pay upkeep, buy) and a military phase (move, fight). Most steps end when every player presses Ready.',
-    'The side panel: Command for what to do now, Nation for your country, Trade and Chat for diplomacy, Log for history.'] },
+    'The side panel: Command for what to do now, then Nation, Economy, Military, Diplomacy and News. The handbook in the settings explains every step.'] },
   setup_capitals: { prio: 0, title: 'Choose your capital', steps: [
     'Pick a highlighted territory for your capital. It is where your nation starts.',
     'Your buying range spreads from the capital, so pick land near resources (switch to Terrain view to see them).'] },
@@ -102,6 +103,10 @@ function close(id: TutId, all = false) {
   emit();
 }
 
+/** Did this device already play before the story existed? */
+export const playedBefore = () => seen.has('econ_purchase');
+export function muteTips() { off = true; localStorage.setItem(OFF, '1'); emit(); }
+
 /** Replays the tutorial of the screen in front (the most important one open). */
 export function replayTutorial() {
   let best: TutId | null = null;
@@ -126,7 +131,7 @@ function TutCard({ id }: { id: TutId }) {
   const last = i >= t.steps.length - 1;
   return (
     <div className="tut" role="dialog" aria-label={t.title}>
-      <div className="tut-head"><b>💡 {t.title}</b><span className="muted">{i + 1}/{t.steps.length}</span></div>
+      <div className="tut-head"><b><Portrait size={26} />{t.title}</b><span className="muted">{i + 1}/{t.steps.length}</span></div>
       <p>{t.steps[i]}</p>
       <div className="tut-foot">
         <button className="small linkish" onClick={() => close(id, true)}>Turn off tips</button>

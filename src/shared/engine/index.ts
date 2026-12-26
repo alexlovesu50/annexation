@@ -234,8 +234,8 @@ export function tick(state: GameState, now: number): GameState | null {
 /** Another nation as outsiders may know it. Its stores and finances are open (trade and market screens show them);
  *  its spying, its laboratories and an AI's private conversations are not. Allies share what their agents watch. */
 function withoutSecrets(p: Player, ally: boolean): Player {
-  if (!p.intel && !p.projects && !p.botMemory) return p;
-  const o: Player = { ...p, projects: undefined };
+  if (!p.intel && !p.projects && !p.botMemory && !p.brief && !p.tally) return p;
+  const o: Player = { ...p, projects: undefined, brief: undefined, tally: undefined };
   if (p.intel) o.intel = { nets: {}, cyber: p.intel.cyber, gridDown: p.intel.gridDown, airDown: p.intel.airDown, watch: ally ? p.intel.watch : undefined };
   if (p.botMemory) o.botMemory = { ...p.botMemory, talk: undefined, focus: undefined };
   return o;
@@ -244,6 +244,7 @@ function withoutSecrets(p: Player, ally: boolean): Player {
 /** Hide information a player should not see (opponents' hidden battle setups, others' private chat & trades). */
 export function redactFor(state: GameState, pid: string): GameState {
   const s: GameState = { ...state };
+  s.relWhy = undefined;
   s.rngState = 0; // knowing it would tell every future roll of the dice
   const friends = new Set(alliesOf(state, pid));
   s.players = state.players.map((p) => (p.id === pid ? p : withoutSecrets(p, friends.has(p.id))));

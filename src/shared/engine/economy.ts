@@ -18,6 +18,7 @@ import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, gra
 import { checkVictory, trackVictory } from './victory';
 import { clearMarineNotes, maritimeTurn } from './maritime';
 import { onPath } from '../paths';
+import { briefTurn } from './brief';
 import { pathTurn, rememberAttack } from './paths';
 import { feedNations } from './food';
 import { referendumTurn } from './referendum';
@@ -55,6 +56,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   treatyTurn(s);
   // combat supplies owed from last turn come out of the new income first
   for (const p of s.players) if (p.warDebt) { const pay = Math.min(p.res.dev, p.warDebt); p.res.dev = money(p.res.dev - pay); p.warDebt = money(p.warDebt - pay); if (!p.warDebt) p.warDebt = undefined; }
+  briefTurn(s);
   trackVictory(s);
   if (checkVictory(s)) return;
   setSubphase(s, 'econ_reconstitute');

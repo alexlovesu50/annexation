@@ -153,7 +153,7 @@ export function fireMissile(s: GameState, pid: string, missileId: string, target
   check(victim, 'No enemy there to strike');
   const kind = m!.kind, from = m!.tile, me = nameOf(s, pid), them = nameOf(s, victim!), where = TILES[target].name;
   delete s.missiles![missileId];
-  adjustRelation(s, victim!, pid, -10);
+  adjustRelation(s, victim!, pid, -10, 'attack');
   rememberAttack(s, pid, victim!);
   const ev = { from, to: target, owner: pid, victim: victim!, kind, turn: s.turn, result: '' };
   (s.missileEvents ??= []).push(ev);

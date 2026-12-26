@@ -1679,6 +1679,7 @@ export const WORDS: Record<string, string> = {
   "Marble Temple": "Мраморный храм",
   "money": "средства",
   "nothing": "ничего",
+  "The side panel: Command for what to do now, then Nation, Economy, Military, Diplomacy and News. The handbook in the settings explains every step.": "Боковая панель: «Команда» для текущих дел, далее страна, экономика, армия, дипломатия и новости. Справочник в настройках объясняет каждый этап.",
 };
 
 /** Sentences with names and numbers in them, and the words of the newspapers (see shared/phrases.ts). */
@@ -3215,6 +3216,7 @@ export const ROWS: Row[] = [
   ["{A} wins — annexed every strategic resource!", "{A} побеждает: все стратегические ресурсы присоединены!"],
   ["{#n} cities in {T}", "Городов: {#n} ({T})"],
   ["From turn 5, choose a national path here: military power, trading neutral, culture and science, or self-reliance. The choice is for good and decides which victories are open to you.", "С 5-го хода здесь можно выбрать путь страны: военная держава, торговый нейтрал, культура и наука или опора на себя. Выбор навсегда и определяет, какие победы вам открыты."],
+  ["+{#n} more city tiles", "и ещё городов: {#n}"],
   ["Map options", "Параметры карты"],
   ["Message…", "Сообщение…"],
   ["Close lane", "Закрыть путь"],

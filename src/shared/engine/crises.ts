@@ -4,7 +4,7 @@
 import { rand } from '../rng';
 import type { Crisis, CrisisKind, GameState, Player } from '../types';
 import { activeHumans, check, getPlayer, log, money, news, newId, priceOf } from './helpers';
-import { finOf, nominalGdp, stabilityOf } from './finance';
+import { finOf, nominalGdp, stabilityOf, steady } from './finance';
 import { societyOf } from './society';
 import { adjustRelation, relationOf } from './worldrules';
 
@@ -97,7 +97,7 @@ function start(s: GameState, kind: CrisisKind, nations: string[], origin?: strin
   // what happens to everyone concerned straight away
   for (const id of nations) {
     const p = getPlayer(s, id), q = societyOf(p);
-    const st = (d: number) => { p.stability = Math.max(5, Math.min(100, stabilityOf(p) + d)); };
+    const st = (d: number) => steady(p, d, 'crisis');
     switch (kind) {
       case 'oil_shock': s.oilShockUntil = s.turn + 2; break;
       case 'financial_crisis': mk(id, 0.88); break;
@@ -154,7 +154,7 @@ export function respondCrisis(s: GameState, pid: string, id: string, choice: str
 function choose(s: GameState, c: Crisis, pid: string, choice: string) {
   const p = getPlayer(s, pid), f = finOf(p), q = societyOf(p);
   const spend = (dev: number) => { const x = Math.min(p.res.dev, dev * priceOf(p)); p.res.dev = money(p.res.dev - x); return x; };
-  const st = (d: number) => { p.stability = Math.max(5, Math.min(100, stabilityOf(p) + d)); };
+  const st = (d: number) => steady(p, d, 'crisis');
   switch (`${c.kind}.${choice}`) {
     case 'oil_shock.ride': f.inflation = (f.inflation ?? 2) + 1.5; break;
     case 'oil_shock.release': if (p.res.oil >= 3) p.res.oil -= 3; else f.inflation = (f.inflation ?? 2) + 1.5; break;
@@ -164,18 +164,18 @@ function choose(s: GameState, c: Crisis, pid: string, choice: string) {
     case 'earthquake.rebuild': spend(4); st(2); q.approval = Math.min(100, q.approval + 4); break;
     case 'earthquake.aid': {
       const friends = activeHumans(s).filter((o) => o.id !== pid && relationOf(s, pid, o.id) >= 0);
-      for (const o of friends) { p.res.dev = money(p.res.dev + 2 * priceOf(p)); adjustRelation(s, pid, o.id, 4); }
+      for (const o of friends) { p.res.dev = money(p.res.dev + 2 * priceOf(p)); adjustRelation(s, pid, o.id, 4, 'crisis'); }
       q.approval = Math.max(0, q.approval - 2);
       break;
     }
     case 'breakthrough.keep': p.res.dev = money(p.res.dev + 5 * priceOf(p)); { const t = f.sectors?.tech; if (t) t.idx = Math.round(t.idx * 1.08 * 10) / 10; } break;
-    case 'breakthrough.share': for (const o of activeHumans(s)) if (o.id !== pid) adjustRelation(s, pid, o.id, 8); p.culture = (p.culture ?? 0) + 5; break;
-    case 'refugees.refuse': if (c.origin) adjustRelation(s, pid, c.origin, -3); if (q.party === 'right') q.approval = Math.min(100, q.approval + 2); break;
+    case 'breakthrough.share': for (const o of activeHumans(s)) if (o.id !== pid) adjustRelation(s, pid, o.id, 8, 'crisis'); p.culture = (p.culture ?? 0) + 5; break;
+    case 'refugees.refuse': if (c.origin) adjustRelation(s, pid, c.origin, -3, 'crisis'); if (q.party === 'right') q.approval = Math.min(100, q.approval + 2); break;
     case 'refugees.accept': {
       const n = 0.5;
       q.foreign = (q.foreign * q.pop + n) / (q.pop + n); q.pop += n; q.old = Math.max(0.05, q.old - 0.004);
       st(-1); p.culture = (p.culture ?? 0) + 2;
-      for (const o of activeHumans(s)) if (o.id !== pid) adjustRelation(s, pid, o.id, 4);
+      for (const o of activeHumans(s)) if (o.id !== pid) adjustRelation(s, pid, o.id, 4, 'crisis');
       if (c.origin) { const o = getPlayer(s, c.origin); if (o.soc) o.soc.pop = Math.max(0.5, o.soc.pop - n); }
       break;
     }
@@ -196,7 +196,7 @@ function choose(s: GameState, c: Crisis, pid: string, choice: string) {
     case 'discovery.mine': p.res.iron += 6; p.res.oil += 4; break;
     case 'discovery.sell': p.res.dev = money(p.res.dev + 6 * priceOf(p)); break;
     case 'culture_wave.enjoy': q.approval = Math.min(100, q.approval + 4); break;
-    case 'culture_wave.promote': spend(2); p.culture = (p.culture ?? 0) + 4; for (const o of activeHumans(s)) if (o.id !== pid) adjustRelation(s, pid, o.id, 3); break;
+    case 'culture_wave.promote': spend(2); p.culture = (p.culture ?? 0) + 4; for (const o of activeHumans(s)) if (o.id !== pid) adjustRelation(s, pid, o.id, 3, 'crisis'); break;
     case 'investment.welcome': p.res.dev = money(p.res.dev + 5 * priceOf(p)); f.inflation = (f.inflation ?? 2) + 0.5; break;
     case 'investment.screen': p.res.dev = money(p.res.dev + 2 * priceOf(p)); st(1); break;
     case 'pandemic.open': q.pop *= 0.996; q.approval = Math.max(0, q.approval - 4); st(-1); break;

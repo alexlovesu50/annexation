@@ -8,6 +8,8 @@ import { setTheme, useTheme } from './theme';
 import { RejoinLink } from './RejoinLink';
 import { useAccount } from './account';
 import { DeleteAccount, PrivacyLink } from './Safety';
+import { HOWTO, SETTING, SETTING_TEXT, say } from './guide/say';
+import { keep, useKept } from './guide/state';
 
 type Extra = { onHelp?: () => void; link?: string };
 
@@ -33,6 +35,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
   const lang = getLang();
   const theme = useTheme();
   const account = useAccount();
+  const reports = useKept().brief !== false;
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal settings" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Game settings">
@@ -70,6 +73,11 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
         {onHelp && (
           <section>
             <h4>❓ {'Help'}</h4>
+            <label className="setrow" data-notr>
+              <span className="grow">{say(SETTING)}<small className="muted">{say(SETTING_TEXT)}</small></span>
+              <input type="checkbox" className="switch" checked={reports} onChange={(e) => keep({ brief: e.target.checked })} />
+            </label>
+            <button data-notr onClick={() => { onClose(); window.dispatchEvent(new Event('annex:handbook')); }}>📖 {say(HOWTO)}</button>
             <button onClick={() => { onClose(); onHelp(); }}>{'Explain this screen again'}</button>
           </section>
         )}

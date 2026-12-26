@@ -10,6 +10,7 @@ import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
 import { useBackTrap } from './back';
 import { Tutorial } from './tutorial';
+import { HOWTO, say } from './guide/say';
 import { LangToggle } from './i18n';
 import { setTheme, useTheme } from './theme';
 import { Emblem, Intro } from './Intro';
@@ -19,6 +20,7 @@ import { login, logout, register, useAccount } from './account';
 
 // the game screen (3D globe, battles) loads on demand, so the home screen opens fast on phones
 const loadGame = () => import('./Game');
+const Handbook = lazy(() => import('./guide/Handbook').then((m) => ({ default: m.Handbook })));
 const Game = lazy(() => loadGame().then((m) => ({ default: m.Game })));
 
 export function App() {
@@ -46,6 +48,7 @@ function Home() {
   const [room, setRoom] = useState(new URLSearchParams(location.search).get('join') ?? '');
   const remember = () => localStorage.setItem('annexation-name', name);
   const account = useAccount();
+  const [book, setBook] = useState(false);
   useEffect(() => { if (account && !name) setName(localStorage.getItem('annexation-name') ?? account.name); }, [account]); // eslint-disable-line
   return (
     <div className="center">
@@ -65,7 +68,8 @@ function Home() {
         </div>
         <SavedGames key={account?.name ?? '-'} />
         <InstallApp />
-        <div className="homefoot"><PrivacyLink /></div>
+        <div className="homefoot"><button className="linkish" data-notr onClick={() => setBook(true)}>📖 {say(HOWTO)}</button><PrivacyLink /></div>
+        {book && <Suspense fallback={null}><Handbook onClose={() => setBook(false)} /></Suspense>}
       </div>
     </div>
   );

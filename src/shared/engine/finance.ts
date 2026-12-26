@@ -31,6 +31,17 @@ export function finOf(p: Player): Finance {
   return p.fin;
 }
 export const stabilityOf = (p: Player) => p.stability ?? STABILITY_BASE;
+/** Raise or lower public order (5-100) and note why, for the chief of staff's report. */
+export function steady(p: Player, d: number, why: string) {
+  const was = stabilityOf(p);
+  p.stability = Math.max(5, Math.min(100, was + d));
+  blame(p, why, p.stability - was);
+}
+function blame(p: Player, why: string, d: number) {
+  if (!d) return;
+  const t = ((p.tally ??= {}).stability ??= {});
+  t[why] = (t[why] ?? 0) + d;
+}
 export const debtOf = (p: Player) => money((p.fin?.bonds ?? []).reduce((a, b) => a + b.amount, 0));
 export const inflationOf = (p: Player) => p.fin?.inflation ?? INFLATION_TARGET;
 export const rateOf = (p: Player) => (has(p, 'central_bank') ? finOf(p).policyRate : NEUTRAL_RATE);
@@ -459,6 +470,7 @@ export function financeTurn(s: GameState) {
     const f = finOf(p);
     // 0. inflation (yearly %): last turn's rate, borrowing, money creation, war and the currency push it; it moves gradually
     const d = inflationDrivers(s, p);
+    (p.tally ??= {}).prices = d;
     const push = INFLATION_TARGET + d.rate + d.borrowing + d.money + d.war + d.currency + d.boom + d.credit + d.rush + d.energy + d.tariffs;
     f.inflation = round2(Math.max(-3, Math.min(40, 0.6 * inflationOf(p) + 0.4 * push)));
     f.priceLevel = Math.round(priceOf(p) * (1 + f.inflation / 100 / TURNS_PER_YEAR) * 10000) / 10000;
@@ -485,7 +497,7 @@ export function financeTurn(s: GameState) {
       // cannot repay: rolled over at a distressed rate
       const rate = round1(yieldQuote(s, p, b.amount) + 2);
       b.rate = rate; b.issued = s.turn; b.due = s.turn + BOND_TERM;
-      p.stability = Math.max(5, stabilityOf(p) - 3);
+      steady(p, -3, 'debt');
       systemChat(s, `A bond of ${b.amount} matured and could not be repaid: rolled over at ${rate}%.`, [p.id]);
     }
     // 1b. the banks: lending and deposit rates, household loans, delinquencies
@@ -499,16 +511,17 @@ export function financeTurn(s: GameState) {
     f.cityLoss = lost; f.lastCities = cities;
     const rate = rateOf(p);
     let st = stabilityOf(p);
+    const add = (d: number, why: string) => { st += d; blame(p, why, d); };
     // drifts toward a calm level that culture raises (up to +20)
     const calm = STABILITY_BASE + (onPath(p, 'self') ? 5 : 0) + Math.min(20, (p.culture ?? 0) / 12);
-    st += (calm - st) * (0.1 + (has(p, 'philosophy') ? 0.05 : 0));
-    st -= lost * 4; st += Math.min(3, gained);
-    st -= Math.max(0, Math.abs(rate - NEUTRAL_RATE) - 3) * 1.5;
-    st -= Math.max(0, f.inflation - 3) * 0.8 + Math.max(0, -f.inflation) * 1.2;   // rising prices (or falling ones) anger people
-    st += Math.min(2, (support / nominalGdp(p)) * 6);                                 // propping up markets calms nerves
-    st -= Math.max(0, (f.delinq ?? 0) - 3) * 0.8;                                       // families falling behind on loans
-    if (p.warDebt) st -= 2;
-    if (p.capitalGeneral) st -= 5;
+    add((calm - st) * (0.1 + (has(p, 'philosophy') ? 0.05 : 0)), 'calm');
+    add(-lost * 4, 'lost'); add(Math.min(3, gained), 'gained');
+    add(-Math.max(0, Math.abs(rate - NEUTRAL_RATE) - 3) * 1.5, 'rate');
+    add(-(Math.max(0, f.inflation - 3) * 0.8 + Math.max(0, -f.inflation) * 1.2), 'prices');   // rising prices (or falling ones) anger people
+    add(Math.min(2, (support / nominalGdp(p)) * 6), 'support');                               // propping up markets calms nerves
+    add(-Math.max(0, (f.delinq ?? 0) - 3) * 0.8, 'loans');                                     // families falling behind on loans
+    if (p.warDebt) add(-2, 'supplies');
+    if (p.capitalGeneral) add(-5, 'capital');
     p.stability = Math.round(Math.max(5, Math.min(100, st)));
     // 4. currency
     const debt = debtOf(p), gdpYear = nominalGdp(p) * TURNS_PER_YEAR;
@@ -544,7 +557,7 @@ function defaultOn(s: GameState, p: Player, due: number) {
   for (const b of f.bonds) { b.amount = money(b.amount / 2); for (const k of Object.keys(b.held ?? {})) b.held![k] = money(b.held![k] / 2); }
   f.defaultedUntil = s.turn + 5;
   news(s, { kind: 'default', a: p.id, tone: -2 });
-  p.stability = Math.max(5, stabilityOf(p) - 20);
+  steady(p, -20, 'default');
   f.currency = round1(f.currency * 0.8);
   s.markets ??= {};
   s.markets[p.id] = round1(marketIndex(s, p.id) * 0.7);

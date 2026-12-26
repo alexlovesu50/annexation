@@ -83,7 +83,7 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
 export function VictoryPanel({ s, p }: { s: GameState; p: Player }) {
   const v = victoryProgress(s, p);
   return (
-    <div className="section">
+    <div className="section roads">
       <h3>🏆 {'Roads to victory'}</h3>
       <span style={{ fontSize: 12 }}>• {'Be the last nation with a capital.'}</span>
       <span style={{ fontSize: 12 }}>• {'Fully annex every strategic resource tile.'}</span>
