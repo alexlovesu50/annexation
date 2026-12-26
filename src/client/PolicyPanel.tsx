@@ -2,6 +2,7 @@
 import { Check, Glide } from './motion';
 import { EnergyPanel } from './SocietyPanels';
 import { NumInput } from './NumInput';
+import { RateSlider } from './RateSlider';
 import { useState } from 'react';
 import type { GameState, Player } from '../shared/types';
 import { TECH, TECH_FIELDS, TECH_BY_ID, canResearch, has, inResearch, researchChance, researchCost, researchSlots, type TechId } from '../shared/tech';
@@ -274,11 +275,8 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
 
 
       {has(p, 'central_bank') ? (
-        <div className="fin-row" data-tip="Higher rates cool inflation and strengthen the currency but slow income (-1.5% per point above 3%). Lower rates speed income but heat prices and weaken the currency. Rates far from 3% unsettle the public.">
-          <span>Policy rate</span>
-          <input type="range" min={0} max={15} step={0.25} value={f.policyRate} disabled={!buying} onChange={(e) => act({ t: 'setPolicyRate', rate: +e.target.value })} />
-          <b>{f.policyRate}%</b>
-        </div>
+        <RateSlider value={f.policyRate} disabled={!buying} onSet={(rate) => act({ t: 'setPolicyRate', rate })}
+          tip="Higher rates cool inflation and strengthen the currency but slow income (-1.5% per point above 3%). Lower rates speed income but heat prices and weaken the currency. Rates far from 3% unsettle the public." />
       ) : <div className="muted" style={{ fontSize: 12 }}>Research a Central Bank to set the policy interest rate.</div>}
       {has(p, 'central_bank') && <>
         <div className="fin-row" data-tip="Spend money backing the credit market. Bond yields fall while it lasts (it fades by half each turn) and the public is calmer.">

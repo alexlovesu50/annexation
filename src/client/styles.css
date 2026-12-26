@@ -560,6 +560,17 @@ details.more[open] > summary { margin-bottom: 8px; }
 .fin-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; margin-top: 6px; }
 .fin-row input[type=number] { width: 64px; padding: 3px 6px; }
 .fin-row input[type=range] { flex: 1; min-width: 100px; }
+.ratebox { margin-top: 10px; font-size: 13px; }
+.ratehead { display: flex; align-items: baseline; justify-content: space-between; }
+.ratehead b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.rateline { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.rateline button { flex: none; width: 42px; height: 42px; padding: 0; font-size: 20px; line-height: 1; touch-action: manipulation; }
+.rateline input[type=range] { flex: 1; min-width: 0; height: 42px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: none; }
+.rateline input[type=range]:disabled { opacity: .5; cursor: default; }
+.rateline input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #d9b45b var(--at), rgba(255,255,255,.16) var(--at)); }
+.rateline input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #d9b45b var(--at), rgba(255,255,255,.16) var(--at)); }
+.rateline input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; border: 2px solid #d9b45b; background: #f6ecd2; box-shadow: 0 1px 5px rgba(0,0,0,.5); }
+.rateline input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d9b45b; background: #f6ecd2; box-shadow: 0 1px 5px rgba(0,0,0,.5); }
 .bondlist { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,.03); }
 table.mkt { width: 100%; font-size: 12.5px; border-collapse: collapse; margin-top: 4px; }
 table.mkt td, table.mkt th { padding: 3px 4px; text-align: left; }
@@ -1316,7 +1327,9 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 @media (max-width: 900px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px) {
   .game:has(.side.tall) { --side-h: calc(100dvh - var(--top-h, 0px) - 120px); }
   .main > .side.tall { box-shadow: 0 -12px 30px rgba(0,0,0,.45); }
-  .foldbtn { touch-action: none; }
+  .foldbtn, .main > .side.folded { touch-action: none; }
+  .side > .tabs, .side > .subtabs { touch-action: pan-x; }
+  .foldbtn::before { content: ''; position: absolute; inset: -12px 0 0; }   /* the finger may land a little above the edge */
 }
 @media (max-width: 900px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px) { .side .tabs { padding-top: 20px; } }
 /* turn guide folds to the steps and the action buttons; "What to do" opens the explanation */
@@ -1527,10 +1540,6 @@ body:has(.toastcard:not(.leaving)) .banner.brief { opacity: 0; transition-durati
 .pathroads { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .pathroads > span { display: flex; align-items: baseline; gap: 8px; }
 .pathroads .grow { flex: 1; }
-.pathothers { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
-.pathothers > span { display: flex; align-items: center; gap: 6px; }
-.pathothers i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.pathothers span span { color: var(--muted); }
 .cash { display: flex; flex-direction: column; gap: 6px; }
 .rushnote { color: #facc15; }
 .tradeitems { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }

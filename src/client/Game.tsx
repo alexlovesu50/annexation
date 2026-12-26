@@ -37,6 +37,7 @@ import { Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResK
 import { Icon } from './ui-icons';
 import { HOLD_TITLE, HoldingsHere, HoldingsPanel } from './HoldingsPanel';
 import type { Hit } from './holdings';
+import { PATHS } from '../shared/paths';
 import { coveredBy } from '../shared/engine/space';
 import { forecastSky } from '../shared/wego/conditions';
 import { FORECAST, say } from './guide/say';
@@ -152,6 +153,43 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   };
   const dragged = useRef(false);
   const settle = (level: 0 | 1 | 2) => { setFolded(level === 0); setTall(level === 2); };
+  const [pulling, setPulling] = useState(false);
+  // the sheet is pulled by its grip, by its rows of tabs or, lowered, by any part of it. It is followed over the whole
+  // window (a quick flick leaves the sheet before its first move is seen), and only a real move counts, so taps still work
+  const pull = {
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      dragged.current = false;   // a drag may end without a click: it must not swallow the next tap
+      if (!sheet || !e.isPrimary || e.button !== 0) return;
+      if (!folded && !(e.target as Element).closest('.foldbtn, .side > .tabs, .side > .subtabs')) return;
+      drag.current = { y0: e.clientY, h0: sheetMove.height(), h: 0, t0: performance.now(), top: heights()[2], moved: false, from: folded ? 0 : tall ? 2 : 1 };
+      const mine = (f: (e: PointerEvent) => void) => (x: PointerEvent) => { if (x.pointerId === e.pointerId) f(x); };
+      const move = mine(pulled), up = mine((x) => { off(); letGo(x); }), cancel = mine(() => { off(); giveUp(); });
+      const off = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); };
+      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
+    },
+    onClickCapture: (e: React.MouseEvent) => { if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault(); } },
+  };
+  const pulled = (e: PointerEvent) => {
+    const d = drag.current; if (!d) return;
+    const dy = e.clientY - d.y0;
+    if (!d.moved && Math.abs(dy) < 6) return;
+    if (!d.moved) {
+      d.moved = true;
+      sheetMove.start(d.top); setPulling(true); if (folded) setFolded(false);
+    }
+    d.h = Math.max(72, Math.min(d.top, d.h0 - dy));
+    sheetMove.move(d.h);
+  };
+  const letGo = (e: PointerEvent) => {
+    const d = drag.current; drag.current = null; if (!d?.moved) return;
+    dragged.current = true;
+    // a clear pull moves at least one step its way, however short; a long one goes to the nearest height
+    const dy = e.clientY - d.y0;
+    const near = heights().reduce((b, x, i, hs) => (Math.abs(x - d.h) < Math.abs(hs[b] - d.h) ? i : b), 0) as 0 | 1 | 2;
+    const to = near === d.from && Math.abs(dy) > 24 ? (Math.max(0, Math.min(2, d.from + (dy < 0 ? 1 : -1))) as 0 | 1 | 2) : near;
+    sheetMove.end(d.h, () => flushSync(() => { settle(to); setPulling(false); }));
+  };
+  const giveUp = () => { const d = drag.current; drag.current = null; if (d?.moved) sheetMove.end(d.h, () => flushSync(() => { settle(d.from); setPulling(false); })); };
   const [mode, setMode] = useState<MapMode>('political');
   useEffect(() => { const h = (e: Event) => { const t = (e as CustomEvent<number>).detail; if (!TILES[t]) return; setSel(t); setFolded(true); setTall(false); }; window.addEventListener('annex:flyto', h); return () => window.removeEventListener('annex:flyto', h); }, []);
   useEffect(() => { const h = (e: Event) => { setMode((e as CustomEvent<MapMode>).detail); setFolded(true); setTall(false); }; window.addEventListener('annex:mapmode', h); return () => window.removeEventListener('annex:mapmode', h); }, []);
@@ -414,33 +452,13 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {hover !== null && <span className="muted lg-hover">· {TILES[hover].name}{TILES[hover].kind === 'land' ? ` · ${SIZE_LABEL[TILES[hover].size]}, ${TILES[hover].deposit} ${'★'.repeat(TILES[hover].richness ?? 1)}` : ''}</span>}
           </div>
         </div>
-        <div ref={sideRef} className={'side' + (folded ? ' folded' : '') + (sheet && tall && !folded ? ' tall' : '')}>
+        <div ref={sideRef} className={'side' + (folded ? ' folded' : '') + (sheet && tall && !folded ? ' tall' : '')} {...pull}>
           <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Drag to resize the command panel'}
             data-tip={sheet ? 'Drag up or down to resize' : undefined}
-            onPointerDown={(e) => {
-              if (!sheet) return;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              drag.current = { y0: e.clientY, h0: sheetMove.height(), h: 0, t0: performance.now(), top: heights()[2], moved: false, from: folded ? 0 : tall ? 2 : 1 };
-            }}
-            onPointerMove={(e) => {
-              const d = drag.current; if (!d) return;
-              const dy = e.clientY - d.y0;
-              if (!d.moved && Math.abs(dy) < 6) return;
-              if (!d.moved) { d.moved = true; sheetMove.start(d.top); if (folded) setFolded(false); }
-              d.h = Math.max(72, Math.min(d.top, d.h0 - dy));
-              sheetMove.move(d.h);
-            }}
-            onPointerUp={(e) => {
-              const d = drag.current; drag.current = null; if (!d?.moved) return;
-              dragged.current = true;
-              const dy = e.clientY - d.y0, fast = Math.abs(dy) > 30 && performance.now() - d.t0 < 260;
-              const near = heights().reduce((b, x, i, hs) => (Math.abs(x - d.h) < Math.abs(hs[b] - d.h) ? i : b), 0) as 0 | 1 | 2;
-              const to = near === d.from && fast ? (Math.max(0, Math.min(2, d.from + (dy < 0 ? 1 : -1))) as 0 | 1 | 2) : near;
-              sheetMove.end(d.h, () => flushSync(() => settle(to)));
-            }}
-            onPointerCancel={() => { const d = drag.current; drag.current = null; if (d?.moved) sheetMove.end(d.h, () => flushSync(() => settle(d.from))); }}
-            onClick={() => { if (dragged.current) { dragged.current = false; return; } if (!sheet) setFolded(!folded); else if (folded) settle(1); }}><span className="grip" />{folded ? '▴' : '▾'}</button>
-          {folded ? <MiniTile s={s} p={p} tile={sel} hit={hit} onOpen={() => setFolded(false)} /> : <>
+            onClick={() => { if (!sheet) setFolded(!folded); else if (folded) settle(1); }}><span className="grip" />{folded ? '▴' : '▾'}</button>
+          {/* kept (unseen) while a drag that began on it lasts: a finger's events end when what it touched is taken away */}
+          {(folded || pulling) && <div style={{ display: folded ? 'contents' : 'none' }}><MiniTile s={s} p={p} tile={sel} hit={hit} onOpen={() => setFolded(false)} /></div>}
+          {!folded && <>
           <TabRow className="tabs" on={group.id} onPick={(id) => { const g = GROUPS.find((x) => x.id === id)!; if (g !== group) setTab(lastPage.current[g.id] ?? g.pages[0].tab); }}
             items={GROUPS.map((g) => ({ id: g.id, label: <><span className="tabico" aria-hidden>{g.icon}</span>{g.label}{g !== group && dots(g) > 0 ? <i className="tabdot">{dots(g) > 99 ? '99+' : dots(g)}</i> : ''}</> }))} />
           {group.pages.length > 1 && <TabRow key={group.id} className="subtabs pages" on={tab} onPick={(id) => setTab(id as Tab)}
@@ -462,7 +480,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             )}
             {tab === 'nation' && <NationPanel s={s} p={p} />}
             {tab === 'military' && <MilitaryPanel s={s} p={p} />}
-            {tab === 'intel' && <IntelTab s={s} p={p} />}
+            {tab === 'intel' && <><NationsList s={s} p={p} /><IntelTab s={s} p={p} /></>}
             {tab === 'economy' && <EconomyPanel s={s} p={p} view={econView} setView={setEconView} />}
             {tab === 'science' && <SciencePanel s={s} p={p} />}
             {tab === 'assembly' && <><ReferendumInbox s={s} p={p} /><AssemblyPanel s={s} p={p} /><CourtPanel s={s} p={p} /></>}
@@ -1030,7 +1048,6 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
         {p.pendingDevLoss > 0 && <span className="iconline" style={{ color: '#ff8a80' }}><Icon n="missile" /> Bombing will cost {p.pendingDevLoss} money next turn</span>}
       </div>
       <HoldingsPanel s={s} p={p} />
-      <NationsList s={s} p={p} />
       <PathPanel s={s} p={p} />
       <SocietyPanel s={s} p={p} />
       <NationStatus s={s} p={p} />
@@ -1040,16 +1057,16 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
   );
 }
 
-/** Nation tab: cities and known forces of every nation at a glance. */
+/** Intel tab: the other nations at a glance, their path, cities and the forces we can see. The Nation tab is about one's own country only. */
 function NationsList({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
       <div className="section"><h3><Icon n="power" size={14} />Cities and forces</h3>
-        {s.players.map((x) => (
+        {s.players.filter((x) => x.id !== p.id).map((x) => (
           <div key={x.id} className="row" style={{ fontSize: 13 }}>
             <span className="swatch" style={{ background: x.color }} />
-            <span className="grow">{x.name}{x.isBot ? ` (AI · ${styleLabel(x.botStyle)})` : ''}{x.isIndependent ? ` (independent: ${x.allegiance?.[p.id] ?? '?'})` : ''}{!x.alive ? ' ☠' : ''}{!x.connected && !x.isIndependent ? ' · offline' : ''}</span>
-            <span className="cost"><span className="costpart" data-tip="Cities"><Icon n="city" size={13} />{cityTotal(s, x.id)}</span><span className="costpart" data-tip={x.id === p.id ? 'Your units' : 'Units of theirs you can see'}><Icon n="land" size={13} />{x.id === p.id ? '' : '≥'}{Object.values(s.units).filter((u) => u.owner === x.id).length}</span></span>
+            <span className="grow">{x.name}{x.isBot ? ` (AI · ${styleLabel(x.botStyle)})` : ''}{x.isIndependent ? ` (independent: ${x.allegiance?.[p.id] ?? '?'})` : ''}{!x.alive ? ' ☠' : ''}{!x.connected && !x.isIndependent ? ' · offline' : ''}{x.path && <small className="muted"> · {PATHS[x.path].name}</small>}</span>
+            <span className="cost"><span className="costpart" data-tip="Cities"><Icon n="city" size={13} />{cityTotal(s, x.id)}</span><span className="costpart" data-tip="Units of theirs you can see"><Icon n="land" size={13} />≥{Object.values(s.units).filter((u) => u.owner === x.id).length}</span></span>
           </div>))}
       </div>
     </>

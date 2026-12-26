@@ -27,7 +27,6 @@ export function PathPanel({ s, p }: { s: GameState; p: Player }) {
   const [look, setLook] = useState<PathId | null>(null);
   const [sure, setSure] = useState(false);
   const econ = s.phase.startsWith('econ_'), early = s.turn < PATH_FROM;
-  const others = s.players.filter((x) => x.id !== p.id && x.alive && !x.isIndependent && x.path);
   if (p.path) {
     const c = PATHS[p.path], left = PATH_WALK - (s.turn - (p.pathTurn ?? s.turn));
     return (
@@ -38,7 +37,6 @@ export function PathPanel({ s, p }: { s: GameState; p: Player }) {
           : <div className="pathroads">{victoryProgress(s, p).map((v) => <span key={v.id}><span className="grow">{v.label}</span><b data-notr>{Math.round(v.value * 100)}%</b></span>)}</div>}
         {!!p.tribute && <small className="good">{`Tribute this turn: +${p.tribute}`}</small>}
         <details className="more"><summary>Rules of this path</summary><Effects id={p.path} /></details>
-        {others.length > 0 && <Others list={others} />}
       </div>);
   }
   return (
@@ -54,7 +52,6 @@ export function PathPanel({ s, p }: { s: GameState; p: Player }) {
           ? <div className="row"><button className="small primary grow" onClick={() => act({ t: 'choosePath', path: look })}>Yes, for good</button><button className="small" onClick={() => setSure(false)}>Not yet</button></div>
           : <button className="primary" disabled={!econ} data-why={why([!econ, 'Only during the economy phase'])} onClick={() => setSure(true)}>Choose this path</button>)}
       </div>}
-      {others.length > 0 && <Others list={others} />}
     </div>);
 }
 const Effects = ({ id }: { id: PathId }) => (
@@ -63,5 +60,3 @@ const Effects = ({ id }: { id: PathId }) => (
     {PATHS[id].costs.map((g) => <li key={g} className="down">{g}</li>)}
     <li className="goal"><span>{'Victories'}</span>{PATHS[id].roads.map((r) => <b key={r}>{ROAD[r]}</b>)}</li>
   </ul>);
-const Others = ({ list }: { list: Player[] }) => (
-  <div className="pathothers">{list.map((x) => <span key={x.id}><i style={{ background: x.color }} /><b data-notr>{x.name}</b><span>{PATHS[x.path!].name}</span></span>)}</div>);
