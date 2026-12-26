@@ -58,7 +58,7 @@ h1, h2, h3 { margin: 0; }
 .tabs { display: flex; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .tabs button { border: none; border-radius: 0; background: none; padding: 8px 10px; color: var(--muted); font-size: 13px; }
 .tabs button.on { color: var(--text); box-shadow: inset 0 -2px var(--accent); }
-.sidebody { overflow: auto; padding: 12px; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.sidebody { --pad: 12px; overflow: auto; padding: 12px var(--pad); flex: 1; display: flex; flex-direction: column; gap: 12px; }
 .section { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .section h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .unitlist { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
@@ -475,7 +475,7 @@ input, select { background: rgba(13, 21, 38, .8); }
   .game { --side-w: 0px; --side-h: 40dvh; }
   .main > .side { top: auto; left: 0; width: auto; height: var(--side-h); border-left: none; border-top: 1px solid rgba(255,255,255,.1); border-radius: 14px 14px 0 0; }
   .game .tut { bottom: calc(var(--side-h) + 12px); }
-  .sidebody { padding: 12px 16px; }
+  .sidebody { --pad: 16px; }
 }
 
 /* ---- turn guide ---- */
@@ -693,11 +693,11 @@ button.danger { background: #b91c1c; color: #fff; }
 .power-details { margin-top: 4px; } .power-details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; padding: 4px 0; }
 .power { max-height: 92vh; overflow-y: auto; }
 
-.info { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: italic 700 11px/1 Georgia, serif; color: #b8c4ff; cursor: help;
+.infomark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: italic 700 11px/1 Georgia, serif; color: #b8c4ff; cursor: help;
   border: 1px solid rgba(140,160,255,.45); background: radial-gradient(circle, rgba(56,225,255,.18), rgba(56,225,255,0)); box-shadow: 0 0 8px rgba(56,225,255,.25); flex: none; }
-.info:hover, .info:focus { color: #fff; box-shadow: 0 0 12px rgba(56,225,255,.6); outline: none; }
+.infomark:hover, .infomark:focus { color: #fff; box-shadow: 0 0 12px rgba(56,225,255,.6); outline: none; }
 .section { position: relative; }
-.section > .info { position: absolute; top: 9px; right: 10px; }
+.section > .infomark { position: absolute; top: 9px; right: 10px; }
 
 /* ---------- neon theme: gradients and glow on top of the base styles ---------- */
 :root { --neon1: #38e1ff; --neon2: #a78bfa; --neon3: #ff4fd8; --neon-line: rgba(140,160,255,.22); --line: #2a3560; }
@@ -760,7 +760,9 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 .topbar .holdlbl { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .mainact { display: flex; gap: 5px; flex: 1 1 58%; min-width: 0; }
 .mainact > * { flex: 1 1 0; min-width: 0 !important; }
-.mainact > button { min-height: 34px; padding: 2px 8px; overflow: hidden; text-overflow: ellipsis; border-radius: 17px; }
+.mainact > button { min-height: 34px; padding: 2px 8px; overflow: hidden; text-overflow: ellipsis; border-radius: 17px; white-space: normal; line-height: 1.1; }
+/* two buttons in the bar (layout check, own turn to move): they need more of it, and the name beside them keeps its place */
+.pstage:has(.mainact > button + button) { gap: 6px; } .pstage .mainact:has(> button + button):not(:has(.handon)) { flex: 1 1 0; } .pstage:has(.mainact > button + button):not(:has(.handon)) .stinfo { flex: none; } .mainact:not(:has(.handon)) > button:not(:only-child) { flex: 1 1 auto; padding-inline: 5px; font-size: 13px; }
 html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-out infinite; }   /* a bar this wide should glow, not tilt */
 .two { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; max-width: 100%; line-height: 1.15; }
 .two small { font-size: 10px; font-weight: 500; opacity: .92; white-space: nowrap; }
@@ -782,11 +784,11 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .pebble.on::after { display: none; }
 .pstage { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 4px 0 14px; box-sizing: border-box; animation: stageIn .35s .22s ease both; }
 @keyframes stageIn { from { opacity: 0; transform: translateX(-6px); } }
-.stinfo { display: flex; flex-direction: column; justify-content: center; gap: 3px; flex: 1 1 42%; min-width: 0; cursor: help; }
+.stinfo { display: flex; flex-direction: column; justify-content: center; gap: 3px; flex: 1 1 42%; min-width: max-content; cursor: help; }   /* never narrower than the step's name and the seats; the line under them is cut instead */
 .mainact:has(.handon) > button { padding-inline: 6px; } .mainact:has(.handon) .handon { flex-grow: 1.15; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: rgba(255, 255, 255, .06); }
 .pstage:not(:has(.mainact)) .stinfo { align-items: center; padding-right: 10px; }
 .stname { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 1; } .stname b { font-size: 14px; color: var(--accent); white-space: nowrap; }
-.stinfo small { font-size: 11px; line-height: 1.15; color: var(--muted, #94a3b8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.stinfo small { font-size: 11px; line-height: 1.15; color: var(--muted, #94a3b8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 0; min-width: 100%; }
 .pstage.mine .stinfo small { color: var(--text, #e5e7eb); }
 .pseats { position: relative; display: inline-flex; gap: 5px; flex: none; }
 .pseats i { width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--c); opacity: .85; transition: background .35s, opacity .35s; }
@@ -806,7 +808,7 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
   .topbar > .grow { order: 3; flex: 0 0 100%; height: 0; margin-bottom: -5px; }
   .topbar > button { order: 5; } .topbar > .phase { order: 4; flex: 4 1 0; }
   .topbar > button.small { flex: 1 1 0; min-height: 35px; }
-  .topbar > button.small[aria-label="Settings"], .topbar > button.small[aria-label="설정"] { flex: 0 0 44px; }
+  .topbar > button.small[aria-label] { flex: 0 0 44px; }
 }
 @media (max-width: 900px) { .topbar .waiting { display: none; } .topbar > .res { gap: 2px; } }
 /* phones: the phase, the stores, then icons on both sides of the main action */
@@ -818,7 +820,7 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
   .pebbles { gap: 6px; } .pebble { flex-basis: 11px; }
   .topbar > .res { order: 3; flex: 1 1 100%; }
   .topbar > button.small, .topbar > button.small[aria-label] { flex: 0 0 36px; min-width: 0; padding: 4px 0; }
-  .pstage { gap: 6px; padding-left: 12px; } .mainact { flex-basis: 56%; } .mainact > button { white-space: normal; line-height: 1.1; } .stinfo { flex-basis: 44%; } .pstage:has(.handon) .mainact { flex-basis: 67%; } .pstage:has(.handon) .stinfo { flex-basis: 33%; }
+  .pstage { gap: 6px; padding-left: 12px; } .mainact { flex-basis: 56%; } .stinfo { flex-basis: 44%; } .pstage:has(.handon) .mainact { flex-basis: 67%; } .pstage:has(.handon) .stinfo { flex-basis: 33%; }
 }
 @media (max-width: 360px) { .topbar { gap: 4px; } .topbar > button.small, .topbar > button.small[aria-label] { flex-basis: 32px; } .mainact > button { padding: 2px 4px; font-size: 12px; } .pebbles { gap: 4px; } .pebble { flex-basis: 8px; height: 9px; } .pstage { padding-left: 9px; } .two b { font-size: 12px; } .two small { font-size: 9px; } }
 /* the seas (SeaPanel.tsx) */
@@ -875,8 +877,8 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .secdrv { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px; margin: -2px 0 4px; }
 .secdrv span { padding: 0 6px; border-radius: 8px; background: rgba(255,255,255,.05); }
 /* bank tab (BankPanel.tsx) */
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
-@media (max-width: 520px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* as many figures in a row as fit with their names whole: the side panel is narrow on a wide screen too */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; margin: 4px 0 8px; }
 .kpi { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); }
 .kpi .k { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted, #94a3b8); }
 .kpi .k i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -913,8 +915,11 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .crisis .choice small { font-size: 11.5px; opacity: .8; }
 .crisis .choice.on { outline: 2px solid #fbbf24; }
 /* the side panel: section names on top of a long tab, orders at hand below the unit list */
+/* icon beside the name where there is room, above it where there is not, and the same for every button in the row */
+.sidebody .subtabs { container-type: inline-size; } .sidebody .subtabs button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; min-width: 0; }
+@container (max-width: 420px) { .sidebody .subtabs button { flex: 1 1 auto; flex-direction: column; gap: 2px; font-size: 12px; } }
 .subtabs.pages { margin: 8px 12px; flex: none; } .subtabs.pages button { position: relative; padding: 5px 4px; } .subtabs.pages .tabdot { position: static; margin-left: 5px; }
-.secnav { position: sticky; top: -12px; z-index: 4; display: flex; gap: 6px; flex: none; margin: -12px -12px 0; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; background: rgba(24, 27, 33, .96); border-bottom: 1px solid var(--line); }
+.secnav { position: sticky; top: -12px; z-index: 4; display: flex; gap: 6px; flex: none; margin: -12px calc(-1 * var(--pad)) 0; padding: 8px var(--pad); overflow-x: auto; scrollbar-width: none; background: rgba(24, 27, 33, .96); border-bottom: 1px solid var(--line); }
 .secnav::-webkit-scrollbar { display: none; }
 .secnav button { flex: none; padding: 5px 10px; font-size: 12px; border-radius: 8px; border: 1px solid transparent; background: rgba(148,163,184,.1); color: var(--muted); white-space: nowrap; }
 .secnav button.on { color: var(--text, #fff); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
@@ -942,7 +947,7 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .it-log .it-t { font-size: 11.5px; color: var(--muted); min-width: 30px; font-variant-numeric: tabular-nums; } .it-log .it-k { font-size: 11px; min-width: 42px; text-align: center; border-radius: 6px; padding: 1px 4px; background: rgba(148,163,184,.14); } .it-log .against .it-k { background: rgba(220, 80, 70, .28); } .it-log .good small { color: #7fc79a; }
 /* the newspaper: a printed front page that fits itself to the panel or, opened, to a broadsheet */
 .paperbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.paperbar .paperpick { flex: 1 1 0; min-width: 0; }
+.paperbar .paperpick { flex: 1 1 0; min-width: 0; text-overflow: ellipsis; }
 .paperbar .issues { display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
 .paperbar button { white-space: nowrap; }
 .press .wire { margin-top: 10px; font-size: 12px; }
@@ -1438,7 +1443,7 @@ html.calm .modal.nationcard { background: #1d2128; }
 .movshare b { min-width: 38px; text-align: right; }
 .movshare .sharemix { flex-basis: 100%; font-size: 11.5px; }
 .unitlist { max-height: 360px; }
-@media (max-width: 900px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px) { .unitlist { max-height: none; } .secnav { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; } }
+@media (max-width: 900px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px) { .unitlist { max-height: none; } }
 /* start screen header: title on the left, look/language buttons on the right, never on top of each other */
 .home-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .home-head .title { min-width: 0; flex: 1 1 auto; }
@@ -1454,8 +1459,9 @@ input, textarea, [contenteditable], .msgs, .paper, code { user-select: text; -we
 /* English tab names share a side panel of about 300 px: room by the length of the word, not in equal parts */
 @media (min-width: 601px) { :root:is(:lang(en), :lang(ru)) .side .tabs button { flex: 1 1 auto; min-width: 0; padding-inline: 2px; font-size: 11.5px; letter-spacing: -.01em; } }
 .topbar button { gap: 4px; } .topbar button .lbl { display: inline-flex; }
-@media (max-width: 760px), (min-width: 1341px) and (max-width: 1480px) { .topbar button .lbl { display: none; } }
-.kpi .k { min-width: 0; overflow-wrap: anywhere; } :root:is(:lang(en), :lang(ru)) .kpi .k { font-size: 10.5px; letter-spacing: -.01em; }
+@media (max-width: 900px), (min-width: 1341px) and (max-width: 1480px) { .topbar button .lbl { display: none; } }
+@media (min-width: 601px) and (max-width: 900px) { .topbar > button.small { flex: 0 0 48px; } }
+.kpi .k { min-width: 0; overflow-wrap: break-word; } :root:is(:lang(en), :lang(ru)) .kpi .k { font-size: 10.5px; letter-spacing: -.01em; }
 /* battles on phones: the way back beside the place, the two sides under it */
 @media (max-width: 600px) {
   .bhead { grid-template-columns: auto 1fr; justify-items: stretch; gap: 6px 10px; padding: 8px 12px; }
@@ -1510,7 +1516,7 @@ select.langpick { width: auto; flex: none; padding: 6px 8px; font-size: 13px; }
 
 /* the speech on its own line, the three votes side by side under it */
 .ballot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .ballot input { grid-column: 1 / -1; min-width: 0; width: 100%; box-sizing: border-box; } .ballot button { padding-inline: 4px; }
-@media (max-width: 760px) { :root:lang(ru) .stname { gap: 6px; } :root:lang(ru) .stname b { font-size: 12.5px; letter-spacing: -.02em; } :root:lang(ru) .pstage:has(.handon) .stname b { font-size: 11px; } }
+@media (max-width: 760px) { :root:lang(ru) .stname { gap: 6px; } :root:lang(ru) .stname b { font-size: 12.5px; letter-spacing: -.02em; } :root:lang(ru) .pstage:has(.handon) .stname b { font-size: 11px; } :root:lang(ru) .mainact > button:not(:only-child) { font-size: 11.5px; letter-spacing: -.02em; } }
 /* phones: the emblem and the buttons share the first line, the name gets the full width below */
 @media (max-width: 560px) { .home-head { position: relative; display: block; } .home-tools { position: absolute; right: 0; top: 0; } .home-head .title-emblem { display: block; } select.langpick { max-width: 104px; } }
 /* a passing hint and a notice share the top of the map: the notice first, the hint after it */
@@ -1696,7 +1702,7 @@ html.calm .modal.unitguide { background: #1d2128; }
 .ld-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; background: rgba(255,255,255,.04); } .ld-row.on { background: rgba(217,180,91,.12); }
 .ld-row .grow { display: flex; flex-direction: column; gap: 1px; min-width: 0; } .ld-row b { font-size: 13.5px; word-break: keep-all; } .ld-row small { font-size: 12px; color: var(--muted); word-break: keep-all; }
 .ld-row em { font-style: normal; font-weight: 600; font-size: 11px; color: #f0cf7c; margin-left: 6px; white-space: nowrap; } .ld-row button { flex: none; white-space: nowrap; } .ld-ic { font-size: 18px; } .ld-row .ld-due { flex: none; color: #f0cf7c; }
-.ld-folds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .ld-folds button { min-height: 38px; font-size: 13px; white-space: nowrap; } .ld-folds button.on { border-color: #d9b45b; }
+.ld-folds { display: flex; flex-wrap: wrap; gap: 6px; } .ld-folds button { flex: 1 1 auto; } .ld-folds button { min-height: 38px; font-size: 13px; white-space: nowrap; } .ld-folds button.on { border-color: #d9b45b; }
 
 .podium-back { z-index: 4200; }
 .modal.podium { width: min(520px, 96vw); max-height: 94dvh; display: flex; flex-direction: column; overflow: hidden; background: rgba(17, 22, 32, .97); }
@@ -1720,3 +1726,6 @@ html.calm .modal.podium { background: #1d2128; }
 .pd-score { display: flex; align-items: center; gap: 14px; } .pd-score b { font-size: 46px; line-height: 1; font-variant-numeric: tabular-nums; color: #f0cf7c; } .pd-score span { font-size: 16px; font-weight: 600; word-break: keep-all; }
 .pd-bars { display: grid; gap: 8px; } .pd-bars > div { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 10px; font-size: 13px; } .pd-bars i { height: 8px; border-radius: 5px; background: rgba(255,255,255,.08); overflow: hidden; } .pd-bars i b { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #8f7434, #e6c46a); }
 .pd-effect { margin: 0; font-size: 15px; font-weight: 700; text-align: center; } .pd-two { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; } .pd-two button { min-height: 46px; }
+/* three choices with long names in the side panel: whole words on two lines, never past the edge */
+.seg.airpolicy button { min-width: 0; white-space: normal; line-height: 1.15; }
+:root:lang(ru) .seg.airpolicy button { flex: 1 1 auto; padding-inline: 5px; font-size: 11.5px; }
