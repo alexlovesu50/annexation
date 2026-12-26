@@ -13,6 +13,8 @@ import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tile
 import { badge, buildUnit, markBadge, UNIT_LENGTH, type Mark } from './models';
 import { realStructure, spinParts } from './assets';
 import { buildLandmark, landmarkPlot } from './landmarks';
+import { culturalQuarter } from './culture';
+import { hallsAt } from '../culture';
 import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
 import { mountains } from './relief';
@@ -504,8 +506,8 @@ export class GlobeScene {
         todo.push({ obj: sky, hit: { kind: 'city', owner: o }, owner: o, r: UNIT_SIZE * 2.3 * k * cityRoom(n), n });
       });
       for (const [o, n] of Object.entries(ts.bunkers)) if (n > 0) put({ kind: 'bunker', owner: o }, bunker(colors[o] ?? accent));
-      // cultural centres: the museum
-      for (const [o, n] of Object.entries(ts.cultural ?? {})) if (n > 0 && ts.cities[o]) { const k = 0.9 + Math.min(n, 3) * 0.1, m = realStructure('museum', colors[o] ?? accent, k); if (m) put({ kind: 'museum', owner: o }, set(m, landmarkPlot('temple', k * 0.6, colors[o] ?? accent))); }
+      // cultural centres: one site, a different building for each
+      for (const [o, n] of Object.entries(ts.cultural ?? {})) if (n > 0 && ts.cities[o]) put({ kind: 'museum', owner: o }, culturalQuarter(hallsAt(t, n), colors[o] ?? accent));
       (this.marks[t] ?? []).slice(0, 3).forEach((l) => {
         const col = colors[l.owner] ?? accent;
         const real = l.design === 'opera' ? realStructure('opera', col, 1.05) : null, m = real ? set(real, landmarkPlot('opera', 0.62, col)) : buildLandmark(l.design, col);

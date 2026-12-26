@@ -1148,7 +1148,6 @@ Object.assign(KO, {
   'Research a Stock Exchange to buy shares. Markets rise with growth and stability, and crash with lost cities and default.': '증권거래소를 연구하면 주식을 살 수 있어요. 성장과 안정에 오르고, 도시 상실과 디폴트에 폭락해요.',
   'Science': '과학', 'Research': '연구',
   'Physics & electronics': '물리·전자', 'Weapons': '무기', 'Navy': '해군', 'Economy & finance': '경제·금융', 'Culture & arts': '문화·예술',
-  'Cultural center (museum, theatre): +2 culture': '문화 시설 (박물관·극장): 문화 +2',
   'Scientific Method': '과학적 방법론', 'Electromagnetism': '전자기학', 'Radio': '전파 통신', 'Radar Theory': '레이더 이론', 'Computing': '컴퓨터',
   'Phased-Array Radar': '위상배열 레이더', 'Rocketry': '로켓 공학', 'Guided Missiles': '유도 미사일', 'Metallurgy': '야금학', 'Composite Armor': '복합 장갑',
   'Naval Engineering': '함선 건조 기술', 'Aegis Combat System': '이지스 전투 체계', 'SM-2 Missile': 'SM-2 미사일', 'SM-6 Missile': 'SM-6 미사일', 'SM-3 Missile': 'SM-3 미사일',

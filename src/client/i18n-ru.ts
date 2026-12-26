@@ -1356,7 +1356,6 @@ export const WORDS: Record<string, string> = {
   "Weapons": "Оружие",
   "Economy & finance": "Экономика и финансы",
   "Culture & arts": "Культура и искусство",
-  "Cultural center (museum, theatre): +2 culture": "Культурный центр (музей, театр): +2 культуры",
   "Scientific Method": "Научный метод",
   "Electromagnetism": "Электромагнетизм",
   "Radio": "Радио",

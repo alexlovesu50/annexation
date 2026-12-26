@@ -6,6 +6,7 @@ import { padOf } from '../shared/engine/space';
 import { TILES } from '../shared/map';
 import type { GameState } from '../shared/types';
 import { plantSites } from './plantSites';
+import { hallName, hallsAt } from './culture';
 import { say, type M } from './guide/say';
 import { t as tr } from './i18n';
 
@@ -35,7 +36,7 @@ export const HOLD_KINDS: Record<HoldKind, { icon: string; ui?: string; name: M; 
   missile: { icon: '🚀', ui: 'missile', name: ['Missile', '미사일', 'Ракета', '导弹'], about: ['Conventional warhead: {m}. Launched in the movement step.', '재래식 탄두 {m}. 이동 단계에 쏠 수 있어요.', 'Обычная боеголовка: {m}. Запуск — на этапе движения.', '常规弹头 {m}，在移动阶段发射。'] },
   warhead: { icon: '☢', ui: 'missile', name: ['Nuclear missile', '핵미사일', 'Ядерная ракета', '核导弹'], about: ['Nuclear warhead: {m}. Launched in the movement step.', '핵탄두 {m}. 이동 단계에 쏠 수 있어요.', 'Ядерная боеголовка: {m}. Запуск — на этапе движения.', '核弹头 {m}，在移动阶段发射。'] },
   pad: { icon: '🚀', ui: 'satellite', name: ['Launch pad', '우주 발사장', 'Стартовый стол', '航天发射场'], about: ['Rockets and satellites are launched from here.', '로켓과 위성을 여기서 발사해요.', 'Отсюда запускают ракеты и спутники.', '火箭与卫星由此发射。'] },
-  museum: { icon: '🏛', ui: 'flag', name: ['Cultural center', '문화 시설', 'Культурный центр', '文化中心'], about: ['Museum or theatre: each gives +2 culture a turn.', '박물관이나 극장이에요. 하나당 매 턴 문화 +2.', 'Музей или театр: каждый даёт +2 культуры за ход.', '博物馆或剧院，每座每回合文化 +2。'] },
+  museum: { icon: '🏛', ui: 'flag', name: ['Cultural center', '문화 시설', 'Культурный центр', '文化中心'], about: ['{m}. Each gives +2 culture a turn.', '{m}. 하나당 매 턴 문화 +2.', '{m}. Каждый даёт +2 культуры за ход.', '{m}。每座每回合文化 +2。'] },
   landmark: { icon: '🗼', ui: 'flag', name: ['Landmark', '랜드마크', 'Достопримечательность', '地标'], about: ['A great work of architecture: it adds culture every turn.', '위대한 건축물이에요. 매 턴 문화를 더해 줘요.', 'Великое произведение архитектуры: каждый ход даёт культуру.', '伟大的建筑作品，每回合增加文化。'] },
 };
 const ORDER = Object.keys(HOLD_KINDS) as HoldKind[];
@@ -63,14 +64,14 @@ export function allHoldings(s: GameState): Holding[] {
     for (const [o, n] of Object.entries(ts.bunkers)) add('bunker', o, n);
     for (const kind of ['missile', 'warhead'] as const) for (const o of new Set((arms.get(tile) ?? []).filter((a) => a.kind === kind).map((a) => a.owner))) { const l = arms.get(tile)!.filter((a) => a.kind === kind && a.owner === o); add(kind, o, l.length, { models: l.map((a) => a.model) }); }
     if (pads.has(tile)) add('pad', pads.get(tile)!, 1);
-    for (const [o, n] of Object.entries(ts.cultural ?? {})) if (ts.cities[o] > 0) add('museum', o, n);
+    for (const [o, n] of Object.entries(ts.cultural ?? {})) if (ts.cities[o] > 0) add('museum', o, n, { models: hallsAt(tile, n).map(hallName) });
     for (const l of marks[tile] ?? []) add('landmark', l.owner, 1, { design: l.design });
   });
   return out.sort((a, b) => a.tile - b.tile || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
 export const holdingsAt = (s: GameState, tile: number) => allHoldings(s).filter((h) => h.tile === tile);
 
-export const holdName = (h: Pick<Holding, 'kind' | 'design'>) => (h.design ? tr(LANDMARK_NAME[h.design]) : say(HOLD_KINDS[h.kind].name));
+export const holdName = (h: Pick<Holding, 'kind' | 'design' | 'models'>) => (h.design ? tr(LANDMARK_NAME[h.design]) : h.kind === 'museum' && h.models?.length === 1 ? h.models[0] : say(HOLD_KINDS[h.kind].name));
 /** "Oil well 2/3", "City 5/6", "Iron Tower". */
 export const holdCount = (h: Holding) => (h.max ? `${h.n}/${h.max}` : h.n > 1 ? `×${h.n}` : '');
 const tally = (l: string[]) => [...new Set(l)].map((m) => { const n = l.filter((x) => x === m).length; return n > 1 ? `${m} ×${n}` : m; }).join(', ');

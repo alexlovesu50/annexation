@@ -21,7 +21,7 @@ const ownPaint = (c: string) => { let m = owned.get(c); if (!m) { m = masonry(ci
 
 type V3 = [number, number, number];
 /** Collects solids by material. */
-class Kit {
+export class Kit {
   private by = new Map<Fin, THREE.BufferGeometry[]>();
   add(f: Fin, g: THREE.BufferGeometry, at: V3 = [0, 0, 0], rot: V3 = [0, 0, 0], scale: V3 = [1, 1, 1]) {
     const flat = g.index ? g.toNonIndexed() : g;
@@ -69,9 +69,9 @@ class Kit {
     return { body: part(false), own: part(true), r };
   }
 }
-const around = (n: number, f: (a: number, i: number) => void, from = 0) => { for (let i = 0; i < n; i++) f(from + (i * Math.PI * 2) / n, i); };
+export const around = (n: number, f: (a: number, i: number) => void, from = 0) => { for (let i = 0; i < n; i++) f(from + (i * Math.PI * 2) / n, i); };
 /** An arch-shaped opening: straight sides up to `h`, then a half circle. */
-const archway = (cx: number, w: number, h: number): [number, number][] => {
+export const archway = (cx: number, w: number, h: number): [number, number][] => {
   const r = w / 2, p: [number, number][] = [[cx - r, 0], [cx - r, h]];
   for (let i = 1; i < 12; i++) { const a = Math.PI - (i * Math.PI) / 12; p.push([cx + Math.cos(a) * r, h + Math.sin(a) * r]); }
   p.push([cx + r, h], [cx + r, 0]);
@@ -255,13 +255,18 @@ function opera(k: Kit) {
 export const LANDMARKS: Record<LandmarkId, (k: Kit) => void> = { iron_tower: ironTower, opera, arch, basilica, pyramid, clock_tower: clockTower, colossus, pagoda, wheel, needle, bridge, stadium, temple };
 /** The ground each one stands on. */
 const GROUND: Partial<Record<LandmarkId, number>> = { pyramid: C.sand, bridge: C.water, wheel: C.grass, needle: 0xc4bda9, stadium: C.grass, iron_tower: C.meadow, temple: 0xb9b27f, pagoda: C.meadow, colossus: C.water, arch: 0xc4bda9, basilica: 0xc4bda9, clock_tower: C.grass, opera: C.water };
-const built = new Map<LandmarkId, ReturnType<Kit['shapes']>>();
+const built = new Map<string, ReturnType<Kit['shapes']>>();
+/** A model drawn with the kit, its shape kept under `id`; `r` is how far it reaches on the ground. */
+export function erect(id: string, draw: (k: Kit) => void, color: string) {
+  let s = built.get(id);
+  if (!s) { const k = new Kit(); draw(k); s = k.shapes(); built.set(id, s); }
+  const model = new THREE.Group();
+  for (const m of [new THREE.Mesh(s.body, paint()), new THREE.Mesh(s.own, ownPaint(color))]) { m.castShadow = m.receiveShadow = true; model.add(m); }
+  return { model, r: s.r };
+}
 /** A landmark with its flags and trim in the owner's colour. */
 export function buildLandmark(id: LandmarkId, color: string) {
-  let s = built.get(id);
-  if (!s) { const k = new Kit(); LANDMARKS[id](k); s = k.shapes(); built.set(id, s); }
-  const g = new THREE.Group(), on = new THREE.Group(), r = s.r * 1.04;
-  for (const m of [new THREE.Mesh(s.body, paint()), new THREE.Mesh(s.own, ownPaint(color))]) { m.castShadow = m.receiveShadow = true; on.add(m); }
+  const g = new THREE.Group(), { model: on, r: foot } = erect(id, LANDMARKS[id], color), r = foot * 1.04;
   on.position.y = 0.006; g.add(on, landmarkPlot(id, r, color));
   g.scale.setScalar(Math.min(1, 0.6 / r));
   return g;

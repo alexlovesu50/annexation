@@ -3,6 +3,7 @@ import { TILES } from '../src/shared/map';
 import { buildCity } from '../src/client/globe/cities';
 import { SIGHTS } from '../src/client/globe/cities/sights';
 import { STYLES, hasStyle, styleOf, type StyleId } from '../src/client/globe/cities/styles';
+import { BUY_HALL, HALL_KINDS, HALL_NAME, hallsAt } from '../src/client/culture';
 import { HOLD_KINDS, allHoldings, holdAbout, holdName, holdingsAt, matches } from '../src/client/holdings';
 import { setupTwoPlayer } from './helpers';
 
@@ -44,6 +45,12 @@ describe('what is built where', () => {
     ts.cities[q.id] = 1;
     expect(holdingsAt(s, mine).find((h) => h.kind === 'oil')!.owner).toBeNull();
     expect(allHoldings(s).filter((h) => h.kind === 'city').reduce((a, h) => a + h.n, 0)).toBe(s.tiles.reduce((a, t) => a + Object.values(t.cities).reduce((x, y) => x + y, 0), 0));
+  });
+  it('gives the cultural centers of a territory different buildings that never change', () => {
+    const first = new Set<string>();
+    TILES.forEach((_, t) => { const l = hallsAt(t, 3); first.add(l[0]); expect(new Set(l).size).toBe(3); expect(hallsAt(t, 1)).toEqual(l.slice(0, 1)); expect(hallsAt(t, 2)).toEqual(l.slice(0, 2)); });
+    expect(first.size).toBe(HALL_KINDS.length);
+    for (const m of [BUY_HALL, ...Object.values(HALL_NAME)]) expect(new Set(m).size).toBe(4);
   });
   it('has every text in the four languages', () => {
     for (const k of Object.values(HOLD_KINDS)) for (const m of [k.name, k.about]) { expect(m).toHaveLength(4); expect(new Set(m).size).toBe(4); }

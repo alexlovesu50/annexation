@@ -44,6 +44,7 @@ import { PATHS } from '../shared/paths';
 import { coveredBy } from '../shared/engine/space';
 import { forecastSky } from '../shared/wego/conditions';
 import { FORECAST, say } from './guide/say';
+import { BUY_HALL, hallName, hallsAt } from './culture';
 import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
 import { SeaLanes, SeaTile } from './SeaPanel';
@@ -978,7 +979,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
     items.push({ item: 'airbase', label: 'Airbase (interceptors scramble from here)', cost: AIRBASE_COST });
     if (p.tech?.radar) items.push({ item: 'radar', label: 'Radar site (aim it afterwards)', cost: RADAR_COST });
     if (p.hasEnrichTech) items.push({ item: 'enrichment', label: 'Enrichment center', cost: ENRICHMENT_COST });
-    if (canBuildCultural(s, p, tile)) items.push({ item: 'cultural', label: 'Cultural center (museum, theatre): +2 culture', cost: CULTURAL_COST });
+    if (canBuildCultural(s, p, tile)) items.push({ item: 'cultural', label: say(BUY_HALL, { x: hallName(hallsAt(tile, (s.tiles[tile].cultural?.[p.id] ?? 0) + 1).at(-1)!) }), cost: CULTURAL_COST });
   }
   if (isSea(tile)) {
     const via = t.neighbors.find((n) => (s.tiles[n].cities[p.id] ?? 0) > 0);

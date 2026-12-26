@@ -1356,7 +1356,6 @@ export const WORDS: Record<string, string> = {
   "Weapons": "武器",
   "Economy & finance": "经济与金融",
   "Culture & arts": "文化与艺术",
-  "Cultural center (museum, theatre): +2 culture": "文化中心（博物馆、剧院）：+2 文化",
   "Scientific Method": "科学方法",
   "Electromagnetism": "电磁学",
   "Radio": "无线电",
