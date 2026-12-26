@@ -3,7 +3,7 @@
 import { COVER_NAME, COVER_VALUE, Cover, generateBattlefield, type Battlefield } from '../battlefield';
 import type { Unit, UnitType } from '../types';
 import { isSea } from '../map';
-import { AIR_STRIKE, BLAST_R, BOMB_R, WSTAT, type WStat } from './stats';
+import { AIR_STRIKE, BLAST_R, BOMB_R, WSTAT, type Weapon, type WStat } from './stats';
 
 export const ROUND_S = 900;              // one round = 15 minutes of battle
 export const STEPS = 40;
@@ -43,7 +43,7 @@ export interface WUnit {
   moved: boolean;                // moved during the last round
 }
 
-export interface WAir { id: string; owner: string; side: WSide; type: UnitType; alive: boolean }
+export interface WAir { id: string; owner: string; side: WSide; type: UnitType; alive: boolean; load?: number /* share of its weapons it still carries, 1 when missing */ }
 
 export interface WEvent {
   s: number;                     // step in the round
@@ -80,7 +80,7 @@ export interface WBattle {
 export interface WInput {
   tile: number; from?: number; cities?: number; seed: number; vis?: number;
   attacker: string; defender: string;
-  units: Pick<Unit, 'id' | 'owner' | 'type' | 'pos' | 'facing' | 'dig' | 'stance'>[];
+  units: (Pick<Unit, 'id' | 'owner' | 'type' | 'pos' | 'facing' | 'dig' | 'stance'> & { load?: number })[];
 }
 
 // ---------- deterministic randomness ----------
@@ -279,9 +279,9 @@ function wetNear(f: Battlefield, x: number, y: number): [number, number] {
 const placeOn = (f: Battlefield, type: UnitType, x: number, y: number) => (WSTAT[type]?.naval ? wetNear : dryNear)(f, x, y);
 
 /** A third nation's unit joins a side mid-battle (realism v2 §6.2): aircraft fly strikes, artillery fires from that side's rear edge. It fights under the side's commander. */
-export function addSupport(b: WBattle, u: { id: string; owner: string; type: UnitType }, side: WSide) {
+export function addSupport(b: WBattle, u: { id: string; owner: string; type: UnitType }, side: WSide, load = 1) {
   if (b.units.some((x) => x.id === u.id) || b.air.some((x) => x.id === u.id)) return;
-  if (AIR_STRIKE[u.type]) { b.air.push({ id: u.id, owner: u.owner, side, type: u.type, alive: true }); return; }
+  if (AIR_STRIKE[u.type]) { b.air.push({ id: u.id, owner: u.owner, side, type: u.type, alive: true, ...(load < 1 ? { load } : {}) }); return; }
   if (!WSTAT[u.type]) return;
   const f = fieldOf(b), S = fieldSize(f);
   const n = b.units.filter((x) => x.side === side).length;
@@ -310,7 +310,7 @@ export function createWego(inp: WInput): WBattle {
   let ai = 0;
   for (const u of inp.units) {
     const side: WSide = u.owner === inp.attacker ? 'A' : 'D';
-    if (AIR_STRIKE[u.type]) { b.air.push({ id: u.id, owner: u.owner, side, type: u.type, alive: true }); continue; }
+    if (AIR_STRIKE[u.type]) { b.air.push({ id: u.id, owner: u.owner, side, type: u.type, alive: true, ...((u.load ?? 1) < 1 ? { load: u.load } : {}) }); continue; }
     if (!WSTAT[u.type]) continue;
     let x: number, y: number, facing: number, dug = 0;
     if (side === 'D') {
@@ -365,10 +365,19 @@ export function armourFacing(e: WUnit, fromX: number, fromY: number) {
   const a = angleDiff(bearing(e.x, e.y, fromX, fromY), e.facing);
   return stat(e).armour[a <= 45 ? 0 : a <= 135 ? 1 : 2];
 }
+/** Chance that a hit costs a strength point. */
+export const pierce = (armour: number, pen: number, soft: number) => (armour === 0 ? soft : pen > armour ? 1 : pen > armour * 0.7 ? 0.5 : 0);
 function penetrates(b: WBattle, armour: number, pen: number, soft: number) {
-  if (armour === 0) return rnd(b) < soft;
-  return pen > armour ? true : pen > armour * 0.7 ? rnd(b) < 0.5 : false;
+  const c = pierce(armour, pen, soft);
+  return c >= 1 ? true : c <= 0 ? false : rnd(b) < c;
 }
+/** Chance to hit a unit of this size at `r` metres, before cover, movement and nerves. */
+export const aim = (w: Weapon, r: number, size: number) => w.acc * (1 - 0.7 * (r / w.range) ** 2) * (r < 250 ? 1.8 : 1) * (0.4 + 0.6 * size);
+/** How much depth charges gain close in and lose at a distance. */
+export const depthCharge = (r: number) => (r < 1500 ? 2.2 : 0.5);
+export const DC_PEN = 200;
+/** Anti-ship missiles go out in pairs. */
+export const strikeShots = (type: UnitType, naval: boolean) => (naval && type === 'fighter' ? 2 : AIR_STRIKE[type]!.shots);
 
 function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind = false) {
   const w = stat(u).weapon!, r = dist(u, e), high = heightAt(f, u.x, u.y) - heightAt(f, e.x, e.y) > 20;
@@ -376,9 +385,9 @@ function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind 
   const cov = protection(f, e) * (high ? 0.7 : 1);
   const firstShot = u.ambush && u.order.k === 'overwatch' ? 1.3 : 1; // a prepared ambush
   // cover already hides the target from spotting; once seen it only partly protects
-  const p = w.acc * (1 - 0.7 * (r / w.range) ** 2) * (r < 250 ? 1.8 : 1) * (0.4 + 0.6 * stat(e).size) * (1 - cov * 0.7) * (u.moving ? (stat(u).naval ? 0.8 : 0.5) : 1) * (e.moving ? 0.8 : 1)
+  const p = aim(w, r, stat(e).size) * (1 - cov * 0.7) * (u.moving ? (stat(u).naval ? 0.8 : 0.5) : 1) * (e.moving ? 0.8 : 1)
     * (1 - u.supp * 0.5) * firstShot * (high ? 1.15 : 1) * (u.state === 'pinned' ? 0.4 : 1) * (0.4 + 0.2 * u.str) * (blind ? 0.3 : 1)
-    * (dc ? (r < 1500 ? 2.2 : 0.5) : 1);
+    * (dc ? depthCharge(r) : 1);
   u.ambush = false; u.reveal = 6; u.cd = w.rof;
   if (u.moving === null) u.facing = rotateToward(u.facing, bearing(u.x, u.y, e.x, e.y), 60);
   b.events.push({ s, k: 'fire', a: u.id, b: e.id });
@@ -389,7 +398,7 @@ function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind 
   const shake = stat(e).naval ? 0.35 : 1;
   if (rnd(b) < p) {
     e.supp = Math.min(1.2, e.supp + 0.3 * shake);
-    if (penetrates(b, armourFacing(e, u.x, u.y), dc ? 200 : w.atRange && r > w.atRange ? 10 : w.pen, w.soft)) loseStrength(b, e, s, u.id);
+    if (penetrates(b, armourFacing(e, u.x, u.y), dc ? DC_PEN : w.atRange && r > w.atRange ? 10 : w.pen, w.soft)) loseStrength(b, e, s, u.id);
     else b.events.push({ s, k: 'hit', a: u.id, b: e.id });
   } else { e.supp = Math.min(1.2, e.supp + 0.05 * shake); b.events.push({ s, k: 'miss', a: u.id, b: e.id }); }
 }
@@ -455,7 +464,9 @@ function airStrikes(b: WBattle, f: Battlefield, s: number) {
     let hurt = 0;
     for (const v of victims) {
       let lost = false;
-      const shots = stat(v).naval && a.type === 'fighter' ? 2 : spec.shots; // a pair of anti-ship missiles
+      // flown from far away, part of the bomb load stayed at home to make room for fuel
+      const full = strikeShots(a.type, !!stat(v).naval) * (a.load ?? 1), sure = Math.floor(full);
+      const shots = full > sure ? sure + (rnd(b) < full - sure ? 1 : 0) : sure;
       for (let k = 0; k < shots && present(v); k++) {
         v.supp = Math.min(1.2, v.supp + 0.2);
         const p = spec.acc * stat(v).size * (1 - protection(f, v) * 0.5) * (v === t ? 1 : 0.6);

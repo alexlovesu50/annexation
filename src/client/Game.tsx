@@ -6,6 +6,8 @@ import { Newspaper } from './Newspaper';
 import { AvatarStack, Fold, HoldButton, Odo, ProgressButton, TabRow, pushToast, useExit, wipe } from './motion';
 import { BlockedList, PersonButton } from './Safety';
 import { useSheet } from './sheet';
+import { T as UG, UnitGuide, openUnitGuide } from './UnitGuide';
+import { payload } from '../shared/wego/stats';
 import { flushSync } from 'react-dom';
 import { IntelTab } from './IntelTab';
 import { SectionNav, useScrollMemory } from './SideScroll';
@@ -205,6 +207,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [strike, setStrike] = useState<{ missileId: string; target: number } | null>(null);
   useEffect(() => { const h = (e: Event) => { setStrike(null); setAim({ kind: 'missile', missileId: (e as CustomEvent<string>).detail }); setFolded(true); }; window.addEventListener('annex:missileAim', h); return () => window.removeEventListener('annex:missileAim', h); }, []);
   useEffect(() => { const h = (e: Event) => { setStrike(null); setAim({ kind: 'nuke', nukeId: (e as CustomEvent<string>).detail }); setFolded(true); }; window.addEventListener('annex:nukeAim', h); return () => window.removeEventListener('annex:nukeAim', h); }, []);
+  const [unitGuide, setUnitGuide] = useState<{ start: UnitType | null } | null>(null);
+  useEffect(() => { const h = (e: Event) => setUnitGuide({ start: (e as CustomEvent<UnitType | null>).detail }); window.addEventListener('annex:unitguide', h); return () => window.removeEventListener('annex:unitguide', h); }, []);
   const [icbmTargets, setIcbmTargets] = useState<Record<string, number>>({});
   const [openBattle, setOpenBattle] = useState<string | null>(null);
   const [terrainTile, setTerrainTile] = useState<number | null>(null);
@@ -319,6 +323,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     return oil;
   };
   // bombers can aim at one facility instead of fighting for the whole territory
+  // the farther aircraft fly, the more fuel and the fewer weapons they carry: the leanest load among those selected
+  const load = pendingDest === null || s.phase !== 'mil_move' || !reach.atk.has(pendingDest) ? 1
+    : Math.min(1, ...movers.filter((u) => UNITS[u.type].domain === 'air').map((u) => payload(u.type, u.moveUsed + (u.tile === pendingDest ? 0 : reachOf(s, u).get(pendingDest)?.cost ?? 0))));
   const strikeOptions: RaidTarget[] = pendingDest !== null && s.phase === 'mil_move' && movers.length > 0
     && movers.every((u) => u.type === 'bomber' || u.type === 'fighter') && movers.some((u) => u.type === 'bomber')
     ? raidTargetsAt(s, pendingDest, me) : [];
@@ -419,6 +426,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
                     <small className="alt-note">{altitude === 'high'
                       ? 'High: AA guns and small arms cannot reach you, but radar sees you from far off and SAMs hit at full strength.'
                       : 'Low: under the radar horizon (far less often detected from a distance) and SAMs hit 40% less, but AA guns and infantry over the target can shoot you down.'}</small>)}
+                  {load < 1 && <small className="alt-note" data-notr>💣 <b>{say(UG.loadNow, { p: Math.round(load * 100) })}</b> · {say(UG.loadWhy)}</small>}
                   {strikeOptions.length > 0 && (
                     <label className="row" style={{ gap: 4, fontSize: 12 }}>Strike
                       <select value={raid ?? ''} onChange={(e) => setRaid((e.target.value || null) as RaidTarget | null)} style={{ fontSize: 12 }}>
@@ -489,6 +497,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           </div></>}
         </div>
       </div>
+      {unitGuide && <UnitGuide start={unitGuide.start} color={p.color} onClose={() => setUnitGuide(null)} />}
       {book && <Suspense fallback={null}><Handbook s={s} p={p} go={goFor} onClose={() => setBook(false)} /></Suspense>}
       {opening && <Story s={s} p={p} onDone={(guide) => { if (guide === false) muteTips(); keep({ story: true, guide: guide ?? !playedBefore() ? 'on' : 'over' }); }} />}
       <Tutorial id="welcome" />
@@ -1001,10 +1010,11 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
   return (
     <div className="section">
       <h3><Icon n="build" size={14} />Build here <span className="muted" style={{ textTransform: 'none' }} data-tip={HELP.placed}>{`· ${s.tiles[viaTile].placedThisTurn}/${s.tiles[viaTile].cities[p.id] ?? 0} placed`}</span></h3>
+      <button className="small ug-open" onClick={() => openUnitGuide()} data-notr>📊 {say(UG.title)}</button>
       <div className="buildgrid">
         {items.map((it, i) => (
           <div key={i} style={{ display: 'contents' }}>
-            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] && <UnitIcon type={it.item as UnitType} size={18} color={p.color} />}{it.label} <Cost c={it.cost} have={p.res} />{UNITS[it.item as UnitType] && <small className="muted upk" data-tip="Upkeep: money paid every turn to keep this unit"><Icon n="upkeep" size={12} />{money(UNITS[it.item as UnitType].upkeep * priceOf(p))}</small>}{it.item === 'city' && newPeople !== null && <small className="popgain" data-tip="A new city brings people: your population grows by this much at the next turn"><Icon n="people" size={12} /><span data-notr>+{newPeople >= 1 ? newPeople.toFixed(1) : newPeople.toFixed(2)}M</span></small>}</span>
+            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] ? <button className="linkish ug-link" onClick={() => openUnitGuide(it.item as UnitType)}><UnitIcon type={it.item as UnitType} size={18} color={p.color} /><span>{it.label}</span></button> : it.label} <Cost c={it.cost} have={p.res} />{UNITS[it.item as UnitType] && <small className="muted upk" data-tip="Upkeep: money paid every turn to keep this unit"><Icon n="upkeep" size={12} />{money(UNITS[it.item as UnitType].upkeep * priceOf(p))}</small>}{it.item === 'city' && newPeople !== null && <small className="popgain" data-tip="A new city brings people: your population grows by this much at the next turn"><Icon n="people" size={12} /><span data-notr>+{newPeople >= 1 ? newPeople.toFixed(1) : newPeople.toFixed(2)}M</span></small>}</span>
             <button className={'small' + (!canAfford(it.cost, p.res) ? ' cantpay' : UNITS[it.item as UnitType] && slotsLeft > 0 ? ' primary pulse' : '')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via })}>Buy</button>
           </div>))}
       </div>
@@ -1078,6 +1088,7 @@ function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
       <div className="section"><h3><Icon n="land" size={14} />Deployment</h3><AutoDeployButton s={s} p={p} />
+        <button className="small ug-open" onClick={() => openUnitGuide()} data-notr>📊 {say(UG.title)}</button>
         <div className="ctl-links"><small className="muted">🗺 {'On the map'}</small>
           <button className="linkish" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'air' }))}>✈ {'Air control'}</button>
           <button className="linkish" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'sea' }))}>⚓ {'Sea control'}</button></div>
@@ -1094,6 +1105,7 @@ function NationUnits({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
       <div className="section"><h3><Icon n="land" size={14} />Units</h3>
+        <button className="small ug-open" onClick={() => openUnitGuide()} data-notr>📊 {say(UG.title)}</button>
         <div className="buildgrid">{UNIT_ORDER.map((u) => {
           const n = Object.values(s.units).filter((x) => x.owner === p.id && x.type === u).length;
           return n ? <div key={u} style={{ display: 'contents' }}><span className="iconline"><UnitIcon type={u} size={16} color={p.color} />{UNITS[u].name}</span><span className="cost">{n}</span></div> : null;

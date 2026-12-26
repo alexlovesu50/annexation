@@ -6,6 +6,7 @@ import { pick, rand, shuffle } from '../rng';
 import { addSupport, createWego, runRound, satRecon, setOrders, survivors, type Order } from '../wego/sim';
 import { coveredBy, leoOver } from './space';
 import { planOrders, wegoInput } from '../wego/ai';
+import { payload } from '../wego/stats';
 import { battleConditions, visibility } from '../wego/conditions';
 import type { Battle, GameState, RaidTarget, SourceKey, Side, TMove, Unit } from '../types';
 import {
@@ -260,6 +261,9 @@ export function supportCandidates(s: GameState, b: Battle, pid: string): Unit[] 
     || ((u.type === 'fighter' || u.type === 'bomber') && hexDistance(u.tile, b.tile) <= UNITS[u.type].move)));
 }
 
+/** What an aircraft striking `tile` from where it stands still carries: the way there counts on top of what it flew this turn. */
+export const loadTo = (u: Unit, tile: number) => payload(u.type, u.moveUsed + hexDistance(u.tile, tile));
+
 export function wegoSupport(s: GameState, pid: string, battleId: string, unitIds: string[], side: Side) {
   const b = getBattle(s, battleId);
   check(side === 'A' || side === 'D', 'Pick a side to support');
@@ -273,7 +277,7 @@ export function wegoSupport(s: GameState, pid: string, battleId: string, unitIds
     const u = s.units[id];
     u.battle = b.id;
     b.support.push({ id, by: pid, side });
-    addSupport(b.wego!, u, side);
+    addSupport(b.wego!, u, side, loadTo(u, b.tile));
   }
   const helped = side === 'A' ? b.attacker : b.defender;
   b.log.push(`${nameOf(s, pid)} sends ${unitIds.length} unit${unitIds.length > 1 ? 's' : ''} to support ${nameOf(s, helped)}.`);
@@ -325,6 +329,7 @@ export function wegoReinforce(s: GameState, pid: string, battleId: string, unitI
   let marched = 0, fire = 0;
   for (const id of unitIds) {
     const u = s.units[id];
+    const load = loadTo(u, b.tile);
     u.battle = b.id;
     // artillery and battleships shell from next door, aircraft strike: they stay where they are
     const firesIn = domainOf(u.type) === 'air' || u.type === 'artillery' || (u.type === 'battleship' && land);
@@ -334,7 +339,7 @@ export function wegoReinforce(s: GameState, pid: string, battleId: string, unitI
       for (const c of Object.values(s.units)) if (c.carriedBy === u.id) c.tile = b.tile; // aircraft aboard a carrier sail with it
       (b.force[owner] ??= []).push(id); marched++;
     }
-    addSupport(b.wego!, u, side!);
+    addSupport(b.wego!, u, side!, load);
   }
   (b.reinforced ??= {})[side!] = sent + unitIds.length;
   const what = [marched && `${marched} unit${marched > 1 ? 's' : ''} march in`, fire && `${fire} give fire support`].filter(Boolean).join(', ');
@@ -651,10 +656,13 @@ function executeRaid(s: GameState, tile: number, owner: string, target: RaidTarg
   const bombers = unitsAt(s, tile, owner).filter((u) => u.raid && u.type === 'bomber');
   if (!bombers.length) return;
   const ts = s.tiles[tile];
-  const n = bombers.length;
+  // the farther they flew, the fewer bombs they brought (at least the chance of one)
+  const bombs = bombers.reduce((a, u) => a + payload(u.type, u.moveUsed), 0), sure = Math.floor(bombs + 1e-6), part = bombs - sure;
+  const n = sure + (part > 1e-6 && rand(s) < part ? 1 : 0);
   const who = nameOf(s, owner), where = TILES[tile].name;
   const hit = (what: string, k: number) => log(s, `${who}'s bombers destroyed ${k} ${what} in ${where}.`);
-  if (target === 'enrichment' && ts.enrichment > 0) { const k = Math.min(n, ts.enrichment); ts.enrichment -= k; hit('enrichment center(s)', k); }
+  if (n === 0 && target !== 'dev') log(s, `${who}'s bombers came from too far with too few bombs and missed their target in ${where}.`);
+  else if (target === 'enrichment' && ts.enrichment > 0) { const k = Math.min(n, ts.enrichment); ts.enrichment -= k; hit('enrichment center(s)', k); }
   else if ((target === 'oil' || target === 'iron' || target === 'grain') && ts.sources[target as SourceKey] > 0) {
     const k = Math.min(n, ts.sources[target as SourceKey]); ts.sources[target as SourceKey] -= k;
     hit(target === 'oil' ? 'oil well(s)' : target === 'iron' ? 'iron mine(s)' : 'farmland(s)', k);
@@ -668,7 +676,7 @@ function executeRaid(s: GameState, tile: number, owner: string, target: RaidTarg
     const k = Math.min(n, ts.bunkers[victim]); ts.bunkers[victim] -= k; hit(`of ${nameOf(s, victim)}'s bunker(s)`, k);
   } else {
     const cap = 2 * (ts.cities[victim] ?? 0);
-    const loss = Math.min(cap, n * 8);
+    const loss = Math.min(cap, Math.round(bombs * 8));
     getPlayer(s, victim).pendingDevLoss += loss;
     log(s, `${who}'s bombers struck ${where}: ${nameOf(s, victim)} loses ${loss} money next turn.`);
   }

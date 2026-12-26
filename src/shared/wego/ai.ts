@@ -7,6 +7,7 @@ import {
   MAX_ROUNDS, active, bearing, concealment, createWego, fieldOf, fieldSize, homeEdge, runRound, setOrders, stat, survivors,
   type Order, type WBattle, type WInput, type WSide, type WUnit,
 } from './sim';
+import { LOAD, payload } from './stats';
 
 export interface Tactics {
   agg: number;        // 0..1: how hard it pushes and how soon it closes in
@@ -216,7 +217,9 @@ export function wegoInput(s: GameState, b: Battle, seed: number, vis = 1): WInpu
   const ids = [...(b.force[b.attacker] ?? []), ...(b.force[b.defender] ?? [])];
   return {
     tile: b.tile, from: attackOrigin(s, b), cities: Object.values(s.tiles[b.tile].cities).reduce((a, x) => a + x, 0),
-    seed, vis, attacker: b.attacker, defender: b.defender, units: ids.map((id) => s.units[id]).filter(Boolean),
+    seed, vis, attacker: b.attacker, defender: b.defender, 
+    // aircraft that flew in this turn arrive with what their fuel left room for; those based here are fully armed
+    units: ids.map((id) => s.units[id]).filter(Boolean).map((u) => (u.owner === b.attacker && LOAD[u.type] ? { ...u, load: payload(u.type, u.moveUsed) } : u)),
   };
 }
 

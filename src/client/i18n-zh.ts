@@ -2689,6 +2689,7 @@ export const ROWS: Row[] = [
   ["{A} passes (nothing to move).", "{A} 跳过（无可移动部队）。"],
   ["{A} retreats! {B} gets three moves.", "{A} 撤退！{B} 可移动三次。"],
   ["Escorted raid over {P}: air battle against {A}'s interceptors.", "{P}上空护航空袭：与 {A} 的拦截机空战。"],
+  ["{A}'s bombers came from too far with too few bombs and missed their target in {P}.", "{A} 的轰炸机航程过远、载弹过少，未能命中{P}的目标。"],
   ["{A}'s bombers struck {P}: {B} loses {#n} money next turn.", "{A} 的轰炸机空袭{P}：{B} 下回合损失 {#n} 资金。"],
   ["over {P}", "争议地：{P}"],
   ["{A} caught {B} from behind in {P}.", "{A} 在{P}从背后突袭 {B}。"],

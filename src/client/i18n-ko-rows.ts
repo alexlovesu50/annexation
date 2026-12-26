@@ -299,6 +299,7 @@ export const ROWS: Row[] = [
   ["{A} passes (nothing to move).", "{A}이(가) 차례를 넘겼어요(움직일 유닛 없음)."],
   ["{A} retreats! {B} gets three moves.", "{A} 후퇴! {B}이(가) 세 번 움직여요."],
   ["Escorted raid over {P}: air battle against {A}'s interceptors.", "{P} 상공 호위 폭격: {A} 요격기와 공중전이 벌어졌어요."],
+  ["{A}'s bombers came from too far with too few bombs and missed their target in {P}.", "{A}의 폭격기가 멀리서 오느라 폭탄을 적게 실어 {P}의 목표를 맞히지 못했어요."],
   ["{A}'s bombers struck {P}: {B} loses {#n} money next turn.", "{A}의 폭격기가 {P}을(를) 폭격했어요. {B}은(는) 다음 턴에 자금 {#n}을(를) 잃어요."],
   ["over {P}", "{P} 문제"],
   ["{A} caught {B} from behind in {P}.", "{A}이(가) {P}에서 {B}의 뒤를 쳤어요."],

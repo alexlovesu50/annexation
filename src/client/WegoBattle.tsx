@@ -4,7 +4,7 @@ import { KEPT } from './revive';
 import * as THREE from 'three';
 import { generateBattlefield } from '../shared/battlefield';
 import { UNITS } from '../shared/data';
-import type { Battle, GameState } from '../shared/types';
+import type { Battle, GameState, Unit } from '../shared/types';
 import { MAX_ROUNDS, STEPS, bearing, stat, type Order, type WBattle, type WEvent, type WSide, type WUnit } from '../shared/wego/sim';
 import { battleConditions, SKY_LABEL } from '../shared/wego/conditions';
 import { frameOf } from '../shared/wego/view';
@@ -12,10 +12,12 @@ import { createFieldScene } from './fieldScene';
 import { buildUnit } from './globe/models';
 import { act } from './net';
 import { HELP } from './help';
-import { REINFORCE_MAX, SUPPORT_MAX, commandSide, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
+import { REINFORCE_MAX, SUPPORT_MAX, commandSide, loadTo, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
 import { TILES } from '../shared/map';
 import { Icon } from './ui-icons';
 import { t } from './i18n';
+import { say } from './guide/say';
+import { T as UG } from './UnitGuide';
 import { BLAST_R } from '../shared/wego/stats';
 
 type Mode = null | 'move' | 'fast' | 'careful' | 'assault' | 'overwatch' | 'fire' | 'smoke';
@@ -58,7 +60,7 @@ function SupportPanel({ s, b, me, name }: { s: GameState; b: Battle; me: string;
         <label key={u.id} className="wego-support-unit">
           <input type="checkbox" checked={pick.includes(u.id)} disabled={!pick.includes(u.id) && pick.length >= left}
             onChange={(e) => setPick((p) => (e.target.checked ? [...p, u.id] : p.filter((x) => x !== u.id)))} />
-          {UNITS[u.type].name} <span className="muted">· {TILES[u.tile].name}</span>
+          {UNITS[u.type].name} <span className="muted">· {TILES[u.tile].name}</span><Load u={u} tile={b.tile} />
         </label>
       ))}
       {left > 0 && cands.length > 0 && <div className="row" style={{ gap: 6 }}>
@@ -69,6 +71,9 @@ function SupportPanel({ s, b, me, name }: { s: GameState; b: Battle; me: string;
     </div>
   );
 }
+
+/** What an aircraft from that far away still carries (nothing shown for a full load). */
+const Load = ({ u, tile }: { u: Unit; tile: number }) => { const l = loadTo(u, tile); return l < 1 ? <small className="muted" data-notr>{say(UG.loadNow, { p: Math.round(l * 100) })}</small> : null; };
 
 /** Your own side calls in more units mid-battle: troops next door march in, artillery and aircraft fire in. */
 function ReinforcePanel({ s, b, me }: { s: GameState; b: Battle; me: string }) {
@@ -94,7 +99,7 @@ function ReinforcePanel({ s, b, me }: { s: GameState; b: Battle; me: string }) {
           <label key={u.id} className="wego-support-unit">
             <input type="checkbox" checked={pick.includes(u.id)} disabled={!pick.includes(u.id) && pick.length >= left}
               onChange={(e) => setPick((p) => (e.target.checked ? [...p, u.id] : p.filter((x) => x !== u.id)))} />
-            <span>{UNITS[u.type].name}</span> <span className="muted">· <span>{TILES[u.tile].name}</span></span>
+            <span>{UNITS[u.type].name}</span> <span className="muted">· <span>{TILES[u.tile].name}</span></span><Load u={u} tile={b.tile} />
             <small className={'rf-kind ' + (fires(u.type) ? 'fire' : 'march')}>{fires(u.type) ? 'Fire support' : 'Marches in'}</small>
           </label>
         ))}

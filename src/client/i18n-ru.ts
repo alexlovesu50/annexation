@@ -2689,6 +2689,7 @@ export const ROWS: Row[] = [
   ["{A} passes (nothing to move).", "{A} пропускает ход (ходить нечем)."],
   ["{A} retreats! {B} gets three moves.", "{A} отступает! {B} получает три хода."],
   ["Escorted raid over {P}: air battle against {A}'s interceptors.", "Налёт с эскортом: {P}. Воздушный бой с перехватчиками ({A})."],
+  ["{A}'s bombers came from too far with too few bombs and missed their target in {P}.", "{A}: бомбардировщики прилетели издалека с малым запасом бомб и промахнулись. {P}."],
   ["{A}'s bombers struck {P}: {B} loses {#n} money next turn.", "{A}: бомбардировщики нанесли удар. {P}. {B} теряет {#n} средств в следующем ходу."],
   ["over {P}", "из-за территории: {P}"],
   ["{A} caught {B} from behind in {P}.", "{A} заходит в тыл, противник {B}. {P}."],

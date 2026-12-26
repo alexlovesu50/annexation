@@ -53,6 +53,20 @@ export const AIR_STRIKE: Partial<Record<UnitType, { pen: number; soft: number; a
   bomber:  { pen: 90, soft: 0.9, acc: 0.35, shots: 3, shipPen: 200 },  // torpedoes and heavy bombs against ships
 };
 
+/** Fuel or bombs: up to `full` hexes from its base an aircraft carries everything; beyond that fuel tanks take the place
+ *  of weapons, down to `least` of the load at the farthest it can fly in a turn (MOVE_CAP). */
+export const LOAD: Partial<Record<UnitType, { full: number; far: number; least: number }>> = {
+  fighter: { full: 2, far: 8, least: 0.4 },
+  bomber:  { full: 3, far: 12, least: 0.4 },
+};
+/** Share of its weapons an aircraft still carries after flying this many hexes this turn (0.4–1). */
+export function payload(type: UnitType, hexes: number) {
+  const l = LOAD[type];
+  if (!l) return 1;
+  const k = Math.min(1, Math.max(0, (hexes - l.full) / (l.far - l.full)));
+  return Math.round((1 - (1 - l.least) * k) * 100) / 100;
+}
+
 /** Rough combat worth, for AI force ratios and target choice. */
 export const WORTH: Partial<Record<UnitType, number>> = { infantry: 1, mech: 2, tank: 3, artillery: 1.5, general: 0.5, sam: 0.5, aaa: 1, fighter: 2, bomber: 2,
   battleship: 4, cruiser: 2.5, destroyer: 1.5, submarine: 2, carrier: 2, transport: 0.5 };
