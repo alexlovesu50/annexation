@@ -336,8 +336,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const keepScroll = useScrollMemory(bodyRef, tab === 'command' ? `command:${sel}` : tab === 'chat' ? `chat:${chatView}` : tab, `${s.phase}:${s.turn}:${folded}`);
 
   const battleToShow = openBattle ? s.battles.find((b) => b.id === openBattle) : undefined;
-  // music follows the scene: war, the negotiating table, the end, or running the nation
-  const scene: Scene = s.phase === 'gameover' ? 'ending' : battleToShow || (s.phase === 'mil_combat' && s.battles.some((b) => b.stage !== 'done' && (b.attacker === me || b.defender === me))) ? 'battle'
+  // music follows the scene: war, the negotiating table, the end (won or lost), or running the nation
+  const scene: Scene = s.phase === 'gameover' ? (s.winner && s.winner !== me ? 'defeat' : 'ending') : battleToShow || (s.phase === 'mil_combat' && s.battles.some((b) => b.stage !== 'done' && (b.attacker === me || b.defender === me))) ? 'battle'
     : tab === 'assembly' || s.negotiation?.endsAt ? 'diplomacy' : 'nation';
   useEffect(() => { setScene(scene); }, [scene]);
   useEffect(() => { loadAllMusic(); }, []);

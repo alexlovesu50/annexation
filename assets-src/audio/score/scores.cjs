@@ -118,4 +118,4 @@ function ending(){const p=new Piece({name:'ending',bars:26,tempo:[[1,72],[6.5,70
  p.line(['vln1','ob'],23,'C6:2 B5:2 | Bb5:3 Ab5:1',{v:.04});p.line('tpt',23,'Eb5:2 Eb5:2 | Eb5:2 D5:2',{v:-.06});p.pad('hn:Eb4:C5 hn:C4:Ab4 tbn:F3:C4 tbn:Ab2:F3 vln2:Eb5:Ab5 vla:Ab4:Eb5',23,24,{v:-.04});p.hit('roll',24,0,.6,{n:'Bb2',d:4,to:1});p.hit('swell',25,0,.9);p.hit('crash',25,0,.98);p.hit('bd',25,0,.95);p.hit('timp',25,0,1,{n:'Eb3'});p.hit('roll',25,.5,.75,{n:'Eb3',d:5.5,to:1});
  p.line(['vln1','fl'],25,'G5:2 Bb5:2 | Eb6:3,'.replace('Eb6','D6').replace('D6:3','Bb5:3'),{v:.06});p.line('tpt',25,'G4:2 Bb4:2 | Eb5:3,',{v:.04});p.line('hn',25,'Eb4:2 G4:2 | Bb4:3,',{v:.04});p.line('tbn',25,'[Bb3 G3]:4 | [Bb3 G3]:3,',{v:0});p.pad('vln2:G4:Eb5 vla:Eb4:Bb4 ob:G5:Eb6 cl:Eb5:Bb5',25,26,{v:0,gap:.88,tie:false});p.bass(['tuba','cb','vc'],25,26,{v:0,gap:.88});p.gliss('harp',25,2,2,'Eb3','Eb6',[3,7,10],{v:.05});p.hit('crash',26,0,.9);p.hit('bd',26,0,.9);
  return p}
-module.exports={nation,battle,diplomacy,ending};
+module.exports={nation,battle,diplomacy,ending,...require('./scores2.cjs')};

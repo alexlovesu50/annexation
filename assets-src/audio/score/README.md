@@ -1,6 +1,7 @@
 # Score of the background music
 
-- `scores.cjs`: the four pieces (nation, battle, diplomacy, ending) as note lines, chords and dynamics.
+- `scores.cjs`: four pieces (nation, battle, diplomacy, ending) as note lines, chords and dynamics.
+- `scores2.cjs`: four more on themes of their own: country, tide, table and elegy (`open-country`, `iron-tide`, `long-table`, `elegy`), rendered at -16.5, -16.5, -18 and -16.5 LUFS.
 - `engine.cjs`: plays them with recorded instruments, a synthetic hall and a limiter. `render.cjs <piece> "" <LUFS>` writes a WAV.
 - `encode-in-browser.js`: WAV to AAC in an MP4 box with the browser's encoder.
 - `lint.cjs`: checks ranges and clashing notes.
