@@ -1,21 +1,16 @@
-// Background music: public-domain orchestral recordings (see public/assets/CREDITS.md), one file per scene.
-// Each scene loops its own sections; changing scene crossfades. Loops are scheduled with overlapping fades so
-// the seam is never heard. Sound starts only after the player's first click (browsers block autoplay).
+// Background music: four orchestral pieces written for the game on the themes of "The Archon's Pen" (score and
+// player in assets-src/audio/score, see public/assets/CREDITS.md), one file per scene. Each file ends with the
+// ring of the hall, which sounds on over the next pass, so the loop has no seam. Sound starts only after the
+// player's first click (browsers block autoplay).
 export type Scene = 'nation' | 'battle' | 'diplomacy' | 'ending';
 const FILE: Record<Scene, string> = {
-  nation: '/assets/audio/nation.m4a',       // Dvořák, Symphony No. 9 "From the New World", IV (opening and coda)
-  battle: '/assets/audio/battle.m4a',       // Holst, The Planets, I. Mars, the Bringer of War
-  diplomacy: '/assets/audio/diplomacy.m4a', // Dvořák, Symphony No. 9, II. Largo
-  ending: '/assets/audio/ending.m4a',       // Beethoven, Symphony No. 5, IV
+  nation: '/assets/audio/archon-nation.m4a',
+  battle: '/assets/audio/archon-battle.m4a',
+  diplomacy: '/assets/audio/archon-diplomacy.m4a',
+  ending: '/assets/audio/archon-ending.m4a',
 };
-/** Sections of each file (seconds), measured on the encoded files. */
-const SECTIONS: Record<Scene, [number, number][]> = {
-  nation: [[1.05, 104.06], [105.02, 272.06]],
-  battle: [[1.02, 101.08], [102.02, 252.06]],
-  diplomacy: [[1.05, 151.06]],
-  ending: [[1.04, 96.06]],
-};
-const FADE = 1.6;        // seconds of overlap at each seam
+/** Length of the music in seconds, without the ring after it: when the next pass starts. */
+const LENGTH: Record<Scene, number> = { nation: 213.552, battle: 100, diplomacy: 140.048, ending: 91.039 };
 const XFADE = 2.2;       // scene change (battle cuts in faster)
 const AHEAD = 150;       // seconds of music kept scheduled
 
@@ -29,7 +24,7 @@ export function musicPrefs(): Prefs {
 let ctx: AudioContext | null = null, master: GainNode | null = null;
 const buffers = new Map<Scene, AudioBuffer>(), loads = new Map<Scene, Promise<AudioBuffer | null>>();
 let scene: Scene | null = null, wanted: Scene = 'nation';
-let voice: { gain: GainNode; srcs: AudioBufferSourceNode[]; timer?: number } | null = null;
+let voice: { gain: GainNode; srcs: AudioBufferSourceNode[]; began: number; timer?: number } | null = null;
 let prefs = musicPrefs();
 const listeners = new Set<() => void>();
 
@@ -52,22 +47,19 @@ function load(sc: Scene): Promise<AudioBuffer | null> {
   return p;
 }
 
-/** Play one pass of a section on `v`, starting at `at`; returns when the next pass should start. */
-function pass(v: NonNullable<typeof voice>, buffer: AudioBuffer, [a, b]: [number, number], at: number, fadeIn: boolean) {
-  const c = ctx!, src = c.createBufferSource(), g = c.createGain();
+/** Play one pass from `from` seconds into the piece, starting at `at`; returns when the next pass should start. */
+function pass(v: NonNullable<typeof voice>, buffer: AudioBuffer, sc: Scene, at: number, from: number) {
+  const src = ctx!.createBufferSource();
   src.buffer = buffer;
-  src.connect(g); g.connect(v.gain);
-  const len = Math.min(b, buffer.duration) - a;
-  g.gain.setValueAtTime(fadeIn ? 0 : 1, at);
-  if (fadeIn) g.gain.linearRampToValueAtTime(1, at + FADE);
-  g.gain.setValueAtTime(1, at + len - FADE);
-  g.gain.linearRampToValueAtTime(0, at + len);
-  src.start(at, a, len);
+  src.connect(v.gain);
+  src.start(at, from);
   v.srcs.push(src);
   src.onended = () => { v.srcs = v.srcs.filter((x) => x !== src); };
-  return at + len - FADE;
+  return at + LENGTH[sc] - from;
 }
 
+/** Where a piece was left, so running the nation goes on after a battle instead of from the top. */
+const left = new Map<Scene, number>();
 function startScene(next: Scene) {
   const buffer = buffers.get(next);
   if (!ctx || !buffer || !master) return;
@@ -75,27 +67,27 @@ function startScene(next: Scene) {
   // fade out what is playing
   if (voice) {
     const old = voice;
+    if (scene === 'nation' || scene === 'diplomacy') left.set(scene, Math.max(0, now - old.began) % LENGTH[scene]);
     clearTimeout(old.timer);
     old.gain.gain.cancelScheduledValues(now);
     old.gain.gain.setValueAtTime(old.gain.gain.value, now);
     old.gain.gain.linearRampToValueAtTime(0, now + XFADE);
     setTimeout(() => { for (const x of old.srcs) try { x.stop(); } catch { /* done */ } old.gain.disconnect(); }, (XFADE + 0.2) * 1000);
   }
-  const v = { gain: c.createGain(), srcs: [] as AudioBufferSourceNode[], timer: undefined as number | undefined };
+  let from = left.get(next) ?? 0, at = now + 0.05, first = true;
+  const v = { gain: c.createGain(), srcs: [] as AudioBufferSourceNode[], began: at - from, timer: undefined as number | undefined };
   v.gain.gain.setValueAtTime(0, now);
-  v.gain.gain.linearRampToValueAtTime(1, now + (next === 'battle' ? 0.6 : XFADE));
+  v.gain.gain.linearRampToValueAtTime(1, now + (from > 0 ? XFADE : 0.4));
   v.gain.connect(master);
   voice = v; scene = next;
-  const parts = SECTIONS[next];
-  let i = 0, at = now + 0.05;
   // Keep passes queued on the audio clock well ahead: background tabs and phones throttle timers to about
   // once a minute, so a timer that fires just before each seam would leave silence.
   const step = () => {
     if (voice !== v) return;
     while (at < c.currentTime + AHEAD) {
-      at = pass(v, buffer, parts[i % parts.length], at, i > 0);
-      i++;
-      if (next === 'ending' && i >= parts.length) return;   // the ending plays once
+      if (next === 'ending' && !first) return;   // the ending plays once
+      at = pass(v, buffer, next, at, from);
+      from = 0; first = false;
     }
     v.timer = window.setTimeout(step, Math.max(1000, (at - c.currentTime - AHEAD / 2) * 1000));
   };
