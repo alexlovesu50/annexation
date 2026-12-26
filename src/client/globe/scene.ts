@@ -179,13 +179,25 @@ export class GlobeScene {
   private placeLabels() {
     const v = this.view, w = this.host.clientWidth, h = this.host.clientHeight;
     this.placePins();
-    const key = v.matrixWorld.elements.map((x) => x.toFixed(4)).join() + w + 'x' + h + this.labels.length;
+    const key = v.matrixWorld.elements.map((x) => x.toFixed(4)).join() + w + 'x' + h + this.labels.length + '/' + v.projectionMatrix.elements[0].toFixed(3) + v.projectionMatrix.elements[5].toFixed(3);   // the lens changes when the screen is turned or resized
     if (key === this.labelKey) return;
     this.labelKey = key;
     // what stands behind the horizon is not drawn at all
-    for (const o of [...this.facilities.children, ...this.units.children, ...this.overhead.children]) o.visible = o.position.dot(v.position) > 0.97;
+    for (const o of [...this.facilities.children, ...this.units.children, ...this.overhead.children]) {
+      const flat = o.userData.flat as number | undefined;
+      if (flat === undefined) { o.visible = o.position.dot(v.position) > 0.97; continue; }
+      // round signs face the viewer and are never cut by the ground: towards the edge of the globe they draw in, then go
+      const r = o.position.length(), away = tmp.copy(v.position).sub(o.position), f = away.dot(o.position) / (r * away.length());
+      o.visible = f > 0.03;
+      o.scale.setScalar(flat * (0.5 + 0.5 * Math.min(1, Math.max(0, f - 0.03) / 0.22)));
+    }
     const eye = v.position, p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
-    const taken: [number, number, number, number][] = [];
+    type Rect = [number, number, number, number];
+    const taken: Rect[] = [], meets = (r: Rect, q: Rect) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1];
+    const signs = this.overhead.children.filter((o) => o.visible).map((o): Rect => {
+      p.copy(o.position).project(v); const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, r = o.scale.x * v.projectionMatrix.elements[5] * h / 4 * 0.82;
+      return [x - r, y - r, x + r, y + r];
+    });
     const order = this.labels.map((_, i) => i).sort((i, j) => Number(!!this.labels[j].cap) - Number(!!this.labels[i].cap) || this.labels[j].area - this.labels[i].area);
     for (const i of order) {
       const L = this.labels[i], at = this.under.get(L.tile) ?? L.at;
@@ -198,9 +210,13 @@ export class GlobeScene {
         show = p.z < 1 && x > -40 && x < w + 40 && y > -20 && y < h + 20 && span > (L.cap ? 12 : 46);
         if (show) {
           bw = L.wide; bh = (L.el.querySelector('small') ? 26 : 15) + (L.cap ? 16 : 0); if (L.cap) { bw = Math.max(bw, 46); y += 8; }
-          const r: [number, number, number, number] = [x - bw / 2, y - bh / 2 + 13, x + bw / 2, y + bh / 2 + 13];
-          show = !taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
-          if (show) taken.push(r);
+          const r: Rect = [x - bw / 2, y - bh / 2 + 13, x + bw / 2, y + bh / 2 + 13], moved = (dx: number, dy: number): Rect => [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy];
+          // a name steps aside for a sign: the shortest way that is free (never up into its own town)
+          const s = signs.find((q) => meets(r, q));
+          const ways = s ? [[0, s[3] - r[1] + 1], [s[2] - r[0] + 2, 0], [s[0] - r[2] - 2, 0], ...(this.under.has(L.tile) ? [] : [[0, s[1] - r[3] - 1]])].filter(([dx, dy]) => Math.abs(dx + dy) < 40).sort((m, n) => Math.abs(m[0] + m[1]) - Math.abs(n[0] + n[1])) : [[0, 0]];
+          const way = ways.find(([dx, dy]) => { const q = moved(dx, dy); return !taken.some((t) => meets(q, t)) && !signs.some((t) => meets(q, t)); }) ?? (L.cap && !taken.some((t) => meets(r, t)) ? [0, 0] : null);
+          show = !!way;
+          if (way) { x += way[0]; y += way[1]; taken.push(moved(way[0], way[1])); }
         }
       }
       if (show !== L.on) { L.on = show; L.el.style.display = show ? '' : 'none'; }
@@ -549,7 +565,7 @@ export class GlobeScene {
   /** A count that keeps a readable size on screen at any zoom. */
   private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit, capital = false) {
     b.material = cityBadgeMat(b.material); b.scale.setScalar(capital ? 0.038 : 0.026); if (capital) b.renderOrder = 11; b.position.copy(at);
-    b.userData = { hit, tile, reach: 0.001 }; this.facilities.add(b);
+    b.userData = { hit, tile, reach: 0.001, flat: b.scale.x }; this.facilities.add(b);
   }
 
   /** Small round signs of a steady size, each where its territory has room beside the buildings and units. */
@@ -560,7 +576,7 @@ export class GlobeScene {
     for (const m of this.marked) {
       const g = groundOf(m.tile), extra = seen.get(m.tile) ?? [], h = heart(g.room, [...(this.occupied.get(m.tile) ?? []), ...(this.put.get(m.tile) ?? []), ...extra]);
       seen.set(m.tile, [...extra, { x: h.x, y: h.y, r: 0.012 }]);
-      const b = markBadge(m); b.material = cityBadgeMat(b.material); b.scale.setScalar(0.03); b.position.copy(g.at(h.x, h.y, 1.004)); b.raycast = () => {};
+      const b = markBadge(m); b.material = cityBadgeMat(b.material); b.scale.setScalar(0.034); b.position.copy(g.at(h.x, h.y, 1.004)); b.raycast = () => {}; b.renderOrder = 12; b.userData.flat = b.scale.x;
       this.overhead.add(b);
     }
     this.labelKey = '';
@@ -922,10 +938,11 @@ export class GlobeScene {
 }
 
 /** Place obj at surface point p with its +X axis pointing along `fwd` (tangent). */
+const tmp = new THREE.Vector3();
 const cityBadgeMats = new Map<THREE.SpriteMaterial, THREE.SpriteMaterial>();
 function cityBadgeMat(m: THREE.SpriteMaterial) {
   let c = cityBadgeMats.get(m);
-  if (!c) { c = m.clone(); c.sizeAttenuation = false; cityBadgeMats.set(m, c); }
+  if (!c) { c = m.clone(); c.sizeAttenuation = false; c.depthTest = false; cityBadgeMats.set(m, c); }
   return c;
 }
 

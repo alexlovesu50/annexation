@@ -27,6 +27,14 @@ export function battleConditions(s: Pick<GameState, 'turn' | 'weather'>, tile: n
   return { hour, sky, lat };
 }
 
+/** The sky over a territory in the next military phase, from the weather already decided for it (known where one's satellites
+ *  look): what a battle there would be fought under. A desert's everyday haze is no news. */
+export function forecastSky(s: Pick<GameState, 'turn' | 'phase' | 'weatherNext'>, tile: number): Exclude<Sky2, 'clear'> | null {
+  const turn = s.phase.startsWith('econ') ? s.turn : s.turn + 1, w = s.weatherNext?.[tile];
+  const { sky } = battleConditions({ turn, weather: s.weatherNext }, tile);
+  return sky === 'clear' || (sky === 'haze' && !w) ? null : sky;
+}
+
 const SKY_VIS: Record<Sky2, number> = { clear: 1, haze: 0.85, overcast: 0.9, rain: 0.7, storm: 0.55, fog: 0.4, snow: 0.6 };
 /** How far units can see, relative to a clear day (night, dusk and weather shorten it). With satellite weather data the weather costs half as much. */
 export function visibility(c: Conditions, satData = false) {

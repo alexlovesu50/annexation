@@ -16,7 +16,11 @@ export const ELENA: M = ['Elena', '엘레나', 'Елена', '埃琳娜'];
 export const ROLE: M = ['Chief of staff', '비서실장', 'Глава аппарата', '幕僚长'];
 export const HOWTO: M = ['How to play', '게임 방법', 'Как играть', '游戏玩法'];
 export const CAPITAL: M = ['Capital', '수도', 'Столица', '首都'];
-export const FORECAST: Record<'cloudy' | 'storm', M> = { cloudy: ['Next turn: cloudy', '다음 턴 날씨: 흐림', 'Следующий ход: облачно', '下回合天气：多云'], storm: ['Next turn: storm', '다음 턴 날씨: 폭풍', 'Следующий ход: шторм', '下回合天气：暴风雨'] };
+export const FORECAST: { now: M; next: M; sky: Record<'haze' | 'overcast' | 'rain' | 'storm' | 'fog' | 'snow', M> } = {
+  now: ['Weather this turn: {sky}', '이번 턴 날씨: {sky}', 'Погода в этот ход: {sky}', '本回合天气：{sky}'],
+  next: ['Weather next turn: {sky}', '다음 턴 날씨: {sky}', 'Погода в следующий ход: {sky}', '下回合天气：{sky}'],
+  sky: { haze: ['haze', '연무', 'мгла', '霾'], overcast: ['overcast', '흐림', 'пасмурно', '阴'], rain: ['rain', '비', 'дождь', '雨'], storm: ['thunderstorm', '폭풍우', 'гроза', '雷暴'], fog: ['fog', '안개', 'туман', '雾'], snow: ['snow', '눈', 'снег', '雪'] },
+};
 export const ORBIT = {
   launch: { leo: ['Launch low-orbit past here', '이곳을 지나는 저궤도 위성 발사', 'Низкая орбита над этим местом', '发射经过此地的低轨卫星'], meo: ['Launch medium-orbit past here', '이곳을 지나는 중궤도 위성 발사', 'Средняя орбита над этим местом', '发射经过此地的中轨卫星'] } as Record<'leo' | 'meo', M>,
   geo: ['Launch geostationary over {place}', '{place} 위에 정지궤도 위성 발사', 'Геостационарный спутник: {place}', '在{place}上空发射地球静止卫星'] as M,

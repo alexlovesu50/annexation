@@ -5,6 +5,7 @@ import { plantSites } from '../plantSites';
 import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
 import { frontiers, paintBase, paintMap } from './paint';
+import { forecastSky } from '../../shared/wego/conditions';
 import { coveredBy, observedTiles, orbitClock } from '../../shared/engine/space';
 import { hotTurns } from '../../shared/engine/blast';
 import { CAPITAL, say } from '../guide/say';
@@ -112,11 +113,11 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
   // over the map: the forecast my satellites bring, pirate waters, and land still too hot to rebuild
   useEffect(() => {
     scene.current?.setMarks(s.phase === 'lobby' ? [] : [
-      ...Object.entries(s.weatherNext ?? {}).flatMap(([t, w]) => (w === 'storm' || w === 'cloudy' ? [{ tile: +t, kind: w }] : [])),
+      ...[...coveredBy(s, me)].sort((a, b) => a - b).flatMap((t) => { const kind = s.weatherNext && forecastSky(s, t); return kind ? [{ tile: t, kind }] : []; }),
       ...Object.entries(s.piracy ?? {}).flatMap(([t, n]) => (n > 0.12 && TILES[+t].kind === 'sea' ? [{ tile: +t, kind: 'pirates' as const }] : [])),
       ...s.tiles.flatMap((t, i) => { const n = t.fallout ? hotTurns(s, i) : 0; return n ? [{ tile: i, kind: 'fallout' as const, n }] : []; }),
     ]);
-  }, [s.weatherNext, s.piracy, s.tiles, s.turn, s.phase]);
+  }, [s.weatherNext, s.satellites, s.piracy, s.tiles, s.turn, s.phase]);
 
   // air war: animate events that arrived since the last state (never replay old ones on load)
   const seenAir = useRef<number | null>(null);

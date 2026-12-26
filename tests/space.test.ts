@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, redactFor } from '../src/shared/engine';
 import { addUnit } from '../src/shared/engine/helpers';
 import { prepareAirDefense } from '../src/shared/engine/airdefense';
+import { battleConditions, forecastSky } from '../src/shared/wego/conditions';
 import { coverageAt, coveredBy, planOrbit, leoGround, nearestTile, observedTiles, orbitClock, satCoverage } from '../src/shared/engine/space';
 import { TILES, hexDistance } from '../src/shared/map';
 import type { Action, GameState } from '../src/shared/types';
@@ -36,6 +37,18 @@ function launch(s: GameState, pid: string, kind: 'leo' | 'meo' | 'geo', tile: nu
   throw new Error('launch kept failing');
 }
 const farFrom = (s: GameState, pid: string) => TILES.findIndex((t, i) => t.kind === 'land' && !observedTiles(s, pid).has(i) && Math.abs(78 - t.y / 6) < 60);
+
+describe('the forecast on the map', () => {
+  it('is the sky a battle would be fought under in the coming military phase', () => {
+    const land = TILES.filter((t) => t.kind === 'land' && t.id % 5 === 0).map((t) => t.id), skies = new Set<string>();
+    for (const w of ['cloudy', 'storm', undefined] as const) for (const t of land) {
+      const weather = w ? { [t]: w } : {}, seen = forecastSky({ turn: 6, phase: 'econ_purchase', weatherNext: weather }, t), real = battleConditions({ turn: 6, weather }, t).sky;
+      expect(forecastSky({ turn: 5, phase: 'mil_combat', weatherNext: weather }, t)).toBe(seen);   // once the military phase began, it speaks of the next turn
+      if (seen) { expect(seen).toBe(real); skies.add(seen); } else expect(w).toBeUndefined();
+    }
+    expect([...skies].sort()).toEqual(['fog', 'haze', 'overcast', 'rain', 'snow', 'storm']);
+  });
+});
 
 describe('space (design §8)', () => {
   it('low-orbit satellites move every phase; geostationary ones stay put', () => {

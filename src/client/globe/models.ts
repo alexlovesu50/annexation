@@ -74,22 +74,41 @@ export function badge(n: number | string, color: string, capital = false) {
 }
 
 /** What hangs over a territory: next turn's weather, pirates, radiation with the turns it lasts. */
-export type Mark = { tile: number; kind: 'cloudy' | 'storm' | 'pirates' | 'fallout'; n?: number };
+export type Mark = { tile: number; kind: 'overcast' | 'rain' | 'storm' | 'snow' | 'fog' | 'haze' | 'pirates' | 'fallout'; n?: number };
 export function markBadge({ kind, n }: Mark) {
   return drawn(kind + (n ?? ''), (c) => {
-    const cloud = (x: number, y: number, k: number, fill: string) => { c.fillStyle = fill; c.beginPath(); c.arc(x - 9 * k, y, 6.5 * k, 0, 7); c.arc(x - 1 * k, y - 5 * k, 9 * k, 0, 7); c.arc(x + 9 * k, y - 0.5 * k, 7 * k, 0, 7); c.fill(); c.beginPath(); c.roundRect(x - 15.5 * k, y - 1 * k, 31.5 * k, 7.5 * k, 3.7 * k); c.fill(); };
-    if (kind === 'cloudy') { disc(c, 32, 25, '#23364f', '#a9bdd3', 3); c.fillStyle = '#ffd24a'; c.beginPath(); c.arc(41, 24, 7.5, 0, 7); c.fill(); cloud(30, 36, 1, '#eef4fa'); }
+    /** An enamelled disc: lit from above, a fine rim, its own shadow. */
+    const face = (top: string, foot: string, rim: string) => {
+      const g = c.createLinearGradient(0, 7, 0, 57); g.addColorStop(0, top); g.addColorStop(1, foot);
+      c.save(); c.shadowColor = 'rgba(0,0,0,.65)'; c.shadowBlur = 7; c.shadowOffsetY = 2; c.beginPath(); c.arc(32, 32, 26, 0, 7); c.fillStyle = '#070b13'; c.fill(); c.restore();
+      c.beginPath(); c.arc(32, 32, 24, 0, 7); c.fillStyle = g; c.fill(); c.strokeStyle = rim; c.lineWidth = 2.4; c.stroke();
+    };
+    const cloud = (x: number, y: number, k: number, top: string, foot: string) => {
+      const g = c.createLinearGradient(0, y - 14 * k, 0, y + 7 * k); g.addColorStop(0, top); g.addColorStop(1, foot); c.fillStyle = g;
+      c.beginPath(); c.arc(x - 9 * k, y, 6.8 * k, 0, 7); c.arc(x - 1 * k, y - 5 * k, 9.2 * k, 0, 7); c.arc(x + 9.4 * k, y - 0.6 * k, 7.2 * k, 0, 7); c.roundRect(x - 15.8 * k, y - 1 * k, 32.4 * k, 7.8 * k, 3.9 * k); c.fill();
+    };
+    const lines = (list: [number, number, number, number][], color: string, w: number) => { c.strokeStyle = color; c.lineWidth = w; c.lineCap = 'round'; for (const [x, y, u, v] of list) { c.beginPath(); c.moveTo(x, y); c.lineTo(u, v); c.stroke(); } };
+    if (kind === 'overcast') { face('#5d7086', '#2f3d50', '#c4d0dc'); cloud(38, 27, 0.78, '#a9b7c6', '#8494a6'); cloud(29.5, 37, 1.02, '#ffffff', '#cfd9e3'); }
+    if (kind === 'rain') { face('#3f78b4', '#17355c', '#8cc4f2'); cloud(32, 28, 1.02, '#ffffff', '#c3d3e4'); lines([[23, 41, 20.6, 48], [32, 41, 29, 50], [41, 41, 38.6, 48]], '#9fdcff', 3.2); }
     if (kind === 'storm') {
-      disc(c, 32, 25, '#1b2436', '#ffce45', 3); cloud(32, 27, 1, '#c3cedb');
-      c.strokeStyle = '#7cc4f5'; c.lineWidth = 2.6; c.lineCap = 'round'; for (const x of [22, 43]) { c.beginPath(); c.moveTo(x + 1.5, 38); c.lineTo(x - 1.5, 45); c.stroke(); }
-      c.fillStyle = '#ffd24a'; c.beginPath(); for (const [x, y] of [[35, 31], [26.5, 42], [32, 42], [29, 52], [39, 39], [33, 39]]) c.lineTo(x, y); c.closePath(); c.fill();
+      face('#4b4470', '#17142c', '#ffd257'); cloud(32, 27, 1.02, '#d6d9e8', '#8d92ac'); lines([[21.5, 41, 19.5, 47], [44, 41, 42, 47]], '#9fdcff', 3);
+      c.beginPath(); for (const [x, y] of [[35.5, 28], [25, 42.5], [31.4, 42.5], [28, 54], [40.5, 38.6], [33.8, 38.6]]) c.lineTo(x, y); c.closePath(); c.lineJoin = 'round'; c.strokeStyle = '#17142c'; c.lineWidth = 2.6; c.stroke(); c.fillStyle = '#ffd646'; c.fill();
+    }
+    if (kind === 'snow') {
+      face('#7fb4d8', '#3a6a93', '#eef8ff'); cloud(32, 27, 1.02, '#ffffff', '#dbe8f3');
+      for (const [x, y, r] of [[22.5, 43, 3.6], [33, 47.5, 4], [43, 42.5, 3.6]]) lines([0, 1, 2].map((q) => { const a = (q * Math.PI) / 3 + Math.PI / 6; return [x - Math.cos(a) * r, y - Math.sin(a) * r, x + Math.cos(a) * r, y + Math.sin(a) * r]; }), '#ffffff', 1.7);
+    }
+    if (kind === 'fog') { face('#8b98a5', '#4d5966', '#e4eaef'); lines([[21, 22, 40, 22], [16.5, 29, 34, 29], [41, 29, 47, 29], [18, 36, 24, 36], [31, 36, 47.5, 36], [22, 43, 42, 43]], '#ffffff', 3.4); }
+    if (kind === 'haze') {
+      face('#c99a55', '#6d4a25', '#f4d9a4'); const g = c.createLinearGradient(0, 15, 0, 36); g.addColorStop(0, '#fff0bd'); g.addColorStop(1, '#ffb84d');
+      c.beginPath(); c.arc(32, 31, 11, Math.PI, 0); c.fillStyle = g; c.fill(); lines([[17, 36, 47, 36], [20, 42.5, 33, 42.5], [39, 42.5, 44, 42.5], [26, 49, 38, 49]], '#fff3d8', 3);
     }
     if (kind === 'pirates') {
-      disc(c, 32, 25, '#1a1114', '#e0564f', 3); c.fillStyle = '#f3efe6'; c.beginPath(); c.arc(32, 28, 13, 0, 7); c.fill(); c.beginPath(); c.roundRect(25, 36, 14, 10, 2.5); c.fill();
+      face('#4a1f26', '#14090c', '#ec5f57'); c.fillStyle = '#f7f2e7'; c.beginPath(); c.arc(32, 28, 13, 0, 7); c.fill(); c.beginPath(); c.roundRect(25, 36, 14, 10, 2.5); c.fill();
       c.fillStyle = '#1a1114'; for (const x of [26.8, 37.2]) { c.beginPath(); c.arc(x, 28.5, 3.8, 0, 7); c.fill(); } c.beginPath(); c.moveTo(32, 32); c.lineTo(29.8, 36); c.lineTo(34.2, 36); c.fill(); for (const x of [29.2, 33.6]) c.fillRect(x, 41, 1.6, 5);
     }
     if (kind === 'fallout') {
-      disc(c, 26, 22, '#facc15', '#15130a', 3); c.fillStyle = '#15130a';
+      disc(c, 26, 23, '#fff3b0', '#15130a', 3); disc(c, 26, 20.5, '#facc15', '#facc15', 1); c.fillStyle = '#15130a';
       for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + Math.PI / 3 + (i * 2 * Math.PI) / 3; c.beginPath(); c.arc(32, 26, 17, a - Math.PI / 6, a + Math.PI / 6); c.arc(32, 26, 6, a + Math.PI / 6, a - Math.PI / 6, true); c.fill(); }
       c.beginPath(); c.arc(32, 26, 3.6, 0, 7); c.fill();
       if (n) { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 19px Inter, sans-serif'; c.lineWidth = 5; c.lineJoin = 'round'; c.strokeStyle = '#15130a'; c.strokeText(String(n), 32, 53); c.fillStyle = '#fde047'; c.fillText(String(n), 32, 53); }
