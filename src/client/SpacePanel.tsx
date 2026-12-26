@@ -1,13 +1,15 @@
 // Space (§8): research, launch and aim satellites, fire anti-satellite missiles.
 import { ASAT_COST, ASAT_PK, ASAT_RANGE, LAUNCH_PAD_COST, MAX_SATELLITES, SAT_COST, TESTS_TO_MASTER, TEST_LAUNCH_COST } from '../shared/data';
 import { TILES, hexDistance } from '../shared/map';
-import { ORBITS, ORBIT_NAME, launchChance, launchConditions, groundPoint, leoGround, mastered, nearestTile, nextOrbit, orbitClock, padOf, programOf, reliability, satCoverage } from '../shared/engine/space';
+import { ORBITS, ORBIT_NAME, REPEAT_TURNS, nextPass, planOrbit, launchChance, launchConditions, groundPoint, leoGround, mastered, nearestTile, nextOrbit, orbitClock, padOf, programOf, reliability, satCoverage } from '../shared/engine/space';
 import { has } from '../shared/tech';
 import type { Orbit } from '../shared/types';
 import type { GameState, Player, Satellite } from '../shared/types';
 import { Cost, canAfford, why } from './help';
 import { act } from './net';
 import { Icon } from './ui-icons';
+import { placeName } from './i18n';
+import { ORBIT as TXT, say } from './guide/say';
 
 export const SPACE_HELP = {
   tech: 'A space program climbs orbit by orbit: low, then medium, then geostationary. Build a launch pad (needs Rocketry) and fly test rockets to master each orbit. Rockets can fail; every flight, success or not, and related science (solid motors, guidance, computing) raises the success rate along a curve. Storms and cloud at the pad lower it on the day; a pad near the equator helps a little. Real satellite launches can fail too.',
@@ -19,12 +21,18 @@ export const SPACE_HELP = {
 
 const where = (s: GameState, sat: Satellite) => {
   const c = satCoverage(s, sat)[0];
-  return c === undefined ? '🌊' : `📍${TILES[c].name}`;
+  return c === undefined ? '🌊' : `📍${placeName(TILES[c].name)}`;
 };
 
 /** The territory under a satellite now (over the sea: the nearest one). */
 const groundTile = (s: GameState, sat: Satellite) => sat.kind === 'geo' ? (sat.tile ?? 0) : nearestTile(groundPoint(sat, orbitClock(s))).tile;
 const showSat = (t: number) => window.dispatchEvent(new CustomEvent('annex:flyto', { detail: t }));
+
+const passText = (s: GameState, x: Satellite) => {
+  const n = nextPass(x, orbitClock(s)); if (!n) return '—';
+  if (satCoverage(s, x).includes(x.aim!)) return say(TXT.now);
+  return say(n.turns ? TXT.later : TXT.same, { t: n.turns, step: say(TXT.steps[n.slot]) });
+};
 
 /** Command-panel section in the purchase phase: research, launches, your satellites. */
 export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
@@ -36,21 +44,16 @@ export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
       <h3><Icon n="satellite" size={14} />Space <span className="muted" style={{ textTransform: 'none', fontWeight: 400 }} data-tip={SPACE_HELP.tech}>ⓘ</span></h3>
       <Program s={s} p={p} />
       {mastered(p, 'leo') && padOf(s, p) !== null && <>
-        {(['leo', 'meo'] as Orbit[]).filter((o) => mastered(p, o)).map((o) => (
-          <div key={o} className="row" style={{ gap: 6, fontSize: 13 }}>
-            <button className={'small' + (canAfford(SAT_COST[o], p.res) ? '' : ' cantpay')} disabled={mine.length >= MAX_SATELLITES} data-why={'Satellite limit reached'} data-tip={(o === 'leo' ? SPACE_HELP.leo : SPACE_HELP.meo) + `\nSuccess today: ${pctOf(launchChance(s, p, o))}`}
-              onClick={() => act({ t: 'launchSatellite', kind: o, tile: p.capitalTile ?? 0 })}>🛰 {o === 'leo' ? 'Launch low-orbit' : 'Launch medium-orbit'} <Odds s={s} p={p} o={o} /></button>
-            <Cost c={SAT_COST[o]} have={p.res} />
-          </div>
-        ))}
+        <small className="muted" data-notr>{say(TXT.pick)}</small>
         <small className="muted">{mastered(p, 'geo') ? 'Geostationary satellites are aimed at a territory: select one on the map.' : ''} 🛰 {mine.length}/{MAX_SATELLITES}</small>
       </>}
-      {mine.map((x) => <div key={x.id} className="row satrow">
+      {mine.map((x) => <div key={x.id}><div className="row satrow">
         <small className="iconline grow"><Icon n="satellite" size={13} /> {x.kind === 'geo' ? 'Geostationary' : x.kind === 'meo' ? 'Medium-orbit' : 'Low-orbit'}{' · '}{where(s, x)}{x.kind === 'geo' && x.aimedTurn === s.turn ? ' · aimed this turn' : ''}
-          {x.kind !== 'geo' && <span className="muted" data-tip="Orbit tilt: the satellite passes between this latitude north and south. It was set at random at launch."> · {'tilt'} <span data-notr>{x.inc ?? 60}°</span></span>}</small>
+          {x.kind !== 'geo' && <span className="muted" data-tip="Orbit tilt: the satellite passes between this latitude north and south."> · {'tilt'} <span data-notr>{x.inc ?? 60}°</span></span>}</small>
         <button className="small" data-tip="Show where this satellite is now on the map" onClick={() => showSat(groundTile(s, x))}>📍 {'Locate'}</button>
+      </div>
+        {x.aim !== undefined && <small className="muted" data-notr>👁 {say(TXT.watch, { place: placeName(TILES[x.aim].name), when: passText(s, x) })}</small>}
       </div>)}
-      {mine.some((x) => x.kind !== 'geo') && <small className="muted">{'Low and medium orbits are random at launch (tilt, starting point); the satellite then moves every phase. Geostationary ones stay over the territory you pick.'}</small>}
       {others.length > 0 && <small className="muted">{'Other satellites'}{': '}{others.map((x) => `${name(x.owner)} ${x.kind.toUpperCase()} ${where(s, x)}`).join(' · ')}</small>}
     </div>
   );
@@ -59,7 +62,7 @@ export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
 /** Tile-panel section in the purchase phase: aim a geostationary satellite here, or fire at a passing enemy satellite from here. */
 export function SpaceTilePanel({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
   if (!mastered(p, 'leo') || s.phase !== 'econ_purchase') return null;
-  const canGeo = mastered(p, 'geo') && padOf(s, p) !== null;
+  const pad = padOf(s, p), canGeo = mastered(p, 'geo') && pad !== null;
   const mine = (s.satellites ?? []).filter((x) => x.owner === p.id);
   const lat = 78 - TILES[tile].y / 6;
   const polar = Math.abs(lat) > 70;
@@ -70,15 +73,28 @@ export function SpaceTilePanel({ s, p, tile }: { s: GameState; p: Player; tile: 
   return (
     <div className="section">
       <h3><Icon n="satellite" size={14} />Space</h3>
+      {pad !== null && (['leo', 'meo'] as const).filter((o) => mastered(p, o)).map((o) => {
+        const plan = planOrbit(o, tile, orbitClock(s), pad);
+        return (
+          <div key={o} className="col" style={{ gap: 2 }}>
+            <div className="row" style={{ gap: 6, fontSize: 13 }}>
+              <button className={'small' + (canAfford(SAT_COST[o], p.res) ? '' : ' cantpay')} disabled={mine.length >= MAX_SATELLITES} data-why={'Satellite limit reached'} data-tip={SPACE_HELP[o]}
+                onClick={() => act({ t: 'launchSatellite', kind: o, tile })}>🛰 <span data-notr>{say(TXT.launch[o])}</span> <Odds s={s} p={p} o={o} /></button>
+              <Cost c={SAT_COST[o]} have={p.res} />
+            </div>
+            <small className="muted" data-notr>{say(TXT.plan, { inc: plan.inc, n: plan.passes, t: REPEAT_TURNS[o] })} <span data-tip={say(TXT.help)}>ⓘ</span></small>
+          </div>
+        );
+      })}
       {!canGeo ? null : polar ? <small className="muted">Geostationary satellites cannot see the polar regions.</small> : <>
         <div className="row" style={{ gap: 6, fontSize: 13 }}>
           <button className={'small' + (canAfford(SAT_COST.geo, p.res) ? '' : ' cantpay')} disabled={mine.length >= MAX_SATELLITES} data-why={'Satellite limit reached'} data-tip={SPACE_HELP.geo}
-            onClick={() => act({ t: 'launchSatellite', kind: 'geo', tile })}>Launch geostationary over {TILES[tile].name} <Odds s={s} p={p} o="geo" /></button>
+            onClick={() => act({ t: 'launchSatellite', kind: 'geo', tile })}><span data-notr>{say(TXT.geo, { place: placeName(TILES[tile].name) })}</span> <Odds s={s} p={p} o="geo" /></button>
           <Cost c={SAT_COST.geo} have={p.res} />
         </div>
         {mine.filter((x) => x.kind === 'geo' && x.tile !== tile).map((x) => (
           <button key={x.id} className="small" disabled={x.aimedTurn === s.turn} data-why={'Already turned this turn'} data-tip="Turn this satellite to watch the selected territory (once per turn)."
-            onClick={() => act({ t: 'aimSatellite', satId: x.id, tile })}>Re-aim satellite from {TILES[x.tile ?? 0].name} to here</button>
+            onClick={() => act({ t: 'aimSatellite', satId: x.id, tile })}><span data-notr>{say(TXT.turn, { place: placeName(TILES[x.tile ?? 0].name) })}</span></button>
         ))}
       </>}
       {myCities && targets.map(({ x, d }) => (

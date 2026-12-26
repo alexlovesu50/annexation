@@ -97,6 +97,8 @@ export interface Satellite {
   inc?: number;           // leo: orbital inclination, degrees
   node?: number;          // leo: longitude of the ascending node at launch, degrees
   phase?: number;         // leo: position along the orbit at launch, degrees
+  step?: number;          // leo, meo: degrees along the orbit per tick (absent on satellites launched before orbits were chosen)
+  aim?: number;           // leo, meo: the territory its track was chosen to pass over (only its owner knows)
   launched: number;       // orbital clock at launch
   aimedTurn?: number;     // geo: turn it was last re-aimed
 }

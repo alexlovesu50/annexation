@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, redactFor } from '../src/shared/engine';
 import { addUnit } from '../src/shared/engine/helpers';
 import { prepareAirDefense } from '../src/shared/engine/airdefense';
-import { coveredBy, leoGround, nearestTile, observedTiles, orbitClock, satCoverage } from '../src/shared/engine/space';
+import { coverageAt, coveredBy, planOrbit, leoGround, nearestTile, observedTiles, orbitClock, satCoverage } from '../src/shared/engine/space';
 import { TILES, hexDistance } from '../src/shared/map';
 import type { Action, GameState } from '../src/shared/types';
 import { setupTwoPlayer } from './helpers';
@@ -47,6 +47,21 @@ describe('space (design §8)', () => {
     const geo = { id: 'g', owner: 'p1', kind: 'geo' as const, tile: 100, launched: 0 };
     expect(satCoverage({ turn: 1, phase: 'mil_move' }, geo)).toEqual(satCoverage({ turn: 5, phase: 'econ_purchase' }, geo));
     expect(satCoverage({ turn: 1, phase: 'mil_move' }, geo)).toEqual([100, ...TILES[100].neighbors]);
+  });
+
+  it('a low-orbit satellite is launched to pass over a chosen territory, again and again', () => {
+    let s = proven(toPurchase(), 'p1');
+    const target = farFrom(s, 'p1'), pad = s.players[0].space!.pad!;
+    s = act(s, 'p1', { t: 'launchSatellite', kind: 'leo', tile: target });
+    for (let k = 0; k < 6 && !s.satellites?.length; k++) s = act(s, 'p1', { t: 'launchSatellite', kind: 'leo', tile: target });
+    const sat = s.satellites![0], plan = planOrbit('leo', target, sat.launched, pad);
+    expect(sat).toMatchObject({ aim: target, inc: plan.inc });
+    expect(plan.inc).toBeGreaterThanOrEqual(Math.floor(Math.abs(78 - TILES[pad].y / 6)));   // no flatter than the pad's latitude
+    const seen = Array.from({ length: 16 }, (_, k) => coverageAt(sat, sat.launched + 1 + k).includes(target));
+    expect(seen.filter(Boolean).length).toBeGreaterThan(0);
+    for (let k = 0; k < 16; k++) expect(coverageAt(sat, sat.launched + 17 + k).includes(target)).toBe(seen[k]);
+    expect(redactFor(s, 'p2').satellites![0].aim).toBeUndefined();
+    expect(redactFor(s, 'p1').satellites![0].aim).toBe(target);
   });
 
   it('enemy forces are hidden by the fog until a satellite watches them', () => {

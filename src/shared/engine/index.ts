@@ -256,6 +256,7 @@ export function redactFor(state: GameState, pid: string): GameState {
     s.units = Object.fromEntries(Object.entries(state.units).filter(([, u]) => u.owner === pid || seen.has(u.tile)));
     s.nukes = Object.fromEntries(Object.entries(state.nukes).filter(([, n]) => n.owner === pid || seen.has(n.tile)));
     s.missiles = Object.fromEntries(Object.entries(state.missiles ?? {}).filter(([, m]) => m.owner === pid || seen.has(m.tile)));
+    s.satellites = state.satellites?.map((x) => (x.owner === pid || x.aim === undefined ? x : { ...x, aim: undefined }));   // what it was sent to watch
     // the weather forecast reaches only nations with a satellite over the territory
     const sat = coveredBy(state, pid);
     s.weatherNext = Object.fromEntries(Object.entries(state.weatherNext ?? {}).filter(([t]) => sat.has(+t)));

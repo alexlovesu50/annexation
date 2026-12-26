@@ -20,25 +20,32 @@ const SLOT: Partial<Record<GameState['phase'], number>> = {
 export const orbitClock = (s: Pick<GameState, 'turn' | 'phase'>) => s.turn * 8 + (SLOT[s.phase] ?? 0);
 const ORBIT_STEP = 137.5; // degrees along the orbit per tick (several revolutions between phases)
 const EARTH_TURN = 22.5;  // the globe turns under the orbit, degrees per tick
+/** An altitude whose track closes on itself: after two turns a low-orbit satellite is over the same ground again. */
+const REPEAT_STEP = 135;
+export const REPEAT_TURNS = { leo: 2, meo: 8 };
+const ticks = (clock: number) => ((clock % 8) + 8) % 8 < 7;   // the clock counts eight a turn, the phases are seven
 
 // ---------- geography ----------
 const RAD = Math.PI / 180;
 let ll: { lat: number; lon: number }[] | null = null;
 const tileLL = () => (ll ??= TILES.map((t) => ({ lat: 78 - t.y / 6, lon: ((t.x / 6 - 169 + 540) % 360) - 180 })));
+const vec = (p: { lat: number; lon: number }) => { const c = Math.cos(p.lat * RAD); return [c * Math.cos(p.lon * RAD), c * Math.sin(p.lon * RAD), Math.sin(p.lat * RAD)]; };
+let vv: number[][] | null = null;
 const arc = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
   const c = Math.sin(a.lat * RAD) * Math.sin(b.lat * RAD) + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.cos((a.lon - b.lon) * RAD);
   return Math.acos(Math.max(-1, Math.min(1, c))) / RAD;
 };
 export function nearestTile(p: { lat: number; lon: number }): { tile: number; deg: number } {
-  let tile = 0, deg = Infinity;
-  tileLL().forEach((q, i) => { const d = arc(p, q); if (d < deg) { deg = d; tile = i; } });
-  return { tile, deg };
+  const [x, y, z] = vec(p), all = (vv ??= tileLL().map(vec));
+  let tile = 0, best = -2;
+  for (let i = 0; i < all.length; i++) { const v = all[i], d = v[0] * x + v[1] * y + v[2] * z; if (d > best) { best = d; tile = i; } }
+  return { tile, deg: arc(p, tileLL()[tile]) };
 }
 export const tileLatLon = (t: number) => tileLL()[t];
 
 /** Where a low-orbit satellite is over the ground at a given clock. */
 export function leoGround(sat: Satellite, clock: number) {
-  const k = clock - sat.launched, u = ((sat.phase ?? 0) + k * ORBIT_STEP) * RAD, inc = (sat.inc ?? 60) * RAD;
+  const k = clock - sat.launched, u = ((sat.phase ?? 0) + k * (sat.step ?? ORBIT_STEP)) * RAD, inc = (sat.inc ?? 60) * RAD;
   const lat = Math.asin(Math.sin(inc) * Math.sin(u)) / RAD;
   const lon = (sat.node ?? 0) + Math.atan2(Math.cos(inc) * Math.sin(u), Math.cos(u)) / RAD - k * EARTH_TURN;
   return { lat, lon: ((((lon + 180) % 360) + 360) % 360) - 180 };
@@ -49,14 +56,50 @@ export const meoGround = (sat: Satellite, clock: number) => leoGround(sat, sat.l
 export const groundPoint = (sat: Satellite, clock: number) => (sat.kind === 'meo' ? meoGround(sat, clock) : leoGround(sat, clock));
 
 /** Territories a satellite sees right now. A medium-orbit satellite sees two rings around its ground point. */
-export function satCoverage(s: Pick<GameState, 'turn' | 'phase'>, sat: Satellite): number[] {
+export const satCoverage = (s: Pick<GameState, 'turn' | 'phase'>, sat: Satellite) => coverageAt(sat, orbitClock(s));
+export function coverageAt(sat: Satellite, clock: number): number[] {
   let c: number;
   if (sat.kind === 'geo') c = sat.tile ?? -1;
-  else { const n = nearestTile(groundPoint(sat, orbitClock(s))); c = n.deg < (sat.kind === 'meo' ? 16 : 10) ? n.tile : -1; }
+  else { const n = nearestTile(groundPoint(sat, clock)); c = n.deg < (sat.kind === 'meo' ? 16 : 10) ? n.tile : -1; }
   if (c < 0) return [];
   const ring = [c, ...TILES[c].neighbors];
   if (sat.kind !== 'meo') return ring;
   return [...new Set(ring.flatMap((t) => [t, ...TILES[t].neighbors]))];
+}
+
+/** The orbit that passes over a territory most often before its track repeats. The tilt decides how far north and south
+ *  a satellite gets: just above the target's latitude it lingers there, but it can never be less than the latitude of
+ *  the pad, since a rocket cannot fly into a flatter orbit than the one it stands under. */
+export function planOrbit(kind: 'leo' | 'meo', tile: number, clock: number, pad: number) {
+  const id = [kind, tile, clock, pad].join(), known = planned.get(id); if (known) return known;
+  const t = tileLatLon(tile), floor = Math.max(Math.abs(tileLatLon(pad).lat), Math.abs(t.lat)) + 0.5, slow = kind === 'meo' ? 4 : 1, span = REPEAT_TURNS[kind] * 8;
+  let best: Satellite | null = null, top = -1, passes = 0;
+  for (const more of [0, 5, 12]) for (let k = 1; k <= 16; k++) {
+    if (!ticks(clock + k)) continue;
+    const inc = Math.min(98, Math.max(8, floor + more)), rise = Math.asin(Math.max(-1, Math.min(1, Math.sin(t.lat * RAD) / Math.sin(inc * RAD)))) / RAD;
+    for (const u of [rise, 180 - rise]) {   // over the target on the way up, or on the way down
+      const q = k / slow, along = Math.atan2(Math.cos(inc * RAD) * Math.sin(u * RAD), Math.cos(u * RAD)) / RAD;
+      const sat: Satellite = { id: '', owner: '', kind, launched: clock, inc: Math.round(inc), step: REPEAT_STEP, phase: Math.round((((u - q * REPEAT_STEP) % 360) + 360) % 360), node: Math.round(((((t.lon - along + q * EARTH_TURN + 180) % 360) + 360) % 360) - 180) };
+      let n = 0, score = 0;
+      for (let j = 1; j <= span; j++) {
+        if (!ticks(clock + j) || !coverageAt(sat, clock + j).includes(tile)) continue;
+        const slot = (clock + j) % 8; n++; score += slot === 3 || slot === 4 ? 1.3 : 1;   // worth most while armies move and fight
+      }
+      if (score > top) { top = score; best = sat; passes = n; }
+    }
+  }
+  const orbit = { inc: best!.inc!, node: best!.node!, phase: best!.phase!, step: REPEAT_STEP, passes };
+  if (planned.size > 12) planned.clear();
+  planned.set(id, orbit);
+  return orbit;
+}
+const planned = new Map<string, { inc: number; node: number; phase: number; step: number; passes: number }>();
+
+/** When a satellite next sees the territory it was aimed at: turns from now and the phase's place in the turn. */
+export function nextPass(sat: Satellite, clock: number): { turns: number; slot: number } | null {
+  if (sat.aim === undefined) return null;
+  for (let j = 0; j <= 64; j++) if (ticks(clock + j) && coverageAt(sat, clock + j).includes(sat.aim)) return { turns: Math.floor((clock + j) / 8) - Math.floor(clock / 8), slot: (clock + j) % 8 };
+  return null;
 }
 
 export function coveredBy(s: Pick<GameState, 'turn' | 'phase' | 'satellites'>, pid: string): Set<number> {
@@ -190,7 +233,7 @@ export function launchSatellite(s: GameState, pid: string, kind: Orbit, tile: nu
   check(p.alive && pad !== null, 'You need a launch pad');
   check(!irradiated(s, pad!) && !jammed(s, pad!), 'The launch pad is out of action after the explosion');
   check((s.satellites ?? []).filter((x) => x.owner === pid).length < MAX_SATELLITES, `At most ${MAX_SATELLITES} satellites`);
-  if (kind === 'geo') aimable(tile);
+  if (kind === 'geo') aimable(tile); else check(Number.isInteger(tile) && tile >= 0 && tile < TILES.length, 'Pick a territory');
   pay(p, SAT_COST[kind], `a ${ORBIT_NAME[kind]} satellite`);
   const chance = launchChance(s, p, kind);
   const r = (program(p).orbits[kind] ??= blank());
@@ -203,7 +246,7 @@ export function launchSatellite(s: GameState, pid: string, kind: Orbit, tile: nu
   r.launchOk++;
   const sat: Satellite = { id: newId(s, 'sat'), owner: pid, kind, launched: orbitClock(s) };
   if (kind === 'geo') { sat.tile = tile; sat.aimedTurn = s.turn; }
-  else { sat.inc = (kind === 'meo' ? 55 : 50) + Math.floor(rand(s) * (kind === 'meo' ? 10 : 48)); sat.node = Math.floor(rand(s) * 360) - 180; sat.phase = Math.floor(rand(s) * 360); }
+  else { const { inc, node, phase, step } = planOrbit(kind, tile, sat.launched, pad!); Object.assign(sat, { inc, node, phase, step, aim: tile }); }
   (s.satellites ??= []).push(sat);
   news(s, { kind: 'launch', a: pid, tone: 1, tag: kind });
   log(s, `🛰 ${p.name} launched a ${ORBIT_NAME[kind]} satellite (${Math.round(chance * 100)}%).`);

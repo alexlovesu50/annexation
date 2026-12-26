@@ -85,7 +85,7 @@ export function spaceAction(s: GameState, p: Player): Action | null {
   if (rival !== null && mastered(p, 'geo') && launchChance(s, p, 'geo') >= 0.55 && geo.length < want.geo && spare(s, p, SAT_COST.geo)) return { t: 'launchSatellite', kind: 'geo', tile: rival };
   // a low-orbit satellite that keeps getting shot down is not worth relaunching every turn
   const recent = s.log.slice(-200).some((l) => new RegExp(`^\\[T(${s.turn}|${s.turn - 1}|${s.turn - 2})\\] ${p.name} launched a low-orbit`).test(l));
-  if (!recent && launchChance(s, p, 'leo') >= 0.55 && mine.filter((x) => x.kind === 'leo').length < want.leo && spare(s, p, SAT_COST.leo)) return { t: 'launchSatellite', kind: 'leo', tile: p.capitalTile ?? 0 };
+  if (!recent && launchChance(s, p, 'leo') >= 0.55 && mine.filter((x) => x.kind === 'leo').length < want.leo && spare(s, p, SAT_COST.leo)) return { t: 'launchSatellite', kind: 'leo', tile: rival ?? p.capitalTile ?? 0 };
   return null;
 }
 
