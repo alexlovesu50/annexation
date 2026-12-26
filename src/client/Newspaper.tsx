@@ -13,7 +13,9 @@ import { activeHumans } from '../shared/engine/helpers';
 import { relationOf } from '../shared/engine/worldrules';
 import { L, getLang, placeName, t as tr, type Lang } from './i18n';
 import { useBack } from './back';
-import { ADS, SECTION, deskOf, factOf, hash, people, reactionOf, sectionOf, type Section } from './newsText';
+import { adFor } from './ads';
+import { say } from './guide/say';
+import { SECTION, deskOf, factOf, hash, people, reactionOf, sectionOf, type Section } from './newsText';
 
 type Lean = 'left' | 'right' | 'centre' | 'state';
 interface Paper { id: string; nation: string; lean: Lean; en: string; ko: string }
@@ -364,7 +366,7 @@ function FrontPage({ s, me, paper, issue }: { s: GameState; me: string; paper: P
   const weather = home.capitalTile !== null && latest ? s.weather?.[home.capitalTile] ?? 'clear' : null;
   const WX: Record<string, [string, string, string]> = { clear: ['☀', 'Fair', '맑음'], cloudy: ['☁', 'Cloudy', '흐림'], storm: ['⛈', 'Storms', '폭풍'] };
   const shares = s.marketHistory?.[home.id] ?? [];
-  const ad = ADS[hash(paper.id + issue) % ADS.length];
+  const ad = adFor(hash(paper.id), issue, new Set((s.news ?? []).filter((it) => it.turn === issue).map((it) => it.kind)));
   return (
     <article className={'fp lean-' + paper.lean} data-notr>
       <header className="fp-mast">
@@ -397,7 +399,7 @@ function FrontPage({ s, me, paper, issue }: { s: GameState; me: string; paper: P
             <dl><dt>{L('Approval', '정부 지지율')}</dt><dd>{shownApproval.toFixed(0)}%</dd><dt>{L('Inflation', '물가 상승률')}</dt><dd>{(f?.inflation ?? 2).toFixed(1)}%</dd>
               <dt>{L('Currency', '통화 가치')}</dt><dd>{(f?.currency ?? 100).toFixed(0)}</dd><dt>{L('Oil', '유가')}</dt><dd>{(s.oilPrice ?? 1.2).toFixed(2)}</dd></dl></section>}
           {briefs.length > 0 && <section className="fp-briefs"><h5>{L('In brief', '단신')}</h5>{briefs.map((x, k) => <p key={k}>{X(x.h.h, 900)}</p>)}</section>}
-          <section className="fp-ad"><small>{L('Advertisement', '광고')}</small><b>{L(ad[0], ad[2])}</b><span>{L(ad[1], ad[3])}</span></section>
+          <section className="fp-ad"><small>{L('Advertisement', '광고')}</small><b>{say(ad.h)}</b><span>{say(ad.t)}</span>{ad.s && <i>{say(ad.s)}</i>}</section>
         </aside>
       </div>
     </article>

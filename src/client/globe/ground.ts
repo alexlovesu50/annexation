@@ -50,12 +50,17 @@ export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: bo
           float l = dot(c, vec3(0.3, 0.59, 0.11));
           vec3 land = max(vec3(0.0), mix(vec3(l), c, 1.12)) * 1.3;
           veil = texture2D(over, vMapUv); veil.rgb = decode(min(vec3(1.0), veil.rgb / max(veil.a, 0.004)));
-          veil.a *= 1.0 - 0.36 * close;   // from near by the land itself shows through; the frontier bands keep the colour
+          veil.a *= 1.0 - 0.2 * close;    // from near by the land itself shows through; the frontier bands keep the colour
           // under a nation's colour the photograph's own greens and browns fade, or red over them turns orange
-          land = mix(land, vec3(dot(land, vec3(0.3, 0.59, 0.11))), min(1.0, veil.a * mix(1.7, 1.25, close)));
+          land = mix(land, vec3(dot(land, vec3(0.3, 0.59, 0.11))), min(1.0, veil.a * 1.45));
           land *= 0.72 + 0.56 * (a.z * 0.38 + b.z * 0.26 + d.z * 0.14 + e.z * 0.22);
+          // the colour is a glaze, not a coat of paint: it takes its light from the ground, so forests stay dark,
+          // deserts and snow bright, and ridges and rivers show
+          vec3 glaze = mix(veil.rgb * (0.36 + 1.0 * sqrt(dot(land, vec3(0.3, 0.59, 0.11)))), veil.rgb, sea);
+          float peak = max(veil.r, max(veil.g, veil.b));   // bright ground takes on the hue instead of washing it out (the dark of the fog has none)
+          land *= mix(vec3(1.0), 0.3 + 0.7 * veil.rgb / max(peak, 0.001), smoothstep(0.03, 0.15, peak) * min(1.0, veil.a * 1.7));
           vec3 water = c * 1.25 + vec3(0.004, 0.018, 0.032) + vec3(0.01, 0.03, 0.04) * (w1.z * w2.z - 0.2);
-          diffuseColor.rgb = mix(mix(land, water, sea), veil.rgb, veil.a);
+          diffuseColor.rgb = mix(mix(land, water, sea), glaze, veil.a);
           slope = mix(vec3((a.xy - 0.5) * 0.7 + (b.xy - 0.5) * 0.6 + (e.xy - 0.5) * 0.7, 0.0), vec3((w1.xy - 0.5) + (w2.xy - 0.5), 0.0) * mix(0.1, 0.5, close), sea) * (1.0 - veil.a * 0.6);
         }`)
       .replace('#include <lights_fragment_maps>', '')   // the sky that metal and glass reflect is not for the ground

@@ -144,11 +144,3 @@ export function reactionOf(it: NewsItem, tone: Tone, seed: string): string {
 }
 const DESK: Record<Section, [string, string]> = { war: ['Defence desk', '국방부'], politics: ['Political desk', '정치부'], economy: ['Business desk', '경제부'], society: ['City desk', '사회부'] };
 export const deskOf = (it: NewsItem, home: boolean) => (home ? L(...DESK[sectionOf(it)]) : L('Foreign desk', '국제부'));
-
-export const ADS: [string, string, string, string][] = [
-  ['WAR BONDS', 'Lend to your country. Paid back with interest.', '국채 청약 안내', '나라에 빌려주고 이자로 돌려받으세요.'],
-  ['TRANSOCEANIC LINES', 'Every port, every season.', '대양 여객선', '모든 항구로, 사계절 운항합니다.'],
-  ['ATLAS GLOBES', 'Borders updated every quarter.', '아틀라스 지구본', '국경선은 분기마다 고쳐 드립니다.'],
-  ['ENGINEERS WANTED', 'Rockets, reactors, radar. Apply within.', '기술자 모집', '로켓, 원자로, 레이더. 경력 우대.'],
-  ['RADIO & WIRELESS', 'Hear the news before you read it.', '최신형 라디오', '신문보다 먼저 소식을 들으세요.'],
-];

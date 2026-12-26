@@ -148,12 +148,12 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       const ts = s.tiles[t.id];
       const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
       if (mode === 'diplomacy') {
-        if (owners.length === 1) { c.fillStyle = diploColor(s, me, owners[0][0]) + (sat ? '96' : 'd8'); c.fill(geoms[t.id].path); }
+        if (owners.length === 1) { c.fillStyle = diploColor(s, me, owners[0][0]) + (sat ? '74' : 'd8'); c.fill(geoms[t.id].path); }
         else if (owners.length > 1) { c.fillStyle = 'rgba(107,114,128,.85)'; c.fill(geoms[t.id].path); }
         else { c.fillStyle = 'rgba(20,24,30,.55)'; c.fill(geoms[t.id].path); }
       }
       if (mode === 'political') {
-        if (owners.length === 1) { c.fillStyle = colors[owners[0][0]] + (sat ? '8c' : 'c8'); c.fill(geoms[t.id].path); }
+        if (owners.length === 1) { c.fillStyle = colors[owners[0][0]] + (sat ? '6a' : 'c8'); c.fill(geoms[t.id].path); }
         else if (owners.length > 1) { c.fillStyle = sat ? 'rgba(107,114,128,.55)' : 'rgba(107,114,128,.85)'; c.fill(geoms[t.id].path); }
         else if (!sat) { c.fillStyle = 'rgba(30,40,30,.45)'; c.fill(geoms[t.id].path); }
       }
