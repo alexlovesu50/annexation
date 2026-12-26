@@ -1,7 +1,9 @@
-// Procedural low-poly facilities shown on the globe: oil pumpjacks that nod, mine headframes with turning
-// wheels, farmland with a windmill, airbases, radars, enrichment plants and bunkers. Built facing +X,
-// standing on y=0, about 1 unit across. Moving parts are returned so the scene can animate them.
+// What a nation builds, as little painted models: wells, mines, farms, bases, plants, and at sea the rigs and fishing
+// boats. Each stands on a round plot edged in the owner's colour, about 1 unit across on y = 0, its front to +Z (south,
+// where the camera is). Moving parts are returned so the scene can animate them.
 import * as THREE from 'three';
+import type { CityKit, V3 } from './cities/kit';
+import { C, piece, plot } from './look';
 
 export interface Animated {
   rock: { obj: THREE.Object3D; amp: number; speed: number; ph: number }[];   // rotate.z = sin(t·speed+ph)·amp
@@ -10,210 +12,302 @@ export interface Animated {
 }
 export const emptyAnim = (): Animated => ({ rock: [], spin: [], smoke: [] });
 
-const box = new THREE.BoxGeometry(1, 1, 1);
-const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
-const sph = new THREE.SphereGeometry(0.5, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2); // dome
-const cone4 = new THREE.ConeGeometry(0.5, 1, 4);
-const torus = new THREE.TorusGeometry(0.5, 0.08, 6, 18);
-const ring = new THREE.TorusGeometry(0.5, 0.012, 4, 40);
-const tower = new THREE.LatheGeometry([0.5, 0.42, 0.33, 0.3, 0.32, 0.38].map((r, i) => new THREE.Vector2(r, i / 5)), 18);
+const put = (g: THREE.Object3D, o: THREE.Object3D, x: number, y: number, z: number) => { o.position.set(x, y, z); g.add(o); return o; };
+const vent = (g: THREE.Object3D, a: Animated, x: number, y: number, z: number) => { a.smoke.push(put(g, new THREE.Object3D(), x, y, z)); };
+const airy = (k: CityKit) => { k.dusk = 1e-6; return k; };
+const around = (n: number, f: (a: number, i: number) => void, from = 0) => { for (let i = 0; i < n; i++) f(from + (i * 2 * Math.PI) / n, i); };
 
-const mat = (color: number, rough = 0.7, metal = 0.2, emissive = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive });
-const M = {
-  dark: mat(0x2b2f36, 0.6, 0.4), steel: mat(0x8d97a8, 0.4, 0.7), rust: mat(0x8a4b2a, 0.8, 0.3), yellow: mat(0xe0a526, 0.5, 0.4),
-  concrete: mat(0xa3a39b, 0.9, 0.05), asphalt: mat(0x30343a, 0.95, 0), white: mat(0xf1f1ea, 0.6, 0), red: mat(0x9e2f25, 0.8, 0),
-  roof: mat(0x4a3b33, 0.9, 0), wood: mat(0x9b7a52, 0.9, 0), ore: mat(0x6b5b53, 1, 0), soil: mat(0x5d4128, 1, 0),
-  wheat: mat(0xd8b44a, 1, 0), green: mat(0x5f9a2f, 1, 0), green2: mat(0x7fb239, 1, 0), glass: mat(0x9fd8ff, 0.1, 0.3, 0x113344),
+// ---------- parts they share ----------
+const tank = (k: CityKit, r: number, h: number, x: number, z: number, hex: number = C.white) => { k.lathe(hex, [[r, 0], [r, h], [r * 0.6, h + r * 0.22], [0, h + r * 0.3]], 14, x, 0.008, z).mine(() => k.lathe(0xffffff, [[r * 1.02, 0], [r * 1.02, h * 0.16]], 14, x, h * 0.72, z, 0, { open: true })); };
+const pipe = (k: CityKit, pts: V3[], t = 0.014, hex: number = C.steel) => { for (let i = 1; i < pts.length; i++) k.bar(hex, pts[i - 1], pts[i], t); };
+const chimney = (k: CityKit, x: number, z: number, h: number, r = 0.034) => {
+  k.lathe(C.pale, [[r, 0], [r * 0.72, h]], 12, x, 0.008, z, 0, { open: true });
+  for (const [a, b] of [[0.98, 0.86], [0.76, 0.64]]) k.lathe(C.red, [[r * (1 - 0.28 * b) + 0.0015, h * b], [r * (1 - 0.28 * a) + 0.0015, h * a]], 12, x, 0.008, z, 0, { open: true });
+  k.disc(C.black, r * 0.7, x, z, h * 0.985 + 0.008, 10);
 };
-const owned = new Map<string, THREE.MeshStandardMaterial>();
-const ownerMat = (c: string) => { let m = owned.get(c); if (!m) { m = mat(new THREE.Color(c).getHex(), 0.55, 0.3, 0); owned.set(c, m); } return m; };
+/** Hyperbolic cooling tower with its rim and dark throat. */
+const coolingTower = (k: CityKit, x: number, z: number, s = 1) => {
+  k.lathe(0xe9e6dd, [[0.15, 0.022], [0.122, 0.11], [0.1, 0.21], [0.092, 0.29], [0.096, 0.36], [0.104, 0.4]].map(([r, y]): [number, number] => [r * s, y * s]), 24, x, 0.008, z, 0, { open: true });
+  k.lathe(C.stone, [[0.107 * s, 0], [0.107 * s, 0.012 * s], [0.092 * s, 0.012 * s]], 24, x, 0.008 + 0.392 * s, z, 0, { open: true }).disc(C.dark, 0.096 * s, x, z, 0.008 + 0.388 * s, 24);
+  around(16, (a) => k.bar(C.stone, [x + Math.sin(a) * 0.158 * s, 0.008, z + Math.cos(a) * 0.158 * s], [x + Math.sin(a) * 0.15 * s, 0.034 * s, z + Math.cos(a) * 0.15 * s], 0.008 * s));
+};
+const lattice = (k: CityKit, hex: number, x: number, z: number, w0: number, w1: number, h: number, n: number, t = 0.012, y0 = 0.008) => {
+  const Q = [[1, 1], [1, -1], [-1, -1], [-1, 1]], w = (q: number) => w0 + (w1 - w0) * q, P = (i: number, q: number): V3 => [x + Q[i % 4][0] * w(q), y0 + h * q, z + Q[i % 4][1] * w(q)];
+  for (let s = 0; s < n; s++) for (let i = 0; i < 4; i++) { const a = s / n, b = (s + 1) / n; k.bar(hex, P(i, a), P(i, b), t).bar(hex, P(i, b), P(i + 1, b), t * 0.7).bar(hex, P(i, s % 2 ? a : b), P(i + 1, s % 2 ? b : a), t * 0.6); }
+};
+const pylon = (k: CityKit, x: number, z: number, h = 0.2) => { lattice(k, C.iron, x, z, 0.022, 0.005, h, 4, 0.006); for (const y of [0.68, 0.86]) k.bar(C.iron, [x - 0.04, h * y, z], [x + 0.04, h * y, z], 0.007); };
+const truck = (k: CityKit, x: number, z: number, ry: number, load: number = C.ore) => k.at(x, z, () => {
+  for (const u of [-0.024, 0.022]) for (const s of [-0.017, 0.017]) k.box(C.black, 0.016, 0.014, 0.008, u, 0, s);
+  k.box(C.yellow, 0.068, 0.012, 0.032, 0, 0.012).box(C.yellow, 0.02, 0.022, 0.03, 0.026, 0.02).box(C.glass, 0.004, 0.01, 0.024, 0.037, 0.03).box(C.yellow, 0.042, 0.014, 0.036, -0.012, 0.024, 0, 0, { t: 1.1 }).box(load, 0.034, 0.012, 0.028, -0.012, 0.036, 0, 0, { t: 0.4 });
+}, ry, 1, 0.009);
+const fence = (k: CityKit, r: number, gap = 0.5, n = 22) => around(n, (a, i) => {
+  if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < gap) return;
+  const b = a + (2 * Math.PI) / n, P = (g: number, y: number): V3 => [Math.sin(g) * r, y, Math.cos(g) * r];
+  k.box(C.iron, 0.007, 0.036, 0.007, P(a, 0)[0], 0.008, P(a, 0)[2]);
+  if (i < n - 1 && Math.abs(Math.atan2(Math.sin(b), Math.cos(b))) >= gap) for (const y of [0.022, 0.038]) k.bar(C.steel, P(a, y), P(b, y), 0.003);
+});
+/** Rounded hall (a hangar), its length along z. */
+const hangar = (k: CityKit, x: number, z: number, r: number, d: number, ry = 0) => k.at(x, z, () => {
+  const half = (R: number): [number, number][] => Array.from({ length: 9 }, (_, i) => { const a = (i * Math.PI) / 8; return [Math.cos(a) * R, Math.sin(a) * R * 0.86]; });
+  k.mine(() => k.slab(0xffffff, half(r), d)).slab(C.pale, half(r * 0.9), 0.004, 0, 0, d / 2).slab(C.dark, half(r * 0.78), 0.006, 0, 0, d / 2 + 0.001);
+  for (const q of [-0.3, 0, 0.3]) k.slab(C.pale, half(r * 1.03), 0.006, 0, 0, d * q);
+}, ry, 1, 0.009);
+/** A little jet on the apron, nose to +Z. */
+const jet = (k: CityKit, x: number, z: number, ry: number) => k.at(x, z, () => {
+  k.box(C.white, 0.012, 0.01, 0.075, 0, 0.012, 0, 0, { t: 0.7 }).box(C.white, 0.008, 0.007, 0.024, 0, 0.013, 0.046, 0, { t: 0.4 }).box(C.glass, 0.007, 0.006, 0.014, 0, 0.021, 0.02);
+  k.face(0xdde2e6, [[-0.038, 0.017, -0.022], [0.038, 0.017, -0.022], [0.007, 0.017, 0.014], [-0.007, 0.017, 0.014]]).face(0xdde2e6, [[-0.018, 0.017, -0.042], [0.018, 0.017, -0.042], [0.005, 0.017, -0.026], [-0.005, 0.017, -0.026]]);
+  k.mine(() => k.box(0xffffff, 0.003, 0.018, 0.018, 0, 0.02, -0.032, 0, { td: 0.6 }));
+  for (const s of [[0, 0.03], [-0.01, -0.012], [0.01, -0.012]]) k.box(C.black, 0.004, 0.012, 0.005, s[0], 0, s[1]);
+}, ry, 1, 0.009);
 
-function p(g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, s: [number, number, number], at: [number, number, number], rot: [number, number, number] = [0, 0, 0]) {
-  const mesh = new THREE.Mesh(geo, m);
-  mesh.scale.set(...s); mesh.position.set(...at); mesh.rotation.set(...rot);
-  g.add(mesh);
-  return mesh;
-}
-
-/** Nodding-donkey pumpjack: the walking beam rocks while the crank turns. */
+// ---------- resources ----------
+/** Nodding-donkey pumpjack beside its tanks: the walking beam rocks while the crank turns. */
 export function pumpjack(accent: string, a: Animated, ph = Math.random() * 6) {
-  const g = new THREE.Group();
-  p(g, box, M.concrete, [1.1, 0.05, 0.36], [0, 0.025, 0]);
-  // samson post (A-frame)
-  for (const s of [-1, 1]) p(g, box, M.steel, [0.035, 0.62, 0.035], [0.02, 0.33, s * 0.09], [s * 0.22, 0, 0]);
-  p(g, box, M.steel, [0.035, 0.6, 0.035], [-0.1, 0.32, 0], [0, 0, -0.25]);
-  // walking beam on its pivot, horse head at the well end, tail bearing at the other
-  const beam = new THREE.Group(); beam.position.set(0.02, 0.63, 0); g.add(beam);
-  p(beam, box, ownerMat(accent), [0.95, 0.07, 0.07], [0, 0, 0]);
-  p(beam, box, M.yellow, [0.09, 0.26, 0.1], [0.48, -0.06, 0], [0, 0, 0.15]);
-  p(beam, box, M.dark, [0.05, 0.3, 0.03], [-0.42, -0.15, 0.06]);
-  p(beam, box, M.dark, [0.05, 0.3, 0.03], [-0.42, -0.15, -0.06]);
-  // polished rod + wellhead
-  p(g, cyl, M.steel, [0.015, 0.46, 0.015], [0.52, 0.27, 0]);
-  p(g, cyl, M.dark, [0.08, 0.09, 0.08], [0.52, 0.07, 0]);
-  p(g, box, M.rust, [0.05, 0.05, 0.05], [0.58, 0.07, 0]);
-  // gearbox, motor and turning crank with counterweights
-  p(g, box, M.dark, [0.16, 0.14, 0.18], [-0.38, 0.12, 0]);
-  p(g, box, M.steel, [0.12, 0.09, 0.1], [-0.52, 0.08, 0]);
-  const crank = new THREE.Group(); crank.position.set(-0.38, 0.2, 0); g.add(crank);
-  for (const s of [-1, 1]) {
-    p(crank, box, M.dark, [0.3, 0.05, 0.02], [0, 0, s * 0.11]);
-    p(crank, box, M.rust, [0.1, 0.14, 0.03], [-0.12, 0, s * 0.11]);
-  }
-  a.rock.push({ obj: beam, amp: 0.28, speed: 2.2, ph });
-  a.spin.push({ obj: crank, axis: 'z', speed: -2.2 });
+  const g = piece('oil', accent, (k) => {
+    plot(k, 0.46, 0xc9ab78, 0xb89a69);
+    k.box(C.concrete, 0.74, 0.026, 0.2, 0, 0.008, 0.1).disc(0x6d5c46, 0.07, 0.31, 0.1, 0.0345, 12);
+    for (const s of [-1, 1]) k.bar(C.steel, [-0.07, 0.03, 0.1 + s * 0.075], [0.02, 0.44, 0.1 + s * 0.02], 0.026).bar(C.steel, [0.11, 0.03, 0.1 + s * 0.075], [0.02, 0.44, 0.1 + s * 0.02], 0.026);
+    for (const y of [0.15, 0.28]) k.box(C.steel, 0.14 - y * 0.22, 0.014, 0.12 - y * 0.2, 0.02, y, 0.1);
+    k.box(C.iron, 0.13, 0.12, 0.13, -0.24, 0.034, 0.1).box(C.dark, 0.09, 0.07, 0.08, -0.34, 0.034, 0.1).box(C.yellow, 0.1, 0.012, 0.1, -0.24, 0.154, 0.1);
+    k.cyl(C.dark, 0.034, 0.028, 0.06, 0.36, 0.034, 0.1, 10).cyl(C.red, 0.018, 0.018, 0.03, 0.36, 0.094, 0.1, 8).box(C.red, 0.06, 0.012, 0.012, 0.36, 0.06, 0.1);
+    tank(k, 0.085, 0.13, -0.2, -0.22); tank(k, 0.085, 0.13, 0, -0.27); tank(k, 0.06, 0.09, 0.17, -0.25, C.pale);
+    pipe(k, [[0.36, 0.05, 0.06], [0.36, 0.03, -0.14], [-0.2, 0.03, -0.14], [-0.2, 0.05, -0.16]]); pipe(k, [[0, 0.03, -0.14], [0, 0.05, -0.2]]);
+    k.box(C.pale, 0.11, 0.07, 0.08, 0.3, 0.008, -0.2, 4).gable(C.roof, 0.13, 0.035, 0.1, 0.3, 0.078, -0.2);
+  });
+  const beam = piece('oil:beam', accent, (k) => { airy(k); k.mine(() => k.box(0xffffff, 0.66, 0.05, 0.05, -0.02, -0.025)); k.slab(C.yellow, [[0.29, -0.13], [0.345, -0.13], [0.365, -0.04], [0.36, 0.05], [0.31, 0.09], [0.29, 0.06]], 0.06).box(C.dark, 0.05, 0.07, 0.07, -0.32, -0.035).bar(C.steel, [0.355, -0.12, 0], [0.34, -0.32, 0], 0.01); });
+  a.rock.push({ obj: put(g, beam, 0.02, 0.47, 0.1), amp: 0.2, speed: 2.2, ph });
+  const crank = piece('oil:crank', accent, (k) => { airy(k); for (const s of [-1, 1]) k.box(C.dark, 0.2, 0.03, 0.014, 0.02, -0.015, s * 0.075).slab(C.rust, [[-0.13, -0.05], [-0.04, -0.055], [-0.04, 0.055], [-0.13, 0.05]], 0.022, 0, 0, s * 0.09); });
+  a.spin.push({ obj: put(g, crank, -0.24, 0.13, 0.1), axis: 'z', speed: -2.2 });
   return g;
 }
 
-/** Mine: steel headframe with a turning sheave wheel, winding house and an ore heap. */
+/** Iron mine: a headframe with its turning wheel, the ore works, a conveyor and its heap. */
 export function mine(accent: string, a: Animated) {
-  const g = new THREE.Group();
-  p(g, box, M.soil, [0.75, 0.02, 0.6], [0, 0.01, 0]);
-  for (const [x, z] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) p(g, box, M.rust, [0.035, 0.85, 0.035], [x * 0.8, 0.42, z * 0.8], [z * 0.15, 0, -x * 0.15]);
-  for (const y of [0.25, 0.5]) p(g, box, M.rust, [0.26, 0.025, 0.26], [0, y, 0]);
-  p(g, box, M.dark, [0.28, 0.05, 0.28], [0, 0.83, 0]);
-  const wheel = new THREE.Group(); wheel.position.set(0, 0.95, 0); g.add(wheel);
-  p(wheel, torus, M.steel, [0.22, 0.22, 0.22], [0, 0, 0]);
-  p(wheel, box, M.steel, [0.2, 0.015, 0.015], [0, 0, 0]);
-  p(wheel, box, M.steel, [0.015, 0.2, 0.015], [0, 0, 0]);
-  p(g, box, ownerMat(accent), [0.3, 0.2, 0.26], [-0.36, 0.1, 0.12]);
-  p(g, cone4, M.roof, [0.42, 0.12, 0.36], [-0.36, 0.26, 0.12], [0, Math.PI / 4, 0]);
-  p(g, cone4, M.ore, [0.4, 0.22, 0.4], [0.33, 0.11, 0.2]);
-  p(g, box, M.dark, [0.12, 0.06, 0.08], [0.3, 0.05, -0.22]);
-  a.spin.push({ obj: wheel, axis: 'z', speed: 1.6 });
+  const g = piece('iron', accent, (k) => {
+    plot(k, 0.46, 0xa98f72, 0x8f7558);
+    k.lathe(0x6f5a47, [[0.12, 0], [0.09, 0.012]], 12, -0.16, 0.008, 0.02).disc(C.black, 0.05, -0.16, 0.02, 0.0205, 10);
+    lattice(k, C.red, -0.16, 0.02, 0.085, 0.04, 0.46, 5, 0.018); k.box(C.dark, 0.13, 0.018, 0.11, -0.16, 0.465, 0.02).box(C.steel, 0.012, 0.09, 0.07, -0.16, 0.48, 0.02);
+    for (const s of [-1, 1]) k.bar(C.red, [-0.16, 0.45, 0.02 + s * 0.04], [-0.36, 0.01, 0.02 + s * 0.05], 0.018);
+    k.box(C.pale, 0.16, 0.12, 0.13, -0.3, 0.008, -0.22, 4).mine(() => k.gable(0xffffff, 0.18, 0.055, 0.15, -0.3, 0.128, -0.22));
+    // the works: a tall washery with its hopper, and the belt up to it and out to the heap
+    k.box(C.steel, 0.17, 0.2, 0.14, 0.06, 0.008, -0.2).box(C.steel, 0.1, 0.09, 0.12, 0.095, 0.208, -0.2).mine(() => { k.box(0xffffff, 0.18, 0.018, 0.15, 0.06, 0.2, -0.2).box(0xffffff, 0.11, 0.014, 0.13, 0.095, 0.298, -0.2); });
+    for (const x of [0.01, 0.06, 0.11]) k.box(C.dark, 0.026, 0.03, 0.004, x, 0.13, -0.129);
+    k.bar(C.iron, [-0.12, 0.07, -0.02], [0.05, 0.25, -0.16], 0.03).bar(C.iron, [0.13, 0.16, -0.14], [0.27, 0.235, 0.07], 0.032).bar(C.dark, [0.13, 0.178, -0.14], [0.27, 0.253, 0.07], 0.018);
+    k.bar(C.iron, [0.235, 0.21, 0.02], [0.235, 0.01, -0.03], 0.012);
+    k.lathe(C.ore, [[0.15, 0], [0.1, 0.075], [0.035, 0.145], [0, 0.155]], 9, 0.27, 0.008, 0.09, 0, { flat: true }).lathe(0x8b7468, [[0.08, 0], [0.045, 0.045], [0, 0.065]], 7, 0.13, 0.008, 0.2, 0, { flat: true });
+    k.bar(C.iron, [-0.36, 0.012, 0.24], [0.1, 0.012, 0.36], 0.006).bar(C.iron, [-0.37, 0.012, 0.265], [0.09, 0.012, 0.385], 0.006);
+    for (const q of [0.25, 0.45, 0.65]) k.at(-0.365 + q * 0.46, 0.252 + q * 0.12, () => k.box(C.dark, 0.06, 0.03, 0.036, 0, 0.008).box(C.ore, 0.05, 0.014, 0.028, 0, 0.038, 0, 0, { t: 0.5 }), -0.255, 1, 0.009);
+    truck(k, -0.02, 0.17, 2.6);
+  });
+  const wheel = piece('iron:wheel', accent, (k) => { airy(k); around(14, (q) => { const n = q + (2 * Math.PI) / 14, R = 0.075; k.bar(C.iron, [Math.cos(q) * R, Math.sin(q) * R, 0], [Math.cos(n) * R, Math.sin(n) * R, 0], 0.016); }); around(6, (q) => k.bar(C.steel, [0, 0, 0], [Math.cos(q) * 0.072, Math.sin(q) * 0.072, 0], 0.007)); });
+  a.spin.push({ obj: put(g, wheel, -0.16, 0.56, 0.02), axis: 'z', speed: 1.6 });
   return g;
 }
 
-/** Farmland: striped fields of wheat and green crops, a red barn and a turning windmill. */
+/** Farm: crops in strips, a red barn, a silo, hay and a turning wind pump. */
 export function farm(accent: string, a: Animated) {
-  const g = new THREE.Group();
-  const fields: [number, number, THREE.Material][] = [[-0.3, -0.25, M.wheat], [0.15, -0.25, M.green], [-0.3, 0.2, M.green2], [0.15, 0.2, M.wheat]];
-  for (const [x, z, m] of fields) {
-    p(g, box, M.soil, [0.42, 0.02, 0.4], [x, 0.01, z]);
-    for (let i = 0; i < 5; i++) p(g, box, m, [0.4, 0.035, 0.05], [x, 0.03, z - 0.16 + i * 0.08]);
-  }
-  p(g, box, M.red, [0.18, 0.14, 0.14], [0.46, 0.07, -0.05]);
-  p(g, cone4, M.roof, [0.2, 0.09, 0.2], [0.46, 0.18, -0.05], [0, Math.PI / 4, 0]);
-  p(g, cyl, ownerMat(accent), [0.06, 0.2, 0.06], [0.46, 0.1, 0.12]);
-  // windmill
-  p(g, cyl, M.white, [0.05, 0.55, 0.05], [0.42, 0.28, 0.32]);
-  const rotor = new THREE.Group(); rotor.position.set(0.45, 0.55, 0.32); g.add(rotor);
-  for (let i = 0; i < 3; i++) {
-    const blade = new THREE.Group(); blade.rotation.x = (i * Math.PI * 2) / 3; rotor.add(blade);
-    p(blade, box, M.white, [0.015, 0.26, 0.035], [0, 0.13, 0]);
-  }
-  a.spin.push({ obj: rotor, axis: 'x', speed: 2.5 });
+  const g = piece('grain', accent, (k) => {
+    plot(k, 0.46, C.meadow, 0x93ad60);
+    // fields: rows of standing crop cut to the round plot
+    const field = (x0: number, x1: number, z0: number, z1: number, soil: number, crop: number, h: number, along: boolean) => {
+      k.plate(soil, x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2, 0.0105);
+      const n = Math.round((along ? z1 - z0 : x1 - x0) / 0.034);
+      for (let i = 0; i < n; i++) { if (along) k.box(crop, x1 - x0 - 0.012, h, 0.02, (x0 + x1) / 2, 0.01, z0 + (i + 0.5) * 0.034, 0, { td: 0.6, t: 1 }); else k.box(crop, 0.02, h, z1 - z0 - 0.012, x0 + (i + 0.5) * 0.034, 0.01, (z0 + z1) / 2, 0, { t: 0.6, td: 1 }); }
+    };
+    field(-0.36, -0.06, 0.05, 0.25, 0xb08d50, C.wheat, 0.034, true); field(-0.02, 0.2, 0.05, 0.36, C.soil, 0x6fa043, 0.024, false);
+    field(-0.36, -0.1, -0.2, 0.01, C.soil, 0x8dbb4a, 0.022, false); field(-0.2, -0.06, 0.28, 0.4, 0xb08d50, 0xeccf74, 0.03, true);
+    // barn with white boards, silo, hay bales
+    k.at(0.17, -0.18, () => { k.box(C.red, 0.2, 0.1, 0.15, 0, 0); k.gable(C.roof, 0.215, 0.075, 0.17, 0, 0.1, 0, 0, C.red); for (const z of [0.0755]) { k.box(C.white, 0.07, 0.075, 0.004, 0, 0, z).box(C.red, 0.058, 0.066, 0.005, 0, 0, z); k.bar(C.white, [-0.028, 0.004, z + 0.004], [0.028, 0.064, z + 0.004], 0.006).bar(C.white, [0.028, 0.004, z + 0.004], [-0.028, 0.064, z + 0.004], 0.006); } for (const x of [-0.07, 0.07]) k.box(C.white, 0.022, 0.022, 0.004, x, 0.05, 0.0755); }, -0.25, 1, 0.009);
+    k.cyl(C.pale, 0.05, 0.05, 0.2, 0.33, 0.008, -0.1, 14).mine(() => k.dome(0xffffff, 0.052, 0.33, 0.208, -0.1, 0.8, 14)); for (const y of [0.06, 0.11, 0.16]) k.lathe(C.steel, [[0.052, 0], [0.052, 0.007]], 14, 0.33, 0.008 + y, -0.1, 0, { open: true });
+    for (const [x, z] of [[0.29, 0.06], [0.33, 0.12], [0.27, 0.14]]) k.at(x, z, () => k.lathe(0xd9b95c, [[0.024, 0], [0.024, 0.03]], 9), 0, 1, 0.009);
+    k.at(0.09, 0.0, () => { k.box(C.red, 0.05, 0.018, 0.022, 0, 0.01).box(C.white, 0.018, 0.022, 0.02, -0.014, 0.026); for (const s of [-1, 1]) k.box(C.black, 0.022, 0.024, 0.007, -0.016, 0, s * 0.014).box(C.black, 0.013, 0.014, 0.007, 0.016, 0, s * 0.013); }, 0.4, 1, 0.009);
+    lattice(k, C.white, -0.21, -0.29, 0.034, 0.008, 0.27, 4, 0.008);
+    for (const [x, z] of [[0.02, -0.33], [0.07, -0.36], [-0.33, -0.24], [0.3, 0.26], [0.36, 0.19], [-0.02, -0.4], [-0.3, -0.29]]) k.tree('round', x, z, 1.25);
+  });
+  const rotor = piece('grain:rotor', accent, (k) => { airy(k); around(10, (q) => { const c = Math.cos(q), s = Math.sin(q), w = 0.017; k.face(C.white, [[c * 0.02 + s * w * 0.4, s * 0.02 - c * w * 0.4, 0.004], [c * 0.085 + s * w, s * 0.085 - c * w, 0.008], [c * 0.085 - s * w, s * 0.085 + c * w, 0], [c * 0.02 - s * w * 0.4, s * 0.02 + c * w * 0.4, 0]]); }); k.mine(() => k.box(0xffffff, 0.028, 0.028, 0.02, 0, -0.014, 0)); });
+  a.spin.push({ obj: put(g, rotor, -0.21, 0.285, -0.268), axis: 'z', speed: 1.7 });
   return g;
 }
 
-/** Airbase: runway with markings, hangar in the owner's colour and a control tower. */
+// ---------- defence ----------
+/** Airbase: a marked runway, hangars in the owner's colour, jets on the apron and the control tower. */
 export function airbase(accent: string) {
-  const g = new THREE.Group();
-  p(g, box, M.asphalt, [1.3, 0.02, 0.22], [0, 0.01, 0]);
-  for (let i = -5; i <= 5; i++) p(g, box, M.white, [0.06, 0.025, 0.015], [i * 0.11, 0.012, 0]);
-  p(g, box, M.asphalt, [0.5, 0.02, 0.18], [0.1, 0.01, 0.25]);
-  const hangar = p(g, cyl, ownerMat(accent), [0.24, 0.3, 0.24], [-0.15, 0.0, 0.3], [0, 0, Math.PI / 2]);
-  hangar.scale.set(0.24, 0.3, 0.24);
-  p(g, box, M.dark, [0.02, 0.1, 0.18], [0.0, 0.05, 0.3]);
-  p(g, box, M.concrete, [0.07, 0.3, 0.07], [0.35, 0.15, 0.32]);
-  p(g, box, M.glass, [0.12, 0.07, 0.12], [0.35, 0.33, 0.32]);
+  return piece('airbase', accent, (k) => {
+    plot(k, 0.5, 0x9fb272, 0x94a868);
+    k.at(0, 0.2, () => {
+      k.plate(C.tar, 0.86, 0.15, 0, 0, 0.0108); for (let i = -4; i <= 4; i++) k.plate(C.white, 0.05, 0.009, i * 0.085, 0, 0.0118);
+      for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) k.plate(C.white, 0.045, 0.012, s * 0.39, -0.045 + i * 0.03, 0.0118); k.plate(C.white, 0.82, 0.005, 0, s * 0.068, 0.0118); }
+    });
+    k.plate(0x7b8086, 0.6, 0.17, -0.02, -0.02, 0.0106).plate(0x7b8086, 0.07, 0.14, -0.26, 0.09, 0.0106).plate(0x7b8086, 0.07, 0.14, 0.2, 0.09, 0.0106).plate(0xd8c063, 0.56, 0.005, -0.02, 0.045, 0.0114);
+    hangar(k, -0.25, -0.2, 0.09, 0.16); hangar(k, -0.05, -0.2, 0.09, 0.16);
+    jet(k, -0.24, -0.02, 0.5); jet(k, -0.13, -0.02, 0.5); jet(k, -0.02, -0.02, 0.5); jet(k, 0.26, 0.2, Math.PI / 2);
+    // tower: shaft, glazed cab, roof and mast
+    k.at(0.22, -0.14, () => { k.box(C.pale, 0.14, 0.05, 0.09, 0.02, 0, -0.02, 1).cyl(C.white, 0.028, 0.024, 0.2, 0, 0, 0, 8).lathe(C.white, [[0.024, 0.2], [0.046, 0.215]], 8).lathe(C.glass, [[0.044, 0.215], [0.054, 0.255]], 8).lathe(C.dark, [[0.058, 0.255], [0.052, 0.268]], 8).mine(() => k.lathe(0xffffff, [[0.03, 0.268], [0.026, 0.28]], 8)); k.bar(C.steel, [0, 0.28, 0], [0, 0.35, 0], 0.006); }, 0, 1, 0.009);
+    tank(k, 0.04, 0.05, 0.37, -0.05); tank(k, 0.04, 0.05, 0.36, -0.15);
+    for (const [x, z] of [[0.1, -0.34], [0.17, -0.31], [-0.4, -0.07], [-0.36, -0.28], [0.03, 0.4], [0.12, 0.39], [-0.1, 0.4]]) k.tree('round', x, z, 1.1);
+  });
+}
+
+/** Radar station: the dish turns on its pedestal (`userData.spin`), looking to +Z before it is turned. */
+export function radar(accent: string) {
+  const g = piece('radar', accent, (k) => {
+    plot(k, 0.44, 0xa9ad84, 0x9a9f78);
+    k.lathe(C.concrete, [[0.2, 0], [0.18, 0.03]], 20, 0, 0.008, -0.02).lathe(C.white, [[0.075, 0], [0.055, 0.19]], 14, 0, 0.038, -0.02).mine(() => k.lathe(0xffffff, [[0.09, 0], [0.09, 0.022]], 16, 0, 0.215, -0.02));
+    k.box(C.pale, 0.2, 0.075, 0.1, -0.22, 0.008, 0.18, 1).box(C.pale, 0.09, 0.045, 0.08, -0.25, 0.083, 0.18, 1).mine(() => { k.box(0xffffff, 0.21, 0.01, 0.11, -0.22, 0.083, 0.18).box(0xffffff, 0.1, 0.008, 0.09, -0.25, 0.128, 0.18); });
+    k.cyl(C.stone, 0.05, 0.05, 0.03, 0.24, 0.008, 0.16, 12).ball(C.white, 0.062, 0.24, 0.085, 0.16, 14);
+    lattice(k, C.red, 0.28, -0.15, 0.026, 0.007, 0.3, 5, 0.007); k.box(C.olive, 0.075, 0.045, 0.045, 0.04, 0.008, 0.26).box(C.moss, 0.08, 0.006, 0.05, 0.04, 0.053, 0.26);
+    fence(k, 0.4, 0.42, 26);
+  });
+  const dish = piece('radar:dish', accent, (k) => {
+    airy(k); k.box(C.steel, 0.13, 0.05, 0.09, 0, 0, 0); for (const s of [-1, 1]) k.box(C.steel, 0.022, 0.15, 0.06, s * 0.075, 0.03, -0.01);
+    k.cyl(C.iron, 0.02, 0.02, 0.05, 0, 0.12, 0, 8);
+  });
+  const bowl = piece('radar:bowl', accent, (k) => {
+    airy(k); const p = [[0, 0], [0.09, 0.012], [0.17, 0.042], [0.235, 0.088]] as [number, number][];
+    k.lathe(C.pale, p, 24, 0, 0, 0, 0, { open: true }).lathe(C.white, [...p].reverse().map(([r, y]): [number, number] => [r * 0.99, y + 0.006]), 24, 0, 0, 0, 0, { open: true });
+    k.mine(() => k.lathe(0xffffff, [[0.234, 0.084], [0.242, 0.09], [0.231, 0.1]], 24, 0, 0, 0, 0, { open: true }));
+    around(4, (q) => k.bar(C.steel, [Math.cos(q) * 0.2, 0.07, Math.sin(q) * 0.2], [0, 0.17, 0], 0.007), 0.785); k.cyl(C.red, 0.018, 0.012, 0.03, 0, 0.155, 0, 8);
+    around(8, (q) => k.bar(C.iron, [Math.cos(q) * 0.03, -0.012, Math.sin(q) * 0.03], [Math.cos(q) * 0.2, 0.05, Math.sin(q) * 0.2], 0.008)); k.box(C.iron, 0.12, 0.03, 0.12, 0, -0.03);
+  });
+  bowl.rotation.x = Math.PI / 2 - 0.42; put(dish, bowl, 0, 0.16, 0.02);
+  dish.userData.spin = 'y'; put(g, dish, 0, 0.235, -0.02);
   return g;
 }
 
-/** Radar station: the dish turns while it emits. */
-export function radar(accent: string, emitting: boolean, a: Animated) {
-  const g = new THREE.Group();
-  p(g, box, M.concrete, [0.3, 0.08, 0.3], [0, 0.04, 0]);
-  p(g, cyl, M.steel, [0.05, 0.35, 0.05], [0, 0.25, 0]);
-  const head = new THREE.Group(); head.position.set(0, 0.45, 0); g.add(head);
-  p(head, box, ownerMat(accent), [0.06, 0.06, 0.06], [0, 0, 0]);
-  p(head, sph, M.white, [0.42, 0.12, 0.42], [0.06, 0.05, 0], [0, 0, -Math.PI / 2]);
-  if (emitting) a.spin.push({ obj: head, axis: 'y', speed: 1.8 });
-  return g;
-}
-
-/** Uranium enrichment: cooling tower that steams and a centrifuge hall. */
+/** Uranium enrichment: long centrifuge halls behind a fence, casks and a cooling tower that steams. */
 export function enrichment(accent: string, a: Animated) {
-  const g = new THREE.Group();
-  p(g, tower, M.concrete, [0.36, 0.55, 0.36], [-0.12, 0, 0]);
-  p(g, box, ownerMat(accent), [0.42, 0.14, 0.26], [0.3, 0.07, 0.05]);
-  p(g, box, M.yellow, [0.06, 0.06, 0.006], [0.3, 0.08, 0.183]);
-  const vent = new THREE.Object3D(); vent.position.set(-0.12, 0.6, 0); g.add(vent);
-  a.smoke.push(vent);
+  const g = piece('enrichment', accent, (k) => {
+    plot(k, 0.46, 0xb3b5a4, 0xa8aa9b);
+    coolingTower(k, -0.23, -0.17, 0.72);
+    for (const [z, w] of [[-0.2, 0.36], [0.0, 0.42]] as const) k.at(0.13, z, () => { k.box(C.white, w, 0.09, 0.14).box(C.glass, w * 0.96, 0.014, 0.142, 0, 0.062); for (let i = 0; i < 5; i++) k.gable(C.roof, 0.14, 0.03, w / 5, -w / 2 + (i + 0.5) * (w / 5), 0.09, 0, Math.PI / 2); k.mine(() => k.box(0xffffff, w * 1.005, 0.016, 0.145, 0, 0.018)); }, 0, 1, 0.008);
+    // the hazard sign on the gable, and casks in rows
+    k.at(-0.125, 0.0, () => { k.slab(C.yellow, [[-0.034, 0], [0.034, 0], [0, 0.058]], 0.006, 0, 0.02, 0); k.box(C.black, 0.008, 0.02, 0.008, 0, 0.032); }, -Math.PI / 2, 1, 0.008);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) k.cyl(i % 2 ? C.steel : C.white, 0.02, 0.02, 0.045, -0.12 + i * 0.055, 0.008, 0.18 + j * 0.055, 9).cyl(C.yellow, 0.021, 0.021, 0.007, -0.12 + i * 0.055, 0.04, 0.18 + j * 0.055, 9);
+    k.box(C.pale, 0.09, 0.055, 0.07, 0.25, 0.008, 0.2, 1).mine(() => k.box(0xffffff, 0.1, 0.008, 0.08, 0.25, 0.063, 0.2)); pipe(k, [[-0.14, 0.05, -0.17], [-0.04, 0.05, -0.17]], 0.018);
+    for (const [x, z] of [[-0.35, 0.16], [0.36, -0.02]]) { lattice(k, C.iron, x, z, 0.02, 0.016, 0.11, 2, 0.006); k.box(C.pale, 0.05, 0.03, 0.05, x, 0.118, z).box(C.roof, 0.06, 0.012, 0.06, x, 0.148, z, 0, { t: 0.3 }); }
+    fence(k, 0.42, 0.36, 28);
+  });
+  vent(g, a, -0.23, 0.34, -0.17);
   return g;
 }
 
-/** Concrete bunker dome. */
-export function bunker() {
-  const g = new THREE.Group();
-  p(g, sph, M.concrete, [0.36, 0.2, 0.36], [0, 0, 0]);
-  p(g, box, M.dark, [0.12, 0.025, 0.02], [0.1, 0.07, 0.16]);
-  return g;
+/** Bunker: a concrete shelter under a grassed mound, its blast doors to the front. */
+export function bunker(accent = '#9aa3b2') {
+  return piece('bunker', accent, (k) => {
+    plot(k, 0.4, 0x98a869, 0x8c9c5f);
+    k.lathe(0x7d9a4e, [[0.32, 0], [0.27, 0.07], [0.18, 0.13], [0.08, 0.158], [0, 0.163]], 18, 0, 0.008, -0.05).lathe(C.concrete, [[0.1, 0], [0.085, 0.045], [0, 0.06]], 12, 0, 0.15, -0.07).box(C.black, 0.12, 0.012, 0.02, 0, 0.172, 0.018);
+    // the front: retaining walls, a lintel in the owner's colour, steel doors
+    k.box(C.concrete, 0.3, 0.13, 0.12, 0, 0.008, 0.19, 0, { td: 0.75 }).box(C.dark, 0.12, 0.085, 0.01, 0, 0.008, 0.252).box(C.iron, 0.05, 0.075, 0.012, -0.028, 0.01, 0.254).box(C.iron, 0.05, 0.075, 0.012, 0.028, 0.01, 0.254);
+    k.mine(() => k.box(0xffffff, 0.31, 0.02, 0.1, 0, 0.138, 0.19)); for (const s of [-1, 1]) k.box(C.concrete, 0.035, 0.09, 0.11, s * 0.165, 0.008, 0.24, 0, { ry: s * 0.45 }).box(C.black, 0.05, 0.012, 0.012, s * 0.105, 0.085, 0.247);
+    for (let i = 0; i < 7; i++) for (const y of [0, 0.016]) k.box(0xbfa878, 0.036, 0.015, 0.024, -0.12 + i * 0.04 + (y ? 0.016 : 0), 0.009 + y, 0.33, 0, { t: 0.85 });
+    for (const [x, z] of [[-0.14, -0.12], [0.15, -0.08]]) k.cyl(C.iron, 0.012, 0.012, 0.05, x, 0.12, z, 8).lathe(C.iron, [[0.022, 0], [0.004, 0.014]], 8, x, 0.17, z);
+    k.bar(C.steel, [0.06, 0.18, -0.12], [0.06, 0.32, -0.12], 0.005).flag(-0.05, 0.19, -0.13, 1.2);
+    for (const [x, z] of [[-0.33, 0.06], [0.33, 0.04], [-0.29, -0.2], [0.29, -0.22]]) k.tree('pine', x, z, 1.5);
+  });
 }
 
 // ---------- power plants ----------
-/** Oil-fired thermal power station: turbine hall and two smoking stacks. */
+/** Thermal power station: boiler house, turbine hall, fuel tanks and two banded stacks that smoke. */
 export function thermalPlant(accent: string, a: Animated) {
-  const g = new THREE.Group();
-  p(g, box, M.concrete, [0.62, 0.05, 0.46], [0, 0.025, 0]);
-  p(g, box, M.dark, [0.4, 0.2, 0.26], [-0.04, 0.15, 0]);
-  p(g, box, ownerMat(accent), [0.42, 0.03, 0.28], [-0.04, 0.265, 0]);
-  p(g, cyl, M.steel, [0.12, 0.12, 0.12], [0.2, 0.11, 0.13]);   // fuel tank
-  for (const z of [-0.08, 0.08]) {
-    p(g, cyl, M.concrete, [0.07, 0.62, 0.07], [0.2, 0.31, z]);
-    p(g, cyl, M.red, [0.074, 0.05, 0.074], [0.2, 0.57, z]);
-    const vent = new THREE.Object3D(); vent.position.set(0.2, 0.64, z); g.add(vent); a.smoke.push(vent);
-  }
+  const g = piece('thermal', accent, (k) => {
+    plot(k, 0.46, 0xb4ae9c, 0xa8a291);
+    k.box(C.pale, 0.34, 0.12, 0.18, -0.08, 0.008, 0.06, 1).mine(() => k.gable(0xffffff, 0.35, 0.05, 0.19, -0.08, 0.128, 0.06)); k.box(C.steel, 0.18, 0.26, 0.17, -0.1, 0.008, -0.14).box(C.iron, 0.19, 0.016, 0.18, -0.1, 0.268, -0.14);
+    for (const x of [-0.16, -0.1, -0.04]) k.box(C.dark, 0.012, 0.2, 0.004, x, 0.04, -0.0545); for (const y of [0.1, 0.19]) k.box(C.iron, 0.184, 0.01, 0.174, -0.1, y, -0.14);
+    chimney(k, 0.1, -0.2, 0.55); chimney(k, 0.21, -0.17, 0.55); pipe(k, [[-0.01, 0.2, -0.17], [0.1, 0.16, -0.2]], 0.04, C.iron); pipe(k, [[0.1, 0.13, -0.2], [0.21, 0.13, -0.17]], 0.034, C.iron);
+    tank(k, 0.065, 0.075, 0.24, 0.05); tank(k, 0.065, 0.075, 0.27, 0.2); pipe(k, [[0.24, 0.03, 0.05], [0.1, 0.03, 0.05]], 0.014);
+    // switchyard
+    k.plate(0x8f8f86, 0.24, 0.12, -0.1, 0.27, 0.0106); for (const x of [-0.17, -0.1, -0.03]) k.box(C.iron, 0.04, 0.035, 0.035, x, 0.009, 0.27).box(C.white, 0.008, 0.024, 0.008, x, 0.044, 0.27); pylon(k, -0.29, 0.21, 0.2); pylon(k, -0.36, -0.02, 0.2);
+    truck(k, 0.1, 0.33, 0.3, C.black);
+  });
+  vent(g, a, 0.1, 0.58, -0.2); vent(g, a, 0.21, 0.58, -0.17);
   return g;
 }
 
-/** Nuclear power station: two hyperboloid cooling towers venting steam and a domed reactor. */
+/** Nuclear power station: two cooling towers venting steam, the domed reactor and its turbine hall. */
 export function nuclearPlant(accent: string, a: Animated) {
-  const g = new THREE.Group();
-  p(g, box, M.concrete, [0.7, 0.04, 0.52], [0, 0.02, 0]);
-  for (const z of [-0.15, 0.15]) {
-    p(g, tower, M.white, [0.26, 0.48, 0.26], [-0.14, 0.04, z]);
-    const vent = new THREE.Object3D(); vent.position.set(-0.14, 0.56, z); g.add(vent); a.smoke.push(vent);
-  }
-  p(g, cyl, M.white, [0.18, 0.14, 0.18], [0.2, 0.11, 0]);
-  p(g, sph, ownerMat(accent), [0.18, 0.16, 0.18], [0.2, 0.18, 0]);
-  p(g, box, M.yellow, [0.1, 0.06, 0.12], [0.2, 0.07, 0.15]);
+  const g = piece('nuclear', accent, (k) => {
+    plot(k, 0.48, 0xaeb79a, 0xa8ad97);
+    coolingTower(k, -0.24, -0.12, 0.98); coolingTower(k, 0.04, -0.25, 0.98);
+    k.cyl(C.white, 0.095, 0.095, 0.13, 0.25, 0.008, 0.04, 20).mine(() => k.lathe(0xffffff, [[0.098, 0], [0.098, 0.022]], 20, 0.25, 0.115, 0.04)); k.dome(C.white, 0.095, 0.25, 0.138, 0.04, 0.72, 20).cyl(C.red, 0.006, 0.006, 0.03, 0.25, 0.205, 0.04, 6);
+    k.box(C.pale, 0.28, 0.075, 0.12, 0.05, 0.008, 0.14, 1).mine(() => k.box(0xffffff, 0.29, 0.01, 0.13, 0.05, 0.083, 0.14)); k.box(C.pale, 0.1, 0.05, 0.08, 0.2, 0.008, 0.2, 1);
+    pipe(k, [[0.17, 0.09, 0.06], [0.1, 0.1, 0.1]], 0.02); pipe(k, [[-0.05, 0.04, 0.1], [-0.16, 0.04, 0.0]], 0.024, C.white); pipe(k, [[0.02, 0.04, 0.08], [0.03, 0.04, -0.09]], 0.024, C.white);
+    k.at(-0.17, 0.29, () => { k.plate(C.stone, 0.24, 0.11, 0, 0, 0.0025).plate(C.water, 0.22, 0.09, 0, 0, 0.0035); }, 0.3, 1, 0.009); pylon(k, 0.05, 0.33, 0.19); pylon(k, 0.33, 0.24, 0.19);
+    k.at(-0.02, 0.232, () => { k.slab(C.yellow, [[-0.024, 0], [0.024, 0], [0, 0.042]], 0.005); }, 0, 1, 0.009); fence(k, 0.45, 0.3, 30);
+  });
+  vent(g, a, -0.24, 0.45, -0.12); vent(g, a, 0.04, 0.45, -0.25);
   return g;
 }
 
-/** Solar field and a wind turbine (used until the detailed renewables model has loaded). */
+/** Wind and sun: rows of panels tilted south under three turning turbines. */
 export function renewablePlant(accent: string, a: Animated) {
-  const g = new THREE.Group();
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++)
-    p(g, box, M.glass, [0.16, 0.012, 0.1], [-0.2 + i * 0.18, 0.05, -0.08 + j * 0.14], [0, 0, 0.35]);
-  p(g, cyl, M.white, [0.025, 0.6, 0.025], [0.28, 0.3, 0]);
-  const hub = new THREE.Group(); hub.position.set(0.3, 0.6, 0); g.add(hub);
-  for (let k = 0; k < 3; k++) p(hub, box, M.white, [0.012, 0.3, 0.035], [0, 0.15, 0], [k * 2.094, 0, 0]);
-  hub.children.forEach((b, k) => { b.position.set(0, Math.cos(k * 2.094) * 0.15, Math.sin(k * 2.094) * 0.15); b.rotation.set(k * 2.094, 0, 0); });
-  p(g, box, ownerMat(accent), [0.05, 0.03, 0.04], [0.29, 0.6, 0]);
-  a.spin.push({ obj: hub, axis: 'x', speed: 2.4 });
+  const g = piece('renewable', accent, (k) => {
+    plot(k, 0.46, C.meadow, 0x93ad60);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const x = -0.24 + i * 0.13, z = -0.04 + j * 0.1; if (Math.hypot(x, z) > 0.39 || (i === 3 && j === 0)) continue;
+      const w = 0.056, s = 0.032, h = 0.046; k.face(C.solar, [[x - w, 0.02, z + s], [x + w, 0.02, z + s], [x + w, h, z - s], [x - w, h, z - s]]).face(C.steel, [[x + w, 0.018, z + s], [x - w, 0.018, z + s], [x - w, h - 0.003, z - s], [x + w, h - 0.003, z - s]]);
+      for (const q of [-1, 0, 1]) k.bar(0xb9d2ea, [x + q * w * 0.98, 0.0205, z + s], [x + q * w * 0.98, h + 0.0005, z - s], 0.004); for (const [yy, zz] of [[0.0205, s], [h, -s], [0.0335, 0]]) k.bar(0xb9d2ea, [x - w, yy, z + zz], [x + w, yy, z + zz], 0.0035);
+      for (const q of [-0.7, 0.7]) k.bar(C.iron, [x + q * w, 0.008, z - s * 0.7], [x + q * w, h * 0.92, z - s * 0.7], 0.006);
+    }
+    for (const [x, z] of [[-0.26, -0.26], [0.0, -0.3], [0.25, -0.2]]) k.cyl(C.white, 0.015, 0.008, 0.42, x, 0.008, z, 10).cyl(C.concrete, 0.034, 0.03, 0.012, x, 0.008, z, 10).mine(() => k.box(0xffffff, 0.02, 0.022, 0.05, x, 0.426, z + 0.004));
+    k.box(C.pale, 0.09, 0.055, 0.07, 0.27, 0.008, 0.02, 1).mine(() => k.box(0xffffff, 0.1, 0.008, 0.08, 0.27, 0.063, 0.02)); k.box(C.iron, 0.04, 0.03, 0.03, 0.34, 0.008, 0.08);
+    for (const [x, z] of [[0.33, 0.18], [-0.38, -0.12], [-0.1, -0.38], [0.14, -0.36], [-0.38, 0.0]]) k.tree('round', x, z, 1.3);
+  });
+  for (const [i, [x, z]] of ([[-0.26, -0.26], [0.0, -0.3], [0.25, -0.2]] as const).entries()) {
+    const rotor = piece('renewable:rotor', accent, (k) => { airy(k); around(3, (q) => { const c = Math.cos(q), s = Math.sin(q), P = (r: number, w: number, zz: number): V3 => [c * r - s * w, s * r + c * w, zz]; const f = [P(0.008, -0.007, 0.004), P(0.05, -0.013, 0.005), P(0.19, -0.002, 0.002), P(0.19, 0.002, 0), P(0.05, 0.006, 0), P(0.008, 0.006, 0)]; k.face(C.white, f).face(0xd9dfe4, [...f].reverse()); }); k.box(C.white, 0.022, 0.022, 0.016, 0, -0.011, 0.002); });
+    rotor.rotation.z = i * 0.7; a.spin.push({ obj: put(g, rotor, x, 0.437, z + 0.036), axis: 'z', speed: -2 - i * 0.2 });
+  }
   return g;
 }
 
-const nose = new THREE.ConeGeometry(0.5, 1, 14);
-/** Space launch pad: a concrete pad over a flame trench, a lattice service tower and a rocket on the stand
- *  with bands in the owner's colour. Taller than the other facilities so it stands out on the globe. */
+/** Space launch pad: a rocket at its lattice tower over the flame trench, fuel spheres and the assembly hall. */
 export function launchPad(accent: string, a: Animated) {
-  const g = new THREE.Group();
-  p(g, cyl, M.concrete, [0.62, 0.05, 0.62], [0, 0.025, 0]);
-  p(g, box, M.dark, [0.36, 0.052, 0.1], [0.16, 0.027, 0]);                       // flame trench
-  // service tower: four legs with cross-bars and arms reaching the rocket
-  const tx = -0.17;
-  for (const [dx, dz] of [[-0.05, -0.05], [0.05, -0.05], [-0.05, 0.05], [0.05, 0.05]]) p(g, box, M.red, [0.018, 0.95, 0.018], [tx + dx, 0.5, dz]);
-  for (let i = 1; i <= 6; i++) p(g, box, M.red, [0.12, 0.012, 0.12], [tx, i * 0.15, 0]);
-  for (const y of [0.45, 0.72]) p(g, box, M.steel, [0.13, 0.015, 0.03], [tx + 0.11, y, 0]);
-  // rocket: white body, owner-coloured bands, nose cone
-  const r = new THREE.Group(); r.position.set(0.06, 0.05, 0); g.add(r);
-  p(r, cyl, M.white, [0.1, 0.72, 0.1], [0, 0.4, 0]);
-  for (const y of [0.18, 0.56]) p(r, cyl, ownerMat(accent), [0.104, 0.05, 0.104], [0, y, 0]);
-  p(r, nose, M.white, [0.1, 0.18, 0.1], [0, 0.85, 0]);
-  for (let i = 0; i < 4; i++) { const f = p(r, box, ownerMat(accent), [0.012, 0.1, 0.06], [0, 0.08, 0]); f.position.x = Math.cos(i * Math.PI / 2) * 0.06; f.position.z = Math.sin(i * Math.PI / 2) * 0.06; f.rotation.y = -i * Math.PI / 2; }
-  const vent = new THREE.Object3D(); vent.position.set(0.2, 0.06, 0); g.add(vent);
-  a.smoke.push(vent);   // venting propellant now and then
+  const g = piece('pad', accent, (k) => {
+    plot(k, 0.46, 0xb9bba8, 0xadae9f);
+    k.lathe(C.concrete, [[0.21, 0], [0.18, 0.035]], 8, 0.04, 0.008, 0.02, 0, { flat: true }).box(C.black, 0.07, 0.008, 0.26, 0.04, 0.036, 0.12).box(C.dark, 0.09, 0.03, 0.09, 0.04, 0.036, 0.02);
+    lattice(k, C.red, -0.1, -0.02, 0.04, 0.034, 0.66, 9, 0.011, 0.04); k.box(C.red, 0.09, 0.012, 0.09, -0.1, 0.7, -0.02).bar(C.steel, [-0.1, 0.7, -0.02], [-0.1, 0.84, -0.02], 0.007);
+    for (const y of [0.24, 0.42, 0.58]) k.box(C.steel, 0.1, 0.016, 0.022, -0.03, y, 0);
+    // the rocket: two boosters, bands in the owner's colour, fairing
+    const x = 0.04, z = 0.02; k.lathe(C.white, [[0.034, 0], [0.034, 0.44], [0.041, 0.47], [0.041, 0.54], [0.03, 0.59], [0.012, 0.63], [0, 0.638]], 16, x, 0.07, z).lathe(C.dark, [[0.03, 0], [0.018, 0.022]], 12, x, 0.05, z);
+    k.mine(() => { for (const [y, h, r] of [[0.13, 0.026, 0.035], [0.4, 0.05, 0.035], [0.535, 0.012, 0.042]]) k.lathe(0xffffff, [[r, 0], [r, h]], 16, x, 0.07 + y - 0.03, z, 0, { open: true }); });
+    for (const s of [-1, 1]) k.lathe(C.white, [[0.018, 0], [0.018, 0.23], [0, 0.28]], 10, x + s * 0.052, 0.062, z).mine(() => k.lathe(0xffffff, [[0.0188, 0], [0.0188, 0.02]], 10, x + s * 0.052, 0.24, z, 0, { open: true }));
+    for (const [X, Z] of [[-0.16, -0.24], [0.2, -0.24], [0.27, 0.2]]) k.bar(C.white, [X, 0.01, Z], [X, 0.5, Z], 0.008).cyl(C.yellow, 0.006, 0.006, 0.02, X, 0.5, Z, 6);
+    // fuel spheres and the hall where rockets are put together
+    for (const [X, Z] of [[0.31, -0.09], [0.32, 0.05]]) { k.ball(C.white, 0.05, X, 0.072, Z, 12); for (const q of [-1, 1]) k.box(C.iron, 0.01, 0.04, 0.01, X + q * 0.035, 0.008, Z); pipe(k, [[X, 0.03, Z], [0.14, 0.03, 0.02]], 0.012); }
+    k.box(C.white, 0.15, 0.2, 0.14, -0.29, 0.008, -0.13).box(C.iron, 0.06, 0.15, 0.004, -0.29, 0.01, -0.058).mine(() => { k.box(0xffffff, 0.155, 0.014, 0.145, -0.29, 0.205, -0.13).box(0xffffff, 0.024, 0.15, 0.005, -0.235, 0.03, -0.058); });
+    k.plate(0x8d8f88, 0.05, 0.3, -0.2, 0.1, 0.0106, 0.9); k.box(C.pale, 0.12, 0.04, 0.06, -0.25, 0.008, 0.21, 1).mine(() => k.box(0xffffff, 0.13, 0.007, 0.07, -0.25, 0.048, 0.21));
+  });
+  vent(g, a, 0.04, 0.07, 0.2);   // venting propellant now and then
   return g;
+}
+
+// ---------- at sea ----------
+const sea = (k: CityKit, r: number) => { k.pad([[0, 0x2f7196], [r * 0.55, 0x4a97b9], [r, 0x3b7fa6]], 0.006, 1, 1, 32).room = r; };
+/** Offshore oil rig: a deck on four legs with derrick, helipad and flare. */
+export function rig(accent: string, a: Animated) {
+  const g = piece('rig', accent, (k) => {
+    sea(k, 0.4); for (const [x, z] of [[-0.16, -0.12], [0.16, -0.12], [-0.16, 0.12], [0.16, 0.12]]) k.disc(C.foam, 0.05, x, z, 0.0085, 12).cyl(C.yellow, 0.026, 0.026, 0.2, x, 0.006, z, 10);
+    for (const z of [-0.12, 0.12]) k.bar(C.yellow, [-0.16, 0.05, z], [0.16, 0.17, z], 0.014).bar(C.yellow, [0.16, 0.05, z], [-0.16, 0.17, z], 0.014);
+    k.box(C.iron, 0.44, 0.034, 0.34, 0, 0.2).mine(() => k.box(0xffffff, 0.45, 0.014, 0.35, 0, 0.222)); k.box(C.stone, 0.43, 0.004, 0.33, 0, 0.236);
+    lattice(k, C.red, -0.02, -0.04, 0.055, 0.012, 0.34, 6, 0.011, 0.24); k.box(C.white, 0.13, 0.075, 0.12, -0.14, 0.24, 0.07, 1).box(C.white, 0.09, 0.045, 0.08, -0.15, 0.315, 0.07, 1);
+    for (const x of [0.06, 0.13]) k.cyl(C.steel, 0.028, 0.028, 0.06, x, 0.24, 0.1, 10); k.box(C.pale, 0.09, 0.05, 0.08, 0.1, 0.24, -0.09);
+    k.lathe(C.iron, [[0.05, 0], [0.085, 0.022]], 14, -0.2, 0.36, 0.1).disc(0x5f8f5c, 0.078, -0.2, 0.1, 0.3835, 14).plate(C.white, 0.012, 0.06, -0.218, 0.1, 0.385).plate(C.white, 0.012, 0.06, -0.182, 0.1, 0.385).plate(C.white, 0.03, 0.012, -0.2, 0.1, 0.385);
+    k.bar(C.steel, [0.2, 0.24, -0.1], [0.36, 0.4, -0.16], 0.014).bar(C.steel, [0.2, 0.3, -0.1], [0.36, 0.4, -0.16], 0.008).lathe(0xffa53c, [[0.004, 0], [0.018, 0.018], [0, 0.06]], 7, 0.36, 0.4, -0.16); k.bar(C.yellow, [0.19, 0.24, 0.1], [0.19, 0.36, 0.1], 0.02).bar(C.yellow, [0.19, 0.35, 0.1], [0.32, 0.4, 0.2], 0.012);
+  });
+  vent(g, a, 0.36, 0.47, -0.16);
+  return g;
+}
+/** Fishing boats around their nets. */
+export function fishery(accent: string) {
+  return piece('fishery', accent, (k) => {
+    sea(k, 0.36);
+    const boat = (x: number, z: number, ry: number, s: number) => k.at(x, z, () => {
+      k.pad([[0, C.foam], [0.1, C.foam], [0.15, 0x4a97b9]], 0.008, 1, 0.42, 16);
+      const hull = (y: number, w: number, l: number): V3[] => [[-l, y, w], [l * 0.45, y, w], [l, y, 0], [l * 0.45, y, -w], [-l, y, -w]], lo = hull(0.006, 0.022, 0.085), hi = hull(0.042, 0.034, 0.11);
+      k.mine(() => { for (let i = 0; i < 5; i++) { const j = (i + 1) % 5; k.face(0xffffff, [lo[i], lo[j], hi[j], hi[i]]); } }); k.face(C.wood, hi); for (let i = 0; i < 5; i++) k.bar(C.white, hi[i], hi[(i + 1) % 5], 0.007);
+      k.box(C.white, 0.05, 0.045, 0.036, 0.02, 0.042, 0, 0).box(C.glass, 0.052, 0.014, 0.038, 0.02, 0.066).box(C.roof, 0.06, 0.006, 0.044, 0.02, 0.087);
+      k.bar(C.wood, [-0.04, 0.042, 0], [-0.04, 0.16, 0], 0.007).bar(C.wood, [-0.04, 0.09, 0], [-0.12, 0.13, 0], 0.005).bar(C.steel, [-0.12, 0.13, 0], [-0.12, 0.03, 0], 0.003); for (const q of [-0.075, -0.06]) k.box(C.yellow, 0.02, 0.014, 0.02, q, 0.042, q === -0.06 ? 0.012 : -0.01);
+    }, ry, s);
+    boat(-0.1, 0.09, 0.35, 1.05); boat(0.13, -0.08, 2.7, 0.95); boat(-0.12, -0.17, -0.5, 0.8);
+    around(7, (q) => k.ball(0xf0883e, 0.011, 0.16 + Math.cos(q) * 0.09, 0.012, 0.17 + Math.sin(q) * 0.07, 6));
+  });
 }

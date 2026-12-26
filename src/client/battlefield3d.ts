@@ -1,7 +1,9 @@
 // Realism v2 M4: high-quality 3D rendering of a generated battlefield.
 import * as THREE from 'three';
 import { COVER_NAME, Cover, type Battlefield } from '../shared/battlefield';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TILES } from '../shared/map';
+import { styleOf, townPieces } from './globe/cities';
 
 export const VZ = 1.6 / 1000; // world units per metre of elevation (1 world unit = 1 km horizontally)
 const RES = 2;                // render vertices per battlefield cell
@@ -129,18 +131,34 @@ export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) =>
   const lat = Math.abs(78 - TILES[f.tile].y / 6);
   const conifer = (h: number) => lat > 56 || h > 1300;
   const maxH = Math.max(...f.height);
-  const lists = { con: [] as THREE.Matrix4[], leaf: [] as THREE.Matrix4[], trunk: [] as THREE.Matrix4[], house: [] as THREE.Matrix4[], roof: [] as THREE.Matrix4[], tower: [] as THREE.Matrix4[] };
-  const tint = { con: [] as THREE.Color[], leaf: [] as THREE.Color[], house: [] as THREE.Color[], tower: [] as THREE.Color[] };
+  const lists = { con: [] as THREE.Matrix4[], leaf: [] as THREE.Matrix4[], trunk: [] as THREE.Matrix4[] };
+  const tint = { con: [] as THREE.Color[], leaf: [] as THREE.Color[] };
+  // towns are built like the cities of the country they stand in, its famous buildings in the biggest of them
+  const town = townPieces(styleOf(TILES[f.tile].name)), homes = [...town.houses, ...town.blocks].map(() => [] as THREE.Matrix4[]);
+  const famous: { x: number; z: number; r: number }[] = [], urban = (i: number, j: number) => i >= 0 && j >= 0 && i < n && j < n && f.cover[j * n + i] === Cover.Urban;
+  for (const s of town.sights) {
+    let best = -1, spot = { x: 0, z: 0 };
+    for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) {
+      if (!urban(i, j)) continue;
+      const x = (i / (n - 1) - 0.5) * size, z = (j / (n - 1) - 0.5) * size;
+      if (famous.some((q) => Math.hypot(q.x - x, q.z - z) < 1.2)) continue;
+      let c = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (urban(i + a, j + b)) c++;
+      if (c + hashf(i, j, 5) > best) { best = c + hashf(i, j, 5); spot = { x, z }; }
+    }
+    if (best < 14) break;
+    famous.push({ ...spot, r: s.room });
+    const m = new THREE.Mesh(s.shape, town.paint); m.position.set(spot.x, heightAt(spot.x, spot.z) - 0.004, spot.z); m.castShadow = m.receiveShadow = true; g.add(m);
+  }
   const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const tree = (x: number, z: number, k: number, hm: number) => {
     const y = heightAt(x, z), h = (0.05 + hashf(k, 1) * 0.05) * hm;
     q.setFromAxisAngle(Y, hashf(k, 2) * 6.28);
     if (conifer(maxH)) {
       lists.con.push(new THREE.Matrix4().compose(p.set(x, y + h * 0.55, z), q, s.set(h * 0.38, h, h * 0.38)));
-      tint.con.push(new THREE.Color().setHSL(0.3 + hashf(k, 3) * 0.06, 0.45, 0.12 + hashf(k, 4) * 0.07));
+      tint.con.push(new THREE.Color().setHSL(0.33 + hashf(k, 3) * 0.05, 0.42, 0.12 + hashf(k, 4) * 0.07));
     } else {
       lists.leaf.push(new THREE.Matrix4().compose(p.set(x, y + h * 0.75, z), q, s.set(h * 0.55, h * 0.48, h * 0.55)));
-      tint.leaf.push(new THREE.Color().setHSL(0.22 + hashf(k, 3) * 0.1, 0.5, 0.15 + hashf(k, 4) * 0.1));
+      tint.leaf.push(new THREE.Color().setHSL(0.21 + hashf(k, 3) * 0.08, 0.62, 0.13 + hashf(k, 4) * 0.09));
       lists.trunk.push(new THREE.Matrix4().compose(p.set(x, y + h * 0.25, z), q, s.set(h * 0.07, h * 0.5, h * 0.07)));
     }
   };
@@ -153,19 +171,12 @@ export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) =>
       tree(cx + (hashf(k0, 10) - 0.5) * 0.1, cz + (hashf(k0, 11) - 0.5) * 0.1, k0 * 8 + 7, 0.8);
     } else if (c === Cover.Urban) {
       const dense = [-1, 1, -n, n].filter((d) => f.cover[k0 + d] === Cover.Urban).length >= 4;
-      for (let t = 0; t < (dense ? 5 : 3); t++) {
-        const hx = cx + (hashf(k0, 20 + t) - 0.5) * 0.11, hz = cz + (hashf(k0, 30 + t) - 0.5) * 0.11, y = heightAt(hx, hz);
-        const tall = dense && hashf(k0, 40 + t) < 0.18;
-        const w = 0.022 + hashf(k0, 50 + t) * 0.02, d = 0.022 + hashf(k0, 60 + t) * 0.02, h = tall ? 0.06 + hashf(k0, 70 + t) * 0.12 : 0.014 + hashf(k0, 70 + t) * 0.016;
-        q.setFromAxisAngle(Y, Math.round(hashf(k0, 80) * 3) * 0.06);
-        if (tall) {
-          lists.tower.push(new THREE.Matrix4().compose(p.set(hx, y + h / 2, hz), q, s.set(w, h, d)));
-          tint.tower.push(new THREE.Color().setHSL(0.58, 0.08, 0.45 + hashf(k0, 90 + t) * 0.25));
-        } else {
-          lists.house.push(new THREE.Matrix4().compose(p.set(hx, y + h / 2, hz), q, s.set(w, h, d)));
-          tint.house.push(new THREE.Color().setHSL(0.08 + hashf(k0, 90 + t) * 0.05, 0.2, 0.62 + hashf(k0, 91 + t) * 0.2));
-          lists.roof.push(new THREE.Matrix4().compose(p.set(hx, y + h + h * 0.35, hz), q, s.set(w * 0.75, h * 0.7, d * 0.75)));
-        }
+      for (let t = 0; t < (dense ? 3 : 2); t++) {
+        const hx = cx + (hashf(k0, 20 + t) - 0.5) * 0.1, hz = cz + (hashf(k0, 30 + t) - 0.5) * 0.1;
+        if (famous.some((q) => Math.hypot(q.x - hx, q.z - hz) < q.r + 0.03)) continue;
+        const tall = dense && hashf(k0, 40 + t) < 0.42, kind = (tall ? town.houses.length : 0) + Math.floor(hashf(k0, 50 + t) * (tall ? town.blocks.length : town.houses.length)), w = 0.78 + hashf(k0, 60 + t) * 0.25;
+        q.setFromAxisAngle(Y, Math.round(hashf(k0, 80) * 3) * 0.12 + (hashf(k0, 82 + t) < 0.5 ? Math.PI / 2 : 0));
+        homes[kind].push(new THREE.Matrix4().compose(p.set(hx, heightAt(hx, hz) - 0.003, hz), q, s.set(w, w, w)));
       }
     }
   }
@@ -175,31 +186,18 @@ export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) =>
     m.count = list.length; m.castShadow = true; m.receiveShadow = true;
     return m;
   };
-  const coneGeo = new THREE.ConeGeometry(0.5, 1, 7); coneGeo.translate(0, 0, 0);
-  const leafGeo = new THREE.IcosahedronGeometry(0.5, 1);
-  const roofGeo = new THREE.ConeGeometry(0.75, 1, 4); roofGeo.rotateY(Math.PI / 4);
-  g.add(inst(coneGeo, new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), lists.con, tint.con));
-  g.add(inst(leafGeo, new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), lists.leaf, tint.leaf));
-  g.add(inst(new THREE.CylinderGeometry(0.5, 0.6, 1, 5), new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }), lists.trunk));
-  g.add(inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), lists.house, tint.house));
-  g.add(inst(roofGeo, new THREE.MeshStandardMaterial({ color: 0x7a3b2a, roughness: 0.8, flatShading: true }), lists.roof));
-  g.add(inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5 }), lists.tower, tint.tower));
+  // trees in tiers and lumps, darker underneath
+  const shaded = (parts: THREE.BufferGeometry[]) => {
+    const geo = mergeGeometries(parts.map((x) => { const y = x.index ? x.toNonIndexed() : x; y.deleteAttribute('uv'); return y; }))!, y = geo.attributes.position, c = new Float32Array(y.count * 3);
+    for (let i = 0; i < y.count; i++) c.fill(0.55 + 0.4 * Math.max(0, Math.min(1, y.getY(i) + 0.5)), i * 3, i * 3 + 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo;
+  };
+  const con = shaded([[0.5, 0.55, -0.22], [0.38, 0.5, 0.06], [0.25, 0.42, 0.3]].map(([r, h, y]) => new THREE.ConeGeometry(r, h, 7).translate(0, y, 0)));
+  const leaf = shaded([new THREE.IcosahedronGeometry(0.46, 1).scale(1, 0.85, 1), new THREE.IcosahedronGeometry(0.3, 0).translate(0.24, 0.2, 0.1), new THREE.IcosahedronGeometry(0.28, 0).translate(-0.2, 0.26, -0.14)]);
+  const wood = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true, vertexColors: true });
+  g.add(inst(con, wood, lists.con, tint.con));
+  g.add(inst(leaf, wood, lists.leaf, tint.leaf));
+  g.add(inst(new THREE.CylinderGeometry(0.5, 0.6, 1, 5), new THREE.MeshStandardMaterial({ color: 0x7a5a40, roughness: 1 }), lists.trunk));
+  [...town.houses, ...town.blocks].forEach((shape, i) => { if (homes[i].length) g.add(inst(shape, town.paint, homes[i])); });
   return g;
-}
-
-/** Gradient sky dome with a soft sun glow. */
-export function buildSky(sunDir: THREE.Vector3) {
-  const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sun: { value: sunDir.clone().normalize() } },
-    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 sun; varying vec3 vDir;
-      void main(){ float h = clamp(vDir.y, -0.1, 1.0);
-        vec3 zen = vec3(0.24,0.45,0.78), hor = vec3(0.72,0.8,0.88);
-        vec3 c = mix(hor, zen, pow(max(h,0.0), 0.55));
-        float s = max(dot(vDir, sun), 0.0);
-        c += vec3(1.0,0.85,0.6) * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18);
-        gl_FragColor = vec4(c, 1.0); }`,
-  });
-  return new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), mat);
 }

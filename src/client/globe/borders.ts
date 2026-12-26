@@ -1,0 +1,96 @@
+// Frontiers drawn as real lines over the globe, sharp at any zoom: a thin line between territories, and along the edge
+// of every nation a band in its colour that fades inwards.
+import * as THREE from 'three';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
+import { TILES } from '../../shared/map';
+import { K, latOf, mapToVec, pickTile, tileGeoms } from './geo';
+
+const R = 1.0006;
+interface Ring { tile: number; pts: [number, number][]; inward: [number, number][]; beyond: (number | null)[] }
+let rings: Ring[] | null = null;
+
+/** The outline of every land territory: at each corner the way inwards, and across each side the territory beyond. */
+function outlines() {
+  if (rings) return rings;
+  const geoms = tileGeoms(), side = new Map<string, number[]>(), W = 360 * K;
+  const key = (a: [number, number], b: [number, number]) => { const p = a.join(), q = b.join(); return p < q ? p + ';' + q : q + ';' + p; };
+  TILES.forEach((t) => { if (t.kind === 'land') for (const r of geoms[t.id].rings) r.forEach((p, i) => { const k = key(p, r[(i + 1) % r.length]), l = side.get(k); if (l) l.push(t.id); else side.set(k, [t.id]); }); });
+  rings = [];
+  for (const t of TILES) {
+    if (t.kind !== 'land') continue;
+    for (const raw of geoms[t.id].rings) {
+      const pts = raw.filter((p, i) => { const q = raw[(i + 1) % raw.length]; return p[0] !== q[0] || p[1] !== q[1]; });
+      if (pts.length < 3) continue;
+      const n = pts.length, area = pts.reduce((s, [x, y], i) => { const [u, v] = pts[(i + 1) % n]; return s + x * v - u * y; }, 0), turn = area > 0 ? 1 : -1;
+      const flat = Math.max(0.15, Math.cos((latOf(pts[0][1]) * Math.PI) / 180));   // map x closes in toward the poles
+      const nor = pts.map(([x, y], i): [number, number] => { const [u, v] = pts[(i + 1) % n], dx = (u - x) * flat, dy = v - y, l = Math.hypot(dx, dy) || 1; return [(-dy / l) * turn, (dx / l) * turn]; });
+      const inward = pts.map((_, i): [number, number] => {
+        const a = nor[(i + n - 1) % n], b = nor[i], sx = a[0] + b[0], sy = a[1] + b[1], l = Math.hypot(sx, sy) || 1, m = Math.min(1.8, 2 / Math.max(0.3, l));
+        return [((sx / l) * m) / flat, (sy / l) * m];
+      });
+      const beyond = pts.map((p, i) => {
+        const q = pts[(i + 1) % n], other = side.get(key(p, q))?.find((x) => x !== t.id);
+        if (other !== undefined) return other;
+        const o = pickTile(((p[0] + q[0]) / 2 - (nor[i][0] / flat) * 0.5 + W) % W, (p[1] + q[1]) / 2 - nor[i][1] * 0.5);
+        return o !== null && TILES[o].kind === 'land' ? o : null;
+      });
+      rings.push({ tile: t.id, pts, inward, beyond });
+    }
+  }
+  return rings;
+}
+
+/** Points along a side, close enough together to follow the curve of the globe. */
+const along = (a: [number, number], b: [number, number]) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12)); return Array.from({ length: n + 1 }, (_, k): [number, number] => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); };
+
+/** A line of steady width on screen along the outline of territories. */
+export function fatLine(points: ArrayLike<number>, color: number, width: number, opacity: number) {
+  const g = new LineSegmentsGeometry(); g.setPositions(points as Float32Array);
+  const l = new LineSegments2(g, new LineMaterial({ color, linewidth: width, transparent: true, opacity, depthWrite: false }));
+  l.raycast = () => {}; l.frustumCulled = false;
+  return l;
+}
+
+export class Borders {
+  readonly group = new THREE.Group();
+  private bands: THREE.Mesh;
+  private lines: LineSegments2;
+  private key = '';
+  constructor() {
+    const inner: number[] = [], coast: number[] = [], seen = new Set<string>(), v = new THREE.Vector3();
+    for (const { tile, pts, beyond } of outlines()) pts.forEach((p, i) => {
+      const o = beyond[i], q = pts[(i + 1) % pts.length];
+      if (o === null) { const s = along(p, q); for (let k = 0; k + 1 < s.length; k++) for (const e of [s[k], s[k + 1]]) { mapToVec(e[0], e[1], R - 0.0001, v); coast.push(v.x, v.y, v.z); } return; }
+      const id = [Math.min(tile, o), ...[p.join(), q.join()].sort()].join(';');
+      if (seen.has(id)) return; seen.add(id);
+      const s = along(p, q); for (let k = 0; k + 1 < s.length; k++) for (const e of [s[k], s[k + 1]]) { mapToVec(e[0], e[1], R, v); inner.push(v.x, v.y, v.z); }
+    });
+    this.lines = fatLine(inner, 0x0a1018, 1.3, 0.62); this.lines.renderOrder = 1;
+    this.bands = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    this.bands.renderOrder = 0; this.bands.raycast = () => {}; this.bands.frustumCulled = false;
+    const shore = fatLine(coast, 0xd9f1ec, 1.4, 0.42); shore.renderOrder = -0.5;
+    this.group.add(shore, this.bands, this.lines);
+  }
+  /** One colour per territory (null: nobody's); sides between equal colours get no band. */
+  paint(colors: (string | null)[]) {
+    const key = colors.join(); if (key === this.key) return; this.key = key;
+    const P: number[] = [], C: number[] = [], v = new THREE.Vector3(), c = new THREE.Color();
+    for (const { tile, pts, inward, beyond } of outlines()) {
+      const own = colors[tile]; if (!own) continue;
+      c.set(own); const w = Math.min(3.1, 0.7 + Math.sqrt(TILES[tile].area) * 1.7), n = pts.length;
+      pts.forEach((p, i) => {
+        const o = beyond[i]; if (o !== null && colors[o] === own) return;
+        const j = (i + 1) % n, s = along(p, pts[j]), last = s.length - 1;
+        const at = (k: number, d: number, alpha: number) => { const f = k / last, nx = inward[i][0] * (1 - f) + inward[j][0] * f, ny = inward[i][1] * (1 - f) + inward[j][1] * f; mapToVec(s[k][0] + nx * d, s[k][1] + ny * d, R - 0.0001, v); P.push(v.x, v.y, v.z); C.push(c.r, c.g, c.b, alpha); };
+        // a firm edge, then the fade
+        for (const [d0, a0, d1, a1] of [[0, 0.95, w * 0.22, 0.8], [w * 0.22, 0.55, w, 0]]) for (let k = 0; k < last; k++) { at(k, d0, a0); at(k + 1, d0, a0); at(k + 1, d1, a1); at(k, d0, a0); at(k + 1, d1, a1); at(k, d1, a1); }
+      });
+    }
+    const g = this.bands.geometry; g.dispose();
+    const next = new THREE.BufferGeometry();
+    next.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); next.setAttribute('color', new THREE.Float32BufferAttribute(C, 4));
+    this.bands.geometry = next;
+  }
+}

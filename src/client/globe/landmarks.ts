@@ -1,28 +1,22 @@
 // The landmarks a nation can build (great works of architecture), one model each: made for this game out of simple
-// solids, merged into one mesh per material so a map full of them stays light. About 1 unit across, standing on y=0,
-// front towards +Z. The opera house is a sculpted model (public/assets/structures/opera).
+// solids, painted and merged like everything on the map (look.ts), one mesh in paint and one in the owner's colour.
+// About 1 unit across, standing on a round plot on y=0, front towards +Z. The opera house is a sculpted model
+// (public/assets/structures/opera).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LandmarkId } from '../../shared/landmarks';
+import { cityMats } from './cities/kit';
+import { C, occlusion, piece, plot } from './look';
 
 const FINISH = {
-  stone: [0xd9cdb4, 0.85, 0], pale: [0xefe9dc, 0.7, 0], sand: [0xcfa968, 0.95, 0], dark: [0x3b4049, 0.6, 0.4], iron: [0x7a5a40, 0.55, 0.55],
-  steel: [0xaab4c0, 0.35, 0.75], glass: [0x6fa8cf, 0.12, 0.6], gold: [0xe3b23c, 0.3, 0.85], copper: [0x6fae97, 0.65, 0.3], red: [0xb23a2c, 0.65, 0.05],
-  roof: [0x3f4a52, 0.75, 0.1], grass: [0x5d9440, 1, 0], water: [0x3b7fa8, 0.2, 0.3], brick: [0xa5673f, 0.9, 0], clock: [0xfff4d2, 0.5, 0], own: [0xffffff, 0.5, 0.25],
+  stone: C.stone, pale: 0xf3efe4, sand: C.sand, dark: C.dark, iron: 0x9a7452, steel: C.steel, glass: 0x8cc0de, gold: C.gold, copper: C.copper,
+  red: C.red, roof: C.roof, grass: C.grass, water: C.water, brick: C.brick, clock: 0xfff3d0, own: 0xffffff,
 } as const;
 type Fin = keyof typeof FINISH;
-const mats = new Map<string, THREE.MeshStandardMaterial>();
-function matOf(f: Fin, color: string) {
-  const k = f === 'own' ? 'own' + color : f;
-  let m = mats.get(k);
-  if (!m) {
-    const [c, roughness, metalness] = FINISH[f];
-    m = new THREE.MeshStandardMaterial({ color: f === 'own' ? color : c, roughness, metalness, side: THREE.DoubleSide });
-    if (f === 'clock') { m.emissive.set(0xffe6a0); m.emissiveIntensity = 0.35; }
-    mats.set(k, m);
-  }
-  return m;
-}
+let both: THREE.MeshStandardMaterial | null = null;
+/** The paint of the cities, seen from both sides (shells and thin roofs). */
+const paint = () => { if (!both) { both = cityMats('#fff')[0].clone(); both.side = THREE.DoubleSide; } return both; };
+const owned = new Map<string, THREE.MeshStandardMaterial>();
+const ownPaint = (c: string) => { let m = owned.get(c); if (!m) { m = cityMats(c)[1].clone(); m.side = THREE.DoubleSide; owned.set(c, m); } return m; };
 
 type V3 = [number, number, number];
 /** Collects solids by material. */
@@ -55,14 +49,23 @@ class Kit {
   }
   lathe(f: Fin, pts: [number, number][], n = 28, y = 0) { return this.add(f, new THREE.LatheGeometry(pts.map(([x, h]) => new THREE.Vector2(x, h)), n), [0, y, 0]); }
   ring(f: Fin, r: number, t: number, at: V3, rot: V3 = [0, 0, 0], n = 40) { return this.add(f, new THREE.TorusGeometry(r, t, 6, n), at, rot); }
-  build(color: string) {
-    const g = new THREE.Group();
-    for (const [f, l] of this.by) {
-      const m = new THREE.Mesh(mergeGeometries(l), matOf(f, color));
-      m.castShadow = m.receiveShadow = true;
-      g.add(m);
+  /** Everything in one mesh, corners shaded; a second one for the owner's colour. */
+  shapes() {
+    const P: number[] = [], N: number[] = [], col: number[] = [], own: boolean[] = [], c = new THREE.Color();
+    for (const [f, l] of this.by) for (const g of l) {
+      const p = g.attributes.position.array, n = g.attributes.normal.array; c.set(FINISH[f]);
+      for (let i = 0; i < p.length; i += 3) { P.push(p[i], p[i + 1], p[i + 2]); N.push(n[i], n[i + 1], n[i + 2]); col.push(c.r, c.g, c.b); own.push(f === 'own'); }
     }
-    return g;
+    const light = occlusion(new Float32Array(P), new Float32Array(N), own.map((_, i) => i));
+    const part = (mine: boolean) => {
+      const g = new THREE.BufferGeometry(), pick = own.flatMap((o, i) => (o === mine ? [i] : []));
+      const arr = (src: number[], k = (_: number) => 1) => new THREE.Float32BufferAttribute(pick.flatMap((i) => [src[i * 3] * k(i), src[i * 3 + 1] * k(i), src[i * 3 + 2] * k(i)]), 3);
+      g.setAttribute('position', arr(P)); g.setAttribute('normal', arr(N)); g.setAttribute('color', arr(col, (i) => 0.45 + 0.58 * light[i]));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(pick.flatMap(() => [0.004, 0.002]), 2));
+      g.computeBoundingSphere(); return g;
+    };
+    let r = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < 0.1) r = Math.max(r, Math.hypot(P[i], P[i + 2]));
+    return { body: part(false), own: part(true), r };
   }
 }
 const around = (n: number, f: (a: number, i: number) => void, from = 0) => { for (let i = 0; i < n; i++) f(from + (i * Math.PI * 2) / n, i); };
@@ -132,7 +135,6 @@ function basilica(k: Kit) {
 }
 /** Stepped great pyramid with a smooth gilded cap and two small ones. */
 function pyramid(k: Kit) {
-  k.box('sand', 1.06, 0.015, 1.06);
   const n = 17; for (let i = 0; i < n; i++) { const w = 0.72 * (1 - i / (n + 1)); k.box(i % 4 === 3 ? 'stone' : 'sand', w, 0.031, w, -0.06, 0.015 + i * 0.03, -0.06); }
   k.cone('gold', 0.055, 0.055, -0.06, 0.525, -0.06, 4, Math.PI / 4);
   for (const [x, z, s] of [[0.4, 0.2, 0.2], [0.4, -0.08, 0.17]]) for (let i = 0; i < 6; i++) k.box('sand', s * (1 - i / 7), s * 0.115, s * (1 - i / 7), x, 0.015 + i * s * 0.11, z);
@@ -250,11 +252,17 @@ function opera(k: Kit) {
 }
 
 export const LANDMARKS: Record<LandmarkId, (k: Kit) => void> = { iron_tower: ironTower, opera, arch, basilica, pyramid, clock_tower: clockTower, colossus, pagoda, wheel, needle, bridge, stadium, temple };
-const built = new Map<string, THREE.Group>();
-/** A copy of a landmark with its flags and trim in the owner's colour. */
+/** The ground each one stands on. */
+const GROUND: Partial<Record<LandmarkId, number>> = { pyramid: C.sand, bridge: C.water, wheel: C.grass, needle: 0xc4bda9, stadium: C.grass, iron_tower: C.meadow, temple: 0xb9b27f, pagoda: C.meadow, colossus: C.water, arch: 0xc4bda9, basilica: 0xc4bda9, clock_tower: C.grass, opera: C.water };
+const built = new Map<LandmarkId, ReturnType<Kit['shapes']>>();
+/** A landmark with its flags and trim in the owner's colour. */
 export function buildLandmark(id: LandmarkId, color: string) {
-  const key = id + color;
-  let g = built.get(key);
-  if (!g) { const k = new Kit(); LANDMARKS[id](k); g = k.build(color); built.set(key, g); }
-  return g.clone(true);
+  let s = built.get(id);
+  if (!s) { const k = new Kit(); LANDMARKS[id](k); s = k.shapes(); built.set(id, s); }
+  const g = new THREE.Group(), on = new THREE.Group(), r = s.r * 1.04;
+  for (const m of [new THREE.Mesh(s.body, paint()), new THREE.Mesh(s.own, ownPaint(color))]) { m.castShadow = m.receiveShadow = true; on.add(m); }
+  on.position.y = 0.006; g.add(on, landmarkPlot(id, r, color));
+  g.scale.setScalar(Math.min(1, 0.6 / r));
+  return g;
 }
+export const landmarkPlot = (id: LandmarkId, r: number, color: string) => piece(`plot:${id}`, color, (k) => { plot(k, r, GROUND[id] ?? C.meadow); });

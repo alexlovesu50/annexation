@@ -27,7 +27,7 @@ export function frameAt(p: THREE.Vector3) {
   const east = new THREE.Vector3(0, 1, 0).cross(up);
   if (east.lengthSq() < 1e-8) east.set(1, 0, 0);
   east.normalize();
-  const south = east.clone().cross(up).normalize().negate();
+  const south = east.clone().cross(up).normalize();
   return { up, east, north: south.clone().negate(), m: new THREE.Matrix4().makeBasis(east, up, south) };
 }
 
@@ -111,12 +111,4 @@ export function vecToMap(p: THREE.Vector3): [number, number] {
   const lat = (Math.asin(Math.max(-1, Math.min(1, v.y))) * 180) / Math.PI;
   const lon = (Math.atan2(v.z, -v.x) * 180) / Math.PI - 180;
   return [mapX(lon), mapY(lat)];
-}
-/** Whether a map point lies inside territory `t` (so a ship stays on its sea, a tank on its land). */
-export function inTile(t: number, x: number, y: number) {
-  pickCtx ??= document.createElement('canvas').getContext('2d');
-  const g = tileGeoms()[t];
-  const W = 360 * K;
-  // the map wraps at the date line: try the point one map-width either side too
-  return [x, x - W, x + W].some((px) => px >= g.box[0] && px <= g.box[2] && y >= g.box[1] && y <= g.box[3] && pickCtx!.isPointInPath(g.path, px, y));
 }

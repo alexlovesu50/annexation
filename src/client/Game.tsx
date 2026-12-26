@@ -631,7 +631,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
         <span style={{ fontSize: 12 }}>You can afford new units. Pick a city tile:</span>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{ready.slice(0, 6).map(({ tile, left }) => (
           <button key={tile} className="small primary pulse" onClick={() => { window.dispatchEvent(new CustomEvent('annex:select', { detail: tile })); }}>{TILES[tile].name} <span style={{ opacity: .7 }}>· {left}</span></button>))}
-          {ready.length > 6 && <span className="muted" style={{ fontSize: 12 }}>+{ready.length - 6} more city tiles</span>}</div>
+          {ready.length > 6 && <span className="muted" style={{ fontSize: 12 }}>{`+${ready.length - 6} more city tiles`}</span>}</div>
       </> : <span className="muted" style={{ fontSize: 12 }}>{cheapestUnit(p) ? 'No free placement slots left this turn.' : 'Not enough resources for any unit this turn.'}</span>}
     </div>);
   }

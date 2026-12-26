@@ -1,67 +1,46 @@
-// Realistic paint for the sculpted unit and structure models. Each model arrives as one grey mesh with no
-// textures, so its triangles are sorted into parts by where they sit and which way they face — running gear,
-// hull, deck, glass, gun metal, solar cells — and each part gets its own material. Only a small marking
-// (turret roof, tail fin, mast top, cap) carries the full national colour; the body takes a light wash of it.
+// Paint for the sculpted unit and structure models. Each arrives as one grey mesh with no textures, so its triangles
+// are sorted into parts by where they sit and which way they face (running gear, hull, deck, glass, gun metal), and
+// each part takes a colour from the shared palette (look.ts) with the shade of its corners baked in. A marking
+// (turret roof, tail fin, mast top, cap) is painted in the owner's colour.
 import * as THREE from 'three';
+import { C, miniBody, occlusion, teamPaint } from './look';
 
 export type Part = 'body' | 'team' | 'rubber' | 'track' | 'gun' | 'glass' | 'deck' | 'hull' | 'antifoul' | 'boot'
-  | 'super' | 'white' | 'solar' | 'gold' | 'helmet' | 'boots' | 'under' | 'nozzle' | 'ground' | 'stone' | 'slate' | 'brick' | 'shell';
+  | 'super' | 'white' | 'solar' | 'gold' | 'helmet' | 'boots' | 'under' | 'nozzle' | 'stone' | 'slate' | 'brick' | 'shell' | 'cloth' | 'skin';
 
-/** Base finish per part; `wash` is how much of the owner's colour the part takes (team = all of it). */
-const FINISH: Record<Part, { color: number; rough: number; metal: number; wash: number }> = {
-  body: { color: 0x596043, rough: 0.7, metal: 0.25, wash: 0.1 },     // olive drab, lightly washed
-  team: { color: 0xffffff, rough: 0.5, metal: 0.2, wash: 1 },
-  rubber: { color: 0x1b1c1e, rough: 0.95, metal: 0, wash: 0 },
-  track: { color: 0x3a3936, rough: 0.6, metal: 0.65, wash: 0 },
-  gun: { color: 0x2c2f33, rough: 0.45, metal: 0.7, wash: 0 },
-  glass: { color: 0x1a3350, rough: 0.08, metal: 0.85, wash: 0 },
-  deck: { color: 0x4b5057, rough: 0.85, metal: 0.15, wash: 0.08 },
-  hull: { color: 0x7f8891, rough: 0.6, metal: 0.35, wash: 0.14 },     // haze grey
-  antifoul: { color: 0x7a2b25, rough: 0.8, metal: 0.1, wash: 0 },
-  boot: { color: 0x17181a, rough: 0.7, metal: 0.2, wash: 0 },
-  super: { color: 0x9aa2ab, rough: 0.55, metal: 0.35, wash: 0.1 },
-  white: { color: 0xe9ecef, rough: 0.45, metal: 0.15, wash: 0 },
-  solar: { color: 0x1a2a52, rough: 0.2, metal: 0.7, wash: 0 },
-  gold: { color: 0xc8a13a, rough: 0.35, metal: 0.9, wash: 0 },
-  helmet: { color: 0x434a31, rough: 0.75, metal: 0.15, wash: 0.05 },
-  boots: { color: 0x2b241f, rough: 0.85, metal: 0.05, wash: 0 },
-  under: { color: 0xaab2bb, rough: 0.55, metal: 0.4, wash: 0.05 },
-  nozzle: { color: 0x2a2b2e, rough: 0.5, metal: 0.8, wash: 0 },
-  ground: { color: 0x6d7366, rough: 0.95, metal: 0, wash: 0 },
-  stone: { color: 0xd8ccb4, rough: 0.85, metal: 0, wash: 0 },
-  slate: { color: 0x5d6b73, rough: 0.7, metal: 0.15, wash: 0 },
-  brick: { color: 0xa97457, rough: 0.9, metal: 0, wash: 0 },
-  shell: { color: 0xf6f3ea, rough: 0.35, metal: 0.05, wash: 0 },
+const PAINT: Record<Part, number> = {
+  body: C.olive, team: 0xffffff, rubber: 0x3d4147, track: 0x5b5d5e, gun: 0x5d646d, glass: 0x4c86ad, deck: 0xa39a88, hull: 0xaab6c1,
+  antifoul: 0xb0503f, boot: 0x3f4751, super: 0xe2e6e9, white: C.white, solar: C.solar, gold: C.gold, helmet: C.moss, boots: 0x54463a,
+  under: 0xb4bdc6, nozzle: 0x62676e, stone: 0xe4dcc8, slate: 0x7d8b98, brick: C.brick, shell: 0xf8f5ec, cloth: 0x7c8468, skin: 0xe0b08a,
 };
-const PARTS = Object.keys(FINISH) as Part[];
 
 /** Where a triangle sits in the model: u along the length (0 rear … 1 front, +X), h height (0 … 1),
  *  w distance from the centre line (0 … 1), and its face normal. */
 interface Tri { u: number; h: number; w: number; n: THREE.Vector3 }
 type Rule = (t: Tri) => Part;
 
-const vehicle = (gear: 'track' | 'rubber', bodyColor?: Part): Rule => (t) => {
+const vehicle = (gear: 'track' | 'rubber', roof = 0.72): Rule => (t) => {
   if (t.h < 0.1 || (t.h < 0.3 && t.w > 0.6)) return gear;
   if (t.u > 0.8 && t.h > 0.45 && t.w < 0.25) return 'gun';
-  if (t.n.y > 0.8 && t.h > 0.72) return 'team';
-  return bodyColor ?? 'body';
+  if (t.n.y > 0.8 && t.h > roof) return 'team';
+  return 'body';
 };
 const ship = (deck: Part = 'deck', hull: Part = 'hull'): Rule => (t) => {
   if (t.h < 0.07) return 'antifoul';
   if (t.h < 0.11) return 'boot';
   if (t.h > 0.78 && t.n.y > 0.4) return 'team';
-  if (t.n.y > 0.75 && t.h < 0.5) return deck;
+  if (t.n.y > 0.75 && t.h < 0.5) return t.u < 0.14 ? 'team' : deck;
   return t.h > 0.4 ? 'super' : hull;
 };
 const RULES: Record<string, Rule> = {
   tank: vehicle('track'),
-  artillery: vehicle('track'),
-  aaa: vehicle('track'),
-  sam: vehicle('rubber'),
-  mech: vehicle('rubber'),
+  artillery: vehicle('track', 0.56),
+  aaa: vehicle('track', 0.42),
+  sam: (t) => (t.u > 0.78 && t.n.y > 0.7 && t.h > 0.2 ? 'team' : vehicle('rubber')(t)),
+  mech: (t) => (t.u > 0.8 && t.h > 0.6 ? 'team' : vehicle('rubber', 0.36)(t)),
   mrbm_launcher: (t) => (t.h < 0.2 && t.w > 0.45) || t.h < 0.08 ? 'rubber' : t.h > 0.5 ? 'white' : t.n.y > 0.85 && t.h > 0.4 ? 'team' : 'body',
   destroyer: ship(), cruiser: ship(), battleship: ship(), transport: ship('deck', 'hull'),
-  carrier: (t) => (t.h < 0.07 ? 'antifoul' : t.h < 0.11 ? 'boot' : t.n.y > 0.8 && t.h < 0.55 ? 'deck' : t.h > 0.8 && t.n.y > 0.4 ? 'team' : t.h > 0.45 ? 'super' : 'hull'),
+  carrier: (t) => (t.h < 0.07 ? 'antifoul' : t.h < 0.11 ? 'boot' : t.n.y > 0.8 && t.h < 0.55 ? (t.u < 0.1 ? 'team' : 'deck') : t.h > 0.8 && t.n.y > 0.4 ? 'team' : t.h > 0.45 ? 'super' : 'hull'),
   submarine: (t) => (t.h < 0.12 ? 'antifoul' : t.h > 0.7 && t.n.y > 0.5 ? 'team' : 'boot'),
   fighter: (t) => {
     if (t.u < 0.05) return 'nozzle';
@@ -71,73 +50,75 @@ const RULES: Record<string, Rule> = {
   },
   bomber: (t) => {
     if (t.u > 0.85 && t.h > 0.45 && t.w < 0.12) return 'glass';
-    if (t.u < 0.18 && t.h > 0.5 && t.w < 0.35) return 'team';
+    if ((t.u < 0.18 && t.h > 0.5 && t.w < 0.35) || t.w > 0.86) return 'team';
     if (t.w > 0.2 && t.w < 0.45 && t.h < 0.45 && Math.abs(t.n.y) < 0.6) return 'nozzle';   // engine pods
     return t.n.y < -0.5 ? 'under' : 'hull';
   },
-  infantry: (t) => (t.h < 0.1 ? 'boots' : t.h > 0.86 ? 'helmet' : 'body'),
-  general: (t) => (t.h < 0.1 ? 'boots' : t.h > 0.9 ? 'team' : 'body'),
-  renewables: (t) => (t.h > 0.3 ? 'white' : t.n.y > 0.7 && t.h > 0.03 ? 'solar' : 'ground'),
-  radar: (t) => (t.h > 0.47 ? 'white' : t.h > 0.3 && t.h < 0.36 ? 'team' : 'super'),
+  infantry: (t) => (t.h < 0.1 ? 'boots' : t.h > 0.88 || (t.h > 0.66 && t.n.y > 0.35) ? 'team' : t.h > 0.45 && t.h < 0.76 ? 'cloth' : 'body'),
+  general: (t) => (t.h < 0.1 ? 'boots' : t.h > 0.9 ? 'team' : t.h > 0.83 ? 'skin' : 'cloth'),
   museum: (t) => (t.h > 0.66 ? 'team' : t.n.y > 0.55 && t.h > 0.4 ? 'slate' : 'stone'),
   opera: (t) => (t.h > 0.24 ? 'shell' : t.n.y > 0.8 ? 'stone' : t.h > 0.12 ? 'glass' : 'brick'),
   satellite: (t) => (t.w > 0.42 ? 'solar' : 'gold'),
 };
 
-/** Sort each mesh's triangles into parts and give it one material per part (named "part:<id>"). */
+/** Paint a model: its colours go into the mesh itself, which keeps two materials, paint and the owner's colour. */
 export function paintParts(root: THREE.Object3D, id: string) {
   const rule = RULES[id];
   if (!rule) return root;
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
-  const size = box.getSize(new THREE.Vector3()), min = box.min;
-  const cz = (box.min.z + box.max.z) / 2;
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  const size = box.getSize(new THREE.Vector3()), min = box.min, cz = (box.min.z + box.max.z) / 2;
+  // all meshes in one frame, so that a turret shades the hull below it
+  const meshes: { m: THREE.Mesh; g: THREE.BufferGeometry; from: number }[] = [], P: number[] = [], N: number[] = [], I: number[] = [], v = new THREE.Vector3();
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    let g = m.geometry as THREE.BufferGeometry;
-    if (!g.index) { g = g.clone(); g.setIndex([...Array(g.attributes.position.count).keys()]); }
-    const pos = g.attributes.position, idx = g.index!.array;
-    const byPart = new Map<Part, number[]>();
+    const g = m.geometry.clone() as THREE.BufferGeometry, from = P.length / 3, nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
+    if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m.matrixWorld); P.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z);
+    }
+    for (let i = 0; i < g.index!.count; i++) I.push(from + g.index!.getX(i));
+    meshes.push({ m, g, from });
+  });
+  const light = occlusion(new Float32Array(P), new Float32Array(N), I);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), col = new THREE.Color();
+  for (const { m, g, from } of meshes) {
+    const idx = g.index!.array, paint: number[] = [], team: number[] = [];
+    // a corner shared by two parts is doubled, so that colours meet in a sharp line
+    const src: number[] = [], rgb: number[] = [], known = new Map<string, number>();
+    const corner = (i: number, part: Part) => {
+      const key = i + part;
+      let n = known.get(key);
+      if (n === undefined) {
+        n = src.length; known.set(key, n); src.push(i);
+        const l = light[from + i], k = 0.3 + 0.75 * l, up = N[(from + i) * 3 + 1];
+        col.set(PAINT[part]).multiplyScalar(k * (0.94 + 0.1 * up)); rgb.push(col.r, col.g, col.b);
+      }
+      return n;
+    };
     for (let t = 0; t < idx.length; t += 3) {
-      a.fromBufferAttribute(pos, idx[t]).applyMatrix4(m.matrixWorld);
-      b.fromBufferAttribute(pos, idx[t + 1]).applyMatrix4(m.matrixWorld);
-      c.fromBufferAttribute(pos, idx[t + 2]).applyMatrix4(m.matrixWorld);
+      const [i, j, l] = [idx[t], idx[t + 1], idx[t + 2]];
+      a.fromArray(P, (from + i) * 3); b.fromArray(P, (from + j) * 3); c.fromArray(P, (from + l) * 3);
       const n = e1.subVectors(b, a).cross(e2.subVectors(c, a)).normalize();
       const x = (a.x + b.x + c.x) / 3, y = (a.y + b.y + c.y) / 3, z = (a.z + b.z + c.z) / 3;
-      const part = rule({ u: (x - min.x) / (size.x || 1), h: (y - min.y) / (size.y || 1), w: Math.abs(z - cz) / ((size.z || 1) / 2), n: n.clone() });
-      let l = byPart.get(part);
-      if (!l) byPart.set(part, (l = []));
-      l.push(idx[t], idx[t + 1], idx[t + 2]);
+      const part = rule({ u: (x - min.x) / (size.x || 1), h: (y - min.y) / (size.y || 1), w: Math.abs(z - cz) / ((size.z || 1) / 2), n });
+      (part === 'team' ? team : paint).push(corner(i, part), corner(j, part), corner(l, part));
     }
-    const out = g.clone();
-    const index: number[] = [];
-    const mats: THREE.Material[] = [];
-    out.clearGroups();
-    for (const part of PARTS) {
-      const l = byPart.get(part);
-      if (!l?.length) continue;
-      out.addGroup(index.length, l.length, mats.length);
-      for (const v of l) index.push(v);
-      mats.push(partMat(part));
+    const out = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal']) {
+      const from = g.attributes[name], arr = new Float32Array(src.length * 3);
+      src.forEach((i, n) => { arr[n * 3] = from.getX(i); arr[n * 3 + 1] = from.getY(i); arr[n * 3 + 2] = from.getZ(i); });
+      out.setAttribute(name, new THREE.BufferAttribute(arr, 3));
     }
-    out.setIndex(index);
-    m.geometry = out;
-    m.material = mats;
-  });
-  return root;
-}
-
-const base = new Map<Part, THREE.MeshStandardMaterial>();
-function partMat(part: Part) {
-  let m = base.get(part);
-  if (!m) {
-    const f = FINISH[part];
-    m = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough, metalness: f.metal });
-    m.name = part === 'team' ? 'part:team TeamColor' : `part:${part}`;
-    m.userData.wash = f.wash;
-    base.set(part, m);
+    out.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+    out.setIndex([...paint, ...team]);
+    if (paint.length) out.addGroup(0, paint.length, 0);
+    if (team.length) out.addGroup(paint.length, team.length, 1);
+    out.computeBoundingBox(); out.computeBoundingSphere();
+    m.geometry = out; m.material = [miniBody(), teamPaint];
   }
-  return m;
+  return root;
 }

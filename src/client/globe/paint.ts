@@ -47,12 +47,26 @@ function background() {
  *  A territory is drawn in a copy only if it (with its markers, `m` map units around it) lands on the canvas. */
 const onCanvas = (box: [number, number, number, number], dx: number, m = 0) => box[2] + dx > -m && box[0] + dx < MAP.width + m;
 
+/** A clean sea with pale water along the coasts: open water over what the photograph has outside the territories
+ *  (its coast does not follow theirs exactly), the land's outline glowing softly outwards, then the land back on top. */
+function shallows(c: CanvasRenderingContext2D, earth: HTMLImageElement) {
+  const q = 4, m = document.createElement('canvas'); m.width = TEX_W / q; m.height = TEX_H / q;
+  const g = m.getContext('2d')!, land = new Path2D(), geoms = tileGeoms();
+  for (const t of TILES) if (t.kind === 'land') for (const dx of [OX, OX - MAP.width]) if (onCanvas(geoms[t.id].box, dx)) land.addPath(geoms[t.id].path, new DOMMatrix([S, 0, 0, S, dx * S, OY * S]));
+  g.scale(1 / q, 1 / q); g.fillStyle = g.strokeStyle = '#5fd0d8'; g.lineJoin = 'round';
+  for (const w of [34, 24, 15, 7]) { g.globalAlpha = 0.17; g.lineWidth = w; g.stroke(land); }
+  const top = OY * S, foot = (OY + MAP.height) * S, deep = c.createLinearGradient(0, top - 40, 0, foot + 40);
+  deep.addColorStop(0, 'rgba(12,44,84,0)'); deep.addColorStop(0.05, 'rgba(12,44,84,.86)'); deep.addColorStop(0.5, 'rgba(10,52,96,.86)'); deep.addColorStop(0.95, 'rgba(12,44,84,.86)'); deep.addColorStop(1, 'rgba(12,44,84,0)');
+  c.fillStyle = deep; c.fillRect(0, top - 40, TEX_W, foot - top + 80);
+  c.save(); c.imageSmoothingQuality = 'high'; c.globalAlpha = 0.85; c.drawImage(m, 0, 0, TEX_W, TEX_H); c.globalAlpha = 1; c.clip(land); c.drawImage(earth, 0, 0, TEX_W, TEX_H); c.restore();
+}
+
 /** The globe's own texture: everything that never changes during a game (sea, terrain, coast glow, mountains).
  *  Painted once per map mode and imagery; ownership, fog and markers go on the overlay (paintMap). */
 export function paintBase(cv: HTMLCanvasElement, mode: MapMode, earth?: HTMLImageElement) {
   const c = cv.getContext('2d')!;
   c.setTransform(1, 0, 0, 1, 0, 0);
-  if (earth) c.drawImage(earth, 0, 0, TEX_W, TEX_H);
+  if (earth) { c.drawImage(earth, 0, 0, TEX_W, TEX_H); shallows(c, earth); }
   else { c.drawImage(background(), 0, 0); bg = null; }   // the speckled ocean lives on in this layer
   const sat = !!earth;
   const geoms = tileGeoms();
@@ -79,9 +93,6 @@ export function paintBase(cv: HTMLCanvasElement, mode: MapMode, earth?: HTMLImag
       if (!sat) { c.fillStyle = terrain; c.fill(geoms[t.id].path); }
       else if (mode === 'terrain') { c.fillStyle = terrain + '40'; c.fill(geoms[t.id].path); }
     }
-    // mountains
-    c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (const m of MAP.mountainMarks) { if (m.x + dx < -5 || m.x + dx > MAP.width + 5) continue; c.fillStyle = '#e2b77a'; c.fillText('▲', m.x, m.y); }
   }
 }
 
@@ -98,11 +109,6 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
   const seen = me && s.phase !== 'lobby' && s.players.some((p) => p.id === me) ? observedTiles(s, me) : null;
   const satView = me ? coveredBy(s, me) : new Set<number>();
   const ctl = mode === 'air' || mode === 'sea' ? controlMap(s, mode) : null;
-  const capitals = new Map<number, string>();
-  for (const p of s.players) {
-    const t = p.capitalTile ?? (p.capitalGeneral ? s.units[p.capitalGeneral]?.tile : undefined);
-    if (t !== undefined && t !== null) capitals.set(t, p.id);
-  }
 
   for (const dx of [OX, OX - MAP.width]) {
     c.setTransform(S, 0, 0, S, dx * S, OY * S);
@@ -112,17 +118,16 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       const ts = s.tiles[t.id];
       const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
       if (mode === 'diplomacy') {
-        if (owners.length === 1) { c.fillStyle = diploColor(s, me, owners[0][0]) + (sat ? '90' : 'd8'); c.fill(geoms[t.id].path); }
+        if (owners.length === 1) { c.fillStyle = diploColor(s, me, owners[0][0]) + (sat ? '96' : 'd8'); c.fill(geoms[t.id].path); }
         else if (owners.length > 1) { c.fillStyle = 'rgba(107,114,128,.85)'; c.fill(geoms[t.id].path); }
         else { c.fillStyle = 'rgba(20,24,30,.55)'; c.fill(geoms[t.id].path); }
       }
       if (mode === 'political') {
-        if (owners.length === 1) { c.fillStyle = colors[owners[0][0]] + (sat ? '78' : 'c8'); c.fill(geoms[t.id].path); }
+        if (owners.length === 1) { c.fillStyle = colors[owners[0][0]] + (sat ? '8c' : 'c8'); c.fill(geoms[t.id].path); }
         else if (owners.length > 1) { c.fillStyle = sat ? 'rgba(107,114,128,.55)' : 'rgba(107,114,128,.85)'; c.fill(geoms[t.id].path); }
         else if (!sat) { c.fillStyle = 'rgba(30,40,30,.45)'; c.fill(geoms[t.id].path); }
       }
       if (t.desolate) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fill(geoms[t.id].path); }
-      c.strokeStyle = 'rgba(8,12,18,.8)'; c.lineWidth = 0.9; c.stroke(geoms[t.id].path);
     }
     // air / sea control: every territory in the holder's colour, contested ones in red
     if (ctl) for (const t of TILES) {
@@ -187,11 +192,6 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       if (t.kind !== 'sea' || !onCanvas(geoms[t.id].box, dx, 20)) continue;
       const pr = s.piracy?.[t.id] ?? 0;
       if (pr > 0.12) { c.font = `${8 + pr * 8}px sans-serif`; c.globalAlpha = 0.5 + pr * 0.6; c.fillStyle = '#f87171'; c.fillText('☠', t.x + 10, t.y - 8); c.globalAlpha = 1; }
-      const sites = s.tiles[t.id].marine;
-      if (sites?.length) {
-        c.font = '7px sans-serif';
-        sites.forEach((m, i) => { const x = t.x - 8 + i * 8, y = t.y + 8; c.fillStyle = colors[m.owner] ?? '#888'; c.beginPath(); c.arc(x, y, 3.6, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff'; c.fillText(m.kind === 'fishery' ? '≋' : '▮', x, y + 0.3); });
-      }
     }
     c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     // the trefoil and the turns left: nothing can be rebuilt here yet
@@ -210,17 +210,10 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
     // names + markers
     for (const t of TILES) {
       if (!onCanvas(geoms[t.id].box, dx, 25)) continue;
-      const ts = s.tiles[t.id];
-      const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
-      if (!owners.length && !capitals.has(t.id) && !s.weatherNext?.[t.id]) continue;
+      if (!s.weatherNext?.[t.id]) continue;
       // place names are drawn as sharp text over the globe (scene labels), not into the texture
       const k = Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(t.area) * 0.45));
       c.save(); c.translate(t.x, t.y); c.scale(k, k); c.translate(-t.x, -t.y);
-      // cities are 3D skylines with a floating count (scene.ts)
-      if (capitals.has(t.id)) {
-        c.font = '11px sans-serif'; c.fillStyle = colors[capitals.get(t.id)!]; c.strokeStyle = '#000'; c.lineWidth = 0.6;
-        c.strokeText('★', t.x - 15, t.y - 5); c.fillText('★', t.x - 15, t.y - 5);
-      }
       const fc = s.weatherNext?.[t.id];
       if (fc) { c.font = '8px sans-serif'; c.fillStyle = fc === 'storm' ? '#ffd166' : '#e2e8f0'; c.strokeStyle = '#000'; c.lineWidth = 0.5; const g = fc === 'storm' ? '⛈' : '☁'; c.strokeText(g, t.x + 14, t.y + 10); c.fillText(g, t.x + 14, t.y + 10); }
       c.restore();
@@ -228,6 +221,12 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
   }
 }
 
-function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  c.beginPath(); c.roundRect(x, y, w, h, r);
+/** The colour of each territory's frontier on this kind of map (null: no single owner, or a map without nations). */
+export function frontiers(s: GameState, mode: MapMode, me?: string): (string | null)[] {
+  const colors = Object.fromEntries(s.players.map((p) => [p.id, p.color]));
+  return s.tiles.map((t, i) => {
+    if (TILES[i].kind !== 'land' || mode === 'air' || mode === 'sea') return null;
+    const own = Object.entries(t.cities).filter(([, n]) => n > 0);
+    return own.length === 1 ? (mode === 'diplomacy' ? diploColor(s, me, own[0][0]) : colors[own[0][0]] ?? null) : null;
+  });
 }

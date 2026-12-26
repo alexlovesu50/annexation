@@ -1,36 +1,59 @@
 // Three.js globe scene: textured earth, atmosphere, 3D unit models, animated moves and battle effects.
 import * as THREE from 'three';
 import { KEPT, watchContext } from '../revive';
-import { skipFrame, watchPanels } from './pace';
-import { spreadOut } from './spread';
+import { onTouch, skipFrame, watchPanels } from './pace';
+import { heart, place, roomOf, type Disc, type Room } from './layout';
+import { pool, RIM } from './pools';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { TILES } from '../../shared/map';
+import { MAP, TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
 import type { AirEvent, Nuke, RadarSite, Satellite, TileState, Unit, UnitType, PlantKind } from '../../shared/types';
 import { groundPoint, satCoverage } from '../../shared/engine/space';
-import { arcPoint, frameAt, inTile, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap, vecToMap } from './geo';
+import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap, vecToMap } from './geo';
 import { badge, buildUnit, UNIT_LENGTH } from './models';
 import { realStructure, spinParts } from './assets';
-import { buildLandmark } from './landmarks';
+import { buildLandmark, landmarkPlot } from './landmarks';
+import { Borders, fatLine } from './borders';
+import { groundMaterial } from './ground';
+import { mountains } from './relief';
+import { C, piece, plot, roomUnder } from './look';
 import type { LandmarkId } from '../../shared/landmarks';
 import { animateRadars, rigRadar, type RadarRig } from './radar';
 import { Fx } from './fx';
-import { airbase, bunker, emptyAnim, enrichment, farm, launchPad, mine, nuclearPlant, pumpjack, radar, renewablePlant, thermalPlant, type Animated } from './facilities';
+import { airbase, bunker, emptyAnim, enrichment, farm, fishery, launchPad, mine, nuclearPlant, pumpjack, radar, renewablePlant, rig, thermalPlant, type Animated } from './facilities';
 import type { EarthImages } from './assets';
 import type { Hit } from '../holdings';
-import { cityModel, cityRadius, styleOf } from './cities';
+import { cityModel, cityRoom, styleOf } from './cities';
 import { TEX_H, TEX_W } from './paint';
 
 const markerScale = (t: number) => Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(TILES[t].area) * 0.45));
 const ORDER = new Map(UNIT_ORDER.map((t, i) => [t, i]));
 const UNIT_SIZE = 0.015;
+/** Plots rest just above the frontiers drawn on the ground. */
+const LIFT = 1.0009, POOL = 0.0003;
+/** Sizes to try, so that everything keeps inside its territory. */
+const SIZES = [1, 0.9, 0.8, 0.72, 0.64, 0.56, 0.5, 0.44];
 /** Units are drawn this much larger than the layout grid unit, so they can be told apart from orbit. */
 const MODEL = UNIT_SIZE * 1.8;
 
 export interface Move { ids: string[]; from: number; to: number; owner: string; type: UnitType; count: number }
 interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number }
 interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Sprite; color: number; done: () => void }
-interface Flyer { obj: THREE.Object3D; c: THREE.Vector3; e: THREE.Vector3; n: THREE.Vector3; r: number; ph: number; alt: number }
+interface Flyer { obj: THREE.Object3D; c: THREE.Vector3; e: THREE.Vector3; n: THREE.Vector3; ph: number; alt: number }
+
+/** A territory laid flat round its centre: its room, and the way from there back to the globe. */
+interface Ground { room: Room; at: (x: number, y: number, r?: number) => THREE.Vector3; flat: (v: THREE.Vector3) => { x: number; y: number }; east: THREE.Vector3; north: THREE.Vector3; peaks: Disc[] }
+const grounds = new Map<number, Ground>();
+function groundOf(t: number): Ground {
+  let g = grounds.get(t);
+  if (g) return g;
+  const c = tileVec(t), { east, north } = frameAt(c);
+  const flat = (v: THREE.Vector3) => { const l = v.length(); return { x: v.dot(east) / l, y: v.dot(north) / l }; };
+  const at = (x: number, y: number, r = 1) => east.clone().multiplyScalar(x).addScaledVector(north, y).addScaledVector(c, Math.sqrt(Math.max(0, 1 - x * x - y * y))).multiplyScalar(r);
+  const room = roomOf(tileGeoms()[t].rings.map((r) => r.map(([x, y]): [number, number] => { const p = flat(mapToVec(x, y)); return [p.x, p.y]; })));
+  const peaks = MAP.mountainMarks.map((m) => mapToVec(m.x, m.y)).filter((v) => v.dot(c) > 0.9).map((v) => ({ ...flat(v), r: MODEL * 0.28 }));
+  g = { room, at, flat, east, north, peaks }; grounds.set(t, g); return g;
+}
 
 export class GlobeScene {
   renderer: THREE.WebGLRenderer;
@@ -53,15 +76,22 @@ export class GlobeScene {
   private shots: Shot[] = [];
   private bobbers: { obj: THREE.Object3D; base: THREE.Vector3; up: THREE.Vector3; ph: number }[] = [];
   private fx = new Fx();
-  private hoverLine?: THREE.LineSegments;
-  private selLine?: THREE.LineSegments;
+  private hoverLine?: THREE.Object3D;
+  private selLine?: THREE.Object3D;
+  private borders = new Borders();
+  private ground: ReturnType<typeof groundMaterial>;
+  private key = new THREE.DirectionalLight(0xfff1dc, 2.5);
+  private sky = new THREE.HemisphereLight(0xcfe2ff, 0x9a8a6c, 1.05);
+  private rim = new THREE.DirectionalLight(0x7fb0ff, 0.7);
   private battleRings = new Map<number, THREE.Mesh>();
   private sats = new THREE.Group();
   private satSpin: THREE.Object3D[] = [];
   private battleTimer = 0;
   private moving = new Set<string>();
   /** Ground the facilities and city skylines take up on each tile (world positions and radii), kept clear of units. */
-  private occupied = new Map<number, { p: THREE.Vector3; r: number }[]>();
+  private occupied = new Map<number, Disc[]>();
+  private fits = new Map<number, { same: string; fit: ReturnType<typeof place> }>();
+  private pools = new Map<string, THREE.Object3D>();
   private lastUnits: Record<string, Unit> = {};
   private colors: Record<string, string> = {};
   private unitsDirty = false;
@@ -81,7 +111,8 @@ export class GlobeScene {
   private ray = new THREE.Raycaster();
   // place names: crisp HTML text placed over the globe each frame, more appear as you zoom in
   private labelHost = document.createElement('div');
-  private labels: { el: HTMLSpanElement; at: THREE.Vector3; w0: THREE.Vector3; w1: THREE.Vector3; area: number; wide: number; on: boolean }[] = [];
+  private under = new Map<number, THREE.Vector3>();   // names stand below the buildings of their territory
+  private labels: { tile: number; el: HTMLSpanElement; at: THREE.Vector3; w0: THREE.Vector3; w1: THREE.Vector3; area: number; wide: number; on: boolean }[] = [];
   private labelKey = '';
   setLabels(items: { tile: number; text: string; sub?: string }[]) {
     this.labelHost.textContent = '';
@@ -93,7 +124,7 @@ export class GlobeScene {
       if (sub) { const s = document.createElement('small'); s.textContent = sub; el.appendChild(s); }
       el.style.display = 'none';
       this.labelHost.appendChild(el);
-      return { el, at: mapToVec(t.x, t.y, 1.004), w0: mapToVec(x0, t.y, 1.004), w1: mapToVec(x1, t.y, 1.004), area: t.area, wide: [...text].reduce((s, ch) => s + (ch > '\u1100' ? 11.5 : 6.4), 10), on: false };
+      return { tile, el, at: mapToVec(t.x, t.y, 1.004), w0: mapToVec(x0, t.y, 1.004), w1: mapToVec(x1, t.y, 1.004), area: t.area, wide: [...text].reduce((s, ch) => s + (ch > '\u1100' ? 11.5 : 6.4), 10), on: false };
     });
     this.labelKey = '';
   }
@@ -139,11 +170,11 @@ export class GlobeScene {
     const taken: [number, number, number, number][] = [];
     const order = this.labels.map((_, i) => i).sort((i, j) => this.labels[j].area - this.labels[i].area);
     for (const i of order) {
-      const L = this.labels[i];
-      let show = L.at.dot(p.copy(eye).sub(L.at)) > 0.02; // facing us
+      const L = this.labels[i], at = this.under.get(L.tile) ?? L.at;
+      let show = at.dot(p.copy(eye).sub(at)) > 0.02; // facing us
       let x = 0, y = 0, bw = 0, bh = 0;
       if (show) {
-        p.copy(L.at).project(v); a.copy(L.w0).project(v); b.copy(L.w1).project(v);
+        p.copy(at).project(v); a.copy(L.w0).project(v); b.copy(L.w1).project(v);
         x = (p.x + 1) / 2 * w; y = (1 - p.y) / 2 * h;
         const span = Math.abs(b.x - a.x) / 2 * w;               // how wide the territory looks on screen
         show = p.z < 1 && x > -40 && x < w + 40 && y > -20 && y < h + 20 && span > 46;
@@ -188,16 +219,12 @@ export class GlobeScene {
     this.renderer.domElement.addEventListener('pointerdown', () => { this.lively = performance.now() + 1000; });
     this.unwatch = watchPanels(host);
 
-    // lights: key light rides with the camera so the visible side is always lit
-    this.scene.add(new THREE.AmbientLight(0xbfd4ff, 0.55));
-    const key = new THREE.DirectionalLight(0xfff4e0, 2.2);
-    key.position.set(1.5, 1.2, 2);
-    this.camera.add(key);
-    key.target.position.set(0, 0, -3);
-    this.camera.add(key.target);
-    const rim = new THREE.DirectionalLight(0x6fa8ff, 0.8);
-    rim.position.set(-2, -0.5, -1.5);
-    this.camera.add(rim);
+    // lights: the sun stands over the shoulder of whoever looks (follow, below), so the visible side is always lit
+    this.scene.add(this.key, this.key.target, this.sky, this.rim);
+    if (!onTouch()) {   // real shadows once close to the ground; phones make do with the painted ones
+      this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.radius = 2.5; this.key.shadow.intensity = 0.72;
+    }
 
     // earth
     // two textures: the ground (painted once per map mode) and, over it, ownership, fog and markers
@@ -216,27 +243,30 @@ export class GlobeScene {
     this.canvas = over.cv; this.tex = over.t;
     this.unwatchContext = watchContext(this.renderer, [this.baseCanvas, this.canvas], () => { this.drawn = 0; this.onRepaint?.(); }, () => this.onDead?.());
     const sphere = new THREE.SphereGeometry(1, 192, 128);
-    this.globe = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ map: this.baseTex, roughness: 0.82, metalness: 0.05 }));
-    this.scene.add(this.globe);
+    this.ground = groundMaterial(this.baseTex, this.tex);
+    this.globe = new THREE.Mesh(sphere, this.ground.m);
+    this.globe.receiveShadow = true;
+    this.scene.add(this.globe, this.borders.group, mountains(MODEL));
     const skin = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({
       map: this.tex, transparent: true, depthWrite: false, roughness: 0.82, metalness: 0.05,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
     }));
     skin.renderOrder = -1;   // first of the see-through layers, right on the ground
     skin.raycast = () => {};  // picking hits the globe itself
+    skin.receiveShadow = true;
     this.globe.add(skin);
 
     // atmosphere glow
     const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.05, 96, 64), new THREE.ShaderMaterial({
       vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vP = mv.xyz; gl_Position = projectionMatrix*mv; }',
-      fragmentShader: 'varying vec3 vN; varying vec3 vP; void main(){ float f = pow(clamp(0.74 + dot(normalize(vP), vN), 0., 1.), 4.0); gl_FragColor = vec4(0.35,0.65,1.0,1.0)*f*1.1; }',
+      fragmentShader: 'varying vec3 vN; varying vec3 vP; void main(){ float f = pow(clamp(0.7 + dot(normalize(vP), vN), 0., 1.), 5.0); gl_FragColor = vec4(0.3,0.58,1.0,1.0)*f*0.85; }',
       side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
     }));
     this.scene.add(atmo);
     // inner rim (fresnel) on the globe itself
     const rimMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0008, 96, 64), new THREE.ShaderMaterial({
       vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vP = mv.xyz; gl_Position = projectionMatrix*mv; }',
-      fragmentShader: 'varying vec3 vN; varying vec3 vP; void main(){ float f = pow(1. - abs(dot(normalize(-vP), vN)), 4.0); gl_FragColor = vec4(0.4,0.7,1.0,1.0)*f*0.9; }',
+      fragmentShader: 'varying vec3 vN; varying vec3 vP; void main(){ float f = pow(1. - abs(dot(normalize(-vP), vN)), 5.0); gl_FragColor = vec4(0.36,0.62,1.0,1.0)*f*0.34; }',
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
     }));
     this.scene.add(rimMesh);
@@ -272,6 +302,21 @@ export class GlobeScene {
     v.up.copy(s);
     v.lookAt(s);
     v.updateMatrixWorld();
+  }
+
+  /** Sun and sky follow the spot looked at: light from the south-west, so fronts are lit and shadows fall behind. */
+  private follow(dist: number) {
+    const up = this.camera.position.clone().normalize(), east = new THREE.Vector3(0, 1, 0).cross(up);
+    if (east.lengthSq() < 1e-6) east.set(1, 0, 0); east.normalize();
+    const north = up.clone().cross(east), d = Math.max(0, Math.min(1, (dist - 1.2) / 0.8));
+    const dir = up.clone().multiplyScalar(0.8 + d * 0.5).addScaledVector(east, -0.62).addScaledVector(north, -0.42 + d * 0.75).normalize();
+    this.key.target.position.copy(up); this.key.position.copy(up).addScaledVector(dir, 0.6);
+    this.sky.position.copy(up); this.rim.position.copy(up).multiplyScalar(-0.3).addScaledVector(east, 2).addScaledVector(north, 0.8);
+    const near = this.renderer.shadowMap.enabled && dist < 1.5;
+    this.key.castShadow = near;
+    if (!near) return;
+    const cam = this.key.shadow.camera, half = Math.max(0.05, Math.min(0.42, (dist - 1) * 0.95));
+    if (Math.abs(cam.right - half) > half * 0.02) { Object.assign(cam, { left: -half, right: half, top: half, bottom: -half, near: 0.1, far: 1.2 }); cam.updateProjectionMatrix(); this.key.shadow.normalBias = half * 0.0022; this.key.shadow.bias = -0.00012; }
   }
 
   private resize() {
@@ -338,27 +383,27 @@ export class GlobeScene {
 
   /** Real relief and city lights once the optional earth textures are available. */
   setEarth(e: EarthImages) {
-    const m = this.globe.material as THREE.MeshStandardMaterial;
-    if (e.night) { m.emissiveMap = e.night; m.emissive = new THREE.Color(0xffc477); m.emissiveIntensity = 0.35; }
-    if (e.color) { m.roughness = 0.9; }
+    const m = this.ground.m;
+    if (e.night) { m.emissiveMap = e.night; m.emissive = new THREE.Color(0xffc477); m.emissiveIntensity = 0.3; }
     m.needsUpdate = true;
   }
 
   /** Real unit models finished loading: rebuild the stacks with them. */
   modelsChanged() { this.unitsDirty = true; }
 
-  private outline(t: number | null, prev: THREE.LineSegments | undefined, color: number, width: number) {
-    if (prev) { this.scene.remove(prev); prev.geometry.dispose(); }
+  private outline(t: number | null, prev: THREE.Object3D | undefined, color: number, width: number) {
+    if (prev) { this.scene.remove(prev); (prev as THREE.Mesh).geometry.dispose(); ((prev as THREE.Mesh).material as THREE.Material).dispose(); }
     if (t === null) return undefined;
-    const g = new THREE.BufferGeometry().setFromPoints(outlinePoints(t, 1.002 + width * 0.0005));
-    const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: true }));
-    this.scene.add(l);
+    const l = fatLine(outlinePoints(t, 1.0009 + width * 0.0001).flatMap((p) => [p.x, p.y, p.z]), color, width, 0.95);
+    l.renderOrder = 4; this.scene.add(l);
     return l;
   }
+  /** The colour of each territory's frontier (null: none). */
+  setBorders(colors: (string | null)[]) { this.borders.paint(colors); }
   private hoverT: number | null = null;
-  setHover(t: number | null) { if (t === this.hoverT) return; this.hoverT = t; this.hoverLine = this.outline(t, this.hoverLine, 0xffffff, 1); }
+  setHover(t: number | null) { if (t === this.hoverT) return; this.hoverT = t; this.hoverLine = this.outline(t, this.hoverLine, 0xffffff, 2); }
   private selT: number | null = null;
-  setSelected(t: number | null) { if (t === this.selT) return; this.selT = t; this.selLine = this.outline(t, this.selLine, 0xf0b429, 2); }
+  setSelected(t: number | null) { if (t === this.selT) return; this.selT = t; this.selLine = this.outline(t, this.selLine, 0xffc83d, 3.5); }
 
   /** Smoothly rotate the camera to look at a tile. */
   flyTo(t: number, dist?: number) {
@@ -383,28 +428,28 @@ export class GlobeScene {
   setLandmarks(m: Record<number, { owner: string; design: LandmarkId }[]>) { this.marks = m; }
 
   setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: (Nuke & { nuclear?: boolean })[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}, pads: Record<number, string> = {}) {
-    const key = JSON.stringify([this.marks, tiles.map((t) => [t.cultural, t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors, pads]);
+    const key = JSON.stringify([this.marks, tiles.map((t) => [t.cultural, t.marine, t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors, pads]);
     if (key === this.facKey) return;
     this.facKey = key;
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
+    const pools = this.pools; this.pools = new Map();
     this.occupied.clear();
-    this.built.clear();
+    this.built.clear(); this.under.clear();
     this.labelKey = '';
     this.unitsDirty = true;
-    const occupy = (t: number, p: THREE.Vector3, r: number) => { const l = this.occupied.get(t); if (l) l.push({ p: p.clone().normalize(), r }); else this.occupied.set(t, [{ p: p.clone().normalize(), r }]); };
     this.facAnim = emptyAnim();
     this.radarRigs = [];
     const a = this.facAnim;
     const radarOf = new Map<THREE.Object3D, { site: RadarSite; dish: THREE.Object3D | null }>();
-    // slots around the tile centre (map units), clear of the city badges and the unit stacks
-    const LANDMARK_SLOTS: [number, number][] = [[4, -16], [15, -9], [-16, -9]];
-    const SLOTS: [number, number][] = [[-11, -1], [11, -1], [-12, 9], [12, 9], [0, -13], [-4, 15], [6, 15]];
     tiles.forEach((ts, t) => {
       const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
       const accent = colors[owners[0]?.[0]] ?? '#9aa3b2';
       const items: THREE.Object3D[] = [];
       const put = (hit: Hit, m: THREE.Object3D) => { m.userData.hit = hit; items.push(m); };
+      const k = markerScale(t), todo: { obj: THREE.Object3D; hit: Hit; owner: string; r: number; n?: number }[] = [];
+      const set = (m: THREE.Object3D, on: THREE.Object3D) => { const g = new THREE.Group(); m.position.y += 0.008; g.add(on, m); return g; };
       const many = (hit: Hit, n: number, make: (i: number) => THREE.Object3D) => { for (let i = 0; i < Math.min(n, 3); i++) put(hit, make(i)); };
+      (ts.marine ?? []).forEach((m) => { const o = m.kind === 'rig' ? rig(colors[m.owner] ?? accent, a) : fishery(colors[m.owner] ?? accent); put({ kind: m.kind, owner: m.owner }, o); });
       many({ kind: 'oil' }, ts.sources.oil, (i) => pumpjack(accent, a, i * 1.7 + t));
       many({ kind: 'iron' }, ts.sources.iron, () => mine(accent, a));
       many({ kind: 'grain' }, ts.sources.grain, () => farm(accent, a));
@@ -413,78 +458,89 @@ export class GlobeScene {
       for (const [o, n] of Object.entries(ts.airbases ?? {})) many({ kind: 'airbase', owner: o }, n, () => airbase(colors[o] ?? accent));
       for (const r of ts.radars ?? []) {
         // dish and beam are aimed (or kept turning) once the station is placed, below
-        const m = realStructure('radar', colors[r.owner] ?? accent, 1, 0.3) ?? radar(colors[r.owner] ?? accent, false, a);
+        const m = radar(colors[r.owner] ?? accent);
         radarOf.set(m, { site: r, dish: spinParts(m)[0]?.obj ?? null });
         put({ kind: 'radar', owner: r.owner }, m);
       }
       // nuclear missiles deployed here (not at sea, not in flight) stand on their launch trucks
-      for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const m = realStructure('mrbm_launcher', colors[n.owner] ?? accent, n.kind === 'ICBM' ? 1.35 : 1.1, 0.55); if (m) put({ kind: n.nuclear ? 'warhead' : 'missile', owner: n.owner }, m); }
+      for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const col = colors[n.owner] ?? accent, len = n.kind === 'ICBM' ? 1.25 : 1.05, m = realStructure('mrbm_launcher', col, len); if (m) put({ kind: n.nuclear ? 'warhead' : 'missile', owner: n.owner }, set(m, piece('plot:launcher' + len, col, (q) => { plot(q, len * 0.52, 0x99a06c, 0x747a51); }))); }
       // the nation's power plants, spread over its city territories (one of each kind per territory at most)
       for (const pl of plants[t] ?? []) {
         const col = colors[pl.owner] ?? accent;
         const at = { kind: pl.kind, owner: pl.owner };
         if (pl.kind === 'thermal') put(at, thermalPlant(col, a));
         else if (pl.kind === 'nuclear') put(at, nuclearPlant(col, a));
-        else {
-          const m = realStructure('renewables', col, 1.3, 0.25);
-          if (m) { for (const s of spinParts(m)) a.spin.push({ ...s, speed: 2.4 }); put(at, m); } else put(at, renewablePlant(col, a));
-        }
+        else put(at, renewablePlant(col, a));
       }
-      // cities as skylines where the count badges used to stand, the count floating above
-      const k0 = markerScale(t);
+      // cities as skylines, the count floating above
       owners.forEach(([o, n], i) => {
-        const mx = TILES[t].x + (-6 + i * 9) * k0, my = TILES[t].y - 5 * k0;
-        const pos = mapToVec(mx, my);
-        const { east } = frameAt(pos);
         const sky = cityModel(styleOf(TILES[t].name), n, colors[o] ?? '#888', capitals[t] === o, t * 7 + i);
-        sky.scale.multiplyScalar(UNIT_SIZE * 2.3 * k0);
-        orient(sky, pos.clone().multiplyScalar(1.0003), east);
-        const hit: Hit = { kind: 'city', owner: o };
-        sky.userData = { hit, tile: t, reach: UNIT_SIZE * 2.3 * k0 * cityRadius(n) };
-        this.built.set(`${t}:city:`, sky.position);
-        this.facilities.add(sky);
-        occupy(t, pos, UNIT_SIZE * 2.3 * k0 * cityRadius(n) * 1.2);
-        // the count keeps a readable size on screen at any zoom
-        const b = badge(n, colors[o] ?? '#888');
-        b.material = cityBadgeMat(b.material);
-        b.scale.setScalar(0.026);
-        b.position.copy(mapToVec(mx + 4.5 * k0, my - 4.5 * k0).multiplyScalar(1.0003 + UNIT_SIZE * 2.3 * k0 * (0.4 + n * 0.035)));
-        b.userData = { hit, tile: t, reach: 0.001 };
-        this.facilities.add(b);
+        sky.scale.multiplyScalar(UNIT_SIZE * 2.3 * k);
+        todo.push({ obj: sky, hit: { kind: 'city', owner: o }, owner: o, r: UNIT_SIZE * 2.3 * k * cityRoom(n), n });
       });
-      for (const [o, n] of Object.entries(ts.bunkers)) if (n > 0) put({ kind: 'bunker', owner: o }, bunker());
+      for (const [o, n] of Object.entries(ts.bunkers)) if (n > 0) put({ kind: 'bunker', owner: o }, bunker(colors[o] ?? accent));
       // cultural centres: the museum
-      for (const [o, n] of Object.entries(ts.cultural ?? {})) if (n > 0 && ts.cities[o]) { const m = realStructure('museum', colors[o] ?? accent, 1.15 + Math.min(n, 3) * 0.15); if (m) put({ kind: 'museum', owner: o }, m); }
-      // landmarks have places of their own, on the open side of the skyline
-      (this.marks[t] ?? []).slice(0, 3).forEach((l, i) => {
+      for (const [o, n] of Object.entries(ts.cultural ?? {})) if (n > 0 && ts.cities[o]) { const k = 0.9 + Math.min(n, 3) * 0.1, m = realStructure('museum', colors[o] ?? accent, k); if (m) put({ kind: 'museum', owner: o }, set(m, landmarkPlot('temple', k * 0.6, colors[o] ?? accent))); }
+      (this.marks[t] ?? []).slice(0, 3).forEach((l) => {
         const col = colors[l.owner] ?? accent;
-        const m = (l.design === 'opera' && realStructure('opera', col, 1.1)) || buildLandmark(l.design, col);
-        const wrap = new THREE.Group(); wrap.add(m); wrap.userData.slot = LANDMARK_SLOTS[i];
+        const real = l.design === 'opera' ? realStructure('opera', col, 1.05) : null, m = real ? set(real, landmarkPlot('opera', 0.62, col)) : buildLandmark(l.design, col);
+        const wrap = new THREE.Group(); wrap.add(m);
         m.scale.multiplyScalar(1.3);
         put({ kind: 'landmark', owner: l.owner, design: l.design }, wrap);
       });
-      if (!items.length) return;
-      const k = markerScale(t);
-      items.forEach((obj, i) => {
-        const [dx, dy] = (obj.userData.slot as [number, number] | undefined) ?? SLOTS[i % SLOTS.length];
-        const ring = obj.userData.slot ? 0 : Math.floor(i / SLOTS.length);
-        const mx = TILES[t].x + dx * k * (1 + ring * 0.5), my = TILES[t].y + dy * k * (1 + ring * 0.5);
-        const pos = mapToVec(mx, my);
-        const { east } = frameAt(pos);
+      for (const obj of items) {
+        const hit = obj.userData.hit as Hit;
         obj.scale.multiplyScalar(UNIT_SIZE * 1.6 * k);
-        occupy(t, pos, UNIT_SIZE * 1.6 * k * (obj.userData.slot ? 0.75 : 0.45));
-        orient(obj, pos.multiplyScalar(1.0003), east);
-        obj.userData.tile = t; obj.userData.reach = UNIT_SIZE * 1.6 * k * 0.5;
-        { const h = obj.userData.hit as Hit, id = `${t}:${h.kind}:${h.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position); }
+        todo.push({ obj, hit, owner: hit.owner ?? owners[0]?.[0] ?? '', r: roomUnder(obj) });
+      }
+      if (!todo.length) return;
+      // the biggest first after the cities, each as near its owner's city as the frontier and the others allow
+      todo.sort((p, q) => Number(q.n !== undefined) - Number(p.n !== undefined) || q.r - p.r);
+      const g = groundOf(t), centre = heart(g.room), home = g.room.edge(0, 0) > 0 ? { x: 0, y: 0 } : centre;
+      const same = todo.map((d) => d.owner + d.r.toFixed(6)).join('|'), before = this.fits.get(t);   // most places are as they were
+      const fit = before?.same === same ? before.fit : place(g.room, todo.map((d) => ({ ...home, r: d.r, rim: d.r * RIM * 1.4, team: d.owner })), [], { sizes: SIZES, gap: UNIT_SIZE * 0.15, shy: g.peaks, fill: 0.5 });
+      // a speck of an island: its city takes what room there is
+      if (!fit.at[0]) { fit.at.fill(null); fit.at[0] = centre; fit.size = Math.min(SIZES.at(-1)!, centre.r / (todo[0].r * (1 + RIM * 1.4))); }
+      const size = fit.size;
+      this.fits.set(t, { same, fit });
+      const stood = new Map<string, Disc[]>(), left = new Map<string, typeof todo>();
+      todo.forEach((d, i) => {
+        const p = fit.at[i];
+        if (!p) { const l = left.get(d.owner); if (l) l.push(d); else left.set(d.owner, [d]); return; }
+        const pos = g.at(p.x, p.y), { east } = frameAt(pos), { obj, hit, owner } = d, r = d.r * size;
+        obj.scale.multiplyScalar(size);
+        orient(obj, pos.multiplyScalar(LIFT + POOL), east);
+        const l = stood.get(owner), disc = { x: p.x, y: p.y, r, rim: r * RIM * 1.4 }; if (l) l.push(disc); else stood.set(owner, [disc]);
+        obj.userData = { hit, tile: t, reach: r };
+        const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position);
         this.facilities.add(obj);
+        if (d.n !== undefined) this.sign(badge(d.n, colors[owner] ?? '#888', capitals[t] === owner), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit);
         const rd = radarOf.get(obj);
         if (rd) {
-          const { rig, beam } = rigRadar(obj, rd.dish, mx, my, rd.site, view.radarTier, rd.site.owner === view.me);
+          const [mx, my] = vecToMap(pos), { rig, beam } = rigRadar(obj, rd.dish, mx, my, rd.site, view.radarTier, rd.site.owner === view.me);
           this.radarRigs.push(rig);
           if (beam) this.facilities.add(beam);
         }
       });
+      // what found no room is counted beside the city: "+3"
+      for (const [o, l] of left) {
+        const by = stood.get(o)?.[0] ?? [...stood.values()][0]?.[0]; if (!by) continue;
+        for (const d of l) { const id = `${t}:${d.hit.kind}:${d.hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, g.at(by.x, by.y, LIFT)); }
+        this.sign(badge('+' + l.length, colors[o] ?? '#888'), g.at(by.x + by.r * 0.8, by.y - by.r * 0.8, LIFT + 0.002), t, l[0].hit);
+      }
+      for (const [o, l] of stood) {
+        const col = colors[o] ?? accent, id = t + col + JSON.stringify(l), p = pools.get(id) ?? pool(l, col, (x, y, h) => g.at(x, y, LIFT + h), POOL, TILES[t].kind === 'sea' ? 0x3b7fa6 : C.grass);
+        pools.delete(id); this.pools.set(id, p); this.facilities.add(p);
+      }
+      const l = [...stood.values()].flat();
+      this.occupied.set(t, l); this.under.set(t, g.at(l[0].x, Math.min(...l.map((d) => d.y - d.r * 1.1)), LIFT));
     });
+    for (const p of pools.values()) p.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+  }
+  /** A count that keeps a readable size on screen at any zoom. */
+  private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit) {
+    b.material = cityBadgeMat(b.material); b.scale.setScalar(0.026); b.position.copy(at);
+    b.userData = { hit, tile, reach: 0.001 }; this.facilities.add(b);
   }
 
   private unitsKey = '';
@@ -521,47 +577,33 @@ export class GlobeScene {
         const [oa, ta] = a.split('|'), [ob, tb] = b.split('|');
         return oa === ob ? ORDER.get(ta as UnitType)! - ORDER.get(tb as UnitType)! : oa < ob ? -1 : 1;
       });
-      const k = markerScale(t);
-      const center = mapToVec(TILES[t].x, TILES[t].y + 5 * k);
-      const { up, east, north } = frameAt(center);
-      const cols = Math.ceil(Math.sqrt(entries.length));
-      // room for the biggest unit standing here
-      const longest = Math.max(...entries.map(([key]) => UNIT_LENGTH[key.split('|')[1] as UnitType]));
-      const sp = Math.max(UNIT_SIZE * 1.5, MODEL * longest * 0.8) * k;
-      // where each stack would like to stand: where its units were deployed, or a grid round the centre
-      const want = entries.map(([key], i) => {
-        const [owner, type] = key.split('|') as [string, UnitType];
-        const row = Math.floor(i / cols), col = i % cols;
-        const inRow = Math.min(cols, entries.length - row * cols);
-        let pos = center.clone()
-          .addScaledVector(east, (col - (inRow - 1) / 2) * sp)
-          .addScaledVector(north, -row * sp);
-        let fwd = east;
-        const w = where.get(t + '|' + key);
-        if (w) {
-          const [mx, my] = tilePoint(t, { u: w.u / w.n, v: w.v / w.n });
-          pos = mapToVec(mx, my);
-          if (Math.hypot(w.fx, w.fy) > 1e-3) fwd = east.clone().multiplyScalar(w.fx).addScaledVector(north, w.fy).normalize();
+      const k = markerScale(t), g = groundOf(t), taken = this.occupied.get(t) ?? [];
+      const middle = g.room.edge(0, 0) > 0 ? { x: 0, y: 0 } : heart(g.room, taken);
+      const all = entries.map(([key, n]) => {
+        const [owner, type] = key.split('|') as [string, UnitType], w = where.get(t + '|' + key);
+        // where its units were deployed, or round the middle; facing their average heading
+        return { owner, type, n, r: MODEL * k * UNIT_LENGTH[type] * 0.52, ...(w ? g.flat(mapToVec(...tilePoint(t, { u: w.u / w.n, v: w.v / w.n }))) : middle), fx: w?.fx ?? 1, fy: w?.fy ?? 0 };
+      }).sort((p, q) => q.r - p.r);
+      const o = { sizes: SIZES, gap: UNIT_SIZE * 0.12 * k, shy: g.peaks };
+      let list = all, fit = place(g.room, list, taken, o);
+      if (fit.at.includes(null)) {
+        // too narrow for every kind: each nation shows one of its units with the count of all of them
+        list = [...new Set(all.map((u) => u.owner))].map((own) => { const l = all.filter((u) => u.owner === own), lead = l.reduce((a, b) => (UNIT_LENGTH[b.type] < UNIT_LENGTH[a.type] ? b : a)); return { ...lead, n: l.reduce((a, u) => a + u.n, 0) }; });
+        fit = place(g.room, list, taken, o);
+      }
+      const put: Disc[] = [];
+      list.forEach((u, i) => {
+        let p = fit.at[i], size = fit.size;
+        if (!p) { const h = heart(g.room, [...taken, ...put]); p = h; size = Math.max(0.12, Math.min(size, h.r / u.r)); }
+        put.push({ x: p.x, y: p.y, r: u.r * size });
+        const pos = g.at(p.x, p.y), { up, east, north } = frameAt(pos), fwd = Math.hypot(u.fx, u.fy) > 1e-3 ? east.clone().multiplyScalar(u.fx).addScaledVector(north, u.fy).normalize() : east;
+        const obj = this.makeUnit(u.type, u.owner, u.n, k * size), domain = UNITS[u.type].domain;
+        if (domain === 'air') this.flyers.push({ obj, c: pos, e: fwd, n: north.clone(), ph: Math.random() * 6.28, alt: 0.006 * k * size });
+        else {
+          orient(obj, pos.multiplyScalar(domain === 'sea' ? 1.0007 : 1.0003), fwd);
+          if (domain === 'sea') this.bobbers.push({ obj, base: obj.position.clone(), up, ph: Math.random() * 6.28 });
         }
-        const d = pos.clone().sub(center);
-        return { x: d.dot(east), y: d.dot(north), fwd, r: MODEL * k * UNIT_LENGTH[type] * 0.55, air: UNITS[type].domain === 'air' };
-      });
-      const off = (v: THREE.Vector3) => { const d = v.clone().sub(center); return { x: d.dot(east), y: d.dot(north) }; };
-      const inside = (x: number, y: number) => { const [mx, my] = vecToMap(center.clone().addScaledVector(east, x).addScaledVector(north, y)); return inTile(t, mx, my); };
-      const anchor = off(mapToVec(...tilePoint(t, { u: 0.5, v: 0.5 })));
-      spreadOut(want, (this.occupied.get(t) ?? []).map((o) => ({ ...off(o.p), r: o.r })), UNIT_SIZE * 0.25 * k, inside, anchor);
-      entries.forEach(([key, n], i) => {
-        const [owner, type] = key.split('|') as [string, UnitType];
-        const pos = center.clone().addScaledVector(east, want[i].x).addScaledVector(north, want[i].y);
-        const fwd = want[i].fwd;
-        const obj = this.makeUnit(type, owner, n, k);
-        const air = UNITS[type].domain === 'air';
-        if (air) {
-          this.flyers.push({ obj, c: pos.clone().normalize(), e: east.clone(), n: north.clone(), r: sp * 0.6, ph: Math.random() * 6.28, alt: 0.012 * k });
-        } else {
-          orient(obj, pos.normalize().multiplyScalar(1.0004), fwd);
-          if (UNITS[type].domain === 'sea') this.bobbers.push({ obj, base: obj.position.clone(), up: up.clone(), ph: Math.random() * 6.28 });
-        }
+        obj.userData = { tile: t, reach: u.r * size };
         this.units.add(obj);
       });
     }
@@ -572,10 +614,11 @@ export class GlobeScene {
     const m = buildUnit(type, this.colors[owner] ?? '#888');
     m.scale.setScalar(MODEL * k);
     g.add(m);
+    if (UNITS[type].domain === 'sea') m.position.y = MODEL * k * (type === 'submarine' ? -0.16 : -0.025);   // in the water, not on it
     if (n > 1) {
       const b = badge(n, this.colors[owner] ?? '#888');
-      b.scale.setScalar(UNIT_SIZE * 1.1 * k);
-      b.position.set(MODEL * 0.3 * k * UNIT_LENGTH[type], MODEL * 0.75 * k, 0);
+      b.scale.setScalar(UNIT_SIZE * 0.85 * k);
+      b.position.set(MODEL * 0.3 * k * UNIT_LENGTH[type], MODEL * 0.7 * k, 0);
       g.add(b);
     }
     return g;
@@ -671,7 +714,7 @@ export class GlobeScene {
     for (const sat of sats) {
       const col = new THREE.Color(colors[sat.owner] ?? '#ffffff');
       const body = new THREE.Group();
-      const model = realStructure('satellite', colors[sat.owner] ?? '#ffffff', 0.06, 0.35);
+      const model = realStructure('satellite', colors[sat.owner] ?? '#ffffff', 0.06);
       if (model) { model.traverse((o) => { o.userData.shared = true; }); body.add(model); } else {
       const core = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.022), new THREE.MeshStandardMaterial({ color: 0xd8dde6, metalness: 0.7, roughness: 0.35, emissive: col, emissiveIntensity: 0.35 }));
       const panelMat = new THREE.MeshStandardMaterial({ color: 0x1d3f8a, metalness: 0.4, roughness: 0.3, emissive: 0x0a1a40, emissiveIntensity: 0.6, side: THREE.DoubleSide });
@@ -754,6 +797,8 @@ export class GlobeScene {
     }
     this.controls.update();
     this.updateView(dist);
+    this.follow(dist);
+    this.ground.tick(time, dist);
 
     for (let i = this.movers.length - 1; i >= 0; i--) {
       const m = this.movers[i];
@@ -789,12 +834,11 @@ export class GlobeScene {
         sh.done();
       }
     }
+    // aircraft hang over their own spot, swaying a little
     for (const f of this.flyers) {
       const a = time * 0.9 + f.ph;
-      const pos = f.c.clone().addScaledVector(f.e, Math.cos(a) * f.r).addScaledVector(f.n, Math.sin(a) * f.r).setLength(1 + f.alt);
-      const fwd = f.e.clone().multiplyScalar(-Math.sin(a)).addScaledVector(f.n, Math.cos(a));
-      orient(f.obj, pos, fwd);
-      f.obj.rotateX(-0.35);
+      orient(f.obj, f.c.clone().setLength(1.0003 + f.alt * (1 + Math.sin(a) * 0.12)), f.e);
+      f.obj.rotateX(Math.sin(a * 0.7) * 0.09);
     }
     for (const r of this.facAnim.rock) r.obj.rotation.z = Math.sin(time * r.speed + r.ph) * r.amp;
     for (const sp of this.facAnim.spin) sp.obj.rotation[sp.axis] += dt * sp.speed;

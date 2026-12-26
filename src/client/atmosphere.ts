@@ -1,8 +1,7 @@
-// Natural lighting for battlefields: physically based sky, sun from local time, image-based ambient light,
+// Natural lighting for battlefields: painted sky, sun from local time, image-based ambient light,
 // weather (overcast, rain, snow, fog, storms with lightning) and filmic post-processing.
 import * as THREE from 'three';
 import { KEPT } from './revive';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -12,15 +11,15 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { Conditions, Sky2 } from '../shared/wego/conditions';
 export { SKY_LABEL, type Conditions, type Sky2 } from '../shared/wego/conditions';
 
-interface Preset { turbidity: number; rayleigh: number; mie: number; sun: number; amb: number; fog: number; cloud: number; wet: number }
+interface Preset { sun: number; amb: number; fog: number; cloud: number; wet: number }
 const PRESET: Record<Sky2, Preset> = {
-  clear: { turbidity: 2.5, rayleigh: 1.4, mie: 0.004, sun: 1, amb: 0.55, fog: 0.012, cloud: 0.12, wet: 0 },
-  haze: { turbidity: 9, rayleigh: 2.2, mie: 0.012, sun: 0.75, amb: 0.7, fog: 0.03, cloud: 0.25, wet: 0 },
-  overcast: { turbidity: 14, rayleigh: 3, mie: 0.02, sun: 0.18, amb: 1.1, fog: 0.035, cloud: 0.85, wet: 0.2 },
-  rain: { turbidity: 18, rayleigh: 3.5, mie: 0.03, sun: 0.08, amb: 0.95, fog: 0.06, cloud: 0.95, wet: 1 },
-  storm: { turbidity: 20, rayleigh: 4, mie: 0.04, sun: 0.04, amb: 0.6, fog: 0.07, cloud: 1, wet: 1 },
-  fog: { turbidity: 12, rayleigh: 2, mie: 0.03, sun: 0.3, amb: 1.0, fog: 0.16, cloud: 0.4, wet: 0.4 },
-  snow: { turbidity: 16, rayleigh: 3, mie: 0.025, sun: 0.12, amb: 1.15, fog: 0.07, cloud: 0.9, wet: 0 },
+  clear: { sun: 1, amb: 0.55, fog: 0.012, cloud: 0.12, wet: 0 },
+  haze: { sun: 0.75, amb: 0.7, fog: 0.03, cloud: 0.25, wet: 0 },
+  overcast: { sun: 0.18, amb: 1.1, fog: 0.035, cloud: 0.85, wet: 0.2 },
+  rain: { sun: 0.08, amb: 0.95, fog: 0.06, cloud: 0.95, wet: 1 },
+  storm: { sun: 0.04, amb: 0.6, fog: 0.07, cloud: 1, wet: 1 },
+  fog: { sun: 0.3, amb: 1.0, fog: 0.16, cloud: 0.4, wet: 0.4 },
+  snow: { sun: 0.12, amb: 1.15, fog: 0.07, cloud: 0.9, wet: 0 },
 };
 
 /** Sun direction for a local solar hour at a latitude (equinox), y up, north = −z. */
@@ -34,7 +33,7 @@ export function sunDirection(hour: number, lat: number) {
 }
 
 export class Atmosphere {
-  readonly sky = new Sky();
+  readonly sky = dome();
   readonly sun = new THREE.DirectionalLight(0xffffff, 3);
   readonly hemi = new THREE.HemisphereLight(0xbfd8ff, 0x5a4a38, 0.5);
   readonly moon = new THREE.DirectionalLight(0x9fb4ff, 0);
@@ -55,7 +54,6 @@ export class Atmosphere {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.sky.scale.setScalar(450);
     scene.add(this.sky);
     const half = fieldSize * 0.62;
     this.sun.castShadow = true;
@@ -89,10 +87,6 @@ export class Atmosphere {
     const golden = 1 - THREE.MathUtils.smoothstep(elev, 0.02, 0.45);  // low sun → warm light
     this.night = 1 - day;
     this.wet = p.wet;
-    const u = this.sky.material.uniforms;
-    u.turbidity.value = p.turbidity; u.rayleigh.value = p.rayleigh * (0.6 + day * 0.4);
-    u.mieCoefficient.value = p.mie; u.mieDirectionalG.value = 0.8;
-    u.sunPosition.value.copy(dir.clone().multiplyScalar(400));
     // direct sun: warm when low, dimmed by cloud
     this.sun.position.copy(dir.clone().multiplyScalar(30));
     this.sun.target.position.set(0, 0, 0);
@@ -101,9 +95,9 @@ export class Atmosphere {
     this.sun.castShadow = p.sun * day > 0.05;
     // moonlight at night
     this.moon.position.set(-dir.x * 30, Math.max(8, -dir.y * 30), -dir.z * 30);
-    this.moon.intensity = 0.9 * this.night * (1 - p.cloud * 0.7);
+    this.moon.intensity = 2.6 * this.night * (1 - p.cloud * 0.7);
     // sky fill
-    this.hemi.intensity = p.amb * 0.4 * (0.15 + day * 0.85);
+    this.hemi.intensity = p.amb * (0.4 * (0.15 + day * 0.85) + this.night * 0.5);   // nights stay readable
     this.hemi.color.setHSL(0.6 - day * 0.02, 0.35 - p.cloud * 0.25 + this.night * 0.2, 0.75 * (0.35 + day * 0.65));
     this.hemi.groundColor.setHSL(0.08, 0.3, 0.25 * (0.3 + day * 0.7));
     // golden hour: warm bounce light from a low sun
@@ -130,6 +124,9 @@ export class Atmosphere {
       vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: 'uniform vec3 zen, hor, gnd, sun, sunCol; varying vec3 d; void main(){ vec3 c = d.y > 0.0 ? mix(hor, zen, pow(d.y, 0.6)) : mix(hor, gnd, pow(-d.y, 0.4)); c += sunCol * pow(max(dot(d, sun), 0.0), 64.0); gl_FragColor = vec4(c, 1.0); }',
     })));
+    const u = this.sky.material.uniforms;
+    (u.zen.value as THREE.Color).copy(zen).lerp(new THREE.Color(0x2f6fc4), 0.35 * day * (1 - p.cloud)); (u.hor.value as THREE.Color).copy(hor).lerp(new THREE.Color(0x9cc8f0), 0.7 * day * (1 - golden) * (1 - p.cloud)); (u.sun.value as THREE.Vector3).copy(dir); (u.sunCol.value as THREE.Color).copy(this.sun.color).multiplyScalar(p.sun * day);
+    u.night.value = this.night * (1 - p.cloud);
     this.envRT = this.pmrem.fromScene(envScene, 0.04);
     this.scene.environment = this.envRT.texture;
     this.scene.environmentIntensity = 0.5;
@@ -168,6 +165,22 @@ export class Atmosphere {
   }
 
   dispose() { this.envRT?.dispose(); this.pmrem.dispose(); this.composer.dispose(); }
+}
+
+/** The sky as it is painted: deep above, pale at the horizon, a glow round the sun, stars at night. */
+function dome() {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(450, 32, 20), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 } },
+    vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 zen, hor, sun, sunCol; uniform float night; varying vec3 d;
+      float dot3(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      void main(){ vec3 v = normalize(d); vec3 c = mix(hor, zen, pow(clamp(v.y, 0.0, 1.0), 0.5)); float s = max(dot(v, sun), 0.0);
+        c += sunCol * (pow(s, 900.0) * 4.0 + pow(s, 24.0) * 0.22);
+        vec3 g = floor(v * 160.0); c += night * step(0.9975, dot3(g)) * smoothstep(0.05, 0.4, v.y) * 0.8;
+        gl_FragColor = vec4(c, 1.0); }`,
+  }));
+  m.renderOrder = -10; m.frustumCulled = false; return m;
 }
 
 function cloudLayer(size: number) {

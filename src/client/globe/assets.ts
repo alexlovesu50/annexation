@@ -1,6 +1,7 @@
 // Realism v2 M3: optional high-fidelity assets. Everything here is a progressive upgrade —
 // when a file is missing the game keeps using plain markers and the painted map.
 import * as THREE from 'three';
+import { miniOwn, teamPaint } from './look';
 import { paintParts } from './paintParts';
 import { retry } from '../revive';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -8,10 +9,8 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { UnitType } from '../../shared/types';
 
 /** public/assets/units/manifest.json: { "tank": { "lods": ["lod0.glb", "lod1.glb"], "yaw": 0, "size": 1 } } */
-/** `paint`: for untextured models (no TeamColor material), wash every surface this much toward the owner's colour. */
 /** `cutBelow`: drop every triangle lying wholly below this height (model units) — trims display bases off sculpts. */
-interface UnitEntry { lods: string[]; yaw?: number; size?: number; paint?: number; cutBelow?: number; credit?: string }
-const entries = new Map<UnitType, UnitEntry>();
+interface UnitEntry { lods: string[]; yaw?: number; size?: number; cutBelow?: number; credit?: string }
 const BASE = '/assets/';
 
 // ---------- earth imagery ----------
@@ -65,7 +64,6 @@ export function loadUnitModels() {
       try {
         const lods = await Promise.all(e.lods.map((f) => retry(() => loader.loadAsync(`${BASE}units/${id}/${f}`)).then((g) => paintParts(normalize(g.scene, e), id))));
         lodSets.set(id as UnitType, lods);
-        entries.set(id as UnitType, e);
       } catch (err) { console.warn(`[assets] ${id}: no model, a plain marker stands in`, err); }
     }));
     return lodSets.size;
@@ -119,50 +117,11 @@ function cutBase(root: THREE.Object3D, y: number) {
   });
 }
 
-const tinted = new Map<string, THREE.Material>();
-/** Body paint that takes a wash of the owner's colour, so whose unit it is reads from afar. */
-const BODY = /^(hullgrey|olivegrey)/i;
-/** Materials named TeamColor (asset-spec §1) take the owner's colour; the main body paint is washed with it. */
-export function tint(obj: THREE.Object3D, color: string, wash = 0.6, all = false) {
+/** Paint a copy's markings in the owner's colour. */
+function tint(obj: THREE.Object3D, color: string) {
   obj.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    const mats = Array.isArray(m.material) ? m.material : [m.material];
-    const out = mats.map((mat) => {
-      // realistically painted parts (paintParts.ts): each takes only its own share of the owner's colour
-      if (mat.name.startsWith('part:')) {
-        const w = mat.userData.wash ?? 0;
-        if (!w) return mat;
-        const key = mat.uuid + color;
-        let t = tinted.get(key);
-        if (!t) {
-          const std = (t = mat.clone()) as THREE.MeshStandardMaterial;
-          std.color.lerp(new THREE.Color(color), w);
-          if (w >= 1) { std.emissive.set(color); std.emissiveIntensity = 0.15; }
-          tinted.set(key, t);
-        }
-        return t;
-      }
-      const team = /teamcolor/i.test(mat.name);
-      if (!team && !(wash > 0 && (all || BODY.test(mat.name)))) return mat;
-      const key = mat.uuid + color + wash + all;
-      let t = tinted.get(key);
-      if (!t) {
-        t = mat.clone();
-        const std = t as THREE.MeshStandardMaterial;
-        if (std.color) {
-          if (team) { std.color.set(color); std.emissive?.set(color); std.emissiveIntensity = 0.18; }
-          else if (all) {
-            // untextured sculpt: a painted, slightly worn vehicle finish in the owner's colour
-            std.color.setRGB(0.55, 0.57, 0.6).lerp(new THREE.Color(color), wash);
-            std.roughness = 0.62; std.metalness = 0.28;
-          } else std.color.lerp(new THREE.Color(color), wash);
-        }
-        tinted.set(key, t);
-      }
-      return t;
-    });
-    m.material = Array.isArray(m.material) ? out : out[0];
+    if (m.isMesh && Array.isArray(m.material)) m.material = m.material.map((x) => (x === teamPaint ? miniOwn(color) : x));
   });
   return obj;
 }
@@ -174,8 +133,7 @@ const LOD_DIST = [0, 0.35, 1.1];
 export function realUnit(type: UnitType, color: string): THREE.Object3D | null {
   const lods = lodSets.get(type);
   if (!lods) return null;
-  const e = entries.get(type);
-  const paint = (m: THREE.Object3D) => (e?.paint ? tint(m, color, e.paint, true) : tint(m, color));
+  const paint = (m: THREE.Object3D) => tint(m, color);
   if (lods.length === 1) return paint(lods[0].clone(true));
   const lod = new THREE.LOD();
   lods.forEach((m, i) => lod.addLevel(paint(m.clone(true)), LOD_DIST[Math.min(i, LOD_DIST.length - 1)] * (i >= LOD_DIST.length ? i : 1)));
@@ -198,17 +156,12 @@ interface SpinPart {
   zMax?: number;
 }
 interface StructureEntry extends UnitEntry { spin?: SpinPart[] }
-const rotor = (x: number): SpinPart => ({ pivot: [x, 0.305, -0.19], axis: 'z', radius: 0.15, zMin: -0.206, zMax: -0.16 });
 /** Facing, trimming and moving parts per structure model. */
 const STRUCTURE: Record<string, StructureEntry> = {
   satellite: { lods: [] },
-  // the dish and its yoke sit on a narrow pedestal neck: cut there and turn the dish about the neck
-  radar: { lods: [], spin: [{ pivot: [0.007, 0, -0.06], axis: 'y', above: 0.47 }] },
   mrbm_launcher: { lods: [], yaw: 90 },
   museum: { lods: [], yaw: 0 },
   opera: { lods: [] },
-  // four wind turbines along the back, rotors facing +Z in front of their nacelles
-  renewables: { lods: [], spin: [rotor(-0.397), rotor(-0.18), rotor(0.169), rotor(0.386)] },
 };
 /** Bake rigged (skinned) meshes into plain meshes in their bind pose, so they clone and scale like any model. */
 function bakeSkins(root: THREE.Object3D) {
@@ -302,10 +255,10 @@ export function loadStructure(id: string) {
   return p;
 }
 /** A copy of a loaded structure, `length` world units long, in the owner's colour; null if not loaded. */
-export function realStructure(id: string, color: string, length: number, paint = 0) {
+export function realStructure(id: string, color: string, length: number) {
   const m = loadedStructures.get(id);
   if (!m) return null;
-  const c = paint ? tint(m.clone(true), color, paint, true) : tint(m.clone(true), color, 0);
+  const c = tint(m.clone(true), color);
   c.scale.setScalar(length);
   return c;
 }

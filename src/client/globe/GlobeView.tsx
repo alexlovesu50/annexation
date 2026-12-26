@@ -4,7 +4,7 @@ import type { Unit } from '../../shared/types';
 import { plantSites } from '../plantSites';
 import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
-import { paintBase, paintMap } from './paint';
+import { frontiers, paintBase, paintMap } from './paint';
 import { coveredBy, observedTiles, orbitClock } from '../../shared/engine/space';
 import { landmarkMap, landmarksOf } from '../../shared/landmarks';
 import { loadEarth, loadStructure, loadUnitModels } from './assets';
@@ -80,6 +80,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
       const g = scene.current;
       if (!g) return;
       paintMap(g.canvas, { s: latest.current, mode, me, ...sets, earth: earthImg });
+      g.setBorders(frontiers(latest.current, mode, me));
       g.textureChanged();
     });
     return () => cancelAnimationFrame(paintRaf.current);
@@ -91,7 +92,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     loadEarth().then((e) => { if (!live) return; scene.current?.setEarth(e); if (e.color) setEarthImg(e.color); });
     loadUnitModels().then((n) => { if (live && n) scene.current?.modelsChanged(); });
     loadStructure('satellite').then((m) => { if (live && m) setSatModel(true); });
-    Promise.all(['radar', 'mrbm_launcher', 'renewables', 'museum', 'opera'].map(loadStructure)).then((ms) => { if (live && ms.some(Boolean)) { scene.current?.structuresChanged(); setStructModels(true); } });
+    Promise.all(['mrbm_launcher', 'museum', 'opera'].map(loadStructure)).then((ms) => { if (live && ms.some(Boolean)) { scene.current?.structuresChanged(); setStructModels(true); } });
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

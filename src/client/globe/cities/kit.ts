@@ -20,7 +20,11 @@ export class CityKit {
   body = new Buf(); own = new Buf();
   private to = this.body;
   private m = { x: 0, y: 0, z: 0, c: 1, s: 0, k: 1 };
-  constructor(public rnd: () => number) {}
+  /** Up to this height a model stands in the shade of its neighbours (near 0 for a part that hangs in the air). */
+  dusk = 0.1;
+  /** Radius of the plot it stands on. */
+  room = 0;
+  constructor(public rnd: () => number = rng(1)) {}
 
   /** Draw a part in the owner's colour. */
   mine(f: () => void) { const was = this.to; this.to = this.own; f(); this.to = was; return this; }
@@ -34,7 +38,7 @@ export class CityKit {
     const m = this.m, b = this.to, y = m.y + p[1] * m.k;
     b.pos.push(m.x + (p[0] * m.c + p[2] * m.s) * m.k, y, m.z + (-p[0] * m.s + p[2] * m.c) * m.k);
     b.nor.push(n[0] * m.c + n[2] * m.s, n[1], -n[0] * m.s + n[2] * m.c);
-    const shade = 0.58 + 0.42 * Math.min(1, y / 0.1);   // the streets between the houses lie in shadow
+    const shade = b === this.own || this.dusk < 1e-5 ? 1 : 0.58 + 0.42 * Math.max(0, Math.min(1, y / this.dusk));   // the streets between the houses lie in shadow
     b.col.push(c[0] * shade, c[1] * shade, c[2] * shade); b.uv.push(u, w);
   }
   /** A flat face, counter-clockwise from outside. */
@@ -131,6 +135,19 @@ export class CityKit {
   /** Something flat on the ground. */
   plate(hex: number, w: number, d: number, x = 0, z = 0, y = 0.01, ry = 0) { return this.at(x, z, () => this.face(hex, [[-w / 2, y, d / 2], [w / 2, y, d / 2], [w / 2, y, -d / 2], [-w / 2, y, -d / 2]]), ry); }
   disc(hex: number, r: number, x = 0, z = 0, y = 0.01, n = 14, sx = 1) { return this.face(hex, Array.from({ length: n }, (_, i): V3 => { const a = (i * 2 * Math.PI) / n; return [x + Math.sin(a) * r * sx, y, z + Math.cos(a) * r]; })); }
+  /** Round ground whose colour runs from ring to ring: [radius, colour] pairs from the middle outwards. */
+  pad(rings: [number, number][], y = 0.01, sx = 1, sz = 1, n = 28) {
+    const was = this.dusk; this.dusk = 1e-6;
+    for (let i = 0; i < rings.length - 1; i++) {
+      const [r0, h0] = rings[i], [r1, h1] = rings[i + 1], c0 = lin(h0), c1 = lin(h1), up: V3 = [0, 1, 0];
+      for (let k = 0; k < n; k++) {
+        const a = (k * 2 * Math.PI) / n, b = ((k + 1) * 2 * Math.PI) / n, P = (r: number, g: number): V3 => [Math.sin(g) * r * sx, y, Math.cos(g) * r * sz];
+        const q: [V3, V3][] = [[P(r1, a), c1], [P(r1, b), c1], [P(r0, b), c0], [P(r0, a), c0]];
+        for (const j of r0 < 1e-4 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]) this.v(q[j][0], up, q[j][1], 0.004, 0.002);
+      }
+    }
+    this.dusk = was; return this;
+  }
   tree(kind: 'round' | 'pine' | 'palm' | 'acacia', x: number, z: number, s = 1) {
     return this.at(x, z, () => {
       if (kind === 'pine') this.lathe(0x2f5d3a, [[0.022, 0.008], [0, 0.07]], 5);
@@ -185,6 +202,6 @@ const owned = new Map<string, THREE.MeshStandardMaterial>();
 export function cityMats(color: string) {
   if (!bodyMat) { const [map, lights] = walls(); bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, map, emissive: 0xffffff, emissiveMap: lights, emissiveIntensity: 0.55, roughness: 0.72, metalness: 0.06 }); }
   let own = owned.get(color);
-  if (!own) { own = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.2, emissive: new THREE.Color(color).multiplyScalar(0.12) }); owned.set(color, own); }
+  if (!own) { own = new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.6, metalness: 0.05, emissive: new THREE.Color(color).multiplyScalar(0.12) }); owned.set(color, own); }
   return [bodyMat, own] as const;
 }

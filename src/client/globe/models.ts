@@ -4,15 +4,10 @@ import { KEPT } from '../revive';
 import type { UnitType } from '../../shared/types';
 import { realUnit } from './assets';
 
-const box = new THREE.BoxGeometry(1, 1, 1);
 const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
 const sph = new THREE.SphereGeometry(0.5, 12, 8);
-const cone = new THREE.ConeGeometry(0.5, 1, 12);
 
 const dark = new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.7, metalness: 0.3 });
-const steel = new THREE.MeshStandardMaterial({ color: 0x8a93a3, roughness: 0.45, metalness: 0.6 });
-const gold = new THREE.MeshStandardMaterial({ color: 0xf0b429, roughness: 0.3, metalness: 0.8, emissive: 0x442c00 });
-const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.1, metalness: 0.2, emissive: 0x1a3a55 });
 const owned = new Map<string, THREE.MeshStandardMaterial>();
 export function ownerMat(color: string) {
   let m = owned.get(color);
@@ -27,7 +22,6 @@ function p(g: THREE.Group, geo: THREE.BufferGeometry, mat: THREE.Material, s: [n
   g.add(m);
   return m;
 }
-const H = Math.PI / 2;
 
 /** Relative length of each unit (its longest side; for aircraft usually the wingspan), so big and small
  *  units read apart at a glance: a carrier is ~1.8 destroyers, a bomber spans twice a fighter, self-propelled
@@ -48,16 +42,20 @@ export function buildUnit(type: UnitType, color: string) {
 
 // count badge sprites
 const badgeCache = new Map<string, THREE.SpriteMaterial>();
-export function badge(n: number, color: string) {
-  const key = n + color;
+export function badge(n: number | string, color: string, capital = false) {
+  const key = n + color + capital;
   let m = badgeCache.get(key);
   if (!m) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     const c = cv.getContext('2d', KEPT)!;
-    c.fillStyle = '#0b1220'; c.strokeStyle = color; c.lineWidth = 6;
-    c.beginPath(); c.arc(32, 32, 27, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = '#fff'; c.font = '800 34px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(String(n), 32, 34);
+    c.scale(2, 2); c.fillStyle = '#0b1220'; c.strokeStyle = color; c.lineWidth = 6;
+    c.beginPath(); c.arc(32, 34, 25, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = '#fff'; c.font = '800 32px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(String(n), 32, 36);
+    if (capital) {   // the seat of government: a gold star over the count
+      c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 4.6 : 11; c.lineTo(32 + Math.cos(a) * r, 11 + Math.sin(a) * r); } c.closePath();
+      c.fillStyle = '#ffd24a'; c.strokeStyle = '#3a2a00'; c.lineWidth = 2; c.fill(); c.stroke();
+    }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     m = new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true });
     badgeCache.set(key, m);

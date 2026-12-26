@@ -8,15 +8,16 @@ import { HOUSES, STYLES, type CityStyle, type StyleId } from './styles';
 export { styleOf } from './styles';
 /** City radius for a number of cities on a territory (about the footprint of the old skylines). */
 export const cityRadius = (n: number) => 0.27 + Math.min(0.24, n * 0.028);
+/** The ground it takes up. */
+export const cityRoom = (n: number) => cityRadius(step(n)) * 1.16;
 const VARIANTS = 3;
 const step = (n: number) => (n <= 6 ? n : n <= 8 ? 8 : 10);
 
 export function buildCity(id: StyleId, n: number, capital: boolean, variant: number) {
   const st: CityStyle = STYLES[id], r = rng(variant * 977 + id.length * 31 + id.charCodeAt(0) * 7 + 5), k = new CityKit(r);
   const R = cityRadius(n), grow = Math.min(1, (n - 1) / 6), q = 0.66 + 0.34 * grow;
-  // the ground, a kerb round it and the owner's ring
-  k.lathe(st.ground, [[R * 1.16, 0], [R * 1.13, 0.008]], 30);
-  k.mine(() => k.lathe(0xffffff, [[R * 1.27, 0.002], [R * 1.27, 0.012], [R * 1.17, 0.0125]], 36, 0, 0, 0, 0, { open: true }));
+  // the ground and a kerb round it
+  k.lathe(st.ground, [[R * 1.16, -0.02], [R * 1.13, 0.008]], 30);
   const free: { x: number; z: number; r: number }[] = [];
   const WATER = 0x3b7fa6;
   const inWater = (x: number, z: number, m = 0) => (st.water === 'river' ? Math.abs(z - river(x)) < 0.034 + m : st.water === 'bay' ? z > R * 0.8 - m : false);
@@ -84,4 +85,20 @@ export function cityModel(style: StyleId, n: number, color: string, capital: boo
   const g = new THREE.Group(), [body, own] = cityMats(color);
   g.add(new THREE.Mesh(s.body, body), new THREE.Mesh(s.own, own));
   return g;
+}
+
+const towns = new Map<StyleId, { houses: THREE.BufferGeometry[]; blocks: THREE.BufferGeometry[]; sights: { shape: THREE.BufferGeometry; room: number }[]; paint: THREE.Material }>();
+/** The pieces a town on the battlefield is put together from: a few houses, a few taller blocks and the famous
+ *  buildings of the place, one shape each to be drawn many times over. */
+export function townPieces(id: StyleId) {
+  let t = towns.get(id);
+  if (t) return t;
+  const st: CityStyle = STYLES[id];
+  const one = (seed: number, draw: (k: CityKit) => void) => { const k = new CityKit(rng(seed)); draw(k); return geometryOf(k.body); };
+  const row = (kinds: CityStyle['core'], h: (i: number) => number, seed: number) => Array.from({ length: 6 }, (_, i) => { const kind = kinds[i % kinds.length], roofed = kind === 'gable' || kind === 'tiled'; return one(seed + i, (k) => HOUSES[kind](k, h(i), roofed ? st.roofs ?? [0x7a4b3a, 0x5a5450] : st.walls)); });
+  t = {
+    houses: row(st.edge, () => 0.08, 11), blocks: row(st.core, (i) => 0.12 + ((st.tall + 0.1) * (i % 4)) / 5, 71),
+    sights: st.sights.slice(0, 3).map(([s, , , , room], i) => ({ shape: one(5 + i, (k) => SIGHTS[s](k)), room })), paint: cityMats('#fff')[0],
+  };
+  towns.set(id, t); return t;
 }
