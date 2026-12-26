@@ -10,6 +10,7 @@ import { landmarkMap, landmarksOf } from '../../shared/landmarks';
 import { loadEarth, loadStructure, loadUnitModels } from './assets';
 import { TILES } from '../../shared/map';
 import { placeParts } from '../i18n';
+import { holdCount, holdName, holdingsAt, matches, type Hit } from '../holdings';
 
 const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '');
 
@@ -45,7 +46,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     if (import.meta.env.DEV) (window as unknown as { __globe: GlobeScene }).__globe = g; // debugging hook
     return () => { eye.current = g.camera.position.toArray(); g.dispose(); scene.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (scene.current) { scene.current.onTile = onTile; scene.current.onHover = onHover; } });
+  useEffect(() => { if (scene.current) { scene.current.onTile = (t, hit) => { const g = scene.current, h = hit && holdingsAt(s, t).find((x) => matches(x, hit)); g?.setTag(null); if (h) g?.setTag(t, [holdName(h), holdCount(h)].filter(Boolean).join(' '), hit); onTile(t, hit); }; scene.current.onHover = onHover; } });
 
   // repaint the texture only when something drawn on it changed
   const hk = key(highlight), ak = key(attackable), bk = key(boosted);
@@ -94,7 +95,9 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { scene.current?.setSelected(selected); }, [selected]);
+  useEffect(() => { const g = scene.current; g?.setSelected(selected); if (g && g.tagged !== null && g.tagged !== selected) g.setTag(null); }, [selected]);
+  // the kind of building looked up in the Nation tab
+  useEffect(() => { const h = (e: Event) => scene.current?.setPins((e as CustomEvent<({ tile: number; text: string } & Hit)[]>).detail); window.addEventListener('annex:pins', h); return () => window.removeEventListener('annex:pins', h); }, []);
   // place names, sharp at any zoom (land only; more show up as you zoom in)
   useEffect(() => {
     scene.current?.setLabels(TILES.filter((t) => t.kind === 'land').map((t) => { const p = placeParts(t.name); return { tile: t.id, text: p.main, sub: p.sub }; }));
@@ -179,7 +182,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     }
     g.setUnits(s.units, colors);
     g.setLandmarks(landmarkMap(s));
-    g.setFacilities(s.tiles, colors, [...Object.values(s.nukes ?? {}), ...Object.values(s.missiles ?? {}).map((m) => ({ id: m.id, owner: m.owner, tile: m.tile, kind: (m.kind === 'ICBM' ? 'ICBM' : 'MRBM') as 'ICBM' | 'MRBM' }))],
+    g.setFacilities(s.tiles, colors, [...Object.values(s.nukes ?? {}).map((n) => ({ ...n, nuclear: true })), ...Object.values(s.missiles ?? {}).map((m) => ({ id: m.id, owner: m.owner, tile: m.tile, kind: (m.kind === 'ICBM' ? 'ICBM' : 'MRBM') as 'ICBM' | 'MRBM' }))],
       plantSites(s),
       { me: me ?? null, radarTier: s.players.find((pl) => pl.id === me)?.tech?.radar ?? 0 },
       Object.fromEntries(s.players.filter((pl) => pl.capitalTile != null).map((pl) => [pl.capitalTile, pl.id])),

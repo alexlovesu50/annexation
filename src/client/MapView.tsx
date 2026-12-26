@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { MAP, TILES } from '../shared/map';
 import { plantSites } from './plantSites';
+import type { Hit } from './holdings';
 import type { GameState, UnitType } from '../shared/types';
 import { UNITS, UNIT_ORDER } from '../shared/data';
 import { controlFill, diploColor, type MapMode } from './diplomap';
@@ -25,7 +26,8 @@ export interface MapProps {
   attackable: Set<number>;
   boosted?: Set<number>; // reachable only by spending oil
   mode: MapMode;
-  onTile: (tile: number) => void;
+  /** `hit`: the building that was tapped (globe only). */
+  onTile: (tile: number, hit?: Hit) => void;
   onHover?: (tile: number | null) => void;
 }
 

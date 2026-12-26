@@ -1,0 +1,190 @@
+// A small modelling kit for the cities: everything a city is made of ends up in one vertex-coloured mesh (walls take
+// their windows from a shared texture) and a second one in the owner's colour, so a city costs two draws.
+// Models stand on y = 0, look towards +Z (south, where the camera is), and are about 1 unit across.
+import * as THREE from 'three';
+import { KEPT } from '../../revive';
+
+export type V3 = [number, number, number];
+/** Wall patterns: 1 office windows, 2 glass curtain, 3 flats with balconies, 4 old houses; 0 plain. */
+export type Win = 0 | 1 | 2 | 3 | 4;
+const FLOOR = 0.024, BAY = 0.022, COLS = 8, FLOORS = 64;
+
+export const rng = (seed: number) => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+const linear = new Map<number, V3>();
+const lin = (hex: number) => { let c = linear.get(hex); if (!c) { const x = new THREE.Color(hex); c = [x.r, x.g, x.b]; linear.set(hex, c); } return c; };
+
+class Buf { pos: number[] = []; nor: number[] = []; col: number[] = []; uv: number[] = []; }
+
+export class CityKit {
+  body = new Buf(); own = new Buf();
+  private to = this.body;
+  private m = { x: 0, y: 0, z: 0, c: 1, s: 0, k: 1 };
+  constructor(public rnd: () => number) {}
+
+  /** Draw a part in the owner's colour. */
+  mine(f: () => void) { const was = this.to; this.to = this.own; f(); this.to = was; return this; }
+  /** Draw a part moved, turned and scaled. */
+  at(x: number, z: number, f: () => void, ry = 0, k = 1, y = 0) {
+    const o = this.m, c = Math.cos(ry), s = Math.sin(ry);
+    this.m = { x: o.x + (x * o.c + z * o.s) * o.k, y: o.y + y * o.k, z: o.z + (-x * o.s + z * o.c) * o.k, c: o.c * c - o.s * s, s: o.s * c + o.c * s, k: o.k * k };
+    f(); this.m = o; return this;
+  }
+  private v(p: V3, n: V3, c: V3, u: number, w: number) {
+    const m = this.m, b = this.to, y = m.y + p[1] * m.k;
+    b.pos.push(m.x + (p[0] * m.c + p[2] * m.s) * m.k, y, m.z + (-p[0] * m.s + p[2] * m.c) * m.k);
+    b.nor.push(n[0] * m.c + n[2] * m.s, n[1], -n[0] * m.s + n[2] * m.c);
+    const shade = 0.58 + 0.42 * Math.min(1, y / 0.1);   // the streets between the houses lie in shadow
+    b.col.push(c[0] * shade, c[1] * shade, c[2] * shade); b.uv.push(u, w);
+  }
+  /** A flat face, counter-clockwise from outside. */
+  face(hex: number, p: V3[], uv?: [number, number][]) {
+    const [a, b, c] = p, e: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f: V3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let n: V3 = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    const l = Math.hypot(...n) || 1; n = [n[0] / l, n[1] / l, n[2] / l];
+    const col = lin(hex);
+    for (let i = 1; i < p.length - 1; i++) for (const j of [0, i, i + 1]) this.v(p[j], n, col, uv ? uv[j][0] : 0.004, uv ? uv[j][1] : 0.002);
+    return this;
+  }
+  private pane(win: Win, w: number, h: number): [number, number][] | undefined {
+    if (!win) return undefined;
+    const c = Math.max(1, Math.min(COLS, Math.round((w * this.m.k) / BAY))), f = Math.max(1, Math.min(FLOORS - 2, Math.round((h * this.m.k) / FLOOR)));
+    const c0 = Math.floor(this.rnd() * (COLS - c + 1)), f0 = 1 + Math.floor(this.rnd() * (FLOORS - 1 - f));
+    const u0 = (win - 1 + c0 / COLS) / 4, u1 = (win - 1 + (c0 + c) / COLS) / 4, v0 = f0 / FLOORS, v1 = (f0 + f) / FLOORS;
+    return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+  }
+  /** A block standing on `y`; `t` narrows its top. */
+  box(hex: number, w: number, h: number, d: number, x = 0, y = 0, z = 0, win: Win = 0, o: { ry?: number; t?: number; td?: number; roof?: number } = {}) {
+    return this.at(x, z, () => {
+      const a = w / 2, b = d / 2, A = a * (o.t ?? 1), B = b * (o.td ?? o.t ?? 1);
+      const lo: V3[] = [[-a, 0, b], [a, 0, b], [a, 0, -b], [-a, 0, -b]], hi: V3[] = [[-A, h, B], [A, h, B], [A, h, -B], [-A, h, -B]];
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face(hex, [lo[i], lo[j], hi[j], hi[i]], this.pane(win, i % 2 ? d : w, h)); }
+      if (A > 0.001) this.face(o.roof ?? hex, hi);
+    }, o.ry ?? 0, 1, y);
+  }
+  /** Turned shape from [radius, height] pairs; round when n is large. */
+  lathe(hex: number, prof: [number, number][], n = 10, x = 0, y = 0, z = 0, win: Win = 0, o: { rot?: number; flat?: boolean; sx?: number; sz?: number; open?: boolean } = {}) {
+    const col = lin(hex), flat = o.flat ?? n < 7, sx = o.sx ?? 1, sz = o.sz ?? 1;
+    return this.at(x, z, () => {
+      const uv = win ? this.pane(win, COLS * BAY, prof[prof.length - 1][1] - prof[0][1]) : undefined;
+      for (let i = 0; i < prof.length - 1; i++) {
+        const [r0, y0] = prof[i], [r1, y1] = prof[i + 1], L = Math.hypot(r1 - r0, y1 - y0) || 1, ny = (r0 - r1) / L, nr = (y1 - y0) / L;
+        const top = prof[prof.length - 1][1], bot = prof[0][1], V = (q: number) => (uv ? uv[0][1] + ((q - bot) / (top - bot || 1)) * (uv[2][1] - uv[0][1]) : 0.002);
+        for (let k = 0; k < n; k++) {
+          const a = (o.rot ?? 0) + (k * 2 * Math.PI) / n, b = (o.rot ?? 0) + ((k + 1) * 2 * Math.PI) / n, mid = (a + b) / 2;
+          const P = (r: number, q: number, g: number): V3 => [Math.sin(g) * r * sx, q, Math.cos(g) * r * sz], N = (g: number): V3 => [Math.sin(g) * nr, ny, Math.cos(g) * nr];
+          const na = N(flat ? mid : a), nb = N(flat ? mid : b), U = (s: number) => (uv ? uv[0][0] + ((k + s) / n) * (uv[1][0] - uv[0][0]) : 0.004);
+          const p: [V3, V3, number, number][] = [[P(r0, y0, a), na, U(0), V(y0)], [P(r0, y0, b), nb, U(1), V(y0)], [P(r1, y1, b), nb, U(1), V(y1)], [P(r1, y1, a), na, U(0), V(y1)]];
+          for (const j of r0 < 1e-4 ? [0, 2, 3] : r1 < 1e-4 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]) this.v(p[j][0], p[j][1], col, p[j][2], p[j][3]);
+        }
+      }
+      const [rt, yt] = prof[prof.length - 1];
+      if (rt > 0.002 && !o.open) this.face(hex, Array.from({ length: n }, (_, k): V3 => { const a = (o.rot ?? 0) + (k * 2 * Math.PI) / n; return [Math.sin(a) * rt * sx, yt, Math.cos(a) * rt * sz]; }));
+    }, 0, 1, y);
+  }
+  cyl(hex: number, r1: number, r2: number, h: number, x = 0, y = 0, z = 0, n = 10, win: Win = 0) { return this.lathe(hex, [[r1, 0], [r2, h]], n, x, y, z, win); }
+  /** A four-sided spire, its sides square to the block below. */
+  spire(hex: number, w: number, h: number, x = 0, y = 0, z = 0, ry = 0) { return this.box(hex, w, h, w, x, y, z, 0, { t: 0.001, ry }); }
+  dome(hex: number, r: number, x = 0, y = 0, z = 0, tall = 1, n = 10) { return this.lathe(hex, [0, 0.3, 0.58, 0.82, 1].map((q, i): [number, number] => [i === 4 ? 0 : Math.cos((q * Math.PI) / 2) * r, Math.sin((q * Math.PI) / 2) * r * tall]), n, x, y, z); }
+  onion(hex: number, r: number, x = 0, y = 0, z = 0, n = 8) { return this.lathe(hex, [[r * 0.7, 0], [r * 1.05, r * 0.55], [r * 0.85, r * 1.15], [r * 0.3, r * 1.75], [0, r * 2.5]], n, x, y, z); }
+  ball(hex: number, r: number, x: number, y: number, z: number, n = 9) { return this.lathe(hex, [[0, -r], [r * 0.7, -r * 0.7], [r, 0], [r * 0.7, r * 0.7], [0, r]], n, x, y, z); }
+  /** Pitched roof, the ridge along x. */
+  gable(hex: number, w: number, h: number, d: number, x = 0, y = 0, z = 0, ry = 0, end = hex) {
+    return this.at(x, z, () => {
+      const a = w / 2, b = d / 2;
+      this.face(hex, [[-a, 0, b], [a, 0, b], [a, h, 0], [-a, h, 0]]).face(hex, [[a, 0, -b], [-a, 0, -b], [-a, h, 0], [a, h, 0]]);
+      this.face(end, [[a, 0, b], [a, 0, -b], [a, h, 0]]).face(end, [[-a, 0, -b], [-a, 0, b], [-a, h, 0]]);
+    }, ry, 1, y);
+  }
+  /** Hipped roof with a ridge `r` (0–1) as long as the house; `curl` gives it the swept eaves of East Asia. */
+  hip(hex: number, w: number, h: number, d: number, x = 0, y = 0, z = 0, ry = 0, r = 0.5, curl = false) {
+    return this.at(x, z, () => {
+      const ring = (a: number, b: number, q: number): V3[] => [[-a, q, b], [a, q, b], [a, q, -b], [-a, q, -b]];
+      const steps = curl ? [ring(w / 2, d / 2, 0), ring(w * (0.25 + r * 0.17), d * 0.24, h * 0.36), ring((w / 2) * r, 0, h)] : [ring(w / 2, d / 2, 0), ring((w / 2) * r, 0, h)];
+      for (let s = 0; s < steps.length - 1; s++) for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face(hex, [steps[s][i], steps[s][j], steps[s + 1][j], steps[s + 1][i]]); }
+    }, ry, 1, y);
+  }
+  /** A square bar from one point to another. */
+  bar(hex: number, a: V3, b: V3, t: number) {
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), s = new THREE.Vector3(0, 1, 0).cross(d);
+    if (s.lengthSq() < 1e-6) s.set(1, 0, 0); s.normalize();
+    const q = d.clone().cross(s), h = t / 2, C = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    const P = (o: V3, [i, j]: number[]): V3 => [o[0] + (s.x * i + q.x * j) * h, o[1] + (s.y * i + q.y * j) * h, o[2] + (s.z * i + q.z * j) * h];
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face(hex, [P(a, C[i]), P(a, C[j]), P(b, C[j]), P(b, C[i])]); }
+    return this;
+  }
+  /** A convex outline in the x–y plane made `d` thick, centred on z. */
+  slab(hex: number, pts: [number, number][], d: number, x = 0, y = 0, z = 0, ry = 0) {
+    return this.at(x, z, () => {
+      const b = d / 2, n = pts.length;
+      this.face(hex, pts.map(([p, q]): V3 => [p, q, b])).face(hex, [...pts].reverse().map(([p, q]): V3 => [p, q, -b]));
+      for (let i = 0; i < n; i++) { const [p, q] = pts[i], [r, s] = pts[(i + 1) % n]; this.face(hex, [[r, s, b], [p, q, b], [p, q, -b], [r, s, -b]]); }
+    }, ry, 1, y);
+  }
+  /** An arch in the x–y plane: `r` inner radius, legs `leg` high, `t` thick. */
+  arc(hex: number, r: number, leg: number, t: number, d: number, x = 0, y = 0, z = 0, n = 8, tall = 1) {
+    const pt = (R: number, i: number): [number, number] => { const a = Math.PI - (i * Math.PI) / n; return [Math.cos(a) * R, leg + Math.sin(a) * R * tall]; };
+    if (leg > 0) for (const s of [-1, 1]) this.box(hex, t, leg, d, x + s * (r + t / 2), y, z);
+    for (let i = 0; i < n; i++) this.slab(hex, [pt(r, i), pt(r, i + 1), pt(r + t, i + 1), pt(r + t, i)], d, x, y, z);
+    return this;
+  }
+  /** Something flat on the ground. */
+  plate(hex: number, w: number, d: number, x = 0, z = 0, y = 0.01, ry = 0) { return this.at(x, z, () => this.face(hex, [[-w / 2, y, d / 2], [w / 2, y, d / 2], [w / 2, y, -d / 2], [-w / 2, y, -d / 2]]), ry); }
+  disc(hex: number, r: number, x = 0, z = 0, y = 0.01, n = 14, sx = 1) { return this.face(hex, Array.from({ length: n }, (_, i): V3 => { const a = (i * 2 * Math.PI) / n; return [x + Math.sin(a) * r * sx, y, z + Math.cos(a) * r]; })); }
+  tree(kind: 'round' | 'pine' | 'palm' | 'acacia', x: number, z: number, s = 1) {
+    return this.at(x, z, () => {
+      if (kind === 'pine') this.lathe(0x2f5d3a, [[0.022, 0.008], [0, 0.07]], 5);
+      else if (kind === 'round') this.lathe(this.rnd() < 0.5 ? 0x4f8a3c : 0x5f9a44, [[0.012, 0.006], [0.024, 0.026], [0.014, 0.046], [0, 0.052]], 5);
+      else if (kind === 'acacia') { this.box(0x6b5136, 0.006, 0.035, 0.006); this.lathe(0x6d8f3c, [[0.03, 0.034], [0.024, 0.044], [0, 0.048]], 6); }
+      else {
+        this.box(0x8a6b46, 0.006, 0.06, 0.006);
+        for (let i = 0; i < 5; i++) { const a = i * 1.2566 + this.rnd(), c = Math.cos(a), q = Math.sin(a), l = 0.034; this.face(0x4d9440, [[0, 0.063, 0], [c * l - q * 0.009, 0.05, q * l + c * 0.009], [c * l + q * 0.009, 0.05, q * l - c * 0.009]]).face(0x3c7a34, [[0, 0.063, 0], [c * l + q * 0.009, 0.05, q * l - c * 0.009], [c * l - q * 0.009, 0.05, q * l + c * 0.009]]); }
+      }
+    }, 0, s);
+  }
+  flag(x: number, y: number, z: number, s = 1) {
+    this.box(0xdfe4ea, 0.005 * s, 0.09 * s, 0.005 * s, x, y, z);
+    return this.mine(() => { this.box(0xffffff, 0.05 * s, 0.03 * s, 0.005 * s, x + 0.027 * s, y + 0.058 * s, z); });
+  }
+}
+
+export function geometryOf(b: Buf) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** The wall patterns side by side, once as paint and once as the lights behind the windows. Row 0 of the first is plain. */
+function walls() {
+  const W = 512, H = 1024, cw = W / 4 / COLS, fh = H / FLOORS, r = rng(7);
+  const make = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d', KEPT)!; };
+  const day = make(), night = make();
+  day.fillStyle = '#fff'; day.fillRect(0, 0, W, H);
+  night.fillStyle = '#000'; night.fillRect(0, 0, W, H);
+  for (let f = 1; f < FLOORS; f++) for (let c = 0; c < COLS * 4; c++) {
+    const kind = Math.floor(c / COLS), x = c * cw, y = H - (f + 1) * fh, lit = r();
+    const [px, py, pw, ph] = [[3, 4, cw - 6, fh - 8], [1, 1, cw - 2, fh - 3], [1, 5, cw - 2, fh - 9], [5, 3, cw - 10, fh - 6]][kind];
+    day.fillStyle = kind === 1 ? `rgb(${120 + r() * 40},${145 + r() * 40},${170 + r() * 40})` : kind === 2 ? '#8b95a3' : '#5e6a7c';
+    day.fillRect(x + px, y + py, pw, ph);
+    if (kind === 2) { day.fillStyle = '#d8dade'; day.fillRect(x, y + fh - 5, cw, 3); }
+    if (kind === 1 && r() < 0.12) { day.fillStyle = '#dcecf6'; day.fillRect(x + px, y + py, pw, ph); }
+    if (lit > (kind === 1 ? 0.62 : 0.52)) {
+      const a = 0.35 + (lit - 0.5) * 1.1;
+      night.fillStyle = kind === 1 && r() < 0.4 ? `rgba(190,220,255,${a * 0.8})` : `rgba(255,${190 + Math.floor(r() * 40)},120,${a})`;
+      night.fillRect(x + px, y + py, pw, ph);
+    }
+  }
+  return [day, night].map((c) => { const t = new THREE.CanvasTexture(c.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
+}
+let bodyMat: THREE.MeshStandardMaterial | null = null;
+const owned = new Map<string, THREE.MeshStandardMaterial>();
+export function cityMats(color: string) {
+  if (!bodyMat) { const [map, lights] = walls(); bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, map, emissive: 0xffffff, emissiveMap: lights, emissiveIntensity: 0.55, roughness: 0.72, metalness: 0.06 }); }
+  let own = owned.get(color);
+  if (!own) { own = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.2, emissive: new THREE.Color(color).multiplyScalar(0.12) }); owned.set(color, own); }
+  return [bodyMat, own] as const;
+}

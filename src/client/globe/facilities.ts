@@ -2,7 +2,6 @@
 // wheels, farmland with a windmill, airbases, radars, enrichment plants and bunkers. Built facing +X,
 // standing on y=0, about 1 unit across. Moving parts are returned so the scene can animate them.
 import * as THREE from 'three';
-import { KEPT } from '../revive';
 
 export interface Animated {
   rock: { obj: THREE.Object3D; amp: number; speed: number; ph: number }[];   // rotate.z = sin(t·speed+ph)·amp
@@ -152,62 +151,7 @@ export function bunker() {
   return g;
 }
 
-// ---------- cities and power plants ----------
-/** Window-grid texture for tower walls: lit windows glow at night (emissive map). */
-let windowTex: THREE.CanvasTexture | null = null;
-function windows() {
-  if (windowTex) return windowTex;
-  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
-  const c = cv.getContext('2d', KEPT)!;
-  c.fillStyle = '#000'; c.fillRect(0, 0, 64, 128);
-  for (let y = 4; y < 124; y += 9) for (let x = 4; x < 60; x += 10) {
-    const r = Math.sin(x * 12.9 + y * 78.2) * 43758.5;
-    const lit = r - Math.floor(r);
-    c.fillStyle = lit > 0.45 ? `rgba(255,${200 + Math.floor(lit * 40)},140,${0.55 + lit * 0.45})` : 'rgba(40,60,90,.6)';
-    c.fillRect(x, y, 6, 5);
-  }
-  windowTex = new THREE.CanvasTexture(cv);
-  windowTex.colorSpace = THREE.SRGBColorSpace;
-  windowTex.wrapS = windowTex.wrapT = THREE.RepeatWrapping;
-  return windowTex;
-}
-const towerMats: THREE.MeshStandardMaterial[] = [];
-function towerMat(i: number) {
-  if (!towerMats.length) for (const col of [0xb8c2d0, 0x8f9db3, 0xd6d0c4, 0x6f7f99]) {
-    towerMats.push(new THREE.MeshStandardMaterial({ color: col, roughness: 0.55, metalness: 0.35, emissive: 0xffffff, emissiveIntensity: 0.9, emissiveMap: windows() }));
-  }
-  return towerMats[i % towerMats.length];
-}
-const rand = (seed: number) => { const r = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return r - Math.floor(r); };
-
-/** A skyline that grows with the number of cities: more towers, and taller ones in the middle.
- *  The capital gets a domed seat of government in the nation's colour. */
-export function city(n: number, color: string, capital: boolean, seed: number) {
-  const g = new THREE.Group();
-  const own = ownerMat(color);
-  const count = Math.min(20, 4 + Math.round(n * 1.9));
-  const spread = 0.24 + Math.min(0.26, n * 0.03);
-  p(g, ring, own, [spread * 2.6, spread * 2.6, spread * 2.6], [0, 0.01, 0], [Math.PI / 2, 0, 0]);
-  for (let i = 0; i < count; i++) {
-    // golden-angle spiral: dense centre, sparser edge
-    const r = spread * Math.sqrt((i + 0.5) / count), a = i * 2.39996 + seed;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    const centre = 1 - r / spread;
-    const h = 0.12 + (0.18 + n * 0.035) * (0.35 + centre) * (0.6 + rand(seed + i) * 0.8);
-    const w = 0.1 + rand(seed + i * 3) * 0.07;
-    const tw = p(g, box, towerMat(i + seed), [w, h, w], [x, h / 2 + 0.02, z]);
-    tw.rotation.y = rand(seed + i * 7) * 0.6;
-    // roofs in the nation's colour on the taller towers
-    if (h > 0.3) p(g, box, own, [w * 0.7, 0.025, w * 0.7], [x, h + 0.032, z]);
-  }
-  if (capital) {
-    p(g, box, M.white, [0.2, 0.09, 0.14], [spread + 0.05, 0.065, 0]);
-    p(g, sph, own, [0.13, 0.13, 0.13], [spread + 0.05, 0.11, 0]);
-    p(g, cyl, M.steel, [0.01, 0.12, 0.01], [spread + 0.05, 0.22, 0]);
-  }
-  return g;
-}
-
+// ---------- power plants ----------
 /** Oil-fired thermal power station: turbine hall and two smoking stacks. */
 export function thermalPlant(accent: string, a: Animated) {
   const g = new THREE.Group();

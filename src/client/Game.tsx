@@ -11,7 +11,6 @@ import { IntelTab } from './IntelTab';
 import { SectionNav, useScrollMemory } from './SideScroll';
 import { CrisisCards, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
 import { Suspense, lazy, useLayoutEffect, Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { padOf } from '../shared/engine/space';
 import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ICBM_STEP, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { reachAll, type PathResult } from '../shared/engine/military';
@@ -36,6 +35,9 @@ import { act, leaveRoom, rejoinLink } from './net';
 import { SpaceSection, SpaceTilePanel } from './SpacePanel';
 import { Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey, why } from './help';
 import { Icon } from './ui-icons';
+import { HOLD_TITLE, HoldingsHere, HoldingsPanel } from './HoldingsPanel';
+import type { Hit } from './holdings';
+import { say } from './guide/say';
 import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
 import { SeaLanes, SeaTile } from './SeaPanel';
@@ -230,7 +232,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     return new Set(tilesWithin(n.tile, aim.kind === 'nuke' ? Math.min(MISSILES[n.kind].range, 60) : ICBM_STEP).keys());
   }, [aim, s.nukes, s.missiles, s.units]);
 
-  const onTile = async (t: number) => {
+  const [hit, setHit] = useState<(Hit & { tile: number }) | null>(null);   // the building last tapped on the globe
+  const onTile = async (t: number, on?: Hit) => {
+    setHit(on ? { ...on, tile: t } : null);
     if (aim) {
       if (!aimSet.has(t)) { setAim(null); return; }
       if (aim.kind === 'missile') { setStrike({ missileId: aim.missileId, target: t }); setAim(null); return; }
@@ -395,6 +399,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             <button className={'small' + (mode === 'diplomacy' ? ' primary' : '')} onClick={(e) => wipe(e, () => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy'))}>{mode === 'diplomacy' ? <>🏳 {'Political view'}</> : <>🕊 {'Diplomatic map'}</>}</button>
             <button className={'small' + (mode === 'air' ? ' primary' : '')} data-tip="Who holds the skies: fighters, bombers, air defence and airbases, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'air' ? 'political' : 'air'))}>✈ {'Air control'}</button>
             <button className={'small' + (mode === 'sea' ? ' primary' : '')} data-tip="Who holds the seas: warships, submarines and carriers, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'sea' ? 'political' : 'sea'))}>⚓ {'Sea control'}</button>
+            <button className="small" onClick={() => { setCtlOpen(false); goTo({ tab: 'nation', el: '.section.holdings' }); }} data-notr>🏗 {say(HOLD_TITLE)}</button>
             </div>}
           </div>
           <div className="legend">
@@ -433,7 +438,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             }}
             onPointerCancel={() => { const d = drag.current; drag.current = null; if (d?.moved) sheetMove.end(d.h, () => flushSync(() => settle(d.from))); }}
             onClick={() => { if (dragged.current) { dragged.current = false; return; } if (!sheet) setFolded(!folded); else if (folded) settle(1); }}><span className="grip" />{folded ? '▴' : '▾'}</button>
-          {folded ? <MiniTile s={s} p={p} tile={sel} onOpen={() => setFolded(false)} /> : <>
+          {folded ? <MiniTile s={s} p={p} tile={sel} hit={hit} onOpen={() => setFolded(false)} /> : <>
           <TabRow className="tabs" on={group.id} onPick={(id) => { const g = GROUPS.find((x) => x.id === id)!; if (g !== group) setTab(lastPage.current[g.id] ?? g.pages[0].tab); }}
             items={GROUPS.map((g) => ({ id: g.id, label: <><span className="tabico" aria-hidden>{g.icon}</span>{g.label}{g !== group && dots(g) > 0 ? <i className="tabdot">{dots(g) > 99 ? '99+' : dots(g)}</i> : ''}</> }))} />
           {group.pages.length > 1 && <TabRow key={group.id} className="subtabs pages" on={tab} onPick={(id) => setTab(id as Tab)}
@@ -446,7 +451,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
                 {sel === null && <ElenaCard s={s} p={p} go={goFor} />}
                 {sel === null && <CrisisCards s={s} p={p} />}
                 {sel === null && <TurnGuide s={s} p={p} hasSel={false} />}
-                {sel !== null && <TilePanel s={s} p={p} tile={sel} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
+                {sel !== null && <TilePanel s={s} p={p} tile={sel} hit={hit?.tile === sel ? hit : null} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
                 <PhasePanel s={s} p={p} placing={placing} setPlacing={setPlacing} setOpenBattle={setOpenBattle}
                   icbmTargets={icbmTargets} setIcbmTargets={setIcbmTargets} setAim={setAim} />
                 {sel !== null && <><CrisisCards s={s} p={p} /><TurnGuide s={s} p={p} hasSel /></>}
@@ -671,8 +676,8 @@ function IcbmRespond({ ids, names }: { ids: string[]; names: string[] }) {
   );
 }
 
-function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, onClose }: {
-  s: GameState; p: Player; tile: number; selUnits: Set<string>; setSelUnits: (x: Set<string>) => void;
+function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setAim, onClose }: {
+  s: GameState; p: Player; tile: number; hit: Hit | null; selUnits: Set<string>; setSelUnits: (x: Set<string>) => void;
   raid: RaidTarget | null; setRaid: (r: RaidTarget | null) => void; setAim: (a: Aim) => void; onClose: () => void;
 }) {
   const t = TILES[tile];
@@ -772,8 +777,7 @@ function TilePanel({ s, p, tile, selUnits, setSelUnits, raid, setRaid, setAim, o
         <div className="row">
           <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${t.cap} ${t.cap === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.kind === 'land' && <button className="small" style={{ marginLeft: 6 }} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}{t.mountains.length ? ` · ${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}` : ''}</span></div>
         {capHere && <span style={{ fontSize: 13 }}>★ {`Capital of ${capHere.name}`}</span>}
-        {Object.entries(ts.cities).filter(([, n]) => n > 0).map(([o, n]) => (
-          <span key={o} className="row" style={{ fontSize: 13, gap: 6 }}><span className="swatch" style={{ background: color(o) }} />{name(o)}: {n} {n === 1 ? 'city' : 'cities'}</span>))}
+        <HoldingsHere s={s} tile={tile} hit={hit} />
         {!factsBelow && <TileInfo s={s} p={p} tile={tile} />}
         {others.length > 0 && <div style={{ fontSize: 13 }}>{summary(others).map(([k, n]) => {
           const [o, type] = k.split('|');
@@ -859,7 +863,7 @@ function recruitTiles(s: GameState, p: Player) {
 const SOURCES = ['grain', 'iron', 'oil'] as const;
 
 /** Lowered command panel: just the chosen tile's owner, output and forces. */
-function MiniTile({ s, tile, onOpen }: { s: GameState; p: Player; tile: number | null; onOpen: () => void }) {
+function MiniTile({ s, tile, hit, onOpen }: { s: GameState; p: Player; tile: number | null; hit: (Hit & { tile: number }) | null; onOpen: () => void }) {
   if (tile === null) return <div className="minitile muted" onClick={onOpen}><span>{PHASE_LABEL[s.phase]}</span><span>Tap a territory to see its resources and forces.</span></div>;
   const t = TILES[tile], ts = s.tiles[tile];
   const pl = (o: string) => s.players.find((x) => x.id === o);
@@ -870,8 +874,8 @@ function MiniTile({ s, tile, onOpen }: { s: GameState; p: Player; tile: number |
   return (
     <div className="minitile">
       <div className="row" style={{ gap: 8 }}><b className="grow">{t.name}</b>
-        {cities.map(([o, n]) => <span key={o} className="row" style={{ gap: 3 }}><span className="swatch" style={{ background: pl(o)?.color }} /><Icon n="city" size={13} />{n}</span>)}
         {!cities.length && <span className="muted">{t.kind === 'sea' ? 'sea' : 'no cities'}</span>}</div>
+      <HoldingsHere s={s} tile={tile} hit={hit?.tile === tile ? hit : null} small />
       <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
         {out.map(([k, n]) => <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} /><b>+{n}</b></span>)}
         {cities.length > 0 && <span className="row" style={{ gap: 3 }}><Icon n="dev" size={14} /><b>+{2 * cities.reduce((a, [, n]) => a + n, 0)}</b></span>}
@@ -901,7 +905,6 @@ function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
       <BlastNote s={s} tile={tile} />
       <CityValue s={s} me={p.id} tile={tile} />
       <ControlNote s={s} tile={tile} />
-      {s.players.filter((x) => padOf(s, x) === tile).map((x) => <div key={x.id} className="padnote"><span aria-hidden>🚀</span> <span>{'Launch pad'}</span> <span className="cn-nation"><i style={{ background: x.color }} /><span data-notr>{x.name}</span></span></div>)}
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <span className="muted">Terrain</span>
         {t.deposit ? <b className="row" style={{ gap: 3 }}><Icon n={t.deposit} size={14} />{DEPOSIT_NAME[t.deposit]} <span style={{ color: 'var(--accent)' }}>{'★'.repeat(t.richness ?? 1)}</span><span className="muted">{'☆'.repeat(3 - (t.richness ?? 1))}</span></b> : <b>Plain land</b>}
@@ -916,7 +919,6 @@ function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
         {ts.enrichment > 0 && <span className="row" style={{ gap: 3 }}><Icon n="uranium" size={14} /><b>+{ts.enrichment * share}</b></span>}
       </div>
       <span className="muted" style={{ fontSize: 12 }}>{has.length || ts.enrichment ? collect : 'No natural resources on this tile.'}</span>
-      {Object.values(ts.bunkers).some((n) => n) && <span style={{ fontSize: 12 }}>{Object.entries(ts.bunkers).filter(([, n]) => n).map(([o, n]) => `${s.players.find((x) => x.id === o)?.name ?? o} bunkers ×${n} `)}</span>}
       {k && max > 0 && (
         <div className="wells">
           <span className="row" style={{ gap: 4 }}><Icon n={k} size={13} />{`${wellName}s`} <b>{built}/{max}</b>
@@ -1023,6 +1025,7 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
         {p.lastWarCost && <span className="iconline muted" style={{ fontSize: 12 }} data-tip="Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in money (2 each).">{`Last turn's fighting (${p.lastWarCost.units} units): ${(['grain', 'iron', 'oil'] as const).filter((k) => p.lastWarCost![k]).map((k) => `${p.lastWarCost![k]} ${k}`).join(', ')}${p.lastWarCost.dev ? ` + ${p.lastWarCost.dev} money` : ''}`}</span>}
         {p.pendingDevLoss > 0 && <span className="iconline" style={{ color: '#ff8a80' }}><Icon n="missile" /> Bombing will cost {p.pendingDevLoss} money next turn</span>}
       </div>
+      <HoldingsPanel s={s} p={p} />
       <NationsList s={s} p={p} />
       <PathPanel s={s} p={p} />
       <SocietyPanel s={s} p={p} />

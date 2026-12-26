@@ -15,8 +15,10 @@ import { buildLandmark } from './landmarks';
 import type { LandmarkId } from '../../shared/landmarks';
 import { animateRadars, rigRadar, type RadarRig } from './radar';
 import { Fx } from './fx';
-import { airbase, bunker, city, emptyAnim, enrichment, farm, launchPad, mine, nuclearPlant, pumpjack, radar, renewablePlant, thermalPlant, type Animated } from './facilities';
+import { airbase, bunker, emptyAnim, enrichment, farm, launchPad, mine, nuclearPlant, pumpjack, radar, renewablePlant, thermalPlant, type Animated } from './facilities';
 import type { EarthImages } from './assets';
+import type { Hit } from '../holdings';
+import { cityModel, cityRadius, styleOf } from './cities';
 import { TEX_H, TEX_W } from './paint';
 
 const markerScale = (t: number) => Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(TILES[t].area) * 0.45));
@@ -95,11 +97,44 @@ export class GlobeScene {
     });
     this.labelKey = '';
   }
+  // little signs over buildings: the one just tapped, and the kind being looked up in the list of buildings
+  private pins: { el: HTMLElement; at: THREE.Vector3; tag?: number }[] = [];
+  private built = new Map<string, THREE.Vector3>();
+  private pin(text: string, at: THREE.Vector3, tag?: number) {
+    const el = document.createElement('span');
+    el.className = 'gpin' + (tag === undefined ? '' : ' tag'); el.textContent = text; el.style.visibility = 'hidden';
+    this.labelHost.appendChild(el); this.pins.push({ el, at, tag });
+  }
+  private unpin(tags: boolean) { this.pins = this.pins.filter((p) => { if ((p.tag !== undefined) !== tags) return true; p.el.remove(); return false; }); }
+  private spot(tile: number, h: Hit) { const at = this.built.get(`${tile}:${h.kind}:${h.design ?? ''}`) ?? tileVec(tile); return at.clone().multiplyScalar(1.012); }
+  setPins(list: ({ tile: number; text: string } & Hit)[]) { this.unpin(false); for (const x of list) this.pin(x.text, this.spot(x.tile, x)); }
+  /** Name what was tapped, for a few seconds. */
+  setTag(tile: number | null, text = '', hit?: Hit) {
+    if (tile !== null && !hit) return;
+    if (tile === null || this.pins.some((p) => p.tag !== undefined)) this.unpin(true);
+    if (tile === null || !hit) return;
+    this.pin(text, this.spot(tile, hit), tile);
+    const el = this.pins.at(-1)!.el; el.addEventListener('animationend', () => { this.pins = this.pins.filter((p) => p.el !== el); el.remove(); });
+  }
+  get tagged() { return this.pins.find((p) => p.tag !== undefined)?.tag ?? null; }
+  private placePins() {
+    if (!this.pins.length) return;
+    const w = this.host.clientWidth, h = this.host.clientHeight, p = new THREE.Vector3();
+    for (const { el, at } of this.pins) {
+      const near = at.dot(p.copy(this.view.position).sub(at)) > 0;
+      p.copy(at).project(this.view);
+      el.style.visibility = near && p.z < 1 ? '' : 'hidden';
+      if (near) el.style.transform = `translate(${((p.x + 1) / 2 * w).toFixed(1)}px, ${((1 - p.y) / 2 * h).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+  }
   private placeLabels() {
     const v = this.view, w = this.host.clientWidth, h = this.host.clientHeight;
+    this.placePins();
     const key = v.matrixWorld.elements.map((x) => x.toFixed(4)).join() + w + 'x' + h + this.labels.length;
     if (key === this.labelKey) return;
     this.labelKey = key;
+    // what stands behind the horizon is not drawn at all
+    for (const o of [...this.facilities.children, ...this.units.children]) o.visible = o.position.dot(v.position) > 0.97;
     const eye = v.position, p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
     const taken: [number, number, number, number][] = [];
     const order = this.labels.map((_, i) => i).sort((i, j) => this.labels[j].area - this.labels[i].area);
@@ -123,7 +158,7 @@ export class GlobeScene {
       if (show) L.el.style.transform = `translate(${x.toFixed(1)}px, ${(y + 13).toFixed(1)}px) translate(-50%, -50%)`;
     }
   }
-  onTile?: (t: number) => void;
+  onTile?: (t: number, hit?: Hit) => void;
   onHover?: (t: number | null) => void;
 
   constructor(private host: HTMLElement) {
@@ -254,8 +289,8 @@ export class GlobeScene {
     el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; this.fly = undefined; });
     el.addEventListener('pointerup', (e) => {
       if (down && Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) < 6) {
-        const t = this.pick(e.clientX, e.clientY);
-        if (t !== null) this.onTile?.(t);
+        const b = this.pickBuilding(e.clientX, e.clientY), t = b?.tile ?? this.pick(e.clientX, e.clientY);
+        if (t !== null) this.onTile?.(t, b?.hit);
       }
       down = null;
     });
@@ -272,6 +307,21 @@ export class GlobeScene {
       });
     });
     el.addEventListener('pointerleave', () => { this.setHover(null); this.onHover?.(null); });
+  }
+
+  /** The building under the pointer (a finger may miss by a little), with the territory it stands in. */
+  private pickBuilding(cx: number, cy: number): { tile: number; hit: Hit } | null {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.view);
+    const ground = this.ray.intersectObject(this.globe)[0]?.distance ?? Infinity, all = this.facilities.children.filter((o) => o.visible && o.userData.hit);
+    const first = this.ray.intersectObjects(all, true).find((h) => h.distance < ground + 0.002);
+    let o: THREE.Object3D | null = first?.object ?? null;
+    while (o && !o.userData.hit) o = o.parent;
+    if (!o) {
+      let best = 1; const at = new THREE.Vector3();
+      for (const x of all) { const near = this.ray.ray.closestPointToPoint(x.position, at); const q = near.distanceTo(x.position) / (x.userData.reach ?? 0.004); if (q < best && near.distanceTo(this.ray.ray.origin) < ground + 0.02) { best = q; o = x; } }
+    }
+    return o ? { tile: o.userData.tile, hit: o.userData.hit } : null;
   }
 
   pick(cx: number, cy: number): number | null {
@@ -332,12 +382,14 @@ export class GlobeScene {
   /** The landmarks standing on the map (great works of architecture). Call before setFacilities. */
   setLandmarks(m: Record<number, { owner: string; design: LandmarkId }[]>) { this.marks = m; }
 
-  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: Nuke[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}, pads: Record<number, string> = {}) {
+  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: (Nuke & { nuclear?: boolean })[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}, pads: Record<number, string> = {}) {
     const key = JSON.stringify([this.marks, tiles.map((t) => [t.cultural, t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors, pads]);
     if (key === this.facKey) return;
     this.facKey = key;
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
     this.occupied.clear();
+    this.built.clear();
+    this.labelKey = '';
     this.unitsDirty = true;
     const occupy = (t: number, p: THREE.Vector3, r: number) => { const l = this.occupied.get(t); if (l) l.push({ p: p.clone().normalize(), r }); else this.occupied.set(t, [{ p: p.clone().normalize(), r }]); };
     this.facAnim = emptyAnim();
@@ -351,29 +403,31 @@ export class GlobeScene {
       const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
       const accent = colors[owners[0]?.[0]] ?? '#9aa3b2';
       const items: THREE.Object3D[] = [];
-      const many = (n: number, make: (i: number) => THREE.Object3D) => { for (let i = 0; i < Math.min(n, 3); i++) items.push(make(i)); };
-      many(ts.sources.oil, (i) => pumpjack(accent, a, i * 1.7 + t));
-      many(ts.sources.iron, () => mine(accent, a));
-      many(ts.sources.grain, () => farm(accent, a));
-      many(ts.enrichment, () => enrichment(accent, a));
-      if (pads[t]) { const m = launchPad(colors[pads[t]] ?? accent, a); m.scale.setScalar(1.5); items.push(m); }
-      for (const [o, n] of Object.entries(ts.airbases ?? {})) many(n, () => airbase(colors[o] ?? accent));
+      const put = (hit: Hit, m: THREE.Object3D) => { m.userData.hit = hit; items.push(m); };
+      const many = (hit: Hit, n: number, make: (i: number) => THREE.Object3D) => { for (let i = 0; i < Math.min(n, 3); i++) put(hit, make(i)); };
+      many({ kind: 'oil' }, ts.sources.oil, (i) => pumpjack(accent, a, i * 1.7 + t));
+      many({ kind: 'iron' }, ts.sources.iron, () => mine(accent, a));
+      many({ kind: 'grain' }, ts.sources.grain, () => farm(accent, a));
+      many({ kind: 'enrichment' }, ts.enrichment, () => enrichment(accent, a));
+      if (pads[t]) { const m = launchPad(colors[pads[t]] ?? accent, a); m.scale.setScalar(1.5); put({ kind: 'pad', owner: pads[t] }, m); }
+      for (const [o, n] of Object.entries(ts.airbases ?? {})) many({ kind: 'airbase', owner: o }, n, () => airbase(colors[o] ?? accent));
       for (const r of ts.radars ?? []) {
         // dish and beam are aimed (or kept turning) once the station is placed, below
         const m = realStructure('radar', colors[r.owner] ?? accent, 1, 0.3) ?? radar(colors[r.owner] ?? accent, false, a);
         radarOf.set(m, { site: r, dish: spinParts(m)[0]?.obj ?? null });
-        items.push(m);
+        put({ kind: 'radar', owner: r.owner }, m);
       }
       // nuclear missiles deployed here (not at sea, not in flight) stand on their launch trucks
-      for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const m = realStructure('mrbm_launcher', colors[n.owner] ?? accent, n.kind === 'ICBM' ? 1.35 : 1.1, 0.55); if (m) items.push(m); }
+      for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const m = realStructure('mrbm_launcher', colors[n.owner] ?? accent, n.kind === 'ICBM' ? 1.35 : 1.1, 0.55); if (m) put({ kind: n.nuclear ? 'warhead' : 'missile', owner: n.owner }, m); }
       // the nation's power plants, spread over its city territories (one of each kind per territory at most)
       for (const pl of plants[t] ?? []) {
         const col = colors[pl.owner] ?? accent;
-        if (pl.kind === 'thermal') items.push(thermalPlant(col, a));
-        else if (pl.kind === 'nuclear') items.push(nuclearPlant(col, a));
+        const at = { kind: pl.kind, owner: pl.owner };
+        if (pl.kind === 'thermal') put(at, thermalPlant(col, a));
+        else if (pl.kind === 'nuclear') put(at, nuclearPlant(col, a));
         else {
           const m = realStructure('renewables', col, 1.3, 0.25);
-          if (m) { for (const s of spinParts(m)) a.spin.push({ ...s, speed: 2.4 }); items.push(m); } else items.push(renewablePlant(col, a));
+          if (m) { for (const s of spinParts(m)) a.spin.push({ ...s, speed: 2.4 }); put(at, m); } else put(at, renewablePlant(col, a));
         }
       }
       // cities as skylines where the count badges used to stand, the count floating above
@@ -382,28 +436,32 @@ export class GlobeScene {
         const mx = TILES[t].x + (-6 + i * 9) * k0, my = TILES[t].y - 5 * k0;
         const pos = mapToVec(mx, my);
         const { east } = frameAt(pos);
-        const sky = city(n, colors[o] ?? '#888', capitals[t] === o, t * 7 + i);
+        const sky = cityModel(styleOf(TILES[t].name), n, colors[o] ?? '#888', capitals[t] === o, t * 7 + i);
         sky.scale.multiplyScalar(UNIT_SIZE * 2.3 * k0);
         orient(sky, pos.clone().multiplyScalar(1.0003), east);
+        const hit: Hit = { kind: 'city', owner: o };
+        sky.userData = { hit, tile: t, reach: UNIT_SIZE * 2.3 * k0 * cityRadius(n) };
+        this.built.set(`${t}:city:`, sky.position);
         this.facilities.add(sky);
-        occupy(t, pos, UNIT_SIZE * 2.3 * k0 * (0.3 + Math.min(0.26, n * 0.03)));
+        occupy(t, pos, UNIT_SIZE * 2.3 * k0 * cityRadius(n) * 1.2);
         // the count keeps a readable size on screen at any zoom
         const b = badge(n, colors[o] ?? '#888');
         b.material = cityBadgeMat(b.material);
         b.scale.setScalar(0.026);
         b.position.copy(mapToVec(mx + 4.5 * k0, my - 4.5 * k0).multiplyScalar(1.0003 + UNIT_SIZE * 2.3 * k0 * (0.4 + n * 0.035)));
+        b.userData = { hit, tile: t, reach: 0.001 };
         this.facilities.add(b);
       });
-      if (Object.values(ts.bunkers).some((n) => n > 0)) items.push(bunker());
+      for (const [o, n] of Object.entries(ts.bunkers)) if (n > 0) put({ kind: 'bunker', owner: o }, bunker());
       // cultural centres: the museum
-      for (const [o, n] of Object.entries(ts.cultural ?? {})) if (n > 0 && ts.cities[o]) { const m = realStructure('museum', colors[o] ?? accent, 1.15 + Math.min(n, 3) * 0.15); if (m) items.push(m); }
+      for (const [o, n] of Object.entries(ts.cultural ?? {})) if (n > 0 && ts.cities[o]) { const m = realStructure('museum', colors[o] ?? accent, 1.15 + Math.min(n, 3) * 0.15); if (m) put({ kind: 'museum', owner: o }, m); }
       // landmarks have places of their own, on the open side of the skyline
       (this.marks[t] ?? []).slice(0, 3).forEach((l, i) => {
         const col = colors[l.owner] ?? accent;
         const m = (l.design === 'opera' && realStructure('opera', col, 1.1)) || buildLandmark(l.design, col);
         const wrap = new THREE.Group(); wrap.add(m); wrap.userData.slot = LANDMARK_SLOTS[i];
         m.scale.multiplyScalar(1.3);
-        items.push(wrap);
+        put({ kind: 'landmark', owner: l.owner, design: l.design }, wrap);
       });
       if (!items.length) return;
       const k = markerScale(t);
@@ -416,6 +474,8 @@ export class GlobeScene {
         obj.scale.multiplyScalar(UNIT_SIZE * 1.6 * k);
         occupy(t, pos, UNIT_SIZE * 1.6 * k * (obj.userData.slot ? 0.75 : 0.45));
         orient(obj, pos.multiplyScalar(1.0003), east);
+        obj.userData.tile = t; obj.userData.reach = UNIT_SIZE * 1.6 * k * 0.5;
+        { const h = obj.userData.hit as Hit, id = `${t}:${h.kind}:${h.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position); }
         this.facilities.add(obj);
         const rd = radarOf.get(obj);
         if (rd) {
