@@ -1,7 +1,7 @@
 // Realism v2 M3: optional high-fidelity assets. Everything here is a progressive upgrade —
 // when a file is missing the game keeps using plain markers and the painted map.
 import * as THREE from 'three';
-import { miniOwn, teamPaint } from './look';
+import { miniBody, miniOwn, miniWash, teamPaint } from './look';
 import { coarse } from './coarse';
 import { onTouch } from './pace';
 import { paintParts } from './paintParts';
@@ -124,7 +124,7 @@ function cutBase(root: THREE.Object3D, y: number) {
 function tint(obj: THREE.Object3D, color: string) {
   obj.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh && Array.isArray(m.material)) m.material = m.material.map((x) => (x === teamPaint ? miniOwn(color) : x));
+    if (m.isMesh && Array.isArray(m.material)) m.material = m.material.map((x) => (x === teamPaint ? miniOwn(color) : x === miniBody() ? miniWash(color) : x));
   });
   return obj;
 }

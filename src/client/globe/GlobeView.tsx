@@ -8,6 +8,8 @@ import { frontiers, paintBase, paintMap } from './paint';
 import { coveredBy, observedTiles, orbitClock } from '../../shared/engine/space';
 import { landmarkMap, landmarksOf } from '../../shared/landmarks';
 import { loadEarth, loadStructure, loadUnitModels } from './assets';
+import { UNITS } from '../../shared/data';
+import { relationOf } from '../../shared/engine/worldrules';
 import { TILES } from '../../shared/map';
 import { placeParts } from '../i18n';
 import { holdCount, holdName, holdingsAt, matches, type Hit } from '../holdings';
@@ -181,7 +183,15 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
       const mine = live.find((b) => !p.battles.has(b.id) && (b.attacker === me || b.defender === me));
       if (mine) g.flyTo(mine.tile, 1.6);
     }
-    g.setUnits(s.units, colors);
+    // aircraft keep watch where a hostile nation is next door, and over land that is not their own
+    const alert: Record<string, number> = {};
+    for (const u of Object.values(s.units)) {
+      if (UNITS[u.type].domain !== 'air' || u.carriedBy || alert[u.tile + '|' + u.owner] !== undefined) continue;
+      const holds = (t: number) => Object.entries(s.tiles[t].cities).filter(([, n]) => n > 0).map(([o]) => o), foe = (t: number) => holds(t).some((o) => o !== u.owner && relationOf(s, u.owner, o) <= -25);
+      const next = foe(u.tile) ? u.tile : TILES[u.tile].neighbors.find(foe) ?? (holds(u.tile).includes(u.owner) ? undefined : u.tile);
+      if (next !== undefined) alert[u.tile + '|' + u.owner] = next;
+    }
+    g.setUnits(s.units, colors, alert);
     g.setLandmarks(landmarkMap(s));
     g.setFacilities(s.tiles, colors, [...Object.values(s.nukes ?? {}).map((n) => ({ ...n, nuclear: true })), ...Object.values(s.missiles ?? {}).map((m) => ({ id: m.id, owner: m.owner, tile: m.tile, kind: (m.kind === 'ICBM' ? 'ICBM' : 'MRBM') as 'ICBM' | 'MRBM' }))],
       plantSites(s),

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { KEPT } from '../revive';
 
 /** Tileable noise: a slope in red and green, a height in blue. */
-function ripple() {
+export function noise() {
   const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const c = cv.getContext('2d', KEPT)!, img = c.createImageData(S, S), h = new Float32Array(S * S);
   const hash = (a: number, b: number, s: number) => { let q = (a * 374761393 + b * 668265263 + s * 974711) | 0; q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
@@ -26,7 +26,7 @@ function ripple() {
  *  of a second. `over` (nations, fog, reach) is laid on in the same pass. `lite` for phones: less fine grain. */
 export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: boolean) {
   const m = lite ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0 });
-  const u = { ripple: { value: ripple() }, tick: { value: 0 }, close: { value: 0 }, over: { value: over } };
+  const u = { ripple: { value: noise() }, tick: { value: 0 }, close: { value: 0 }, over: { value: over } };
   if (lite) m.defines = { ...m.defines, LITE: '' };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
@@ -50,13 +50,15 @@ export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: bo
           float l = dot(c, vec3(0.3, 0.59, 0.11));
           vec3 land = max(vec3(0.0), mix(vec3(l), c, 1.12)) * 1.3;
           veil = texture2D(over, vMapUv); veil.rgb = decode(min(vec3(1.0), veil.rgb / max(veil.a, 0.004)));
+          veil.a *= 1.0 - 0.36 * close;   // from near by the land itself shows through; the frontier bands keep the colour
           // under a nation's colour the photograph's own greens and browns fade, or red over them turns orange
-          land = mix(land, vec3(dot(land, vec3(0.3, 0.59, 0.11))), min(1.0, veil.a * 1.7));
+          land = mix(land, vec3(dot(land, vec3(0.3, 0.59, 0.11))), min(1.0, veil.a * mix(1.7, 1.25, close)));
           land *= 0.72 + 0.56 * (a.z * 0.38 + b.z * 0.26 + d.z * 0.14 + e.z * 0.22);
           vec3 water = c * 1.25 + vec3(0.004, 0.018, 0.032) + vec3(0.01, 0.03, 0.04) * (w1.z * w2.z - 0.2);
           diffuseColor.rgb = mix(mix(land, water, sea), veil.rgb, veil.a);
           slope = mix(vec3((a.xy - 0.5) * 0.7 + (b.xy - 0.5) * 0.6 + (e.xy - 0.5) * 0.7, 0.0), vec3((w1.xy - 0.5) + (w2.xy - 0.5), 0.0) * mix(0.1, 0.5, close), sea) * (1.0 - veil.a * 0.6);
         }`)
+      .replace('#include <lights_fragment_maps>', '')   // the sky that metal and glass reflect is not for the ground
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.92, mix(0.74, 0.34, close), sea * (1.0 - veil.a));')
       // city lights belong to the view from space: they fade on the way down
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= (1.0 - sea) * (1.0 - 0.9 * close) * (1.0 - veil.a);')

@@ -69,7 +69,7 @@ const level = (n: number) => Math.max(1, Math.min(3, n));
 export function pumpjack(accent: string, a: Animated, n = 1, ph = Math.random() * 6) {
   const l = level(n), wells = [[[0, 0, 1]], [[-0.03, -0.1, 0.92], [0.03, 0.16, 0.92]], [[-0.12, -0.13, 0.78], [0, 0.08, 0.78], [0.1, 0.28, 0.78]]][l - 1];
   const g = piece('oil' + l, accent, (k) => {
-    plot(k, SITE[l - 1], 0xc9ab78, 0xb89a69);
+    plot(k, SITE[l - 1], 0xc9ab78);
     for (const [x, z, s] of wells) k.at(x, z, () => {
       k.box(C.concrete, 0.74, 0.026, 0.2, 0, 0.008, 0.1).disc(0x6d5c46, 0.07, 0.31, 0.1, 0.0345, 12);
       for (const s of [-1, 1]) k.bar(C.steel, [-0.07, 0.03, 0.1 + s * 0.075], [0.02, 0.44, 0.1 + s * 0.02], 0.026).bar(C.steel, [0.11, 0.03, 0.1 + s * 0.075], [0.02, 0.44, 0.1 + s * 0.02], 0.026);
@@ -100,7 +100,7 @@ export function pumpjack(accent: string, a: Animated, n = 1, ph = Math.random() 
 export function mine(accent: string, a: Animated, n = 1) {
   const l = level(n), shafts = [[[-0.16, 0.02, 1]], [[-0.2, -0.04, 0.95], [-0.12, 0.27, 0.95]], [[-0.3, -0.06, 0.95], [-0.2, 0.2, 0.95], [0.03, 0.4, 0.95]]][l - 1];
   const g = piece('iron' + l, accent, (k) => {
-    plot(k, SITE[l - 1], 0xa98f72, 0x8f7558);
+    plot(k, SITE[l - 1], 0xa98f72);
     for (const [x, z, s] of shafts) k.at(x, z, () => {
       k.lathe(0x6f5a47, [[0.12, 0], [0.09, 0.012]], 12, 0, 0.008, 0).disc(C.black, 0.05, 0, 0, 0.0205, 10);
       lattice(k, C.red, 0, 0, 0.085, 0.04, 0.46, 5, 0.018); k.box(C.dark, 0.13, 0.018, 0.11, 0, 0.465, 0).box(C.steel, 0.012, 0.09, 0.07, 0, 0.48, 0);
@@ -138,7 +138,7 @@ export function mine(accent: string, a: Animated, n = 1) {
 export function farm(accent: string, a: Animated, n = 1) {
   const l = level(n), pumps = [[-0.21, -0.29], [-0.4, -0.24], [0.09, -0.5]].slice(0, l), silos = [[0.33, -0.1], [0.43, -0.16], [0.4, -0.29]].slice(0, l);
   const g = piece('grain' + l, accent, (k) => {
-    plot(k, SITE[l - 1], C.meadow, 0x93ad60);
+    plot(k, SITE[l - 1], C.meadow);
     // the newer fields: rows that follow the round of the plot, cut by lanes
     for (let row = 0; row < (l - 1) * 2; row++) {
       const r = 0.462 + row * 0.038, m = 44, w = (2 * r * Math.PI) / m;
@@ -171,7 +171,7 @@ export function farm(accent: string, a: Animated, n = 1) {
 /** Airbase: a marked runway, hangars in the owner's colour, jets on the apron and the control tower. */
 export function airbase(accent: string) {
   return piece('airbase', accent, (k) => {
-    plot(k, 0.5, 0x9fb272, 0x94a868);
+    plot(k, 0.5, 0x9fb272);
     k.at(0, 0.2, () => {
       k.plate(C.tar, 0.86, 0.15, 0, 0, 0.0108); for (let i = -4; i <= 4; i++) k.plate(C.white, 0.05, 0.009, i * 0.085, 0, 0.0118);
       for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) k.plate(C.white, 0.045, 0.012, s * 0.39, -0.045 + i * 0.03, 0.0118); k.plate(C.white, 0.82, 0.005, 0, s * 0.068, 0.0118); }
@@ -189,7 +189,7 @@ export function airbase(accent: string) {
 /** Radar station: the dish turns on its pedestal (`userData.spin`), looking to +Z before it is turned. */
 export function radar(accent: string) {
   const g = piece('radar', accent, (k) => {
-    plot(k, 0.44, 0xa9ad84, 0x9a9f78);
+    plot(k, 0.44, 0xa9ad84);
     k.lathe(C.concrete, [[0.2, 0], [0.18, 0.03]], 20, 0, 0.008, -0.02).lathe(C.white, [[0.075, 0], [0.055, 0.19]], 14, 0, 0.038, -0.02).mine(() => k.lathe(0xffffff, [[0.09, 0], [0.09, 0.022]], 16, 0, 0.215, -0.02));
     k.box(C.pale, 0.2, 0.075, 0.1, -0.22, 0.008, 0.18, 1).box(C.pale, 0.09, 0.045, 0.08, -0.25, 0.083, 0.18, 1).mine(() => { k.box(0xffffff, 0.21, 0.01, 0.11, -0.22, 0.083, 0.18).box(0xffffff, 0.1, 0.008, 0.09, -0.25, 0.128, 0.18); });
     k.cyl(C.stone, 0.05, 0.05, 0.03, 0.24, 0.008, 0.16, 12).ball(C.white, 0.062, 0.24, 0.085, 0.16, 14);
@@ -216,7 +216,7 @@ export function radar(accent: string) {
 export function enrichment(accent: string, a: Animated, n = 1) {
   const l = level(n), towers = [[-0.23, -0.17], [-0.34, 0.07], [-0.04, -0.41]].slice(0, l);
   const g = piece('enrichment' + l, accent, (k) => {
-    plot(k, SITE[l - 1], 0xb3b5a4, 0xa8aa9b);
+    plot(k, SITE[l - 1], 0xb3b5a4);
     for (const [x, z] of towers) coolingTower(k, x, z, 0.72);
     if (l > 1) k.at(0.13, 0.36, () => { k.box(C.white, 0.3, 0.09, 0.1).box(C.glass, 0.29, 0.014, 0.102, 0, 0.062); k.mine(() => k.box(0xffffff, 0.302, 0.016, 0.105, 0, 0.018)); k.box(C.roof, 0.31, 0.014, 0.11, 0, 0.09); }, 0, 1, 0.008);
     for (const [z, w] of [[-0.2, 0.36], [0.0, 0.42]] as const) k.at(0.13, z, () => { k.box(C.white, w, 0.09, 0.14).box(C.glass, w * 0.96, 0.014, 0.142, 0, 0.062); for (let i = 0; i < 5; i++) k.gable(C.roof, 0.14, 0.03, w / 5, -w / 2 + (i + 0.5) * (w / 5), 0.09, 0, Math.PI / 2); k.mine(() => k.box(0xffffff, w * 1.005, 0.016, 0.145, 0, 0.018)); }, 0, 1, 0.008);
@@ -234,7 +234,7 @@ export function enrichment(accent: string, a: Animated, n = 1) {
 /** Bunker: a concrete shelter under a grassed mound, its blast doors to the front. */
 export function bunker(accent = '#9aa3b2') {
   return piece('bunker', accent, (k) => {
-    plot(k, 0.4, 0x98a869, 0x8c9c5f);
+    plot(k, 0.4, 0x98a869);
     k.lathe(0x7d9a4e, [[0.32, 0], [0.27, 0.07], [0.18, 0.13], [0.08, 0.158], [0, 0.163]], 18, 0, 0.008, -0.05).lathe(C.concrete, [[0.1, 0], [0.085, 0.045], [0, 0.06]], 12, 0, 0.15, -0.07).box(C.black, 0.12, 0.012, 0.02, 0, 0.172, 0.018);
     // the front: retaining walls, a lintel in the owner's colour, steel doors
     k.box(C.concrete, 0.3, 0.13, 0.12, 0, 0.008, 0.19, 0, { td: 0.75 }).box(C.dark, 0.12, 0.085, 0.01, 0, 0.008, 0.252).box(C.iron, 0.05, 0.075, 0.012, -0.028, 0.01, 0.254).box(C.iron, 0.05, 0.075, 0.012, 0.028, 0.01, 0.254);
@@ -250,7 +250,7 @@ export function bunker(accent = '#9aa3b2') {
 /** Thermal power station: boiler house, turbine hall, fuel tanks and two banded stacks that smoke. */
 export function thermalPlant(accent: string, a: Animated) {
   const g = piece('thermal', accent, (k) => {
-    plot(k, 0.46, 0xb4ae9c, 0xa8a291);
+    plot(k, 0.46, 0xb4ae9c);
     k.box(C.pale, 0.34, 0.12, 0.18, -0.08, 0.008, 0.06, 1).mine(() => k.gable(0xffffff, 0.35, 0.05, 0.19, -0.08, 0.128, 0.06)); k.box(C.steel, 0.18, 0.26, 0.17, -0.1, 0.008, -0.14).box(C.iron, 0.19, 0.016, 0.18, -0.1, 0.268, -0.14);
     for (const x of [-0.16, -0.1, -0.04]) k.box(C.dark, 0.012, 0.2, 0.004, x, 0.04, -0.0545); for (const y of [0.1, 0.19]) k.box(C.iron, 0.184, 0.01, 0.174, -0.1, y, -0.14);
     chimney(k, 0.1, -0.2, 0.55); chimney(k, 0.21, -0.17, 0.55); pipe(k, [[-0.01, 0.2, -0.17], [0.1, 0.16, -0.2]], 0.04, C.iron); pipe(k, [[0.1, 0.13, -0.2], [0.21, 0.13, -0.17]], 0.034, C.iron);
@@ -266,7 +266,7 @@ export function thermalPlant(accent: string, a: Animated) {
 /** Nuclear power station: two cooling towers venting steam, the domed reactor and its turbine hall. */
 export function nuclearPlant(accent: string, a: Animated) {
   const g = piece('nuclear', accent, (k) => {
-    plot(k, 0.48, 0xaeb79a, 0xa8ad97);
+    plot(k, 0.48, 0xaeb79a);
     coolingTower(k, -0.24, -0.12, 0.98); coolingTower(k, 0.04, -0.25, 0.98);
     k.cyl(C.white, 0.095, 0.095, 0.13, 0.25, 0.008, 0.04, 20).mine(() => k.lathe(0xffffff, [[0.098, 0], [0.098, 0.022]], 20, 0.25, 0.115, 0.04)); k.dome(C.white, 0.095, 0.25, 0.138, 0.04, 0.72, 20).cyl(C.red, 0.006, 0.006, 0.03, 0.25, 0.205, 0.04, 6);
     k.box(C.pale, 0.28, 0.075, 0.12, 0.05, 0.008, 0.14, 1).mine(() => k.box(0xffffff, 0.29, 0.01, 0.13, 0.05, 0.083, 0.14)); k.box(C.pale, 0.1, 0.05, 0.08, 0.2, 0.008, 0.2, 1);
@@ -281,7 +281,7 @@ export function nuclearPlant(accent: string, a: Animated) {
 /** Wind and sun: rows of panels tilted south under three turning turbines. */
 export function renewablePlant(accent: string, a: Animated) {
   const g = piece('renewable', accent, (k) => {
-    plot(k, 0.46, C.meadow, 0x93ad60);
+    plot(k, 0.46, C.meadow);
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
       const x = -0.24 + i * 0.13, z = -0.04 + j * 0.1; if (Math.hypot(x, z) > 0.39 || (i === 3 && j === 0)) continue;
       const w = 0.056, s = 0.032, h = 0.046; k.face(C.solar, [[x - w, 0.02, z + s], [x + w, 0.02, z + s], [x + w, h, z - s], [x - w, h, z - s]]).face(C.steel, [[x + w, 0.018, z + s], [x - w, 0.018, z + s], [x - w, h - 0.003, z - s], [x + w, h - 0.003, z - s]]);
@@ -302,7 +302,7 @@ export function renewablePlant(accent: string, a: Animated) {
 /** Space launch pad: a rocket at its lattice tower over the flame trench, fuel spheres and the assembly hall. */
 export function launchPad(accent: string, a: Animated) {
   const g = piece('pad', accent, (k) => {
-    plot(k, 0.46, 0xb9bba8, 0xadae9f);
+    plot(k, 0.46, 0xb9bba8);
     k.lathe(C.concrete, [[0.21, 0], [0.18, 0.035]], 8, 0.04, 0.008, 0.02, 0, { flat: true }).box(C.black, 0.07, 0.008, 0.26, 0.04, 0.036, 0.12).box(C.dark, 0.09, 0.03, 0.09, 0.04, 0.036, 0.02);
     lattice(k, C.red, -0.1, -0.02, 0.04, 0.034, 0.66, 9, 0.011, 0.04); k.box(C.red, 0.09, 0.012, 0.09, -0.1, 0.7, -0.02).bar(C.steel, [-0.1, 0.7, -0.02], [-0.1, 0.84, -0.02], 0.007);
     for (const y of [0.24, 0.42, 0.58]) k.box(C.steel, 0.1, 0.016, 0.022, -0.03, y, 0);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { KEPT, watchContext } from '../revive';
 import { onTouch, SHARP, Sharpness, skipFrame, watchPanels } from './pace';
 import { heart, place, roomOf, type Disc, type Room } from './layout';
-import { pool, RIM } from './pools';
+import { pool, RIM, type Site } from './pools';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MAP, TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
@@ -16,7 +16,9 @@ import { buildLandmark, landmarkPlot } from './landmarks';
 import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
 import { mountains } from './relief';
-import { C, piece, plot, roomUnder } from './look';
+import { C, piece, plot, roomUnder, groundUnder } from './look';
+import { daylight, skyOver } from './finish';
+import { circuit, pose, type Flight } from './flight';
 import type { LandmarkId } from '../../shared/landmarks';
 import { animateRadars, rigRadar, type RadarRig } from './radar';
 import { Fx } from './fx';
@@ -39,7 +41,7 @@ const MODEL = UNIT_SIZE * 1.8;
 export interface Move { ids: string[]; from: number; to: number; owner: string; type: UnitType; count: number }
 interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number }
 interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Sprite; color: number; done: () => void }
-interface Flyer { obj: THREE.Object3D; c: THREE.Vector3; e: THREE.Vector3; n: THREE.Vector3; ph: number; alt: number }
+interface Flyer extends Flight { obj: THREE.Object3D; tile: number; puff: number }
 
 interface Stack { owner: string; type: UnitType; n: number; r: number; x: number; y: number; fx: number; fy: number }
 /** A territory laid flat round its centre: its room, and the way from there back to the globe. */
@@ -73,6 +75,7 @@ export class GlobeScene {
   private radarRigs: RadarRig[] = [];
   private facKey = '';
   private movers: Mover[] = [];
+  private alert: Record<string, number> = {};
   private flyers: Flyer[] = [];
   private shots: Shot[] = [];
   private bobbers: { obj: THREE.Object3D; base: THREE.Vector3; up: THREE.Vector3; ph: number }[] = [];
@@ -225,6 +228,7 @@ export class GlobeScene {
 
     // lights: the sun stands over the shoulder of whoever looks (follow, below), so the visible side is always lit
     this.scene.add(this.key, this.key.target, this.sky, this.rim);
+    this.light();
     if (!onTouch()) {   // real shadows once close to the ground; phones make do with the painted ones
       this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.radius = 2.5; this.key.shadow.intensity = 0.72;
@@ -244,7 +248,7 @@ export class GlobeScene {
     const ground = canvasTex(false), over = canvasTex(true);
     this.baseCanvas = ground.cv; this.baseTex = ground.t;
     this.canvas = over.cv; this.tex = over.t;
-    this.unwatchContext = watchContext(this.renderer, [this.baseCanvas, this.canvas], () => { this.drawn = 0; this.onRepaint?.(); }, () => this.onDead?.());
+    this.unwatchContext = watchContext(this.renderer, [this.baseCanvas, this.canvas], () => { this.drawn = 0; this.light(); this.onRepaint?.(); }, () => this.onDead?.());
     const sphere = onTouch() ? new THREE.SphereGeometry(1, 128, 88) : new THREE.SphereGeometry(1, 192, 128);
     this.ground = groundMaterial(this.baseTex, this.tex, onTouch());
     this.globe = new THREE.Mesh(sphere, this.ground.m);
@@ -290,12 +294,17 @@ export class GlobeScene {
     v.updateMatrixWorld();
   }
 
+  private air?: THREE.WebGLRenderTarget;
+  /** The sky that metal and glass mirror; it lives on the graphics card and is made again when that was lost. */
+  private light() { this.air?.dispose(); this.air = daylight(this.renderer); this.scene.environment = this.air.texture; this.scene.environmentIntensity = 0.75; }
+
   /** Sun and sky follow the spot looked at: light from the south-west, so fronts are lit and shadows fall behind. */
   private follow(dist: number) {
     const up = this.camera.position.clone().normalize(), east = new THREE.Vector3(0, 1, 0).cross(up);
     if (east.lengthSq() < 1e-6) east.set(1, 0, 0); east.normalize();
     const north = up.clone().cross(east), d = Math.max(0, Math.min(1, (dist - 1.2) / 0.8));
     const dir = up.clone().multiplyScalar(0.8 + d * 0.5).addScaledVector(east, -0.62).addScaledVector(north, -0.42 + d * 0.75).normalize();
+    skyOver(this.scene, east, up, east.clone().cross(up));
     this.key.target.position.copy(up); this.key.position.copy(up).addScaledVector(dir, 0.6);
     this.sky.position.copy(up); this.rim.position.copy(up).multiplyScalar(-0.3).addScaledVector(east, 2).addScaledVector(north, 0.8);
     const near = this.renderer.shadowMap.enabled && dist < 1.5;
@@ -450,7 +459,7 @@ export class GlobeScene {
         put({ kind: 'radar', owner: r.owner }, m);
       }
       // nuclear missiles deployed here (not at sea, not in flight) stand on their launch trucks
-      for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const col = colors[n.owner] ?? accent, len = n.kind === 'ICBM' ? 1.25 : 1.05, m = realStructure('mrbm_launcher', col, len); if (m) put({ kind: n.nuclear ? 'warhead' : 'missile', owner: n.owner }, set(m, piece('plot:launcher' + len, col, (q) => { plot(q, len * 0.52, 0x99a06c, 0x747a51); }))); }
+      for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const col = colors[n.owner] ?? accent, len = n.kind === 'ICBM' ? 1.25 : 1.05, m = realStructure('mrbm_launcher', col, len); if (m) put({ kind: n.nuclear ? 'warhead' : 'missile', owner: n.owner }, set(m, piece('plot:launcher' + len, col, (q) => { plot(q, len * 0.52, 0x8a8468); }))); }
       // the nation's power plants, spread over its city territories (one of each kind per territory at most)
       for (const pl of plants[t] ?? []) {
         const col = colors[pl.owner] ?? accent;
@@ -490,14 +499,14 @@ export class GlobeScene {
       if (!fit.at[0]) { fit.at.fill(null); fit.at[0] = centre; fit.size = Math.min(SIZES.at(-1)!, centre.r / (todo[0].r * (1 + RIM * 1.4))); }
       const size = fit.size;
       this.fits.set(t, { same, fit });
-      const stood = new Map<string, Disc[]>(), left = new Map<string, typeof todo>();
+      const stood = new Map<string, Site[]>(), left = new Map<string, typeof todo>();
       todo.forEach((d, i) => {
         const p = fit.at[i];
         if (!p) { const l = left.get(d.owner); if (l) l.push(d); else left.set(d.owner, [d]); return; }
         const pos = g.at(p.x, p.y), { east } = frameAt(pos), { obj, hit, owner } = d, r = d.r * size;
         obj.scale.multiplyScalar(size);
         orient(obj, pos.multiplyScalar(LIFT + POOL), east);
-        const l = stood.get(owner), disc = { x: p.x, y: p.y, r, rim: r * RIM * 1.4 }; if (l) l.push(disc); else stood.set(owner, [disc]);
+        const l = stood.get(owner), disc: Site = { x: p.x, y: p.y, r, rim: r * RIM * 1.4, ground: TILES[t].kind === 'sea' ? undefined : groundUnder(obj) ?? obj.userData.ground ?? C.meadow }; if (l) l.push(disc); else stood.set(owner, [disc]);
         obj.userData = { hit, tile: t, reach: r };
         const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position);
         this.facilities.add(obj);
@@ -516,7 +525,7 @@ export class GlobeScene {
         this.sign(badge('+' + l.length, colors[o] ?? '#888'), g.at(by.x + by.r * 0.8, by.y - by.r * 0.8, LIFT + 0.002), t, l[0].hit);
       }
       for (const [o, l] of stood) {
-        const col = colors[o] ?? accent, id = t + col + JSON.stringify(l), p = pools.get(id) ?? pool(l, col, (x, y, h) => g.at(x, y, LIFT + h), POOL, TILES[t].kind === 'sea' ? 0x3b7fa6 : C.grass);
+        const col = colors[o] ?? accent, id = t + col + JSON.stringify(l), p = pools.get(id) ?? pool(l, col, (x, y, h) => g.at(x, y, LIFT + h), POOL);
         pools.delete(id); this.pools.set(id, p); this.facilities.add(p);
       }
       const l = [...stood.values()].flat();
@@ -531,10 +540,11 @@ export class GlobeScene {
   }
 
   private unitsKey = '';
-  setUnits(units: Record<string, Unit>, colors: Record<string, string>) {
-    this.lastUnits = units; this.colors = colors;
+  /** `alert`: "tile|owner" of aircraft that must stay in the air, and the hostile territory they watch. */
+  setUnits(units: Record<string, Unit>, colors: Record<string, string>, alert: Record<string, number> = {}) {
+    this.lastUnits = units; this.colors = colors; this.alert = alert;
     // rebuild the 3D stacks only when what they show changed
-    let k = JSON.stringify(colors);
+    let k = JSON.stringify([colors, alert]);
     for (const u of Object.values(units)) k += `|${u.id},${u.tile},${u.owner},${u.type},${u.carriedBy ?? ''},${u.pos ? Math.round(u.pos.u * 50) + ',' + Math.round(u.pos.v * 50) : ''},${u.facing ?? ''}`;
     if (k !== this.unitsKey) { this.unitsKey = k; this.unitsDirty = true; }
   }
@@ -587,7 +597,14 @@ export class GlobeScene {
         put.push({ x: p.x, y: p.y, r: u.r * size });
         const pos = g.at(p.x, p.y), { up, east, north } = frameAt(pos), fwd = Math.hypot(u.fx, u.fy) > 1e-3 ? east.clone().multiplyScalar(u.fx).addScaledVector(north, u.fy).normalize() : east;
         const obj = this.makeUnit(u.type, u.owner, u.n, k * size), domain = UNITS[u.type].domain;
-        if (domain === 'air') this.flyers.push({ obj, c: pos, e: fwd, n: north.clone(), ph: Math.random() * 6.28, alt: 0.006 * k * size });
+        if (domain === 'air') {
+          const big = u.type === 'bomber', span = u.r * size * 0.6, fight = this.battleRings.has(t), foe = this.alert[t + '|' + u.owner], ph = ((t * 7 + i * 3) % 10) / 10;
+          const mid = fight ? heart(g.room) : null, way = foe === undefined || foe === t ? undefined : g.flat(tileVec(foe));
+          const c = mid ? { cx: mid.x, cy: mid.y, r: Math.max(0.008, Math.min(0.05, mid.r * 0.9)) } : circuit(g.room, p.x, p.y, (big ? 0.036 : 0.026) * Math.max(0.6, k), span, way && { x: way.x - p.x, y: way.y - p.y });
+          orient(obj, pos.multiplyScalar(1.0003), fwd);
+          // too narrow to turn in: it stays on the ground
+          if (c.r > 0.004) this.flyers.push({ obj, tile: t, puff: 0, duty: fight ? 'attack' : foe === undefined ? 'home' : 'patrol', big, ph, alt: (big ? 0.0105 : 0.0085) * Math.max(0.6, k), x: p.x, y: p.y, ...c, turn: i % 2 ? 1 : -1, from: Math.atan2(p.y - c.cy, p.x - c.cx) });
+        }
         else {
           orient(obj, pos.multiplyScalar(domain === 'sea' ? 1.0007 : 1.0003), fwd);
           if (domain === 'sea') this.bobbers.push({ obj, base: obj.position.clone(), up, ph: Math.random() * 6.28 });
@@ -748,17 +765,17 @@ export class GlobeScene {
   }
 
   setBattles(tiles: Set<number>) {
-    for (const [t, m] of this.battleRings) if (!tiles.has(t)) { this.scene.remove(m); this.battleRings.delete(t); }
+    for (const [t, m] of this.battleRings) if (!tiles.has(t)) { this.scene.remove(m); this.battleRings.delete(t); this.unitsDirty = true; }
     for (const t of tiles) {
       if (this.battleRings.has(t)) continue;
       const k = markerScale(t);
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 64), new THREE.MeshBasicMaterial({ color: 0xe02020, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
       const up = tileVec(t);
       m.position.copy(up).multiplyScalar(1.0012);
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), up);
       m.userData.k = 0.035 * k;
       this.scene.add(m);
-      this.battleRings.set(t, m);
+      this.battleRings.set(t, m); this.unitsDirty = true;   // aircraft there go over to the attack
       this.fx.shockwave(up, 0.12 * k, 1, 0xff4040);
     }
   }
@@ -825,11 +842,12 @@ export class GlobeScene {
         sh.done();
       }
     }
-    // aircraft hang over their own spot, swaying a little
     for (const f of this.flyers) {
-      const a = time * 0.9 + f.ph;
-      orient(f.obj, f.c.clone().setLength(1.0003 + f.alt * (1 + Math.sin(a) * 0.12)), f.e);
-      f.obj.rotateX(Math.sin(a * 0.7) * 0.09);
+      const g = groundOf(f.tile), q = pose(f, time), p = g.at(q.x, q.y, 1.0003 + q.h), on = g.at(q.x + q.hx * 0.001, q.y + q.hy * 0.001, 1.0003 + q.h);
+      orient(f.obj, p, on.sub(p)); f.obj.rotateX(-q.bank);
+      if (f.duty !== 'attack') continue;
+      f.puff -= dt;
+      if (q.run && f.puff <= 0) { const at = jitter(g.at(q.x, q.y, 1.0008), 0.003); if (f.big) { this.fx.explode(at, 0.22); f.puff = 0.3; } else { this.fx.flash(at, 0.3); f.puff = 0.1; } }
     }
     for (const r of this.facAnim.rock) r.obj.rotation.z = Math.sin(time * r.speed + r.ph) * r.amp;
     for (const sp of this.facAnim.spin) sp.obj.rotation[sp.axis] += dt * sp.speed;

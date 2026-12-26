@@ -18,14 +18,12 @@ const step = (n: number) => (n <= 6 ? n : n <= 8 ? 8 : 10);
 export function buildCity(id: StyleId, n: number, capital: boolean, variant: number) {
   const st: CityStyle = STYLES[id], r = rng(variant * 977 + id.length * 31 + id.charCodeAt(0) * 7 + 5), k = new CityKit(r);
   const R = cityRadius(n), grow = Math.min(1, (n - 1) / 6), q = 0.66 + 0.34 * grow;
-  // the ground and a kerb round it
-  k.lathe(st.ground, [[R * 1.16, -0.02], [R * 1.13, 0.008]], 30);
   const free: { x: number; z: number; r: number }[] = [];
   const WATER = 0x3b7fa6;
   const inWater = (x: number, z: number, m = 0) => (st.water === 'river' ? Math.abs(z - river(x)) < 0.034 + m : st.water === 'bay' ? z > R * 0.8 - m : false);
   const river = (x: number) => R * 0.44 + Math.sin(x * 7 + variant) * 0.022;
   if (st.water === 'river') {
-    const m = 10; for (let i = 0; i < m; i++) { const a = -R * 1.05 + (i * 2.1 * R) / m, b = a + (2.1 * R) / m, w = 0.026; const e = (x: number) => Math.min(1, Math.sqrt(Math.max(0, 1 - (x / (R * 1.13)) ** 2))) > 0.35; if (e((a + b) / 2)) k.face(WATER, [[a, 0.0115, river(a) + w], [b, 0.0115, river(b) + w], [b, 0.0115, river(b) - w], [a, 0.0115, river(a) - w]]); }
+    const m = 10; for (let i = 0; i < m; i++) { const a = -R * 1.05 + (i * 2.1 * R) / m, b = a + (2.1 * R) / m, wide = (x: number) => 0.026 * Math.sqrt(Math.max(0, 1 - (x / (R * 1.06)) ** 4)), w = wide(a), v = wide(b); const e = (x: number) => Math.min(1, Math.sqrt(Math.max(0, 1 - (x / (R * 1.13)) ** 2))) > 0.35; if (e((a + b) / 2)) k.face(WATER, [[a, 0.0115, river(a) + w], [b, 0.0115, river(b) + v], [b, 0.0115, river(b) - v], [a, 0.0115, river(a) - w]]); }
     for (const x of [-0.45, 0.12, 0.62]) if (Math.abs(x) * R < R) { const X = x * R; k.box(0xc9c4b6, 0.016, 0.006, 0.072, X, 0.014, river(X)); for (const z of [-0.014, 0.014]) k.box(0x9b968a, 0.012, 0.014, 0.006, X, 0, river(X) + z); }
   } else if (st.water === 'bay') {
     const E = R * 1.13, z0 = R * 0.8, a0 = Math.asin(z0 / E), pts: [number, number, number][] = []; for (let i = 0; i <= 10; i++) { const a = Math.PI - a0 - ((Math.PI - 2 * a0) * i) / 10; pts.push([Math.cos(a) * E, 0.0115, Math.sin(a) * E]); }
@@ -88,7 +86,7 @@ export function cityModel(style: StyleId, n: number, color: string, capital: boo
   const g = new THREE.Group(), [body, own] = cityMats(color);
   const near = new THREE.Group(), far = new THREE.Group(), lod = new THREE.LOD();
   near.add(new THREE.Mesh(s.body, body), new THREE.Mesh(s.own, own)); far.add(new THREE.Mesh(s.far[0], body), new THREE.Mesh(s.far[1], own));
-  g.add(lod.addLevel(near), lod.addLevel(far, FAR));
+  g.add(lod.addLevel(near), lod.addLevel(far, FAR)); g.userData.ground = STYLES[style].ground;
   return g;
 }
 

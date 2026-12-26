@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { LandmarkId } from '../../shared/landmarks';
 import { cityMats } from './cities/kit';
+import { masonry } from './finish';
 import { C, occlusion, piece, plot } from './look';
 
 const FINISH = {
@@ -14,9 +15,9 @@ const FINISH = {
 type Fin = keyof typeof FINISH;
 let both: THREE.MeshStandardMaterial | null = null;
 /** The paint of the cities, seen from both sides (shells and thin roofs). */
-const paint = () => { if (!both) { both = cityMats('#fff')[0].clone(); both.side = THREE.DoubleSide; } return both; };
+const paint = () => { if (!both) { both = masonry(cityMats('#fff')[0].clone()); both.side = THREE.DoubleSide; } return both; };
 const owned = new Map<string, THREE.MeshStandardMaterial>();
-const ownPaint = (c: string) => { let m = owned.get(c); if (!m) { m = cityMats(c)[1].clone(); m.side = THREE.DoubleSide; owned.set(c, m); } return m; };
+const ownPaint = (c: string) => { let m = owned.get(c); if (!m) { m = masonry(cityMats(c)[1].clone(), true); m.side = THREE.DoubleSide; owned.set(c, m); } return m; };
 
 type V3 = [number, number, number];
 /** Collects solids by material. */

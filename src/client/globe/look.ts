@@ -1,6 +1,7 @@
 // One look for everything that stands on the map: painted game pieces. Cities, facilities, monuments, vehicles and
 // ships share a palette, a matt finish and the shade that gathers in their corners.
 import * as THREE from 'three';
+import { armour } from './finish';
 import { CityKit, cityMats, geometryOf } from './cities/kit';
 
 /** The paints. */
@@ -11,42 +12,49 @@ export const C = {
   grass: 0x86ab57, meadow: 0x9cb56b, leaf: 0x6f9f47, wheat: 0xe0bf5c, olive: 0x8d9565, moss: 0x6f7a4e, tar: 0x565c63,
 } as const;
 
-type Shape = { body: THREE.BufferGeometry | null; own: THREE.BufferGeometry | null; room: number };
+type Shape = { body: THREE.BufferGeometry | null; own: THREE.BufferGeometry | null; room: number; ground: number };
 const shapes = new Map<string, Shape>();
 /** A piece drawn with the modelling kit, its shape kept under `id`: one mesh in paint, one in the owner's colour. */
 export function piece(id: string, color: string, draw: (k: CityKit) => void) {
   let s = shapes.get(id);
   if (!s) {
     const k = new CityKit(); draw(k);
-    s = { body: k.body.pos.length ? geometryOf(k.body) : null, own: k.own.pos.length ? geometryOf(k.own) : null, room: k.room };
+    s = { body: k.body.pos.length ? geometryOf(k.body) : null, own: k.own.pos.length ? geometryOf(k.own) : null, room: k.room, ground: k.ground };
     shapes.set(id, s);
   }
   const g = new THREE.Group(), [body, own] = cityMats(color);
   for (const m of [s.body && new THREE.Mesh(s.body, body), s.own && new THREE.Mesh(s.own, own)]) if (m) { m.castShadow = m.receiveShadow = true; g.add(m); }
-  g.userData.room = s.room;
+  g.userData.room = s.room; g.userData.ground = s.ground;
   return g;
 }
 /** The radius of the ground under a building, at the size it is drawn. */
 export function roomUnder(o: THREE.Object3D): number { return o.scale.x * Math.max(o.userData.room ?? 0, ...o.children.map(roomUnder)); }
 
-/** The round ground a building stands on (the edge round it is drawn for all of a place together: pools.ts). */
-export function plot(k: CityKit, r: number, ground: number, middle = ground) {
-  k.lathe(ground, [[r, -0.03], [r * 0.985, 0.008]], 32).pad([[0, middle], [r * 0.6, middle], [r * 0.985, ground]], 0.009, 1, 1, 32);
-  k.room = r;
-  return k;
-}
+/** What the ground under a building is made of. */
+export function groundUnder(o: THREE.Object3D): number | undefined { if (o.userData.room) return o.userData.ground; for (const c of o.children) { const g = groundUnder(c); if (g !== undefined) return g; } return undefined; }
+
+/** The round site a building stands on: only its size and colour, the ground itself is laid by pools.ts. */
+export function plot(k: CityKit, r: number, ground: number) { k.room = r; k.ground = ground; return k; }
 
 // ---------- the sculpted models ----------
-const mini = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.06 });
+const mini = armour(new THREE.MeshStandardMaterial({ vertexColors: true }));
 mini.name = 'part:body';
 export const miniBody = () => mini;
 /** Stands for the owner's colour in a model as it is kept; every copy gets its own (`miniOwn`). */
-export const teamPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 });
+export const teamPaint = armour(new THREE.MeshStandardMaterial({ vertexColors: true }));
 teamPaint.name = 'part:team';
-const owned = new Map<string, THREE.MeshStandardMaterial>();
+const owned = new Map<string, THREE.MeshStandardMaterial>(), washed = new Map<string, THREE.MeshStandardMaterial>();
+const finish = (color: THREE.Color) => { const m = armour(new THREE.MeshStandardMaterial({ vertexColors: true })); m.color.copy(color); return m; };
+/** Markings in the owner's colour: dull military paint, not plastic. */
 export function miniOwn(color: string) {
   let m = owned.get(color);
-  if (!m) { m = teamPaint.clone(); m.color.set(color); m.emissive.set(color).multiplyScalar(0.12); owned.set(color, m); }
+  if (!m) { m = finish(new THREE.Color(color).lerp(new THREE.Color(0x5a5650), 0.18).multiplyScalar(0.5)); owned.set(color, m); }
+  return m;
+}
+/** The rest of the paint, with a breath of the owner's colour in it. */
+export function miniWash(color: string) {
+  let m = washed.get(color);
+  if (!m) { const c = new THREE.Color(color), l = Math.max(0.2, c.r * 0.3 + c.g * 0.59 + c.b * 0.11); m = finish(new THREE.Color(1, 1, 1).lerp(c.multiplyScalar(0.6 / l), 0.12)); washed.set(color, m); }
   return m;
 }
 

@@ -1,58 +1,69 @@
-// The ground under a nation's buildings in one territory: a round plot under each, and where plots meet they run
-// together like drops of water, with one edge in the owner's colour round the whole.
+// The ground under a nation's buildings in one territory: worn earth, paving or grass that fades into the land round
+// it, and where sites meet they run together like drops of water, with one thin line in the owner's colour round the whole.
 import * as THREE from 'three';
-import { cityMats, geometryOf } from './cities/kit';
+import { noise } from './ground';
 import type { Disc } from './layout';
-import { C } from './look';
 
-/** The edge is this much of a plot's radius. */
+/** The line runs this far outside a site, as a part of its radius. */
 export const RIM = 0.1;
-type P = [number, number, number];   // a point and its distance from the plots (negative inside)
+/** A site; without `ground` (at sea) only the line is drawn. */
+export type Site = Disc & { ground?: number };
 
-/** The part of a polygon where the distance is below (or, `up`, above) a level. */
-function clip(poly: P[], level: number, up = false): P[] {
-  const out: P[] = [], s = up ? -1 : 1;
-  poly.forEach((a, i) => {
-    const b = poly[(i + 1) % poly.length], fa = (a[2] - level) * s, fb = (b[2] - level) * s;
-    if (fa <= 0) out.push(a);
-    if (fa < 0 !== fb < 0 && fa !== 0 && fb !== 0) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, level]); }
-  });
-  return out;
+let grain: THREE.Texture | null = null;
+const mats = new Map<string, THREE.MeshStandardMaterial>();
+function siteMat(color: string) {
+  let m = mats.get(color);
+  if (m) return m;
+  m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, transparent: true, depthWrite: false });
+  const own = new THREE.Color(color);
+  m.onBeforeCompile = (s) => {
+    s.uniforms.grain = { value: (grain ??= noise()) }; s.uniforms.own = { value: own };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 soil; attribute vec3 place; varying vec4 vSoil; varying vec3 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSoil = soil; vPlace = place;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSoil; varying vec3 vPlace; uniform sampler2D grain; uniform vec3 own;')
+      .replace('#include <color_fragment>', `
+        float a = texture2D(grain, vPlace.xy * 0.21).z, b = texture2D(grain, vPlace.xy * 0.83).z, c = texture2D(grain, vPlace.xy * 3.1).z, d = vPlace.z;
+        float lie = 1.0 - smoothstep(-0.3, 0.07, d + (a - 0.45) * 0.42 + (b - 0.45) * 0.3);
+        vec3 land = mix(vec3(dot(vSoil.rgb, vec3(0.3, 0.59, 0.11))), vSoil.rgb, 0.7) * 0.62 * (0.42 + 0.5 * a + 0.45 * b + 0.35 * c);
+        vec2 dd = vec2(dFdx(d), dFdy(d)), px = dFdx(vPlace.xy), py = dFdy(vPlace.xy);
+        float unit = sqrt((dot(px, px) + dot(py, py)) * 0.5), off = abs(d - 0.1) / max(0.25, length(dd) / unit), line = 1.0 - smoothstep(0.013, 0.013 + unit * 1.2 + 0.004, off);
+        diffuseColor = vec4(mix(land, own, line), max(lie * vSoil.a * 0.94, line * 0.92));`);
+  };
+  m.customProgramCacheKey = () => 'site';
+  mats.set(color, m); return m;
 }
 
 /** `at` gives the point on the globe for a point of the territory's map, `h` above the ground. */
-export function pool(plots: Disc[], color: string, at: (x: number, y: number, h: number) => THREE.Vector3, h: number, ground: number = C.grass) {
-  const mean = plots.reduce((a, p) => a + p.r, 0) / plots.length, rim = mean * RIM, soft = plots.length > 1 ? mean * 0.13 : 1;
+export function pool(plots: Site[], color: string, at: (x: number, y: number, h: number) => THREE.Vector3, h: number) {
+  const mean = plots.reduce((a, p) => a + p.r, 0) / plots.length, rim = mean * RIM, soft = plots.length > 1 ? mean * 0.19 : 1;
   const far = (x: number, y: number) => { if (plots.length === 1) return Math.hypot(x - plots[0].x, y - plots[0].y) - plots[0].r; let s = 0; for (const p of plots) s += Math.exp(-(Math.hypot(x - p.x, y - p.y) - p.r) / soft); return -soft * Math.log(s); };
-  const pad = rim * 2.5, x0 = Math.min(...plots.map((p) => p.x - p.r)) - pad, x1 = Math.max(...plots.map((p) => p.x + p.r)) + pad, y0 = Math.min(...plots.map((p) => p.y - p.r)) - pad, y1 = Math.max(...plots.map((p) => p.y + p.r)) + pad;
+  const pad = rim * 2.2, x0 = Math.min(...plots.map((p) => p.x - p.r)) - pad, x1 = Math.max(...plots.map((p) => p.x + p.r)) + pad, y0 = Math.min(...plots.map((p) => p.y - p.r)) - pad, y1 = Math.max(...plots.map((p) => p.y + p.r)) + pad;
   const step = Math.max(Math.min(...plots.map((p) => p.r)) * 0.14, Math.max(x1 - x0, y1 - y0) / 70), nx = Math.ceil((x1 - x0) / step), ny = Math.ceil((y1 - y0) / step);
   const f = Array.from({ length: ny + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => far(x0 + i * step, y0 + j * step)));
   // a gap closed in on all sides is filled
   const open = new Set<number>([0]), todo = [0];
   while (todo.length) { const c = todo.pop()!, i = c % (nx + 1), j = (c - i) / (nx + 1); for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) { const k = b * (nx + 1) + a; if (a >= 0 && b >= 0 && a <= nx && b <= ny && f[b][a] > 0 && !open.has(k)) { open.add(k); todo.push(k); } } }
   f.forEach((row, j) => row.forEach((v, i) => { if (v > 0 && !open.has(j * (nx + 1) + i)) row[i] = -rim * 0.01; }));
-  const o = at((x0 + x1) / 2, (y0 + y1) / 2, 0), buf = () => ({ pos: [] as number[], nor: [] as number[], col: [] as number[], uv: [] as number[] }), body = buf(), own = buf();
-  const col = new THREE.Color(ground), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-  const tri = (b: typeof body, a: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, n: THREE.Vector3[], paint: THREE.Color | null) => {
-    const flip = e1.subVectors(c, a).cross(e2.subVectors(d, a)).dot(n[0]) < 0, v = flip ? [a, d, c] : [a, c, d], m = flip ? [n[0], n[2], n[1]] : n;
-    v.forEach((q, i) => { b.pos.push(q.x - o.x, q.y - o.y, q.z - o.z); b.nor.push(m[i].x, m[i].y, m[i].z); if (paint) b.col.push(paint.r, paint.g, paint.b); else b.col.push(1, 1, 1); b.uv.push(0.004, 0.002); });
+  const o = at((x0 + x1) / 2, (y0 + y1) / 2, 0), pos: number[] = [], nor: number[] = [], soil: number[] = [], place: number[] = [], index: number[] = [], known = new Map<number, number>();
+  const tones = plots.map((p) => new THREE.Color(p.ground ?? 0));
+  const corner = (i: number, j: number) => {
+    const key = j * (nx + 1) + i; let n = known.get(key); if (n !== undefined) return n;
+    n = pos.length / 3; known.set(key, n);
+    const x = x0 + i * step, y = y0 + j * step, v = at(x, y, h), up = v.clone().normalize(); pos.push(v.x - o.x, v.y - o.y, v.z - o.z); nor.push(up.x, up.y, up.z);
+    // its colour comes from the sites near by, the nearest most
+    let r = 0, g = 0, b = 0, a = 0, sum = 0;
+    plots.forEach((p, q) => { const w = Math.exp(-(Math.hypot(x - p.x, y - p.y) - p.r) / (mean * 0.14)); r += tones[q].r * w; g += tones[q].g * w; b += tones[q].b * w; a += (p.ground === undefined ? 0 : 1) * w; sum += w; });
+    soil.push(r / sum, g / sum, b / sum, a / sum); place.push(x / mean, y / mean, f[j][i] / mean); return n;
   };
-  const flat = (b: typeof body, poly: P[], paint: THREE.Color | null) => { if (poly.length < 3) return; const v = poly.map((p) => at(p[0], p[1], h)), n = v.map((q) => q.clone().normalize()); for (let i = 1; i < v.length - 1; i++) tri(b, v[0], v[i], v[i + 1], [n[0], n[i], n[i + 1]], paint); };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const X = x0 + i * step, Y = y0 + j * step, cell: P[] = [[X, Y, f[j][i]], [X + step, Y, f[j][i + 1]], [X + step, Y + step, f[j + 1][i + 1]], [X, Y + step, f[j + 1][i]]];
-    if (cell.every((c) => c[2] > rim)) continue;
-    flat(body, clip(cell, 0), col);
-    const all = clip(cell, rim); flat(own, clip(all, 0, true), null);
-    // the side of the edge, down into the ground
-    all.forEach((a, k) => {
-      const b = all[(k + 1) % all.length]; if (a[2] !== rim || b[2] !== rim) return;
-      const q = [a, b].map(([x, y]) => at(x, y, h)), low = [a, b].map(([x, y]) => at(x, y, -0.0006));
-      const n = [a, b].map(([x, y], z) => { const d = step * 0.2, gx = far(x + d, y) - far(x - d, y), gy = far(x, y + d) - far(x, y - d), l = Math.hypot(gx, gy) || 1; return at(x + (gx / l) * step, y + (gy / l) * step, h).sub(q[z]).normalize(); });
-      tri(own, q[0], q[1], low[0], [n[0], n[1], n[0]], null); tri(own, q[1], low[1], low[0], [n[1], n[1], n[0]], null);
-    });
+    if (Math.min(f[j][i], f[j][i + 1], f[j + 1][i], f[j + 1][i + 1]) > rim * 1.5) continue;
+    const q = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)]; index.push(q[0], q[2], q[1], q[0], q[3], q[2]);
   }
-  const g = new THREE.Group(), [paint, mine] = cityMats(color);
-  for (const m of [new THREE.Mesh(geometryOf(body), paint), new THREE.Mesh(geometryOf(own), mine)]) { m.receiveShadow = true; m.raycast = () => {}; g.add(m); }
-  g.position.copy(o);
-  return g;
+  const g = new THREE.BufferGeometry();
+  // which way round the cells lie depends on the map: the front is the side that looks up
+  const V = (n: number) => new THREE.Vector3().fromArray(pos, n * 3), [p0, p1, p2] = index, face = V(p1).sub(V(p0)).cross(V(p2).sub(V(p0)));
+  if (face.dot(o) < 0) index.reverse();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('soil', new THREE.Float32BufferAttribute(soil, 4)); g.setAttribute('place', new THREE.Float32BufferAttribute(place, 3)); g.setIndex(index);
+  const m = new THREE.Mesh(g, siteMat(color)); m.receiveShadow = true; m.raycast = () => {}; m.renderOrder = 1; m.position.copy(o);
+  return m;
 }

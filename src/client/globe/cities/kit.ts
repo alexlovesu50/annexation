@@ -3,8 +3,11 @@
 // Models stand on y = 0, look towards +Z (south, where the camera is), and are about 1 unit across.
 import * as THREE from 'three';
 import { KEPT } from '../../revive';
+import { masonry } from '../finish';
 
 export type V3 = [number, number, number];
+/** One corner of a ready-made triangle: where, which way it faces, its colour. */
+export interface Corner { p: V3; n: V3; c: V3 }
 /** Wall patterns: 1 office windows, 2 glass curtain, 3 flats with balconies, 4 old houses; 0 plain. */
 export type Win = 0 | 1 | 2 | 3 | 4;
 const FLOOR = 0.024, BAY = 0.022, COLS = 8, FLOORS = 64;
@@ -24,6 +27,8 @@ export class CityKit {
   dusk = 0.1;
   /** Radius of the plot it stands on. */
   room = 0;
+  /** Colour of the ground there. */
+  ground = 0;
   constructor(public rnd: () => number = rng(1)) {}
 
   /** Draw a part in the owner's colour. */
@@ -41,6 +46,8 @@ export class CityKit {
     const shade = b === this.own || this.dusk < 1e-5 ? 1 : 0.58 + 0.42 * Math.max(0, Math.min(1, y / this.dusk));   // the streets between the houses lie in shadow
     b.col.push(c[0] * shade, c[1] * shade, c[2] * shade); b.uv.push(u, w);
   }
+  /** A ready-made shape, `s` times its size. */
+  solid(corners: Corner[], s = 1) { for (const { p, n, c } of corners) this.v([p[0] * s, p[1] * s, p[2] * s], n, c, 0.004, 0.002); return this; }
   /** A flat face, counter-clockwise from outside. */
   face(hex: number, p: V3[], uv?: [number, number][]) {
     const [a, b, c] = p, e: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f: V3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -150,8 +157,8 @@ export class CityKit {
   }
   tree(kind: 'round' | 'pine' | 'palm' | 'acacia', x: number, z: number, s = 1) {
     return this.at(x, z, () => {
-      if (kind === 'pine') this.lathe(0x2f5d3a, [[0.022, 0.008], [0, 0.07]], 5);
-      else if (kind === 'round') this.lathe(this.rnd() < 0.5 ? 0x4f8a3c : 0x5f9a44, [[0.012, 0.006], [0.024, 0.026], [0.014, 0.046], [0, 0.052]], 5);
+      if (kind === 'pine') this.lathe(0x2c4a30, [[0.02, 0.006], [0.013, 0.032], [0.016, 0.03], [0.008, 0.054], [0.01, 0.052], [0, 0.076]], 7);
+      else if (kind === 'round') { const c = this.rnd() < 0.5 ? 0x3f6230 : 0x4d7038; this.box(0x5a4632, 0.004, 0.016, 0.004); this.lathe(c, [[0.006, 0.01], [0.02, 0.02], [0.022, 0.032], [0.012, 0.045], [0, 0.049]], 7, 0, 0, 0, 0, { flat: false }); this.ball(c, 0.012, 0.012, 0.03, 0.008, 6); }
       else if (kind === 'acacia') { this.box(0x6b5136, 0.006, 0.035, 0.006); this.lathe(0x6d8f3c, [[0.03, 0.034], [0.024, 0.044], [0, 0.048]], 6); }
       else {
         this.box(0x8a6b46, 0.006, 0.06, 0.006);
@@ -200,8 +207,8 @@ function walls() {
 let bodyMat: THREE.MeshStandardMaterial | null = null;
 const owned = new Map<string, THREE.MeshStandardMaterial>();
 export function cityMats(color: string) {
-  if (!bodyMat) { const [map, lights] = walls(); bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, map, emissive: 0xffffff, emissiveMap: lights, emissiveIntensity: 0.55, roughness: 0.72, metalness: 0.06 }); }
+  if (!bodyMat) { const [map, lights] = walls(); bodyMat = masonry(new THREE.MeshStandardMaterial({ vertexColors: true, map, emissive: 0xffffff, emissiveMap: lights, emissiveIntensity: 0.22, metalness: 0.05 })); }
   let own = owned.get(color);
-  if (!own) { own = new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.6, metalness: 0.05, emissive: new THREE.Color(color).multiplyScalar(0.12) }); owned.set(color, own); }
+  if (!own) { own = masonry(new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0x6f6a64), 0.3).multiplyScalar(0.62), vertexColors: true, metalness: 0.05 }), true); owned.set(color, own); }
   return [bodyMat, own] as const;
 }

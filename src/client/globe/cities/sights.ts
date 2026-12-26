@@ -1,6 +1,7 @@
 // The buildings each city is known by. Every one stands on y = 0 at the origin, front towards +Z, at the size it has
 // in a large city (towers up to about 0.8 high); the city scales them down while it is small.
 import type { CityKit, V3 } from './kit';
+import { massif } from './rock';
 
 const PI = Math.PI;
 const around = (n: number, r: number, f: (x: number, z: number, i: number) => void, a0 = 0) => { for (let i = 0; i < n; i++) f(Math.sin(a0 + (i * 2 * PI) / n) * r, Math.cos(a0 + (i * 2 * PI) / n) * r, i); };
@@ -179,7 +180,7 @@ export const SIGHTS = {
   stupa(k) { k.cyl(0xe9e4d6, 0.07, 0.068, 0.016, 0, 0, 0, 14); k.dome(0xfaf8f1, 0.056, 0, 0.016, 0, 0.8, 14); k.box(0xe7b23a, 0.026, 0.02, 0.026, 0, 0.058); for (const s of [0, 1, 2, 3]) k.at(0, 0, () => { for (const e of [-1, 1]) k.box(0x2a4c8c, 0.007, 0.004, 0.001, e * 0.006, 0.068, 0.0135); }, (s * PI) / 2); k.lathe(0xe7b23a, [[0.013, 0], [0.003, 0.05]], 8, 0, 0.078); k.cyl(0xf0c04a, 0.009, 0.002, 0.014, 0, 0.125, 0, 8); const F = [0x3a78c2, 0xf4f4f0, 0xd8432f, 0x3f9a55, 0xe8b93c]; for (let i = 0; i < 10; i++) { const a = i * 0.628; for (let j = 0; j < 4; j++) { const r = 0.02 + j * 0.024, y = 0.118 - j * 0.028; k.box(F[(i + j) % 5], 0.007, 0.007, 0.001, Math.sin(a) * r, y, Math.cos(a) * r, 0, { ry: a }); } } },
   pagodaNp(k) { k.box(0xa8664a, 0.09, 0.03, 0.09, 0, 0, 0, 0, { t: 0.9 }); [0.062, 0.046, 0.03].forEach((w, i) => { k.box(0x9c4f34, w, 0.04, w, 0, 0.03 + i * 0.044, 0, 4); k.hip(0x7b4a34, w * 1.9, 0.026, w * 1.9, 0, 0.062 + i * 0.044, 0, 0, 0.25); }); k.cyl(0xe8b93c, 0.006, 0.001, 0.03, 0, 0.172, 0, 6); },
   badshahi(k) { const r = 0xa94f3b, w = 0xf4f0e6; k.box(0xc78e70, 0.24, 0.01, 0.17, 0, 0, 0.03); k.box(r, 0.16, 0.05, 0.055, 0, 0, -0.03, 4); for (const [x, q] of [[0, 1], [-0.05, 0.78], [0.05, 0.78]]) k.onion(w, 0.026 * q, x, 0.05, -0.03, 12); for (const [x, z] of [[1, 0.11], [1, -0.055], [-1, 0.11], [-1, -0.055]]) { k.lathe(r, [[0.012, 0], [0.01, 0.17]], 8, x * 0.115, 0, z); k.dome(w, 0.011, x * 0.115, 0.17, z, 1.3, 8); } },
-  mountains(k) { for (const [x, z, r, h] of [[-0.12, 0, 0.13, 0.3], [0.06, -0.03, 0.16, 0.42], [0.2, 0.02, 0.11, 0.24]]) { k.lathe(0x7c8794, [[r, 0], [r * 0.52, h * 0.5]], 6, x, 0, z, 0, { flat: true, rot: x * 9 }); k.lathe(0xf5f9fc, [[r * 0.52, h * 0.5], [0, h]], 6, x, 0, z, 0, { flat: true, rot: x * 9 }); } },
+  mountains(k) { k.at(0.04, -0.02, () => k.solid(massif(5, 22, 16), 0.74), 0, 1, -0.02); },   // sunk a little: the globe curves away under the edge of a town
   // ---------- Southeast Asia and Oceania ----------
   watArun(k) { const c = 0xe9e0cc; const prang = (x: number, z: number, s: number) => k.at(x, z, () => { k.box(c, 0.075, 0.03, 0.075, 0, 0, 0, 0, { t: 0.82 }); k.box(0xd9c8a4, 0.055, 0.035, 0.055, 0, 0.03, 0, 0, { t: 0.75 }); k.lathe(c, [[0.027, 0], [0.023, 0.07], [0.014, 0.15], [0.004, 0.19]], 8, 0, 0.065); k.cyl(0xe8b93c, 0.004, 0.0005, 0.04, 0, 0.25, 0, 5); }, 0, s); prang(0, 0, 1); for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) prang(x * 0.07, z * 0.07, 0.42); },
   goldStupa(k) { const g = 0xf0b72f; k.box(0xe9ddc0, 0.16, 0.012, 0.16); k.lathe(g, [[0.066, 0], [0.058, 0.018], [0.045, 0.03], [0.04, 0.06], [0.022, 0.085], [0.013, 0.12], [0.004, 0.18], [0, 0.21]], 12, 0, 0.012); around(8, 0.068, (x, z) => k.cyl(g, 0.01, 0.0005, 0.042, x, 0.012, z, 6)); },
