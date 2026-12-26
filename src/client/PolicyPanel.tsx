@@ -200,7 +200,7 @@ function Cash({ p }: { p: Player }) {
   return (
     <div className="cash">
       <div className="kv">
-        <span>{'In the treasury'}</span><b data-notr>{p.res.dev}</b>
+        <span>{'In the treasury'}</span><b data-notr>{r1(p.res.dev)}</b>
         <span data-tip="Your industry can only make so much in a turn: a quarter more than your output (twice, for a military power). What you buy beyond that comes from abroad in haste: dearer, up to double, and it pushes prices up.">{'Bought this turn'}</span><b data-notr style={over > 1 ? { color: '#facc15' } : undefined}>{r1(spent)} / {r1(room)}</b>
       </div>
       <div className="meter"><b style={{ width: `${Math.min(100, (100 * spent) / room)}%`, background: over > 1 ? '#facc15' : 'var(--ok, #4ade80)' }} /></div>

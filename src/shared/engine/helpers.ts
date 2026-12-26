@@ -106,7 +106,7 @@ export function pay(p: Player, cost: Partial<Res>, what: string) {
 /** Pay an amount already in today's money (bonds, gold, shares). */
 export function payNominal(p: Player, cost: Partial<Res>, what: string) {
   for (const k of Object.keys(cost) as ResKey[]) {
-    if (p.res[k] + 1e-9 < (cost[k] ?? 0)) fail(`Not enough ${k} for ${what} (need ${cost[k]}, have ${p.res[k]})`);
+    if (p.res[k] + 1e-9 < (cost[k] ?? 0)) fail(`Not enough ${k} for ${what} (need ${Math.round(cost[k]! * 10) / 10}, have ${Math.floor(p.res[k] * 10 + 1e-6) / 10})`);
   }
   for (const k of Object.keys(cost) as ResKey[]) p.res[k] = k === 'dev' ? money(p.res[k] - (cost[k] ?? 0)) : p.res[k] - (cost[k] ?? 0);
 }

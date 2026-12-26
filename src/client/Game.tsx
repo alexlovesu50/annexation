@@ -538,7 +538,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
     const food = k === 'grain' && s.turn > 0 ? { need: foodNeed(s, p.id), target: foodReserveTarget(s, p.id) } : null;
     const sh = shorts[k] ?? (food && p.hunger ? { need: p.hunger, at: s.turn } : undefined), low = (k === 'dev' && dueNow > p.res.dev) || (!!food && p.res[k] < food.target);
     return (
-      <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} aria-label={`${label} ${p.res[k]}`} data-tip={(RES_HELP[k].startsWith(label) ? RES_HELP[k] : `${label}: ${RES_HELP[k]}`) + (low && k === 'dev' ? `\nUpkeep due now: ${dueNow} — you are ${dueNow - p.res.dev} short.` : '') + (food ? `
+      <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} aria-label={`${label} ${compact(p.res[k])}`} data-tip={(RES_HELP[k].startsWith(label) ? RES_HELP[k] : `${label}: ${RES_HELP[k]}`) + (low && k === 'dev' ? `\nUpkeep due now: ${dueNow} — you are ${compact(dueNow - p.res.dev)} short.` : '') + (food ? `
 🌾 Your people eat ${food.need} a turn; a secure reserve is ${food.target} (${RESERVE_TURNS} turns).${p.hunger ? ` Hunger: ${p.hunger} short last turn — import grain.` : p.res.grain < food.target ? ' Reserve is low.' : ''}` : '')}>
         <Icon n={k} size={17} /><b><Odo value={p.res[k]} format={compact} /></b>
         {sh && shorts[k] && <i key={sh.at} className="shortbubble">{sh.need > 0 ? `need +${sh.need}` : 'need more'}</i>}
@@ -650,7 +650,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   }
   if (s.phase === 'econ_upkeep') {
     parts.push(<div key="up" className="section"><h3><Icon n="upkeep" size={14} />Upkeep</h3>
-      <p style={{ margin: 0, fontSize: 13 }}>{p.upkeepPaid ? 'Paid.' : `Due: ${upkeepOf(s, p.id)} money (you have ${p.res.dev}). Select units on the map and disband them until you can pay.`}</p></div>);
+      <p style={{ margin: 0, fontSize: 13 }}>{p.upkeepPaid ? 'Paid.' : `Due: ${upkeepOf(s, p.id)} money (you have ${compact(p.res.dev)}). Select units on the map and disband them until you can pay.`}</p></div>);
   }
   if (s.phase === 'econ_purchase') {
     if (p.capitalGeneral) parts.push(<div key="cap" className="section"><h3><Icon n="flag" size={14} />Capital</h3><button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button></div>);
@@ -1132,7 +1132,7 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
   const fmt = (b: GameState['trades'][number]['give']) => {
     const res = TRADED.filter((k) => b.res[k]);
     return <span className="tradeitems">
-      {res.map((k) => <span key={k} className="iconline" data-notr><Icon n={k} />{b.res[k]}</span>)}
+      {res.map((k) => <span key={k} className="iconline" data-notr><Icon n={k} />{compact(b.res[k]!)}</span>)}
       {b.units.length > 0 && <span>{`${b.units.length} units`}</span>}
       {b.cities.map((c) => <span key={c.tile}>{`${c.count} cities in ${TILES[c.tile].name}`}</span>)}
       {!res.length && !b.units.length && !b.cities.length && <span>nothing</span>}
@@ -1163,7 +1163,7 @@ function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: num
       <div className="section"><h3><Icon n="trade" size={14} />New offer</h3>
         {!open && <span className="muted" style={{ fontSize: 13 }}>Trading opens during the economic phase.</span>}
         <select value={to} onChange={(e) => setTo(e.target.value)}>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
-        {(() => { const o = s.players.find((x) => x.id === to); return o ? <span className="muted iconline" style={{ fontSize: 12, gap: 8 }}>They hold: {TRADED.map((k) => <span key={k} className="iconline"><Icon n={k} />{o.res[k]}</span>)}</span> : null; })()}
+        {(() => { const o = s.players.find((x) => x.id === to); return o ? <span className="muted iconline" style={{ fontSize: 12, gap: 8 }}>They hold: {TRADED.map((k) => <span key={k} className="iconline"><Icon n={k} />{compact(o.res[k])}</span>)}</span> : null; })()}
         <div className="buildgrid">
           <b style={{ fontSize: 12 }}>You give</b><span />
           {TRADED.map((k) => <div key={k} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k === 'dev' ? 'money' : k}</span>

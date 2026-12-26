@@ -308,7 +308,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
           <Row k="Oil produced last turn" v={`${finOf(p).lastIncome?.oil ?? 0}`} />
           {l && l.bought > 0 && <Row k="Bought abroad" v={`${l.bought.toFixed(1)} · −${l.cost.toFixed(1)}`} warn />}
           {l && l.sold > 0 && <Row k="Sold abroad" v={`${l.sold.toFixed(1)} · +${l.revenue.toFixed(1)}`} />}
-          {e.plants.nuclear > 0 && <Row k="Uranium per turn" v={`${Math.ceil(e.plants.nuclear / 2)} (${p.res.uranium})`} warn={p.res.uranium < Math.ceil(e.plants.nuclear / 2)} />}
+          {e.plants.nuclear > 0 && <Row k="Uranium per turn" v={`${Math.ceil(e.plants.nuclear / 2)} (${Math.round(p.res.uranium * 10) / 10})`} warn={p.res.uranium < Math.ceil(e.plants.nuclear / 2)} />}
           {e.plants.renewable > 0 && <Row k="Weather for solar & wind" v={`${Math.round(weatherFactor(s, p) * 100)}%`} />}
         </div>
         <div className="fin-row"><span data-tip="Oil kept back; anything above it is offered on the world market">{'Reserve to keep (turns)'}</span>

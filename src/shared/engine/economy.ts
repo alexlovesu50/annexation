@@ -74,7 +74,7 @@ export function setSubphase(s: GameState, phase: GameState['phase']) {
     for (const p of activeHumans(s)) {
       const due = upkeepOf(s, p.id);
       if (payUpkeep(s, p)) p.ready = true;
-      else systemChat(s, `Upkeep due: ${due} money, you have ${p.res.dev}. Disband units until you can pay.`, [p.id]);
+      else systemChat(s, `Upkeep due: ${due} money, you have ${Math.round(p.res.dev * 10) / 10}. Disband units until you can pay.`, [p.id]);
     }
   }
 }
