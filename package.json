@@ -10,7 +10,7 @@
     "dev:client": "vite",
     "build": "vite build",
     "start": "tsx src/server/index.ts",
-    "gen:map": "tsx scripts/gen-map.ts",
+    "gen:map": "tsx scripts/gen-map.ts && tsx scripts/name-tiles.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

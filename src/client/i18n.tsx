@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { KO } from './i18n-ko';
 import { UNITS } from '../shared/data';
+import { partIn, seaIn } from './places';
 import { translator } from '../shared/phrases';
 import type { UnitType } from '../shared/types';
 
@@ -31,7 +32,7 @@ export async function loadLang(lang = getLang()) {
   p.tr = translator(m.WORDS, m.ROWS, { list: lang === 'zh' ? '、' : ', ', word: (x) => {
     const unit = Object.hasOwn(UNITS, x) ? UNITS[x as UnitType].name : undefined;
     if (unit) return m.WORDS[unit];
-    if (!/ — /.test(x) && !Object.hasOwn(m.COUNTRY, x) && !Object.hasOwn(m.SEA, x.replace(/ (\d+|[IVXL]+)$/, ''))) return undefined;
+    if (!/ — /.test(x) && !Object.hasOwn(m.COUNTRY, x) && !Object.hasOwn(m.SEA, x.replace(/ (\d+|[IVXL]+)$/, '')) && !seaIn(x, lang)) return undefined;
     const place = placeName(x, lang);
     return place === x ? undefined : place;
   } });
@@ -91,8 +92,13 @@ const SEA: Record<string, string> = {
 /** A tile name split for display: the country (or sea) and the part of it. */
 export function placeParts(name: string, lang = getLang()): { main: string; sub?: string } {
   const [country, part] = name.split(' — ');
+  if (lang === 'en') return { main: country, sub: part };
+  const named = part && partIn(part, lang), water = seaIn(country, lang);
   const names = lang === 'ko' ? { country: COUNTRY, region: REGION, sea: SEA } : pack?.lang === lang ? pack : null;
-  if (!names) return { main: country, sub: part };
+  if (!names) return { main: water ?? country, sub: named ?? part };
+  if (water) return { main: water, sub: named };
+  if (named) return { main: names.sea[country] ?? names.country[country] ?? country, sub: named };
+  // names from before the regions had their own (old saved news): "West 2", "Indian Ocean VII"
   const sea = name.match(/^(.*?)(?: (\d+|[IVXL]+))?$/);
   if (sea && names.sea[sea[1]]) return { main: names.sea[sea[1]] + (sea[2] ? ' ' + sea[2] : '') };
   let sub: string | undefined;
@@ -270,7 +276,7 @@ function tr(text: string): string {
   const hit = KO[text];
   if (hit !== undefined) return hit;
   for (const [re, f] of PATTERNS) { const m = text.match(re); if (m) return f(...m); }
-  if (COUNTRY[text.split(' — ')[0]] || SEA[text.replace(/ \d+$/, '')]) {
+  if (COUNTRY[text.split(' — ')[0]] || SEA[text.split(' — ')[0].replace(/ (\d+|[IVXL]+)$/, '')] || seaIn(text.split(' — ')[0], 'ko')) {
     const p = placeName(text, 'ko');
     if (p !== text) return p;
   }

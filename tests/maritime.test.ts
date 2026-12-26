@@ -114,7 +114,7 @@ describe('the seas', () => {
 
   it('patrols drive pirates out; unwatched hot spots grow', () => {
     const s = play(9, 'econ_purchase');
-    const hot = TILES.find((t) => PIRATE_WATERS[t.name])!.id;
+    const hot = TILES.find((t) => PIRATE_WATERS[t.id])!.id;
     const before = piracyAt(s, hot);
     maritimeTurn(s);
     expect(piracyAt(s, hot)).toBeGreaterThan(before);

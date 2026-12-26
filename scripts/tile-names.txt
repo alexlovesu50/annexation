@@ -1,0 +1,349 @@
+# id | name | a point (lon,lat) that must lie in the tile, for land
+# ---- Canada
+3|Canada — Northwest Territories|-114.4,62.5
+4|Canada — Labrador|-62,54
+5|Canada — New Brunswick|-66.5,46.5
+6|Canada — Manitoba|-97.1,52
+7|Canada — Nunavut|-96,64.3
+8|Canada — Saskatchewan|-106,54
+9|Canada — British Columbia|-122.5,53.9
+10|Canada — Ontario|-80,46.5
+11|Canada — Yukon|-135,62
+12|Canada — Quebec|-73,55
+13|Canada — Banks Island|-121.5,72.8
+14|Canada — Victoria Island|-110,71
+15|Canada — Melville Island|-111,75.5
+16|Canada — Prince of Wales Island|-99,72.6
+17|Canada — Devon Island|-88,75.3
+18|Canada — Somerset Island|-93.5,73.2
+19|Canada — Baffin Island|-70,68
+20|Canada — Ellesmere Island|-80,77
+21|Canada — Southampton Island|-84.5,64.5
+22|Canada — Newfoundland|-56,48.8
+# ---- USA
+23|USA — Alaska|-147.7,64.8
+24|USA — Western Alaska|-161.8,60.8
+25|USA — Hawaii|-155.5,19.6
+26|USA — California|-119.5,37
+27|USA — New York|-75,42.8
+28|USA — Texas|-98,31
+29|USA — Iowa|-95.5,42.5
+30|USA — Kentucky|-85,37.6
+31|USA — Colorado|-105.5,39
+32|USA — St. Lawrence Island|-170,63.4
+# ---- Kazakhstan, Indonesia
+33|Kazakhstan — Karaganda|73.1,49.8
+34|Kazakhstan — Aktobe|57.2,50.2
+37|Indonesia — Sumatra|101.5,0
+38|Indonesia — Java|110.5,-7.2
+39|Indonesia — Kalimantan|114,-1
+40|Indonesia — Sulawesi|120,-2
+41|Indonesia — Papua|138.5,-4
+# ---- Argentina, Chile, Brazil
+42|Argentina — Río Negro|-67,-40
+43|Argentina — Buenos Aires|-59.5,-35.5
+44|Argentina — Tierra del Fuego|-68,-54.3
+45|Chile — Santiago|-70.7,-33.5
+46|Chile — Magallanes|-70,-54
+91|Brazil — Mato Grosso|-55.5,-13
+92|Brazil — Amazonas|-65,-4
+93|Brazil — Pará|-53,-4
+94|Brazil — Bahia|-41.7,-12.3
+95|Brazil — São Paulo|-48.5,-22
+# ---- Russia
+54|Russia — Kaliningrad|21.3,54.7
+55|Russia — Moscow|37.6,55.75
+56|Russia — Chukotka|175,66
+57|Russia — Mirny|114,62.6
+58|Russia — Novosibirsk|82,55.2
+59|Russia — Oymyakon|143,63.4
+60|Russia — Irkutsk|104.3,53
+61|Russia — Khanty-Mansi|66,61.5
+62|Russia — Norilsk|89,69
+63|Russia — Khabarovsk|135,49.5
+64|Russia — Kamchatka|159,55
+65|Russia — Yakutsk|129.5,62.3
+66|Russia — Perm|56.3,58
+67|Russia — Krasnoyarsk|92.9,56.2
+68|Russia — Volgograd|44.4,49.3
+69|Russia — Karelia|33,63
+70|Russia — Amur|124.7,55.1
+71|Russia — Yamal|77,66.5
+72|Russia — Komi|51,62
+73|Russia — Evenkia|101,65
+74|Russia — Magadan|151,61.5
+75|Russia — Novaya Zemlya|55,72
+76|Russia — New Siberian Islands|141,75.3
+77|Russia — Sakhalin|142.9,50.5
+# ---- others
+80|Norway — Oslo|10.5,60.2
+81|Norway — Svalbard|16,77.7
+82|Greenland — Nuuk|-50,65
+83|Greenland — Scoresbysund|-26,71.5
+84|Greenland — Thule|-66,77
+109|France — French Guiana|-53,4
+110|France — Paris|2.4,48.8
+163|India — Delhi|77.2,28.6
+164|India — West Bengal|88,23.2
+201|New Zealand — Otago|169.5,-45.2
+202|New Zealand — Auckland|175,-37.3
+203|Australia — Western Australia|120,-26
+204|Australia — New South Wales|147,-32.5
+205|Australia — Northern Territory|132,-19
+206|Australia — South Australia|134.5,-29.5
+207|Australia — Queensland|143,-22.5
+209|China — Heilongjiang|126.6,46.5
+210|China — Xinjiang|85.5,42
+211|China — Sichuan|104.5,30
+212|China — Qinghai|97.5,36.5
+213|China — Shanghai|120.8,31.2
+214|China — Tibet|89,32
+215|China — Beijing|116.4,40.2
+223|Philippines — Luzon|121,16.5
+224|Philippines — Mindanao|125,7.8
+225|Malaysia — Kuala Lumpur|101.8,3.2
+226|Malaysia — Sarawak|113.5,2.5
+233|Japan — Tokyo|139.2,35.8
+234|Japan — Hokkaido|143,43.3
+# ---- seas
+252|Chukchi Sea — off Alaska
+253|Beaufort Sea — off Alaska
+254|Beaufort Sea — off Yukon
+255|Beaufort Sea — off Banks Island
+256|Baffin Bay — off Ellesmere Island
+257|Baffin Bay — off Baffin Island
+258|Denmark Strait
+259|Greenland Sea
+260|Norwegian Sea — off Jan Mayen
+261|Norwegian Sea — off Bear Island
+262|Barents Sea — off Norway
+263|Barents Sea — off Murmansk
+264|Barents Sea — off Novaya Zemlya
+265|Kara Sea — off Novaya Zemlya
+266|Kara Sea — off Yamal
+267|Laptev Sea
+268|East Siberian Sea — off New Siberian Islands
+269|East Siberian Sea — off Chukotka
+270|Chukchi Sea — off Wrangel Island
+271|Bering Sea — off Alaska
+272|Gulf of Alaska — off Kodiak Island
+273|Gulf of Alaska — off Haida Gwaii
+274|Foxe Basin
+275|Hudson Bay
+276|Labrador Sea
+277|Irminger Sea
+278|North Atlantic — off Iceland
+279|North Atlantic — off Rockall
+280|North Sea
+281|Bering Sea — off Kamchatka
+282|Bering Sea — off Chukotka
+283|Bering Sea — off Pribilof Islands
+284|North Pacific — off Aleutian Islands
+285|North Pacific — off Kodiak Island
+286|North Pacific — off British Columbia
+287|North Atlantic — off Nova Scotia
+288|North Atlantic — Grand Banks
+289|North Atlantic — Flemish Cap
+290|North Atlantic — Mid-Atlantic Ridge
+291|North Atlantic — off Galicia
+292|East Sea
+293|Sea of Okhotsk
+294|North Pacific — off Kuril Islands
+295|North Pacific — Emperor Seamounts
+296|North Pacific — off Adak Island
+297|North Pacific — off Kauai
+298|North Pacific — Pacific Garbage Patch
+299|North Pacific — off San Francisco
+300|North Pacific — off Los Angeles
+301|North Atlantic — off Cape Hatteras
+302|North Atlantic — off Bermuda
+303|Sargasso Sea
+304|North Atlantic — Atlantis Massif
+305|North Atlantic — off Azores
+306|North Atlantic — off Madeira
+307|Mediterranean — off Cyprus
+308|North Pacific — off Izu Islands
+309|North Pacific — off Honshu
+310|North Pacific — Shatsky Rise
+311|North Pacific — Hess Rise
+312|North Pacific — off Midway Atoll
+313|North Pacific — off Johnston Atoll
+314|North Pacific — off Hawaii
+315|North Pacific — Clarion Fracture Zone
+316|North Pacific — off Baja California
+317|North Pacific — off Revillagigedo Islands
+318|North Atlantic — off Bahamas
+319|North Atlantic — Bermuda Triangle
+320|North Atlantic — Kane Fracture Zone
+321|North Atlantic — Fifteen-Twenty Fracture Zone
+322|North Atlantic — off Cape Verde
+323|Red Sea
+324|Arabian Sea — off Oman
+325|Bay of Bengal — off Bangladesh
+326|South China Sea — off Hong Kong
+327|Philippine Sea — off Okinawa
+328|Philippine Sea — off Iwo Jima
+329|North Pacific — off Minamitorishima
+330|North Pacific — off Wake Island
+331|North Pacific — Mid-Pacific Mountains
+332|North Pacific — off French Frigate Shoals
+333|North Pacific — off Palmyra Atoll
+334|North Pacific — off Kiritimati
+335|North Pacific — Clarion-Clipperton Zone
+336|North Pacific — Clipperton Fracture Zone
+337|North Pacific — off Clipperton Island
+338|North Pacific — off Acapulco
+339|North Pacific — off El Salvador
+340|Caribbean — off Nicaragua
+341|North Atlantic — off French Guiana
+342|North Atlantic — off Fortaleza
+343|North Atlantic — off Sierra Leone
+344|Arabian Sea — off Socotra
+345|Arabian Sea — off Maldives
+346|Bay of Bengal — off Andaman Islands
+347|Andaman Sea
+348|South China Sea — off Natuna Islands
+349|South China Sea — off Borneo
+350|Philippine Sea — off Mindanao
+351|North Pacific — off Yap
+352|North Pacific — off Chuuk
+353|North Pacific — off Bikini Atoll
+354|North Pacific — off Marshall Islands
+355|North Pacific — off Howland Island
+356|South Pacific — off Line Islands
+357|South Pacific — off Caroline Atoll
+358|South Pacific — off Marquesas Islands
+359|South Pacific — Marquesas Fracture Zone
+360|South Pacific — Galápagos Fracture Zone
+361|South Pacific — East Pacific Rise
+362|South Pacific — off Galápagos Islands
+363|South Atlantic — off Fernando de Noronha
+364|South Atlantic — off Ascension Island
+365|Gulf of Guinea
+366|Indian Ocean — off Zanzibar
+367|Indian Ocean — off Somalia
+368|Indian Ocean — off Seychelles
+369|Indian Ocean — off Chagos Islands
+370|Indian Ocean — Ninety East Ridge
+371|Karimata Strait
+372|Banda Sea
+373|Bismarck Sea
+374|South Pacific — off Nauru
+375|South Pacific — off Tarawa
+376|South Pacific — off Phoenix Islands
+377|South Pacific — off Cook Islands
+378|South Pacific — off Tahiti
+379|South Pacific — off Tuamotu Islands
+380|South Pacific — Pukapuka Ridges
+381|South Pacific — Garrett Fracture Zone
+382|South Pacific — Bauer Basin
+383|South Pacific — off Peru
+384|South Atlantic — off Salvador
+385|South Atlantic — off Trindade Island
+386|South Atlantic — Mid-Atlantic Ridge
+387|South Atlantic — off Saint Helena
+388|Indian Ocean — off Madagascar
+389|Indian Ocean — off Mauritius
+390|Indian Ocean — off Diego Garcia
+391|Indian Ocean — Central Indian Basin
+392|Indian Ocean — off Cocos Islands
+393|Indian Ocean — off Christmas Island
+394|Timor Sea
+395|Arafura Sea
+396|Coral Sea — Great Barrier Reef
+397|Coral Sea — off Vanuatu
+398|South Pacific — off Wallis and Futuna
+399|South Pacific — off Tonga
+400|South Pacific — off Rarotonga
+401|South Pacific — off Austral Islands
+402|South Pacific — off Gambier Islands
+403|South Pacific — off Pitcairn Island
+404|South Pacific — off Easter Island
+405|South Pacific — off Sala y Gómez
+406|South Pacific — off Desventuradas Islands
+407|South Pacific — off Antofagasta
+408|South Atlantic — off Porto Alegre
+409|South Atlantic — Rio Grande Rise
+410|South Atlantic — Brazil Basin
+411|South Atlantic — South Atlantic Gyre
+412|South Atlantic — Walvis Ridge
+413|South Atlantic — off Cape Town
+414|Indian Ocean — off Durban
+415|Indian Ocean — off Réunion
+416|Indian Ocean — off Rodrigues
+417|Indian Ocean — Central Indian Ridge
+418|Indian Ocean — Broken Ridge
+419|Indian Ocean — off Perth
+420|Coral Sea — off New Caledonia
+421|South Pacific — off Norfolk Island
+422|South Pacific — off Kermadec Islands
+423|South Pacific — Louisville Ridge
+424|South Pacific — Maria Theresa Reef
+425|South Pacific — Southwest Pacific Basin
+426|South Pacific — Agassiz Fracture Zone
+427|South Pacific — Foundation Seamounts
+428|South Pacific — Roggeveen Basin
+429|South Pacific — Chile Rise
+430|South Pacific — off Juan Fernández Islands
+431|South Atlantic — off Valdés Peninsula
+432|South Atlantic — off Mar del Plata
+433|South Atlantic — Zapiola Rise
+434|South Atlantic — Argentine Basin
+435|South Atlantic — off Tristan da Cunha
+436|South Atlantic — off Gough Island
+437|South Atlantic — Cape Basin
+438|Indian Ocean — off Cape Agulhas
+439|Indian Ocean — off Prince Edward Islands
+440|Indian Ocean — off Crozet Islands
+441|Indian Ocean — Southwest Indian Ridge
+442|Indian Ocean — off Amsterdam Island
+443|Indian Ocean — off Saint Paul Island
+444|Indian Ocean — Diamantina Deep
+445|Indian Ocean — off Cape Leeuwin
+446|Great Australian Bight
+447|Indian Ocean — off Kangaroo Island
+448|Tasman Sea — off Tasmania
+449|Tasman Sea — off New Zealand
+450|South Pacific — off Chatham Islands
+451|South Pacific — Hikurangi Plateau
+452|Southern Ocean — Bollons Seamount
+453|Southern Ocean — Udintsev Fracture Zone
+454|Southern Ocean — Eltanin Fracture Zone
+455|Southern Ocean — Point Nemo
+456|Southern Ocean — Pacific-Antarctic Ridge
+457|Southern Ocean — Southeast Pacific Basin
+458|Southern Ocean — off Strait of Magellan
+459|Southern Ocean — off Falklands
+460|Southern Ocean — Falkland Plateau
+461|Southern Ocean — off South Georgia
+462|Southern Ocean — off South Sandwich Islands
+463|Southern Ocean — America-Antarctic Ridge
+464|Southern Ocean — off Bouvet Island
+465|Southern Ocean — Atlantic-Indian Ridge
+466|Southern Ocean — Andrew Bain Fracture Zone
+467|Southern Ocean — off Marion Island
+468|Southern Ocean — off Possession Island
+469|Southern Ocean — off Kerguelen
+470|Southern Ocean — off Heard Island
+471|Southern Ocean — Kerguelen Plateau
+472|Southern Ocean — Australian-Antarctic Basin
+473|Southern Ocean — Southeast Indian Ridge
+474|Southern Ocean — Australian-Antarctic Discordance
+475|Southern Ocean — South Tasman Rise
+476|Southern Ocean — off Macquarie Island
+477|Southern Ocean — off Auckland Islands
+478|Southern Ocean — off Campbell Island
+479|Southern Ocean — off Antipodes Islands
+480|Mediterranean — off Mallorca
+481|Mediterranean — off Malta
+482|Black Sea
+483|Caspian Sea
+484|Baltic Sea
+485|Gulf of Mexico — off Texas
+486|Bay of Biscay
+487|Gulf of Mexico — off Florida
+488|Caribbean — off Cayman Islands
+489|Caribbean — off Guadeloupe
+490|South China Sea — off Luzon
+491|South China Sea — off Da Nang
+492|Yellow Sea

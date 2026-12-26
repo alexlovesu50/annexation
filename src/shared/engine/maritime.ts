@@ -7,22 +7,22 @@ import type { GameState, MarineKind, Player, SeaLane } from '../types';
 import { check, getPlayer, log, money, newId, pay, priceOf, systemChat } from './helpers';
 import { adjustRelation, alliesOf, inForce, relationOf, sanctioned } from './worldrules';
 
-// ---------- what the seas hold (fixed geography, the same in every game) ----------
-const OIL_SEAS: Record<string, number> = {
-  'North Sea': 2, 'Gulf of Mexico': 2, 'Gulf of Mexico II': 2, 'Gulf of Mexico III': 1, 'Caspian Sea': 2, 'Arabian Sea': 1,
-  'South China Sea': 1, 'South China Sea II': 1, 'South China Sea III': 1, 'Caribbean': 1, 'Bering Sea': 1, 'Sea of Okhotsk': 1,
-  'East Sea': 1, 'Yellow Sea': 1, 'Mediterranean V': 1, 'Bay of Bengal': 1, 'South Atlantic II': 1, 'Gulf of Alaska': 1,
+// ---------- what the seas hold (fixed geography, the same in every game; by tile, names in mapdata.json) ----------
+const OIL_SEAS: Record<number, number> = {
+  280: 2, 485: 2, 487: 2, 488: 1, 483: 2, 324: 1, 326: 1, 348: 1, 349: 1, 340: 1,
+  281: 1, 293: 1, 292: 1, 492: 1, 486: 1, 325: 1, 364: 1, 272: 1,
 };
-const RICH_FISH: Record<string, number> = {
-  'Bering Sea': 3, 'Sea of Okhotsk': 3, 'North Sea': 3, 'East Sea': 3, 'Yellow Sea': 2, 'South China Sea': 2, 'Gulf of Alaska': 3,
-  'North Atlantic': 3, 'Baltic Sea': 2, 'Bay of Bengal': 2, 'Arabian Sea': 2, 'Coral Sea': 2, 'Caribbean': 2, 'Mediterranean': 2,
+const RICH_FISH: Record<number, number> = {
+  281: 3, 293: 3, 280: 3, 292: 3, 492: 2, 326: 2, 272: 3, 276: 3, 484: 2, 325: 2,
+  324: 2, 396: 2, 340: 2, 307: 2,
 };
 /** Piracy hot spots and how bad they get when no one patrols (0-1). */
-export const PIRATE_WATERS: Record<string, number> = {
-  'Arabian Sea': 0.6, 'Arabian Sea II': 0.45, 'Red Sea': 0.5, 'Indian Ocean': 0.3, 'Bay of Bengal': 0.3, 'Bay of Bengal II': 0.25,
-  'South China Sea': 0.35, 'South China Sea II': 0.4, 'South China Sea IV': 0.3, 'Caribbean': 0.3, 'Caribbean II': 0.25,
-  'South Atlantic II': 0.35, 'Gulf of Mexico III': 0.15,
+export const PIRATE_WATERS: Record<number, number> = {
+  324: 0.6, 344: 0.45, 323: 0.5, 347: 0.3, 325: 0.3, 346: 0.25, 326: 0.35, 348: 0.4, 490: 0.3, 340: 0.3,
+  489: 0.25, 364: 0.35, 488: 0.15,
 };
+/** The Arctic and Southern Oceans: thin fishing. */
+const POLAR = (t: number) => (t >= 252 && t <= 270) || t === 274 || t === 431 || (t >= 452 && t <= 479);
 const hash = (n: number) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 13; x = Math.imul(x, 1274126177) >>> 0; return (x ^ (x >>> 16)) / 4294967296; };
 let coast: boolean[] | null = null;
 const coastal = (t: number) => (coast ??= TILES.map((x) => x.kind === 'sea' && x.neighbors.some((n) => !isSea(n))))[t];
@@ -37,9 +37,9 @@ export function marineOf(t: number): MarineRes {
     if (T.kind !== 'sea') m = { fish: 0, oil: 0 };
     else {
       const h = hash(t);
-      const fish = RICH_FISH[T.name] ?? (coastal(t) ? 1 + (h < 0.35 ? 1 : 0) : h < 0.25 ? 1 : 0);
-      const oil = OIL_SEAS[T.name] ?? (coastal(t) && hash(t + 7919) < 0.12 ? 1 : 0);
-      m = { fish: /Arctic|Southern/.test(T.name) && !RICH_FISH[T.name] ? Math.min(fish, 1) : fish, oil };
+      const fish = RICH_FISH[t] ?? (coastal(t) ? 1 + (h < 0.35 ? 1 : 0) : h < 0.25 ? 1 : 0);
+      const oil = OIL_SEAS[t] ?? (coastal(t) && hash(t + 7919) < 0.12 ? 1 : 0);
+      m = { fish: POLAR(t) && !RICH_FISH[t] ? Math.min(fish, 1) : fish, oil };
     }
     marineCache.set(t, m);
   }
@@ -179,7 +179,7 @@ export function escorted(s: GameState, owner: string, t: number) {
   const friends = new Set([owner, ...alliesOf(s, owner)]);
   return [...nv.keys()].some((o) => friends.has(o));
 }
-export const piracyAt = (s: GameState, t: number) => s.piracy?.[t] ?? (PIRATE_WATERS[TILES[t].name] ?? 0) * 0.6;
+export const piracyAt = (s: GameState, t: number) => s.piracy?.[t] ?? (PIRATE_WATERS[t] ?? 0) * 0.6;
 /** Chance a lane loses a ship to pirates this turn. */
 export function laneRisk(s: GameState, owner: string, lane: SeaLane) {
   let safe = 1;
@@ -200,7 +200,7 @@ export function maritimeTurn(s: GameState) {
   s.piracy ??= {};
   const tf = inForce(s, 'maritime_task_force');
   for (let t = 0; t < TILES.length; t++) {
-    const base = PIRATE_WATERS[TILES[t].name];
+    const base = PIRATE_WATERS[t];
     if (!base) continue;
     const cur = piracyAt(s, t);
     const patrols = navies(s, t).size;
