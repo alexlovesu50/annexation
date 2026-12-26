@@ -2,6 +2,7 @@
 // weather (overcast, rain, snow, fog, storms with lightning) and filmic post-processing.
 import * as THREE from 'three';
 import { KEPT } from './revive';
+import { onTouch } from './globe/pace';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -37,6 +38,9 @@ export class Atmosphere {
   readonly sun = new THREE.DirectionalLight(0xffffff, 3);
   readonly hemi = new THREE.HemisphereLight(0xbfd8ff, 0x5a4a38, 0.5);
   readonly moon = new THREE.DirectionalLight(0x9fb4ff, 0);
+  /** Phones draw the scene straight to the screen: corner shade and glow cost them more than the battle itself. */
+  private plain = onTouch();
+  private frame = 0;
   private composer: EffectComposer;
   private bloom: UnrealBloomPass;
   private ao: GTAOPass;
@@ -58,7 +62,8 @@ export class Atmosphere {
     const half = fieldSize * 0.62;
     this.sun.castShadow = true;
     Object.assign(this.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.5, far: 80 });
-    this.sun.shadow.mapSize.set(4096, 4096);
+    this.sun.shadow.mapSize.setScalar(this.plain ? 2048 : 4096);
+    if (this.plain) renderer.shadowMap.autoUpdate = false;   // redrawn every third frame (render)
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.02; this.sun.shadow.radius = 3;
     scene.add(this.sun, this.sun.target, this.hemi, this.moon);
     this.pmrem = new THREE.PMREMGenerator(renderer);
@@ -76,7 +81,7 @@ export class Atmosphere {
     this.composer.addPass(new OutputPass());
   }
 
-  setSize(w: number, h: number) { this.composer.setSize(w, h); this.ao.setSize(w, h); this.bloom.setSize(w, h); }
+  setSize(w: number, h: number) { if (this.plain) return; this.composer.setSize(w, h); this.ao.setSize(w, h); this.bloom.setSize(w, h); }
 
   set(c: Conditions) {
     this.cond = c;
@@ -132,8 +137,8 @@ export class Atmosphere {
     this.scene.environmentIntensity = 0.5;
     // precipitation
     if (this.precip) { this.scene.remove(this.precip); this.precip.geometry.dispose(); this.precip = null; }
-    if (c.sky === 'rain' || c.sky === 'storm') this.precip = rain(c.sky === 'storm' ? 9000 : 6000);
-    if (c.sky === 'snow') this.precip = snow(7000);
+    if (c.sky === 'rain' || c.sky === 'storm') this.precip = rain((c.sky === 'storm' ? 9000 : 6000) / (this.plain ? 2 : 1));
+    if (c.sky === 'snow') this.precip = snow(this.plain ? 3500 : 7000);
     if (this.precip) this.scene.add(this.precip);
   }
 
@@ -161,7 +166,9 @@ export class Atmosphere {
       const base = PRESET.storm.amb * 0.4 * (0.15 + (1 - this.night) * 0.85);
       this.hemi.intensity = base + this.flash * this.flash * 4 * (Math.random() < 0.7 ? 1 : 0.3);
     }
-    this.composer.render(dt);
+    if (!this.plain) { this.composer.render(dt); return; }
+    if (this.frame++ % 3 === 0) this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.render(this.scene, this.camera);
   }
 
   dispose() { this.envRT?.dispose(); this.pmrem.dispose(); this.composer.dispose(); }
@@ -178,7 +185,10 @@ function dome() {
       void main(){ vec3 v = normalize(d); vec3 c = mix(hor, zen, pow(clamp(v.y, 0.0, 1.0), 0.5)); float s = max(dot(v, sun), 0.0);
         c += sunCol * (pow(s, 900.0) * 4.0 + pow(s, 24.0) * 0.22);
         vec3 g = floor(v * 160.0); c += night * step(0.9975, dot3(g)) * smoothstep(0.05, 0.4, v.y) * 0.8;
-        gl_FragColor = vec4(c, 1.0); }`,
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
   }));
   m.renderOrder = -10; m.frustumCulled = false; return m;
 }

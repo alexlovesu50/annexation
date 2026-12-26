@@ -21,39 +21,53 @@ function ripple() {
   return t;
 }
 
-export function groundMaterial(map: THREE.Texture, over: THREE.Texture) {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0 });
+/** Both maps come as the canvas holds them (sRGB, the overlay with its alpha multiplied in) and are decoded here: any
+ *  other form makes the browser convert eight million points by hand on every change, which stops a phone for a third
+ *  of a second. `over` (nations, fog, reach) is laid on in the same pass. `lite` for phones: less fine grain. */
+export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: boolean) {
+  const m = lite ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0 });
   const u = { ripple: { value: ripple() }, tick: { value: 0 }, close: { value: 0 }, over: { value: over } };
+  if (lite) m.defines = { ...m.defines, LITE: '' };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = position;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vSurf; uniform sampler2D ripple, over; uniform float tick, close; float sea; vec3 slope;`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
+        varying vec3 vSurf; uniform sampler2D ripple, over; uniform float tick, close; float sea; vec3 slope; vec4 veil;
+        vec3 decode(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }`)
+      .replace('#include <map_fragment>', `
         {
-          vec3 c = diffuseColor.rgb;
+          vec3 c = decode(texture2D(map, vMapUv).rgb);
           sea = smoothstep(0.004, 0.03, c.b - max(c.r, c.g) * 1.02);
           vec2 q = vMapUv * vec2(2.0, 1.0);
-          vec3 a = texture2D(ripple, q * 60.0).xyz, b = texture2D(ripple, q * 230.0).xyz, d = texture2D(ripple, q * 14.0).xyz, e = texture2D(ripple, q * 910.0).xyz;
-          vec3 w1 = texture2D(ripple, q * 150.0 + vec2(tick * 0.011, tick * 0.004)).xyz, w2 = texture2D(ripple, q * 90.0 - vec2(tick * 0.006, tick * 0.009)).xyz;
+          vec3 a = texture2D(ripple, q * 60.0).xyz, b = texture2D(ripple, q * 230.0).xyz;
+          vec3 w1 = texture2D(ripple, q * 150.0 + vec2(tick * 0.011, tick * 0.004)).xyz;
+          #ifdef LITE
+            vec3 d = vec3(0.5), e = b, w2 = w1.yxz;
+          #else
+            vec3 d = texture2D(ripple, q * 14.0).xyz, e = texture2D(ripple, q * 910.0).xyz, w2 = texture2D(ripple, q * 90.0 - vec2(tick * 0.006, tick * 0.009)).xyz;
+          #endif
           float l = dot(c, vec3(0.3, 0.59, 0.11));
           vec3 land = max(vec3(0.0), mix(vec3(l), c, 1.12)) * 1.3;
+          veil = texture2D(over, vMapUv); veil.rgb = decode(min(vec3(1.0), veil.rgb / max(veil.a, 0.004)));
           // under a nation's colour the photograph's own greens and browns fade, or red over them turns orange
-          land = mix(land, vec3(dot(land, vec3(0.3, 0.59, 0.11))), min(1.0, texture2D(over, vMapUv).a * 1.7));
+          land = mix(land, vec3(dot(land, vec3(0.3, 0.59, 0.11))), min(1.0, veil.a * 1.7));
           land *= 0.72 + 0.56 * (a.z * 0.38 + b.z * 0.26 + d.z * 0.14 + e.z * 0.22);
           vec3 water = c * 1.25 + vec3(0.004, 0.018, 0.032) + vec3(0.01, 0.03, 0.04) * (w1.z * w2.z - 0.2);
-          diffuseColor.rgb = mix(land, water, sea);
-          slope = mix(vec3((a.xy - 0.5) * 0.7 + (b.xy - 0.5) * 0.6 + (e.xy - 0.5) * 0.7, 0.0), vec3((w1.xy - 0.5) + (w2.xy - 0.5), 0.0) * mix(0.1, 0.5, close), sea);
+          diffuseColor.rgb = mix(mix(land, water, sea), veil.rgb, veil.a);
+          slope = mix(vec3((a.xy - 0.5) * 0.7 + (b.xy - 0.5) * 0.6 + (e.xy - 0.5) * 0.7, 0.0), vec3((w1.xy - 0.5) + (w2.xy - 0.5), 0.0) * mix(0.1, 0.5, close), sea) * (1.0 - veil.a * 0.6);
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.92, mix(0.74, 0.34, close), sea);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.92, mix(0.74, 0.34, close), sea * (1.0 - veil.a));')
       // city lights belong to the view from space: they fade on the way down
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= (1.0 - sea) * (1.0 - 0.9 * close);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= (1.0 - sea) * (1.0 - 0.9 * close) * (1.0 - veil.a);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec3 up = normalize(vSurf), east = normalize(cross(vec3(0.0, 1.0, 0.0), up)), north = cross(up, east);
           normal = normalize(normal + (viewMatrix * vec4(east * slope.x + north * slope.y, 0.0)).xyz);
-        }`);
+        }`)
+      // the air over the curve of the globe
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        gl_FragColor.rgb += vec3(0.36, 0.62, 1.0) * (0.34 * pow(1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal))), 5.0));`);
   };
   return { m, tick: (t: number, dist: number) => { u.tick.value = t % 10000; u.close.value = Math.max(0, Math.min(1, (1.9 - dist) / 0.7)); } };
 }

@@ -1,6 +1,8 @@
 // Builds a city: streets and water, houses in the local style, the famous buildings of the place, and the owner's
 // colours on it. Shapes are kept and shared between cities of the same style and size.
 import * as THREE from 'three';
+import { coarse } from '../coarse';
+import { onTouch } from '../pace';
 import { CityKit, cityMats, geometryOf, rng } from './kit';
 import { SIGHTS } from './sights';
 import { HOUSES, STYLES, type CityStyle, type StyleId } from './styles';
@@ -76,14 +78,17 @@ export function buildCity(id: StyleId, n: number, capital: boolean, variant: num
   return { body: geometryOf(k.body), own: geometryOf(k.own), triangles: (k.body.pos.length + k.own.pos.length) / 9 };
 }
 
-const shapes = new Map<string, ReturnType<typeof buildCity>>();
+const shapes = new Map<string, ReturnType<typeof buildCity> & { far: [THREE.BufferGeometry, THREE.BufferGeometry] }>();
+const FAR = onTouch() ? 0.6 : 1.1;
 /** A city of `n` in the style of its territory, in the owner's colour. */
 export function cityModel(style: StyleId, n: number, color: string, capital: boolean, seed: number) {
   const m = step(n), v = seed % VARIANTS, key = `${style}|${m}|${capital ? 1 : 0}|${v}`;
   let s = shapes.get(key);
-  if (!s) { s = buildCity(style, m, capital, v); shapes.set(key, s); }
+  if (!s) { const b = buildCity(style, m, capital, v); s = { ...b, far: [coarse(b.body, 46), coarse(b.own, 46)] }; shapes.set(key, s); }
   const g = new THREE.Group(), [body, own] = cityMats(color);
-  g.add(new THREE.Mesh(s.body, body), new THREE.Mesh(s.own, own));
+  const near = new THREE.Group(), far = new THREE.Group(), lod = new THREE.LOD();
+  near.add(new THREE.Mesh(s.body, body), new THREE.Mesh(s.own, own)); far.add(new THREE.Mesh(s.far[0], body), new THREE.Mesh(s.far[1], own));
+  g.add(lod.addLevel(near), lod.addLevel(far, FAR));
   return g;
 }
 

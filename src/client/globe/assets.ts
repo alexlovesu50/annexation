@@ -2,6 +2,8 @@
 // when a file is missing the game keeps using plain markers and the painted map.
 import * as THREE from 'three';
 import { miniOwn, teamPaint } from './look';
+import { coarse } from './coarse';
+import { onTouch } from './pace';
 import { paintParts } from './paintParts';
 import { retry } from '../revive';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -62,7 +64,8 @@ export function loadUnitModels() {
     const loader = new GLTFLoader();
     await Promise.all(Object.entries(manifest).map(async ([id, e]) => {
       try {
-        const lods = await Promise.all(e.lods.map((f) => retry(() => loader.loadAsync(`${BASE}units/${id}/${f}`)).then((g) => paintParts(normalize(g.scene, e), id))));
+        const lods = await Promise.all(e.lods.map((f) => retry(() => loader.loadAsync(`${BASE}units/${id}/${f}`)).then(async (g) => { await breathe(); return paintParts(normalize(g.scene, e), id); })));
+        if (lods.length === 1) lods.push(light(lods[0]));
         lodSets.set(id as UnitType, lods);
       } catch (err) { console.warn(`[assets] ${id}: no model, a plain marker stands in`, err); }
     }));
@@ -126,8 +129,16 @@ function tint(obj: THREE.Object3D, color: string) {
   return obj;
 }
 
+/** Lets the page draw a frame between two heavy steps. */
+const breathe = () => new Promise<void>((r) => setTimeout(r));
+/** The same model with far fewer triangles, for a distance. */
+function light(m: THREE.Object3D) {
+  const c = m.clone(true);
+  c.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) x.geometry = coarse(x.geometry, 30); });
+  return c;
+}
 /** LOD switch distances in world units (globe radius = 1, camera 1.08…4.5 from the centre). */
-const LOD_DIST = [0, 0.35, 1.1];
+const LOD_DIST = [0, onTouch() ? 0.5 : 0.9, 1.5];
 
 /** A real model for this unit type, if one was loaded; otherwise null. */
 export function realUnit(type: UnitType, color: string): THREE.Object3D | null {

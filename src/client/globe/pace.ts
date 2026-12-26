@@ -21,3 +21,23 @@ export function skipFrame(now: number, drawn: number, lively: boolean) {
   if (!onTouch()) return false;
   return now < until || now - drawn < (lively ? 10 : 30);
 }
+
+/** Sharpness that follows what the device can draw: when frames keep coming late while the map moves, the picture gets
+ *  a little coarser. The next visit starts one step above where the last one ended, in case it was a bad day. */
+export const SHARP = [2, 1.6, 1.3];
+export class Sharpness {
+  private late: number[] = [];
+  private rest = 0;
+  constructor(public level = 0) {}
+  get ratio() { return SHARP[this.level]; }
+  /** Tell it how long the last frame took; true when the sharpness has just changed. */
+  frame(ms: number, moving: boolean) {
+    if (!moving || ms > 250) { this.late.length = 0; return false; }
+    if (this.rest > 0) { this.rest -= ms; return false; }   // just changed: let it settle
+    this.late.push(ms);
+    if (this.late.length < 40) return false;
+    const mid = [...this.late].sort((a, b) => a - b)[20]; this.late.length = 0;
+    if (mid < 21 || this.level === SHARP.length - 1) return false;
+    this.level++; this.rest = 600; return true;
+  }
+}

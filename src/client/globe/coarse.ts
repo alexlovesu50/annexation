@@ -1,0 +1,40 @@
+// A lighter version of a shape for when it is small on screen: corners that fall into the same cell of a coarse grid
+// become one, and the triangles that vanish with them are left out.
+import * as THREE from 'three';
+
+export function coarse(g: THREE.BufferGeometry, cells: number) {
+  g.computeBoundingBox();
+  const box = g.boundingBox!, size = box.getSize(new THREE.Vector3()), step = Math.max(size.x, size.y, size.z, 1e-6) / cells;
+  const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, cell = new Int32Array(n), at = new Int32Array(n);
+  const ids = new Map<number, number>(), sum: number[] = [], corners = new Map<string, number>(), src: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const k = (Math.round((x - box.min.x) / step) * 1024 + Math.round((y - box.min.y) / step)) * 1024 + Math.round((z - box.min.z) / step);
+    let c = ids.get(k); if (c === undefined) { c = ids.size; ids.set(k, c); sum.push(0, 0, 0, 0); }
+    sum[c * 4] += x; sum[c * 4 + 1] += y; sum[c * 4 + 2] += z; sum[c * 4 + 3]++; cell[i] = c;
+    // faces that look different ways keep their own corner, so edges stay sharp
+    const a = nor.getX(i), b = nor.getY(i), d = nor.getZ(i), A = Math.abs(a), B = Math.abs(b), D = Math.abs(d), way = B >= A && B >= D ? (b > 0 ? 0 : 1) : A >= D ? (a > 0 ? 2 : 3) : d > 0 ? 4 : 5;
+    const key = c + ':' + way; let m = corners.get(key); if (m === undefined) { m = src.length; corners.set(key, m); src.push(i); }
+    at[i] = m;
+  }
+  const idx = g.index, total = idx ? idx.count : n, groups = g.groups.length ? g.groups : [{ start: 0, count: total, materialIndex: 0 }];
+  const out = new THREE.BufferGeometry(), index: number[] = [];
+  for (const gr of groups) {
+    const from = index.length, seen = new Set<string>();
+    for (let t = gr.start; t < gr.start + gr.count; t += 3) {
+      const [i, j, k] = [0, 1, 2].map((q) => (idx ? idx.getX(t + q) : t + q)), a = cell[i], b = cell[j], c = cell[k];
+      if (a === b || b === c || a === c) continue;
+      const key = [a, b, c].sort((x, y) => x - y).join() + ':' + at[i];
+      if (seen.has(key)) continue; seen.add(key);
+      index.push(at[i], at[j], at[k]);
+    }
+    if (g.groups.length) out.addGroup(from, index.length - from, gr.materialIndex);
+  }
+  for (const [name, attr] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
+    const w = attr.itemSize, arr = new Float32Array(src.length * w);
+    src.forEach((i, m) => { for (let q = 0; q < w; q++) arr[m * w + q] = name === 'position' ? sum[cell[i] * 4 + q] / sum[cell[i] * 4 + 3] : attr.getComponent(i, q); });
+    out.setAttribute(name, new THREE.BufferAttribute(arr, w));
+  }
+  out.setIndex(index); out.computeBoundingBox(); out.computeBoundingSphere();
+  return out;
+}

@@ -1,5 +1,6 @@
 // Realism v2 M4: high-quality 3D rendering of a generated battlefield.
 import * as THREE from 'three';
+import { onTouch } from './globe/pace';
 import { COVER_NAME, Cover, type Battlefield } from '../shared/battlefield';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TILES } from '../shared/map';
@@ -128,6 +129,7 @@ export function buildWater(f: Battlefield, minH: number) {
 
 export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) => number) {
   const size = (f.n * f.cell) / 1000, n = f.n, g = new THREE.Group();
+  const lite = onTouch();   // phones: fewer trees of fewer faces, or the woods alone take millions of triangles
   const lat = Math.abs(78 - TILES[f.tile].y / 6);
   const conifer = (h: number) => lat > 56 || h > 1300;
   const maxH = Math.max(...f.height);
@@ -165,8 +167,8 @@ export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) =>
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const c = f.cover[j * n + i], cx = (i / (n - 1) - 0.5) * size, cz = (j / (n - 1) - 0.5) * size, k0 = j * n + i;
     if (c === Cover.Forest || c === Cover.Wetland) {
-      const count = c === Cover.Forest ? 4 : 1;
-      for (let t = 0; t < count; t++) tree(cx + (hashf(k0, t * 2) - 0.5) * 0.13, cz + (hashf(k0, t * 2 + 1) - 0.5) * 0.13, k0 * 8 + t, 1);
+      const count = c === Cover.Forest ? (lite ? 3 : 4) : 1;
+      for (let t = 0; t < count; t++) tree(cx + (hashf(k0, t * 2) - 0.5) * 0.13, cz + (hashf(k0, t * 2 + 1) - 0.5) * 0.13, k0 * 8 + t, lite ? 1.15 : 1);
     } else if ((c === Cover.Farm || c === Cover.Open) && hashf(k0, 9) < 0.12) {
       tree(cx + (hashf(k0, 10) - 0.5) * 0.1, cz + (hashf(k0, 11) - 0.5) * 0.1, k0 * 8 + 7, 0.8);
     } else if (c === Cover.Urban) {
@@ -192,12 +194,12 @@ export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) =>
     for (let i = 0; i < y.count; i++) c.fill(0.55 + 0.4 * Math.max(0, Math.min(1, y.getY(i) + 0.5)), i * 3, i * 3 + 3);
     geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo;
   };
-  const con = shaded([[0.5, 0.55, -0.22], [0.38, 0.5, 0.06], [0.25, 0.42, 0.3]].map(([r, h, y]) => new THREE.ConeGeometry(r, h, 7).translate(0, y, 0)));
-  const leaf = shaded([new THREE.IcosahedronGeometry(0.46, 1).scale(1, 0.85, 1), new THREE.IcosahedronGeometry(0.3, 0).translate(0.24, 0.2, 0.1), new THREE.IcosahedronGeometry(0.28, 0).translate(-0.2, 0.26, -0.14)]);
+  const con = shaded((lite ? [[0.5, 0.75, -0.12], [0.32, 0.6, 0.2]] : [[0.5, 0.55, -0.22], [0.38, 0.5, 0.06], [0.25, 0.42, 0.3]]).map(([r, h, y]) => new THREE.ConeGeometry(r, h, lite ? 5 : 7, 1, lite).translate(0, y, 0)));
+  const leaf = shaded(lite ? [new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.85, 1), new THREE.OctahedronGeometry(0.34).translate(0.2, 0.2, 0.08)] : [new THREE.IcosahedronGeometry(0.46, 1).scale(1, 0.85, 1), new THREE.IcosahedronGeometry(0.3, 0).translate(0.24, 0.2, 0.1), new THREE.IcosahedronGeometry(0.28, 0).translate(-0.2, 0.26, -0.14)]);
   const wood = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true, vertexColors: true });
   g.add(inst(con, wood, lists.con, tint.con));
   g.add(inst(leaf, wood, lists.leaf, tint.leaf));
-  g.add(inst(new THREE.CylinderGeometry(0.5, 0.6, 1, 5), new THREE.MeshStandardMaterial({ color: 0x7a5a40, roughness: 1 }), lists.trunk));
+  g.add(inst(new THREE.CylinderGeometry(0.5, 0.6, 1, lite ? 3 : 5, 1, true), new THREE.MeshStandardMaterial({ color: 0x7a5a40, roughness: 1 }), lists.trunk));
   [...town.houses, ...town.blocks].forEach((shape, i) => { if (homes[i].length) g.add(inst(shape, town.paint, homes[i])); });
   return g;
 }

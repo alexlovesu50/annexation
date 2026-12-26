@@ -61,53 +61,89 @@ const jet = (k: CityKit, x: number, z: number, ry: number) => k.at(x, z, () => {
 }, ry, 1, 0.009);
 
 // ---------- resources ----------
-/** Nodding-donkey pumpjack beside its tanks: the walking beam rocks while the crank turns. */
-export function pumpjack(accent: string, a: Animated, ph = Math.random() * 6) {
-  const g = piece('oil', accent, (k) => {
-    plot(k, 0.46, 0xc9ab78, 0xb89a69);
-    k.box(C.concrete, 0.74, 0.026, 0.2, 0, 0.008, 0.1).disc(0x6d5c46, 0.07, 0.31, 0.1, 0.0345, 12);
-    for (const s of [-1, 1]) k.bar(C.steel, [-0.07, 0.03, 0.1 + s * 0.075], [0.02, 0.44, 0.1 + s * 0.02], 0.026).bar(C.steel, [0.11, 0.03, 0.1 + s * 0.075], [0.02, 0.44, 0.1 + s * 0.02], 0.026);
-    for (const y of [0.15, 0.28]) k.box(C.steel, 0.14 - y * 0.22, 0.014, 0.12 - y * 0.2, 0.02, y, 0.1);
-    k.box(C.iron, 0.13, 0.12, 0.13, -0.24, 0.034, 0.1).box(C.dark, 0.09, 0.07, 0.08, -0.34, 0.034, 0.1).box(C.yellow, 0.1, 0.012, 0.1, -0.24, 0.154, 0.1);
-    k.cyl(C.dark, 0.034, 0.028, 0.06, 0.36, 0.034, 0.1, 10).cyl(C.red, 0.018, 0.018, 0.03, 0.36, 0.094, 0.1, 8).box(C.red, 0.06, 0.012, 0.012, 0.36, 0.06, 0.1);
-    tank(k, 0.085, 0.13, -0.2, -0.22); tank(k, 0.085, 0.13, 0, -0.27); tank(k, 0.06, 0.09, 0.17, -0.25, C.pale);
-    pipe(k, [[0.36, 0.05, 0.06], [0.36, 0.03, -0.14], [-0.2, 0.03, -0.14], [-0.2, 0.05, -0.16]]); pipe(k, [[0, 0.03, -0.14], [0, 0.05, -0.2]]);
-    k.box(C.pale, 0.11, 0.07, 0.08, 0.3, 0.008, -0.2, 4).gable(C.roof, 0.13, 0.035, 0.1, 0.3, 0.078, -0.2);
+// One site per resource and territory: it grows with every well, shaft or field (`n` 1–3) on the same round plot.
+const SITE = [0.46, 0.54, 0.62];
+const level = (n: number) => Math.max(1, Math.min(3, n));
+
+/** Oil field: one to three nodding pumps before their tanks; the walking beams rock while the cranks turn. */
+export function pumpjack(accent: string, a: Animated, n = 1, ph = Math.random() * 6) {
+  const l = level(n), wells = [[[0, 0, 1]], [[-0.03, -0.1, 0.92], [0.03, 0.16, 0.92]], [[-0.12, -0.13, 0.78], [0, 0.08, 0.78], [0.1, 0.28, 0.78]]][l - 1];
+  const g = piece('oil' + l, accent, (k) => {
+    plot(k, SITE[l - 1], 0xc9ab78, 0xb89a69);
+    for (const [x, z, s] of wells) k.at(x, z, () => {
+      k.box(C.concrete, 0.74, 0.026, 0.2, 0, 0.008, 0.1).disc(0x6d5c46, 0.07, 0.31, 0.1, 0.0345, 12);
+      for (const s of [-1, 1]) k.bar(C.steel, [-0.07, 0.03, 0.1 + s * 0.075], [0.02, 0.44, 0.1 + s * 0.02], 0.026).bar(C.steel, [0.11, 0.03, 0.1 + s * 0.075], [0.02, 0.44, 0.1 + s * 0.02], 0.026);
+      for (const y of [0.15, 0.28]) k.box(C.steel, 0.14 - y * 0.22, 0.014, 0.12 - y * 0.2, 0.02, y, 0.1);
+      k.box(C.iron, 0.13, 0.12, 0.13, -0.24, 0.034, 0.1).box(C.dark, 0.09, 0.07, 0.08, -0.34, 0.034, 0.1).box(C.yellow, 0.1, 0.012, 0.1, -0.24, 0.154, 0.1);
+      k.cyl(C.dark, 0.034, 0.028, 0.06, 0.36, 0.034, 0.1, 10).cyl(C.red, 0.018, 0.018, 0.03, 0.36, 0.094, 0.1, 8).box(C.red, 0.06, 0.012, 0.012, 0.36, 0.06, 0.1);
+    }, 0, s);
+    // the tanks behind, one more with every well, on one pipe
+    k.at(0, [0, -0.1, -0.16][l - 1], () => {
+      tank(k, 0.085, 0.13, -0.2, -0.22); tank(k, 0.085, 0.13, 0, -0.27); if (l > 1) tank(k, 0.085, 0.13, 0.19, -0.23); else tank(k, 0.06, 0.09, 0.17, -0.25, C.pale);
+      if (l > 2) tank(k, 0.07, 0.1, -0.37, -0.15, C.pale);
+      pipe(k, [[0.36, 0.03, -0.1], [0.36, 0.03, -0.14], [-0.2, 0.03, -0.14], [-0.2, 0.05, -0.16]]); pipe(k, [[0, 0.03, -0.14], [0, 0.05, -0.2]]);
+    });
+    pipe(k, [[wells[0][0] + 0.36 * wells[0][2], 0.05, wells[l - 1][1] + 0.06], [0.36, 0.03, [-0.1, -0.2, -0.26][l - 1]]]);
+    k.at(l > 1 ? 0.09 : 0, l > 1 ? 0.01 : 0, () => k.box(C.pale, 0.11, 0.07, 0.08, 0.3, 0.008, -0.2, 4).gable(C.roof, 0.13, 0.035, 0.1, 0.3, 0.078, -0.2));
   });
-  const beam = piece('oil:beam', accent, (k) => { airy(k); k.mine(() => k.box(0xffffff, 0.66, 0.05, 0.05, -0.02, -0.025)); k.slab(C.yellow, [[0.29, -0.13], [0.345, -0.13], [0.365, -0.04], [0.36, 0.05], [0.31, 0.09], [0.29, 0.06]], 0.06).box(C.dark, 0.05, 0.07, 0.07, -0.32, -0.035).bar(C.steel, [0.355, -0.12, 0], [0.34, -0.32, 0], 0.01); });
-  a.rock.push({ obj: put(g, beam, 0.02, 0.47, 0.1), amp: 0.2, speed: 2.2, ph });
-  const crank = piece('oil:crank', accent, (k) => { airy(k); for (const s of [-1, 1]) k.box(C.dark, 0.2, 0.03, 0.014, 0.02, -0.015, s * 0.075).slab(C.rust, [[-0.13, -0.05], [-0.04, -0.055], [-0.04, 0.055], [-0.13, 0.05]], 0.022, 0, 0, s * 0.09); });
-  a.spin.push({ obj: put(g, crank, -0.24, 0.13, 0.1), axis: 'z', speed: -2.2 });
+  wells.forEach(([x, z, s], i) => {
+    const beam = piece('oil:beam', accent, (k) => { airy(k); k.mine(() => k.box(0xffffff, 0.66, 0.05, 0.05, -0.02, -0.025)); k.slab(C.yellow, [[0.29, -0.13], [0.345, -0.13], [0.365, -0.04], [0.36, 0.05], [0.31, 0.09], [0.29, 0.06]], 0.06).box(C.dark, 0.05, 0.07, 0.07, -0.32, -0.035).bar(C.steel, [0.355, -0.12, 0], [0.34, -0.32, 0], 0.01); });
+    const crank = piece('oil:crank', accent, (k) => { airy(k); for (const s of [-1, 1]) k.box(C.dark, 0.2, 0.03, 0.014, 0.02, -0.015, s * 0.075).slab(C.rust, [[-0.13, -0.05], [-0.04, -0.055], [-0.04, 0.055], [-0.13, 0.05]], 0.022, 0, 0, s * 0.09); });
+    beam.scale.setScalar(s); crank.scale.setScalar(s);
+    a.rock.push({ obj: put(g, beam, x + 0.02 * s, 0.47 * s, z + 0.1 * s), amp: 0.2, speed: 2.2, ph: ph + i * 2.1 });
+    a.spin.push({ obj: put(g, crank, x - 0.24 * s, 0.13 * s, z + 0.1 * s), axis: 'z', speed: -2.2 });
+  });
   return g;
 }
 
-/** Iron mine: a headframe with its turning wheel, the ore works, a conveyor and its heap. */
-export function mine(accent: string, a: Animated) {
-  const g = piece('iron', accent, (k) => {
-    plot(k, 0.46, 0xa98f72, 0x8f7558);
-    k.lathe(0x6f5a47, [[0.12, 0], [0.09, 0.012]], 12, -0.16, 0.008, 0.02).disc(C.black, 0.05, -0.16, 0.02, 0.0205, 10);
-    lattice(k, C.red, -0.16, 0.02, 0.085, 0.04, 0.46, 5, 0.018); k.box(C.dark, 0.13, 0.018, 0.11, -0.16, 0.465, 0.02).box(C.steel, 0.012, 0.09, 0.07, -0.16, 0.48, 0.02);
-    for (const s of [-1, 1]) k.bar(C.red, [-0.16, 0.45, 0.02 + s * 0.04], [-0.36, 0.01, 0.02 + s * 0.05], 0.018);
-    k.box(C.pale, 0.16, 0.12, 0.13, -0.3, 0.008, -0.22, 4).mine(() => k.gable(0xffffff, 0.18, 0.055, 0.15, -0.3, 0.128, -0.22));
-    // the works: a tall washery with its hopper, and the belt up to it and out to the heap
-    k.box(C.steel, 0.17, 0.2, 0.14, 0.06, 0.008, -0.2).box(C.steel, 0.1, 0.09, 0.12, 0.095, 0.208, -0.2).mine(() => { k.box(0xffffff, 0.18, 0.018, 0.15, 0.06, 0.2, -0.2).box(0xffffff, 0.11, 0.014, 0.13, 0.095, 0.298, -0.2); });
-    for (const x of [0.01, 0.06, 0.11]) k.box(C.dark, 0.026, 0.03, 0.004, x, 0.13, -0.129);
-    k.bar(C.iron, [-0.12, 0.07, -0.02], [0.05, 0.25, -0.16], 0.03).bar(C.iron, [0.13, 0.16, -0.14], [0.27, 0.235, 0.07], 0.032).bar(C.dark, [0.13, 0.178, -0.14], [0.27, 0.253, 0.07], 0.018);
-    k.bar(C.iron, [0.235, 0.21, 0.02], [0.235, 0.01, -0.03], 0.012);
-    k.lathe(C.ore, [[0.15, 0], [0.1, 0.075], [0.035, 0.145], [0, 0.155]], 9, 0.27, 0.008, 0.09, 0, { flat: true }).lathe(0x8b7468, [[0.08, 0], [0.045, 0.045], [0, 0.065]], 7, 0.13, 0.008, 0.2, 0, { flat: true });
-    k.bar(C.iron, [-0.36, 0.012, 0.24], [0.1, 0.012, 0.36], 0.006).bar(C.iron, [-0.37, 0.012, 0.265], [0.09, 0.012, 0.385], 0.006);
-    for (const q of [0.25, 0.45, 0.65]) k.at(-0.365 + q * 0.46, 0.252 + q * 0.12, () => k.box(C.dark, 0.06, 0.03, 0.036, 0, 0.008).box(C.ore, 0.05, 0.014, 0.028, 0, 0.038, 0, 0, { t: 0.5 }), -0.255, 1, 0.009);
-    truck(k, -0.02, 0.17, 2.6);
+/** Iron mine: one to three headframes with their turning wheels, the ore works, conveyors and the heap. */
+export function mine(accent: string, a: Animated, n = 1) {
+  const l = level(n), shafts = [[[-0.16, 0.02, 1]], [[-0.2, -0.04, 0.95], [-0.12, 0.27, 0.95]], [[-0.3, -0.06, 0.95], [-0.2, 0.2, 0.95], [0.03, 0.4, 0.95]]][l - 1];
+  const g = piece('iron' + l, accent, (k) => {
+    plot(k, SITE[l - 1], 0xa98f72, 0x8f7558);
+    for (const [x, z, s] of shafts) k.at(x, z, () => {
+      k.lathe(0x6f5a47, [[0.12, 0], [0.09, 0.012]], 12, 0, 0.008, 0).disc(C.black, 0.05, 0, 0, 0.0205, 10);
+      lattice(k, C.red, 0, 0, 0.085, 0.04, 0.46, 5, 0.018); k.box(C.dark, 0.13, 0.018, 0.11, 0, 0.465, 0).box(C.steel, 0.012, 0.09, 0.07, 0, 0.48, 0);
+      for (const s of [-1, 1]) k.bar(C.red, [0, 0.45, s * 0.04], [-0.2, 0.01, s * 0.05], 0.018);
+    }, 0, s);
+    k.at(0, [0, -0.07, -0.13][l - 1], () => {
+      k.box(C.pale, 0.16, 0.12, 0.13, -0.3, 0.008, -0.22, 4).mine(() => k.gable(0xffffff, 0.18, 0.055, 0.15, -0.3, 0.128, -0.22));
+      // the works: a tall washery with its hopper, another hall beside it when the mine is large
+      for (let i = 0; i < Math.min(l, 2); i++) k.at(i * 0.2, i * 0.02, () => {
+        k.box(C.steel, 0.17, 0.2, 0.14, 0.06, 0.008, -0.2).box(C.steel, 0.1, 0.09, 0.12, 0.095, 0.208, -0.2).mine(() => { k.box(0xffffff, 0.18, 0.018, 0.15, 0.06, 0.2, -0.2).box(0xffffff, 0.11, 0.014, 0.13, 0.095, 0.298, -0.2); });
+        for (const x of [0.01, 0.06, 0.11]) k.box(C.dark, 0.026, 0.03, 0.004, x, 0.13, -0.129);
+      });
+    });
+    // belts: from every shaft up to the works, and out to the heap
+    const wz = [-0.16, -0.23, -0.29][l - 1], hx = [0.27, 0.32, 0.36][l - 1], hz = [0.09, 0.08, 0.06][l - 1], big = [1, 1.2, 1.4][l - 1];
+    for (const [x, z] of shafts) k.bar(C.iron, [x + 0.04, 0.07, z - 0.04], [0.05, 0.25, wz], 0.03);
+    k.bar(C.iron, [0.13, 0.16, wz + 0.02], [hx, 0.235 * big, hz - 0.02], 0.032).bar(C.dark, [0.13, 0.178, wz + 0.02], [hx, 0.235 * big + 0.018, hz - 0.02], 0.018);
+    k.bar(C.iron, [hx - 0.035, 0.21 * big, hz - 0.07], [hx - 0.035, 0.01, hz - 0.12], 0.012);
+    k.lathe(C.ore, [[0.15 * big, 0], [0.1 * big, 0.075 * big], [0.035 * big, 0.145 * big], [0, 0.155 * big]], 9, hx, 0.008, hz, 0, { flat: true });
+    k.lathe(0x8b7468, [[0.08, 0], [0.045, 0.045], [0, 0.065]], 7, [0.13, 0.17, 0.26][l - 1], 0.008, [0.2, 0.28, 0.3][l - 1], 0, { flat: true });
+    if (l === 1) {
+      k.bar(C.iron, [-0.36, 0.012, 0.24], [0.1, 0.012, 0.36], 0.006).bar(C.iron, [-0.37, 0.012, 0.265], [0.09, 0.012, 0.385], 0.006);
+      for (const q of [0.25, 0.45, 0.65]) k.at(-0.365 + q * 0.46, 0.252 + q * 0.12, () => k.box(C.dark, 0.06, 0.03, 0.036, 0, 0.008).box(C.ore, 0.05, 0.014, 0.028, 0, 0.038, 0, 0, { t: 0.5 }), -0.255, 1, 0.009);
+    }
+    truck(k, [-0.02, 0.06, 0.06][l - 1], [0.17, 0.12, 0.14][l - 1], 2.6); if (l > 1) truck(k, [0, 0.07, 0.2][l - 1], [0, 0.42, 0.42][l - 1], 0.5);
   });
-  const wheel = piece('iron:wheel', accent, (k) => { airy(k); around(14, (q) => { const n = q + (2 * Math.PI) / 14, R = 0.075; k.bar(C.iron, [Math.cos(q) * R, Math.sin(q) * R, 0], [Math.cos(n) * R, Math.sin(n) * R, 0], 0.016); }); around(6, (q) => k.bar(C.steel, [0, 0, 0], [Math.cos(q) * 0.072, Math.sin(q) * 0.072, 0], 0.007)); });
-  a.spin.push({ obj: put(g, wheel, -0.16, 0.56, 0.02), axis: 'z', speed: 1.6 });
+  for (const [x, z, s] of shafts) {
+    const wheel = piece('iron:wheel', accent, (k) => { airy(k); around(14, (q) => { const n = q + (2 * Math.PI) / 14, R = 0.075; k.bar(C.iron, [Math.cos(q) * R, Math.sin(q) * R, 0], [Math.cos(n) * R, Math.sin(n) * R, 0], 0.016); }); around(6, (q) => k.bar(C.steel, [0, 0, 0], [Math.cos(q) * 0.072, Math.sin(q) * 0.072, 0], 0.007)); });
+    wheel.scale.setScalar(s); a.spin.push({ obj: put(g, wheel, x, 0.56 * s, z), axis: 'z', speed: 1.6 });
+  }
   return g;
 }
 
-/** Farm: crops in strips, a red barn, a silo, hay and a turning wind pump. */
-export function farm(accent: string, a: Animated) {
-  const g = piece('grain', accent, (k) => {
-    plot(k, 0.46, C.meadow, 0x93ad60);
+/** Farm: crops in strips, a red barn and hay; every level adds a belt of fields round it, a silo and a wind pump. */
+export function farm(accent: string, a: Animated, n = 1) {
+  const l = level(n), pumps = [[-0.21, -0.29], [-0.4, -0.24], [0.09, -0.5]].slice(0, l), silos = [[0.33, -0.1], [0.43, -0.16], [0.4, -0.29]].slice(0, l);
+  const g = piece('grain' + l, accent, (k) => {
+    plot(k, SITE[l - 1], C.meadow, 0x93ad60);
+    // the newer fields: rows that follow the round of the plot, cut by lanes
+    for (let row = 0; row < (l - 1) * 2; row++) {
+      const r = 0.462 + row * 0.038, m = 44, w = (2 * r * Math.PI) / m;
+      for (let i = 0; i < m; i++) { const q = ((i + 0.5) / m) * 2 * Math.PI - Math.PI; if (Math.abs(q) > 1.62 || i % 11 === 5) continue; const kind = (Math.floor(i / 11) + (row >> 1)) % 2; k.box(kind ? C.wheat : 0x6fa043, w * 1.04, kind ? 0.034 : 0.024, 0.024, Math.sin(q) * r, 0.01, Math.cos(q) * r, 0, { ry: q, t: 1, td: 0.6 }); }
+    }
     // fields: rows of standing crop cut to the round plot
     const field = (x0: number, x1: number, z0: number, z1: number, soil: number, crop: number, h: number, along: boolean) => {
       k.plate(soil, x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2, 0.0105);
@@ -118,14 +154,16 @@ export function farm(accent: string, a: Animated) {
     field(-0.36, -0.1, -0.2, 0.01, C.soil, 0x8dbb4a, 0.022, false); field(-0.2, -0.06, 0.28, 0.4, 0xb08d50, 0xeccf74, 0.03, true);
     // barn with white boards, silo, hay bales
     k.at(0.17, -0.18, () => { k.box(C.red, 0.2, 0.1, 0.15, 0, 0); k.gable(C.roof, 0.215, 0.075, 0.17, 0, 0.1, 0, 0, C.red); for (const z of [0.0755]) { k.box(C.white, 0.07, 0.075, 0.004, 0, 0, z).box(C.red, 0.058, 0.066, 0.005, 0, 0, z); k.bar(C.white, [-0.028, 0.004, z + 0.004], [0.028, 0.064, z + 0.004], 0.006).bar(C.white, [0.028, 0.004, z + 0.004], [-0.028, 0.064, z + 0.004], 0.006); } for (const x of [-0.07, 0.07]) k.box(C.white, 0.022, 0.022, 0.004, x, 0.05, 0.0755); }, -0.25, 1, 0.009);
-    k.cyl(C.pale, 0.05, 0.05, 0.2, 0.33, 0.008, -0.1, 14).mine(() => k.dome(0xffffff, 0.052, 0.33, 0.208, -0.1, 0.8, 14)); for (const y of [0.06, 0.11, 0.16]) k.lathe(C.steel, [[0.052, 0], [0.052, 0.007]], 14, 0.33, 0.008 + y, -0.1, 0, { open: true });
+    for (const [x, z] of silos) { k.cyl(C.pale, 0.05, 0.05, 0.2, x, 0.008, z, 14).mine(() => k.dome(0xffffff, 0.052, x, 0.208, z, 0.8, 14)); for (const y of [0.06, 0.11, 0.16]) k.lathe(C.steel, [[0.052, 0], [0.052, 0.007]], 14, x, 0.008 + y, z, 0, { open: true }); }
     for (const [x, z] of [[0.29, 0.06], [0.33, 0.12], [0.27, 0.14]]) k.at(x, z, () => k.lathe(0xd9b95c, [[0.024, 0], [0.024, 0.03]], 9), 0, 1, 0.009);
     k.at(0.09, 0.0, () => { k.box(C.red, 0.05, 0.018, 0.022, 0, 0.01).box(C.white, 0.018, 0.022, 0.02, -0.014, 0.026); for (const s of [-1, 1]) k.box(C.black, 0.022, 0.024, 0.007, -0.016, 0, s * 0.014).box(C.black, 0.013, 0.014, 0.007, 0.016, 0, s * 0.013); }, 0.4, 1, 0.009);
-    lattice(k, C.white, -0.21, -0.29, 0.034, 0.008, 0.27, 4, 0.008);
+    for (const [x, z] of pumps) lattice(k, C.white, x, z, 0.034, 0.008, 0.27, 4, 0.008);
     for (const [x, z] of [[0.02, -0.33], [0.07, -0.36], [-0.33, -0.24], [0.3, 0.26], [0.36, 0.19], [-0.02, -0.4], [-0.3, -0.29]]) k.tree('round', x, z, 1.25);
   });
-  const rotor = piece('grain:rotor', accent, (k) => { airy(k); around(10, (q) => { const c = Math.cos(q), s = Math.sin(q), w = 0.017; k.face(C.white, [[c * 0.02 + s * w * 0.4, s * 0.02 - c * w * 0.4, 0.004], [c * 0.085 + s * w, s * 0.085 - c * w, 0.008], [c * 0.085 - s * w, s * 0.085 + c * w, 0], [c * 0.02 - s * w * 0.4, s * 0.02 + c * w * 0.4, 0]]); }); k.mine(() => k.box(0xffffff, 0.028, 0.028, 0.02, 0, -0.014, 0)); });
-  a.spin.push({ obj: put(g, rotor, -0.21, 0.285, -0.268), axis: 'z', speed: 1.7 });
+  for (const [x, z] of pumps) {
+    const rotor = piece('grain:rotor', accent, (k) => { airy(k); around(10, (q) => { const c = Math.cos(q), s = Math.sin(q), w = 0.017; k.face(C.white, [[c * 0.02 + s * w * 0.4, s * 0.02 - c * w * 0.4, 0.004], [c * 0.085 + s * w, s * 0.085 - c * w, 0.008], [c * 0.085 - s * w, s * 0.085 + c * w, 0], [c * 0.02 - s * w * 0.4, s * 0.02 + c * w * 0.4, 0]]); }); k.mine(() => k.box(0xffffff, 0.028, 0.028, 0.02, 0, -0.014, 0)); });
+    a.spin.push({ obj: put(g, rotor, x, 0.285, z + 0.022), axis: 'z', speed: 1.7 });
+  }
   return g;
 }
 
@@ -174,20 +212,22 @@ export function radar(accent: string) {
   return g;
 }
 
-/** Uranium enrichment: long centrifuge halls behind a fence, casks and a cooling tower that steams. */
-export function enrichment(accent: string, a: Animated) {
-  const g = piece('enrichment', accent, (k) => {
-    plot(k, 0.46, 0xb3b5a4, 0xa8aa9b);
-    coolingTower(k, -0.23, -0.17, 0.72);
+/** Uranium enrichment: long centrifuge halls behind a fence, casks and one to three cooling towers that steam. */
+export function enrichment(accent: string, a: Animated, n = 1) {
+  const l = level(n), towers = [[-0.23, -0.17], [-0.34, 0.07], [-0.04, -0.41]].slice(0, l);
+  const g = piece('enrichment' + l, accent, (k) => {
+    plot(k, SITE[l - 1], 0xb3b5a4, 0xa8aa9b);
+    for (const [x, z] of towers) coolingTower(k, x, z, 0.72);
+    if (l > 1) k.at(0.13, 0.36, () => { k.box(C.white, 0.3, 0.09, 0.1).box(C.glass, 0.29, 0.014, 0.102, 0, 0.062); k.mine(() => k.box(0xffffff, 0.302, 0.016, 0.105, 0, 0.018)); k.box(C.roof, 0.31, 0.014, 0.11, 0, 0.09); }, 0, 1, 0.008);
     for (const [z, w] of [[-0.2, 0.36], [0.0, 0.42]] as const) k.at(0.13, z, () => { k.box(C.white, w, 0.09, 0.14).box(C.glass, w * 0.96, 0.014, 0.142, 0, 0.062); for (let i = 0; i < 5; i++) k.gable(C.roof, 0.14, 0.03, w / 5, -w / 2 + (i + 0.5) * (w / 5), 0.09, 0, Math.PI / 2); k.mine(() => k.box(0xffffff, w * 1.005, 0.016, 0.145, 0, 0.018)); }, 0, 1, 0.008);
     // the hazard sign on the gable, and casks in rows
     k.at(-0.125, 0.0, () => { k.slab(C.yellow, [[-0.034, 0], [0.034, 0], [0, 0.058]], 0.006, 0, 0.02, 0); k.box(C.black, 0.008, 0.02, 0.008, 0, 0.032); }, -Math.PI / 2, 1, 0.008);
     for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) k.cyl(i % 2 ? C.steel : C.white, 0.02, 0.02, 0.045, -0.12 + i * 0.055, 0.008, 0.18 + j * 0.055, 9).cyl(C.yellow, 0.021, 0.021, 0.007, -0.12 + i * 0.055, 0.04, 0.18 + j * 0.055, 9);
     k.box(C.pale, 0.09, 0.055, 0.07, 0.25, 0.008, 0.2, 1).mine(() => k.box(0xffffff, 0.1, 0.008, 0.08, 0.25, 0.063, 0.2)); pipe(k, [[-0.14, 0.05, -0.17], [-0.04, 0.05, -0.17]], 0.018);
-    for (const [x, z] of [[-0.35, 0.16], [0.36, -0.02]]) { lattice(k, C.iron, x, z, 0.02, 0.016, 0.11, 2, 0.006); k.box(C.pale, 0.05, 0.03, 0.05, x, 0.118, z).box(C.roof, 0.06, 0.012, 0.06, x, 0.148, z, 0, { t: 0.3 }); }
-    fence(k, 0.42, 0.36, 28);
+    for (const [x, z] of [l > 1 ? [-0.3, 0.32] : [-0.35, 0.16], l > 1 ? [0.44, -0.02] : [0.36, -0.02]]) { lattice(k, C.iron, x, z, 0.02, 0.016, 0.11, 2, 0.006); k.box(C.pale, 0.05, 0.03, 0.05, x, 0.118, z).box(C.roof, 0.06, 0.012, 0.06, x, 0.148, z, 0, { t: 0.3 }); }
+    fence(k, SITE[l - 1] - 0.04, 0.36, 28);
   });
-  vent(g, a, -0.23, 0.34, -0.17);
+  for (const [x, z] of towers) vent(g, a, x, 0.34, z);
   return g;
 }
 

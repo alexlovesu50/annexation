@@ -53,6 +53,24 @@ export function fatLine(points: ArrayLike<number>, color: number, width: number,
   return l;
 }
 
+/** The band along each side of each territory, worked out once. */
+let strips: { tile: number; beyond: number | null; pos: Float32Array; alpha: Float32Array }[] | null = null;
+function bands() {
+  if (strips) return strips;
+  strips = []; const v = new THREE.Vector3();
+  for (const { tile, pts, inward, beyond } of outlines()) {
+    const w = Math.min(3.1, 0.7 + Math.sqrt(TILES[tile].area) * 1.7), n = pts.length;
+    pts.forEach((p, i) => {
+      const j = (i + 1) % n, s = along(p, pts[j]), last = s.length - 1, P: number[] = [], A: number[] = [];
+      const at = (k: number, d: number, alpha: number) => { const f = k / last, nx = inward[i][0] * (1 - f) + inward[j][0] * f, ny = inward[i][1] * (1 - f) + inward[j][1] * f; mapToVec(s[k][0] + nx * d, s[k][1] + ny * d, R - 0.0001, v); P.push(v.x, v.y, v.z); A.push(alpha); };
+      // a firm edge, then the fade
+      for (const [d0, a0, d1, a1] of [[0, 0.95, w * 0.22, 0.8], [w * 0.22, 0.55, w, 0]]) for (let k = 0; k < last; k++) { at(k, d0, a0); at(k + 1, d0, a0); at(k + 1, d1, a1); at(k, d0, a0); at(k + 1, d1, a1); at(k, d1, a1); }
+      strips!.push({ tile, beyond: beyond[i], pos: new Float32Array(P), alpha: new Float32Array(A) });
+    });
+  }
+  return strips;
+}
+
 export class Borders {
   readonly group = new THREE.Group();
   private bands: THREE.Mesh;
@@ -76,21 +94,16 @@ export class Borders {
   /** One colour per territory (null: nobody's); sides between equal colours get no band. */
   paint(colors: (string | null)[]) {
     const key = colors.join(); if (key === this.key) return; this.key = key;
-    const P: number[] = [], C: number[] = [], v = new THREE.Vector3(), c = new THREE.Color();
-    for (const { tile, pts, inward, beyond } of outlines()) {
-      const own = colors[tile]; if (!own) continue;
-      c.set(own); const w = Math.min(3.1, 0.7 + Math.sqrt(TILES[tile].area) * 1.7), n = pts.length;
-      pts.forEach((p, i) => {
-        const o = beyond[i]; if (o !== null && colors[o] === own) return;
-        const j = (i + 1) % n, s = along(p, pts[j]), last = s.length - 1;
-        const at = (k: number, d: number, alpha: number) => { const f = k / last, nx = inward[i][0] * (1 - f) + inward[j][0] * f, ny = inward[i][1] * (1 - f) + inward[j][1] * f; mapToVec(s[k][0] + nx * d, s[k][1] + ny * d, R - 0.0001, v); P.push(v.x, v.y, v.z); C.push(c.r, c.g, c.b, alpha); };
-        // a firm edge, then the fade
-        for (const [d0, a0, d1, a1] of [[0, 0.95, w * 0.22, 0.8], [w * 0.22, 0.55, w, 0]]) for (let k = 0; k < last; k++) { at(k, d0, a0); at(k + 1, d0, a0); at(k + 1, d1, a1); at(k, d0, a0); at(k + 1, d1, a1); at(k, d1, a1); }
-      });
+    const show = bands().filter((b) => { const own = colors[b.tile]; return own && !(b.beyond !== null && colors[b.beyond] === own); });
+    const n = show.reduce((a, b) => a + b.pos.length / 3, 0), P = new Float32Array(n * 3), C = new Float32Array(n * 4), c = new THREE.Color(); let at = 0;
+    for (const b of show) {
+      c.set(colors[b.tile]!); P.set(b.pos, at * 3);
+      for (let k = 0; k < b.alpha.length; k++) { const q = (at + k) * 4; C[q] = c.r; C[q + 1] = c.g; C[q + 2] = c.b; C[q + 3] = b.alpha[k]; }
+      at += b.alpha.length;
     }
     const g = this.bands.geometry; g.dispose();
     const next = new THREE.BufferGeometry();
-    next.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); next.setAttribute('color', new THREE.Float32BufferAttribute(C, 4));
+    next.setAttribute('position', new THREE.BufferAttribute(P, 3)); next.setAttribute('color', new THREE.BufferAttribute(C, 4));
     this.bands.geometry = next;
   }
 }

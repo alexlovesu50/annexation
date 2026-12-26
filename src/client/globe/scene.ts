@@ -1,7 +1,7 @@
 // Three.js globe scene: textured earth, atmosphere, 3D unit models, animated moves and battle effects.
 import * as THREE from 'three';
 import { KEPT, watchContext } from '../revive';
-import { onTouch, skipFrame, watchPanels } from './pace';
+import { onTouch, SHARP, Sharpness, skipFrame, watchPanels } from './pace';
 import { heart, place, roomOf, type Disc, type Room } from './layout';
 import { pool, RIM } from './pools';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -41,6 +41,7 @@ interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift:
 interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Sprite; color: number; done: () => void }
 interface Flyer { obj: THREE.Object3D; c: THREE.Vector3; e: THREE.Vector3; n: THREE.Vector3; ph: number; alt: number }
 
+interface Stack { owner: string; type: UnitType; n: number; r: number; x: number; y: number; fx: number; fy: number }
 /** A territory laid flat round its centre: its room, and the way from there back to the globe. */
 interface Ground { room: Room; at: (x: number, y: number, r?: number) => THREE.Vector3; flat: (v: THREE.Vector3) => { x: number; y: number }; east: THREE.Vector3; north: THREE.Vector3; peaks: Disc[] }
 const grounds = new Map<number, Ground>();
@@ -92,6 +93,7 @@ export class GlobeScene {
   private occupied = new Map<number, Disc[]>();
   private fits = new Map<number, { same: string; fit: ReturnType<typeof place> }>();
   private pools = new Map<string, THREE.Object3D>();
+  private stands = new Map<number, { same: string; list: Stack[]; fit: ReturnType<typeof place> }>();
   private lastUnits: Record<string, Unit> = {};
   private colors: Record<string, string> = {};
   private unitsDirty = false;
@@ -189,12 +191,14 @@ export class GlobeScene {
       if (show) L.el.style.transform = `translate(${x.toFixed(1)}px, ${(y + 13).toFixed(1)}px) translate(-50%, -50%)`;
     }
   }
+  private sharp = new Sharpness();
   onTile?: (t: number, hit?: Hit) => void;
   onHover?: (t: number | null) => void;
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    if (onTouch()) this.sharp.level = Math.max(0, Math.min(SHARP.length - 1, Number(localStorage.getItem('annex.sharp') ?? 0) - 1));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.sharp.ratio));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -233,29 +237,19 @@ export class GlobeScene {
       const cv = document.createElement('canvas');
       cv.width = TEX_W; cv.height = TEX_H;
       const t = new THREE.CanvasTexture(cv);
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-      if (transparent) t.premultiplyAlpha = false;
+      t.anisotropy = Math.min(onTouch() ? 4 : 16, this.renderer.capabilities.getMaxAnisotropy());
+      t.premultiplyAlpha = transparent;   // as the canvas has it (see groundMaterial)
       return { cv, t };
     };
     const ground = canvasTex(false), over = canvasTex(true);
     this.baseCanvas = ground.cv; this.baseTex = ground.t;
     this.canvas = over.cv; this.tex = over.t;
     this.unwatchContext = watchContext(this.renderer, [this.baseCanvas, this.canvas], () => { this.drawn = 0; this.onRepaint?.(); }, () => this.onDead?.());
-    const sphere = new THREE.SphereGeometry(1, 192, 128);
-    this.ground = groundMaterial(this.baseTex, this.tex);
+    const sphere = onTouch() ? new THREE.SphereGeometry(1, 128, 88) : new THREE.SphereGeometry(1, 192, 128);
+    this.ground = groundMaterial(this.baseTex, this.tex, onTouch());
     this.globe = new THREE.Mesh(sphere, this.ground.m);
     this.globe.receiveShadow = true;
     this.scene.add(this.globe, this.borders.group, mountains(MODEL));
-    const skin = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({
-      map: this.tex, transparent: true, depthWrite: false, roughness: 0.82, metalness: 0.05,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-    }));
-    skin.renderOrder = -1;   // first of the see-through layers, right on the ground
-    skin.raycast = () => {};  // picking hits the globe itself
-    skin.receiveShadow = true;
-    this.globe.add(skin);
-
     // atmosphere glow
     const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.05, 96, 64), new THREE.ShaderMaterial({
       vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vP = mv.xyz; gl_Position = projectionMatrix*mv; }',
@@ -263,15 +257,7 @@ export class GlobeScene {
       side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
     }));
     this.scene.add(atmo);
-    // inner rim (fresnel) on the globe itself
-    const rimMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0008, 96, 64), new THREE.ShaderMaterial({
-      vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vP = mv.xyz; gl_Position = projectionMatrix*mv; }',
-      fragmentShader: 'varying vec3 vN; varying vec3 vP; void main(){ float f = pow(1. - abs(dot(normalize(-vP), vN)), 5.0); gl_FragColor = vec4(0.36,0.62,1.0,1.0)*f*0.34; }',
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-    }));
-    this.scene.add(rimMesh);
-
-    this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshStandardMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
+    this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshLambertMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
     this.scene.add(this.clouds);
     this.scene.add(stars());
     this.scene.add(this.units, this.facilities, this.fx.group);
@@ -450,10 +436,11 @@ export class GlobeScene {
       const set = (m: THREE.Object3D, on: THREE.Object3D) => { const g = new THREE.Group(); m.position.y += 0.008; g.add(on, m); return g; };
       const many = (hit: Hit, n: number, make: (i: number) => THREE.Object3D) => { for (let i = 0; i < Math.min(n, 3); i++) put(hit, make(i)); };
       (ts.marine ?? []).forEach((m) => { const o = m.kind === 'rig' ? rig(colors[m.owner] ?? accent, a) : fishery(colors[m.owner] ?? accent); put({ kind: m.kind, owner: m.owner }, o); });
-      many({ kind: 'oil' }, ts.sources.oil, (i) => pumpjack(accent, a, i * 1.7 + t));
-      many({ kind: 'iron' }, ts.sources.iron, () => mine(accent, a));
-      many({ kind: 'grain' }, ts.sources.grain, () => farm(accent, a));
-      many({ kind: 'enrichment' }, ts.enrichment, () => enrichment(accent, a));
+      // one site per resource, which grows with every well, shaft or field
+      if (ts.sources.oil > 0) put({ kind: 'oil' }, pumpjack(accent, a, ts.sources.oil, t));
+      if (ts.sources.iron > 0) put({ kind: 'iron' }, mine(accent, a, ts.sources.iron));
+      if (ts.sources.grain > 0) put({ kind: 'grain' }, farm(accent, a, ts.sources.grain));
+      if (ts.enrichment > 0) put({ kind: 'enrichment' }, enrichment(accent, a, ts.enrichment));
       if (pads[t]) { const m = launchPad(colors[pads[t]] ?? accent, a); m.scale.setScalar(1.5); put({ kind: 'pad', owner: pads[t] }, m); }
       for (const [o, n] of Object.entries(ts.airbases ?? {})) many({ kind: 'airbase', owner: o }, n, () => airbase(colors[o] ?? accent));
       for (const r of ts.radars ?? []) {
@@ -585,12 +572,14 @@ export class GlobeScene {
         return { owner, type, n, r: MODEL * k * UNIT_LENGTH[type] * 0.52, ...(w ? g.flat(mapToVec(...tilePoint(t, { u: w.u / w.n, v: w.v / w.n }))) : middle), fx: w?.fx ?? 1, fy: w?.fy ?? 0 };
       }).sort((p, q) => q.r - p.r);
       const o = { sizes: SIZES, gap: UNIT_SIZE * 0.12 * k, shy: g.peaks };
-      let list = all, fit = place(g.room, list, taken, o);
-      if (fit.at.includes(null)) {
+      const same = JSON.stringify([all, taken]), before = this.stands.get(t);
+      let list = before?.same === same ? before.list : all, fit = before?.same === same ? before.fit : place(g.room, list, taken, o);
+      if (list === all && fit.at.includes(null)) {
         // too narrow for every kind: each nation shows one of its units with the count of all of them
         list = [...new Set(all.map((u) => u.owner))].map((own) => { const l = all.filter((u) => u.owner === own), lead = l.reduce((a, b) => (UNIT_LENGTH[b.type] < UNIT_LENGTH[a.type] ? b : a)); return { ...lead, n: l.reduce((a, u) => a + u.n, 0) }; });
         fit = place(g.room, list, taken, o);
       }
+      this.stands.set(t, { same, list, fit });
       const put: Disc[] = [];
       list.forEach((u, i) => {
         let p = fit.at[i], size = fit.size;
@@ -777,7 +766,9 @@ export class GlobeScene {
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     const now = performance.now();
-    if (this.drawn && skipFrame(now, this.drawn, now < this.lively || !!this.fly || this.movers.length > 0 || this.shots.length > 0)) return;
+    const moving = now < this.lively || !!this.fly || this.movers.length > 0 || this.shots.length > 0;
+    if (this.drawn && skipFrame(now, this.drawn, moving)) return;
+    if (onTouch() && this.sharp.frame(now - this.drawn, moving)) { this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.sharp.ratio)); try { localStorage.setItem('annex.sharp', String(this.sharp.level)); } catch { /* private mode */ } }
     this.drawn = now;
     const dt = Math.min(0.05, this.clock.getDelta());
     this.time += dt;
@@ -862,7 +853,8 @@ export class GlobeScene {
     }
 
     this.clouds.rotation.y += dt * 0.004;
-    (this.clouds.material as THREE.MeshStandardMaterial).opacity = Math.min(0.35, Math.max(0, (dist - 1.35) * 0.4));
+    const haze = Math.min(0.35, Math.max(0, (dist - 1.35) * 0.4));
+    this.clouds.visible = haze > 0; (this.clouds.material as THREE.MeshLambertMaterial).opacity = haze;
     this.fx.update(dt);
     this.renderer.render(this.scene, this.view);
     this.placeLabels();
