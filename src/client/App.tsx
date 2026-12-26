@@ -12,7 +12,8 @@ import { useBackTrap } from './back';
 import { Tutorial } from './tutorial';
 import { HOWTO, say } from './guide/say';
 import { LangToggle } from './i18n';
-import { setTheme, useTheme } from './theme';
+import { SettingsButton } from './SettingsPanel';
+import { armMusic, setScene } from './music';
 import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
 import { DeleteAccount, PrivacyLink } from './Safety';
@@ -27,6 +28,10 @@ export function App() {
   const { state, me } = useGame();
   useEffect(() => onError((e) => pushToast(e, 'error')), []);
   useEffect(() => { const a = trackOrigin(), b = trackMagnets(); return () => { a(); b(); }; }, []);
+  // the main theme plays from the home screen on; the game screen then picks the piece for each scene
+  const playing = !!state && !!me && state.phase !== 'lobby';
+  useEffect(() => { armMusic(); }, []);
+  useEffect(() => { if (!playing) setScene('nation'); }, [playing]);
   const [intro, setIntro] = useState(true);   // the opening title, once each time the app is opened
   // fetch the game screen once the opening title is over, so joining a game is instant
   useEffect(() => { if (!intro) { const t = setTimeout(() => { loadGame().catch(() => {}); }, 600); return () => clearTimeout(t); } }, [intro]);
@@ -55,7 +60,7 @@ function Home() {
       <div className="card col" style={{ gap: 16 }}>
         <div className="home-head">
           <div className="title"><Emblem size={34} className="title-emblem" />ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 13, letterSpacing: 0 }} data-notr>v{__APP_VERSION__}</span></div>
-          <div className="home-tools"><ThemeToggle /><LangToggle /></div>
+          <div className="home-tools"><LangToggle /><SettingsButton /></div>
         </div>
         <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on the real terrain.</p>
         <AccountBox />
@@ -73,13 +78,6 @@ function Home() {
       </div>
     </div>
   );
-}
-
-/** Calm (muted, no glow) or neon look. */
-function ThemeToggle() {
-  const t = useTheme();
-  return <button className="small iconbtn" aria-label="Look" data-tip={t === 'calm' ? 'Switch to the bright neon look' : 'Switch to the calm look, easier on the eyes'}
-    onClick={() => setTheme(t === 'calm' ? 'neon' : 'calm')}>{t === 'calm' ? '✦' : '◐'}</button>;
 }
 
 /** Sign in (optional): your games then follow you to any device. */
@@ -176,9 +174,10 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
       <div className="card col" style={{ gap: 14, width: 'min(720px, 100%)' }}>
         <div className="row"><h2 className="grow">Room <span className="mono" style={{ color: 'var(--accent)' }}>{s.id}</span></h2>
           <button className="small" onClick={() => navigator.clipboard?.writeText(invite)}>Copy invite link</button>
-          <button className="small" onClick={leaveRoom}>Leave</button></div>
+          <button className="small" onClick={leaveRoom}>Leave</button>
+          <SettingsButton /></div>
         <div className="section">
-          <h3>Players ({s.players.length}/8)</h3>
+          <h3><span>Players</span> ({s.players.length}/8)</h3>
           <ul className="players" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
             {s.players.map((p) => (
               <li key={p.id} className="prow">
@@ -212,7 +211,7 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
               <button key={k.name} disabled={!host} data-why={'Only the host can change this'} className={k.name === kit.name ? 'primary' : ''} onClick={() => setKit(structuredClone(k))}>{k.name}</button>
             ))}
           </div>
-          <div className="fieldlabel" data-tip={HELP.tier}>Starting cities → {stacks.length} tiles ({stacks.join(', ')})</div>
+          <div className="fieldlabel" data-tip={HELP.tier}><span>Starting cities</span> ({stacks.length}): {stacks.join(', ')}</div>
           <div className="fields">
             <Field label="Tier 3"><KitNum host={host} v={kit.tier3} on={(v) => setKit({ ...kit, name: 'Custom', tier3: v })} /></Field>
             <Field label="Tier 2"><KitNum host={host} v={kit.tier2} on={(v) => setKit({ ...kit, name: 'Custom', tier2: v })} /></Field>
@@ -224,7 +223,7 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
               <Field key={k} label={<><Icon n={k} size={13} />{k}</>}><KitNum host={host} v={kit.res[k]} on={(v) => setKit({ ...kit, name: 'Custom', res: { ...kit.res, [k]: v } })} /></Field>))}
           </div>
           <details className="kitunits">
-            <summary>Starting units ({UNIT_ORDER.reduce((n, u) => n + (kit.units[u] ?? 0), 0)})</summary>
+            <summary><span>Starting units</span> ({UNIT_ORDER.reduce((n, u) => n + (kit.units[u] ?? 0), 0)})</summary>
             <div className="fields">
               {UNIT_ORDER.map((u: UnitType) => (
                 <Field key={u} label={UNITS[u].name}><KitNum host={host} v={kit.units[u] ?? 0} on={(v) => setKit({ ...kit, name: 'Custom', units: { ...kit.units, [u]: v } })} /></Field>))}

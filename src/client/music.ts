@@ -122,8 +122,13 @@ async function begin() {
   // not awaited: until the browser allows sound the promise stays open; what is queued meanwhile starts when it does
   if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {});
   await play(wanted);
-  // fetch the other scenes' music in the background, so changing scene is instant
-  for (const sc of Object.keys(FILE) as Scene[]) void load(sc);
+  if (all) loadAllMusic();
+}
+/** In a game: fetch the other scenes' music in the background, so changing scene is instant. */
+let all = false;
+export function loadAllMusic() {
+  all = true;
+  if (ctx && prefs.on) for (const sc of Object.keys(FILE) as Scene[]) void load(sc);
 }
 /** Start with the player's first tap, click or key, and pick up again whenever the sound was stopped or failed to load.
  *  Browsers allow sound on a mouse press, but on a touch screen only once the finger is lifted: so both are heard. */

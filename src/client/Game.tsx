@@ -1,7 +1,7 @@
 import { NumInput } from './NumInput';
 import { SettingsButton } from './SettingsPanel';
 import { CityValue, ControlNote } from './CityValue';
-import { armMusic, setScene, type Scene } from './music';
+import { loadAllMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
 import { AvatarStack, Fold, HoldButton, Odo, ProgressButton, TabRow, pushToast, useExit, wipe } from './motion';
 import { BlockedList, PersonButton } from './Safety';
@@ -340,7 +340,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const scene: Scene = s.phase === 'gameover' ? 'ending' : battleToShow || (s.phase === 'mil_combat' && s.battles.some((b) => b.stage !== 'done' && (b.attacker === me || b.defender === me))) ? 'battle'
     : tab === 'assembly' || s.negotiation?.endsAt ? 'diplomacy' : 'nation';
   useEffect(() => { setScene(scene); }, [scene]);
-  useEffect(() => { armMusic(); }, []);
+  useEffect(() => { loadAllMusic(); }, []);
 
   // the map runs under the top bar: tell the layout how tall the bar is
   const gameRef = useRef<HTMLDivElement>(null);

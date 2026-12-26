@@ -21,14 +21,14 @@ export function InstallApp() {
   if (deferred) {
     return (
       <button className="install" onClick={async () => { const d = deferred!; await d.prompt(); await d.userChoice; deferred = null; bump((n) => n + 1); }}>
-        <img src="/icons/icon-192.png" alt="" width={22} height={22} /> Install app
+        <img src="/icons/icon-192.png" alt="" width={22} height={22} /> <span>Install app</span>
       </button>
     );
   }
   if (!isIOS()) return null;
   return (
     <div className="col" style={{ gap: 6 }}>
-      <button className="install" onClick={() => setHowto(!howto)}><img src="/icons/icon-192.png" alt="" width={22} height={22} /> Install on iPhone</button>
+      <button className="install" onClick={() => setHowto(!howto)}><img src="/icons/icon-192.png" alt="" width={22} height={22} /> <span>Install on iPhone</span></button>
       {howto && (
         <ol className="installsteps">
           <li>Tap the <b>Share</b> button <span aria-hidden>(square with an arrow ↑)</span> at the bottom of Safari.</li>
