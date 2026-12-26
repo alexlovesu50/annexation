@@ -545,6 +545,8 @@ details.more[open] > summary { margin-bottom: 8px; }
   font: 600 11.5px/1.05 Inter, system-ui, sans-serif; color: rgba(255,255,255,.9); letter-spacing: .02em;
   text-shadow: 0 0 3px rgba(0,0,0,.95), 0 1px 2px rgba(0,0,0,.9); }
 .glabel small { display: block; font-size: 9.5px; font-weight: 500; color: rgba(226,232,240,.75); }
+.glabel.cap { color: #ffe08a; font-size: 13px; font-weight: 700; z-index: 1; }
+.glabel em { display: block; width: max-content; margin: 0 auto 2px; padding: 1px 6px 1.5px; border-radius: 9px; font: 800 9.5px/1.25 Inter, system-ui, sans-serif; letter-spacing: .03em; color: #201600; background: #ffce45; text-shadow: none; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .glabels { z-index: 0; }
 .mapwrap .legend, .mapwrap .mapctl, .mapwrap .banner, .mapwrap .movebar { z-index: 4; }
 .landok, .landbad { font-size: 12.5px; padding: 5px 8px; border-radius: 7px; margin: 2px 0 6px; }
@@ -804,7 +806,7 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
   .pebbles { gap: 6px; } .pebble { flex-basis: 11px; }
   .topbar > .res { order: 3; flex: 1 1 100%; }
   .topbar > button.small, .topbar > button.small[aria-label] { flex: 0 0 36px; min-width: 0; padding: 4px 0; }
-  .pstage { gap: 6px; padding-left: 12px; } .mainact { flex-basis: 56%; } .stinfo { flex-basis: 44%; } .pstage:has(.handon) .mainact { flex-basis: 67%; } .pstage:has(.handon) .stinfo { flex-basis: 33%; }
+  .pstage { gap: 6px; padding-left: 12px; } .mainact { flex-basis: 56%; } .mainact > button { white-space: normal; line-height: 1.1; } .stinfo { flex-basis: 44%; } .pstage:has(.handon) .mainact { flex-basis: 67%; } .pstage:has(.handon) .stinfo { flex-basis: 33%; }
 }
 @media (max-width: 360px) { .topbar { gap: 4px; } .topbar > button.small, .topbar > button.small[aria-label] { flex-basis: 32px; } .mainact > button { padding: 2px 4px; font-size: 12px; } .pebbles { gap: 4px; } .pebble { flex-basis: 8px; height: 9px; } .pstage { padding-left: 9px; } .two b { font-size: 12px; } .two small { font-size: 9px; } }
 /* the seas (SeaPanel.tsx) */

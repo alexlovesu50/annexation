@@ -67,6 +67,8 @@ export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: bo
           vec3 up = normalize(vSurf), east = normalize(cross(vec3(0.0, 1.0, 0.0), up)), north = cross(up, east);
           normal = normalize(normal + (viewMatrix * vec4(east * slope.x + north * slope.y, 0.0)).xyz);
         }`)
+      // the sun on the water: glints on the waves, not a white sheet over the sea
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#ifndef LITE\nreflectedLight.directSpecular *= 1.0 - 0.72 * sea;\n#endif')
       // the air over the curve of the globe
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         gl_FragColor.rgb += vec3(0.36, 0.62, 1.0) * (0.34 * pow(1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal))), 5.0));`);

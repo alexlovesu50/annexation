@@ -88,7 +88,7 @@ export class Borders {
     this.lines = fatLine(inner, 0x0a1018, 1.3, 0.62); this.lines.renderOrder = 1;
     this.bands = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
     this.bands.renderOrder = 0; this.bands.raycast = () => {}; this.bands.frustumCulled = false;
-    const shore = fatLine(coast, 0xd9f1ec, 1.4, 0.42); shore.renderOrder = -0.5;
+    const shore = fatLine(coast, 0x0c2430, 1.2, 0.4); shore.renderOrder = -0.5;
     this.group.add(shore, this.bands, this.lines);
   }
   /** One colour per territory (null: nobody's); sides between equal colours get no band. */

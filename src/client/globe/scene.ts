@@ -10,7 +10,7 @@ import { UNITS, UNIT_ORDER } from '../../shared/data';
 import type { AirEvent, Nuke, RadarSite, Satellite, TileState, Unit, UnitType, PlantKind } from '../../shared/types';
 import { groundPoint, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap, vecToMap } from './geo';
-import { badge, buildUnit, UNIT_LENGTH } from './models';
+import { badge, buildUnit, markBadge, UNIT_LENGTH, type Mark } from './models';
 import { realStructure, spinParts } from './assets';
 import { buildLandmark, landmarkPlot } from './landmarks';
 import { Borders, fatLine } from './borders';
@@ -71,6 +71,9 @@ export class GlobeScene {
   private clouds: THREE.Mesh;
   private units = new THREE.Group();
   private facilities = new THREE.Group();
+  private overhead = new THREE.Group();   // weather, pirates, radiation
+  private marked: Mark[] = [];
+  private put = new Map<number, Disc[]>();   // where the units of a territory stand
   private facAnim: Animated = emptyAnim();
   private radarRigs: RadarRig[] = [];
   private facKey = '';
@@ -117,7 +120,7 @@ export class GlobeScene {
   // place names: crisp HTML text placed over the globe each frame, more appear as you zoom in
   private labelHost = document.createElement('div');
   private under = new Map<number, THREE.Vector3>();   // names stand below the buildings of their territory
-  private labels: { tile: number; el: HTMLSpanElement; at: THREE.Vector3; w0: THREE.Vector3; w1: THREE.Vector3; area: number; wide: number; on: boolean }[] = [];
+  private labels: { tile: number; el: HTMLSpanElement; at: THREE.Vector3; w0: THREE.Vector3; w1: THREE.Vector3; area: number; wide: number; on: boolean; cap?: boolean }[] = [];
   private labelKey = '';
   setLabels(items: { tile: number; text: string; sub?: string }[]) {
     this.labelHost.textContent = '';
@@ -131,6 +134,16 @@ export class GlobeScene {
       this.labelHost.appendChild(el);
       return { tile, el, at: mapToVec(t.x, t.y, 1.004), w0: mapToVec(x0, t.y, 1.004), w1: mapToVec(x1, t.y, 1.004), area: t.area, wide: [...text].reduce((s, ch) => s + (ch > '\u1100' ? 11.5 : 6.4), 10), on: false };
     });
+    this.labelKey = '';
+  }
+  /** The capitals' names: gold, marked, and the first to find room. */
+  setCapitals(tiles: number[], word: string) {
+    for (const L of this.labels) {
+      const cap = tiles.includes(L.tile), tag = L.el.querySelector('em');
+      if (cap === !!L.cap && (!cap || tag?.textContent === '★ ' + word)) continue;
+      L.cap = cap; tag?.remove(); L.el.classList.toggle('cap', cap);
+      if (cap) { const e = document.createElement('em'); e.textContent = '★ ' + word; L.el.prepend(e); }
+    }
     this.labelKey = '';
   }
   // little signs over buildings: the one just tapped, and the kind being looked up in the list of buildings
@@ -170,10 +183,10 @@ export class GlobeScene {
     if (key === this.labelKey) return;
     this.labelKey = key;
     // what stands behind the horizon is not drawn at all
-    for (const o of [...this.facilities.children, ...this.units.children]) o.visible = o.position.dot(v.position) > 0.97;
+    for (const o of [...this.facilities.children, ...this.units.children, ...this.overhead.children]) o.visible = o.position.dot(v.position) > 0.97;
     const eye = v.position, p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
     const taken: [number, number, number, number][] = [];
-    const order = this.labels.map((_, i) => i).sort((i, j) => this.labels[j].area - this.labels[i].area);
+    const order = this.labels.map((_, i) => i).sort((i, j) => Number(!!this.labels[j].cap) - Number(!!this.labels[i].cap) || this.labels[j].area - this.labels[i].area);
     for (const i of order) {
       const L = this.labels[i], at = this.under.get(L.tile) ?? L.at;
       let show = at.dot(p.copy(eye).sub(at)) > 0.02; // facing us
@@ -182,9 +195,9 @@ export class GlobeScene {
         p.copy(at).project(v); a.copy(L.w0).project(v); b.copy(L.w1).project(v);
         x = (p.x + 1) / 2 * w; y = (1 - p.y) / 2 * h;
         const span = Math.abs(b.x - a.x) / 2 * w;               // how wide the territory looks on screen
-        show = p.z < 1 && x > -40 && x < w + 40 && y > -20 && y < h + 20 && span > 46;
+        show = p.z < 1 && x > -40 && x < w + 40 && y > -20 && y < h + 20 && span > (L.cap ? 12 : 46);
         if (show) {
-          bw = L.wide; bh = L.el.childElementCount ? 26 : 15;
+          bw = L.wide; bh = (L.el.querySelector('small') ? 26 : 15) + (L.cap ? 16 : 0); if (L.cap) { bw = Math.max(bw, 46); y += 8; }
           const r: [number, number, number, number] = [x - bw / 2, y - bh / 2 + 13, x + bw / 2, y + bh / 2 + 13];
           show = !taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
           if (show) taken.push(r);
@@ -264,7 +277,7 @@ export class GlobeScene {
     this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshLambertMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
     this.scene.add(this.clouds);
     this.scene.add(stars());
-    this.scene.add(this.units, this.facilities, this.fx.group);
+    this.scene.add(this.units, this.facilities, this.overhead, this.fx.group);
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -510,7 +523,7 @@ export class GlobeScene {
         obj.userData = { hit, tile: t, reach: r };
         const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position);
         this.facilities.add(obj);
-        if (d.n !== undefined) this.sign(badge(d.n, colors[owner] ?? '#888', capitals[t] === owner), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit);
+        if (d.n !== undefined) this.sign(badge(d.n, colors[owner] ?? '#888', capitals[t] === owner), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit, capitals[t] === owner);
         const rd = radarOf.get(obj);
         if (rd) {
           const [mx, my] = vecToMap(pos), { rig, beam } = rigRadar(obj, rd.dish, mx, my, rd.site, view.radarTier, rd.site.owner === view.me);
@@ -534,9 +547,23 @@ export class GlobeScene {
     for (const p of pools.values()) p.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
   }
   /** A count that keeps a readable size on screen at any zoom. */
-  private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit) {
-    b.material = cityBadgeMat(b.material); b.scale.setScalar(0.026); b.position.copy(at);
+  private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit, capital = false) {
+    b.material = cityBadgeMat(b.material); b.scale.setScalar(capital ? 0.041 : 0.026); if (capital) b.renderOrder = 11; b.position.copy(at);
     b.userData = { hit, tile, reach: 0.001 }; this.facilities.add(b);
+  }
+
+  /** Small round signs of a steady size, each where its territory has room beside the buildings and units. */
+  setMarks(list: Mark[]) { if (JSON.stringify(list) === JSON.stringify(this.marked)) return; this.marked = list; this.hang(); }
+  private hang() {
+    this.overhead.clear();
+    const seen = new Map<number, Disc[]>();
+    for (const m of this.marked) {
+      const g = groundOf(m.tile), extra = seen.get(m.tile) ?? [], h = heart(g.room, [...(this.occupied.get(m.tile) ?? []), ...(this.put.get(m.tile) ?? []), ...extra]);
+      seen.set(m.tile, [...extra, { x: h.x, y: h.y, r: 0.012 }]);
+      const b = markBadge(m); b.material = cityBadgeMat(b.material); b.scale.setScalar(0.03); b.position.copy(g.at(h.x, h.y, 1.004)); b.raycast = () => {};
+      this.overhead.add(b);
+    }
+    this.labelKey = '';
   }
 
   private unitsKey = '';
@@ -552,7 +579,7 @@ export class GlobeScene {
   private rebuildUnits() {
     this.unitsDirty = false;
     for (const c of [...this.units.children]) this.units.remove(c);
-    this.flyers = []; this.bobbers = [];
+    this.flyers = []; this.bobbers = []; this.put.clear();
     const byTile = new Map<number, Map<string, number>>();
     const where = new Map<string, { u: number; v: number; fx: number; fy: number; n: number }>();
     for (const u of Object.values(this.lastUnits)) {
@@ -590,7 +617,7 @@ export class GlobeScene {
         fit = place(g.room, list, taken, o);
       }
       this.stands.set(t, { same, list, fit });
-      const put: Disc[] = [];
+      const put: Disc[] = []; this.put.set(t, put);
       list.forEach((u, i) => {
         let p = fit.at[i], size = fit.size;
         if (!p) { const h = heart(g.room, [...taken, ...put]); p = h; size = Math.max(0.12, Math.min(size, h.r / u.r)); }
@@ -613,6 +640,7 @@ export class GlobeScene {
         this.units.add(obj);
       });
     }
+    this.hang();
   }
 
   private makeUnit(type: UnitType, owner: string, n: number, k: number) {

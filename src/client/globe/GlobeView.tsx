@@ -6,6 +6,8 @@ import type { MapProps } from '../MapView';
 import { GlobeScene, type Move } from './scene';
 import { frontiers, paintBase, paintMap } from './paint';
 import { coveredBy, observedTiles, orbitClock } from '../../shared/engine/space';
+import { hotTurns } from '../../shared/engine/blast';
+import { CAPITAL, say } from '../guide/say';
 import { landmarkMap, landmarksOf } from '../../shared/landmarks';
 import { loadEarth, loadStructure, loadUnitModels } from './assets';
 import { UNITS } from '../../shared/data';
@@ -54,7 +56,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
   const hk = key(highlight), ak = key(attackable), bk = key(boosted);
   const sets = useMemo(() => ({ highlight, attackable, boosted }), [hk, ak, bk]); // eslint-disable-line react-hooks/exhaustive-deps
   // The 4096×2048 texture is expensive to redraw and upload (worst on phones), so it is redrawn only when
-  // something it shows changed — ownership, fog, satellites, capitals, weather — at most once a frame.
+  // something it shows changed — ownership, fog, satellites, capitals — at most once a frame.
   const paintKey = useMemo(() => {
     const live = s.phase !== 'lobby' && !!me && s.players.some((p) => p.id === me);
     return JSON.stringify([
@@ -62,11 +64,11 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
       live ? [...observedTiles(s, me!)].sort((a, b) => a - b) : null,
       me ? [...coveredBy(s, me)] : null,
       s.players.map((p) => [p.color, p.capitalTile, p.capitalGeneral ? s.units[p.capitalGeneral]?.tile : null]),
-      s.weatherNext, s.phase === 'lobby',
-      s.piracy, s.tiles.map((t) => t.marine?.length ? t.marine : 0), me ? s.players.find((p) => p.id === me)?.lanes : null,
+      s.phase === 'lobby',
+      s.tiles.map((t) => t.marine?.length ? t.marine : 0), me ? s.players.find((p) => p.id === me)?.lanes : null,
       mode === 'diplomacy' ? [s.relations, (s.treaties ?? []).filter((t) => t.status === 'in_force').map((t) => t.id), s.battles.map((b) => b.attacker + b.defender)] : null,
     ]);
-  }, [s.tiles, s.players, s.units, s.phase, s.satellites, s.weatherNext, me, mode, s.relations, s.treaties, s.battles]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.tiles, s.players, s.units, s.phase, s.satellites, me, mode, s.relations, s.treaties, s.battles]); // eslint-disable-line react-hooks/exhaustive-deps
   // the ground under the overlay changes only with the map mode and the imagery
   useEffect(() => {
     const g = scene.current;
@@ -105,6 +107,16 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
   useEffect(() => {
     scene.current?.setLabels(TILES.filter((t) => t.kind === 'land').map((t) => { const p = placeParts(t.name); return { tile: t.id, text: p.main, sub: p.sub }; }));
   }, []);
+  const seats = s.players.flatMap((p) => (p.capitalTile != null && !p.capitalGeneral ? [p.capitalTile] : [])).sort().join();
+  useEffect(() => { scene.current?.setCapitals(seats ? seats.split(',').map(Number) : [], say(CAPITAL)); }, [seats]);
+  // over the map: the forecast my satellites bring, pirate waters, and land still too hot to rebuild
+  useEffect(() => {
+    scene.current?.setMarks(s.phase === 'lobby' ? [] : [
+      ...Object.entries(s.weatherNext ?? {}).flatMap(([t, w]) => (w === 'storm' || w === 'cloudy' ? [{ tile: +t, kind: w }] : [])),
+      ...Object.entries(s.piracy ?? {}).flatMap(([t, n]) => (n > 0.12 && TILES[+t].kind === 'sea' ? [{ tile: +t, kind: 'pirates' as const }] : [])),
+      ...s.tiles.flatMap((t, i) => { const n = t.fallout ? hotTurns(s, i) : 0; return n ? [{ tile: i, kind: 'fallout' as const, n }] : []; }),
+    ]);
+  }, [s.weatherNext, s.piracy, s.tiles, s.turn, s.phase]);
 
   // air war: animate events that arrived since the last state (never replay old ones on load)
   const seenAir = useRef<number | null>(null);

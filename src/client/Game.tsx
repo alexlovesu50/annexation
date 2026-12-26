@@ -37,7 +37,7 @@ import { Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResK
 import { Icon } from './ui-icons';
 import { HOLD_TITLE, HoldingsHere, HoldingsPanel } from './HoldingsPanel';
 import type { Hit } from './holdings';
-import { say } from './guide/say';
+import { FORECAST, say } from './guide/say';
 import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
 import { SeaLanes, SeaTile } from './SeaPanel';
@@ -710,6 +710,7 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
   const selList = [...selUnits].map((id) => s.units[id]).filter(Boolean);
   const myCities = ts.cities[p.id] ?? 0;
   const capHere = s.players.find((x) => x.capitalTile === tile);
+  const wx = s.weatherNext?.[tile], forecast = wx === 'storm' || wx === 'cloudy' ? wx : null;   // only where my satellites see
   const total = Object.values(ts.cities).reduce((a, b) => a + b, 0);
 
   const summary = (list: Unit[]) => {
@@ -777,6 +778,7 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
         <div className="row">
           <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${t.cap} ${t.cap === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.kind === 'land' && <button className="small" style={{ marginLeft: 6 }} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}{t.mountains.length ? ` · ${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}` : ''}</span></div>
         {capHere && <span style={{ fontSize: 13 }}>★ {`Capital of ${capHere.name}`}</span>}
+        {forecast && <span style={{ fontSize: 13 }} data-notr>{forecast === 'storm' ? '⛈' : '☁'} {say(FORECAST[forecast])}</span>}
         <HoldingsHere s={s} tile={tile} hit={hit} />
         {!factsBelow && <TileInfo s={s} p={p} tile={tile} />}
         {others.length > 0 && <div style={{ fontSize: 13 }}>{summary(others).map(([k, n]) => {

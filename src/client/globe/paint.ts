@@ -1,11 +1,12 @@
 // Paints the political/terrain map into an equirectangular canvas used as the globe texture.
 import { MAP, TILES } from '../../shared/map';
-import { hotTurns, irradiated, jammed, rebuildTurns } from '../../shared/engine/blast';
+import { irradiated, jammed, rebuildTurns } from '../../shared/engine/blast';
 import type { GameState } from '../../shared/types';
 import { tileGeoms } from './geo';
 import { coveredBy, observedTiles } from '../../shared/engine/space';
 import { controlFill, diploColor, type MapMode } from '../diplomap';
 import { controlMap } from '../../shared/engine/control';
+import { KEPT } from '../revive';
 
 export const TEX_W = 4096, TEX_H = 2048;
 const S = TEX_W / MAP.width; // px per map unit
@@ -47,18 +48,47 @@ function background() {
  *  A territory is drawn in a copy only if it (with its markers, `m` map units around it) lands on the canvas. */
 const onCanvas = (box: [number, number, number, number], dx: number, m = 0) => box[2] + dx > -m && box[0] + dx < MAP.width + m;
 
-/** A clean sea with pale water along the coasts: open water over what the photograph has outside the territories
- *  (its coast does not follow theirs exactly), the land's outline glowing softly outwards, then the land back on top. */
-function shallows(c: CanvasRenderingContext2D, earth: HTMLImageElement) {
-  const q = 4, m = document.createElement('canvas'); m.width = TEX_W / q; m.height = TEX_H / q;
-  const g = m.getContext('2d')!, land = new Path2D(), geoms = tileGeoms();
+/** The shelf round the land as one colour of varying strength, worked out once: strongest at the shore, sinking into
+ *  the open sea, its width uneven as real shallows are (an even band of light reads as haze). */
+let shelf: HTMLCanvasElement | null = null;
+function shelfSea() {
+  if (shelf) return shelf;
+  const W = TEX_W / 4, H = TEX_H / 4, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', KEPT)!;
+  g.scale(0.25, 0.25); g.fillStyle = '#fff'; g.fill(landPath());
+  const img = g.getImageData(0, 0, W, H), d = img.data, n = W * H; let a = new Float32Array(n), b = new Float32Array(n);
+  for (let k = 0; k < n; k++) a[k] = d[k * 4 + 3] / 255;
+  // land blurred outwards (a box three times over is close to a soft round brush)
+  const r = 2, w = 2 * r + 1;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < H; y++) { const o = y * W; let t = 0; for (let x = -r; x <= r; x++) t += a[o + ((x + W) % W)]; for (let x = 0; x < W; x++) { b[o + x] = t / w; t += a[o + ((x + r + 1) % W)] - a[o + ((x - r + W) % W)]; } }
+    for (let x = 0; x < W; x++) { const at = (y: number) => b[Math.max(0, Math.min(H - 1, y)) * W + x]; let t = 0; for (let y = -r; y <= r; y++) t += at(y); for (let y = 0; y < H; y++) { a[y * W + x] = t / w; t += at(y + r + 1) - at(y - r); } }
+  }
+  const hash = (x: number, y: number) => { const q = Math.imul(Math.imul(x, 374761393) + Math.imul(y, 668265263) ^ 0x5bd1e995, 1274126177); return ((q ^ (q >>> 15)) >>> 0) / 4294967296; };
+  const noise = (x: number, y: number, cell: number) => { const p = W / cell, i = Math.floor(x / cell), j = Math.floor(y / cell), s = (t: number) => t * t * (3 - 2 * t), u = s(x / cell - i), v = s(y / cell - j), i2 = (i + 1) % p; return (hash(i, j) * (1 - u) + hash(i2, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i2, j + 1) * u) * v; };
+  for (let k = 0; k < n; k++) {
+    let t = 0;
+    if (a[k] > 0.004) { const x = k % W, y = (k / W) | 0; t = Math.min(1, a[k] * 2 * (0.25 + 1.1 * (0.6 * noise(x, y, 16) + 0.4 * noise(x, y, 4)))); }
+    d[k * 4] = 26; d[k * 4 + 1] = 88; d[k * 4 + 2] = 122; d[k * 4 + 3] = 255 * 0.8 * t * Math.sqrt(t);
+  }
+  g.putImageData(img, 0, 0);
+  return (shelf = cv);
+}
+let landAll: Path2D | null = null;
+function landPath() {
+  if (landAll) return landAll;
+  const land = new Path2D(), geoms = tileGeoms();
   for (const t of TILES) if (t.kind === 'land') for (const dx of [OX, OX - MAP.width]) if (onCanvas(geoms[t.id].box, dx)) land.addPath(geoms[t.id].path, new DOMMatrix([S, 0, 0, S, dx * S, OY * S]));
-  g.scale(1 / q, 1 / q); g.fillStyle = g.strokeStyle = '#5fd0d8'; g.lineJoin = 'round';
-  for (const w of [34, 24, 15, 7]) { g.globalAlpha = 0.17; g.lineWidth = w; g.stroke(land); }
+  return (landAll = land);
+}
+
+/** A clean sea: open water over what the photograph has outside the territories (its coast does not follow theirs
+ *  exactly), the shallows, then the land back on top. */
+function shallows(c: CanvasRenderingContext2D, earth: HTMLImageElement) {
   const top = OY * S, foot = (OY + MAP.height) * S, deep = c.createLinearGradient(0, top - 40, 0, foot + 40);
   deep.addColorStop(0, 'rgba(12,44,84,0)'); deep.addColorStop(0.05, 'rgba(12,44,84,.86)'); deep.addColorStop(0.5, 'rgba(10,52,96,.86)'); deep.addColorStop(0.95, 'rgba(12,44,84,.86)'); deep.addColorStop(1, 'rgba(12,44,84,0)');
   c.fillStyle = deep; c.fillRect(0, top - 40, TEX_W, foot - top + 80);
-  c.save(); c.imageSmoothingQuality = 'high'; c.globalAlpha = 0.85; c.drawImage(m, 0, 0, TEX_W, TEX_H); c.globalAlpha = 1; c.clip(land); c.drawImage(earth, 0, 0, TEX_W, TEX_H); c.restore();
+  c.save(); c.imageSmoothingQuality = 'high'; c.drawImage(shelfSea(), 0, 0, TEX_W, TEX_H); c.clip(landPath()); c.drawImage(earth, 0, 0, TEX_W, TEX_H); c.restore();
 }
 
 /** The globe's own texture: everything that never changes during a game (sea, terrain, coast glow, mountains).
@@ -176,7 +206,7 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       c.setLineDash([]);
     }
     // radar coverage is drawn in 3D, at the station, turning with its dish (radar.ts)
-    // the seas: my merchant lanes, pirate waters, fishing fleets and oil rigs
+    // the seas: my merchant lanes (weather, pirates and radiation are badges over the globe, see markBadge)
     const lanes = me ? s.players.find((p) => p.id === me)?.lanes ?? [] : [];
     c.setLineDash([3, 2.5]); c.lineWidth = 1.3;
     for (const l of lanes) {
@@ -187,37 +217,6 @@ export function paintMap(canvas: HTMLCanvasElement, { s, mode, highlight, attack
       c.stroke();
     }
     c.setLineDash([]);
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (const t of TILES) {
-      if (t.kind !== 'sea' || !onCanvas(geoms[t.id].box, dx, 20)) continue;
-      const pr = s.piracy?.[t.id] ?? 0;
-      if (pr > 0.12) { c.font = `${8 + pr * 8}px sans-serif`; c.globalAlpha = 0.5 + pr * 0.6; c.fillStyle = '#f87171'; c.fillText('☠', t.x + 10, t.y - 8); c.globalAlpha = 1; }
-    }
-    c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    // the trefoil and the turns left: nothing can be rebuilt here yet
-    for (const t of blast) {
-      const hot = hotTurns(s, t);
-      if (!hot || !onCanvas(geoms[t].box, dx, 25)) continue;
-      const k = Math.max(0.6, Math.min(1.05, 0.42 + Math.sqrt(TILES[t].area) * 0.36));
-      c.save(); c.translate(TILES[t].x + 15 * k, TILES[t].y - 11 * k); c.scale(k, k);
-      c.fillStyle = '#facc15'; c.strokeStyle = '#111'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, 7, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.fillStyle = '#111';
-      for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + Math.PI / 3 + (i * 2 * Math.PI) / 3; c.beginPath(); c.arc(0, 0, 5.6, a - Math.PI / 6, a + Math.PI / 6); c.arc(0, 0, 2, a + Math.PI / 6, a - Math.PI / 6, true); c.fill(); }
-      c.beginPath(); c.arc(0, 0, 1.2, 0, Math.PI * 2); c.fill();
-      c.font = 'bold 7px sans-serif'; c.lineWidth = 2; c.fillStyle = '#fde047'; c.strokeText(String(hot), 0, 11.5); c.fillText(String(hot), 0, 11.5);
-      c.restore();
-    }
-    // names + markers
-    for (const t of TILES) {
-      if (!onCanvas(geoms[t.id].box, dx, 25)) continue;
-      if (!s.weatherNext?.[t.id]) continue;
-      // place names are drawn as sharp text over the globe (scene labels), not into the texture
-      const k = Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(t.area) * 0.45));
-      c.save(); c.translate(t.x, t.y); c.scale(k, k); c.translate(-t.x, -t.y);
-      const fc = s.weatherNext?.[t.id];
-      if (fc) { c.font = '8px sans-serif'; c.fillStyle = fc === 'storm' ? '#ffd166' : '#e2e8f0'; c.strokeStyle = '#000'; c.lineWidth = 0.5; const g = fc === 'storm' ? '⛈' : '☁'; c.strokeText(g, t.x + 14, t.y + 10); c.fillText(g, t.x + 14, t.y + 10); }
-      c.restore();
-    }
   }
 }
 

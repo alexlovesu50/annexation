@@ -42,20 +42,12 @@ export function buildUnit(type: UnitType, color: string) {
 
 // count badge sprites
 const badgeCache = new Map<string, THREE.SpriteMaterial>();
-export function badge(n: number | string, color: string, capital = false) {
-  const key = n + color + capital;
+function drawn(key: string, draw: (c: CanvasRenderingContext2D) => void) {
   let m = badgeCache.get(key);
   if (!m) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     const c = cv.getContext('2d', KEPT)!;
-    c.scale(2, 2); c.fillStyle = '#0b1220'; c.strokeStyle = color; c.lineWidth = 6;
-    c.beginPath(); c.arc(32, 34, 25, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = '#fff'; c.font = '800 32px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(String(n), 32, 36);
-    if (capital) {   // the seat of government: a gold star over the count
-      c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 4.6 : 11; c.lineTo(32 + Math.cos(a) * r, 11 + Math.sin(a) * r); } c.closePath();
-      c.fillStyle = '#ffd24a'; c.strokeStyle = '#3a2a00'; c.lineWidth = 2; c.fill(); c.stroke();
-    }
+    c.scale(2, 2); draw(c);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     m = new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true });
     badgeCache.set(key, m);
@@ -63,4 +55,41 @@ export function badge(n: number | string, color: string, capital = false) {
   const s = new THREE.Sprite(m);
   s.renderOrder = 10;
   return s;
+}
+const disc = (c: CanvasRenderingContext2D, y: number, r: number, fill: string, line: string, w: number) => { c.beginPath(); c.arc(32, y, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = w; c.stroke(); };
+
+export function badge(n: number | string, color: string, capital = false) {
+  return drawn(n + color + capital, (c) => {
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (!capital) { disc(c, 34, 25, '#0b1220', color, 6); c.fillStyle = '#fff'; c.font = '800 32px Inter, sans-serif'; c.fillText(String(n), 32, 36); return; }
+    // the seat of government: a gold seal in the nation's colour, a large star on top
+    disc(c, 39, 22, color, '#1c1503', 5); disc(c, 39, 22, color, '#ffce45', 3.4);
+    c.lineJoin = 'round'; c.strokeStyle = 'rgba(8,12,20,.85)'; c.lineWidth = 5; c.fillStyle = '#fff'; c.font = '800 25px Inter, sans-serif'; c.strokeText(String(n), 32, 43); c.fillText(String(n), 32, 43);
+    c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 6.6 : 14.5; c.lineTo(32 + Math.cos(a) * r, 16 + Math.sin(a) * r); } c.closePath();
+    c.strokeStyle = '#1c1503'; c.lineWidth = 3.4; c.stroke(); c.fillStyle = '#ffd24a'; c.fill();
+  });
+}
+
+/** What hangs over a territory: next turn's weather, pirates, radiation with the turns it lasts. */
+export type Mark = { tile: number; kind: 'cloudy' | 'storm' | 'pirates' | 'fallout'; n?: number };
+export function markBadge({ kind, n }: Mark) {
+  return drawn(kind + (n ?? ''), (c) => {
+    const cloud = (x: number, y: number, k: number, fill: string) => { c.fillStyle = fill; c.beginPath(); c.arc(x - 9 * k, y, 6.5 * k, 0, 7); c.arc(x - 1 * k, y - 5 * k, 9 * k, 0, 7); c.arc(x + 9 * k, y - 0.5 * k, 7 * k, 0, 7); c.fill(); c.beginPath(); c.roundRect(x - 15.5 * k, y - 1 * k, 31.5 * k, 7.5 * k, 3.7 * k); c.fill(); };
+    if (kind === 'cloudy') { disc(c, 32, 25, '#23364f', '#a9bdd3', 3); c.fillStyle = '#ffd24a'; c.beginPath(); c.arc(41, 24, 7.5, 0, 7); c.fill(); cloud(30, 36, 1, '#eef4fa'); }
+    if (kind === 'storm') {
+      disc(c, 32, 25, '#1b2436', '#ffce45', 3); cloud(32, 27, 1, '#c3cedb');
+      c.strokeStyle = '#7cc4f5'; c.lineWidth = 2.6; c.lineCap = 'round'; for (const x of [22, 43]) { c.beginPath(); c.moveTo(x + 1.5, 38); c.lineTo(x - 1.5, 45); c.stroke(); }
+      c.fillStyle = '#ffd24a'; c.beginPath(); for (const [x, y] of [[35, 31], [26.5, 42], [32, 42], [29, 52], [39, 39], [33, 39]]) c.lineTo(x, y); c.closePath(); c.fill();
+    }
+    if (kind === 'pirates') {
+      disc(c, 32, 25, '#1a1114', '#e0564f', 3); c.fillStyle = '#f3efe6'; c.beginPath(); c.arc(32, 28, 13, 0, 7); c.fill(); c.beginPath(); c.roundRect(25, 36, 14, 10, 2.5); c.fill();
+      c.fillStyle = '#1a1114'; for (const x of [26.8, 37.2]) { c.beginPath(); c.arc(x, 28.5, 3.8, 0, 7); c.fill(); } c.beginPath(); c.moveTo(32, 32); c.lineTo(29.8, 36); c.lineTo(34.2, 36); c.fill(); for (const x of [29.2, 33.6]) c.fillRect(x, 41, 1.6, 5);
+    }
+    if (kind === 'fallout') {
+      disc(c, 26, 22, '#facc15', '#15130a', 3); c.fillStyle = '#15130a';
+      for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + Math.PI / 3 + (i * 2 * Math.PI) / 3; c.beginPath(); c.arc(32, 26, 17, a - Math.PI / 6, a + Math.PI / 6); c.arc(32, 26, 6, a + Math.PI / 6, a - Math.PI / 6, true); c.fill(); }
+      c.beginPath(); c.arc(32, 26, 3.6, 0, 7); c.fill();
+      if (n) { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 19px Inter, sans-serif'; c.lineWidth = 5; c.lineJoin = 'round'; c.strokeStyle = '#15130a'; c.strokeText(String(n), 32, 53); c.fillStyle = '#fde047'; c.fillText(String(n), 32, 53); }
+    }
+  });
 }
