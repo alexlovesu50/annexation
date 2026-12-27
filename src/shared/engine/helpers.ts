@@ -160,13 +160,15 @@ export function removeUnit(s: GameState, id: string, why?: string) {
   }
 }
 
-export function killCapital(s: GameState, p: Player, why: string) {
+export function killCapital(s: GameState, p: Player, why: string, by?: string) {
+  const at = p.capitalTile;
   p.capitalTile = null;
   p.capitalGeneral = null;
   if (!p.isIndependent && p.alive) {
     p.alive = false;
     log(s, `${p.name}'s capital has fallen (${why}). ${p.name} is out of the game.`);
     systemChat(s, `☠ ${p.name}'s capital has fallen — ${why}.`);
+    news(s, { kind: 'fallen', a: p.id, b: by, tone: -2, tile: at ?? undefined });
   }
 }
 

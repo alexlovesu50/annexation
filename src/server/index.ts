@@ -26,7 +26,7 @@ const DATA_FILE = join(DATA_DIR, 'rooms.json');
 const DEV = process.argv.includes('--dev');
 const PORT = Number(DEV ? process.env.ANNEX_SERVER_PORT ?? 3001 : process.env.PORT ?? 3001);
 
-interface Room { state: GameState; tokens: Record<string, string>; seen?: number; blocks?: Record<string, string[]> } // token -> playerId; seen = last time a person was there; blocks: who has blocked whom
+interface Room { state: GameState; tokens: Record<string, string>; seen?: number; blocks?: Record<string, string[]>; users?: Record<string, string>; kept?: boolean } // users: playerId -> account; kept: the finished game is in their careers; token -> playerId; seen = last time a person was there; blocks: who has blocked whom
 const rooms = new Map<string, Room>();
 
 function load() {
@@ -105,8 +105,34 @@ function sendState(roomId: string) {
     sock.emit('state', hideBlocked(redactFor(room.state, sock.data.playerId), room.blocks?.[sock.data.playerId]));
   }
 }
+/** Links a seat to the account of the person in it, so others can see how they play and the game counts for them. */
+function seat(room: Room, pid: string, accountToken: unknown) {
+  const key = accounts.keyOf(accountToken), p = room.state.players.find((x) => x.id === pid);
+  if (!p) return;
+  if (key && !room.users?.[pid] && !Object.values(room.users ?? {}).includes(key)) room.users = { ...room.users, [pid]: key };
+  showCard(room, p.id);
+}
+function showCard(room: Room, pid: string) {
+  const p = room.state.players.find((x) => x.id === pid), c = accounts.cardOf(room.users?.[pid]);
+  if (p) { if (c) p.card = c; else delete p.card; }
+}
+/** A game that has just ended goes into the career of everyone who played it with an account. */
+const SHORTEST = 4;
+function keepCareers(room: Room) {
+  const s = room.state, f = s.finale;
+  if (!f || room.kept) return;
+  room.kept = true;
+  if (f.turn < SHORTEST) return;
+  for (const [pid, key] of Object.entries(room.users ?? {})) {
+    if (!f.traits[pid]) continue;
+    accounts.addGame(key, { roomId: s.id, at: f.at, turns: f.turn, place: f.order.indexOf(pid) + 1, of: f.order.length, won: s.winner === pid, badges: f.badges[pid].map((b) => b.id), ...f.traits[pid] });
+    showCard(room, pid);
+  }
+}
 function broadcast(roomId: string, now = false) {
-  if (!rooms.has(roomId)) return;
+  const room = rooms.get(roomId);
+  if (!room) return;
+  keepCareers(room);
   const since = Date.now() - (lastSent.get(roomId) ?? 0);
   if (now || since >= SEND_GAP) sendState(roomId);
   else if (!pendingSend.has(roomId)) pendingSend.set(roomId, setTimeout(() => sendState(roomId), SEND_GAP - since));
@@ -188,6 +214,7 @@ function eraseSeat(roomId: string, t: string) {
   for (const x of io.of('/').sockets.values()) if (x.data.roomId === roomId && x.data.playerId === pid) { x.data.roomId = x.data.playerId = undefined; x.emit('erased'); }
   for (const [k, id] of Object.entries(room.tokens)) if (id === pid) delete room.tokens[k];
   if (room.blocks) delete room.blocks[pid];
+  if (room.users) delete room.users[pid];
   if (!erasePerson(room.state, pid)) { dropRoom(roomId); save(); return; }
   room.state.version++;
   broadcast(roomId, true);
@@ -211,7 +238,9 @@ io.on('connection', (sock) => {
   on('auth:games', 2, (a, ack) => ack(accounts.setGames(a.token, a.games)));
   on('auth:logout', 2, (a) => accounts.logout(a.token));
   on('auth:delete', 20, (a, ack) => {
-    const r = accounts.remove(a.token, a.password, who);
+    const key = accounts.keyOf(a.token), r = accounts.remove(a.token, a.password, who);
+    // games older than the account's list may still show how they play
+    if (r.ok) for (const room of rooms.values()) for (const [pid, k] of Object.entries(room.users ?? {})) if (k === key) { delete room.users![pid]; showCard(room, pid); room.state.version++; broadcast(room.state.id, true); }
     if (r.ok) for (const g of r.games) { try { eraseSeat(g.roomId, g.token); } catch (e) { console.error(`Could not clear a seat in room ${g.roomId}:`, e); } }
     ack(r.ok ? { ok: true } : r);
   });
@@ -223,6 +252,7 @@ io.on('connection', (sock) => {
     const pid = 'p1';
     const t = token();
     rooms.set(roomId, { state: createGame(roomId, pid, nameOr(a.name, 'Host')), tokens: { [t]: pid } });
+    seat(rooms.get(roomId)!, pid, a.account);
     bind(sock, roomId, pid);
     ack({ ok: true, roomId, token: t, playerId: pid });
     broadcast(roomId, true);
@@ -242,6 +272,7 @@ io.on('connection', (sock) => {
     room.state.version++;
     const t = token();
     room.tokens[t] = pid;
+    seat(room, pid, a.account);
     bind(sock, room.state.id, pid);
     ack({ ok: true, roomId: room.state.id, token: t, playerId: pid });
     broadcast(room.state.id, true);
@@ -254,6 +285,7 @@ io.on('connection', (sock) => {
     if (!room || !playerId) return ack({ ok: false, error: 'Not in a room' });
     try { removePerson(room.state, playerId, a.id); } catch (e) { return ack({ ok: false, error: (e as Error).message }); }
     room.state.version++;
+    if (room.users) delete room.users[a.id as string];
     for (const [t, id] of Object.entries(room.tokens)) if (id === a.id) delete room.tokens[t];
     for (const x of io.of('/').sockets.values()) {
       if (x.data.roomId !== roomId || x.data.playerId !== a.id) continue;
@@ -294,6 +326,7 @@ io.on('connection', (sock) => {
     const room = roomOf(a.roomId);
     const pid = seatOf(room?.tokens, a.token);
     if (!room || !pid) return ack({ ok: false, error: 'Session expired' });
+    seat(room, pid, a.account);
     bind(sock, room.state.id, pid);
     ack({ ok: true, roomId: room.state.id, token: a.token, playerId: pid });
     broadcast(room.state.id, true);
@@ -307,7 +340,7 @@ io.on('connection', (sock) => {
       const pid = seatOf(room?.tokens, g?.token);
       if (!room || !pid) return { roomId, exists: false };
       const s = room.state, me = s.players.find((p) => p.id === pid);
-      return { roomId, exists: true, phase: s.phase, turn: s.turn, alive: me?.alive ?? false, name: me?.name,
+      return { roomId, exists: true, phase: s.phase, recap: !!s.finale, turn: s.turn, alive: me?.alive ?? false, name: me?.name,
         players: s.players.filter((p) => !p.isIndependent).map((p) => p.name), winner: s.winner ? s.players.find((p) => p.id === s.winner)?.name : undefined };
     }));
   });
@@ -341,14 +374,13 @@ setInterval(() => {
   }
 }, 1000);
 
-// forget rooms nobody has opened for a week (finished games after a day), so a hosted server stays small
+// forget rooms nobody has opened for a week, so a hosted server stays small
 const DAY = 86_400_000;
 function prune() {
   const now = Date.now();
   for (const [id, r] of rooms) {
     r.seen ??= now; // rooms saved before this field existed get a fresh week
-    const limit = r.state.phase === 'gameover' ? DAY : 7 * DAY;
-    if (now - r.seen > limit && ![...io.of('/').sockets.values()].some((s) => s.data.roomId === id)) {
+    if (now - r.seen > 7 * DAY && ![...io.of('/').sockets.values()].some((s) => s.data.roomId === id)) {
       dropRoom(id);
       console.log(`Pruned room ${id}`);
     }

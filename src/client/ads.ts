@@ -51,7 +51,7 @@ export const NO_AD: Ad = { h: ['THIS SPACE IS EMPTY', '이 자리는 비워 둡�
 const TURNS = ADS.filter((a) => !a.when);
 /** The advertisement of one issue: always the same for the same paper and issue. */
 export function adFor(paper: number, issue: number, kinds: Set<string>): Ad {
-  if (kinds.has('nuke_strike') || kinds.has('hunger')) return NO_AD;
+  if (kinds.has('nuke_strike') || kinds.has('fallen') || kinds.has('hunger')) return NO_AD;
   const topical = ADS.filter((a) => a.when?.some((k) => kinds.has(k)));
   if (topical.length && (paper + issue) % 3) return topical[(paper + issue) % topical.length];
   return TURNS[(paper + issue * 7) % TURNS.length];   // 17 of them: none comes back before all have been seen

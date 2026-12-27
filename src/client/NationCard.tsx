@@ -9,6 +9,7 @@ import { relationLabel, relationOf, treatiesOf, TREATIES, hasEmbassy, sanctioned
 import { OPS } from '../shared/engine/intel';
 import { satCoverage } from '../shared/engine/space';
 import { BOT_STYLES } from '../shared/bot/styles';
+import { CharacterCard } from './end/badges';
 import { nationPower } from './PowerPanel';
 import { PersonButton, isPerson } from './Safety';
 
@@ -59,6 +60,7 @@ export function NationCard({ s, me, id, onClose }: { s: GameState; me: string; i
           <button className="small" onClick={onClose} aria-label="Close">✕</button>
         </div>
         {isPerson(n, me) && <div className="nc-person"><span className="muted grow">{'Played by a person'}</span><PersonButton s={s} me={me} id={id} label /></div>}
+        {n.card && !mine && <CharacterCard card={n.card} />}
 
         {pw && <section><h4>{'Overview'}</h4><div className="nc-grid">
           <span>{'Power index'}</span><b data-notr>{pw.index}</b>

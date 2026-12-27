@@ -1,3 +1,4 @@
+import type { Badge, PlayerCard, Traits } from './character';
 import type { PathId } from './paths';
 import type { TechId } from './tech';
 import type { Order, WBattle } from './wego/sim';
@@ -244,6 +245,17 @@ export interface Player {
   attackedBy?: Record<string, number>; // nation -> last turn it attacked us
   tally?: { stability?: Record<string, number>; prices?: Record<string, number> };   // what moved them since the last briefing
   brief?: Brief;                   // the chief of staff's report for this turn (engine/brief.ts)
+  deeds?: Partial<Record<DeedKey, number>>;   // what it did, counted for the end of the game (engine/annals.ts); secret until then
+  card?: PlayerCard;               // how the person behind it has played so far, if they have an account
+}
+export type DeedKey = 'attacks' | 'held' | 'missiles' | 'nukes' | 'tests' | 'spy' | 'speeches' | 'visits' | 'sats' | 'signed' | 'broke' | 'betrayed' | 'defied' | 'trades';
+export type StandingKey = 'econ' | 'arms' | 'land' | 'people' | 'culture' | 'science' | 'world';
+/** The world at the end of a turn: national power, the territories that changed hands ('' = nobody holds it now), the news. */
+export interface ChronTurn { turn: number; idx: Record<string, number>; own: [tile: number, owner: string][]; news: NewsItem[] }
+/** The book closed at the end of a game. `order`: nations by national power. */
+export interface Finale {
+  turn: number; at: number; order: string[]; power: Record<string, number>; figures: Record<StandingKey, Record<string, number>>; calm: Record<string, number>;
+  badges: Record<string, Badge[]>; traits: Record<string, Traits>; top: NewsItem[];
 }
 export interface BriefFigures { stability: number; inflation: number; approval: number; weariness: number; cities: number; gdp: number; rel: Record<string, number> }
 /** The nation's own figures a turn ago and now; why stability moved, what pushed prices, and why each relation changed. */
@@ -587,6 +599,8 @@ export interface GameState {
   victoryTrack?: { econ: Record<string, number>; hold?: Record<string, number> };   // hold: "pid:road" -> turns a reached victory has been kept
   winner: string | null;
   winReason: string | null;
+  chron?: ChronTurn[];      // turn by turn, on the server until the game is over
+  finale?: Finale;
 }
 
 export type Action =

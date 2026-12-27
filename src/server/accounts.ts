@@ -3,12 +3,13 @@
 // Accounts live in one JSON file next to the rooms (the persistent disk when hosted).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { addGame, cardOf, newCareer, type Career, type GameRecord, type PlayerCard } from '../shared/character';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export interface AccountGame { roomId: string; token: string; playerId: string; at: number; name?: string }
-interface Account { name: string; salt: string; hash: string; created: number; games: AccountGame[] }
+interface Account { name: string; salt: string; hash: string; created: number; games: AccountGame[]; career?: Career }
 interface Store { users: Record<string, Account>; sessions: Record<string, { user: string; at: number }> }
-export interface Me { name: string; games: AccountGame[] }
+export interface Me { name: string; games: AccountGame[]; card?: PlayerCard; last?: GameRecord[] }
 export type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
 
 const NAME = /^[A-Za-z0-9_가-힣]{3,20}$/;
@@ -57,7 +58,7 @@ export function createAccounts(file: string) {
     if (f.n >= max) { f.until = now + LOCK_MS; f.n = 0; }
     fails.set(who, f);
   };
-  const me = (a: Account): Me => ({ name: a.name, games: a.games });
+  const me = (a: Account): Me => ({ name: a.name, games: a.games, card: cardOf(a.career), last: a.career?.last });
   const open = (key: string) => {
     const t = randomBytes(32).toString('hex'), old = Date.now() - SESSION_DAYS * 86_400_000;
     for (const [k, v] of Object.entries(store.sessions)) if (v.at < old) delete store.sessions[k];
@@ -127,6 +128,15 @@ export function createAccounts(file: string) {
       for (const [k, v] of Object.entries(store.sessions)) if (v.user === key) delete store.sessions[k];
       save();
       return { ok: true, games: a.games };
+    },
+    /** Which account a sign-in belongs to: for the server only, never sent to anyone. */
+    keyOf: (token: unknown) => userOf(token),
+    /** What others may see of how this person plays. */
+    cardOf: (key: string | undefined) => (key ? cardOf(store.users[key]?.career) : undefined),
+    /** Adds a finished game to the person's career. */
+    addGame(key: string, g: GameRecord) {
+      const a = store.users[key];
+      if (a && addGame((a.career ??= newCareer()), g)) save();
     },
     logout(token: unknown) {
       if (typeof token !== 'string' || !store.sessions[hashToken(token)]) return;

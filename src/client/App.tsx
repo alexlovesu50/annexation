@@ -10,14 +10,15 @@ import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
 import { useBackTrap } from './back';
 import { Tutorial } from './tutorial';
-import { HOWTO, say } from './guide/say';
+import { BOT_BLURB, HOWTO, LOOKBACK, say } from './guide/say';
 import { LangToggle } from './i18n';
 import { SettingsButton } from './SettingsPanel';
 import { armMusic, setScene } from './music';
 import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
 import { DeleteAccount, PrivacyLink } from './Safety';
-import { login, logout, register, useAccount } from './account';
+import { login, logout, myCard, register, useAccount } from './account';
+import { CharacterCard } from './end/badges';
 
 // the game screen (3D globe, battles) loads on demand, so the home screen opens fast on phones
 const loadGame = () => import('./Game');
@@ -92,6 +93,7 @@ function AccountBox() {
     <div className="account"><div className="row">
       <span className="grow">👤 <b data-notr="">{account.name}</b> <span className="muted">· <span>Your games are saved to your account.</span></span></span>
       <button className="small" onClick={logout}>Sign out</button></div>
+      {myCard() && <CharacterCard card={myCard()!} mine />}
       <DeleteAccount />
     </div>
   );
@@ -153,7 +155,7 @@ function SavedGames() {
               <b>{g.roomId}{st?.name || g.name ? <span className="muted" style={{ fontWeight: 400 }}>{` · as ${st?.name ?? g.name}`}</span> : null}</b>
               <small className="muted"><Skeleton ready={!!st} width="60%">{label(st)}{st?.players ? ` · ${st.players.join(', ')}` : ''}</Skeleton></small>
             </div>
-            <button className="primary" onClick={() => resumeGame(g)}>Continue</button>
+            {st?.recap ? <button className="primary" data-notr onClick={() => resumeGame(g)}>{say(LOOKBACK)}</button> : <button className="primary" onClick={() => resumeGame(g)}>Continue</button>}
             <button className="small" aria-label="Remove from this list" data-tip="Remove from this device's list (the game itself is not deleted)."
               onClick={() => { forgetGame(g.roomId, g.token); setList(savedGames()); }}>✕</button>
           </div>
@@ -190,13 +192,14 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
                   {host && p.isBot && <button className="small" style={{ marginLeft: 'auto' }} onClick={() => act({ t: 'removeBot', id: p.id })}>Remove</button>}
                   {host && !p.isBot && p.id !== me && <KickButton id={p.id} />}
                 </div>
+                {!p.isBot && p.card && <CharacterCard card={p.card} />}
                 {p.isBot && (host
                   ? <select className="pstyle" value={p.botStyle ?? DEFAULT_BOT_STYLE}
                       onChange={(e) => act({ t: 'setBotStyle', id: p.id, style: e.target.value as BotStyle })}>
                       {BOT_STYLES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                     </select>
                   : <span className="muted" style={{ fontSize: 12 }}>{styleLabel(p.botStyle)}</span>)}
-                {p.isBot && <div className="muted pblurb">{BOT_STYLES.find((x) => x.id === (p.botStyle ?? DEFAULT_BOT_STYLE))?.blurb}</div>}
+                {p.isBot && <div className="muted pblurb" data-notr>{say(BOT_BLURB[p.botStyle ?? DEFAULT_BOT_STYLE])}</div>}
               </li>
             ))}
           </ul>

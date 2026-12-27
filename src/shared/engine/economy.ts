@@ -26,10 +26,11 @@ import { courtTurn } from './court';
 import { tableStrikes, countUnitBought, worldDevFactor, worldGrainFactor, worldOilFactor, worldTurn } from './assembly';
 import { inForce } from './worldrules';
 import { treatyTurn } from './treaties';
+import { chronicle } from './annals';
 import { digIn, placeNew } from './deploy';
 
 export function startEconomicPhase(s: GameState, first = false) {
-  if (!first) s.turn++;
+  if (!first) { chronicle(s, s.turn); s.turn++; }
   s.negotiationsThisTurn = 0;
   s.trades = [];
   for (const t of s.tiles) { t.placedThisTurn = 0; t.razedThisTurn = {}; }
@@ -57,6 +58,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   // combat supplies owed from last turn come out of the new income first
   for (const p of s.players) if (p.warDebt) { const pay = Math.min(p.res.dev, p.warDebt); p.res.dev = money(p.res.dev - pay); p.warDebt = money(p.warDebt - pay); if (!p.warDebt) p.warDebt = undefined; }
   briefTurn(s);
+  if (first) chronicle(s, 0);
   trackVictory(s);
   if (checkVictory(s)) return;
   setSubphase(s, 'econ_reconstitute');

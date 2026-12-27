@@ -1,5 +1,6 @@
 /** Texts of the chief of staff: every line is written in the four languages side by side, so nothing here goes through
  *  the on-screen translator (its panels carry data-notr). */
+import type { BotStyle } from '../../shared/types';
 import { getLang, particles, type Lang } from '../i18n';
 
 export type M = readonly [en: string, ko: string, ru: string, zh: string];
@@ -14,6 +15,15 @@ export const bare = (name?: string) => (name ?? '').replace(/^AI\s+/, '');
 
 export const ELENA: M = ['Elena', '엘레나', 'Елена', '埃琳娜'];
 export const ROLE: M = ['Chief of staff', '비서실장', 'Глава аппарата', '幕僚长'];
+export const BOT_BLURB: Record<BotStyle, M> = {
+  neutral: ['Avoids friction, trades generously and accepts peace. Only strikes back at nations that attack it.', '다툼을 피하고 후하게 거래하며 평화 제안을 받아들여요. 공격받을 때만 반격해요.', 'Избегает трений, щедро торгует и принимает мир. Отвечает только тем, кто напал.', '避免摩擦，交易慷慨，接受和平。只反击进攻自己的国家。'],
+  merchant: ['Economy first. Offers and accepts trades for profit, defends well, rarely starts a war.', '경제가 먼저예요. 이익이 되는 거래를 주고받고 수비가 단단하며, 전쟁은 거의 시작하지 않아요.', 'Экономика прежде всего. Торгует ради прибыли, хорошо обороняется, редко начинает войну.', '经济优先。为利润而交易，防守稳固，很少挑起战争。'],
+  opportunist: ['Preys on weak nations and on those already at war. Balanced army and economy.', '약한 나라나 이미 전쟁 중인 나라를 노려요. 군대와 경제의 균형을 맞춰요.', 'Нападает на слабых и на тех, кто уже воюет. Армия и экономика в равновесии.', '专挑弱国和已陷入战争的国家下手。军力与经济均衡。'],
+  expansionist: ['Large army. Attacks anyone it can beat and launches invasions across the sea.', '군대가 커요. 이길 수 있는 상대라면 누구든 공격하고 바다 건너로도 침공해요.', 'Большая армия. Нападает на всех, кого может победить, и высаживается за морем.', '军队庞大。进攻一切能打赢的对手，并跨海入侵。'],
+  dictator: ['Erratic leader: names a new enemy every few turns, swings between threats and sudden deals, lashes out at everyone when the regime is shaken.', '종잡을 수 없는 지도자예요. 몇 턴마다 새로운 적을 지목하고, 협박과 갑작스러운 거래를 오가며, 정권이 흔들리면 모두에게 덤벼요.', 'Непредсказуемый лидер: каждые несколько ходов называет нового врага, мечется между угрозами и внезапными сделками, а когда режим шатается, бросается на всех.', '反复无常的领袖：每隔几回合就点名新敌人，时而威胁时而突然交易，政权动摇时会攻击所有人。'],
+};
+export const LOOKBACK: M = ['Look back', '돌아보기', 'Как это было', '回顾'];
+export const ENDING: M = ['See the results', '결과 보기', 'Итоги игры', '查看结果'];
 export const HOWTO: M = ['How to play', '게임 방법', 'Как играть', '游戏玩法'];
 export const CAPITAL: M = ['Capital', '수도', 'Столица', '首都'];
 export const FORECAST: { now: M; next: M; sky: Record<'haze' | 'overcast' | 'rain' | 'storm' | 'fog' | 'snow', M> } = {

@@ -12,6 +12,7 @@ import { activeHumans, log, soleCityOwner, systemChat } from './helpers';
 import { onCouncil } from './assembly';
 import { stabilityOf } from './finance';
 import { societyOf } from './society';
+import { closeBook } from './annals';
 
 export function checkVictory(s: GameState): boolean {
   if (s.phase === 'gameover') return true;
@@ -24,6 +25,7 @@ export function checkVictory(s: GameState): boolean {
   } else if (alive.length === 0) {
     s.phase = 'gameover';
     s.winReason = 'Mutual destruction — nobody survived.';
+    closeBook(s);
     return true;
   } else {
     const resourceTiles = s.tiles.map((t, i) => [i, t] as const)
@@ -47,6 +49,7 @@ export function checkVictory(s: GameState): boolean {
   s.winReason = `${name} wins — ${reason}!`;
   log(s, s.winReason);
   systemChat(s, `🏆 ${s.winReason}`);
+  closeBook(s);
   return true;
 }
 

@@ -5,6 +5,7 @@ import { fx, nominalGdp } from './finance';
 import { activeHumans, check, getPlayer, log, money, nameOf, news, systemChat, unfriendlyOwners } from './helpers';
 import { brokePeace } from './leader';
 import { milPower } from './victory';
+import { deed } from './annals';
 import { adjustRelation, alliesOf } from './worldrules';
 
 export function choosePath(s: GameState, pid: string, path: PathId) {
@@ -49,8 +50,11 @@ export function pathTurn(s: GameState) {
 /** Remember who attacked whom: a trading neutral may only strike back. */
 export function rememberAttack(s: GameState, attacker: string, victim: string) {
   const v = s.players.find((p) => p.id === victim);
+  if (attacker !== victim) deed(s, attacker, 'attacks');
   if (v && !v.isIndependent && attacker !== victim) {
     const a = s.players.find((p) => p.id === attacker);
+    // striking right after tearing up a treaty with them is remembered as treachery
+    if ((v.attackedBy?.[attacker] ?? -99) < s.turn - 3 && s.treaties?.some((t) => t.ended?.how === 'renounced' && t.ended.by === attacker && s.turn - t.ended.turn <= 3 && t.parties.includes(victim))) deed(s, attacker, 'betrayed');
     if (a) brokePeace(s, a, victim);
     (v.attackedBy ??= {})[attacker] = s.turn;
   }

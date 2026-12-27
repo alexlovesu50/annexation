@@ -237,6 +237,9 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       if (us) return ang === 'down' ? pick(c, { h: 'New missile alarms the neighbours' }, { h: '새 미사일에 이웃 나라들 불안' }) : pick(c, { h: 'Our new missile is ready', d: 'Nobody will take us lightly now.' }, { h: '신형 미사일 개발 완료', d: '이제 누구도 우리를 얕보지 못한다.' });
       return near ? pick(c, { h: `${A}'s missiles can reach us`, d: 'The government demands an explanation.' }, { h: `${A} 미사일, 우리도 사정권`, d: '정부는 해명을 요구했다.' }) : pick(c, { h: `${A} develops a new missile` }, { h: `${A}, 신형 미사일 개발` });
     }
+    case 'fallen':
+      if (us) return pick(c, { h: 'Our capital has fallen', d: 'The government has fled.' }, { h: '우리 수도 함락', d: '정부는 수도를 떠났다.' });
+      return it.b ? pick(c, { h: `${A} has fallen`, d: `Troops of ${B} stand in the capital.` }, { h: `${A} 멸망`, d: `${B}군이 수도를 점령했다.` }) : pick(c, { h: `${A} has fallen` }, { h: `${A} 멸망` });
     case 'nuke_strike':
       if (us) return ang === 'down' ? pick(c, { h: `We dropped the bomb on ${P}`, d: 'What have we done?' }, { h: `우리가 ${P}에 핵을 떨어뜨렸다`, d: '우리는 무슨 짓을 한 것인가.' }) : pick(c, { h: `Nuclear strike on ${P}`, d: 'The government calls it unavoidable.' }, { h: `${P} 핵 타격`, d: '정부는 불가피한 선택이었다고 밝혔다.' });
       return them ? pick(c, { h: `Nuclear attack on ${P}`, d: `${A} struck without mercy.` }, { h: `${P} 핵 공격 받아`, d: `${A}의 무자비한 공격이었다.` }) : pick(c, { h: `${A} uses a nuclear weapon`, d: `A cloud rises over ${P}.` }, { h: `${A}, 핵무기 사용`, d: `${P} 하늘에 버섯구름이 솟았다.` });
@@ -263,7 +266,14 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
 }
 
 const WEIGHT: Record<string, number> = { path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
-  speech: 3, visit: 3, pledge: 4, treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
+  speech: 3, visit: 3, pledge: 4, treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, fallen: 11, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
+
+/** A story as nobody's paper would tell it: the recap at the end of a game. */
+export function storyOf(s: GameState, it: NewsItem): H {
+  const lang = getLang(), home = { id: '', name: '' } as Player;
+  const name = (id?: string) => (id === 'world' ? L('the world', '세계') : s.players.find((x) => x.id === id)?.name.replace(/^AI /, '') ?? '?');
+  return write({ s, home, lang, name, paper: { id: '', nation: '', lean: 'centre', en: '', ko: '' }, place: (t) => (t === undefined ? '' : placeName(TILES[t].name, lang)) }, it, 'flat') ?? { h: '' };
+}
 
 function editorial(c: Ctx): string {
   const q = c.home.soc, f = c.home.fin, lean = c.paper.lean;

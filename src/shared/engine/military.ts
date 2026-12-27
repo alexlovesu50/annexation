@@ -465,7 +465,7 @@ export function sackCapital(s: GameState, pid: string, unitId: string) {
     victim.capitalGeneral = reachable.id;
     systemChat(s, `${victim.name}'s capital was sacked; the government fled to a general.`);
   } else {
-    killCapital(s, victim, `sacked by ${attacker.name}`);
+    killCapital(s, victim, `sacked by ${attacker.name}`, attacker.id);
   }
 }
 

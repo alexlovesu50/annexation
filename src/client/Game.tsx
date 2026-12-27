@@ -43,7 +43,7 @@ import type { Hit } from './holdings';
 import { PATHS } from '../shared/paths';
 import { coveredBy } from '../shared/engine/space';
 import { forecastSky } from '../shared/wego/conditions';
-import { FORECAST, say } from './guide/say';
+import { ENDING, FORECAST, say } from './guide/say';
 import { BUY_HALL, hallName, hallsAt } from './culture';
 import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
@@ -118,6 +118,7 @@ function reachOf(s: GameState, u: Unit) {
   if (!r) { r = reachAll(s, u); m.set(k, r); }
   return r;
 }
+const Finale = lazy(() => import('./end/Finale').then((m) => ({ default: m.Finale })));
 const Handbook = lazy(() => import('./guide/Handbook').then((m) => ({ default: m.Handbook })));
 export function Game({ s, me }: { s: GameState; me: string }) {
   const p = s.players.find((x) => x.id === me)!;
@@ -357,6 +358,10 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     goTo(g);
   };
   const [book, setBook] = useState(false);
+  // the end: the celebration when it happens before your eyes, the look back when a finished game is opened again
+  const [ending, setEnding] = useState<'result' | 'recap' | null>(() => (s.finale ? 'recap' : null)), over = useRef(!!s.finale);
+  useEffect(() => { if (s.finale && !over.current) { over.current = true; setOpenBattle(null); setEnding('result'); } }, [s.finale]);
+  useEffect(() => { const h = () => setEnding('result'); window.addEventListener('annex:finale', h); return () => window.removeEventListener('annex:finale', h); }, []);
   useEffect(() => { const h = () => setBook(true); window.addEventListener('annex:handbook', h); return () => window.removeEventListener('annex:handbook', h); }, []);
   const kept = useKept(), opening = !kept.story && (s.phase.startsWith('setup') || s.turn <= 1) && s.phase !== 'gameover';
   const toastFrom = useRef<number | null>(null);
@@ -501,6 +506,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       </div>
       {unitGuide && <UnitGuide start={unitGuide.start} color={p.color} onClose={() => setUnitGuide(null)} />}
       {book && <Suspense fallback={null}><Handbook s={s} p={p} go={goFor} onClose={() => setBook(false)} /></Suspense>}
+      {ending && <Suspense fallback={null}><Finale s={s} me={me} start={ending} onClose={() => setEnding(null)} /></Suspense>}
       {opening && <Story s={s} p={p} onDone={(guide) => { if (guide === false) muteTips(); keep({ story: true, guide: guide ?? !playedBefore() ? 'on' : 'over' }); }} />}
       <Tutorial id="welcome" />
       {s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}
@@ -627,7 +633,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   icbmTargets: Record<string, number>; setIcbmTargets: (x: Record<string, number>) => void; setAim: (a: Aim) => void;
 }) {
   const parts: JSX.Element[] = [];
-  if (s.phase === 'gameover') parts.push(<div key="go" className="section"><h3>Game over</h3><b>{s.winReason}</b></div>);
+  if (s.phase === 'gameover') parts.push(<div key="go" className="section"><h3>Game over</h3><b>{s.winReason}</b>{s.finale && <button className="primary" data-notr onClick={() => window.dispatchEvent(new Event('annex:finale'))}>🏆 {say(ENDING)}</button>}</div>);
   if (!p.alive && s.phase !== 'gameover') parts.push(<div key="dead" className="section"><h3><Icon n="flag" size={14} />Fallen</h3><p style={{ margin: 0 }}>Your capital fell. Your remaining units can only defend.</p></div>);
   if (s.phase === 'setup_units') {
     const pool = s.unitPool[p.id] ?? {};

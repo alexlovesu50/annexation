@@ -29,6 +29,7 @@ import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, 
 import { resolveIndependentGifts } from './independents';
 import { declineTreaty, proposeTreaty, renounceTreaty, signTreaty } from './treaties';
 import { choosePath } from './paths';
+import { tally } from './annals';
 import { commissionWork, denounce, openEmbassy, propose, resolveAssembly, sendAid, vote } from './assembly';
 
 bindEconomy(startEconomicPhase);
@@ -42,7 +43,9 @@ export interface ApplyResult { ok: boolean; error?: string; state: GameState }
 export function applyAction(state: GameState, pid: string, a: Action, now = Date.now()): ApplyResult {
   const s = structuredClone(state);
   try {
+    const deal = a.t === 'respondTrade' && a.accept ? s.trades.find((t) => t.id === a.tradeId)?.from : undefined;
     dispatch(s, pid, a, now);
+    tally(s, pid, a, deal);
     tryAdvance(s, now);
     trimHistory(s);
     s.version++;
@@ -238,8 +241,8 @@ export function tick(state: GameState, now: number): GameState | null {
 /** Another nation as outsiders may know it. Its stores and finances are open (trade and market screens show them);
  *  its spying, its laboratories and an AI's private conversations are not. Allies share what their agents watch. */
 function withoutSecrets(p: Player, ally: boolean): Player {
-  if (!p.intel && !p.projects && !p.botMemory && !p.brief && !p.tally) return p;
-  const o: Player = { ...p, projects: undefined, brief: undefined, tally: undefined };
+  if (!p.intel && !p.projects && !p.botMemory && !p.brief && !p.tally && !p.deeds) return p;
+  const o: Player = { ...p, projects: undefined, brief: undefined, tally: undefined, deeds: undefined };
   if (p.intel) o.intel = { nets: {}, cyber: p.intel.cyber, gridDown: p.intel.gridDown, airDown: p.intel.airDown, watch: ally ? p.intel.watch : undefined };
   if (p.botMemory) o.botMemory = { ...p.botMemory, talk: undefined, focus: undefined };
   return o;
@@ -249,6 +252,7 @@ function withoutSecrets(p: Player, ally: boolean): Player {
 export function redactFor(state: GameState, pid: string): GameState {
   const s: GameState = { ...state };
   s.relWhy = undefined;
+  if (state.phase !== 'gameover') s.chron = undefined;   // how the world stands is told when it is over
   s.rngState = 0; // knowing it would tell every future roll of the dice
   const friends = new Set(alliesOf(state, pid));
   s.players = state.players.map((p) => (p.id === pid ? p : withoutSecrets(p, friends.has(p.id))));

@@ -9,7 +9,7 @@ export const SECTION: Record<Section, [string, string]> = {
   economy: ['Economy', '경제'], society: ['Society & science', '사회·과학'],
 };
 const KIND: Record<string, Section> = {
-  nuke_test: 'war', nuke_strike: 'war', missile_dev: 'war',
+  nuke_test: 'war', nuke_strike: 'war', fallen: 'war', missile_dev: 'war',
   battle: 'war', mobilise: 'war', spy_caught: 'war', cyber_caught: 'war', cyber: 'war', sabotage: 'war', tech_theft: 'war',
   election: 'politics', censorship: 'politics', frenzy: 'politics', council: 'politics', speech: 'politics', visit: 'politics', pledge: 'politics', censure: 'politics', treaty: 'politics', referendum: 'politics',
   court_filed: 'politics', court_ruling: 'politics', court_complied: 'politics', court_defied: 'politics', path: 'politics',
@@ -107,6 +107,7 @@ export function factOf(it: NewsItem, c: FactCtx): string {
     case 'crisis_choice': return say(`The cabinet settled on its answer after a long night. The effects will show in the coming quarters.`, `내각은 긴 논의 끝에 대책을 정했다. 효과는 다음 분기부터 드러날 전망이다.`);
     case 'default': return say(`${A} will not repay its bonds. For now nobody abroad will lend to it.`, `${A} 정부가 국채를 갚지 못하겠다고 선언했다. 당분간 해외에서 돈을 빌리기 어렵다.`);
     case 'bonds': return say(`${A} sold bonds worth ${n} at ${m}% interest.`, `${A} 정부가 연 ${m}% 금리로 ${n} 규모의 국채를 발행했다.`);
+    case 'fallen': return say(`The capital of ${A} is lost and its government is gone. What is left of its army fights on alone.`, `${A}의 수도가 함락되고 정부가 무너졌다. 남은 부대만 흩어져 버티고 있다.`);
     case 'nuke_strike': return say(`The explosion flattened half of ${P}. Radiation has emptied the surrounding districts, and phones, radars and engines went dead for hundreds of kilometres.`, `폭발로 ${P}의 절반이 무너졌다. 주변 지역은 방사능으로 텅 비었고, 수백 킬로미터 안의 전화와 레이더, 차량이 한꺼번에 멈췄다.`);
     case 'missile_dev': return say(`${A} finished work on the ${tag}. Capitals within its range are reviewing their defences.`, `${J(A, '이', '가')} ${tag} 개발을 마쳤다. 사거리 안에 든 나라들은 방어 태세를 점검하고 있다.`);
     case 'nuke_test': return tag === 'ok' ? say(`Stations on every continent recorded the blast beneath ${P}. Experts say ${A} is a step closer to a warhead for its missiles.`, `전 세계 관측소가 ${P} 지하의 폭발을 감지했다. 전문가들은 ${J(A, '이', '가')} 미사일 탄두에 한 걸음 다가섰다고 본다.`)

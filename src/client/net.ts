@@ -42,7 +42,7 @@ function rememberGame(s: Session, name?: string) {
 export function forgetGame(roomId: string, token: string) {
   writeGames(savedGames().filter((g) => !(g.roomId === roomId && g.token === token)));
 }
-export interface GameStatus { roomId: string; exists: boolean; phase?: GameState['phase']; turn?: number; alive?: boolean; name?: string; players?: string[]; winner?: string }
+export interface GameStatus { roomId: string; exists: boolean; phase?: GameState['phase']; recap?: boolean; turn?: number; alive?: boolean; name?: string; players?: string[]; winner?: string }
 /** Asks the server which saved games still exist, and how far along they are. */
 export function peekGames(list: SavedGame[]): Promise<GameStatus[]> {
   return new Promise((resolve) => {
@@ -53,7 +53,7 @@ export function peekGames(list: SavedGame[]): Promise<GameStatus[]> {
 }
 /** Re-enters a saved game in this tab. */
 export function resumeGame(g: SavedGame) {
-  socket.emit('resume', { roomId: g.roomId, token: g.token }, (r: { ok: boolean; error?: string; playerId?: string; roomId?: string; token?: string }) => {
+  socket.emit('resume', { roomId: g.roomId, token: g.token, account: signIn() }, (r: { ok: boolean; error?: string; playerId?: string; roomId?: string; token?: string }) => {
     if (!r.ok) { forgetGame(g.roomId, g.token); reportError(r.error ?? 'That game no longer exists'); return; }
     me = r.playerId!; saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! }); emit();
   });
@@ -96,7 +96,7 @@ function resumeSeat(): Promise<boolean> {
   const tok = fromUrl.get('token');
   const resume = room && tok ? { roomId: room, token: tok } : sess;
   if (!resume) { seatReady(); return Promise.resolve(false); }
-  return new Promise((done) => socket.emit('resume', resume, (r: { ok: boolean; playerId?: string; roomId?: string; token?: string }) => {
+  return new Promise((done) => socket.emit('resume', { ...resume, account: signIn() }, (r: { ok: boolean; playerId?: string; roomId?: string; token?: string }) => {
     if (r.ok) { me = r.playerId!; saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! }); emit(); }
     else {
       forgetGame(resume.roomId, resume.token); saveSession(null);
@@ -136,6 +136,11 @@ export function useGame() {
   return { state: current, me };
 }
 
+/** This device's sign-in, so a game played here counts for the account (account.ts keeps it). */
+function signIn(): string | undefined {
+  try { return JSON.parse(localStorage.getItem('annexation-account') ?? 'null')?.token; } catch { return undefined; }
+}
+
 export function onError(fn: (e: string) => void) {
   errorListeners.add(fn);
   return () => { errorListeners.delete(fn); };
@@ -171,7 +176,7 @@ export const blockPerson = (id: string, on: boolean) => ask('block', { id, on })
 
 export function createRoom(name: string) {
   return new Promise<string | null>((resolve) => {
-    socket.emit('create', { name }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
+    socket.emit('create', { name, account: signIn() }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
       if (!r.ok) { reportError(r.error ?? 'Failed'); return resolve(null); }
       me = r.playerId!;
       saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! });
@@ -183,7 +188,7 @@ export function createRoom(name: string) {
 
 export function joinRoom(roomId: string, name: string) {
   return new Promise<boolean>((resolve) => {
-    socket.emit('join', { roomId, name }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
+    socket.emit('join', { roomId, name, account: signIn() }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
       if (!r.ok) { reportError(r.error ?? 'Failed'); return resolve(false); }
       me = r.playerId!;
       saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! });
