@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 const size = new THREE.Vector2();
 /** `at(f)`: the point a share f of the way along; `steps`: enough of them that no corner shows. The uniforms `head` and `ahead`:
- *  how far something has come along it, and how much of the line is left beyond that. */
+ *  how far something has come along it, and how much of the line is left beyond that. `tail`: up to where it has gone out, softly over the 0.4 before. */
 export function orbitLine(at: (f: number) => THREE.Vector3, steps: number, color: THREE.Color, width: number, strength: number, fade = 0.8) {
   const n = steps + 1, P = new Float32Array(n * 6), D = new Float32Array(n * 6), S = new Float32Array(n * 4), idx: number[] = [], e = 0.25 / steps;
   for (let i = 0; i < n; i++) {
@@ -15,7 +15,7 @@ export function orbitLine(at: (f: number) => THREE.Vector3, steps: number, color
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('dir', new THREE.BufferAttribute(D, 3)); g.setAttribute('side', new THREE.BufferAttribute(S, 2)); g.setIndex(idx);
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
-    uniforms: { color: { value: color.clone().lerp(new THREE.Color(0xffffff), 0.25) }, px: { value: 0.001 }, half_: { value: width / 2 + 0.75 }, strength: { value: strength }, fade: { value: fade }, head: { value: 1 }, ahead: { value: 1 } },
+    uniforms: { color: { value: color.clone().lerp(new THREE.Color(0xffffff), 0.25) }, px: { value: 0.001 }, half_: { value: width / 2 + 0.75 }, strength: { value: strength }, fade: { value: fade }, head: { value: 1 }, ahead: { value: 1 }, tail: { value: 0 } },
     // widened across the line of sight, so it keeps its width from every angle
     vertexShader: `attribute vec3 dir; attribute vec2 side; uniform float px, half_; varying vec2 v;
       #include <common>
@@ -24,13 +24,13 @@ export function orbitLine(at: (f: number) => THREE.Vector3, steps: number, color
         mvPosition.xyz += a / max(length(a), 1e-6) * side.x * half_ * px * abs(mvPosition.z); gl_Position = projectionMatrix * mvPosition;
         #include <logdepthbuf_vertex>
       }`,
-    fragmentShader: `uniform vec3 color; uniform float half_, strength, fade, head, ahead; varying vec2 v;
+    fragmentShader: `uniform vec3 color; uniform float half_, strength, fade, head, ahead, tail; varying vec2 v;
       #include <common>
       #include <logdepthbuf_pars_fragment>
       void main() {
         #include <logdepthbuf_fragment>
         float edge = clamp((1.0 - abs(v.x)) * half_ / 1.5, 0.0, 1.0);
-        gl_FragColor = vec4(color, edge * strength * pow(max(1.0 - v.y, 1e-4), fade) * (v.y > head ? ahead : 1.0));
+        gl_FragColor = vec4(color, edge * strength * pow(max(1.0 - v.y, 1e-4), fade) * (v.y > head ? ahead : 1.0) * smoothstep(tail - 0.4, tail, v.y + 1e-4));
         #include <colorspace_fragment>
       }`,
   });

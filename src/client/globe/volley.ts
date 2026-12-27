@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { tileVec, lonLatToVec, arcPoint, frameAt } from './geo';
 import type { Fx } from './fx';
-import { LINGER, type Strike } from '../strikes';
+import { FADE, HOLD, type Strike } from '../strikes';
 import { smokeTrail } from './trail';
 import { orbitLine } from './orbitLine';
 
 type Path = (f: number) => THREE.Vector3;
 interface Body { obj: THREE.Group; flame: THREE.Sprite; trail: ReturnType<typeof smokeTrail>; line: ReturnType<typeof orbitLine>; path: Path; gone: number }
-interface Run { e: Strike; t0: number; over?: number; main: Body; tries: { body: Body; done: boolean }[] }
+interface Run { e: Strike; t0: number; main: Body; tries: { body: Body; done: boolean }[] }
 
 const AHEAD = 0.42;
 const X = new THREE.Vector3(1, 0, 0), smooth = (t: number) => t * t * (3 - 2 * t);
@@ -99,14 +99,13 @@ export class Volley {
         if (g >= 1) { this.drop(b); if (!x.hit && !late) this.fx.fizzle(p); }
       });
       let left = false;
-      if (t >= e.end && !r.over && r.tries.every((x) => x.body.gone)) r.over = now;
-      const out = r.over ? (now - r.over) / 1000 - LINGER : -1;   // then the paths fade together
       for (const b of [r.main, ...r.tries.map((x) => x.body)]) {
         if (!b.gone) { left = true; continue; }
-        const k = (now - b.gone) / 2600;
+        // each path stays a moment, then goes out from where it began
+        const k = (now - b.gone) / 2600, end = b === r.main ? e.stop : 1, out = ((now - b.gone) / 1000 - HOLD) / FADE;
         b.line.material.uniforms.ahead.value = AHEAD * Math.max(0, 1 - (now - b.gone) / 250);   // it goes no further
-        b.line.material.uniforms.strength.value = 0.95 * (1 - Math.min(1, Math.max(0, out / 1.4))); if (out < 1.4) left = true;
-        if (k < 1) { b.trail.set(b.path === r.main.path ? e.stop : 1, smooth(k)); left = true; } else b.trail.mesh.visible = false;
+        b.line.material.uniforms.tail.value = Math.min(1, Math.max(0, out)) * (end + 0.4); if (out < 1) left = true; else b.line.visible = false;
+        if (k < 1) { b.trail.set(end, smooth(k)); left = true; } else b.trail.mesh.visible = false;
       }
       if (!left) { this.free(r.main); r.tries.forEach((x) => this.free(x.body)); this.runs.splice(this.runs.indexOf(r), 1); }
     }

@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { MAP, TILES } from '../shared/map';
 import type { MissileEvent } from '../shared/types';
-import { LINGER, useFresh, type Strike } from './strikes';
+import { FADE, HOLD, useFresh, type Strike } from './strikes';
 
 const NS = 'http://www.w3.org/2000/svg';
 type P = [number, number];
@@ -18,19 +18,26 @@ function rocket(g: Element, arc: Arc, color: string, k: number, smoke: string) {
   const been = el(g, 'path', { fill: 'none', stroke: color, 'stroke-width': 1.3 * k, 'stroke-linecap': 'round', opacity: 0.9 });
   const trace = (from: number, to: number, n: number) => 'M' + Array.from({ length: n + 1 }, (_, i) => at(arc, from + ((to - from) * i) / n).map((q) => q.toFixed(2)).join(' ')).join('L');
   const line = el(g, 'path', { fill: 'none', stroke: smoke, 'stroke-width': 1.5 * k, 'stroke-linecap': 'round', opacity: 0.75 });
-  const body = el(g, 'g', { visibility: 'hidden' });
+  const body = el(g, 'g', { visibility: 'hidden' }); let now = 0;
   el(body, 'circle', { cx: -5.4 * k, r: 2.1 * k, fill: '#ffb347', opacity: 0.9 });
   el(body, 'path', { d: `M${5.5 * k} 0L${2.2 * k} ${-1.5 * k}H${-3.4 * k}L${-5 * k} ${-3 * k}V${3 * k}L${-3.4 * k} ${1.5 * k}H${2.2 * k}Z`, fill: '#e8ecf1', stroke: '#0b1220', 'stroke-width': 0.45 });
   el(body, 'rect', { x: -0.6 * k, y: -1.5 * k, width: 1.7 * k, height: 3 * k, fill: color });
   return {
     move(f: number) {
-      way.setAttribute('opacity', '0.4'); body.removeAttribute('visibility');
+      now = f; way.setAttribute('opacity', '0.4'); body.removeAttribute('visibility');
       const [x, y] = at(arc, f), [u, v] = at(arc, f + 0.01);
       body.setAttribute('transform', `translate(${x},${y}) rotate(${(Math.atan2(v - y, u - x) * 180) / Math.PI})`);
       line.setAttribute('d', trace(Math.max(0, f - 0.5), f, 18)); been.setAttribute('d', trace(0, f, 32));
       return [x, y] as P;
     },
-    end() { body.remove(); way.remove(); line.animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 2400, fill: 'forwards' }); },
+    end() {
+      body.remove(); way.remove(); been.remove();
+      // the path stays a moment, then goes out piece by piece from where it began
+      const n = 30, soft = 1400;
+      for (let i = 0; i < n; i++) (el(g, 'path', { d: trace((now * i) / n, (now * (i + 1)) / n, 2), fill: 'none', stroke: color, 'stroke-width': 1.3 * k, opacity: 0.9 }) as SVGElement)
+        .animate([{ opacity: 0.9 }, { opacity: 0 }], { delay: HOLD * 1000 + (i / n) * (FADE * 1000 - soft), duration: soft, fill: 'forwards' });
+      line.animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 2400, fill: 'forwards' });
+    },
   };
 }
 /** A burst: a white flash, a ring running out and sparks. */
@@ -58,7 +65,7 @@ function fly(root: Element, e: Strike, colors: Record<string, string>) {
     return { x, r: rocket(g, { a: near, b: goal, c: [near[0] * 0.6 + goal[0] * 0.4, Math.min(near[1], goal[1]) - 6] }, colors[x.by] ?? '#fff', 0.72 * z, '#a8d4ff'), state: 0 };
   });
   const t0 = performance.now(); let up = false, done = false;
-  const total = e.end + LINGER + 1.4, step = () => {
+  const total = Math.max(e.end, ...e.tries.map((x) => x.go + (x.meet - x.go) * (x.hit ? 1 : 1.25))) + HOLD + FADE + 0.8, step = () => {
     if (!g.isConnected) return;
     const t = (performance.now() - t0) / 1000;
     if (!done) {
@@ -74,7 +81,6 @@ function fly(root: Element, e: Strike, colors: Record<string, string>) {
       const f = (t - q.x.go) / (q.x.meet - q.x.go), last = q.x.hit ? 1 : 1.25, p = q.r.move(Math.min(f, last));
       if (f >= last) { q.state = 1; q.r.end(); if (!q.x.hit) pop(g, p); }
     }
-    if (t > total - 1.4) g.setAttribute('opacity', String(Math.max(0, (total - t) / 1.4)));
     if (t < total) requestAnimationFrame(step); else { root.querySelectorAll(`use[href="#strike${e.key}"]`).forEach((n) => n.remove()); g.remove(); }
   };
   step();

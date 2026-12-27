@@ -8,8 +8,8 @@ export interface Attempt extends Interceptor { /** seconds after the start: leav
 export interface Strike extends MissileEvent { key: number; wait: number; dur: number; /** where on its way it is stopped (1: it arrives) */ stop: number; end: number; tries: Attempt[] }
 
 const STAGGER = 1.6;
-/** Seconds the paths stay on the map once all is over. */
-export const LINGER = 4;
+/** A path stays this many seconds after the flight, then takes that many to go out, from where it began to where it ended. */
+export const HOLD = 1, FADE = 4.4;
 /** The flight plan of launches seen for the first time together: one after the other. */
 export function planStrikes(events: MissileEvent[]): Strike[] {
   return events.filter((e) => e.leg !== 'up' || e.from >= 0).map((e, i) => {
