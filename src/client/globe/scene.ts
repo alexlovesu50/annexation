@@ -786,7 +786,7 @@ export class GlobeScene {
     this.shots.push({ a: a.clone().normalize(), b: b.clone().normalize(), lift: lift + (b.length() - 1), t: 0, dur, head, color, done });
   }
 
-/** Satellites in orbit (§8): geostationary high above their territory with a beam down, low-orbit close in with the path ahead drawn. */
+/** Satellites in orbit (§8): geostationary high above their territory with a beam down, low-orbit close in with the path ahead bright and the path behind faint. */
   setSatellites(sats: Satellite[], colors: Record<string, string>, clock: number, phase: { turn: number; phase: string }) {
     if (!this.sats.parent) this.scene.add(this.sats);
     for (const c of [...this.sats.children]) { this.sats.remove(c); c.traverse((o) => { if (o.userData.shared) return; const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); }
@@ -816,8 +816,11 @@ export class GlobeScene {
       } else {
         const g = groundPoint(sat, clock), alt = sat.kind === 'meo' ? 1.38 : 1.13;
         pos = lonLatToVec(g.lon, g.lat, alt);
-        // where it will pass next, over the coming phases
-        this.sats.add(orbitLine((f) => { const q = groundPoint(sat, clock + f * 3); return lonLatToVec(q.lon, q.lat, alt); }, sat.kind === 'meo' ? 120 : 360, col));
+        // bright where it will pass over the coming phases, faint where it came from (not before its launch)
+        const path = (span: number, width: number, strength: number) => orbitLine((f) => { const q = groundPoint(sat, clock + f * span); return lonLatToVec(q.lon, q.lat, alt); }, Math.ceil(Math.abs(span) * (sat.kind === 'meo' ? 40 : 120)), col, width, strength);
+        const past = Math.min(1.5, clock - sat.launched);
+        if (past > 0) this.sats.add(path(-past, 1.6, 0.34));
+        this.sats.add(path(3, 2.6, 1));
       }
       body.position.copy(pos);
       body.lookAt(0, 0, 0);
