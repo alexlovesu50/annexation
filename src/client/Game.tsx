@@ -45,7 +45,7 @@ import type { Hit } from './holdings';
 import { PATHS } from '../shared/paths';
 import { coveredBy } from '../shared/engine/space';
 import { forecastSky } from '../shared/wego/conditions';
-import { ENDING, FORECAST, say, type M } from './guide/say';
+import { ENDING, FORECAST, HOME, say, type M } from './guide/say';
 import { SITE_KEY, siteOf, siteTime } from './sites';
 import { BUY_HALL, hallName, hallsAt } from './culture';
 import { PowerPanel, nationPower } from './PowerPanel';
@@ -645,8 +645,9 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   icbmTargets: Record<string, number>; setIcbmTargets: (x: Record<string, number>) => void; setAim: (a: Aim) => void;
 }) {
   const parts: JSX.Element[] = [];
-  if (s.phase === 'gameover') parts.push(<div key="go" className="section"><h3>Game over</h3><b>{s.winReason}</b>{s.finale && <button className="primary" data-notr onClick={() => window.dispatchEvent(new Event('annex:finale'))}>🏆 {say(ENDING)}</button>}</div>);
-  if (!p.alive && s.phase !== 'gameover') parts.push(<div key="dead" className="section"><h3><Icon n="flag" size={14} />Fallen</h3><p style={{ margin: 0 }}>Your capital fell. Your remaining units can only defend.</p></div>);
+  const goHome = <button className="homebtn" data-notr onClick={leaveRoom}><Icon n="home" size={15} /> {say(HOME)}</button>;
+  if (s.phase === 'gameover') parts.push(<div key="go" className="section"><h3>Game over</h3><b>{s.winReason}</b>{s.finale && <button className="primary" data-notr onClick={() => window.dispatchEvent(new Event('annex:finale'))}>🏆 {say(ENDING)}</button>}{goHome}</div>);
+  if (!p.alive && s.phase !== 'gameover') parts.push(<div key="dead" className="section"><h3><Icon n="flag" size={14} />Fallen</h3><p style={{ margin: 0 }}>Your capital fell. Your remaining units can only defend.</p>{goHome}</div>);
   if (s.phase === 'setup_units') {
     const pool = s.unitPool[p.id] ?? {};
     parts.push(

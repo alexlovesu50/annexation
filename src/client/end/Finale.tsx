@@ -8,7 +8,7 @@ import { STANDINGS, replay } from '../../shared/engine/annals';
 import type { ChronTurn, GameState, NewsItem, Player, StandingKey } from '../../shared/types';
 import { useAccount } from '../account';
 import { useBack } from '../back';
-import { bare, say, type M } from '../guide/say';
+import { HOME, bare, say, type M } from '../guide/say';
 import { t as tr } from '../i18n';
 import { TabRow } from '../motion';
 import { storyOf } from '../Newspaper';
@@ -36,7 +36,7 @@ const T = {
   turn: ['Turn {n}', '{n}턴', 'Ход {n}', '第{n}回合'], start: ['The beginning', '시작', 'Начало', '开局'], date: ['Year {y}, quarter {q}', '{y}년차 {q}분기', 'Год {y}, квартал {q}', '第{y}年第{q}季度'],
   quiet: ['A quiet quarter.', '큰 사건 없이 지나간 분기예요.', 'Спокойный квартал.', '平静的一个季度。'], play: ['Play', '재생', 'Пуск', '播放'], pause: ['Pause', '멈춤', 'Пауза', '暂停'], prev: ['Previous turn', '이전 턴', 'Предыдущий ход', '上一回合'], next: ['Next turn', '다음 턴', 'Следующий ход', '下一回合'],
   taken: ['Territories that changed hands: {n}', '주인이 바뀐 영토 {n}곳', 'Территорий сменило владельца: {n}', '易主领土：{n}处'],
-  course: ['National power, turn by turn', '턴별 종합 국력', 'Мощь держав по ходам', '各回合综合国力'], close: ['See the map', '지도 보기', 'К карте', '查看地图'], home: ['Home', '홈으로', 'На главную', '返回主页'], me: ['you', '나', 'вы', '你'],
+  course: ['National power, turn by turn', '턴별 종합 국력', 'Мощь держав по ходам', '各回合综合国力'], close: ['See the map', '지도 보기', 'К карте', '查看地图'], home: HOME, me: ['you', '나', 'вы', '你'],
 } satisfies Record<string, M | Record<string, M>>;
 const FIELD: Record<StandingKey, { icon: IconName; name: M }> = {
   econ: { icon: 'dev', name: ['Economy', '경제', 'Экономика', '经济'] }, arms: { icon: 'battle', name: ['Military', '군사', 'Армия', '军事'] }, land: { icon: 'flag', name: ['Territory', '영토', 'Территория', '领土'] },
@@ -89,7 +89,7 @@ function Cheer({ s, me, go }: { s: GameState; me: string; go: (tab: Tab) => void
         {s.winReason && <p>{tr(s.winReason)}</p>}
         <ul>{badges.map((b) => <li key={b.id}><Medal id={b.id} size={54} /><b>{say(BADGE[b.id].name)}</b></li>)}</ul>
         {odd && <p className="ch-odd"><span aria-hidden>{ODD[odd.id].e}</span><span><b>{say(ODD[odd.id].name)}</b><small>{oddLine(odd)}</small></span></p>}
-        <div className="ch-go"><button className="primary" onClick={() => go('result')}>🏆 {say(T.results)}</button><button onClick={() => go('recap')}>▶ {say(T.tabs.recap)}</button></div>
+        <div className="ch-go"><button className="primary" onClick={() => go('result')}>🏆 {say(T.results)}</button><button onClick={() => go('recap')}>▶ {say(T.tabs.recap)}</button><button onClick={leaveRoom}><Icon n="home" size={16} /> {say(T.home)}</button></div>
       </div>
     </div>
   );
@@ -114,7 +114,7 @@ function Result({ s, me, look }: { s: GameState; me: string; look: (turn: number
           {mine > 0 && <p className="fin-mine">{s.winner === me ? say(T.youwon) : say(T.place, { n: mine, m: f.order.length })}</p>}
         </div>
         {w && <dl className="fin-stats">{stats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-        {(s.chron?.length ?? 0) > 1 && <button className="fin-look" onClick={() => look(null)}>▶ {say(T.tabs.recap)}</button>}
+        <div className="fin-acts">{(s.chron?.length ?? 0) > 1 && <button onClick={() => look(null)}>▶ {say(T.tabs.recap)}</button>}<button onClick={leaveRoom}><Icon n="home" size={16} /> {say(T.home)}</button></div>
       </section>
       <section className="fin-sec">
         <h2>{say(T.leaders)}</h2>

@@ -23,6 +23,8 @@ export const BOT_BLURB: Record<BotStyle, M> = {
   dictator: ['Erratic leader: names a new enemy every few turns, swings between threats and sudden deals, lashes out at everyone when the regime is shaken.', '종잡을 수 없는 지도자예요. 몇 턴마다 새로운 적을 지목하고, 협박과 갑작스러운 거래를 오가며, 정권이 흔들리면 모두에게 덤벼요.', 'Непредсказуемый лидер: каждые несколько ходов называет нового врага, мечется между угрозами и внезапными сделками, а когда режим шатается, бросается на всех.', '反复无常的领袖：每隔几回合就点名新敌人，时而威胁时而突然交易，政权动摇时会攻击所有人。'],
 };
 export const LOOKBACK: M = ['Look back', '돌아보기', 'Как это было', '回顾'];
+export const FINISHED: M = ['Finished games', '끝난 게임', 'Законченные игры', '已结束的游戏'];
+export const HOME: M = ['Home', '홈으로', 'На главную', '返回主页'];
 export const ENDING: M = ['See the results', '결과 보기', 'Итоги игры', '查看结果'];
 export const HOWTO: M = ['How to play', '게임 방법', 'Как играть', '游戏玩法'];
 export const CAPITAL: M = ['Capital', '수도', 'Столица', '首都'];

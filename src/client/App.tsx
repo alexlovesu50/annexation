@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useState } from 'react';
 import { STARTER_KITS, UNITS, UNIT_ORDER, kitStacks } from '../shared/data';
 import type { BotStyle, GameState, StarterKit, UnitType } from '../shared/types';
 import { BOT_STYLES, DEFAULT_BOT_STYLE, styleLabel } from '../shared/bot/styles';
@@ -10,7 +10,7 @@ import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
 import { useBackTrap } from './back';
 import { Tutorial } from './tutorial';
-import { BOT_BLURB, HOWTO, LOOKBACK, say } from './guide/say';
+import { BOT_BLURB, ENDING, FINISHED, HOWTO, LOOKBACK, say } from './guide/say';
 import { LangToggle } from './i18n';
 import { SettingsButton } from './SettingsPanel';
 import { armMusic, setScene } from './music';
@@ -144,21 +144,28 @@ function SavedGames() {
   if (!list.length) return null;
   const label = (st?: GameStatus) => !st ? 'Checking…' : st.phase === 'lobby' ? 'In the lobby'
     : st.phase === 'gameover' ? `Finished${st.winner ? ` · ${st.winner} won` : ''}` : `Turn ${st.turn}${st.alive === false ? ' · your nation fell' : ''}`;
+  // games still going on come first; the finished ones lie quietly below, under a heading of their own
+  const over = (g: SavedGame) => status[g.roomId]?.phase === 'gameover';
+  const going = list.filter((g) => !over(g));
+  const sorted = [...going, ...list.filter(over)];
   return (
     <div className="col" style={{ gap: 8 }}>
-      <h3 className="savedhead">Your games</h3>
-      {list.map((g) => {
-        const st = status[g.roomId];
+      {going.length > 0 && <h3 className="savedhead">Your games</h3>}
+      {sorted.map((g, i) => {
+        const st = status[g.roomId], done = over(g);
         return (
-          <div key={g.roomId + g.token} className="savedgame">
+          <Fragment key={g.roomId + g.token}>
+          {done && i === going.length && <h3 className="savedhead" data-notr>{say(FINISHED)}</h3>}
+          <div className={'savedgame' + (done ? ' done' : '')}>
             <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
               <b>{g.roomId}{st?.name || g.name ? <span className="muted" style={{ fontWeight: 400 }}>{` · as ${st?.name ?? g.name}`}</span> : null}</b>
               <small className="muted"><Skeleton ready={!!st} width="60%">{label(st)}{st?.players ? ` · ${st.players.join(', ')}` : ''}</Skeleton></small>
             </div>
-            {st?.recap ? <button className="primary" data-notr onClick={() => resumeGame(g)}>{say(LOOKBACK)}</button> : <button className="primary" onClick={() => resumeGame(g)}>Continue</button>}
+            {done ? <button data-notr onClick={() => resumeGame(g)}>{say(st?.recap ? LOOKBACK : ENDING)}</button> : <button className="primary" onClick={() => resumeGame(g)}>Continue</button>}
             <button className="small" aria-label="Remove from this list" data-tip="Remove from this device's list (the game itself is not deleted)."
               onClick={() => { forgetGame(g.roomId, g.token); setList(savedGames()); }}>✕</button>
           </div>
+          </Fragment>
         );
       })}
     </div>

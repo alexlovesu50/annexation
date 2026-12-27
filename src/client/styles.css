@@ -468,6 +468,7 @@ input, select { background: rgba(13, 21, 38, .8); }
 /* ---- saved games on the home screen ---- */
 .savedhead { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .savedgame { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
+.savedgame.done { background: none; border-style: dashed; } .savedgame.done b { color: var(--muted); }
 .savedgame small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- tablets held upright (Galaxy Tab etc.): full-width map with a bottom sheet, a bit more map than on phones ---- */
@@ -1872,7 +1873,7 @@ details.more:not([open]) { gap: 0; }
 .ch-body h1 { margin: 6px 0 12px; font: 700 clamp(38px, 10vw, 84px)/1.1 Georgia, 'Noto Serif KR', 'Noto Serif SC', serif; text-wrap: balance; word-break: keep-all; color: #ffe9b0; text-shadow: 0 0 34px #f0b42999, 0 3px 14px #000; animation: ch-pop .8s cubic-bezier(.2, 1.4, .4, 1) .55s both; }
 .ch-body p { margin: 4px 0; font-size: 16px; text-wrap: balance; text-shadow: 0 1px 6px #000; animation: fin-rise .8s ease-out .9s both; } .ch-who { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 18px !important; }
 .ch-body ul { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 20px; margin: 22px 0 0; padding: 0; } .ch-body li { display: grid; justify-items: center; gap: 5px; width: 88px; font-size: 13px; animation: ch-pop .6s cubic-bezier(.2, 1.4, .4, 1) 1.2s both; } .ch-body li:nth-child(2) { animation-delay: 1.4s; } .ch-body li:nth-child(3) { animation-delay: 1.6s; } .ch-body li:nth-child(4) { animation-delay: 1.8s; }
-.ch-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 28px; animation: fin-rise .7s ease-out 1.3s both; } .ch-go button { min-height: 46px; padding: 0 22px; font-size: 16px; } .fin-look { margin-top: 18px; }
+.ch-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 28px; animation: fin-rise .7s ease-out 1.3s both; } .ch-go button { min-height: 46px; padding: 0 22px; font-size: 16px; } .fin-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; } .fin-acts button { min-height: 44px; padding: 0 20px; } :is(.ch-go, .fin-acts, .homebtn) .ico { vertical-align: -2px; }
 @media (max-height: 480px) { .cheer .laurel { width: 74px; } .ch-body h1 { font-size: 34px; margin-bottom: 6px; } .ch-body ul { margin-top: 10px; } .ch-body li svg { width: 36px; height: 36px; } .ch-go { margin-top: 12px; } }
 @media (prefers-reduced-motion: reduce) { .cheer, .cheer * { animation: none !important; } }
 @media (max-width: 480px) { .ch-body ul { gap: 12px 6px; } .ch-body li { width: 76px; } }
