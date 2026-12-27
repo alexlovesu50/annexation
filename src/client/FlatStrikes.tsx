@@ -13,7 +13,10 @@ const spot = (t: number): P => [TILES[t].x, TILES[t].y];
 
 /** One rocket with the smoke behind it; `move(f)` puts it at a share of its way, `end()` leaves the smoke to fade. */
 function rocket(g: Element, arc: Arc, color: string, k: number, smoke: string) {
-  const way = el(g, 'path', { d: `M${arc.a}Q${arc.c} ${arc.b}`, fill: 'none', stroke: color, 'stroke-width': 1.3 * k, 'stroke-dasharray': `${3.4 * k} ${2.4 * k}`, opacity: 0 });
+  // faint and dashed where it will go, a full line where it has been
+  const way = el(g, 'path', { d: `M${arc.a}Q${arc.c} ${arc.b}`, fill: 'none', stroke: color, 'stroke-width': 1.1 * k, 'stroke-dasharray': `${3.4 * k} ${2.4 * k}`, opacity: 0 });
+  const been = el(g, 'path', { fill: 'none', stroke: color, 'stroke-width': 1.3 * k, 'stroke-linecap': 'round', opacity: 0.9 });
+  const trace = (from: number, to: number, n: number) => 'M' + Array.from({ length: n + 1 }, (_, i) => at(arc, from + ((to - from) * i) / n).map((q) => q.toFixed(2)).join(' ')).join('L');
   const line = el(g, 'path', { fill: 'none', stroke: smoke, 'stroke-width': 1.5 * k, 'stroke-linecap': 'round', opacity: 0.75 });
   const body = el(g, 'g', { visibility: 'hidden' });
   el(body, 'circle', { cx: -5.4 * k, r: 2.1 * k, fill: '#ffb347', opacity: 0.9 });
@@ -21,13 +24,13 @@ function rocket(g: Element, arc: Arc, color: string, k: number, smoke: string) {
   el(body, 'rect', { x: -0.6 * k, y: -1.5 * k, width: 1.7 * k, height: 3 * k, fill: color });
   return {
     move(f: number) {
-      way.setAttribute('opacity', '0.9'); body.removeAttribute('visibility');
-      const [x, y] = at(arc, f), [u, v] = at(arc, f + 0.01), from = Math.max(0, f - 0.5), n = 18;
+      way.setAttribute('opacity', '0.4'); body.removeAttribute('visibility');
+      const [x, y] = at(arc, f), [u, v] = at(arc, f + 0.01);
       body.setAttribute('transform', `translate(${x},${y}) rotate(${(Math.atan2(v - y, u - x) * 180) / Math.PI})`);
-      line.setAttribute('d', 'M' + Array.from({ length: n + 1 }, (_, i) => at(arc, from + ((f - from) * i) / n).map((q) => q.toFixed(2)).join(' ')).join('L'));
+      line.setAttribute('d', trace(Math.max(0, f - 0.5), f, 18)); been.setAttribute('d', trace(0, f, 32));
       return [x, y] as P;
     },
-    end() { body.remove(); line.animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 2400, fill: 'forwards' }); },
+    end() { body.remove(); way.remove(); line.animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 2400, fill: 'forwards' }); },
   };
 }
 /** A burst: a white flash, a ring running out and sparks. */

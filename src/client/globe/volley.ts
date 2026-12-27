@@ -11,6 +11,7 @@ type Path = (f: number) => THREE.Vector3;
 interface Body { obj: THREE.Group; flame: THREE.Sprite; trail: ReturnType<typeof smokeTrail>; line: ReturnType<typeof orbitLine>; path: Path; gone: number }
 interface Run { e: Strike; t0: number; over?: number; main: Body; tries: { body: Body; done: boolean }[] }
 
+const AHEAD = 0.42;
 const X = new THREE.Vector3(1, 0, 0), smooth = (t: number) => t * t * (3 - 2 * t);
 let parts: { body: THREE.BufferGeometry; nose: THREE.BufferGeometry; fin: THREE.BufferGeometry; band: THREE.BufferGeometry } | null = null;
 let steel: THREE.MeshStandardMaterial, dark: THREE.MeshStandardMaterial;
@@ -41,7 +42,7 @@ export class Volley {
     const obj = new THREE.Group(), r = rocket(color, slim), flame = glowOf(this.glow(), 0xffb060, 1.1);
     flame.position.x = -0.62; obj.add(r, flame); obj.scale.setScalar(size); obj.visible = false; obj.userData.size = size;
     const trail = smokeTrail(path, 90, smoke, width, reach); trail.mesh.visible = false;
-    // the whole path in the colour of the nation that fired: it stays a while after the end
+    // the path in the colour of the nation that fired: faint where it will go, strong where it has been
     const line = orbitLine(path, 160, new THREE.Color(color), 3.2, 0, 0); line.visible = false; line.renderOrder = 2;
     this.scene.add(obj, trail.mesh, line);
     return { obj, flame, trail, line, path, gone: 0 };
@@ -62,7 +63,7 @@ export class Volley {
 
   private pose(b: Body, f: number, camera: THREE.Vector3) {
     const p = b.path(f), fwd = b.path(Math.min(1, f + 0.004)).sub(b.path(Math.max(0, f - 0.004))).normalize();
-    b.obj.visible = b.trail.mesh.visible = b.line.visible = true; b.line.material.uniforms.strength.value = 0.95; b.obj.position.copy(p);
+    b.obj.visible = b.trail.mesh.visible = b.line.visible = true; b.line.material.uniforms.strength.value = 0.95; b.line.material.uniforms.head.value = f; b.line.material.uniforms.ahead.value = AHEAD; b.obj.position.copy(p);
     b.obj.quaternion.setFromUnitVectors(X, fwd);
     // from far away it is drawn a little larger, or it would be lost
     b.obj.scale.setScalar(b.obj.userData.size * Math.min(1.7, Math.max(0.3, camera.distanceTo(p) * 0.95)));
@@ -103,6 +104,7 @@ export class Volley {
       for (const b of [r.main, ...r.tries.map((x) => x.body)]) {
         if (!b.gone) { left = true; continue; }
         const k = (now - b.gone) / 2600;
+        b.line.material.uniforms.ahead.value = AHEAD * Math.max(0, 1 - (now - b.gone) / 250);   // it goes no further
         b.line.material.uniforms.strength.value = 0.95 * (1 - Math.min(1, Math.max(0, out / 1.4))); if (out < 1.4) left = true;
         if (k < 1) { b.trail.set(b.path === r.main.path ? e.stop : 1, smooth(k)); left = true; } else b.trail.mesh.visible = false;
       }
