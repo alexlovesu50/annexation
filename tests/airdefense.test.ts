@@ -138,6 +138,7 @@ describe('facility strikes', () => {
   it('bombers can aim at an oil well instead of the cities', () => {
     const { s, cap, planes } = defendedScenario(4, 'hold');
     s.tiles[cap].sources.oil = 2;
+    for (const u of Object.values(s.units).filter((x) => x.owner === 'ai1' && x.type === 'fighter').sort((a, b) => Number(b.tile === cap) - Number(a.tile === cap)).slice(1)) delete s.units[u.id];   // a single interceptor
     expect(applyAction(s, 'p1', { t: 'move', unitIds: planes.map((u) => u.id), dest: cap, raid: 'iron' }).ok).toBe(false); // no mine there
     // bombers without escort: the interceptor downs one, the other gets through
     let after = must(s, 'p1', { t: 'move', unitIds: planes.slice(0, 2).map((u) => u.id), dest: cap, raid: 'oil' });

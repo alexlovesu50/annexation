@@ -6,7 +6,7 @@ import type { Action, GameState } from '../src/shared/types';
 const must = (s: GameState, pid: string, a: Action) => { const r = applyAction(s, pid, a); if (!r.ok) throw new Error(r.error); return r.state; };
 // Regression: battles open during the move phase, and an AI must answer a peace offer then, not only in the combat phase.
 it('AI nations answer peace offers in any phase', () => {
-  for (const seed of [4]) {
+  for (const seed of [2, 9]) {
     let s = createGame('g', 'p1', 'Host', seed);
     s.players[0].isBot = true;
     s = must(s, 'p1', { t: 'addBot' }); s = must(s, 'p1', { t: 'addBot' });

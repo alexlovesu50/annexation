@@ -13,6 +13,7 @@ Security updates have a date of their own (`securityPatch` in package.json), sho
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
 ## 7.29 — Infrastructure (2026-12-27)
+- **7.29.1**: At the start a nation may found its capital and place its first cities on any free territory, however small. Where the cities are more than the land holds, the infrastructure they need comes with them at no cost, up to level 3.
 - **7.29.0**: The size of a territory no longer fixes how many cities it can hold. In the purchasing step a nation can raise the infrastructure of a territory where only it has cities, in three levels. Each level makes room for two more cities, or one in a wasteland, so a small territory grows from 2 to 8 cities and a huge one from 8 to 14.
   The levels cost 12 money, 4 iron and 1 oil; 20, 6 and 2; 30, 9 and 4. Each uses one of the territory's placements that turn.
   City prices go on rising by the same steps past the eighth city, and crowded cities eat more grain, as before.

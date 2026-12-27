@@ -129,13 +129,12 @@ export function botFallback(s: GameState, id: string): Action | null {
 
 // ---------------------------------------------------------------- setup
 
-const freeFor = (s: GameState, t: number, size: number) => isLand(t) && totalCities(s, t) === 0 && TILES[t].cap >= size;
+const freeLand = (s: GameState, t: number) => isLand(t) && totalCities(s, t) === 0;
 const kitHasSea = (s: GameState) => Object.entries(s.settings.kit.units).some(([u, n]) => n && UNITS[u as UnitType].domain === 'sea');
 
 function pickCapital(s: GameState, id: string): number {
-  const size = s.stacksToPlace[id][0];
   const others = s.players.filter((p) => p.id !== id && p.capitalTile !== null).map((p) => p.capitalTile!);
-  let cands = TILES.filter((t) => freeFor(s, t.id, size)).map((t) => t.id);
+  let cands = TILES.filter((t) => freeLand(s, t.id)).map((t) => t.id);
   if (kitHasSea(s) && cands.some(coastal)) cands = cands.filter(coastal);
   let best = cands[0], bestScore = -Infinity;
   for (const t of cands) {
@@ -149,10 +148,9 @@ function pickCapital(s: GameState, id: string): number {
 }
 
 function pickCityTile(s: GameState, p: Player): number {
-  const size = s.stacksToPlace[p.id][0];
   const home = tilesWithin(p.capitalTile!, 14);
   const mine = s.tiles.map((_, i) => i).filter((i) => ownCities(s, i, p.id) > 0);
-  const cands = TILES.filter((t) => freeFor(s, t.id, size)).map((t) => t.id);
+  const cands = TILES.filter((t) => freeLand(s, t.id)).map((t) => t.id);
   const needCoast = kitHasSea(s) && !mine.some(coastal);
   let best = cands[0], bestScore = -Infinity;
   for (const t of cands) {

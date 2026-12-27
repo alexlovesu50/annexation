@@ -108,6 +108,9 @@ export function Icon({ n, size = 15, style, title }: { n: IconName; size?: numbe
   );
 }
 
+/** The signs the maps draw, as symbols: `<use href="#i-city">`. */
+export const IconSymbols = () => <>{(['city', 'grain', 'iron', 'oil'] as const).map((n) => <symbol key={n} id={`i-${n}`} viewBox="0 0 16 16" fill="currentColor" style={{ color: C[n] }}>{P[n]}</symbol>)}</>;
+
 export const iconColor = (n: IconName) => C[n];
 
 /** A small ⓘ that explains on hover, focus or tap, in place of a paragraph of text. */

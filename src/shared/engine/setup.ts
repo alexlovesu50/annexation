@@ -1,4 +1,4 @@
-import { INDEPENDENT_COLOR, INDEPENDENT_PACKAGE, PLAYER_COLORS, STARTER_KITS, UNITS, kitStacks } from '../data';
+import { INDEPENDENT_COLOR, INDEPENDENT_PACKAGE, PLAYER_COLORS, STARTER_KITS, UNITS, infraFor, kitStacks } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { pick, rand, randInt, shuffle } from '../rng';
 import type { Action, BotStyle, GameSettings, GameState, Player, StarterKit, TileState, UnitType } from '../types';
@@ -125,11 +125,8 @@ export function startGame(s: GameState, pid: string) {
   check(humans(s).length >= 2, 'Need at least 2 players');
   const stacks = kitStacks(s.settings.kit);
   check(stacks.length > 0, 'The starter kit needs at least one city');
-  const big = TILES.filter((t) => t.kind === 'land' && t.cap >= stacks[0]).length;
-  const any = TILES.filter((t) => t.kind === 'land' && t.cap >= stacks.at(-1)!).length;
-  const needBig = stacks.filter((n) => n === stacks[0]).length * humans(s).length;
-  check(needBig <= big && stacks.length * humans(s).length + s.settings.independents <= any,
-    'Starter kit needs more (or larger) territories than the map has. Pick a smaller kit.');
+  const any = TILES.filter((t) => t.kind === 'land').length;
+  check(stacks.length * humans(s).length + s.settings.independents <= any, 'Starter kit needs more territories than the map has. Pick a smaller kit.');
   for (const p of humans(s)) {
     p.res = { dev: 0, grain: s.settings.kit.res.grain, iron: s.settings.kit.res.iron, oil: s.settings.kit.res.oil, uranium: 0 };
     s.stacksToPlace[p.id] = [...stacks];
@@ -182,18 +179,19 @@ export function confirmResources(s: GameState) {
   log(s, 'Place your capital: click a free land tile for your largest city stack.');
 }
 
-function canHoldStack(s: GameState, tile: number, size: number) {
-  return isLand(tile) && totalCities(s, tile) === 0 && size <= TILES[tile].cap;
+/** A nation's first cities go on any free land; where they are more than the land holds, the infrastructure comes with them. */
+function settle(s: GameState, pid: string, tile: number) {
+  check(TILES[tile] && isLand(tile) && totalCities(s, tile) === 0, 'Pick a free territory on land');
+  const size = s.stacksToPlace[pid].shift()!, t = TILES[tile], lv = infraFor(size, t.cap, t.desolate);
+  s.tiles[tile].cities[pid] = size;
+  if (lv) s.tiles[tile].infra = lv;
 }
 
 export function placeCapital(s: GameState, pid: string, tile: number) {
   check(s.phase === 'setup_capitals', 'Not capital placement');
   const p = getPlayer(s, pid);
   check(p.capitalTile === null, 'Capital already placed');
-  const size = s.stacksToPlace[pid][0];
-  check(canHoldStack(s, tile, size), `Your capital needs an empty territory that holds ${size} cities (Large or Huge)`);
-  s.tiles[tile].cities[pid] = size;
-  s.stacksToPlace[pid].shift();
+  settle(s, pid, tile);
   p.capitalTile = tile;
   log(s, `${p.name} founded their capital in ${TILES[tile].name}.`);
   if (humans(s).every((h) => h.capitalTile !== null)) {
@@ -227,10 +225,7 @@ function advanceCityCursor(s: GameState) {
 export function placeCityStack(s: GameState, pid: string, tile: number) {
   check(s.phase === 'setup_cities', 'Not city placement');
   check(currentCityPlacer(s) === pid, 'Not your turn to place cities');
-  const size = s.stacksToPlace[pid][0];
-  check(canHoldStack(s, tile, size), `Needs an empty territory that holds ${size} cities (this one holds ${TILES[tile].cap})`);
-  s.tiles[tile].cities[pid] = size;
-  s.stacksToPlace[pid].shift();
+  settle(s, pid, tile);
   s.lastCityPlacer = pid;
   s.cityPlacementCursor++;
   advanceCityCursor(s);

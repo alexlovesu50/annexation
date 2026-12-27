@@ -127,7 +127,7 @@ export class GlobeScene {
   // place names: crisp HTML text placed over the globe each frame, more appear as you zoom in
   private labelHost = document.createElement('div');
   private under = new Map<number, THREE.Vector3>();   // names stand below the buildings of their territory
-  private labels: { tile: number; el: HTMLSpanElement; at: THREE.Vector3; w0: THREE.Vector3; w1: THREE.Vector3; area: number; wide: number; on: boolean; cap?: boolean }[] = [];
+  private labels: { tile: number; el: HTMLSpanElement; at: THREE.Vector3; w0: THREE.Vector3; w1: THREE.Vector3; area: number; wide: number; on: boolean; cap?: boolean; site?: number; solo?: boolean }[] = [];
   private labelKey = '';
   setLabels(items: { tile: number; text: string; sub?: string }[]) {
     this.labelHost.textContent = '';
@@ -135,12 +135,23 @@ export class GlobeScene {
       const t = TILES[tile], [x0, , x1] = tileGeoms()[tile].box;
       const el = document.createElement('span');
       el.className = 'glabel';
-      el.textContent = text;
+      const name = document.createElement('span'); name.textContent = text; el.appendChild(name);
       if (sub) { const s = document.createElement('small'); s.textContent = sub; el.appendChild(s); }
       el.style.display = 'none';
       this.labelHost.appendChild(el);
       return { tile, el, at: mapToVec(t.x, t.y, 1.004), w0: mapToVec(x0, t.y, 1.004), w1: mapToVec(x1, t.y, 1.004), area: t.area, wide: [...text].reduce((s, ch) => s + (ch > '\u1100' ? 11.5 : 6.4), 10), on: false };
     });
+    this.labelKey = '';
+  }
+  /** What free territories offer while cities are being placed: little signs under the names, `wide` pixels across. */
+  setSites(sites: Map<number, { html: string; wide: number }>) {
+    for (const L of this.labels) {
+      const x = sites.get(L.tile);
+      if (!x && L.site === undefined) continue;
+      L.el.querySelector('.gsite')?.remove(); L.site = x?.wide; L.solo = false;
+      L.el.classList.remove('solo');
+      if (x) { const e = document.createElement('span'); e.className = 'gsite'; e.innerHTML = x.html; L.el.appendChild(e); }
+    }
     this.labelKey = '';
   }
   /** The capitals' names: gold, marked, and the first to find room. */
@@ -214,8 +225,15 @@ export class GlobeScene {
         p.copy(at).project(v); a.copy(L.w0).project(v); b.copy(L.w1).project(v);
         x = (p.x + 1) / 2 * w; y = (1 - p.y) / 2 * h;
         const span = Math.abs(b.x - a.x) / 2 * w;               // how wide the territory looks on screen
-        show = p.z < 1 && x > -40 && x < w + 40 && y > -20 && y < h + 20 && span > (L.cap ? 12 : 46);
-        if (show) {
+        show = p.z < 1 && x > -40 && x < w + 40 && y > -20 && y < h + 20 && span > (L.cap ? 12 : L.site !== undefined ? 15 : 46);
+        if (show && L.site !== undefined) {
+          // the sign alone where the name finds no room
+          const free = (bw: number, bh: number, up: number) => { const q: Rect = [x - bw / 2, y - bh / 2 + up, x + bw / 2, y + bh / 2 + up]; if (taken.some((t) => meets(q, t)) || signs.some((t) => meets(q, t))) return false; taken.push(q); return true; };
+          const full = span > 46 && free(Math.max(L.wide, L.site), (L.el.querySelector('small') ? 26 : 15) + 19, 13), low = this.under.has(L.tile) ? 9 : 0;
+          show = full || free(L.site, 18, low);
+          if (show && L.solo !== !full) { L.solo = !full; L.el.classList.toggle('solo', !full); }
+          if (!full) y += low - 13;
+        } else if (show) {
           bw = L.wide; bh = (L.el.querySelector('small') ? 26 : 15) + (L.cap ? 16 : 0); if (L.cap) { bw = Math.max(bw, 46); y += 8; }
           const r: Rect = [x - bw / 2, y - bh / 2 + 13, x + bw / 2, y + bh / 2 + 13], moved = (dx: number, dy: number): Rect => [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy];
           // a name steps aside for a sign: the shortest way that is free (never up into its own town)

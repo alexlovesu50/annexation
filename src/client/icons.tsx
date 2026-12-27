@@ -1,4 +1,5 @@
 // Unit silhouettes (24x24, white on the owner's colour). Rendered once as <symbol>s, used everywhere via <use>.
+import { IconSymbols } from './ui-icons';
 import type { UnitType } from '../shared/types';
 
 const SHAPES: Record<UnitType, JSX.Element> = {
@@ -127,6 +128,7 @@ export function UnitSymbols() {
         {(Object.keys(SHAPES) as UnitType[]).map((t) => (
           <symbol key={t} id={`u-${t}`} viewBox="0 0 24 24" fill="#fff">{SHAPES[t]}</symbol>
         ))}
+        <IconSymbols />
       </defs>
     </svg>
   );

@@ -1856,3 +1856,10 @@ details.more:not([open]) { gap: 0; }
 .ctl-links { display: flex; flex-wrap: wrap; gap: 6px 14px; } .ctl-links > * { white-space: nowrap; flex: none; }
 .cr-legend { line-height: 1.6; }
 .shopnote { grid-column: 1 / -1; color: var(--accent); font-size: 12px; line-height: 1.45; }
+/* while cities are being placed: what a free territory offers */
+.gsite { display: flex; width: max-content; align-items: center; gap: 2px; margin: 2px auto 0; padding: 2px 6px; border-radius: 7px; background: rgba(8, 13, 24, .82); border: 1px solid rgba(255, 255, 255, .2); font: 700 11.5px/1.1 Inter, system-ui, sans-serif; color: #fff; text-shadow: none; }
+.gsite b { font-weight: 700; margin-right: 3px; } .gsite b:last-child { margin-right: 0; } .gsite .r { color: #ffe9b0; } .gsite svg { flex: none; }
+.glabel.solo > :not(.gsite) { display: none; } .glabel.solo .gsite { margin: 0; }
+.lg-sites { gap: 4px; font-size: 12px; white-space: nowrap; }
+.sitebar { flex-wrap: wrap; justify-content: center; } .sitebar .iconline { white-space: nowrap; }
+@media (max-width: 600px) { .mapwrap .sitebar { bottom: calc(var(--side-h) + 10px); } .sitebar ~ .legend { display: none; } }

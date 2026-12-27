@@ -3,6 +3,7 @@ import { padOf } from '../../shared/engine/space';
 import type { Unit } from '../../shared/types';
 import { plantSites } from '../plantSites';
 import type { MapProps } from '../MapView';
+import { siteOf, siteTime } from '../sites';
 import { GlobeScene, type Move } from './scene';
 import { frontiers, paintBase, paintMap } from './paint';
 import { forecastSky } from '../../shared/wego/conditions';
@@ -111,6 +112,16 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
   }, []);
   const seats = s.players.flatMap((p) => (p.capitalTile != null && !p.capitalGeneral ? [p.capitalTile] : [])).sort().join();
   useEffect(() => { scene.current?.setCapitals(seats ? seats.split(',').map(Number) : [], say(CAPITAL)); }, [seats]);
+  // while cities are being placed: how many a free territory holds and what it yields
+  const siteKey = siteTime(s) ? s.tiles.map((t) => Object.values(t.cities).reduce((a, b) => a + b, 0)).join('') + JSON.stringify(s.tiles.map((t) => t.sources)) : '';
+  useEffect(() => {
+    const sign = (k: string) => `<svg class="ico" viewBox="0 0 16 16" width="12" height="12"><use href="#i-${k}"/></svg>`, out = new Map<number, { html: string; wide: number }>();
+    if (siteKey) for (const t of TILES) {
+      const x = siteOf(s, t.id);
+      if (x) out.set(t.id, { html: `${sign('city')}<b>${x.cap}</b>${x.out.map(([k, n]) => `${sign(k)}<b class="r">+${n}</b>`).join('')}`, wide: 36 + x.out.length * 32 });
+    }
+    scene.current?.setSites(out);
+  }, [siteKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // over the map: the forecast my satellites bring, pirate waters, and land still too hot to rebuild
   useEffect(() => {
     scene.current?.setMarks(s.phase === 'lobby' ? [] : [

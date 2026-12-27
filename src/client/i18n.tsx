@@ -232,8 +232,6 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^City \(#(\d+)\)$/, (_, k) => `도시 (#${k})`],
   [/^need \+(\d+)$/, (_, k) => `+${k} 필요`],
   [/^(\d+) mountain borders?$/, (_, k) => `산맥 경계 ${k}`],
-  [/^Pick your capital: a highlighted territory that holds (\d+) cities\.$/, (_, n) => `수도를 고르세요: 도시 ${n}개가 들어갈 강조된 영토.`],
-  [/^Place your next (\d+) cities on a highlighted territory\.$/, (_, n) => `다음 도시 ${n}개를 강조된 영토에 놓으세요.`],
   [/^(.+) is placing cities…$/, (_, n) => `${n}이(가) 도시를 놓는 중…`],
   [/^Click your city tile \(sea units: adjacent sea\) to place (.+)\.$/, (_, u) => `도시가 있는 영토를 눌러 ${tr(u)}을(를) 배치하세요 (해군: 인접한 바다).`],
   [/^(.+) is moving…$/, (_, n) => `${n}이(가) 이동 중…`],
@@ -258,7 +256,6 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Research: (.+)$/, (_, n) => `연구: ${tr(n)}`],
   [/^(.+) refused peace\. The battle begins!$/, (_, n) => `${n}이(가) 평화를 거절했어요. 전투 시작!`],
   [/^· (\d+)\/(\d+) placed$/, (_, a, b) => `· ${b}칸 중 ${a} 사용`],
-  [/^Needs an empty territory that holds (\d+) cities \(this one holds (\d+)\)$/, (_, a, b) => `도시 ${a}개가 들어가는 빈 영토를 고르세요 (여기는 ${b}개)`],
   // battle log: unit types by name instead of their code
   [/^R(\d+): (\w+) \w+ joins the (attack|defence) in support$/, (_, r, u, x) => `R${r}: ${unitKo(u)} 지원 합류 (${x === 'attack' ? '공격' : '방어'} 측)`],
   [/^R(\d+): (\w+) \w+ (destroyed|routs|left the field)$/, (_, r, u, x) => `R${r}: ${unitKo(u)} ${x === 'destroyed' ? '격파' : x === 'routs' ? '패주' : '전장 이탈'}`],

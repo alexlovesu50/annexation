@@ -58,6 +58,8 @@ export const INFRA_COSTS = [{ dev: 12, grain: 0, iron: 4, oil: 1 }, { dev: 20, g
 export const INFRA_MAX = INFRA_COSTS.length;
 /** Cities one level adds: a wasteland takes one, any other land two. */
 export const infraRoom = (desolate: boolean) => (desolate ? 1 : 2);
+/** The infrastructure `n` cities need on land that naturally holds `cap`: a nation's first cities come with it. */
+export const infraFor = (n: number, cap: number, desolate: boolean) => Math.min(INFRA_MAX, Math.max(0, Math.ceil((n - cap) / infraRoom(desolate))));
 
 /** Output of one resource source: 2 normally, 3/4 in territories rich in that resource. */
 export function sourceYield(deposit: string | undefined, richness: number | undefined, key: string) {

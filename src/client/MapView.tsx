@@ -5,6 +5,7 @@ import type { Hit } from './holdings';
 import type { GameState, UnitType } from '../shared/types';
 import { UNITS, UNIT_ORDER } from '../shared/data';
 import { controlFill, diploColor, type MapMode } from './diplomap';
+import { siteOf, siteTime } from './sites';
 import { controlMap } from '../shared/engine/control';
 
 // terrain colours by natural deposit; richness makes the colour more vivid
@@ -170,12 +171,22 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
         {MAP.mountainMarks.map((m, i) => <text key={i} x={m.x} y={m.y + 3} fontSize={9} textAnchor="middle" fill="#e2b77a" stroke="#2b1d0e" strokeWidth={0.6}>▲</text>)}
       </g>
       <g pointerEvents="none" fontFamily="Inter, sans-serif">
-        {(() => { const plants = plantSites(s); return TILES.map((t) => {
+        {(() => { const plants = plantSites(s), sites = siteTime(s); return TILES.map((t) => {
           const ts = s.tiles[t.id];
           const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
           const units = unitsByTile.get(t.id);
           const src = ts.sources;
           const items: JSX.Element[] = [];
+          const site = sites ? siteOf(s, t.id) : null;
+          if (site) items.push(
+            <g key="site" transform={`translate(${t.x},${t.y})`}>
+              <rect x={-Math.max(9, site.out.length * 8)} y={-8.6} width={Math.max(18, site.out.length * 16)} height={site.out.length ? 17.2 : 8.8} rx={2.6} fill="rgba(8,13,24,.82)" stroke="rgba(255,255,255,.22)" strokeWidth={0.5} />
+              <use href="#i-city" x={-7} y={-7.4} width={6.4} height={6.4} />
+              <text x={3.4} y={-1.8} fontSize={7} textAnchor="middle" fill="#fff" fontWeight={800}>{site.cap}</text>
+              {site.out.map(([k, n], i) => <g key={k} transform={`translate(${(i - (site.out.length - 1) / 2) * 15},0)`}>
+                <use href={`#i-${k}`} x={-7} y={0.8} width={6.4} height={6.4} />
+                <text x={3.4} y={6.4} fontSize={6.4} textAnchor="middle" fill="#ffe9b0" fontWeight={800}>+{n}</text></g>)}
+            </g>);
           if (owners.length) {
             owners.forEach(([o, n], i) => items.push(
               <g key={'c' + o} transform={`translate(${t.x - 6 + i * 11},${t.y - 5})`}>
@@ -186,9 +197,9 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
               </g>));
           }
           const res: [string, number, string, string][] = [];
-          if (src.grain) res.push(['G', src.grain, '#65a30d', '#fff']);
-          if (src.iron) res.push(['I', src.iron, '#cbd5e1', '#111']);
-          if (src.oil) res.push(['O', src.oil, '#0f0f0f', '#fbbf24']);
+          if (!site && src.grain) res.push(['G', src.grain, '#65a30d', '#fff']);
+          if (!site && src.iron) res.push(['I', src.iron, '#cbd5e1', '#111']);
+          if (!site && src.oil) res.push(['O', src.oil, '#0f0f0f', '#fbbf24']);
           if (ts.enrichment) res.push(['U', ts.enrichment, '#facc15', '#111']);
           for (const pl of plants[t.id] ?? []) res.push([pl.kind === 'thermal' ? '🏭' : pl.kind === 'nuclear' ? '☢' : '🌬', 1, colors[pl.owner] ?? '#888', '#fff']);
           res.forEach(([l, n, bg, fg], i) => items.push(

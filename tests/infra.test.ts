@@ -1,6 +1,7 @@
 // Infrastructure: money and iron put into a territory make room for more cities.
 import { describe, expect, it } from 'vitest';
-import { applyAction } from '../src/shared/engine';
+import { addPlayer, applyAction, createGame } from '../src/shared/engine';
+import { siteOf, siteTime } from '../src/client/sites';
 import { INFRA_COSTS, INFRA_MAX, cityCost, infraRoom } from '../src/shared/data';
 import { cityCap, totalCities } from '../src/shared/engine/helpers';
 import { detonate } from '../src/shared/engine/nukes';
@@ -47,5 +48,25 @@ describe('infrastructure', () => {
   it('keeps the old city prices and goes on rising past eight cities', () => {
     expect([0, 2, 4, 6].map((n) => cityCost(n))).toEqual([{ dev: 4, grain: 2, iron: 2, oil: 2 }, { dev: 8, grain: 4, iron: 3, oil: 3 }, { dev: 12, grain: 6, iron: 4, oil: 4 }, { dev: 16, grain: 8, iron: 5, oil: 5 }]);
     expect(cityCost(12).dev).toBe(28);
+  });
+});
+
+describe('the first cities', () => {
+  it('go on any free land, small ones with the infrastructure they need', () => {
+    let s = createGame('g', 'p1', 'Alice', 7); addPlayer(s, 'p2', 'Bob');
+    const go = (pid: string, a: Action) => { const r = applyAction(s, pid, a); if (!r.ok) throw new Error(r.error); s = r.state; };
+    go('p1', { t: 'startGame' }); go('p1', { t: 'setReady', ready: true });
+    const at = (n: string) => TILES.find((t) => t.name.includes(n))!.id, korea = at('South Korea'), waste = TILES.find((t) => t.desolate && t.kind === 'land')!.id, size = s.stacksToPlace.p1[0];
+    go('p1', { t: 'placeCapital', tile: korea }); expect(s.tiles[korea]).toMatchObject({ cities: { p1: size }, infra: 2 }); expect(cityCap(s, korea)).toBe(size);
+    expect(applyAction(s, 'p2', { t: 'placeCapital', tile: korea }).ok).toBe(false);
+    expect(applyAction(s, 'p2', { t: 'placeCapital', tile: TILES.find((t) => t.kind === 'sea')!.id }).ok).toBe(false);
+    go('p2', { t: 'placeCapital', tile: waste }); expect(s.tiles[waste]).toMatchObject({ cities: { p2: size }, infra: 3 });
+    expect(s.phase).toBe('setup_cities');
+    const big = TILES.find((t) => t.cap === 8 && !s.tiles[t.id].cities.p1)!.id, pid = s.cityPlacementOrder[0];
+    go(pid, { t: 'placeCityStack', tile: big }); expect(s.tiles[big].infra).toBeUndefined();
+  });
+  it('are told apart on the map by what the free land offers', () => {
+    const s = setupTwoPlayer(), free = s.tiles.findIndex((t, i) => TILES[i].kind === 'land' && !Object.keys(t.cities).length), mine = s.tiles.findIndex((t) => (t.cities.p1 ?? 0) > 0);
+    expect(siteOf(s, free)!.cap).toBe(TILES[free].cap); expect(siteOf(s, free)!.out[0][1]).toBeGreaterThan(0); expect(siteOf(s, mine)).toBeNull(); expect(siteTime(s)).toBe(false);
   });
 });

@@ -55,7 +55,7 @@ export function allHoldings(s: GameState): Holding[] {
     const add = (kind: HoldKind, owner: string | null, n: number, more: Partial<Holding> = {}) => { if (n > 0) out.push({ kind, tile, owner, n, ...more }); };
     const owners = Object.entries(ts.cities).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]), sole = owners.length === 1 ? owners[0][0] : null;
     const t = TILES[tile];
-    for (const [o, n] of owners) add('city', o, n, { max: owners.length === 1 ? cityCap(s, tile) : undefined, capital: s.players.some((p) => p.id === o && p.capitalTile === tile) });
+    for (const [o, n] of owners) add('city', o, n, { max: owners.length === 1 ? Math.max(cityCap(s, tile), n) : undefined, capital: s.players.some((p) => p.id === o && p.capitalTile === tile) });
     add('infra', sole, ts.infra ?? 0, { max: INFRA_MAX });
     for (const k of ['oil', 'iron', 'grain'] as const) add(k, sole, ts.sources[k], { max: maxWells(t.deposit, t.richness, k) || undefined });
     for (const m of ts.marine ?? []) add(m.kind, m.owner, 1);

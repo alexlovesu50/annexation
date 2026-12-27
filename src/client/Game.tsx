@@ -14,7 +14,7 @@ import { IntelTab } from './IntelTab';
 import { SectionNav, useScrollMemory } from './SideScroll';
 import { CrisisCards, MobilisePanel, SocietyPanel, TradeBalance, VictoryPanel } from './SocietyPanels';
 import { Suspense, lazy, useLayoutEffect, Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ICBM_STEP, INFRA_COSTS, INFRA_MAX, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, infraRoom, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
+import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ICBM_STEP, INFRA_COSTS, INFRA_MAX, SIZE_LABEL, UNITS, UNIT_ORDER, cityCost, infraFor, infraRoom, maxWells, sourceYield, tileYield, wellCost } from '../shared/data';
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { reachAll, type PathResult } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
@@ -45,6 +45,7 @@ import { PATHS } from '../shared/paths';
 import { coveredBy } from '../shared/engine/space';
 import { forecastSky } from '../shared/wego/conditions';
 import { ENDING, FORECAST, say, type M } from './guide/say';
+import { SITE_KEY, siteOf, siteTime } from './sites';
 import { BUY_HALL, hallName, hallsAt } from './culture';
 import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
@@ -262,14 +263,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     return { ok, atk, boosted };
   }, [s, selUnits, canMoveNow]); // eslint-disable-line
 
-  // setup: territories that can take my next city stack
-  const placeable = useMemo(() => {
-    const myTurn = (s.phase === 'setup_capitals' && p.capitalTile === null)
-      || (s.phase === 'setup_cities' && s.cityPlacementOrder[s.cityPlacementCursor % s.cityPlacementOrder.length] === me);
-    const size = s.stacksToPlace[me]?.[0];
-    if (!myTurn || !size) return new Set<number>();
-    return new Set(TILES.filter((t) => t.kind === 'land' && t.cap >= size && Object.values(s.tiles[t.id].cities).every((n) => !n)).map((t) => t.id));
-  }, [s, me, p.capitalTile]);
+  // setup: my next city stack may go on any free land
+  const settling = !!s.stacksToPlace[me]?.length && ((s.phase === 'setup_capitals' && p.capitalTile === null)
+    || (s.phase === 'setup_cities' && s.cityPlacementOrder[s.cityPlacementCursor % s.cityPlacementOrder.length] === me)) ? s.stacksToPlace[me][0] : 0;
 
   const aimSet = useMemo(() => {
     if (!aim) return new Set<number>();
@@ -297,8 +293,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       return;
     }
     switch (s.phase) {
-      case 'setup_capitals': if (p.capitalTile === null) { await act({ t: 'placeCapital', tile: t }); return; } break;
-      case 'setup_cities': if (s.cityPlacementOrder[s.cityPlacementCursor % s.cityPlacementOrder.length] === me) { await act({ t: 'placeCityStack', tile: t }); return; } break;
+      // the first tap shows the territory and the button, a second one on the same land places
+      case 'setup_capitals': case 'setup_cities': if (settling && sel === t && siteOf(s, t)) { await settleAt(t); return; } break;
       case 'setup_units': if (placing) { await act({ t: 'placeUnit', unitType: placing, tile: t }); return; } break;
       default: break;
     }
@@ -308,6 +304,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     else setPendingDest(null);
     setSel(t);
   };
+
+  const settleAt = async (t: number) => { if (await act({ t: s.phase === 'setup_capitals' ? 'placeCapital' : 'placeCityStack', tile: t })) setSel(null); };
 
   const [pendingDest, setPendingDest] = useState<number | null>(null);
   // phone Back: close the latest popup / selection instead of leaving the app
@@ -421,10 +419,17 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       <div className="main">
         <div className="mapwrap">
           {(() => { const MapC = view === 'globe' ? GlobeView : MapView; return <MapC key={view} s={s} me={me} selected={sel} mode={mode}
-            highlight={aim ? aimSet : placeable.size ? placeable : reach.ok} attackable={aim ? new Set() : reach.atk} boosted={aim ? new Set() : reach.boosted} onTile={onTile} onHover={setHover} />; })()}
+            highlight={aim ? aimSet : reach.ok} attackable={aim ? new Set() : reach.atk} boosted={aim ? new Set() : reach.boosted} onTile={onTile} onHover={setHover} />; })()}
           <Banner s={s} me={me} placing={placing} aim={aim} />
           {nationCard && <NationCard s={s} me={me} id={nationCard} onClose={() => setNationCard(null)} />}
           {strike && <StrikeCard s={s} p={p} missileId={strike.missileId} target={strike.target} onClose={() => setStrike(null)} />}
+          {settling > 0 && sel !== null && (() => { const x = siteOf(s, sel), t = TILES[sel], lv = infraFor(settling, t.cap, t.desolate); return x && (
+            <div className="movebar sitebar">
+              <b>{t.name}</b>
+              <span className="iconline" data-notr><Icon n="city" size={14} />{x.cap}{x.out.map(([k, n]) => <span key={k} className="iconline"><Icon n={k} size={14} />+{n}</span>)}</span>
+              {lv > 0 && <small className="muted iconline" data-notr><Icon n="infra" size={13} />{say(SITE_KEY.infra, { l: lv })}</small>}
+              <button className="primary small" onClick={() => settleAt(sel)} data-notr>{say(s.phase === 'setup_capitals' ? SITE_KEY.capital : SITE_KEY.cities, { n: settling })}</button>
+            </div>); })()}
           {selUnits.size > 0 && (
             <div className="movebar">
               <span>{`${selUnits.size} unit${selUnits.size > 1 ? 's' : ''} selected`}{new Set(movers.map((u) => u.tile)).size > 1 ? ` from ${new Set(movers.map((u) => u.tile)).size} tiles` : ''}</span>
@@ -464,6 +469,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           </div>
           <div className="legend">
             {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="lg-item" role="button" data-tip={x.name} onClick={() => setNationCard(x.id)}><span className="swatch" style={{ background: x.color }} /><span className="lg-name" data-notr>{x.name.replace(/^AI /, '')}</span>{!x.alive && ' ☠'}</span>)}
+            {siteTime(s) && <span className="row lg-sites" data-notr><Icon n="city" size={13} />{say(SITE_KEY.cap)}<Icon n="grain" size={13} /><Icon n="iron" size={13} /><Icon n="oil" size={13} />{say(SITE_KEY.out)}</span>}
             {mode === 'diplomacy' && DIPLO_LEGEND.map(([c, l]) => <span key={l} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: c }} />{l}</span>)}
             {(mode === 'air' || mode === 'sea') && <span className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: '#ef4444' }} />{'contested'} <span className="muted lg-note">{'(stronger colour = firmer hold)'}</span></span>}
             {mode === 'terrain' && <span className="row" style={{ gap: 6 }}>
@@ -600,10 +606,10 @@ function Banner({ s, me, placing, aim }: { s: GameState; me: string; placing: Un
   else if (s.phase === 'gameover') text = s.winReason ?? 'Game over';
   else if (s.icbm) text = `☢ ICBM exchange — ${s.icbm.step === 'respond' ? 'responding' : 'steering'}: ${name(s.icbm.order[s.icbm.cursor])}`;
   else if (s.phase === 'setup_resources') text = s.hostId === me ? 'Review the resource layout (G/I/O), then confirm.' : '';
-  else if (s.phase === 'setup_capitals') text = s.players.find((x) => x.id === me)?.capitalTile === null ? `Pick your capital: a highlighted territory that holds ${s.stacksToPlace[me]?.[0]} cities.` : '';
+  else if (s.phase === 'setup_capitals') text = s.players.find((x) => x.id === me)?.capitalTile === null ? `Pick your capital: any free territory. Its ${s.stacksToPlace[me]?.[0]} cities go there.` : '';
   else if (s.phase === 'setup_cities') {
     const cur = s.cityPlacementOrder[s.cityPlacementCursor % s.cityPlacementOrder.length];
-    text = cur === me ? `Place your next ${s.stacksToPlace[me][0]} cities on a highlighted territory.` : '';
+    text = cur === me ? `Place your next ${s.stacksToPlace[me][0]} cities on any free territory.` : '';
   } else if (s.phase === 'setup_units') text = placing ? `Click your city tile (sea units: adjacent sea) to place ${UNITS[placing].name}.` : 'Choose a unit type in the Command panel, or auto-place.';
   else if (s.phase === 'mil_move') text = s.moveCursor === me ? 'Your move: select units, click a destination. Extra destinations cost 1 oil.' : '';
   else if (s.phase === 'mil_combat') text = 'Battles are being fought. Check the Command panel.';
@@ -818,7 +824,7 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
         <div className="row"><h3 className="grow" style={{ color: 'var(--text)', textTransform: 'none', fontSize: 15 }}>{t.name}</h3>
           <button className="small" aria-label="Close" onClick={onClose}>✕</button></div>
         <div className="row">
-          <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${cityCap(s, tile)} ${cityCap(s, tile) === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.kind === 'land' && <button className="small" style={{ marginLeft: 6 }} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}{t.mountains.length ? <> · <span>{`${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}`}</span></> : null}</span></div>
+          <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${Math.max(cityCap(s, tile), total)} ${Math.max(cityCap(s, tile), total) === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.kind === 'land' && <button className="small" style={{ marginLeft: 6 }} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}{t.mountains.length ? <> · <span>{`${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}`}</span></> : null}</span></div>
         {capHere && <span style={{ fontSize: 13 }}>★ {`Capital of ${capHere.name}`}</span>}
         {forecast && <span style={{ fontSize: 13 }} data-notr>{{ haze: '🌫', overcast: '☁', rain: '🌧', storm: '⛈', fog: '🌫', snow: '🌨' }[forecast]} {say(s.phase.startsWith('econ') ? FORECAST.now : FORECAST.next, { sky: say(FORECAST.sky[forecast]) })}</span>}
         <HoldingsHere s={s} tile={tile} hit={hit} />
