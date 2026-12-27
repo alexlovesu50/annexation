@@ -1395,7 +1395,7 @@ export const WORDS: Record<string, string> = {
   "Your destroyers and cruisers become Aegis ships: their radar spots aircraft over their own and neighbouring tiles.": "Ваши эсминцы и крейсеры становятся кораблями «Иджис»: их радар замечает авиацию над своей и соседними клетками.",
   "Aegis ships fire SM-2 at aircraft over their own and neighbouring tiles (45% per salvo, 2 salvos a turn).": "Корабли «Иджис» стреляют SM-2 по авиации над своей и соседними клетками (45% за залп, 2 залпа за ход).",
   "Aegis salvos hit 60%, reach two tiles, and stay as deadly against low flights.": "Залпы «Иджис» попадают в 60%, бьют на две клетки и так же опасны для низколетящих целей.",
-  "Aegis ships can shoot down nuclear missiles (MRBM or ICBM) passing within two tiles: 40% per ship, two ships at most.": "Корабли «Иджис» могут сбивать ядерные ракеты (БРСД или МБР) в пределах двух клеток: 40% на корабль, не больше двух кораблей.",
+  "Aegis ships can shoot down ballistic missiles, conventional or nuclear, passing within two tiles: 40% per ship, two ships at most.": "Корабли «Иджис» могут сбивать баллистические ракеты, обычные и ядерные, в пределах двух клеток: 40% на корабль, не больше двух кораблей.",
   "Money income +10%.": "Доход средств +10%.",
   "Grain income +20%.": "Доход зерна +20%.",
   "Issue government bonds and trade gold.": "Выпускать гособлигации и торговать золотом.",

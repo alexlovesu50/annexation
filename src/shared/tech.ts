@@ -50,7 +50,7 @@ export const TECH: TechNode[] = [
     effect: 'Your destroyers and cruisers become Aegis ships: their radar spots aircraft over their own and neighbouring tiles.' },
   { id: 'sm2', name: 'SM-2 Missile', field: 'naval', requires: ['aegis'], cost: { dev: 22, iron: 4, oil: 2 }, effect: 'Aegis ships fire SM-2 at aircraft over their own and neighbouring tiles (45% per salvo, 2 salvos a turn).' },
   { id: 'sm6', name: 'SM-6 Missile', field: 'naval', requires: ['sm2', 'computing'], cost: { dev: 26, iron: 5, oil: 3 }, effect: 'Aegis salvos hit 60%, reach two tiles, and stay as deadly against low flights.' },
-  { id: 'sm3', name: 'SM-3 Missile', field: 'naval', requires: ['sm2', 'rocketry'], cost: { dev: 32, iron: 6, oil: 4 }, effect: 'Aegis ships can shoot down nuclear missiles (MRBM or ICBM) passing within two tiles: 40% per ship, two ships at most.' },
+  { id: 'sm3', name: 'SM-3 Missile', field: 'naval', requires: ['sm2', 'rocketry'], cost: { dev: 32, iron: 6, oil: 4 }, effect: 'Aegis ships can shoot down ballistic missiles, conventional or nuclear, passing within two tiles: 40% per ship, two ships at most.' },
   { id: 'industrialization', name: 'Industrialization', field: 'economy', requires: [], cost: { dev: 15, iron: 4 }, effect: 'Money income +10%.' },
   { id: 'green_revolution', name: 'Green Revolution', field: 'economy', requires: ['industrialization'], cost: { dev: 14, grain: 2, oil: 2 }, effect: 'Grain income +20%.' },
   { id: 'banking', name: 'Banking', field: 'economy', requires: [], cost: { dev: 10 }, effect: 'Issue government bonds and trade gold.' },

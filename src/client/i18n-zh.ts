@@ -1395,7 +1395,7 @@ export const WORDS: Record<string, string> = {
   "Your destroyers and cruisers become Aegis ships: their radar spots aircraft over their own and neighbouring tiles.": "你的驱逐舰和巡洋舰成为宙斯盾舰：其雷达能发现本地块和相邻地块上空的飞机。",
   "Aegis ships fire SM-2 at aircraft over their own and neighbouring tiles (45% per salvo, 2 salvos a turn).": "宙斯盾舰向本地块和相邻地块上空的飞机发射 SM-2（每次齐射 45%，每回合 2 次）。",
   "Aegis salvos hit 60%, reach two tiles, and stay as deadly against low flights.": "宙斯盾齐射命中率 60%，射程两个地块，对低空目标同样致命。",
-  "Aegis ships can shoot down nuclear missiles (MRBM or ICBM) passing within two tiles: 40% per ship, two ships at most.": "宙斯盾舰可击落两个地块内经过的核导弹（中程或洲际）：每舰 40%，最多两艘。",
+  "Aegis ships can shoot down ballistic missiles, conventional or nuclear, passing within two tiles: 40% per ship, two ships at most.": "宙斯盾舰可击落两个地块内经过的弹道导弹（常规或核弹头）：每舰 40%，最多两艘。",
   "Money income +10%.": "资金收入 +10%。",
   "Grain income +20%.": "粮食收入 +20%。",
   "Issue government bonds and trade gold.": "发行国债并交易黄金。",

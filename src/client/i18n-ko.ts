@@ -1167,7 +1167,7 @@ Object.assign(KO, {
   'Your destroyers and cruisers become Aegis ships: their radar spots aircraft over their own and neighbouring tiles.': '구축함과 순양함이 이지스함이 돼요: 자기 칸과 이웃 칸 위의 항공기를 레이더로 탐지해요.',
   'Aegis ships fire SM-2 at aircraft over their own and neighbouring tiles (45% per salvo, 2 salvos a turn).': '이지스함이 자기 칸과 이웃 칸 위의 항공기에 SM-2를 쏴요(발사당 45%, 턴마다 2회).',
   'Aegis salvos hit 60%, reach two tiles, and stay as deadly against low flights.': '이지스 발사 명중률 60%, 사거리 2칸, 저고도 비행에도 똑같이 치명적이에요.',
-  'Aegis ships can shoot down nuclear missiles (MRBM or ICBM) passing within two tiles: 40% per ship, two ships at most.': '이지스함이 2칸 안을 지나는 핵미사일(MRBM·ICBM)을 요격해요: 함선당 40%, 최대 2척.',
+  'Aegis ships can shoot down ballistic missiles, conventional or nuclear, passing within two tiles: 40% per ship, two ships at most.': '이지스함이 2칸 안을 지나는 탄도미사일을 요격해요(재래식·핵 모두): 함선당 40%, 최대 2척.',
   'Money income +10%.': '자금 수입 +10%.', 'Grain income +20%.': '곡물 수입 +20%.',
   'Issue government bonds and trade gold.': '국채를 발행하고 금을 거래할 수 있어요.',
   'Set your policy interest rate. Bond yields 0.5 points lower.': '기준금리를 정할 수 있어요. 국채 금리 -0.5%p.',
