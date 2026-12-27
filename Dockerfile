@@ -16,4 +16,5 @@ COPY src ./src
 COPY tsconfig.json ./
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://localhost:3001/healthz || exit 1
-CMD ["npx", "tsx", "src/server/index.ts"]
+# node itself, not npx: it hears the stop signal and saves the games, and needs less memory
+CMD ["node", "--import", "tsx", "src/server/index.ts"]

@@ -23,6 +23,22 @@ export const BOT_BLURB: Record<BotStyle, M> = {
   dictator: ['Erratic leader: names a new enemy every few turns, swings between threats and sudden deals, lashes out at everyone when the regime is shaken.', '종잡을 수 없는 지도자예요. 몇 턴마다 새로운 적을 지목하고, 협박과 갑작스러운 거래를 오가며, 정권이 흔들리면 모두에게 덤벼요.', 'Непредсказуемый лидер: каждые несколько ходов называет нового врага, мечется между угрозами и внезапными сделками, а когда режим шатается, бросается на всех.', '反复无常的领袖：每隔几回合就点名新敌人，时而威胁时而突然交易，政权动摇时会攻击所有人。'],
 };
 export const LOOKBACK: M = ['Look back', '돌아보기', 'Как это было', '回顾'];
+export const LOBBY = {
+  title: ['How the world begins', '시나리오', 'Сценарий', '开局剧本'], first: ['Good first game', '첫 게임 추천', 'Для первой игры', '新手推荐'],
+  details: ['Detailed settings', '세부 설정', 'Подробные настройки', '详细设置'], own: ['Your own settings', '직접 정한 설정', 'Свои настройки', '自定义设置'],
+  ownWhy: ['Numbers changed under Detailed settings. Pick a scenario to go back.', '세부 설정에서 값을 바꿨어요. 시나리오를 고르면 원래대로 돌아가요.', 'Числа изменены в подробных настройках. Выберите сценарий, чтобы вернуть их.', '已在详细设置中修改数值。选择剧本即可还原。'],
+  land: ['How many territories each nation places at the start, by how many cities stand on them.', '시작할 때 나라마다 배치할 영토 수예요. 영토에 도시가 몇 개 들어가는지로 나눠 정해요.', 'Сколько земель каждая страна расставит в начале и сколько городов будет на каждой.', '开局时每个国家布置的领土数量，按每块领土上的城市数划分。'],
+  landSum: ['Each nation: {l} territories, {c} cities', '나라마다 영토 {l}곳, 도시 {c}개', 'У каждой страны земель: {l}, городов: {c}', '每国领土{l}块，城市{c}座'],
+  facts: ['{l} territories · {c} cities · {u} units', '영토 {l}곳 · 도시 {c}개 · 유닛 {u}개', 'Земель: {l} · городов: {c} · войск: {u}', '领土{l} · 城市{c} · 部队{u}'], plus: [' · {n} independents', ' · 독립국 {n}개', ' · независимых: {n}', ' · 独立国家{n}'],
+  size: [['6 cities each', '도시 6개 영토', 'По 6 городов', '6城领土'], ['4 cities each', '도시 4개 영토', 'По 4 города', '4城领土'], ['2 cities each', '도시 2개 영토', 'По 2 города', '2城领土']],
+} satisfies Record<string, M | M[]>;
+export const SCENE: Record<'standard' | 'young' | 'eve' | 'builders' | 'crowded', { icon: string; name: M; about: M }> = {
+  standard: { icon: '🌍', name: ['Balance of power', '힘의 균형', 'Баланс сил', '势均力敌'], about: ['Everyone starts with a settled country and a small army.', '모두 자리 잡은 나라와 적당한 군대로 시작해요.', 'У каждого сложившаяся страна и небольшая армия.', '各国疆域已定，军力适中。'] },
+  young: { icon: '🌱', name: ['Young nations', '신생 국가', 'Молодые страны', '新生国家'], about: ['Little land and few troops. Setup is over quickly.', '작은 땅과 적은 병력. 처음 배치가 금방 끝나요.', 'Мало земли и войск. Расстановка быстро закончится.', '地少兵少，布置很快完成。'] },
+  eve: { icon: '⚔️', name: ['Eve of war', '전쟁 전야', 'Канун войны', '战争前夜'], about: ['Great armies already stand at the borders.', '모두 대군을 거느리고 시작해요. 언제 전쟁이 터질지 몰라요.', 'Большие армии уже стоят у границ.', '各国大军已陈兵边境。'] },
+  builders: { icon: '🏗️', name: ['Age of peace', '평화의 시대', 'Мирная эпоха', '和平年代'], about: ['Many cities, full stores and not one soldier.', '도시와 자원은 넉넉한데 군대는 하나도 없어요.', 'Много городов и запасов, но ни одного солдата.', '城市众多，资源充足，却没有一兵一卒。'] },
+  crowded: { icon: '🧩', name: ['Crowded world', '붐비는 세계', 'Тесный мир', '拥挤的世界'], about: ['Independent nations lie in between: win them over or take them.', '독립국이 사이사이에 있어요. 내 편으로 만들거나 차지하세요.', 'Между вами независимые страны: склоните их на свою сторону или захватите.', '各国之间有独立国家：拉拢或夺取。'] },
+};
 export const FINISHED: M = ['Finished games', '끝난 게임', 'Законченные игры', '已结束的游戏'];
 export const HOME: M = ['Home', '홈으로', 'На главную', '返回主页'];
 export const ENDING: M = ['See the results', '결과 보기', 'Итоги игры', '查看结果'];
@@ -35,6 +51,8 @@ export const FORECAST: { now: M; next: M; sky: Record<'haze' | 'overcast' | 'rai
 };
 export const ORBIT = {
   launch: { leo: ['Launch low-orbit past here', '이곳을 지나는 저궤도 위성 발사', 'Низкая орбита над этим местом', '发射经过此地的低轨卫星'], meo: ['Launch medium-orbit past here', '이곳을 지나는 중궤도 위성 발사', 'Средняя орбита над этим местом', '发射经过此地的中轨卫星'] } as Record<'leo' | 'meo', M>,
+  shoot: ['Shoot down a satellite of {name} (in range)', '{name} 위성 요격 (사거리 안)', 'Сбить спутник: {name} (в радиусе)', '击落{name}的卫星（射程内）'] as M,
+  far: ['Shoot down a satellite of {name} ({d} territories away)', '{name} 위성 요격 (영토 {d}칸 거리)', 'Сбить спутник: {name} (до него {d})', '击落{name}的卫星（相距{d}格）'] as M,
   geo: ['Launch geostationary over {place}', '{place} 위에 정지궤도 위성 발사', 'Геостационарный спутник: {place}', '在{place}上空发射地球静止卫星'] as M,
   turn: ['Turn the satellite watching {place} to here', '{place} 보던 위성을 이곳으로 돌리기', 'Повернуть сюда спутник: {place}', '将监视{place}的卫星转向此处'] as M,
   plan: ['Tilt {inc}° · sees it {n}× every {t} turns', '궤도 기울기 {inc}° · {t}턴마다 {n}번 지나가요', 'Наклон {inc}° · видит {n}× каждые {t} хода', '倾角 {inc}° · 每 {t} 回合经过 {n} 次'] as M,

@@ -1,7 +1,7 @@
 // Authoritative game server: rooms, reconnects, action validation, persistence.
 import express from 'express';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,8 @@ import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
 import { OLD_RED, PLAYER_COLORS } from '../shared/data';
 import { createAccounts } from './accounts';
+import { createStore } from './store';
+import { plainParser, sendLatest } from './wire';
 import { createReports, isOperator, reportFrom } from './reports';
 import { erasePerson, hideBlocked } from '../shared/engine/people';
 
@@ -46,18 +48,10 @@ function load() {
     setTimeout(() => { for (const id of rooms.keys()) scheduleBots(id); }, 1000);
   } catch (e) { console.error('Could not load rooms', e); }
 }
-let saveTimer: NodeJS.Timeout | null = null;
-function save() {
-  if (saveTimer) return;
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
-    // written beside and swapped in, so a crash halfway never leaves a broken file
-    writeFileSync(DATA_FILE + '.tmp', JSON.stringify(Object.fromEntries(rooms)), { mode: 0o600 });
-    renameSync(DATA_FILE + '.tmp', DATA_FILE);
-  }, 3000); // writing every room blocks the server briefly, so not more often than this
-}
 load();
+const store = createStore(DATA_FILE, rooms);
+// a new version going up stops this one: nothing played in the last seconds is lost
+for (const sig of ['SIGTERM', 'SIGINT'] as const) process.once(sig, () => { try { store.flushNow(); } catch (e) { console.error('Could not save the rooms', e); } process.exit(0); });
 const accounts = createAccounts(join(DATA_DIR, 'accounts.json'));
 const reports = createReports(join(DATA_DIR, 'reports.json'));
 
@@ -88,7 +82,7 @@ if (existsSync(dist)) {
 }
 const http = createServer(app);
 // compress state messages: they are large, repetitive JSON
-const io = new Server(http, { maxHttpBufferSize: 256 * 1024, perMessageDeflate: { threshold: 2048 } });
+const io = new Server(http, { maxHttpBufferSize: 256 * 1024, perMessageDeflate: { threshold: 2048 }, parser: plainParser });
 
 const token = () => randomBytes(16).toString('hex');
 
@@ -103,10 +97,14 @@ function sendState(roomId: string) {
   if (t) { clearTimeout(t); pendingSend.delete(roomId); }
   if (!room) return;
   lastSent.set(roomId, Date.now());
+  store.touch(roomId);
   for (const [, sock] of io.of('/').sockets) {
     if (sock.data.roomId !== roomId) continue;
     room.seen = Date.now();
-    sock.emit('state', hideBlocked(redactFor(room.state, sock.data.playerId), room.blocks?.[sock.data.playerId]));
+    sendLatest(sock, () => {
+      const r = rooms.get(sock.data.roomId), pid = sock.data.playerId as string;
+      if (r) sock.emit('state', hideBlocked(redactFor(r.state, pid), r.blocks?.[pid]));
+    });
   }
 }
 /** Links a seat to the account of the person in it, so others can see how they play and the game counts for them. */
@@ -140,7 +138,8 @@ function broadcast(roomId: string, now = false) {
   const since = Date.now() - (lastSent.get(roomId) ?? 0);
   if (now || since >= SEND_GAP) sendState(roomId);
   else if (!pendingSend.has(roomId)) pendingSend.set(roomId, setTimeout(() => sendState(roomId), SEND_GAP - since));
-  save();
+  store.touch(roomId);
+  store.save();
   scheduleBots(roomId);
 }
 
@@ -206,7 +205,7 @@ const keptOut = new Map<string, Set<string>>();
 const reportsPer = createLimiter(10, 60 * 60_000);
 
 function dropRoom(id: string) {
-  rooms.delete(id); keptOut.delete(id);
+  rooms.delete(id); keptOut.delete(id); store.touch(id);
   clearTimeout(botTimers.get(id)); botTimers.delete(id);
   clearTimeout(pendingSend.get(id)); pendingSend.delete(id); lastSent.delete(id);
 }
@@ -219,7 +218,7 @@ function eraseSeat(roomId: string, t: string) {
   for (const [k, id] of Object.entries(room.tokens)) if (id === pid) delete room.tokens[k];
   if (room.blocks) delete room.blocks[pid];
   if (room.users) delete room.users[pid];
-  if (!erasePerson(room.state, pid)) { dropRoom(roomId); save(); return; }
+  if (!erasePerson(room.state, pid)) { dropRoom(roomId); store.save(); return; }
   room.state.version++;
   broadcast(roomId, true);
 }
@@ -383,13 +382,13 @@ const DAY = 86_400_000;
 function prune() {
   const now = Date.now();
   for (const [id, r] of rooms) {
-    r.seen ??= now; // rooms saved before this field existed get a fresh week
+    if (!r.seen) { r.seen = now; store.touch(id); } // rooms saved before this field existed get a fresh week
     if (now - r.seen > 7 * DAY && ![...io.of('/').sockets.values()].some((s) => s.data.roomId === id)) {
       dropRoom(id);
       console.log(`Pruned room ${id}`);
     }
   }
-  save();
+  store.save();
   reports.prune();
 }
 setInterval(prune, 3_600_000);

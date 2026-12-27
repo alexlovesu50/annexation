@@ -9,7 +9,7 @@ interface Tut { title: string; steps: string[]; prio: number }
 export const TUTORIALS = {
   lobby: { prio: 0, title: 'Setting up a game', steps: [
     'Add AI nations with "Add AI" and pick each one\'s personality. Friends can join with the room code.',
-    'The fields set starting cities, resources and units. The defaults are a good first game.',
+    'Pick a scenario for how the world begins. Every number can be changed under Detailed settings.',
     'Press Start game at the bottom when everyone is in.'] },
   welcome: { prio: 0, title: 'Welcome to Annexation', steps: [
     'Drag to turn the globe, scroll or pinch to zoom. Tap a territory to see its terrain, resources, cities and units.',

@@ -237,7 +237,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     && needsMe(s, b, me));
   useEffect(() => { if (myBattle && openBattle === null) setOpenBattle(myBattle.id); }, [myBattle?.id, myBattle?.stage, myBattle?.turn]); // eslint-disable-line
 
-  const canMoveNow = (s.phase === 'mil_move' && s.moveCursor === me && !s.icbm) || s.phase === 'mil_noncombat';
+  const canMoveNow = (s.phase === 'mil_move' && s.moveCursor === me && !s.icbm) || (s.phase === 'mil_noncombat' && p.alive);
   const movers = [...selUnits].map((id) => s.units[id]).filter(Boolean) as Unit[];
   const reach = useMemo(() => {
     const ok = new Set<number>(), atk = new Set<number>(), boosted = new Set<number>();
@@ -498,7 +498,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
                 {sel === null && <ElenaCard s={shown} p={p} go={goFor} />}
                 {sel === null && <CrisisCards s={s} p={p} />}
                 {sel === null && <TurnGuide s={s} p={p} hasSel={false} go={goFor} />}
-                {sel !== null && <TilePanel s={s} p={p} tile={sel} hit={hit?.tile === sel ? hit : null} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
+                {/* a fallen nation sees a territory as in a step in which nothing can be bought or moved */}
+                {sel !== null && <TilePanel s={p.alive ? s : { ...s, phase: 'mil_combat' }} p={p} tile={sel} hit={hit?.tile === sel ? hit : null} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
                 <PhasePanel s={s} p={p} placing={placing} setPlacing={setPlacing} setOpenBattle={setOpenBattle}
                   icbmTargets={icbmTargets} setIcbmTargets={setIcbmTargets} setAim={setAim} />
                 {sel !== null && <><CrisisCards s={s} p={p} /><TurnGuide s={s} p={p} hasSel go={goFor} /></>}
@@ -647,7 +648,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   const parts: JSX.Element[] = [];
   const goHome = <button className="homebtn" data-notr onClick={leaveRoom}><Icon n="home" size={15} /> {say(HOME)}</button>;
   if (s.phase === 'gameover') parts.push(<div key="go" className="section"><h3>Game over</h3><b>{s.winReason}</b>{s.finale && <button className="primary" data-notr onClick={() => window.dispatchEvent(new Event('annex:finale'))}>🏆 {say(ENDING)}</button>}{goHome}</div>);
-  if (!p.alive && s.phase !== 'gameover') parts.push(<div key="dead" className="section"><h3><Icon n="flag" size={14} />Fallen</h3><p style={{ margin: 0 }}>Your capital fell. Your remaining units can only defend.</p>{goHome}</div>);
+  if (!p.alive && s.phase !== 'gameover') parts.push(<div key="dead" className="section"><h3><Icon n="flag" size={14} />Fallen</h3><p style={{ margin: 0 }}>Your remaining units can only defend. The game goes on: watch it from here, or leave and see how it ended from the home screen.</p>{goHome}</div>);
   if (s.phase === 'setup_units') {
     const pool = s.unitPool[p.id] ?? {};
     parts.push(
@@ -668,11 +669,11 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
       {doomed.map((u) => <span key={u.id} style={{ fontSize: 13 }}>{UNITS[u.type].name} in {TILES[u.tile].name} · {movesLeft(u)} mp left</span>)}
     </div>);
   }
-  if (s.phase === 'econ_upkeep') {
+  if (s.phase === 'econ_upkeep' && p.alive) {
     parts.push(<div key="up" className="section"><h3><Icon n="upkeep" size={14} />Upkeep</h3>
       <p style={{ margin: 0, fontSize: 13 }}>{p.upkeepPaid ? 'Paid.' : `Due: ${upkeepOf(s, p.id)} money (you have ${compact(p.res.dev)}). Select units on the map and disband them until you can pay.`}</p></div>);
   }
-  if (s.phase === 'econ_purchase') {
+  if (s.phase === 'econ_purchase' && p.alive) {
     if (p.capitalGeneral) parts.push(<div key="cap" className="section"><h3><Icon n="flag" size={14} />Capital</h3><button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button></div>);
     const ready = recruitTiles(s, p);
     parts.push(<div key="recruit" className="section recruit"><h3><Icon n="people" size={14} />Recruit</h3>

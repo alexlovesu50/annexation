@@ -12,6 +12,10 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.30 — Scenarios (2026-12-27)
+- **7.30.0**: The host picks how the world begins from five scenarios: Balance of power (the settings a new room has always had), Young nations (5 territories, 20 cities and 12 units each), Eve of war, Age of peace (no armies) and Crowded world (8 independent nations). Every number can still be changed under the detailed settings, where starting land is now set by how many territories hold 6, 4 or 2 cities.
+  A nation whose capital has fallen no longer sees recruiting and buying.
+
 ## 7.29 — Infrastructure (2026-12-27)
 - **7.29.1**: At the start a nation may found its capital and place its first cities on any free territory, however small. Where the cities are more than the land holds, the infrastructure they need comes with them at no cost, up to level 3.
 - **7.29.0**: The size of a territory no longer fixes how many cities it can hold. In the purchasing step a nation can raise the infrastructure of a territory where only it has cities, in three levels. Each level makes room for two more cities, or one in a wasteland, so a small territory grows from 2 to 8 cities and a huge one from 8 to 14.

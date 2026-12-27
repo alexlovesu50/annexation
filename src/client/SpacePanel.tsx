@@ -100,7 +100,7 @@ export function SpaceTilePanel({ s, p, tile }: { s: GameState; p: Player; tile: 
       {myCities && targets.map(({ x, d }) => (
         <div key={x.id} className="row" style={{ gap: 6, fontSize: 13 }}>
           <button className="small danger" disabled={d > ASAT_RANGE} data-why={'Out of range right now'} data-tip={SPACE_HELP.asat + (d > ASAT_RANGE ? ` It is ${d} territories away now; it moves every phase.` : '')}
-            onClick={() => act({ t: 'launchAsat', satId: x.id, from: tile })}>Fire anti-satellite at {name(x.owner)}'s satellite ({d <= ASAT_RANGE ? 'in range' : `${d} away`})</button>
+            onClick={() => act({ t: 'launchAsat', satId: x.id, from: tile })}><span data-notr>{say(d <= ASAT_RANGE ? TXT.shoot : TXT.far, { name: name(x.owner), d })}</span></button>
           <Cost c={ASAT_COST} have={p.res} />
         </div>
       ))}

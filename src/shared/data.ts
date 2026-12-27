@@ -1,4 +1,4 @@
-import type { Domain, StarterKit, UnitType } from './types';
+import type { Domain, GameSettings, StarterKit, UnitType } from './types';
 
 export interface UnitSpec {
   name: string;
@@ -199,6 +199,27 @@ export const STARTER_KITS: StarterKit[] = [
     res: { oil: 50, grain: 50, iron: 50, dev: 100 },
   },
 ];
+
+/** Ready-made ways to begin, so nobody has to fill in a form before a first game. The first one is what a new room has. */
+export const SCENARIOS: { id: 'standard' | 'young' | 'eve' | 'builders' | 'crowded'; settings: GameSettings }[] = [
+  { id: 'standard', settings: { kit: STARTER_KITS[0], resourcesPerType: 7, independents: 0, negotiationSeconds: 300 } },
+  { id: 'young', settings: { kit: {
+    name: 'Young nations',
+    units: { infantry: 6, tank: 1, artillery: 1, fighter: 1, destroyer: 2, submarine: 1 },
+    tier3: 4, tier2: 6, tier1: 10,
+    res: { oil: 30, grain: 30, iron: 30, dev: 80 },
+  }, resourcesPerType: 7, independents: 0, negotiationSeconds: 300 } },
+  { id: 'eve', settings: { kit: STARTER_KITS[1], resourcesPerType: 7, independents: 0, negotiationSeconds: 300 } },
+  { id: 'builders', settings: { kit: STARTER_KITS[2], resourcesPerType: 7, independents: 0, negotiationSeconds: 300 } },
+  { id: 'crowded', settings: { kit: STARTER_KITS[0], resourcesPerType: 7, independents: 8, negotiationSeconds: 300 } },
+];
+/** The scenario these settings are, or null once the host has changed a number. */
+export function scenarioOf(s: GameSettings) {
+  const key = (g: GameSettings) => JSON.stringify([UNIT_ORDER.map((u) => g.kit.units[u] ?? 0), g.kit.tier3, g.kit.tier2, g.kit.tier1,
+    g.kit.res.dev, g.kit.res.grain, g.kit.res.iron, g.kit.res.oil, g.resourcesPerType, g.independents, g.negotiationSeconds]);
+  const now = key(s);
+  return SCENARIOS.find((x) => key(x.settings) === now)?.id ?? null;
+}
 
 /** The first slot used to be #e4572e, too close to the orange at the end. */
 export const OLD_RED = '#e4572e';

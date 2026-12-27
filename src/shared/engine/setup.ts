@@ -1,4 +1,4 @@
-import { INDEPENDENT_COLOR, INDEPENDENT_PACKAGE, PLAYER_COLORS, STARTER_KITS, UNITS, infraFor, kitStacks } from '../data';
+import { INDEPENDENT_COLOR, INDEPENDENT_PACKAGE, PLAYER_COLORS, SCENARIOS, UNITS, infraFor, kitStacks } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { pick, rand, randInt, shuffle } from '../rng';
 import type { Action, BotStyle, GameSettings, GameState, Player, StarterKit, TileState, UnitType } from '../types';
@@ -12,7 +12,7 @@ export function emptyTile(): TileState {
 }
 
 export function createGame(id: string, hostId: string, hostName: string, seed = Date.now()): GameState {
-  const settings: GameSettings = { kit: structuredClone(STARTER_KITS[0]), resourcesPerType: 7, independents: 0, negotiationSeconds: 300 };
+  const settings: GameSettings = structuredClone(SCENARIOS[0].settings);
   const s: GameState = {
     id, version: 0, phase: 'lobby', turn: 0, settings, hostId,
     players: [], tiles: TILES.map(() => emptyTile()), units: {}, nukes: {}, nextId: 1, rngState: seed | 0,
