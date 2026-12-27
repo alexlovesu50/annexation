@@ -1,7 +1,7 @@
 import { onPath } from '../paths';
 import { UNITS, MOVE_CAP, infraRoom } from '../data';
 import { TILES } from '../map';
-import type { Domain, GameState, Player, RaidTarget, Res, ResKey, Unit, UnitType } from '../types';
+import type { Domain, GameState, MissileEvent, Player, RaidTarget, Res, ResKey, Unit, UnitType } from '../types';
 import { allied } from './worldrules';
 
 export class RuleError extends Error {}
@@ -163,6 +163,14 @@ export function removeUnit(s: GameState, id: string, why?: string) {
     p.capitalGeneral = null;
     killCapital(s, p, why ?? 'its general was killed');
   }
+}
+
+/** Notes a launch, so that everybody's map can show it. */
+export function flight(s: GameState, e: Omit<MissileEvent, 'id' | 'turn'>): MissileEvent {
+  const ev: MissileEvent = { ...e, id: (s.missileSeq = (s.missileSeq ?? 0) + 1), turn: s.turn };
+  (s.missileEvents ??= []).push(ev);
+  if (s.missileEvents.length > 16) s.missileEvents.splice(0, s.missileEvents.length - 16);
+  return ev;
 }
 
 export function killCapital(s: GameState, p: Player, why: string, by?: string) {

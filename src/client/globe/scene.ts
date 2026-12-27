@@ -17,6 +17,8 @@ import { buildLandmark, landmarkPlot } from './landmarks';
 import { culturalQuarter } from './culture';
 import { hallsAt } from '../culture';
 import { orbitLine } from './orbitLine';
+import { pathOf, Volley } from './volley';
+import type { Strike } from '../strikes';
 import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
 import { mountains } from './relief';
@@ -91,6 +93,7 @@ export class GlobeScene {
   private shots: Shot[] = [];
   private bobbers: { obj: THREE.Object3D; base: THREE.Vector3; up: THREE.Vector3; ph: number }[] = [];
   private fx = new Fx();
+  private volley = new Volley(this.scene, this.fx, glowTexture);
   private hoverLine?: THREE.Object3D;
   private selLine?: THREE.Object3D;
   private borders = new Borders();
@@ -727,6 +730,44 @@ export class GlobeScene {
     if (moves.length) this.unitsDirty = true;
   }
 
+  /** Missiles away. `watch`: turn the globe so that the whole flight is in view (not while the map is being used). */
+  strike(list: Strike[], colors: Record<string, string>, watch?: { e: Strike; now: boolean }) {
+    this.volley.add(list, colors);
+    if (!watch || (!watch.now && performance.now() < this.lively)) return;
+    const { e } = watch, a = tileVec(e.from >= 0 ? e.from : e.to), b = tileVec(e.to), dir = a.clone().add(b);
+    if (dir.lengthSq() < 0.05) dir.copy(b);
+    dir.normalize();
+    // from the side (the one nearer the equator), so that the arc is seen rising and coming down
+    const side = a.clone().cross(b), way = pathOf(e);
+    if (side.lengthSq() > 1e-6) { side.normalize(); if ((side.y > 0) === (dir.y > 0)) side.negate(); dir.addScaledVector(side, 0.16 + a.angleTo(b) * 0.12).normalize(); }
+    this.frame(dir, Array.from({ length: 13 }, (_, i) => way(i / 12)));
+  }
+  /** Flies to where all these points are seen in the part of the map that no panel covers, looking from about `dir`. */
+  private frame(dir: THREE.Vector3, points: THREE.Vector3[]) {
+    const box = this.renderer.domElement.getBoundingClientRect(), panel = document.querySelector('.main > .side')?.getBoundingClientRect(), bar = parseFloat(getComputedStyle(this.host).getPropertyValue('--top-h')) || 0;
+    const clear = { l: 0, r: box.width, t: bar, b: box.height };
+    if (panel && panel.width && panel.height) { if (panel.width > box.width * 0.8) clear.b = panel.top - box.top; else clear.r = panel.left - box.left; }
+    if (clear.b - clear.t < 120 || clear.r - clear.l < 120) Object.assign(clear, { l: 0, r: box.width, t: 0, b: box.height });
+    const cam = this.camera.clone(), pad = Math.min(48, (clear.r - clear.l) * 0.11), most = this.controls.maxDistance - 0.1, v = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+    let to = dir.clone(), dist = 1.7;
+    for (; dist <= most; dist += 0.12) {
+      to = dir.clone(); let fits = false;
+      const px = box.height / 2 / Math.tan((cam.fov * Math.PI) / 360) / (dist - 1);
+      for (let k = 0; k < 7; k++) {
+        cam.position.copy(to).multiplyScalar(dist); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+        let l = 1e9, r = -1e9, t = 1e9, b = -1e9;
+        for (const p of points) { v.copy(p).project(cam); const x = ((v.x + 1) / 2) * box.width, y = ((1 - v.y) / 2) * box.height; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+        fits = l >= clear.l + pad && r <= clear.r - pad && t >= clear.t + pad && b <= clear.b - pad && [points[0], points[points.length - 1]].every((p) => p.dot(cam.position) > 1.08);
+        if (fits) break;
+        right.setFromMatrixColumn(cam.matrixWorld, 0); up.setFromMatrixColumn(cam.matrixWorld, 1);
+        const cap = (x: number) => Math.max(-0.35, Math.min(0.35, x));
+        to.addScaledVector(right, cap(((l + r) / 2 - (clear.l + clear.r) / 2) / px)).addScaledVector(up, cap(-((t + b) / 2 - (clear.t + clear.b) / 2) / px)).normalize();
+      }
+      if (fits) break;
+    }
+    const d = this.camera.position.length();
+    this.fly = { from: this.camera.position.clone().normalize(), to, dist0: d, dist1: Math.min(dist, most), t: 0, dur: 1.2 };
+  }
   /** Units destroyed on a tile. */
   boom(t: number, k = 1) { this.fx.explode(tileVec(t, 1.001), k); }
   /** A nuclear explosion: fireball after fireball, and a pale ring for the pulse. */
@@ -819,8 +860,7 @@ export class GlobeScene {
         // bright where it will pass over the coming phases, faint where it came from (not before its launch)
         const path = (span: number, width: number, strength: number) => orbitLine((f) => { const q = groundPoint(sat, clock + f * span); return lonLatToVec(q.lon, q.lat, alt); }, Math.ceil(Math.abs(span) * (sat.kind === 'meo' ? 40 : 120)), col, width, strength);
         const past = Math.min(1.5, clock - sat.launched);
-        if (past > 0) this.sats.add(path(-past, 1.6, 0.34));
-        this.sats.add(path(3, 2.6, 1));
+        for (const l of [...(past > 0 ? [path(-past, 1.6, 0.34)] : []), path(3, 2.6, 1)]) { l.userData.way = true; this.sats.add(l); }
       }
       body.position.copy(pos);
       body.lookAt(0, 0, 0);
@@ -856,7 +896,7 @@ export class GlobeScene {
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     const now = performance.now();
-    const moving = now < this.lively || !!this.fly || this.movers.length > 0 || this.shots.length > 0;
+    const moving = now < this.lively || !!this.fly || this.movers.length > 0 || this.shots.length > 0 || this.volley.busy;
     if (this.drawn && skipFrame(now, this.drawn, moving)) return;
     if (onTouch() && this.sharp.frame(now - this.drawn, moving)) { this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.sharp.ratio)); try { localStorage.setItem('annex.sharp', String(this.sharp.level)); } catch { /* private mode */ } }
     this.drawn = now;
@@ -946,6 +986,10 @@ export class GlobeScene {
     this.clouds.rotation.y += dt * 0.004;
     const haze = Math.min(0.35, Math.max(0, (dist - 1.35) * 0.4));
     this.clouds.visible = haze > 0; (this.clouds.material as THREE.MeshLambertMaterial).opacity = haze;
+    this.volley.update(this.view.position);
+    // the paths of satellites step back while missiles draw theirs
+    const clear = !this.volley.busy;
+    for (const c of this.sats.children) if (c.userData.way) c.visible = clear;
     this.fx.update(dt);
     this.renderer.render(this.scene, this.view);
     this.placeLabels();
@@ -957,6 +1001,7 @@ export class GlobeScene {
     this.unwatchContext();
     this.ro.disconnect();
     this.controls.dispose();
+    this.volley.dispose();
     this.renderer.dispose();
     // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever
     this.renderer.forceContextLoss();

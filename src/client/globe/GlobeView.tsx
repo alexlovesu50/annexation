@@ -17,6 +17,7 @@ import { UNITS } from '../../shared/data';
 import { relationOf } from '../../shared/engine/worldrules';
 import { TILES } from '../../shared/map';
 import { placeParts } from '../i18n';
+import { useFresh } from '../strikes';
 import { holdCount, holdName, holdingsAt, matches, type Hit } from '../holdings';
 
 const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '');
@@ -141,6 +142,14 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     seenAir.current = last;
     fresh.forEach((e, i) => setTimeout(() => scene.current?.airEvent(e), i * 260));
   }, [s.airEvents]);
+
+  // missiles: fly the ones launched since the last state
+  const launched = useFresh(s.missileEvents);
+  useEffect(() => {
+    if (!launched.length) return;
+    const mine = launched.find((e) => e.owner === me && e.leg !== 'up'), at = mine ?? launched.find((e) => e.victim === me);
+    scene.current?.strike(launched, Object.fromEntries(s.players.map((p) => [p.id, p.color])), at && { e: at, now: !!mine });
+  }, [launched]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // your new landmark: go and look at it
   const unveiled = useRef<number | null>(null);

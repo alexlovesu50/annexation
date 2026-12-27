@@ -8,7 +8,7 @@ import { rand } from '../rng';
 import { irradiated, jammed } from './blast';
 import type { GameState, Orbit, OrbitRecord, Player, Satellite, SpaceProgram } from '../types';
 import { has } from '../tech';
-import { news } from './helpers';
+import { flight, news } from './helpers';
 import { check, getPlayer, log, newId, pay, systemChat } from './helpers';
 import { alliesOf } from './worldrules';
 
@@ -283,7 +283,9 @@ export function launchAsat(s: GameState, pid: string, satId: string, from: numbe
   check(hexDistance(from, g.tile) <= ASAT_RANGE, `The satellite is not passing within range (${ASAT_RANGE}) of that territory now`);
   pay(p, ASAT_COST, 'an anti-satellite missile');
   const owner = getPlayer(s, sat!.owner).name;
-  if (rand(s) < ASAT_PK) {
+  const hit = rand(s) < ASAT_PK;
+  flight(s, { from, to: g.tile, owner: pid, victim: sat!.owner, kind: 'ASAT', result: hit ? 'hit' : 'missed', sat: { ...leoGround(sat!, orbitClock(s)), body: sat! } });
+  if (hit) {
     s.satellites = s.satellites!.filter((x) => x.id !== satId);
     log(s, `${p.name} shot down a low-orbit satellite of ${owner}.`);
   } else log(s, `${p.name} fired an anti-satellite missile at a satellite of ${owner} and missed.`);

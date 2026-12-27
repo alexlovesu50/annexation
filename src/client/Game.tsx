@@ -25,6 +25,7 @@ import { styleLabel } from '../shared/bot/styles';
 import type { BuyItem, GameState, Player, RaidTarget, Unit, UnitType } from '../shared/types';
 import { MapView } from './MapView';
 import { GlobeView } from './globe/GlobeView';
+import { useStaged } from './strikes';
 import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
 import { TerrainPreview } from './BattlefieldView';
@@ -367,13 +368,13 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { const h = () => setEnding(true); window.addEventListener('annex:finale', h); return () => window.removeEventListener('annex:finale', h); }, []);
   useEffect(() => { const h = () => setBook(true); window.addEventListener('annex:handbook', h); return () => window.removeEventListener('annex:handbook', h); }, []);
   const kept = useKept(), opening = !kept.story && (s.phase.startsWith('setup') || s.turn <= 1) && s.phase !== 'gameover';
-  const toastFrom = useRef<number | null>(null);
+  const toastFrom = useRef<number | null>(null), shown = useStaged(s);   // what a missile does is seen, and told, when it gets there
   useEffect(() => {
-    const lastId = s.chat.at(-1)?.id ?? 0;
+    const lastId = shown.chat.at(-1)?.id ?? 0;
     if (toastFrom.current === null) { toastFrom.current = lastId; return; }
-    s.chat.filter((m) => m.id > toastFrom.current! && m.from === 'system' && (!m.to || m.to.includes(me))).forEach((m) => { const r = toastRoute(m.text); pushToast(m.text, 'event', r ? 9000 : 6500, r ? () => goTo(r) : undefined); });
+    shown.chat.filter((m) => m.id > toastFrom.current! && m.from === 'system' && (!m.to || m.to.includes(me))).forEach((m) => { const r = toastRoute(m.text); pushToast(m.text, 'event', r ? 9000 : 6500, r ? () => goTo(r) : undefined); });
     toastFrom.current = lastId;
-  }, [s.chat, me]);
+  }, [shown.chat, me]);
   const unreadChat = s.chat.filter((m) => m.id > seenChat && m.from !== me).length;
   const offersForMe = s.trades.filter((t) => t.to === me).length;
   const agendaForMe = (sessionOpen(s) ? (s.assembly?.proposals ?? []).filter((x) => !x.votes[me]).length : 0)
@@ -418,7 +419,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       <TopBar s={s} p={p} />
       <div className="main">
         <div className="mapwrap">
-          {(() => { const MapC = view === 'globe' ? GlobeView : MapView; return <MapC key={view} s={s} me={me} selected={sel} mode={mode}
+          {(() => { const MapC = view === 'globe' ? GlobeView : MapView; return <MapC key={view} s={shown} me={me} selected={sel} mode={mode}
             highlight={aim ? aimSet : reach.ok} attackable={aim ? new Set() : reach.atk} boosted={aim ? new Set() : reach.boosted} onTile={onTile} onHover={setHover} />; })()}
           <Banner s={s} me={me} placing={placing} aim={aim} />
           {nationCard && <NationCard s={s} me={me} id={nationCard} onClose={() => setNationCard(null)} />}

@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { MAP, TILES } from '../shared/map';
+import { FlatStrikes } from './FlatStrikes';
 import { plantSites } from './plantSites';
 import type { Hit } from './holdings';
 import type { GameState, UnitType } from '../shared/types';
@@ -241,6 +242,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
           return <g key={t.id} transform={`translate(${t.x},${t.y}) scale(${k}) translate(${-t.x},${-t.y})`}>{items}</g>;
         }); })()}
       </g>
+      <FlatStrikes events={s.missileEvents} colors={colors} />
       {void me}
     </svg>
     </>

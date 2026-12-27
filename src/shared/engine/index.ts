@@ -265,6 +265,9 @@ export function redactFor(state: GameState, pid: string): GameState {
     s.nukes = Object.fromEntries(Object.entries(state.nukes).filter(([, n]) => n.owner === pid || seen.has(n.tile)));
     s.missiles = Object.fromEntries(Object.entries(state.missiles ?? {}).filter(([, m]) => m.owner === pid || seen.has(m.tile)));
     s.satellites = state.satellites?.map((x) => (x.owner === pid || x.aim === undefined ? x : { ...x, aim: undefined }));   // what it was sent to watch
+    // a launch is seen by those who watch the place it came from; the rest see the missile come down
+    const spot = (t: number, by: string) => (by === pid || seen.has(t) ? t : -1);
+    s.missileEvents = state.missileEvents?.map((e) => ({ ...e, from: spot(e.from, e.owner), to: e.leg === 'up' ? spot(e.to, e.owner) : e.to, shots: e.shots?.map((x) => ({ ...x, from: spot(x.from, x.by) })), sat: e.sat && { ...e.sat, body: { ...e.sat.body, aim: undefined } } }));
     // the weather forecast reaches only nations with a satellite over the territory
     const sat = coveredBy(state, pid);
     s.weatherNext = Object.fromEntries(Object.entries(state.weatherNext ?? {}).filter(([t]) => sat.has(+t)));

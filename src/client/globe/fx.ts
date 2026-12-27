@@ -72,6 +72,25 @@ export class Fx {
     this.add({ obj: m, mat, vel: new THREE.Vector3(), life: 0, max: dur, s0: size * 0.1, s1: size, a0: 1, drag: 1 });
   }
 
+  /** A missile blown up in the air: a white-hot ball, sparks on every side and burning pieces falling away. */
+  burst(pos: THREE.Vector3, k = 1) {
+    const up = pos.clone().normalize(), any = () => new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+    const put = (tex: THREE.Texture, color: number, additive: boolean, vel: THREE.Vector3, life: number, max: number, s0: number, s1: number, a0: number, drag: number) => {
+      const f = this.sprite(tex, color, additive); f.s.position.copy(pos);
+      this.add({ obj: f.s, mat: f.mat, vel, life, max, s0: s0 * k, s1: s1 * k, a0, drag });
+    };
+    put(glowTex, 0xffffff, true, new THREE.Vector3(), 0, 0.45, 0.03, 0.13, 1, 1);
+    put(glowTex, 0xffb050, true, new THREE.Vector3(), 0, 0.9, 0.02, 0.075, 1, 1);
+    for (let i = 0; i < 20; i++) put(glowTex, [0xffffff, 0xffc060, 0xff7a30][i % 3], true, any().multiplyScalar((0.04 + Math.random() * 0.07) * k), 0, 0.45 + Math.random() * 0.45, 0.012, 0.003, 1, 0.93);
+    for (let i = 0; i < 6; i++) put(glowTex, 0xff8a3c, true, any().multiplyScalar(0.02 * k).addScaledVector(up, -0.03 - Math.random() * 0.03), 0, 1.3 + Math.random() * 0.7, 0.009, 0.003, 0.95, 0.995);
+    for (let i = 0; i < 9; i++) put(smokeTex, 0xffffff, false, any().multiplyScalar(0.012 * k), -Math.random() * 0.15, 1.6 + Math.random() * 1.1, 0.016, 0.05, 0.6, 0.97);
+  }
+  /** An interceptor that found nothing destroys itself. */
+  fizzle(pos: THREE.Vector3) {
+    this.flash(pos, 1.6, 0xffe6b0);
+    for (let i = 0; i < 4; i++) this.smoke(pos, 0.35);
+  }
+
   /** Small flash, e.g. gunfire. */
   flash(pos: THREE.Vector3, k = 1, color = 0xffe0a0) {
     const f = this.sprite(glowTex, color, true);

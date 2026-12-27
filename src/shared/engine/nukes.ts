@@ -2,9 +2,9 @@
 import { BUNKER_CAPACITY, ICBM_STEP, NUKE_USE_ANGER, UNITS } from '../data';
 import { missileDefense } from './airdefense';
 import { TILES, hexDistance, isLand, isSea } from '../map';
-import type { GameState, Unit } from '../types';
+import type { GameState, Interceptor, Nuke, Unit } from '../types';
 import {
-  activeHumans, check, cityOwners, domainOf, getPlayer, log, nameOf, news, removeUnit, systemChat, unfriendlyOwners, unitsAt,
+  activeHumans, check, cityOwners, domainOf, flight, getPlayer, log, nameOf, news, removeUnit, systemChat, unfriendlyOwners, unitsAt,
 } from './helpers';
 import { checkVictory } from './victory';
 import { recordStrike, nuclearViolation, worldOf } from './assembly';
@@ -30,7 +30,9 @@ export function launchNuke(s: GameState, pid: string, nukeId: string, target: nu
   delete s.nukes[nukeId];
   nuclearViolation(s, pid);
   systemChat(s, `☢ ${nameOf(s, pid)} fired a nuclear ${n.kind} at ${TILES[target].name}!`);
-  if (missileDefense(s, pid, n.tile, target) || samIntercept(s, underAttack(s, pid, target), target, n.kind, true)) return;
+  const under = underAttack(s, pid, target), shots: Interceptor[] = [], ev = flight(s, { from: n.tile, to: target, owner: pid, victim: under[0] ?? '', kind: n.kind, result: '', nuclear: true, shots });
+  if (missileDefense(s, pid, n.tile, target, undefined, shots) || samIntercept(s, under, target, n.kind, true, shots)) { ev.result = 'intercepted'; return; }
+  ev.result = 'detonated';
   detonate(s, target, pid);
   checkVictory(s);
 }
@@ -50,11 +52,13 @@ export function launchICBMs(s: GameState, pid: string, nukeIds: string[]) {
   const order = [...hs.slice(i), ...hs.slice(0, i)];
   nuclearViolation(s, pid);
   s.icbm = { launcher: pid, order, step: 'respond', cursor: 1, launched: [], origin: {} };
-  for (const id of nukeIds) { s.nukes[id].launched = true; s.icbm.launched.push(id); s.icbm.origin[id] = s.nukes[id].tile; }
+  for (const id of nukeIds) { s.nukes[id].launched = true; s.icbm.launched.push(id); s.icbm.origin[id] = s.nukes[id].tile; ascent(s, s.nukes[id]); }
   systemChat(s, `☢☢ ${nameOf(s, pid)} has launched ${nukeIds.length} ICBM(s)! Other nations may launch in response.`);
   log(s, `${nameOf(s, pid)} launched ${nukeIds.length} ICBMs.`);
   skipIdleResponders(s);
 }
+
+const ascent = (s: GameState, n: Nuke) => flight(s, { from: n.tile, to: n.tile, owner: n.owner, victim: '', kind: n.kind, result: '', nuclear: true, leg: 'up' });
 
 function skipIdleResponders(s: GameState) {
   const st = s.icbm!;
@@ -81,7 +85,9 @@ function skipIdleMovers(s: GameState) {
     const n = s.nukes[id];
     if (!n) continue;
     delete s.nukes[id];
-    if (missileDefense(s, n.owner, origin[id] ?? n.tile, n.tile) || samIntercept(s, underAttack(s, n.owner, n.tile), n.tile, n.kind, true)) continue;
+    const under = underAttack(s, n.owner, n.tile), shots: Interceptor[] = [], ev = flight(s, { from: origin[id] ?? n.tile, to: n.tile, owner: n.owner, victim: under[0] ?? '', kind: n.kind, result: '', nuclear: true, leg: 'down', shots });
+    if (missileDefense(s, n.owner, origin[id] ?? n.tile, n.tile, undefined, shots) || samIntercept(s, under, n.tile, n.kind, true, shots)) { ev.result = 'intercepted'; continue; }
+    ev.result = 'detonated';
     detonate(s, n.tile, n.owner);
   }
   checkVictory(s);
@@ -97,6 +103,7 @@ export function icbmRespond(s: GameState, pid: string, nukeIds: string[]) {
     n.launched = true;
     st.launched.push(id);
     st.origin[id] = n.tile;
+    ascent(s, n);
   }
   if (nukeIds.length) systemChat(s, `☢ ${nameOf(s, pid)} launches ${nukeIds.length} ICBM(s) in response!`);
   st.cursor++;

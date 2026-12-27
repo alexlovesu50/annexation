@@ -5,14 +5,14 @@
 import { SAM_NAME, SAM_SALVOS, SAM_SHIELD, SAM_VS_MISSILE, UNITS, WARHEAD_COST, WARHEAD_TESTS } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { rand } from '../rng';
-import type { GameState, Missile, MissileAim, MissileKind, Player, RaidTarget, Unit, Warhead } from '../types';
+import type { GameState, Interceptor, Missile, MissileAim, MissileKind, Player, RaidTarget, Unit, Warhead } from '../types';
 import { TECH_BY_ID, has, type TechId } from '../tech';
 import { missileDefense } from './airdefense';
 import { check, cityOwners, getPlayer, log, nameOf, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
 import { checkNeutral, rememberAttack } from './paths';
 import { checkNotBound } from './treaties';
 import { adjustRelation, inForce } from './worldrules';
-import { news, soleCityOwner } from './helpers';
+import { flight, news, soleCityOwner } from './helpers';
 import { irradiated, jammed } from './blast';
 import { warheadReady } from './warhead';
 
@@ -127,7 +127,7 @@ export function samVsMissile(p: Player, kind: MissileKind) {
 }
 /** SAM batteries of the nations under attack try to hit the incoming missile: the two nearest within reach, one salvo each.
  *  A nuclear warhead comes in too fast for anything but THAAD. */
-export function samIntercept(s: GameState, victims: string[], target: number, kind: MissileKind, nuclear = false): boolean {
+export function samIntercept(s: GameState, victims: string[], target: number, kind: MissileKind, nuclear = false, shots: Interceptor[] = []): boolean {
   const far = (u: Unit) => hexDistance(u.tile, target, 3);
   const sams = Object.values(s.units).filter((u) => {
     if (u.type !== 'sam' || !victims.includes(u.owner) || u.battle || (u.salvos ?? SAM_SALVOS) <= 0 || jammed(s, u.tile)) return false;
@@ -137,7 +137,9 @@ export function samIntercept(s: GameState, victims: string[], target: number, ki
   for (const sam of sams) {
     const p = getPlayer(s, sam.owner), pk = samVsMissile(p, kind), what = `${SAM_NAME[p.tech?.sam ?? 1]} battery`, missile = `an incoming ${nuclear ? 'nuclear ' : ''}${kind} over ${TILES[target].name}`;
     sam.salvos = (sam.salvos ?? SAM_SALVOS) - 1;
-    if (rand(s) < pk) {
+    const hit = rand(s) < pk;
+    shots.push({ from: sam.tile, by: sam.owner, hit });
+    if (hit) {
       const text = `🛡 ${p.name}'s ${what} shot down ${missile}.`;
       log(s, text); if (nuclear) systemChat(s, text);
       return true;
@@ -168,11 +170,9 @@ export function fireMissile(s: GameState, pid: string, missileId: string, target
   delete s.missiles![missileId];
   adjustRelation(s, victim!, pid, -10, 'attack');
   rememberAttack(s, pid, victim!);
-  const ev = { from, to: target, owner: pid, victim: victim!, kind, turn: s.turn, result: '' };
-  (s.missileEvents ??= []).push(ev);
-  if (s.missileEvents.length > 16) s.missileEvents.splice(0, s.missileEvents.length - 16);
+  const shots: Interceptor[] = [], ev = flight(s, { from, to: target, owner: pid, victim: victim!, kind, result: '', shots });
   systemChat(s, `🚀 ${me} fired an ${kind} at ${where} (${them}).`);
-  if (missileDefense(s, pid, from, target, `an ${kind}`) || samIntercept(s, [victim!], target, kind)) { ev.result = 'intercepted'; return; }
+  if (missileDefense(s, pid, from, target, `an ${kind}`, shots) || samIntercept(s, [victim!], target, kind, false, shots)) { ev.result = 'intercepted'; return; }
   const spec = MISSILES[kind];
   const ts = s.tiles[target];
   if (aim === 'units') {

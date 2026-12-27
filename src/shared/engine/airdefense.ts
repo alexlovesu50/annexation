@@ -7,10 +7,10 @@ import {
 import { TILES, hexDistance, isLand } from '../map';
 import { has } from '../tech';
 import { rand, shuffle } from '../rng';
-import type { AirEvent, AirPolicy, Altitude, GameState, Player, RadarMode, RadarSite, TechTrack, Unit } from '../types';
+import type { AirEvent, AirPolicy, Altitude, GameState, Interceptor, Player, RadarMode, RadarSite, TechTrack, Unit } from '../types';
 import { irradiated, jammed } from './blast';
 import { leoGround, nearestTile, orbitClock, pruneSatellites } from './space';
-import { check, contested, getPlayer, log, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
+import { check, contested, flight, getPlayer, log, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
 
 // ---------- geography ----------
 const K = 6, LON0 = -169, LAT_TOP = 78, R_EARTH = 6371;
@@ -370,7 +370,7 @@ function aegisDetection(s: GameState, d: Player, att: Player, seg: number, alt: 
   return 0.85 * (alt === 'low' ? 0.75 : 1) * (1 - stealth) * (1 - ECM_CUT[techOf(att, 'ecm')] * 0.6) * wx * (has(d, 'phased_array') ? 1.05 : 1);
 }
 /** SM-3: Aegis ships of other nations near the missile's path try to shoot it down (40% each, two ships at most). */
-export function missileDefense(s: GameState, launcher: string, from: number, target: number, what = 'a nuclear missile'): boolean {
+export function missileDefense(s: GameState, launcher: string, from: number, target: number, what = 'a nuclear missile', shots: Interceptor[] = []): boolean {
   const path = [from, ...airRoute(from, target)];
   const near = (u: Unit) => Math.min(...path.map((t) => hexDistance(u.tile, t, 2)));
   const ships = Object.values(s.units)
@@ -378,7 +378,9 @@ export function missileDefense(s: GameState, launcher: string, from: number, tar
     .sort((a, b) => hexDistance(a.tile, target, 9) - hexDistance(b.tile, target, 9)).slice(0, 2);
   for (const ship of ships) {
     const by = getPlayer(s, ship.owner);
-    if (rand(s) < 0.4) {
+    const hit = rand(s) < 0.4;
+    shots.push({ from: ship.tile, by: ship.owner, hit, sea: true });
+    if (hit) {
       log(s, `🛡 ${by.name}'s Aegis ${UNITS[ship.type].name.toLowerCase()} shot down ${what} bound for ${TILES[target].name} with an SM-3.`);
       systemChat(s, `🛡 An SM-3 from ${by.name} intercepted ${what} bound for ${TILES[target].name}.`);
       return true;
@@ -408,7 +410,9 @@ export function samAsat(s: GameState, pid: string, samId: string, satId: string)
   sam!.salvos = (sam!.salvos ?? SAM_SALVOS) - 1;
   const owner = getPlayer(s, sat!.owner).name;
   const pk = SAM_ASAT_PK * (1 - ECM_CUT[techOf(getPlayer(s, sat!.owner), 'ecm')] * 0.5);
-  if (rand(s) < pk) {
+  const hit = rand(s) < pk;
+  flight(s, { from: sam!.tile, to: g.tile, owner: pid, victim: sat!.owner, kind: 'ASAT', result: hit ? 'hit' : 'missed', sat: { ...leoGround(sat!, orbitClock(s)), body: sat! } });
+  if (hit) {
     s.satellites = s.satellites!.filter((x) => x.id !== satId);
     log(s, `🛰💥 ${p.name}'s SAM battery in ${TILES[sam!.tile].name} shot down a low-orbit satellite of ${owner} (${pct(pk)}).`);
     systemChat(s, `🛰💥 ${p.name} shot down a satellite of ${owner} with a ground-based interceptor.`);

@@ -120,7 +120,18 @@ export type Warhead = 'conventional' | 'nuclear';
 export interface Missile { id: string; owner: string; kind: MissileKind; tile: number }
 /** What a missile is aimed at: the enemy's units there, or one of their facilities (as with bomber raids). */
 export type MissileAim = 'units' | RaidTarget;
-export interface MissileEvent { from: number; to: number; owner: string; victim: string; kind: MissileKind; turn: number; result: string }
+export interface MissileEvent {
+  id?: number;
+  from: number;             // -1: launched where this player cannot see
+  to: number; owner: string; victim: string; kind: MissileKind | 'ASAT'; turn: number;
+  result: string;           // 'intercepted', 'missed' (a satellite), or what was hit
+  nuclear?: boolean;
+  leg?: 'up' | 'down';      // an ICBM exchange: the launch, and later the way down
+  shots?: Interceptor[];    // who tried to stop it, in order
+  sat?: { lon: number; lat: number; body: Satellite };   // the satellite fired at
+}
+/** An interceptor fired at a missile. `from` -1: its launcher is out of sight. */
+export interface Interceptor { from: number; by: string; hit: boolean; sea?: boolean }
 
 export interface TileState {
   cultural?: Record<string, number>; // cultural centers (museums, theatres) by owner
@@ -563,6 +574,7 @@ export interface GameState {
   units: Record<string, Unit>;
   nukes: Record<string, Nuke>;
   missiles?: Record<string, Missile>;       // conventional ballistic missiles
+  missileSeq?: number;
   missileEvents?: MissileEvent[];          // the latest launches, for the news and the globe
   nextId: number;
   rngState: number;

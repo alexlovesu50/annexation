@@ -4,6 +4,8 @@ import type { Action, GameState } from '../src/shared/types';
 import { addUnit } from '../src/shared/engine/helpers';
 import { MISSILES, samIntercept, samVsMissile, underAttack } from '../src/shared/engine/missiles';
 import { TILES, hexDistance } from '../src/shared/map';
+import { observedTiles } from '../src/shared/engine/space';
+import { planStrikes } from '../src/client/strikes';
 import { setupTwoPlayer } from './helpers';
 
 function act(s: GameState, pid: string, a: Action): GameState {
@@ -101,5 +103,42 @@ describe('batteries against missiles', () => {
     expect(spent).toBeGreaterThanOrEqual(5); expect(spent).toBeLessThanOrEqual(10);
     expect(underAttack(s, 'p1', home)).toContain('p2');
     expect(underAttack(s, 'p2', home)).not.toContain('p2');
+  });
+});
+
+describe('what the map shows of a launch', () => {
+  const armed = () => {
+    const s = setupTwoPlayer(), home = s.players[0].capitalTile!, target = s.players[1].capitalTile!;
+    s.phase = 'mil_noncombat'; s.missiles = { m: { id: 'm', owner: 'p1', kind: 'ICBM', tile: home } }; addUnit(s, 'tank', 'p2', target);
+    s.players[1].tech = { ...s.players[1].tech, sam: 3 } as GameState['players'][0]['tech']; s.players[1].research = ['hit_to_kill'] as GameState['players'][0]['research'];
+    for (const u of Object.values(s.units)) if (u.type === 'sam') delete s.units[u.id];
+    return { s, home, target };
+  };
+  it('every interceptor is noted in order, and the last one tells how it ended', () => {
+    let stopped = 0, through = 0;
+    for (let i = 0; i < 30; i++) {
+      const { s, target } = armed(); addUnit(s, 'sam', 'p2', target); addUnit(s, 'sam', 'p2', target); s.rngState = 77 + i * 7919;
+      const e = act(s, 'p1', { t: 'fireMissile', missileId: 'm', target, aim: 'units' }).missileEvents!.at(-1)!;
+      expect(e.id).toBe(1);
+      if (e.result === 'intercepted') { stopped++; expect(e.shots!.map((x) => x.hit).indexOf(true)).toBe(e.shots!.length - 1); }
+      else { through++; expect(e.shots).toHaveLength(2); expect(e.shots!.some((x) => x.hit)).toBe(false); }
+    }
+    expect(stopped).toBeGreaterThan(2); expect(through).toBeGreaterThan(2);
+  });
+  it('does not give away launchers and batteries that a nation cannot see', () => {
+    const { s, target } = armed();
+    // a silo the enemy cannot see, and a battery the attacker cannot see
+    const hidden = (p: string) => { const seen = observedTiles(s, p); return (t: number) => TILES[t].kind === 'land' && !seen.has(t); };
+    const silo = TILES.map((t) => t.id).find(hidden('p2'))!, far = TILES.map((t) => t.id).filter(hidden('p1')).find((t) => t !== silo && !Object.keys(s.tiles[t].cities).length)!;
+    s.missiles!.m.tile = silo; addUnit(s, 'sam', 'p2', far); addUnit(s, 'tank', 'p2', far);
+    const t = act(s, 'p1', { t: 'fireMissile', missileId: 'm', target: far, aim: 'dev' }), of = (p: string) => redactFor(t, p).missileEvents!.at(-1)!;
+    expect(of('p1').from).toBe(silo); expect(of('p1').shots![0].from).toBe(-1);
+    expect(of('p2').from).toBe(-1); expect(of('p2').shots![0].from).toBe(far);
+    void target;
+  });
+  it('is planned so that the attempts come before the end', () => {
+    const [a, b] = planStrikes([1, 2].map((id) => ({ id, from: 3, to: 90, owner: 'p1', victim: 'p2', kind: 'MRBM' as const, turn: 1, result: 'x', shots: [{ from: -1, by: 'p2', hit: false, sea: true }, { from: 90, by: 'p2', hit: id === 2 }] })));
+    expect(a.stop).toBe(1); expect(b.stop).toBeLessThan(1); expect(b.wait).toBeGreaterThan(a.wait);
+    for (const e of [a, b]) for (const x of e.tries) { expect(x.go).toBeLessThan(x.meet); expect(x.meet).toBeLessThanOrEqual(e.end); }
   });
 });
