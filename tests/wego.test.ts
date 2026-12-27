@@ -153,3 +153,31 @@ describe('WEGO satellite effects (design §8)', () => {
     b.visBy = { A: 0.75 }; expect(spotRange(b, f, o, e)).toBeCloseTo(r0 * 1.5);
   });
 });
+
+describe('an aircraft carrier is a flagship', () => {
+  it('commands the fleet around it, and troops ashore from the next sea, without a general', async () => {
+    const { commanded } = await import('../src/shared/wego/sim');
+    const { wegoInput } = await import('../src/shared/wego/ai');
+    const { wegoView } = await import('../src/shared/wego/view');
+    const plain = createWego(input(['infantry', 'infantry'], ['infantry']));
+    expect(plain.units.some((u) => commanded(plain, u))).toBe(false);
+    const led = createWego({ ...input(['infantry', 'infantry'], ['infantry']), flagship: ['A'] });
+    expect(led.units.filter((u) => commanded(led, u)).map((u) => u.side)).toEqual(['A', 'A']);
+    expect(wegoView(led, 'D').flagship).toEqual([]);   // the enemy is not told
+    expect(wegoView(led, 'A').flagship).toEqual(['A']);
+    // at sea it is on the field itself, until it is sunk
+    const sea = TILES.findIndex((t) => t.kind === 'sea'), fleet = createWego({ ...input(['destroyer', 'carrier'], ['destroyer']), tile: sea });
+    const d = fleet.units.find((u) => u.type === 'destroyer' && u.side === 'A')!;
+    expect(commanded(fleet, d)).toBe(true);
+    fleet.units.find((u) => u.type === 'carrier')!.state = 'dead';
+    expect(commanded(fleet, d)).toBe(false);
+    // on the map: a carrier next to the battle counts, one farther off or already fighting does not
+    const coast = TILES.findIndex((t) => t.kind !== 'sea' && t.neighbors.some((n) => TILES[n].kind === 'sea')), near = TILES[coast].neighbors.find((n) => TILES[n].kind === 'sea')!;
+    const far = TILES.findIndex((t, i) => t.kind === 'sea' && i !== near && !TILES[coast].neighbors.includes(i));
+    const s = (at: number, battle?: string) => ({ units: { c: { id: 'c', owner: 'A', type: 'carrier', tile: at, battle } }, tiles: TILES.map(() => ({ cities: {} })) }) as unknown as Parameters<typeof wegoInput>[0];
+    const b = { tile: coast, attacker: 'A', defender: 'D', force: {} } as unknown as Parameters<typeof wegoInput>[1];
+    expect(wegoInput(s(near), b, 1).flagship).toEqual(['A']);
+    expect(wegoInput(s(far), b, 1).flagship).toEqual([]);
+    expect(wegoInput(s(near, 'b9'), b, 1).flagship).toEqual([]);
+  });
+});

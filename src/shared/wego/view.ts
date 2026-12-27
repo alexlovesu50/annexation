@@ -20,7 +20,7 @@ export function wegoView(w: WBattle, side: WSide | null): WBattle {
       ...a, units,
       track: Object.fromEntries(Object.entries(w.track).filter(([id]) => ids.has(id)).map(([id, tr]) => [id, (u(w, id).side === 'A' ? d : a).track[id] ?? tr])),
       events: w.events.filter((e) => (!e.a || ids.has(e.a) || w.air.some((x) => x.id === e.a)) && (!e.b || ids.has(e.b) || w.air.some((x) => x.id === e.b))),
-      orders: { A: {}, D: {} }, pending: [], intel: { A: {}, D: {} },
+      orders: { A: {}, D: {} }, pending: [], intel: { A: {}, D: {} }, flagship: undefined,
       log: a.log.filter((l) => d.log.includes(l)),
     };
   }
@@ -44,6 +44,7 @@ export function wegoView(w: WBattle, side: WSide | null): WBattle {
   const hid = (id?: string) => !!id && hidden.has(id);
   return {
     ...w,
+    ...(w.flagship ? { flagship: w.flagship.filter((x) => x === side) } : {}),
     rng: 0, seed: 0,
     units, track,
     events: w.events

@@ -13,6 +13,7 @@ Security updates have a date of their own (`securityPatch` in package.json), sho
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
 ## 7.28 — Missile Shield (2026-12-27)
+- **7.28.1**: An aircraft carrier is a flagship and commands like a general. In a sea battle it steadies every ship of its side; from the next sea it also commands its nation's troops in a land battle on the coast. No general is needed. Two commanders do not add up, and only a general can carry the government.
 - **7.28.0**: SAM research now stands for real batteries, and every battery is refitted when the next one is researched: Patriot PAC-2, Patriot PAC-3, THAAD. Hit chances against aircraft stay as they were (35, 50, 65%).
   Against missiles each has its own strength. PAC-2: SRBM 25%, MRBM 15%. PAC-3: SRBM 50%, MRBM 40%, IRBM 15%. THAAD: SRBM 55%, MRBM 50%, IRBM 40%, and ICBM 20% with Hit-to-Kill. Guided Missiles add 10 points where a battery can reach at all.
   PAC-2 and PAC-3 protect their own and neighbouring territories, THAAD everything within two. The best two batteries in reach fire one salvo each, after any SM-3.

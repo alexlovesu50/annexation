@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { generateBattlefield } from '../shared/battlefield';
 import { UNITS } from '../shared/data';
 import type { Battle, GameState, Unit } from '../shared/types';
-import { MAX_ROUNDS, STEPS, bearing, stat, type Order, type WBattle, type WEvent, type WSide, type WUnit } from '../shared/wego/sim';
+import { MAX_ROUNDS, STEPS, active, bearing, stat, type Order, type WBattle, type WEvent, type WSide, type WUnit } from '../shared/wego/sim';
 import { battleConditions, SKY_LABEL } from '../shared/wego/conditions';
 import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
@@ -17,7 +17,7 @@ import { REINFORCE_MAX, SUPPORT_MAX, commandSide, loadTo, reinforceCandidates, s
 import { TILES } from '../shared/map';
 import { Icon } from './ui-icons';
 import { t } from './i18n';
-import { say } from './guide/say';
+import { say, type M } from './guide/say';
 import { T as UG } from './UnitGuide';
 import { BLAST_R } from '../shared/wego/stats';
 
@@ -114,6 +114,12 @@ function ReinforcePanel({ s, b, me }: { s: GameState; b: Battle; me: string }) {
 /** Health shown for a unit's strength steps (3 → 100, 2 → 67, 1 → 33); a lost step is 33 damage. */
 const hpOf = (str: number) => Math.round((Math.max(0, str) / 3) * 100);
 const DMG = 33;
+
+/** The fleet's flagship is the headquarters of this battle. */
+const FLAG = {
+  name: ['flagship', '기함 지휘', 'флагман', '旗舰指挥'],
+  tip: ['Your aircraft carrier commands this battle: your units steady themselves twice as fast and break half as often, with or without a general.', '항공모함이 이 전투를 지휘해요. 장군이 없어도 내 부대가 두 배 빨리 침착해지고, 무너질 확률이 절반이에요.', 'Боем командует ваш авианосец: войска вдвое быстрее приходят в себя и вдвое реже бегут, даже без генерала.', '你的航空母舰正在指挥此战：即使没有将军，部队恢复镇定也快一倍，溃逃几率减半。'],
+} satisfies Record<string, M>;
 
 export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }) {
   const w = b.wego!;
@@ -521,6 +527,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
           {!over && left !== null && <span className={'wego-clock' + (left <= 15 ? ' warn' : '')} data-tip={HELP.clock}>⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
           <span className="muted">{hh} · {SKY_LABEL[cond.sky]} · <span data-tip={HELP.sight}>sight {Math.round((mySide ? w.visBy?.[mySide] ?? w.vis : w.vis) * 100)}%</span></span>
           {mySide && w.visBy && (w.visBy[mySide] ?? w.vis) > w.vis && <span className="wego-sat" data-tip="Your satellite's weather data halves the weather's effect on your troops' sight here."><Icon n="satellite" size={12} /> weather data</span>}
+          {mySide && (w.flagship?.includes(mySide) || w.units.some((u) => u.side === mySide && u.type === 'carrier' && active(u))) && <span className="wego-sat" data-notr data-tip={say(FLAG.tip)}><Icon n="flag" size={12} /> {say(FLAG.name)}</span>}
           {mySide && w.recon?.includes(mySide) && <span className="wego-sat" data-tip="Your low-orbit satellite is passing over: enemy units in the open are spotted at the start of each round."><Icon n="satellite" size={12} /> recon pass</span>}
           <span className="wego-str" data-tip={mySide === 'D' ? HELP.strengthSeen : HELP.strength} style={{ color: color(b.attacker) }}>{name(b.attacker)} {strength('A')}{mySide === 'D' ? ' seen' : ''}</span>
           <span className="wego-str" data-tip={mySide === 'A' ? HELP.strengthSeen : HELP.strength} style={{ color: color(b.defender) }}>{name(b.defender)} {strength('D')}{mySide === 'A' ? ' seen' : ''}</span>

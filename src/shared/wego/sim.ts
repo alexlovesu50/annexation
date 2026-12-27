@@ -59,6 +59,7 @@ export interface WBattle {
   vis: number;                                   // visibility factor from time of day and weather (1 = clear day)
   visBy?: Partial<Record<WSide, number>>;        // per side, when satellite weather data softens the weather's effect
   recon?: WSide[];                               // sides with a low-orbit satellite passing over the battle
+  flagship?: WSide[];                            // sides commanded from an aircraft carrier in the next sea
   attacker: string; defender: string;
   units: WUnit[];
   air: WAir[];
@@ -79,7 +80,7 @@ export interface WBattle {
 
 export interface WInput {
   tile: number; from?: number; cities?: number; seed: number; vis?: number;
-  attacker: string; defender: string;
+  attacker: string; defender: string; flagship?: WSide[];
   units: (Pick<Unit, 'id' | 'owner' | 'type' | 'pos' | 'facing' | 'dig' | 'stance'> & { load?: number })[];
 }
 
@@ -296,7 +297,7 @@ export function createWego(inp: WInput): WBattle {
   const b: WBattle = {
     tile: inp.tile, from: inp.from, cities: inp.cities ?? 0, seed: inp.seed, rng: inp.seed >>> 0, round: 1, vis: inp.vis ?? 1,
     attacker: inp.attacker, defender: inp.defender, units: [], air: [], orders: { A: {}, D: {} }, pending: [], smokes: [],
-    visible: { A: [], D: [] }, intel: { A: {}, D: {} }, start: { A: 0, D: 0 }, objective: [6000, 6000], track: {}, events: [], log: [],
+    visible: { A: [], D: [] }, intel: { A: {}, D: {} }, start: { A: 0, D: 0 }, objective: [6000, 6000], track: {}, events: [], log: [], ...(inp.flagship?.length ? { flagship: inp.flagship } : {}),
   };
   const f = fieldOf(b), S = fieldSize(f);
   const into = (f.entry?.bearing ?? 180) + 180;
@@ -347,6 +348,8 @@ export function setOrders(b: WBattle, side: WSide, orders: Record<string, Order>
 }
 
 // ---------- combat ----------
+/** Under someone's command: a general close by, the flagship of the fleet (an aircraft carrier) anywhere on this field, or one in the next sea. */
+export const commanded = (b: WBattle, u: WUnit) => !!b.flagship?.includes(u.side) || b.units.some((g) => g.side === u.side && g.type === 'carrier' && active(g)) || nearGeneral(b, u);
 const nearGeneral = (b: WBattle, u: WUnit) => b.units.some((g) => g.side === u.side && active(g) && stat(g).aura && dist(g, u) <= stat(g).aura!);
 
 function loseStrength(b: WBattle, e: WUnit, s: number, src?: string) {
@@ -355,7 +358,7 @@ function loseStrength(b: WBattle, e: WUnit, s: number, src?: string) {
   if (e.str <= 0) { e.state = 'dead'; b.events.push({ s, k: 'kill', a: src, b: e.id }); b.log.push(`R${b.round}: ${e.type} ${e.id} destroyed`); return; }
   b.events.push({ s, k: 'loss', a: src, b: e.id });
   if (e.supp >= 1 && e.state !== 'routed') {
-    const p = (e.str === 1 ? 0.5 : 0.2) * (nearGeneral(b, e) ? 0.5 : 1) * (e.dug > 0 ? 0.6 : 1) * (ship ? 0.5 : 1);
+    const p = (e.str === 1 ? 0.5 : 0.2) * (commanded(b, e) ? 0.5 : 1) * (e.dug > 0 ? 0.6 : 1) * (ship ? 0.5 : 1);
     if (rnd(b) < p) { e.state = 'routed'; e.path = undefined; e.pathKey = undefined; b.events.push({ s, k: 'rout', b: e.id }); b.log.push(`R${b.round}: ${e.type} ${e.id} routs`); }
   }
 }
@@ -575,7 +578,7 @@ export function runRound(b: WBattle) {
     for (const u of b.units) {
       if (!present(u)) continue;
       u.reveal = Math.max(0, u.reveal - 1);
-      u.supp = Math.max(0, u.supp - (nearGeneral(b, u) ? 0.06 : 0.03));
+      u.supp = Math.max(0, u.supp - (commanded(b, u) ? 0.06 : 0.03));
       if (u.state === 'ok' && u.supp >= 1) { u.state = 'pinned'; b.events.push({ s, k: 'pinned', b: u.id }); }
       else if (u.state === 'pinned' && u.supp < 0.6) u.state = 'ok';
       if ((u.state === 'routed' || u.order.k === 'retreat') && atEdge(f, u)) { u.state = 'gone'; b.events.push({ s, k: 'gone', b: u.id }); b.log.push(`R${b.round}: ${u.type} ${u.id} left the field`); }
