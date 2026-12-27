@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyAction, redactFor, startEconomicPhase } from '../src/shared/engine';
-import { chronicle, closeBook, deed, figuresOf, ownersOf, powerOf, replay, tally } from '../src/shared/engine/annals';
+import { chronicle, closeBook, deed, figuresOf, oddities, ownersOf, powerOf, replay, tally } from '../src/shared/engine/annals';
 import { killCapital, news } from '../src/shared/engine/helpers';
 import { checkVictory } from '../src/shared/engine/victory';
 import { rememberAttack } from '../src/shared/engine/paths';
@@ -128,5 +128,26 @@ describe('a game that ended before the annals were kept', () => {
   it('a game kept from the start is left as it was', () => {
     const s = setupTwoPlayer(); s.turn = 1; s.winner = 'p1'; closeBook(s);
     expect(s.finale!.since).toBeUndefined(); expect(s.chron![0].turn).toBe(0);
+  });
+});
+
+describe('the funny records', () => {
+  it('go to the nation that earned them, and never to everybody at once', () => {
+    const s = setupTwoPlayer(), tile = s.tiles.findIndex((t) => t.cities.p1);
+    s.missiles = Object.fromEntries([1, 2, 3].map((i) => ['m' + i, { id: 'm' + i, owner: 'p1', kind: 'SRBM' as const, tile }]));
+    s.players.find((p) => p.id === 'p2')!.soc!.hist = [{ turn: 4, pop: 50, approval: 11.6, weariness: 0, old: 10 }];
+    s.winner = 'p1'; closeBook(s);
+    const of = (id: string) => s.finale!.fun!.find((o) => o.id === id);
+    expect(of('rust')).toEqual({ id: 'rust', who: ['p1'], n: 3, m: 18 });
+    expect(of('unloved')).toEqual({ id: 'unloved', who: ['p2'], n: 12, m: 4 });
+    expect(s.finale!.fun!.every((o) => o.who.length < 2 && o.n !== 0)).toBe(true);
+  });
+  it('are not handed out for nothing, and leave room for others', () => {
+    const s = setupTwoPlayer(); s.missiles = {};
+    expect(oddities(s).map((o) => o.id)).not.toContain('rust');
+    const a = s.players.find((p) => p.id === 'p1')!;
+    s.missiles = { x: { id: 'x', owner: 'p1', kind: 'SRBM', tile: 0 }, y: { id: 'y', owner: 'p1', kind: 'SRBM', tile: 0 } };
+    a.record = { won: 0, lost: 9 }; a.warhead = { tests: 4, ok: 1 }; a.fin!.priceLevel = 9; a.res.grain = 9000; a.res.dev = 9000;
+    expect(oddities(s).filter((o) => o.who.includes('p1'))).toHaveLength(3);
   });
 });

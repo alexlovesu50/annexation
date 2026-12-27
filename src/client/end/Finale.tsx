@@ -15,6 +15,7 @@ import { storyOf } from '../Newspaper';
 import { sectionOf } from '../newsText';
 import { leaveRoom } from '../net';
 import { Icon, type IconName } from '../ui-icons';
+import { ODD, oddLine } from './oddities';
 import { BADGE, CHARACTER, Medal, TraitBars, badgeWhy } from './badges';
 
 const T = {
@@ -23,6 +24,7 @@ const T = {
   place: ['You finished in place {n} of {m}', '{m}개국 중 {n}위로 마쳤어요', 'Ваше место: {n} из {m}', '你在{m}国中名列第{n}'],
   old: ['This game began before maps were kept turn by turn: here are the news of the time, on the map of turn {n}.', '턴별 지도를 기록하기 전에 치른 턴이에요. 그때 소식을 {n}턴의 지도 위에 보여드려요.', 'Этот ход сыгран до того, как карты стали сохраняться: новости того времени показаны на карте хода {n}.', '该回合早于逐回合保存地图，以下新闻显示在第{n}回合的地图上。'],
   results: ['See the results', '결과 보기', 'Итоги игры', '查看结果'],
+  fun: ['Records nobody was aiming for', '아무도 노리지 않은 기록', 'Рекорды, к которым никто не стремился', '没人想拿的纪录'],
   youwon: ['You won!', '우승을 축하해요!', 'Вы победили!', '恭喜你获胜！'],
   turns: ['Turns', '걸린 턴', 'Ходов', '回合'], battles: ['Battles won', '이긴 전투', 'Выиграно боёв', '战斗胜利'], treaties: ['Treaties', '맺은 조약', 'Договоров', '缔结条约'], calm: ['Stability', '안정도', 'Стабильность', '稳定度'], power: ['National power', '종합 국력', 'Мощь державы', '综合国力'],
   leaders: ['The leaders', '지도자들', 'Лидеры', '各国领袖'], moments: ['The moments that made it', '이 게임의 결정적 순간', 'Решающие моменты', '决定性时刻'],
@@ -74,7 +76,7 @@ const useNations = (s: GameState) => useMemo(() => new Map(s.players.map((p) => 
 // ---------- the result ----------
 /** You won: the whole screen is yours for a moment. */
 function Cheer({ s, me, go }: { s: GameState; me: string; go: (tab: Tab) => void }) {
-  const f = s.finale!, p = s.players.find((x) => x.id === me)!, badges = (f.badges[me] ?? []).slice(0, 4);
+  const f = s.finale!, p = s.players.find((x) => x.id === me)!, badges = (f.badges[me] ?? []).slice(0, 4), odd = f.fun?.find((o) => o.who.includes(me));
   return (
     <div className="cheer" role="dialog" aria-label={say(T.youwon)} style={{ ['--c' as string]: p.color }} data-notr>
       <i className="ch-rays" aria-hidden />
@@ -86,6 +88,7 @@ function Cheer({ s, me, go }: { s: GameState; me: string; go: (tab: Tab) => void
         <p className="ch-who"><Dot p={p} />{bare(p.name)} · {say(T.turn, { n: f.turn })}</p>
         {s.winReason && <p>{tr(s.winReason)}</p>}
         <ul>{badges.map((b) => <li key={b.id}><Medal id={b.id} size={54} /><b>{say(BADGE[b.id].name)}</b></li>)}</ul>
+        {odd && <p className="ch-odd"><span aria-hidden>{ODD[odd.id].e}</span><span><b>{say(ODD[odd.id].name)}</b><small>{oddLine(odd)}</small></span></p>}
         <div className="ch-go"><button className="primary" onClick={() => go('result')}>🏆 {say(T.results)}</button><button onClick={() => go('recap')}>▶ {say(T.tabs.recap)}</button></div>
       </div>
     </div>
@@ -132,6 +135,12 @@ function Result({ s, me, look }: { s: GameState; me: string; look: (turn: number
         </div>
         {f.turn >= 4 && f.order.includes(me) && <p className="muted fin-note">{say(account && by.get(me)?.card ? T.saved : T.guest)}</p>}
       </section>
+      {!!f.fun?.length && <section className="fin-sec">
+        <h2>{say(T.fun)}</h2>
+        <ul className="fin-fun">{f.fun.map((o) => <li key={o.id} className={o.who.includes(me) ? 'me' : ''}>
+          <span className="ff-e" aria-hidden>{ODD[o.id].e}</span>
+          <div><b>{say(ODD[o.id].name)}</b><span className="ff-who">{o.who.map((id) => <span key={id}><Dot p={by.get(id)} />{bare(by.get(id)?.name)}</span>)}</span><small>{oddLine(o)}</small></div></li>)}</ul>
+      </section>}
       {f.top.length > 0 && <section className="fin-sec">
         <h2>{say(T.moments)}</h2>
         <ol className="fin-moments">{f.top.map((n, i) => <li key={i}><button onClick={() => look(n.turn)}><small>{say(T.turn, { n: n.turn })}</small><Story s={s} n={n} /></button></li>)}</ol>

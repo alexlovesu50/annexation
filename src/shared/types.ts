@@ -253,10 +253,14 @@ export type DeedKey = 'attacks' | 'held' | 'missiles' | 'nukes' | 'tests' | 'spy
 export type StandingKey = 'econ' | 'arms' | 'land' | 'people' | 'culture' | 'science' | 'world';
 /** The world at the end of a turn: national power, the territories that changed hands ('' = nobody holds it now), the news. */
 export interface ChronTurn { turn: number; idx: Record<string, number>; own: [tile: number, owner: string][]; news: NewsItem[] }
+export type OddityId = 'rust' | 'ornament' | 'unloved' | 'wallpaper' | 'debt' | 'dud' | 'rockets' | 'treadmill' | 'parade' | 'spy' | 'defeats' | 'motions' | 'lonely' | 'granary' | 'mattress' | 'chatter';
+/** A funny record of the game and who holds it (several if they are level). */
+export interface Oddity { id: OddityId; who: string[]; n: number; m?: number }
 /** The book closed at the end of a game. `order`: nations by national power. */
 export interface Finale {
   turn: number; at: number; order: string[]; power: Record<string, number>; figures: Record<StandingKey, Record<string, number>>; calm: Record<string, number>;
   badges: Record<string, Badge[]>; traits: Record<string, Traits>; top: NewsItem[];
+  fun?: Oddity[];   // records nobody was playing for
   since?: number;   // the first turn whose map and power were written down, in a game older than the annals
 }
 export interface BriefFigures { stability: number; inflation: number; approval: number; weariness: number; cities: number; gdp: number; rel: Record<string, number> }

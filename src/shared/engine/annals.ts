@@ -1,10 +1,11 @@
 // The annals of a game: what each nation did, how the world looked at the end of every turn, and the book that is closed
 // on the last day (standings, badges, great moments). Kept on the server; players see it once the game is over.
-import type { Action, ChronTurn, DeedKey, Finale, GameState, NewsItem, Player, StandingKey } from '../types';
+import type { Action, ChronTurn, DeedKey, Finale, GameState, NewsItem, Oddity, OddityId, Player, StandingKey } from '../types';
 import type { Badge, Traits } from '../character';
 import { TECH_TRACKS } from '../data';
+import { MISSILES } from './missiles';
 import { milPower } from './victory';
-import { stabilityOf } from './finance';
+import { debtOf, stabilityOf } from './finance';
 import { relationOf } from './worldrules';
 import { programOf } from './space';
 
@@ -116,12 +117,17 @@ export function traitsOf(s: GameState, p: Player): Traits {
     social: sat((0.6 * (2 * treatiesOf(s, p.id) + calls + (d.trades ?? 0) + (d.visits ?? 0) + (p.embassies?.length ?? 0) + 0.5 * (d.speeches ?? 0) + (p.aidGiven ?? 0) / 10)) / turns),
   };
 }
+/** Territories each nation took from another, by the maps of the chronicle. */
+function takenBy(s: GameState): Record<string, number> {
+  const chron = s.chron ?? [], taken: Record<string, number> = {};
+  chron.slice(1).forEach((c, i) => { const was = replay(chron, s.tiles.length, i + 1); for (const [t, o] of c.own) if (o && was[t] && was[t] !== o) taken[o] = (taken[o] ?? 0) + 1; });
+  return taken;
+}
 type Claim = (p: Player) => { score: number; min: number; n?: number; m?: number };
 /** Badges of the game: each goes to whoever did the most of it, if that was enough to speak of. */
 function award(s: GameState, f: ReturnType<typeof figuresOf>, power: Record<string, number>): Record<string, Badge[]> {
   const ps = people(s), chron = s.chron ?? [], d = (p: Player, k: DeedKey) => p.deeds?.[k] ?? 0;
-  const taken: Record<string, number> = {};
-  chron.slice(1).forEach((c, i) => { const was = replay(chron, s.tiles.length, i + 1); for (const [t, o] of c.own) if (o && was[t] && was[t] !== o) taken[o] = (taken[o] ?? 0) + 1; });
+  const taken = takenBy(s);
   const place = (idx: Record<string, number>, id: string) => 1 + Object.values(idx).filter((v) => v > (idx[id] ?? 0)).length;
   const worst = (id: string) => Math.max(...chron.slice(1).map((c) => place(c.idx, id)), 0);
   const rel = (p: Player) => { const o = ps.filter((x) => x.id !== p.id); return o.length ? o.reduce((a, x) => a + relationOf(s, p.id, x.id), 0) / o.length : 0; };
@@ -154,6 +160,42 @@ function award(s: GameState, f: ReturnType<typeof figuresOf>, power: Record<stri
   for (const p of ps) if (!out[p.id].length) out[p.id].push({ id: 'steady', n: Math.max(0, ...chron.filter((c) => (c.idx[p.id] ?? 0) > 0).map((c) => c.turn), p.alive ? s.turn : 0) });
   return out;
 }
+/** The funny records: missiles nobody fired, the least loved leader, rockets that made fine fireworks. Best jokes first, at
+ *  most three to a nation. `since`: see Finale (without the early maps nobody can say who gained no land). */
+export function oddities(s: GameState, since?: number): Oddity[] {
+  const ps = people(s), taken = takenBy(s), told = (k: string, id: string) => (s.news ?? []).filter((n) => n.kind === k && n.a === id).length;
+  const units = (id: string) => Object.values(s.units).filter((u) => u.owner === id).length;
+  const claims: [OddityId, number, (p: Player) => { n: number; m?: number; by?: number }][] = [
+    ['rust', 2, (p) => { const own = Object.values(s.missiles ?? {}).filter((x) => x.owner === p.id); return { n: own.length, m: own.reduce((a, x) => a + MISSILES[x.kind].cost.dev, 0) }; }],
+    ['unloved', 1, (p) => { const h = [...(p.soc?.hist ?? []), ...(p.soc && p.alive ? [{ turn: s.turn, approval: p.soc.approval }] : [])], low = h.sort((a, b) => a.approval - b.approval)[0]; return low && low.approval < 50 ? { n: Math.round(low.approval), m: low.turn, by: 100 - low.approval } : { n: 0, by: 0 }; }],
+    ['ornament', 1, (p) => ({ n: Object.values(s.nukes).filter((x) => x.owner === p.id && !x.launched).length })],
+    ['rockets', 2, (p) => ({ n: Object.values(p.space?.orbits ?? {}).reduce((a, o) => a + o.tests - o.testOk + o.launches - o.launchOk, 0) })],
+    ['treadmill', 3, (p) => ({ n: since || taken[p.id] ? 0 : p.deeds?.attacks ?? 0 })],
+    ['wallpaper', 1.5, (p) => ({ n: Math.round((p.fin?.priceLevel ?? 1) * 10) / 10 })],
+    ['spy', 2, (p) => ({ n: told('spy_caught', p.id) + told('cyber_caught', p.id) })],
+    ['dud', 1, (p) => ({ n: (p.warhead?.tests ?? 0) - (p.warhead?.ok ?? 0) })],
+    ['motions', 2, (p) => ({ n: (s.assembly?.history ?? []).filter((h) => h.by === p.id && !h.passed).length })],
+    ['parade', 12, (p) => ({ n: p.alive && !p.deeds?.attacks ? units(p.id) : 0 })],
+    ['defeats', 3, (p) => ({ n: p.record?.lost ?? 0 })],
+    ['debt', 40, (p) => ({ n: Math.round(debtOf(p)) })],
+    ['lonely', 20, (p) => { const o = ps.filter((x) => x.id !== p.id && x.alive), r = p.alive && o.length ? Math.round(o.reduce((a, x) => a + relationOf(s, p.id, x.id), 0) / o.length) : 0; return { n: r, by: -r }; }],
+    ['granary', 120, (p) => ({ n: p.alive ? Math.floor(p.res.grain) : 0 })],
+    ['mattress', 150, (p) => ({ n: p.alive ? Math.floor(p.res.dev) : 0 })],
+    ['chatter', 8, (p) => ({ n: s.chat.filter((c) => c.from === p.id).length })],
+  ];
+  const out: Oddity[] = [], had: Record<string, number> = {};
+  for (const [id, min, claim] of claims) {
+    if (out.length >= 9) break;
+    const all = ps.map((p) => { const c = claim(p); return { id: p.id, by: c.by ?? c.n, n: c.n, m: c.m }; }), best = Math.max(...all.map((x) => x.by));
+    const who = all.filter((x) => x.by === best).map((x) => x.id);
+    // a record everybody shares is no record
+    if (!(best >= min) || (who.length > 1 && who.length === ps.length) || who.some((x) => (had[x] ?? 0) >= 3)) continue;
+    for (const x of who) had[x] = (had[x] ?? 0) + 1;
+    const first = all.find((x) => x.by === best)!;
+    out.push({ id, who, n: first.n, m: first.m });
+  }
+  return out;
+}
 /** Closes the book: called once, when the game is over (`at`), or later for a game that ended before there was one. */
 export function closeBook(s: GameState, at = Date.now()) {
   if (s.finale) return;
@@ -168,6 +210,6 @@ export function closeBook(s: GameState, at = Date.now()) {
   for (const n of (s.chron ?? []).flatMap((c) => c.news).sort((a, b) => weight(b) - weight(a) || a.turn - b.turn)) {
     if (top.length < 8 && weight(n) >= 4 && top.filter((x) => x.turn === n.turn).length < 2 && top.filter((x) => x.kind === n.kind).length < 3 && top.filter((x) => third(x) === third(n)).length < 3) top.push(n);
   }
-  s.finale = { turn: s.turn, at, since, order, power, figures: f, calm: Object.fromEntries(ps.map((p) => [p.id, Math.round(stabilityOf(p))])),
+  s.finale = { turn: s.turn, at, since, fun: oddities(s, since), order, power, figures: f, calm: Object.fromEntries(ps.map((p) => [p.id, Math.round(stabilityOf(p))])),
     badges: award(s, f, power), traits: Object.fromEntries(ps.map((p) => [p.id, traitsOf(s, p)])), top: top.sort((a, b) => a.turn - b.turn) } satisfies Finale;
 }
