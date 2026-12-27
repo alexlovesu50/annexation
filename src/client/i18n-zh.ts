@@ -1692,6 +1692,26 @@ export const WORDS: Record<string, string> = {
 
 /** Sentences with names and numbers in them, and the words of the newspapers (see shared/phrases.ts). */
 export const ROWS: Row[] = [
+  // what AI nations say of their own accord (shared/bot/personality.ts)
+  ["{A} has attacked a peaceful nation.", "{A} 袭击了一个和平的国家。"],
+  ["We will defend ourselves, but our door stays open to peace.", "我们会自卫，但和平的大门始终敞开。"],
+  ["{A} attacks our trade.", "{A} 正在破坏我们的贸易。"],
+  ["Their contracts are cancelled.", "与其签订的合同全部作废。"],
+  ["{A} dares to strike the Motherland!", "{A} 竟敢进犯祖国！"],
+  ["They will be crushed.", "他们必将粉身碎骨。"],
+  ["{A} has chosen war.", "{A} 选择了战争。"],
+  ["So be it.", "那就奉陪到底。"],
+  ["{A} attacked our ally {B}.", "{A} 攻击了我们的盟友 {B}。"],
+  ["We stand with our ally.", "我们与盟友并肩作战。"],
+  ["Traitors and foreign plots everywhere!", "叛徒和外国阴谋无处不在！"],
+  ["{A} mobilizes against all its neighbours.", "{A} 向所有邻国发出动员令。"],
+  ["The Supreme Leader of {A} declares {B} an enemy of the people!", "{A} 最高领袖宣布 {B} 为人民公敌！"],
+  ["By the boundless generosity of the Supreme Leader, {A} welcomes trade with friendly nations.", "承蒙最高领袖的无限恩典，{A} 欢迎与友好国家通商。"],
+  ["{A} closes its borders.", "{A} 关闭边境。"],
+  ["Foreign merchants are spies.", "外国商人都是间谍。"],
+  ["{A} offers {#n} {R=grain|iron|oil} for {#m} {Q=grain|iron|oil}.", "{A} 提议用 {#n} {R}换 {#m} {Q}。"],
+  ["A fair deal for both of us.", "对双方都公平。"],
+  ["The Supreme Leader graciously offers {#n} {R=grain|iron|oil} for {#m} {Q=grain|iron|oil}.", "最高领袖慷慨提议用 {#n} {R}换 {#m} {Q}。"],
   ["⚖ {A} brought a case against {B} at the International Court: {K} over {P}. The judges rule next turn.", "⚖ {A} 向国际法院起诉 {B}：{K}（{P}）。法官将于下回合裁决。"],
   ["⚖ {A} brought a case against {B} at the International Court: {K}. The judges rule next turn.", "⚖ {A} 向国际法院起诉 {B}：{K}。法官将于下回合裁决。"],
   ["⚖ {A} is taking you to the International Court ({K} over {P}). Accept or refuse the court's jurisdiction.", "⚖ {A} 向国际法院起诉你（{K}，{P}）。请接受或拒绝法院管辖。"],

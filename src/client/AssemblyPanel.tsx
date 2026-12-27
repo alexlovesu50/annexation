@@ -10,6 +10,7 @@ import {
 import { act } from './net';
 import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
+import { CourtPanel } from './CourtPanel';
 import { Info } from './ui-icons';
 import { RelationsWeb, TreatiesSection } from './TreatyPanel';
 
@@ -25,6 +26,7 @@ export function AssemblyPanel({ s, p }: { s: GameState; p: Player }) {
       <Relations s={s} p={p} />
       <TreatiesSection s={s} p={p} />
       <Session s={s} p={p} />
+      <CourtPanel s={s} p={p} />
       <World s={s} />
       <History s={s} />
     </>
@@ -39,7 +41,7 @@ function Session({ s, p }: { s: GameState; p: Player }) {
   const active = (a?.active ?? []).filter((r) => r.until >= s.turn);
   return (
     <div className="section">
-      <h3><Icon n="flag" size={14} />World Assembly</h3>
+      <h3><Icon n="globe" size={14} />World Assembly</h3>
       <div className="muted" style={{ fontSize: 12.5 }}>
         {open ? 'In session: table a resolution, vote and speak. Votes are counted when the purchasing step ends.'
           : `Next session: turn ${nextSession(s)}. The Assembly meets every ${SESSION_EVERY} turns (twice a year).`}
@@ -164,7 +166,7 @@ function Relations({ s, p }: { s: GameState; p: Player }) {
     <div className="section">
       <h3><Icon n="people" size={14} />Relations</h3>
       <Info text="Trade, aid, embassies and voting together warm relations; attacks and denunciations sour them. AI nations trade more generously with friends and are slower to attack them." />
-      <table className="mkt">
+      <table className="mkt rel">
         <thead><tr><th /><th>Relation</th><th>Votes</th><th /></tr></thead>
         <tbody>
           {others.map((o) => {

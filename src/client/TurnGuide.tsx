@@ -1,14 +1,24 @@
 // What to do now, in plain words. Sits at the top of the Command tab.
-import { MoveButtons } from './Pebbles';
+import { MoveButtons, stepOf } from './Pebbles';
+import { Icon, type IconName } from './ui-icons';
+import type { Go } from './guide/brief';
 import { useState } from 'react';
 import { Check } from './motion';
-import type { GameState, Player } from '../shared/types';
+import type { GameState, Phase, Player } from '../shared/types';
 import { upkeepBill, upkeepOf } from '../shared/engine/helpers';
 import { oilPlan } from '../shared/engine/energy';
 import { act } from './net';
 import { HELP } from './help';
 
-export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: boolean }) {
+/** The pages where the work of a step is done, one tap away. */
+const PAGES: Partial<Record<Phase, { icon: IconName; label: string; go: Go }[]>> = {
+  econ_upkeep: [{ icon: 'treasury', label: 'Treasury', go: { tab: 'economy', econ: 'treasury' } }, { icon: 'land', label: 'Armed forces', go: { tab: 'military' } }],
+  econ_purchase: [{ icon: 'science', label: 'Science', go: { tab: 'science' } }, { icon: 'treasury', label: 'Treasury', go: { tab: 'economy', econ: 'treasury' } },
+    { icon: 'power', label: 'Energy', go: { tab: 'economy', econ: 'energy' } }, { icon: 'trade', label: 'Trade', go: { tab: 'trade' } }],
+  mil_move: [{ icon: 'land', label: 'Armed forces', go: { tab: 'military' } }, { icon: 'globe', label: 'International', go: { tab: 'assembly' } }],
+};
+
+export function TurnGuide({ s, p, hasSel, go }: { s: GameState; p: Player; hasSel: boolean; go: (g: Go) => void }) {
   // folded: just the action buttons; open: the explanation too
   const [open, setOpen] = useState(() => localStorage.getItem('annex.tgOpen') === '1');
   const toggle = () => setOpen((o) => { localStorage.setItem('annex.tgOpen', o ? '0' : '1'); return !o; });
@@ -63,16 +73,18 @@ export function TurnGuide({ s, p, hasSel }: { s: GameState; p: Player; hasSel: b
       break;
   }
 
+  const step = stepOf(s.phase), pages = hasSel ? undefined : PAGES[s.phase];
   return (
     <div className={'turnguide' + (open ? ' open' : ' folded')}>
       {open && <p className="tg-now">{now}{warn && <> <b className="warnv">{warn}</b></>}</p>}
       {open && hint && <p className="tg-hint muted">{hint}</p>}
       {!open && warn && <b className="warnv tg-warn">{warn}</b>}
       <div className="tg-foot">
-        <button className="tg-more" aria-expanded={open} onClick={toggle}>{open ? 'Hide help' : 'What to do'} <span data-notr>{open ? '▴' : '▾'}</span></button>
+        <button className="tg-more" aria-expanded={open} onClick={toggle}>{step && <Icon n={step.icon} size={15} />}{open ? 'Hide help' : 'What to do'} <span data-notr>{open ? '▴' : '▾'}</span></button>
         {open && next && <span className="muted tg-next">{next}</span>}
         {action}
       </div>
+      {pages && <div className="tg-pages">{pages.map((x) => <button key={x.label} className="small" onClick={() => go(x.go)}><Icon n={x.icon} size={14} />{x.label}</button>)}</div>}
     </div>
   );
 }

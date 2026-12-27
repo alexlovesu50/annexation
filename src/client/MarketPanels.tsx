@@ -6,7 +6,7 @@ import { bondAuction, bondHoldings, foreignHeld, holdingValue, yieldParts } from
 import { SECTORS, SECTOR_ICON, SECTOR_NAME, techGap } from '../shared/engine/sectors';
 import { has } from '../shared/tech';
 import { act } from './net';
-import { Info } from './ui-icons';
+import { Icon, Info } from './ui-icons';
 
 const sgn = (x: number, d = 1) => `${x >= 0 ? '+' : ''}${x.toFixed(d)}`;
 
@@ -28,7 +28,7 @@ export function SectorMarkets({ s, p, buying }: { s: GameState; p: Player; buyin
   const f = p.fin;
   return (
     <div className="section">
-      <h3>📈 {'Sectors'}</h3>
+      <h3><Icon n="chart" size={14} />{'Sectors'}</h3>
       <Info text="Each market is six sectors. A sector's price follows its earnings (what it produces and how fast consumers spend as the economy grows) times what investors will pay for its future: government investment in the sector, its technology lead or gap against the best rival nation, stability and interest rates. The national index is their weighted mix." />
       <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
         {nations.map((x) => <button key={x.id} className={'small' + (x.id === n.id ? ' primary' : '')} onClick={() => setWho(x.id)}><span className="swatch" style={{ background: x.color }} /> {x.name}</button>)}

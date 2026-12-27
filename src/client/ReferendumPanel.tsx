@@ -4,7 +4,7 @@ import { TILES } from '../shared/map';
 import type { GameState, Player } from '../shared/types';
 import { REFERENDUM_COST, REFERENDUM_CULTURE, referendumBlock, referendumOdds, referendumOwner } from '../shared/engine/referendum';
 import { act } from './net';
-import { Info } from './ui-icons';
+import { Icon, Info } from './ui-icons';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -19,7 +19,7 @@ export function ReferendumTile({ s, p, tile }: { s: GameState; p: Player; tile: 
   const culture = Math.floor(p.culture ?? 0);
   return (
     <div className="section referendum">
-      <h3>🗳 {'Referendum'}</h3>
+      <h3><Icon n="vote" size={14} />{'Referendum'}</h3>
       <Info text="A territory bordering your cities can vote to join you peacefully. Closeness, warm relations between your peoples, your cultural pull, a better economy and unrest at home raise the yes vote. An independent territory decides for itself; another nation must allow the vote. The result swings a few points either way on the day." />
       <div className="votebar" data-tip={`Expected yes vote ${pct(yes)} (±6)`}>
         <i style={{ width: pct(yes) }} className={yes >= 0.5 ? 'win' : ''} /><span className="mid" /><b>{pct(yes)}</b>
@@ -43,7 +43,7 @@ export function ReferendumInbox({ s, p }: { s: GameState; p: Player }) {
   const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
   return (
     <div className="section referendum ask">
-      <h3>🗳 {'Referendum request'}</h3>
+      <h3><Icon n="vote" size={14} />{'Referendum request'}</h3>
       {asks.map((r) => {
         const { yes } = referendumOdds(s, r.by, r.tile);
         return (

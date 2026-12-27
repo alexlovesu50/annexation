@@ -7,7 +7,7 @@ import { COUNSEL_COST, COURT_KIND, FILING_COST, JUDGES, casesOf, courtClaims, co
 import { priceOf } from '../shared/engine/helpers';
 import { act } from './net';
 import { L, placeName } from './i18n';
-import { Info } from './ui-icons';
+import { Icon, Info } from './ui-icons';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -42,7 +42,7 @@ export function CourtPanel({ s, p }: { s: GameState; p: Player }) {
   const title = (c: CourtCase) => <><b>{name(c.by)}</b> v. <b>{name(c.vs)}</b> · {kind(c.kind)}{c.tile !== undefined ? ` · ${place(c.tile)}` : ''}</>;
   return (
     <div className="section court" data-notr="">
-      <h3>⚖️ {L('International Court of Justice', '국제사법재판소')}</h3>
+      <h3><Icon n="court" size={14} />{L('International Court of Justice', '국제사법재판소')}</h3>
       <Info text={L('Bring disputed waters, land taken by force, an attack right after a renounced treaty, or caught spies before the court. The respondent may accept or refuse the court; if it refuses, the case goes on and the world takes note. Fifteen judges rule at the start of next turn. A losing respondent has two turns to comply; defying the court sours relations with every nation.',
         '분쟁 수역, 무력으로 빼앗긴 영토, 조약 파기 직후의 공격, 적발된 간첩 행위를 제소할 수 있어요. 피고국은 재판 관할권을 받아들이거나 거부할 수 있지만, 거부해도 재판은 열리고 세계의 시선이 나빠져요. 다음 턴 시작에 재판관 15명이 판결해요. 패소국은 2턴 안에 판결을 이행해야 하고, 불복하면 모든 나라와 관계가 나빠져요.')} />
 

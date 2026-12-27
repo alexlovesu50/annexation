@@ -7,26 +7,33 @@ import { activeHumans, nextSeat } from '../shared/engine/helpers';
 import { act } from './net';
 import { L } from './i18n';
 import { HELP } from './help';
-
+import { Icon, iconColor, type IconName } from './ui-icons';
 
 /** Computer nations are called "AI Atlas": in the narrow stage the name alone is enough. */
 const short = (p?: Player) => (p?.name ?? "").replace(/^AI\s+/, "");
 
-export interface Step { phases: Phase[]; label: string; tip: string }
+export interface Step { phases: Phase[]; icon: IconName; label: string; tip: string }
 export const STEPS: Step[] = [
-  { phases: ['econ_reconstitute'], label: 'Collect', tip: 'Start of the turn: every nation collects money and resources from its cities. Infantry in enemy cities annex them; you may raze a city instead. Usually nothing to do: the game skips it.' },
-  { phases: ['econ_upkeep'], label: 'Upkeep', tip: 'Your army costs money every turn. It is paid automatically if you can afford it; otherwise disband units first. Units that fought last turn also used up grain, iron or oil.' },
-  { phases: ['econ_purchase'], label: 'Buy', tip: 'Buy units, cities, wells and mines on your city tiles, research technology and trade.' },
-  { phases: ['mil_move'], label: 'Move', tip: 'Players take turns moving units and attacking, in rounds, until everyone passes.' },
-  { phases: ['mil_combat', 'mil_aftermove'], label: 'Battle', tip: 'Every attacked territory is fought out as a battle.' },
-  { phases: ['mil_noncombat'], label: 'Regroup', tip: 'Units that did not fight may still move; aircraft must land. Then a new turn starts.' },
+  { phases: ['econ_reconstitute'], icon: 'collect', label: 'Collect', tip: 'Start of the turn: every nation collects money and resources from its cities. Infantry in enemy cities annex them; you may raze a city instead. Usually nothing to do: the game skips it.' },
+  { phases: ['econ_upkeep'], icon: 'upkeep', label: 'Upkeep', tip: 'Your army costs money every turn. It is paid automatically if you can afford it; otherwise disband units first. Units that fought last turn also used up grain, iron or oil.' },
+  { phases: ['econ_purchase'], icon: 'build', label: 'Buy', tip: 'Buy units, cities, wells and mines on your city tiles, research technology and trade.' },
+  { phases: ['mil_move'], icon: 'move', label: 'Move', tip: 'Players take turns moving units and attacking, in rounds, until everyone passes.' },
+  { phases: ['mil_combat', 'mil_aftermove'], icon: 'battle', label: 'Battle', tip: 'Every attacked territory is fought out as a battle.' },
+  { phases: ['mil_noncombat'], icon: 'regroup', label: 'Regroup', tip: 'Units that did not fight may still move; aircraft must land. Then a new turn starts.' },
 ];
 const SETUP: Step[] = [
-  { phases: ['setup_resources'], label: 'Resources', tip: 'The host checks where the resources lie on the map.' },
-  { phases: ['setup_capitals'], label: 'Capital', tip: 'Every nation picks its capital.' },
-  { phases: ['setup_cities'], label: 'Cities', tip: 'Nations take turns placing their other cities.' },
-  { phases: ['setup_units'], label: 'Units', tip: 'Every nation places its starting units.' },
+  { phases: ['setup_resources'], icon: 'grain', label: 'Resources', tip: 'The host checks where the resources lie on the map.' },
+  { phases: ['setup_capitals'], icon: 'capital', label: 'Capital', tip: 'Every nation picks its capital.' },
+  { phases: ['setup_cities'], icon: 'city', label: 'Cities', tip: 'Nations take turns placing their other cities.' },
+  { phases: ['setup_units'], icon: 'land', label: 'Units', tip: 'Every nation places its starting units.' },
 ];
+
+export const stepOf = (phase: Phase) => STEPS.find((x) => x.phases.includes(phase));
+/** "Done in this step": the step's sign and name as in the row on top, then what waits for it. */
+export function StepNote({ phase, children }: { phase: Phase; children: ReactNode }) {
+  const x = stepOf(phase)!;
+  return <p className="stepnote"><b><Icon n={x.icon} size={13} />{x.label}</b><span>{children}</span></p>;
+}
 
 /** Who has acted in this step (`done`), whose turn it is where nations act one by one (`now`), and that in words. */
 function whoActs(s: GameState, me: Player): { seats: { p: Player; done: boolean }[]; now: string | null; text: string; mine: boolean } {
@@ -78,10 +85,11 @@ export function Pebbles({ s, p, children }: { s: GameState; p: Player; children?
       {/* a new row for each turn, so the pebbles start over instead of rolling back */}
       <ol className="pebbles" key={setup ? 'setup' : turn}>
         {steps.map((x, i) => (
-          <li key={x.label} className={'pebble' + (i === at ? ' on' : i < at ? ' done' : '')} data-tip={i === at ? undefined : `${x.label}: ${x.tip}`} aria-current={i === at ? 'step' : undefined}>
+          <li key={x.label} className={'pebble' + (i === at ? ' on' : i < at ? ' done' : '')} data-tip={i === at ? undefined : `${x.label}: ${x.tip}`} aria-current={i === at ? 'step' : undefined} style={{ ['--pc' as string]: iconColor(x.icon) }}>
+            {i !== at && <Icon n={x.icon} size={12} style={{ color: 'currentColor' }} />}
             {i === at && <div className={'pstage' + (who.mine ? ' mine' : '')}>
               <div className="stinfo" data-tip={x.tip}>
-                <span className="stname"><b>{x.label}</b><Seats who={who} /></span>
+                <span className="stname"><b><Icon n={x.icon} size={15} />{x.label}</b><Seats who={who} /></span>
                 <small data-notr="" role="status">{who.text}</small>
               </div>
               {children && <div className="mainact">{children}</div>}

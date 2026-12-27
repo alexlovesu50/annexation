@@ -9,7 +9,7 @@ import {
 } from '../shared/engine/maritime';
 import { inForce, relationOf } from '../shared/engine/worldrules';
 import { act } from './net';
-import { Info } from './ui-icons';
+import { Icon, Info } from './ui-icons';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const bar = (n: number, max: number, ch: string) => ch.repeat(n) + '·'.repeat(Math.max(0, max - n));
@@ -29,7 +29,7 @@ export function SeaTile({ s, p, tile }: { s: GameState; p: Player; tile: number 
   if (!m.fish && !m.oil && !claim.length && pir <= 0) return null;
   return (
     <div className="section seatile">
-      <h3>🌊 {'Sea'}</h3>
+      <h3><Icon n="sea" size={14} />{'Sea'}</h3>
       <Info text="Fishing fleets (+2 grain) and oil rigs (+3 oil) work a sea every turn. Coastal cities give their nation an exclusive economic zone (EEZ); where zones overlap the waters are disputed, and working them sours relations unless the Law of the Sea is in force. A stronger foreign navy on the spot blockades facilities. On the high seas you need a warship present to build." />
       <div className="seastats">
         <span data-tip={`Fish stocks: ${used('fishery')}/${m.fish} worked`}>🐟 <b>{bar(used('fishery'), m.fish, '●')}</b></span>
@@ -72,7 +72,7 @@ export function SeaLanes({ s, p }: { s: GameState; p: Player }) {
   const tf = inForce(s, 'maritime_task_force');
   return (
     <div className="section">
-      <h3>🚢 {'Sea lanes'} <span className="muted" style={{ textTransform: 'none' }}>{lanes.length}/{MAX_LANES}</span></h3>
+      <h3><Icon n="sea" size={14} />{'Sea lanes'} <span className="muted" style={{ textTransform: 'none' }}>{lanes.length}/{MAX_LANES}</span></h3>
       <Info text={`A merchant fleet earns money each turn for you and half as much for your partner. Pirates may seize a ship on unescorted stretches: you pay a ransom and the lane shuts for a turn. Your warships, your allies' — or with a Combined Maritime Task Force in force, any navy's — escort the stretch they sit on.`} />
       {tf && <div className="ok" style={{ fontSize: 12 }}>🛡 {'Combined Maritime Task Force in force'}</div>}
       {lanes.map((l) => {

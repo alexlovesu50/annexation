@@ -2,12 +2,14 @@
  *  front, shows how far each victory is, and leads to the place where a thing is done. */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { GameState, Player } from '../../shared/types';
+import type { GameState, Phase, Player } from '../../shared/types';
 import { HOLD_TURNS, victoryProgress } from '../../shared/engine/victory';
 import { PATHS } from '../../shared/paths';
 import { useBack } from '../back';
 import { t as tr } from '../i18n';
 import { Glide } from '../motion';
+import { stepOf } from '../Pebbles';
+import { Icon } from '../ui-icons';
 import { Portrait } from './Portrait';
 import { Story } from './Story';
 import { B, TIMES, TROUBLES, TURN, WINS, type Act, type Page } from './bookText';
@@ -31,7 +33,7 @@ export function Handbook({ s, p, go, onClose }: { s?: GameState; p?: Player; go?
   const to = playing && go && p!.alive ? (g: Go) => { onClose(); go(g); } : undefined;
   const page = (x: Page, i: number, on: boolean) => (
     <details key={i} className="bk-page" open={on || undefined}>
-      <summary><i aria-hidden>{x.icon}</i><b>{say(x.title)}</b>{on && playing && <em>{say(B.now)}</em>}</summary>
+      <summary><i aria-hidden>{'phases' in x ? <Icon n={stepOf((x as { phases: Phase[] }).phases[0])!.icon} size={18} /> : x.icon}</i><b>{say(x.title)}</b>{on && playing && <em>{say(B.now)}</em>}</summary>
       <p>{say(x.intro)}</p>
       <h5>{say(B.can)}</h5><Acts list={x.acts} to={to} />
       <h5>{say(B.helps)}</h5><p className="bk-why">{say(x.why)}</p>

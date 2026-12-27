@@ -124,7 +124,7 @@ export function PowerPanel({ s, me, onClose }: { s: GameState; me: string; onClo
     <div className="modal-back power-back" onClick={onClose}>
       <div className="modal power" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Hard power">
         <div className="power-head">
-          <h2><Icon n="power" size={20} /> Hard power</h2>
+          <h2><Icon n="rank" size={20} /> Power</h2>
           <span className="muted" data-tip={fogTip}><Icon n="eye" /> Foreign forces: only what you can see</span>
           <div className="grow" />
           <button className="small" onClick={onClose}>Close ✕</button>
@@ -170,7 +170,7 @@ function PowerCharts({ s, ns, onClose }: { s: GameState; ns: NationPower[]; onCl
   return (
     <div className="power-viz">
       <div className="viz-card">
-        <h4><Icon n="power" /> Power share</h4>
+        <h4><Icon n="rank" /> Power share</h4>
         <Donut data={ns.map((n) => sl(n, n.index))} center={me && <><b>#{ns.indexOf(me) + 1}</b><small>{me.index}</small></>} />
         <Bars data={ns.map((n) => sl(n, n.index))} max={100} />
       </div>
@@ -180,7 +180,7 @@ function PowerCharts({ s, ns, onClose }: { s: GameState; ns: NationPower[]; onCl
         <div className="viz-legend">{ns.map((n) => <span key={n.id} className={n.me ? 'me' : ''}><i style={{ background: n.color }} />{n.name}</span>)}</div>
       </div>
       <div className="viz-card wide">
-        <h4><Icon n="dev" /> Power over time</h4>
+        <h4><Icon n="chart" /> Power over time</h4>
         <Lines firstTurn={hist.first} series={ns.map((n) => ({ id: n.id, label: n.name, color: n.color, me: n.me, pts: hist.byNation(n.id) }))} />
       </div>
       <div className="viz-card">
@@ -231,7 +231,7 @@ function ControlCard({ s, ns, domain, onClose }: { s: GameState; ns: NationPower
   const pctOf = (x: number) => (sum.scope ? Math.round((100 * x) / sum.scope) : 0);
   return (
     <div className="viz-card">
-      <h4>{domain === 'air' ? '✈' : '⚓'} {domain === 'air' ? 'Air control' : 'Sea control'} <Icon n="eye" size={12} style={{ opacity: 0.6 }} /></h4>
+      <h4><Icon n={domain} /> {domain === 'air' ? 'Air control' : 'Sea control'} <Icon n="eye" size={12} style={{ opacity: 0.6 }} /></h4>
       {held > 0 ? <ShareBar parts={parts} total={held} /> : <small className="muted">{'Nobody controls any of it yet.'}</small>}
       <small className="muted ctl-note" data-tip="The bar above splits only the space someone controls or contests. The rest has no forces strong enough to hold it.">{'Held or contested'}: <b data-notr>{pctOf(held)}%</b> · {'Nobody'}: <span data-notr>{pctOf(free)}%</span></small>
       <Bars data={[...ns].sort((x, y) => (sum.total[y.id] ?? 0) - (sum.total[x.id] ?? 0)).map((n) => sl(n, Math.round(sum.total[n.id] ?? 0)))} />

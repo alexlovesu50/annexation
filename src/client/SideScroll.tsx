@@ -15,7 +15,7 @@ export function useScrollMemory(box: RefObject<HTMLDivElement>, view: string, re
 
 const known = new Map<string, string[]>();   // so a tab seen before opens with its row in place and nothing shifts
 export function SectionNav({ box, id }: { box: RefObject<HTMLDivElement>; id: string }) {
-  const [names, setNames] = useState<string[]>(() => known.get(id) ?? []);
+  const [names, setNames] = useState<string[]>(() => known.get(id) ?? []);   // "name|icon": the heading's own sign goes with its name
   const [at, setAt] = useState(0);
   const row = useRef<HTMLDivElement>(null);
   const heads = () => [...(box.current?.querySelectorAll<HTMLElement>('.section h3') ?? [])].filter((h) => h.offsetParent !== null && !h.closest('details:not([open])'));
@@ -25,9 +25,9 @@ export function SectionNav({ box, id }: { box: RefObject<HTMLDivElement>; id: st
     const timer = setTimeout(() => {
       const el = box.current;
       if (!el) return;
-      const list = el.scrollHeight > el.clientHeight * 1.9 ? heads().map(label) : [];
+      const list = el.scrollHeight > el.clientHeight * 1.9 ? heads().map((h) => label(h) + '|' + (h.querySelector('svg.ico')?.outerHTML ?? '')) : [];
       known.set(id, list);
-      setNames((cur) => (cur.join('|') === list.join('|') ? cur : list));
+      setNames((cur) => (cur.join() === list.join() ? cur : list));
     }, 90);
     return () => clearTimeout(timer);
   });
@@ -52,5 +52,6 @@ export function SectionNav({ box, id }: { box: RefObject<HTMLDivElement>; id: st
     if (!el || !h) return;
     el.scrollTo({ top: el.scrollTop + h.getBoundingClientRect().top - el.getBoundingClientRect().top - (row.current?.offsetHeight ?? 40) - 6, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
-  return <div className="secnav" ref={row} data-notr>{names.map((n, k) => <button key={k + n} className={k === at ? 'on' : ''} onClick={() => go(k)}>{n}</button>)}</div>;
+  return <div className="secnav" ref={row} data-notr>{names.map((x, k) => { const cut = x.indexOf('|'), n = x.slice(0, cut), ico = x.slice(cut + 1); return (
+    <button key={k + n} className={k === at ? 'on' : ''} onClick={() => go(k)}>{ico && <i aria-hidden dangerouslySetInnerHTML={{ __html: ico }} />}{n}</button>); })}</div>;
 }

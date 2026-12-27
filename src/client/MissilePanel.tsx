@@ -1,6 +1,7 @@
 // Ballistic missiles, conventional and nuclear, in one place: what each can reach and whom it alarms, the arsenal
 // with Fire buttons, nuclear tests, building missiles on a city
 // territory, and choosing what to strike once a target territory is picked on the map.
+import { Icon } from './ui-icons';
 import type { GameState, MissileAim, MissileKind, Player, Warhead } from '../shared/types';
 import { WARHEAD_COST, WARHEAD_TESTS } from '../shared/data';
 import { TILES } from '../shared/map';
@@ -74,7 +75,7 @@ function Kinds({ s, p }: { s: GameState; p: Player }) {
 export function MissileArsenal({ s, p }: { s: GameState; p: Player }) {
   const mine = missilesOf(s, p.id), nukes = Object.values(s.nukes).filter((n) => n.owner === p.id && !n.launched);
   return (
-    <div className="section"><h3>🚀 {'Ballistic missiles'}</h3>
+    <div className="section"><h3><Icon n="missile" size={14} />{'Ballistic missiles'}</h3>
       <Kinds s={s} p={p} />
       <div className="msl-part"><b>{'Your missiles'}{mine.length > 0 && <small className="muted" data-notr> {mine.length}/{MISSILE_STOCK_MAX}</small>}</b>
         {!mine.length && !nukes.length && <small className="muted">{MISSILE_KINDS.some((k) => has(p, MISSILES[k].tech))
@@ -119,7 +120,7 @@ export function MissileBuy({ s, p, tile }: { s: GameState; p: Player; tile: numb
   const full = here >= MISSILES_PER_TILE || missilesOf(s, p.id).length >= MISSILE_STOCK_MAX;
   const hot = !sea && irradiated(s, tile);
   return (
-    <div className="section"><h3>🚀 {'Missiles'} {!nuclear && <span className="muted" style={{ textTransform: 'none' }} data-notr>· {here}/{MISSILES_PER_TILE}</span>}</h3>
+    <div className="section"><h3><Icon n="missile" size={14} />{'Missiles'} {!nuclear && <span className="muted" style={{ textTransform: 'none' }} data-notr>· {here}/{MISSILES_PER_TILE}</span>}</h3>
       {sea ? <small className="muted">☢ {'Nuclear warhead'} · {'on a submarine'}</small> : <Glide className="seg">
         <button className={!nuclear ? 'on' : ''} onClick={() => setPick('conventional')}>{'Conventional'}</button>
         <button className={nuclear ? 'on' : ''} onClick={() => setPick('nuclear')}>☢ {'Nuclear'}</button>
@@ -160,7 +161,7 @@ export function MissilesHere({ s, p, tile, children }: { s: GameState; p: Player
   const fire = canFireNow(s, p.id);
   const name = (o: string) => s.players.find((x) => x.id === o)?.name ?? o;
   return (
-    <div className="section"><h3>🚀 {'Missiles here'}</h3>
+    <div className="section"><h3><Icon n="missile" size={14} />{'Missiles here'}</h3>
       {here.map((m) => <div key={m.id} className="row msl-row">
         <span className="grow"><b data-notr>{m.kind}</b> <span className="muted">· <span data-notr>{name(m.owner)}</span></span></span>
         {m.owner === p.id && <button className="small danger" disabled={!fire} data-why={'Fire during your military turn (movement or regroup)'} onClick={() => aimMissile(m.id)}>{'Fire'}</button>}

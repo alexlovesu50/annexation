@@ -22,14 +22,9 @@ import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
 import { BondAuctionView, BondBook, SectorMarkets } from './MarketPanels';
 import { BankPanel } from './BankPanel';
+import { StepNote } from './Pebbles';
 
-const OnlyInPurchase = ({ s, what }: { s: GameState; what: string }) => s.phase === 'econ_purchase' ? null
-  : <p className="muted" style={{ fontSize: 12.5, margin: '0 0 6px' }}>{what}</p>;
-
-/** Nation tab: how the country is doing (stability, prices, culture) and its arts. */
-export function NationStatus({ s, p }: { s: GameState; p: Player }) {
-  return <><StatePanel s={s} p={p} /><Arts s={s} p={p} buying={s.phase === 'econ_purchase'} /></>;
-}
+const OnlyInPurchase = ({ s, what }: { s: GameState; what: string }) => s.phase === 'econ_purchase' ? null : <StepNote phase="econ_purchase">{what}</StepNote>;
 
 export type EconView = 'treasury' | 'bank' | 'markets' | 'energy';
 /** Economy tab: treasury (bonds, gold, central bank), banks and reserves, and the markets. */
@@ -38,8 +33,8 @@ export function EconomyPanel({ s, p, view, setView }: { s: GameState; p: Player;
   return (
     <>
       <Glide className="subtabs">
-        {([['treasury', '🏛', 'Treasury'], ['bank', '🏦', 'Banks'], ['markets', '📈', 'Markets'], ['energy', '⚡', 'Energy']] as const).map(([k, ic, l]) => (
-          <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{ic} {l}</button>))}
+        {([['treasury', 'treasury', 'Treasury'], ['bank', 'bank', 'Banks'], ['markets', 'chart', 'Markets'], ['energy', 'power', 'Energy']] as const).map(([k, ic, l]) => (
+          <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}><Icon n={ic} size={15} />{l}</button>))}
       </Glide>
       <OnlyInPurchase s={s} what="Bonds, gold and shares are traded in the purchasing step. You can look around now." />
       {view === 'treasury' && <Treasury s={s} p={p} buying={buying} />}
@@ -55,12 +50,13 @@ export function SciencePanel({ s, p }: { s: GameState; p: Player }) {
   return <><OnlyInPurchase s={s} what="Research happens in the purchasing step. You can look around now." /><ScienceTree s={s} p={p} buying={s.phase === 'econ_purchase'} turn={s.turn} /></>;
 }
 
-function StatePanel({ s, p }: { s: GameState; p: Player }) {
+/** Nation tab: how the country is doing (stability, prices, culture). */
+export function StatePanel({ s, p }: { s: GameState; p: Player }) {
   const st = stabilityOf(p);
   const f = finOf(p);
   return (
     <div className="section">
-      <h3><Icon n="flag" size={14} />State of the nation</h3>
+      <h3><Icon n="nation" size={14} />State of the nation</h3>
       <div className="kv">
         <span data-tip="Public order 0-100. Falls when cities are lost, on default, with extreme interest rates or a floating capital; culture and victories raise it. Below 50 it cuts income; it also moves bond yields.">Stability</span>
         <b style={{ color: st >= 60 ? 'var(--ok, #4ade80)' : st >= 40 ? '#facc15' : '#f87171' }}>{st}</b>
@@ -97,7 +93,7 @@ function Markets({ s, p }: { s: GameState; p: Player }) {
   const firstTurn = s.turn - n + 1;
   return (
     <div className="section">
-      <h3><Icon n="dev" size={14} />Markets</h3>
+      <h3><Icon n="chart" size={14} />Markets</h3>
       <div className="row" style={{ gap: 4 }}>
         <button className={'small' + (view === 'stocks' ? ' primary' : '')} onClick={() => setView('stocks')}>Stock indices</button>
         <button className={'small' + (view === 'gold' ? ' primary' : '')} onClick={() => setView('gold')}>Gold price</button>
@@ -125,7 +121,7 @@ function Markets({ s, p }: { s: GameState; p: Player }) {
   );
 }
 
-function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
+export function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
   const works = p.works ?? [];
   const doneNow = worksLeft(p, s.turn) <= 0;
   const t = Math.round(tourismOf(s, p) * 10) / 10;
@@ -136,7 +132,7 @@ function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
   const sites = s.tiles.map((_, i) => i).filter((i) => landmarkSite(s, p, i) === i);
   return (
     <div className="section">
-      <h3><Icon n="people" size={14} />Arts</h3>
+      <h3><Icon n="art" size={14} />Arts</h3>
       <Info text="Commission great works (landmarks stand on the globe): each adds culture every turn, draws tourists (money, more in peacetime) and raises your influence in the World Assembly. One a turn; each costs 15% more than the last." />
       {works.length > 0 && <div className="kv" style={{ fontSize: 12.5 }}>
         <span>Great works</span><b>{works.length}</b>
@@ -220,7 +216,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
   const [sup, setSup] = useState(5);
   const [qe, setQe] = useState(5);
   if (!has(p, 'banking')) return (
-    <div className="section"><h3><Icon n="dev" size={14} />Treasury</h3>
+    <div className="section"><h3><Icon n="treasury" size={14} />Treasury</h3>
       <Cash p={p} />
       <span className="muted" style={{ fontSize: 13 }}>Research Banking to issue government bonds and to hold gold, which inflation does not eat.</span></div>
   );
@@ -231,7 +227,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
   return (<>
     <div className="section"><h3><Icon n="dev" size={14} />Cash</h3><Cash p={p} /></div>
     <div className="section golddesk">
-      <h3>🪙 {'Buy & sell gold'}</h3>
+      <h3><Icon n="treasury" size={14} />{'Buy & sell gold'}</h3>
       <div className="kv">
         <span>{'You hold'}</span><b>{f.gold} t</b>
         <span>{'Price'}</span><b>{goldPx} <small className="muted">{'per tonne'}</small></b>
@@ -245,7 +241,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
       </div>
     </div>
     <div className="section">
-      <h3><Icon n="dev" size={14} />Treasury</h3>
+      <h3><Icon n="treasury" size={14} />Treasury</h3>
       <div className="kv">
         <span data-tip="What new bonds would pay now, per year. Rises with debt against your economy, low stability, war, inflation above 2%, a weak currency, and large issues at once; gold reserves and credit support lower it.">Bond yield</span>
         <b>{`${yieldQuote(s, p)}%/yr`}</b>
@@ -348,7 +344,7 @@ function StockTable({ s, p, buying }: { s: GameState; p: Player; buying: boolean
   const others = s.players.filter((x) => !x.isIndependent && x.alive);
   return (
     <div className="section">
-      <h3><Icon n="dev" size={14} />Stock markets</h3>
+      <h3><Icon n="chart" size={14} />Stock markets</h3>
         <table className="mkt">
           <thead><tr><th /><th>Index</th><th>Held</th><th /></tr></thead>
           <tbody>

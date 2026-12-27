@@ -12,6 +12,7 @@ import { Glide } from './motion';
 import { UnitIcon } from './icons';
 import { Cost } from './help';
 import { t as tr } from './i18n';
+import { DOMAINS, DomainTag } from './DomainTag';
 
 export const openUnitGuide = (type?: UnitType) => window.dispatchEvent(new CustomEvent('annex:unitguide', { detail: type ?? null }));
 
@@ -103,7 +104,7 @@ function One({ u, color, show }: { u: UnitType; color: string; show: (u: UnitTyp
     .filter((r) => (r.us?.flank ?? 0) > 0 || (r.them?.flank ?? 0) > 0);
   return (
     <>
-      <div className="ug-pick">{GROUPS.map((g, i) => <div key={i}>{g.map((x) => (
+      <div className="ug-pick">{GROUPS.map((g, i) => <div key={i} className={DOMAINS[i]}><DomainTag d={DOMAINS[i]} />{g.map((x) => (
         <button key={x} className={x === u ? 'on' : ''} aria-label={tr(UNITS[x].name)} aria-pressed={x === u} onClick={() => show(x)}><UnitIcon type={x} size={24} color={color} /></button>))}</div>)}</div>
       <div className="ug-name"><UnitIcon type={u} size={34} color={color} /><div><b>{tr(spec.name)}</b><p>{say(ROLE[u])}</p></div></div>
       <div className="ug-stats">

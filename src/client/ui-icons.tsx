@@ -7,7 +7,10 @@ export type IconName =
   | 'dev' | 'grain' | 'iron' | 'oil' | 'uranium'
   | 'city' | 'upkeep' | 'people' | 'science' | 'shield'
   | 'land' | 'sea' | 'air' | 'airdef' | 'missile' | 'satellite' | 'power' | 'eye'
-  | 'build' | 'trade' | 'battle' | 'log' | 'flag';
+  | 'build' | 'trade' | 'battle' | 'log' | 'flag'
+  // the tabs, their pages and the steps of a turn: one sign each, the same wherever it is meant
+  | 'order' | 'nation' | 'globe' | 'chat' | 'news' | 'treasury' | 'bank' | 'chart' | 'collect' | 'move' | 'regroup' | 'capital'
+  | 'rank' | 'home' | 'court' | 'vote' | 'mic' | 'compass' | 'trophy' | 'plant' | 'art' | 'horn' | 'book';
 
 const C: Record<IconName, string> = {
   dev: '#f5c542', grain: '#e8c06a', iron: '#a9b7c6', oil: '#8fd18a', uranium: '#c6f04a',
@@ -15,6 +18,9 @@ const C: Record<IconName, string> = {
   land: '#a5d6a7', sea: '#64b5f6', air: '#b3e5fc', airdef: '#ffcc80', missile: '#ef9a9a', satellite: '#80deea',
   power: '#ffd54f', eye: '#cfd8dc',
   build: '#ffb74d', trade: '#81c784', battle: '#ef9a9a', log: '#bcaaa4', flag: '#fff176',
+  order: '#ff9e7a', nation: '#9fb8ff', globe: '#5fb4f0', chat: '#f29cc0', news: '#d8cfc0', treasury: '#f5c542', bank: '#ffcf87', chart: '#7ddc9a',
+  collect: '#e8c06a', move: '#7cc4ff', regroup: '#8fd3c1', capital: '#f0cf7c', rank: '#ffd54f', home: '#ffb38a', court: '#e2c48d', vote: '#f29cc0',
+  mic: '#f2a6a6', compass: '#9ad0c2', trophy: '#f0cf7c', plant: '#ffd54f', art: '#d7a6f0', horn: '#ffb74d', book: '#d8b48a',
 };
 
 const P: Record<IconName, JSX.Element> = {
@@ -56,6 +62,38 @@ const P: Record<IconName, JSX.Element> = {
   // scroll
   log: <><path d="M4 2h8.5A1.5 1.5 0 0 1 14 3.5V5h-2v8.5A1.5 1.5 0 0 1 10.5 15H3.5A1.5 1.5 0 0 1 2 13.5V12h2z" /><path d="M5.8 5.5h4.4M5.8 8h4.4M5.8 10.5h3" stroke="#3e2723" strokeWidth="1" /></>,
   flag: <><rect x="2.4" y="1.5" width="1.4" height="13.5" rx=".5" /><path d="M3.8 2.2h9.6l-2.4 3.4 2.4 3.4H3.8z" /></>,
+  // crosshair: orders for the place you tapped
+  order: <><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="8" cy="8" r="1.7" /><path d="M8 .8v3.4M8 11.8v3.4M.8 8h3.4M11.8 8h3.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></>,
+  // a government house: pediment and columns
+  nation: <path d="M8 1.2l6.6 3.6v1.5H1.4V4.8zM2.6 7.4h2v4.6h-2zM7 7.4h2v4.6H7zM11.4 7.4h2v4.6h-2zM1.2 13h13.6v1.8H1.2z" />,
+  globe: <><circle cx="8" cy="8" r="6.4" fill="currentColor" fillOpacity=".22" stroke="currentColor" strokeWidth="1.4" /><path d="M1.6 8h12.8M8 1.6c-4 3.6-4 9.2 0 12.8M8 1.6c4 3.6 4 9.2 0 12.8" fill="none" stroke="currentColor" strokeWidth="1.2" /></>,
+  chat: <><path d="M3 2h10a1.8 1.8 0 0 1 1.8 1.8v5.4A1.8 1.8 0 0 1 13 11H7.6L4 14.4V11H3a1.8 1.8 0 0 1-1.8-1.8V3.8A1.8 1.8 0 0 1 3 2z" /><path d="M4.4 5.2h7.2M4.4 7.8h4.8" stroke="#2a1420" strokeOpacity=".7" strokeWidth="1.1" strokeLinecap="round" /></>,
+  news: <><path d="M1.4 2.4h10.8v10.2c0 .5.3 1 .8 1H3a1.6 1.6 0 0 1-1.6-1.6z" /><path d="M13 5h1.6v7.4a1.1 1.1 0 0 1-1.6 1z" opacity=".75" /><path d="M3.3 4.9h7M3.3 7.6h2.8M3.3 9.6h2.8M3.3 11.6h2.8" stroke="#2b2620" strokeWidth="1.1" /><rect x="7.2" y="7" width="3.2" height="4.8" fill="#2b2620" opacity=".75" /></>,
+  // gold bars
+  treasury: <><path d="M5.4 3h5.2l1.6 4.2H3.8z" /><path d="M2 8.4h5l1.2 4.6H.6zM9 8.4h5l1.4 4.6H7.8z" transform="translate(0 .4)" /><path d="M6.4 4.4h2.4" stroke="#fff" strokeOpacity=".65" strokeWidth=".9" strokeLinecap="round" /></>,
+  // per cent: loans and interest
+  bank: <><circle cx="4.4" cy="4.4" r="2.3" fill="none" stroke="currentColor" strokeWidth="1.7" /><circle cx="11.6" cy="11.6" r="2.3" fill="none" stroke="currentColor" strokeWidth="1.7" /><path d="M13 2.6L3 13.4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></>,
+  chart: <><path d="M1.6 1.6v12.8h12.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity=".7" /><path d="M3.8 11l3-3.8 2.4 2 4.4-5.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></>,
+  // income falling into the tray
+  collect: <><path d="M8 1.4v6.8M5 5.6l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><path d="M1.6 9h2.2l1.2 2.2h6L12.2 9h2.2v4.4a1 1 0 0 1-1 1H2.6a1 1 0 0 1-1-1z" /></>,
+  // an arrow leaving its post
+  move: <><circle cx="3" cy="12.6" r="1.9" /><path d="M4.6 11C5.4 6.6 8 4.6 12 4.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><path d="M10.4 1.4l4.4 3.2-4.4 3.2z" /></>,
+  // round and back to the start
+  regroup: <><path d="M13.2 6.4A5.6 5.6 0 0 0 3.2 5M2.8 9.6A5.6 5.6 0 0 0 12.8 11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><path d="M1.8 1.8l.6 4.6 4-2.2zM14.2 14.2l-.6-4.6-4 2.2z" /></>,
+  capital: <path d="M8 1l2.1 4.6 5 .6-3.7 3.4 1 5L8 12.1l-4.4 2.5 1-5L.9 6.2l5-.6z" />,
+  rank: <path d="M6 3h4v12H6zM1 7.4h4V15H1zM11 9.6h4V15h-4z" />,
+  home: <path d="M8 1.6L15 8h-1.8v6.4H9.6v-4H6.4v4H2.8V8H1z" />,
+  court: <><path d="M8 1.2v12.4M3 4.2h10M4.6 14.2h6.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><path d="M3 4.6L.9 9.4h4.2zM13 4.6l-2.1 4.8h4.2z" fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" /><path d="M.7 9.4h4.6a2.3 2.3 0 0 1-4.6 0zM10.7 9.4h4.6a2.3 2.3 0 0 1-4.6 0z" /></>,
+  // a ballot going into the box
+  vote: <><path d="M4.6 1.2h6.8v6H4.6z" /><path d="M6.2 4l1.3 1.3L10 2.8" fill="none" stroke="#3a1426" strokeWidth="1.2" strokeLinecap="round" /><path d="M1.4 8.2h13.2v5.4a1 1 0 0 1-1 1H2.4a1 1 0 0 1-1-1z" /><path d="M4.2 10h7.6" stroke="#3a1426" strokeWidth="1.2" strokeLinecap="round" /></>,
+  mic: <><rect x="5.6" y="1" width="4.8" height="8.4" rx="2.4" /><path d="M3 7.4a5 5 0 0 0 10 0M8 12.4v2.2M5.4 14.8h5.2" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></>,
+  compass: <><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M11.6 4.4L9.4 9.4 4.4 11.6 6.6 6.6z" /></>,
+  trophy: <><path d="M4.4 1.6h7.2v4.6a3.6 3.6 0 0 1-7.2 0z" /><path d="M4.4 3H1.8c0 2.6 1 4 3 4.2M11.6 3h2.6c0 2.6-1 4-3 4.2" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="M7.2 9.6h1.6v2.6h2.4v2.2H4.8v-2.2h2.4z" /></>,
+  // works with a chimney
+  plant: <><path d="M1.4 14.6V8.2l3.8 2.4V8.2L9 10.6V3.2h2.8v7.4h2.8v4z" /><path d="M10.2 1.8c.8-1 1.8-.4 2.6-.8" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" opacity=".7" /></>,
+  art: <><path d="M8 1.4c-4 0-6.8 2.8-6.8 6.4 0 3.8 3 6.8 6.4 6.8 1.4 0 1.8-.8 1.6-1.8-.3-1.3.4-2 1.6-2h1.6c1.6 0 2.4-1 2.4-2.6 0-3.8-3-6.8-6.8-6.8z" /><g fill="#2c1836"><circle cx="4.6" cy="7.4" r="1.1" /><circle cx="7" cy="4.4" r="1.1" /><circle cx="10.6" cy="5" r="1.1" /></g></>,
+  horn: <><path d="M1.4 6.2h3.4L12 2.4v10.8L4.8 9.8H1.4z" /><path d="M3.4 10.4l1 4h2l-1-3.6M13.4 6a2.2 2.2 0 0 1 0 3.8" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></>,
+  book: <><path d="M1.4 2.8c2.4-.8 4.6-.6 6.6.8v10.6c-2-1.4-4.2-1.6-6.6-.8zM14.6 2.8c-2.4-.8-4.6-.6-6.6.8v10.6c2-1.4 4.2-1.6 6.6-.8z" /><path d="M8 3.8v10" stroke="#33251a" strokeWidth="1" /></>,
   eye: <><path d="M8 3.5C4.4 3.5 1.6 6.5 1 8c.6 1.5 3.4 4.5 7 4.5s6.4-3 7-4.5c-.6-1.5-3.4-4.5-7-4.5z" /><circle cx="8" cy="8" r="2.2" fill="#263238" /></>,
 };
 

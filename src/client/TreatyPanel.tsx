@@ -186,7 +186,7 @@ export function TreatiesSection({ s, p }: { s: GameState; p: Player }) {
   const past = all.filter((t) => t.status === 'ended' && t.parties.includes(p.id)).slice(-4).reverse();
   return (
     <div className="section treaties">
-      <h3><Icon n="flag" size={14} />Treaties</h3>
+      <h3><Icon n="log" size={14} />Treaties</h3>
       {forMe.map((t) => <TreatyDoc key={t.id} s={s} p={p} t={t} />)}
       {mine.map((t) => <TreatyDoc key={t.id} s={s} p={p} t={t} />)}
       {p.alive && <Draft s={s} p={p} />}
@@ -223,12 +223,12 @@ export function RelationsWeb({ s, p }: { s: GameState; p: Player }) {
   return (
     <div className="section">
       <h3><Icon n="people" size={14} />Web of relations</h3>
-      <svg viewBox="0 0 320 320" className="relweb">
+      <svg viewBox="-14 0 348 320" className="relweb">
         {edges.map((e, i) => <line key={i} x1={pos[e.a][0]} y1={pos[e.a][1]} x2={pos[e.b][0]} y2={pos[e.b][1]} stroke={e.color} strokeWidth={e.w} strokeDasharray={e.dash} strokeLinecap="round"><title>{e.tip}</title></line>)}
         {ns.map((n) => (
           <g key={n.id} transform={`translate(${pos[n.id][0]},${pos[n.id][1]})`}>
             <circle r={n.id === p.id ? 15 : 12} fill={n.color} stroke={n.id === p.id ? '#fff' : 'rgba(0,0,0,.5)'} strokeWidth={2} />
-            <text y={n.id === p.id ? 30 : 27} textAnchor="middle" fontSize={11} fill="currentColor">{n.name}</text>
+            <text y={n.id === p.id ? 32 : 29} textAnchor="middle" fontSize={12.5} fill="currentColor">{n.name}</text>
             {alliesOf(s, n.id).length > 0 && <text y={4} textAnchor="middle" fontSize={11}>🛡</text>}
           </g>))}
       </svg>

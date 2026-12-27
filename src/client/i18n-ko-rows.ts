@@ -2,6 +2,27 @@
 import type { Row } from '../shared/phrases';
 
 export const ROWS: Row[] = [
+  // what AI nations say of their own accord (shared/bot/personality.ts)
+  ["{A} has attacked a peaceful nation.", "{A}이(가) 평화로운 나라를 공격했어요."],
+  ["We will defend ourselves, but our door stays open to peace.", "우리는 스스로를 지키겠지만, 평화의 문은 열어 두겠습니다."],
+  ["{A} attacks our trade.", "{A}이(가) 우리 무역을 공격했어요."],
+  ["Their contracts are cancelled.", "그쪽과 맺은 계약은 모두 취소합니다."],
+  ["{A} dares to strike the Motherland!", "{A}이(가) 감히 조국을 건드리다니!"],
+  ["They will be crushed.", "남김없이 짓밟아 주겠다."],
+  ["{A} has chosen war.", "{A}이(가) 전쟁을 택했군요."],
+  ["So be it.", "바라던 바입니다."],
+  ["{A} attacked our ally {B}.", "{A}이(가) 우리 동맹 {B}을(를) 공격했어요."],
+  ["We stand with our ally.", "우리는 동맹과 함께합니다."],
+  ["Traitors and foreign plots everywhere!", "곳곳에 반역자와 외세의 음모다!"],
+  ["{A} mobilizes against all its neighbours.", "{A}은(는) 모든 이웃 나라에 맞서 동원령을 내린다."],
+  ["The Supreme Leader of {A} declares {B} an enemy of the people!", "{A}의 최고 지도자께서 {B}을(를) 인민의 적으로 선포하셨다!"],
+  ["By the boundless generosity of the Supreme Leader, {A} welcomes trade with friendly nations.", "최고 지도자의 한없는 아량으로 {A}은(는) 우방과의 교역을 환영한다."],
+  ["{A} closes its borders.", "{A}은(는) 국경을 닫는다."],
+  ["Foreign merchants are spies.", "외국 상인은 모두 간첩이다."],
+  ["{A} offers {#n} {R=grain|iron|oil} for {#m} {Q=grain|iron|oil}.", "{A}이(가) {R} {#n}을(를) 줄 테니 {Q} {#m}을(를) 달라고 해요."],
+  ["A fair deal for both of us.", "서로에게 공평한 거래예요."],
+  ["The Supreme Leader graciously offers {#n} {R=grain|iron|oil} for {#m} {Q=grain|iron|oil}.", "최고 지도자께서 은혜롭게도 {R} {#n}을(를) 내리시니 {Q} {#m}을(를) 바치라 하신다."],
+  ["{I} {K=Oil shock|Financial crisis|Earthquake|Scientific breakthrough|Refugee crisis|Drought|Floods|Government scandal|General strike|Mass protests|Bumper harvest|New deposits found|Cultural wave|Investment boom|Pandemic|Technology boom}: {A}.", "{I} {K}: {A}"],
   ["🎙 {A} addressed the nation.", "🎙 {A} 지도자가 대국민 연설을 했어요."],
   ["🎙 {A} spoke before the World Assembly.", "🎙 {A} 지도자가 세계 총회에서 연설했어요."],
   ["🤝 {A} paid a state visit to {B}.", "🤝 {A} 지도자가 {B}을(를) 국빈 방문했어요."],

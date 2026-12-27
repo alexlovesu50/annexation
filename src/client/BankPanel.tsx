@@ -4,7 +4,7 @@ import type { GameState, Player } from '../shared/types';
 import { TURNS_PER_YEAR, bankRates, reservesOf, debtOf, finOf, foreignHeld, nominalGdp, rateOf, yieldParts } from '../shared/engine/finance';
 import { has } from '../shared/tech';
 import { Bars, Lines, ShareBar } from './charts';
-import { Info } from './ui-icons';
+import { Icon, Info } from './ui-icons';
 
 const C = { policy: '#a78bfa', lend: '#22d3ee', deposit: '#4ade80', bond: '#fbbf24', gov: '#f472b6', hh: '#38bdf8' };
 const pct = (x: number, d = 1) => `${x.toFixed(d)}%`;
@@ -48,7 +48,7 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
       <div className="section bank">
-        <h3>🏦 {'Interest rates'}</h3>
+        <h3><Icon n="bank" size={14} />{'Interest rates'}</h3>
         <Info text="Commercial banks lend at the policy rate plus a spread: it widens with unrest, heavy household debt, loans in arrears and default. Deposits pay a little under the policy rate. Two-year government bonds follow the policy rate plus a risk premium. Raise the policy rate to cool borrowing and prices; cut it to make loans cheap." />
         <div className="kpis">
           <Kpi label="Policy rate" v={x.policy} prev={prev?.policy} color={C.policy} tip={has(p, 'central_bank') ? 'Set by your central bank (Economy tab, Treasury).' : 'Without a central bank, the neutral 3%. Research a Central Bank to set it.'} />
@@ -62,7 +62,7 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
       <Reserves s={s} p={p} gdpYear={x.gdpYear} />
 
       <div className="section bank">
-        <h3>🏠 {'Household loans'}</h3>
+        <h3><Icon n="home" size={14} />{'Household loans'}</h3>
         <Info text="Families borrow more when loans are cheap and the economy grows. Borrowing lifts spending (the consumer sector) and prices. When repayments eat too much of income, more loans fall into arrears; above 3% in arrears, people grow restless." />
         <div className="kv">
           <Row k="Outstanding" v={x.hh.toFixed(1)} />
@@ -74,7 +74,7 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
       </div>
 
       <div className="section bank">
-        <h3>🏛 {'National debt'}</h3>
+        <h3><Icon n="log" size={14} />{'National debt'}</h3>
         <div className="kv">
           <Row k="Outstanding" v={x.debt.toFixed(1)} />
           <Row k="Against GDP" v={pct(x.govRatio, 0)} tip="Government bonds against a year's output. Lenders charge more as it climbs." warn={x.govRatio > 90} />
@@ -87,7 +87,7 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
       </div>
 
       {cmp.length > 1 && <div className="section bank">
-        <h3>🌐 {'Compared with other nations'}</h3>
+        <h3><Icon n="globe" size={14} />{'Compared with other nations'}</h3>
         <h4 className="sub">{'National debt / GDP'}</h4>
         <Bars unit="%" data={[...cmp].sort((a, b) => b.v.govRatio - a.v.govRatio).map(({ q, v }) => ({ id: q.id, label: q.name, value: Math.round(v.govRatio), color: q.color, me: q.id === p.id }))} />
         <h4 className="sub">{'Household loans / GDP'}</h4>
@@ -106,7 +106,7 @@ function Reserves({ s, p, gdpYear }: { s: GameState; p: Player; gdpYear: number 
   const flow = f.fxFlow ?? 0;
   return (
     <div className="section bank">
-      <h3>💱 {'Foreign reserves'}</h3>
+      <h3><Icon n="treasury" size={14} />{'Foreign reserves'}</h3>
       <Info text="Gold, other nations' bonds and foreign shares, valued in your money. Reserves hold up your currency, soften its falls (your central bank sells them to defend it) and lower your bond yields. Buying foreign assets sends money abroad: your currency dips a little and theirs rises; selling them brings it back. If a nation whose bonds you hold defaults, your reserves take the loss." />
       <div className="kv">
         <Row k="Total" v={r.total.toFixed(1)} />

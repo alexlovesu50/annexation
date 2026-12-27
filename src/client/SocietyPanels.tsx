@@ -5,7 +5,7 @@ import { L, getLang } from './i18n';
 import { useState } from 'react';
 import type { CrisisKind, GameState, MigrationPolicy, Player, PlantKind, SpyOp } from '../shared/types';
 import { act } from './net';
-import { Info } from './ui-icons';
+import { Icon, Info } from './ui-icons';
 import { Lines, ShareBar } from './charts';
 import { NumInput } from './NumInput';
 import { has } from '../shared/tech';
@@ -40,7 +40,7 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
       <div className="section soc">
-        <h3>🗳 {'Public opinion'}</h3>
+        <h3><Icon n="vote" size={14} />{'Public opinion'}</h3>
         <Info text="Approval moves every turn with stability, prices, growth, war, hunger and immigration. Every two years there is an election: below 50% the government falls, the opposition takes over (stability −4) and its platform changes the economy. Left: steadier society, slightly lower output. Right: more output, a little more unrest. With press freedom under 25 elections are staged: always won, but they cost stability. Approval feeds back into stability every turn: keep prices down (a firm policy rate, a sound currency, cheap energy) and the public stays with you." />
         <div className="row" style={{ alignItems: 'center', gap: 10 }}>
           <b style={{ fontSize: 24 }}>{q.approval.toFixed(0)}%</b>
@@ -62,7 +62,7 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
           <button className="small" disabled={!econ(s) || press === q.press} data-why={why([!econ(s), 'Only during the economy phase'], [press === q.press, 'Nothing changed yet'])} onClick={() => act({ t: 'setPress', level: press })}>{'Set'}</button></div>
       </div>
       <div className="section soc">
-        <h3>👥 {'Population'}</h3>
+        <h3><Icon n="people" size={14} />{'Population'}</h3>
         <Info text="People work: income rises and falls with the working-age population. Births fall as the country ages; migrants arrive where incomes are higher and life is calm, and are mostly of working age. Too many newcomers at once (over 10-15% born abroad) strain stability and opinion, more so under a right-wing government. War and hunger drive refugees out." />
         <div className="kv">
           <Row k="Population" v={`${q.pop.toFixed(1)} M`} />
@@ -84,7 +84,7 @@ export function VictoryPanel({ s, p }: { s: GameState; p: Player }) {
   const v = victoryProgress(s, p);
   return (
     <div className="section roads">
-      <h3>🏆 {'Roads to victory'}</h3>
+      <h3><Icon n="trophy" size={14} />{'Roads to victory'}</h3>
       <span style={{ fontSize: 12 }}>• {'Be the last nation with a capital.'}</span>
       <span style={{ fontSize: 12 }}>• {'Fully annex every strategic resource tile.'}</span>
       {!walked(p, s.turn) && <GreatPower s={s} p={p} />}
@@ -164,7 +164,7 @@ export function MobilisePanel({ s, p }: { s: GameState; p: Player }) {
   const q = societyOf(p);
   return (
     <div className="section">
-      <h3>📯 {'Mobilisation'}</h3>
+      <h3><Icon n="horn" size={14} />{'Mobilisation'}</h3>
       <Info text="General mobilisation: land units cost 1 money less, but factories lose workers (income −10%), energy demand rises 10%, approval drops 3 and war weariness grows every turn. War weariness builds with every battle and lost city and fades in peace; above 30 it erodes stability." />
       <div className="kv">
         <Row k="War weariness" v={`${q.weariness.toFixed(0)}`} warn={q.weariness > 30} />
@@ -184,7 +184,7 @@ export function OpsPanel({ s, p, t }: { s: GameState; p: Player; t: Player }) {
   const buying = s.phase === 'econ_purchase';
   return (
     <div className="section intel">
-      <h3>🕵 {'Order an operation'}</h3>
+      <h3><Icon n="eye" size={14} />{'Order an operation'}</h3>
       <Info text="Plant agents in a nation first (a network of up to 3); then you can watch its forces, steal technology, sabotage, or meddle in its politics. With Computing you can launch cyber attacks. Every operation may be caught: relations fall 20-30 and the target rallies. A failed operation burns agents." />
       <div className="muted" style={{ fontSize: 12 }}>{'Operations this turn'} {used}/{OPS_PER_TURN}</div>
       <div className="ops">{OP_ORDER.map((op) => {
@@ -244,7 +244,7 @@ export function TradeBalance({ s, p }: { s: GameState; p: Player }) {
   const hist = f.tradeHist ?? [];
   return (
     <div className="section trade">
-      <h3>🚢 {'Trade balance'}</h3>
+      <h3><Icon n="trade" size={14} />{'Trade balance'}</h3>
       <Info text="Goods flow between nations every turn: big economies on good terms trade most, sea lanes add 30%, war and sanctions nearly stop it. A weaker currency sells more abroad. Trade adds income (more from exports). Tariffs keep a nation's goods out and earn revenue, but raise prices at home and sour relations every turn. Exports, imports, oil bought and sold, and income from foreign assets make the current account: a surplus lifts your currency, a deficit weakens it." />
       {t ? <div className="kpis">
         <div className="kpi"><span className="k"><i style={{ background: '#4ade80' }} />{'Exports'}</span><b>{t.x.toFixed(1)}</b></div>
@@ -256,7 +256,7 @@ export function TradeBalance({ s, p }: { s: GameState; p: Player }) {
         { id: 'x', label: 'Exports', color: '#4ade80', pts: hist.map((h) => h.x) },
         { id: 'm', label: 'Imports', color: '#f87171', pts: hist.map((h) => h.m) },
       ]} />}
-      <table className="mkt">
+      <table className="mkt duty">
         <thead><tr><th /><th>{'Exports'}</th><th>{'Imports'}</th><th data-tip="Your tariff on their goods / theirs on yours">{'Tariff'}</th><th /></tr></thead>
         <tbody>{others.map((o) => {
           const pr = t?.partners[o.id];
@@ -286,7 +286,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
       <div className="section energy">
-        <h3>⚡ {'Energy'}</h3>
+        <h3><Icon n="power" size={14} />{'Energy'}</h3>
         <Info text="The economy runs on energy, and demand grows with output and industry. The old grid can make only 6 energy a turn: build power plants from the start, or demand goes unmet. Solar and wind farms and nuclear plants need no oil, so they keep the lights on in an oil shock (when exporters hold back half their oil); thermal plants (2.5 energy an oil, 3 with Power Grid) and the old grid (2) burn it. Oil you lack is bought on the world market at whatever it costs, which pushes prices up. If the market has none or you cannot pay, factories stop: next turn's income falls and stability drops. Oil above your reserve is offered to the world. Oil is priced in world money: a weak currency makes every barrel dearer, so a sound currency (a firm policy rate, low debt, reserves, a current-account surplus) is energy security." />
         <div className="kpis">
           <div className="kpi"><span className="k"><i style={{ background: '#fbbf24' }} />{'Demand'}</span><b>{energyDemand(p).toFixed(1)}</b></div>
@@ -323,7 +323,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
         {oilHist.length >= 2 && <Lines firstTurn={s.turn - oilHist.length + 1} height={90} series={[{ id: 'p', label: 'Oil price', color: '#f87171', pts: oilHist }]} />}
       </div>
       <div className="section">
-        <h3>🏗 {'Power plants'}</h3>
+        <h3><Icon n="plant" size={14} />{'Power plants'}</h3>
         {PLANT_ORDER.map((k) => {
           const spec = PLANTS[k], ok = !spec.tech || has(p, spec.tech);
           return (
@@ -343,7 +343,7 @@ function EnergyWorld({ s, p }: { s: GameState; p: Player }) {
   const all = activeHumans(s);
   return (
     <div className="section">
-      <h3>🌍 {'World energy'}</h3>
+      <h3><Icon n="globe" size={14} />{'World energy'}</h3>
       <table className="mkt"><thead><tr><th /><th>{'Demand'}</th><th>{'Oil reserve'}</th><th>{'Net oil trade'}</th></tr></thead>
         <tbody>{all.map((x) => { const l = x.energy?.last; return (
           <tr key={x.id} className={x.id === p.id ? 'me' : ''}><td><span className="swatch" style={{ background: x.color }} /> {x.name}</td>

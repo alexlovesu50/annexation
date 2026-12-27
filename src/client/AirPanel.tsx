@@ -166,7 +166,7 @@ export function SamAsat({ s, p, tile }: { s: GameState; p: Player; tile: number 
   const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
   return (
     <div className="section">
-      <h3>🛰 {'Satellite intercept'}</h3>
+      <h3><Icon n="satellite" size={14} />{'Satellite intercept'}</h3>
       {targets.length === 0 ? <div className="muted" style={{ fontSize: 12 }}>🛰 — </div>
         : targets.map((x) => <button key={x.id} className="small danger" data-tip={`Hit-to-kill interceptor, ${Math.round(SAM_ASAT_PK * 100)}% · uses a salvo`}
           onClick={() => act({ t: 'samAsat', samId: sam.id, satId: x.id })}>🚀 {name(x.owner)} 🛰</button>)}

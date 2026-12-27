@@ -52,6 +52,12 @@ describe('languages', () => {
       }
       expect(missing).toEqual([]);
     });
+    it(`${lang}: covers what AI nations say of their own accord`, () => {
+      const text = src('shared/bot/personality.ts');
+      const lines = [...text.matchAll(/(?:says\.push\(|say: |pitch = [^`]*|: )(`[^`]+`)/g)].map((m) => unq(m[1])).filter((x) => /[a-z]{4}.*[.!]$/.test(x));
+      expect(lines.length).toBeGreaterThan(10);
+      expect(lines.filter((x) => !covered(tr, x))).toEqual([]);
+    });
     it(`${lang}: covers what the AI nations say`, () => {
       const rows: Row[] = CHAT.map(([en, r, z]) => [en, lang === 'ru' ? r : z]), say = translator({}, rows), text = src('shared/bot/chat.ts');
       const lines = [...text.matchAll(new RegExp(String.raw`\bT\((?:${Q}),\s*(${Q})\)`, 'g'))].map((m) => unq(m[1]));
@@ -80,7 +86,7 @@ describe('alerts', () => {
 });
 
 describe('Korean particles', () => {
-  it('fit the word before them and leave foreign names alone', () => {
-    expect(particles('캐나다이(가) 유정을(를) 벙커와(과) 서울(으)로 부산(으)로 3을(를) Atlas이(가)')).toBe('캐나다가 유정을 벙커와 서울로 부산으로 3을 Atlas이(가)');
+  it('fit the word before them, foreign names by their sound', () => {
+    expect(particles('캐나다이(가) 유정을(를) 벙커와(과) 서울(으)로 부산(으)로 3을(를) Atlas이(가) Donghun이(가) Minseo을(를) Brazil(으)로 SRBM을(를) ICBM은(는)')).toBe('캐나다가 유정을 벙커와 서울로 부산으로 3을 Atlas가 Donghun이 Minseo를 Brazil로 SRBM을 ICBM은');
   });
 });

@@ -9,11 +9,14 @@ import type { Battle, GameState, Side, TMove, TPiece } from '../shared/types';
 import { act } from './net';
 import { WegoBattle } from './WegoBattle';
 import { Icon } from './ui-icons';
+import { say, type M } from './guide/say';
 import { Tutorial } from './tutorial';
 
 const KIND_LABEL: Record<TMove['kind'], string> = {
   move: 'Move', capture: 'Capture', blitz: 'Blitz', jump: 'Supported jump', flyby: 'Flyby', ranged: 'Fire & stay', bomb: 'Bomb run',
 };
+
+const FIGHT: Record<'land' | 'sea' | 'air', M> = { land: ['Land battle', '지상 전투', 'Наземный бой', '陆战'], sea: ['Sea battle', '해전', 'Морской бой', '海战'], air: ['Air battle', '공중전', 'Воздушный бой', '空战'] };
 
 export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b: Battle; onClose: () => void }) {
   const actor = (o: string) => b.controller?.[o] ?? o;
@@ -56,7 +59,7 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
         </div>
         <div className="bplace">
           <b>⚔ {TILES[b.tile].name}</b>
-          <small>{b.domain} battle{b.mountain ? ' · mountains' : ''}{b.paratrooper ? ' · paratroopers' : ''}</small>
+          <small><Icon n={b.domain} size={12} /> <span data-notr>{say(FIGHT[b.domain])}</span>{b.mountain ? ' · mountains' : ''}{b.paratrooper ? ' · paratroopers' : ''}</small>
           {b.exposure && b.exposure !== 'front' && <span className={`exposure ${b.exposure}`}>{b.exposure === 'rear' ? 'REAR ATTACK' : 'FLANK ATTACK'}</span>}
           {b.controller && Object.entries(b.controller).map(([o, h]) => <small key={o}>({name(o)} played by {name(h)})</small>)}
         </div>

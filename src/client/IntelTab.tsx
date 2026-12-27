@@ -1,5 +1,6 @@
 // The intelligence tab: everything we have learnt about the others in one place, whoever brought it home: agents,
 // hackers, satellites or our own troops. One file per nation, then the operations that can be ordered, then the log.
+import { UnitIcon } from './icons';
 import { useState } from 'react';
 import { TILES } from '../shared/map';
 import { UNITS, UNIT_ORDER } from '../shared/data';
@@ -102,14 +103,14 @@ export function IntelTab({ s, p }: { s: GameState; p: Player }) {
 
         <h4>{L('Forces in view now', '지금 보이는 병력')} <b>{units.length}</b></h4>
         {units.length ? <>
-          <div className="it-units">{count(units).map(([u, n]) => <span key={u}>{unit(u)} <b>{n}</b></span>)}</div>
+          <div className="it-units">{count(units).map(([u, n]) => <span key={u}><UnitIcon type={u} size={18} color={t.color} />{unit(u)} <b>{n}</b></span>)}</div>
           <ul className="it-spots">{(all ? spots : spots.slice(0, 5)).map(([k, list]) => (
             <li key={k}><button onClick={() => fly(k)}><span className="grow"><b>{place(k)}</b><small>{count(list).map(([u, n]) => `${unit(u)} ${n}`).join(', ')}</small></span><i className={'src ' + source(k)}>{SRC[source(k)]}</i></button></li>))}</ul>
           {spots.length > 5 && <button className="small it-more" onClick={() => setAll((x) => !x)}>{all ? L('Show fewer', '접기') : L(`Show all ${spots.length} places`, `${spots.length}곳 모두 보기`)}</button>}
         </> : <p className="muted">{L('None of their forces are in view. Plant agents and watch them, or put a satellite overhead.', '보이는 병력이 없어요. 요원을 심어 감시하거나 위성을 띄워 보세요.')}</p>}
 
         {report && !watching && <><h4>{L(`Last agent report, turn ${report.turn}`, `마지막 요원 보고 (${report.turn}턴)`)}</h4>
-          <div className="it-units old">{UNIT_ORDER.filter((u) => report.got!.units![u]).map((u) => <span key={u}>{unit(u)} <b>{report.got!.units![u]}</b></span>)}</div>
+          <div className="it-units old">{UNIT_ORDER.filter((u) => report.got!.units![u]).map((u) => <span key={u}><UnitIcon type={u} size={18} color={t.color} />{unit(u)} <b>{report.got!.units![u]}</b></span>)}</div>
           {!!report.got!.where?.length && <p className="muted">{L('Mostly in ', '주요 위치: ')}{report.got!.where.slice(0, 3).map(([k, n]) => `${place(k)} (${n})`).join(', ')}</p>}</>}
 
         <h4>{L('Operations against them', '우리가 벌인 작전')}</h4>

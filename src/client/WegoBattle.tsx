@@ -16,6 +16,7 @@ import { HELP } from './help';
 import { REINFORCE_MAX, SUPPORT_MAX, commandSide, loadTo, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
 import { TILES } from '../shared/map';
 import { Icon } from './ui-icons';
+import { UnitIcon } from './icons';
 import { t } from './i18n';
 import { say, type M } from './guide/say';
 import { T as UG } from './UnitGuide';
@@ -583,12 +584,13 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
                   onClick={(e) => setSel((sv) => (e.shiftKey ? (sv.includes(u.id) ? sv.filter((q) => q !== u.id) : [...sv, u.id]) : [u.id]))}
                   onDoubleClick={() => ctl.current?.focus(u.id)}>
                   <span className="hpbar" data-notr title={`HP ${hpOf(f.str)}`}><i style={{ width: `${hpOf(f.str)}%`, background: hpOf(f.str) > 60 ? '#5cd17a' : hpOf(f.str) > 30 ? '#f2c14e' : '#ef5a4a' }} /><small>{hpOf(f.str)}</small></span>
+                  <UnitIcon type={u.type} size={24} color={s.players.find((x) => x.id === me)?.color} />
                   <b>{UNITS[u.type].name}</b>
                   <small className={f.state === 'ok' ? 'muted' : 'warn'}>{STATE_ICON[f.state] || orderLabel(o, w)}{draft[u.id] ? ' •' : ''}{u.dug ? ` ⛏${u.dug}` : ''}</small>
                 </div>
               );
             })}
-            {w.air.filter((a) => a.side === mySide).map((a) => <div key={a.id} className={'wego-unit' + (a.alive ? '' : ' out')}><span className="pips">✈</span><b>{UNITS[a.type].name}</b><small className="muted">{a.alive ? 'Air strike each round' : 'Shot down'}</small></div>)}
+            {w.air.filter((a) => a.side === mySide).map((a) => <div key={a.id} className={'wego-unit' + (a.alive ? '' : ' out')}><span className="hpbar"><Icon n="air" size={13} /></span><UnitIcon type={a.type} size={24} color={s.players.find((x) => x.id === me)?.color} /><b>{UNITS[a.type].name}</b><small className="muted">{a.alive ? 'Air strike each round' : 'Shot down'}</small></div>)}
           </div>
         )}
         <div className="wego-events">

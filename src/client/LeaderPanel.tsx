@@ -8,7 +8,7 @@ import { act } from './net';
 import { bare, say, type M } from './guide/say';
 import { Podium, THEME } from './Podium';
 import { PLEDGE } from './promises';
-import { Info } from './ui-icons';
+import { Icon, Info } from './ui-icons';
 import { Cost } from './help';
 
 const T = {
@@ -34,7 +34,7 @@ export function LeaderPanel({ s, p }: { s: GameState; p: Player }) {
   const fold = (id: 'promises' | 'visits') => setOpen(open === id ? null : id);
   return (
     <div className="section leader" data-notr>
-      <h3>🎙 {say(T.title)}</h3><Info text={say(T.info)} />
+      <h3><Icon n="mic" size={14} />{say(T.title)}</h3><Info text={say(T.info)} />
       <div className="ld-top">
         <div className="ld-charm"><small>{say(T.charm)}</small><b>{Math.round(c)}</b></div>
         <div className="grow"><div className="meter ld-meter"><b style={{ width: `${Math.max(2, c)}%` }} /></div><small className={d.charm < -0.4 ? 'warnv' : ''}>{say(T.each, { n: plus(d.charm) })}</small></div>

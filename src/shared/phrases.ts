@@ -84,6 +84,9 @@ export function translator(words: Record<string, string>, rows: readonly Row[], 
     if (tip && dict.has(tip[1]) && tr(tip[2]) !== tip[2]) return `${dict.get(tip[1])}: ${tr(tip[2])}`;
     const count = text.match(/^([A-Z][a-z]+) (-?[\d.,]+)$/);
     if (count && dict.has(count[1])) return `${dict.get(count[1])} ${count[2]}`;
+    // several sentences in a row, when each of them is known
+    const parts = text.split(/(?<=[.!?]) (?=[A-Z])/);
+    if (parts.length > 1 && parts.length < 9) { const said = parts.map(tr); if (said.every((x, i) => x !== parts[i])) return said.join(extra.list === '、' ? '' : ' '); }
     return text;
   };
   function tr(text: string): string {
