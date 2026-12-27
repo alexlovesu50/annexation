@@ -1,6 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { MAP, TILES } from '../shared/map';
 import { FlatStrikes } from './FlatStrikes';
+import { clearPart } from './clear';
+import { placeParts, useLang } from './i18n';
 import { plantSites } from './plantSites';
 import type { Hit } from './holdings';
 import type { GameState, UnitType } from '../shared/types';
@@ -47,6 +49,7 @@ const Base = memo(function Base() {
 });
 
 export function MapView({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover }: MapProps) {
+  useLang();
   const [vb, setVb] = useState({ x: 0, y: 0, w: MAP.width, h: MAP.height });
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -76,20 +79,46 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
     return { x: vb.x - ox + (cx - r.left) * scale, y: vb.y - oy + (cy - r.top) * scale, scale };
   };
 
+  // glide to where these points are all in view; nothing moves when they already are, or while the map is being used
+  const glide = useRef(0), used = useRef(0);
+  const halt = () => { cancelAnimationFrame(glide.current); used.current = performance.now(); };
+  useEffect(() => () => cancelAnimationFrame(glide.current), []);
+  const look = (points: [number, number][], now: boolean) => {
+    const svg = svgRef.current;
+    if (!svg || (!now && (drag.current || performance.now() - used.current < 1000))) return;
+    const { box, clear, pad } = clearPart(svg), k = toSvg(box.left, box.top);
+    const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
+    if (l >= k.x + (clear.l + pad / 2) * k.scale && r <= k.x + (clear.r - pad / 2) * k.scale && t >= k.y + (clear.t + pad / 2) * k.scale && b <= k.y + (clear.b - pad / 2) * k.scale) return;
+    const scale = Math.max(k.scale, (r - l) / (clear.r - clear.l - 2 * pad), (b - t) / (clear.b - clear.t - 2 * pad));
+    const from = { x: k.x, y: k.y, w: box.width * k.scale, h: box.height * k.scale }, w = box.width * scale, h = box.height * scale;
+    const to = { x: (l + r) / 2 - ((clear.l + clear.r) / 2) * scale, y: (t + b) / 2 - ((clear.t + clear.b) / 2) * scale, w, h }, t0 = performance.now();
+    // no empty space above the map or below it, unless the flight goes there
+    to.y = Math.max(Math.min(t - (clear.t + pad) * scale, -clear.t * scale), Math.min(to.y, Math.max(b - (clear.b - pad) * scale, MAP.height - clear.b * scale)));
+    cancelAnimationFrame(glide.current);
+    const step = () => {
+      const f = Math.min(1, (performance.now() - t0) / 900), q = f * f * (3 - 2 * f), mix = (a: number, c: number) => a + (c - a) * q;
+      setVb({ x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w), h: mix(from.h, to.h) });
+      if (f < 1) glide.current = requestAnimationFrame(step);
+    };
+    step();
+  };
+
   const zoomAt = (x: number, y: number, f: number) => setVb((v) => {
     const w = Math.min(MAP.width * 1.5, Math.max(120, v.w * f));
     const k = w / v.w;
     return { x: x - (x - v.x) * k, y: y - (y - v.y) * k, w, h: v.h * k };
   });
   const onWheel = (e: React.WheelEvent) => {
+    halt();
     const { x, y } = toSvg(e.clientX, e.clientY);
     zoomAt(x, y, e.deltaY > 0 ? 1.25 : 0.8);
   };
-  const zoomCenter = (f: number) => zoomAt(vb.x + vb.w / 2, vb.y + vb.h / 2, f);
-  const onDown = (e: React.PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moved: false }; };
+  const zoomCenter = (f: number) => (halt(), zoomAt(vb.x + vb.w / 2, vb.y + vb.h / 2, f));
+  const onDown = (e: React.PointerEvent) => { halt(); drag.current = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moved: false }; };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d || !(e.buttons & 1)) return;
+    halt();
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (Math.abs(dx) + Math.abs(dy) > 5) d.moved = true;
     if (!d.moved) return;
@@ -134,7 +163,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
     <div className="zoomctl">
       <button className="small zbtn" onClick={() => zoomCenter(0.7)}>＋</button>
       <button className="small zbtn" onClick={() => zoomCenter(1.4)}>－</button>
-      <button className="small" onClick={() => setVb({ x: 0, y: 0, w: MAP.width, h: MAP.height })}>⤢</button>
+      <button className="small" onClick={() => { halt(); setVb({ x: 0, y: 0, w: MAP.width, h: MAP.height }); }}>⤢</button>
     </div>
     <svg ref={svgRef} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} onWheel={onWheel}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { setTimeout(() => { drag.current = null; }, 0); }}
@@ -236,13 +265,13 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
           if (battleTiles.has(t.id)) items.push(<text key="b" x={t.x - 9} y={t.y + 9} fontSize={9}>⚔</text>);
           if (nukeTiles.has(t.id)) items.push(<text key="n" x={t.x + 8} y={t.y - 6} fontSize={8} fill="#facc15">☢</text>);
           if (Object.values(ts.bunkers).some((n) => n > 0)) items.push(<text key="bk" x={t.x - 10} y={t.y - 5} fontSize={6} fill="#cbd5e1">▣</text>);
-          if (zoomed && t.kind === 'land' && !items.length) items.push(<text key="nm" x={t.x} y={t.y + 2} fontSize={6} textAnchor="middle" fill="rgba(255,255,255,.55)">{t.name.replace(' — ', ' ')}</text>);
+          if (zoomed && t.kind === 'land' && !items.length) items.push(<text key="nm" data-notr="" x={t.x} y={t.y + 2} fontSize={6} textAnchor="middle" fill="rgba(255,255,255,.55)">{(({ main, sub }) => (sub ? `${main} ${sub}` : main))(placeParts(t.name))}</text>);
           if (!items.length) return null;
           const k = markerScale(t);
           return <g key={t.id} transform={`translate(${t.x},${t.y}) scale(${k}) translate(${-t.x},${-t.y})`}>{items}</g>;
         }); })()}
       </g>
-      <FlatStrikes events={s.missileEvents} colors={colors} />
+      <FlatStrikes events={s.missileEvents} colors={colors} me={me} look={look} />
       {void me}
     </svg>
     </>

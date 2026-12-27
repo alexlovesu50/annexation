@@ -38,7 +38,7 @@ export function useFresh(events: MissileEvent[] | undefined): Strike[] {
 const OUTCOME = /^(🛡|🛰💥|☢ Detonation|☢ Radiation)/;
 /** The game as the maps show it: what a missile destroys stays until the missile is there, and so does the news of it. */
 export function useStaged(s: GameState): GameState {
-  const fresh = useFresh(s.missileEvents), before = useRef(s), holds = useRef<{ key: number; tiles: number[]; old: GameState; sat?: string; chat: number }[]>([]);
+  const fresh = useFresh(s.missileEvents), before = useRef(s), holds = useRef<{ key: number; tiles: number[]; old: GameState; sat?: string; nuke?: number; chat: number }[]>([]);
   const [, tick] = useState(0), timers = useRef<number[]>([]);
   const added = useRef<Strike[] | null>(null);
   if (added.current !== fresh) {
@@ -46,7 +46,7 @@ export function useStaged(s: GameState): GameState {
     for (const e of fresh) {
       const hit = e.leg !== 'up' && (e.kind === 'ASAT' ? e.result === 'hit' : e.stop === 1);
       const ring = [e.to, ...TILES[e.to].neighbors], tiles = !hit || e.kind === 'ASAT' ? [] : e.nuclear ? [...new Set(ring.flatMap((t) => [t, ...TILES[t].neighbors]))] : [e.to];
-      if (e.leg !== 'up') holds.current.push({ key: e.key, tiles, old: before.current, sat: e.kind === 'ASAT' && hit ? e.sat?.body.id : undefined, chat: before.current.chat.at(-1)?.id ?? 0 });
+      if (e.leg !== 'up') holds.current.push({ key: e.key, tiles, old: before.current, sat: e.kind === 'ASAT' && hit ? e.sat?.body.id : undefined, nuke: hit && e.nuclear ? e.to : undefined, chat: before.current.chat.at(-1)?.id ?? 0 });
     }
   }
   useEffect(() => {
@@ -65,7 +65,8 @@ export function useStaged(s: GameState): GameState {
       if (sat && !sats.some((x) => x.id === sat.id)) sats.push(sat);
     }
     const from = Math.min(...holds.current.map((h) => h.chat)), cut = s.chat.findIndex((m) => m.id > from && m.from === 'system' && OUTCOME.test(m.text));
-    return { ...s, tiles, units, satellites: sats, chat: cut < 0 ? s.chat : s.chat.slice(0, cut) };
+    const due = new Set(holds.current.map((h) => h.nuke)), news = s.news?.filter((n) => !(n.kind === 'nuke_strike' && n.turn === s.turn && due.has(n.tile)));
+    return { ...s, tiles, units, satellites: sats, news, chat: cut < 0 ? s.chat : s.chat.slice(0, cut) };
   }, [s, key]);
   useEffect(() => { before.current = shown; });
   return shown;

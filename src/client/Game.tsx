@@ -495,7 +495,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab !== 'command' && tab !== 'chat' && <SectionNav key={tab} id={tab} box={bodyRef} />}
             {tab === 'command' && (
               <>
-                {sel === null && <ElenaCard s={s} p={p} go={goFor} />}
+                {sel === null && <ElenaCard s={shown} p={p} go={goFor} />}
                 {sel === null && <CrisisCards s={s} p={p} />}
                 {sel === null && <TurnGuide s={s} p={p} hasSel={false} go={goFor} />}
                 {sel !== null && <TilePanel s={s} p={p} tile={sel} hit={hit?.tile === sel ? hit : null} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
@@ -512,7 +512,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab === 'science' && <SciencePanel s={s} p={p} />}
             {tab === 'assembly' && <><ReferendumInbox s={s} p={p} /><AssemblyPanel s={s} p={p} /></>}
             {tab === 'trade' && <TradePanel s={s} p={p} sel={sel} selUnits={selUnits} />}
-            {tab === 'chat' && (chatView === 'chat' ? <ChatPanel s={s} me={me} /> : <Newspaper s={s} me={me} />)}
+            {tab === 'chat' && (chatView === 'chat' ? <ChatPanel s={s} me={me} /> : <Newspaper s={shown} me={me} />)}
           </div></>}
         </div>
       </div>

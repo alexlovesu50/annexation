@@ -1,6 +1,7 @@
 // Three.js globe scene: textured earth, atmosphere, 3D unit models, animated moves and battle effects.
 import * as THREE from 'three';
 import { KEPT, watchContext } from '../revive';
+import { clearPart } from '../clear';
 import { onTouch, SHARP, Sharpness, skipFrame, watchPanels } from './pace';
 import { discsOf, heart, place, roomOf, type Disc, type Room } from './layout';
 import { pool, RIM, type Site } from './pools';
@@ -740,15 +741,14 @@ export class GlobeScene {
     // from the side (the one nearer the equator), so that the arc is seen rising and coming down
     const side = a.clone().cross(b), way = pathOf(e);
     if (side.lengthSq() > 1e-6) { side.normalize(); if ((side.y > 0) === (dir.y > 0)) side.negate(); dir.addScaledVector(side, 0.16 + a.angleTo(b) * 0.12).normalize(); }
-    this.frame(dir, Array.from({ length: 13 }, (_, i) => way(i / 12)));
+    // one that comes out of nowhere: only its last stretch, so that the land under attack stays near
+    const start = e.from >= 0 && e.leg !== 'down' ? 0 : 0.5;
+    this.frame(dir, Array.from({ length: 13 }, (_, i) => way(start + ((1 - start) * i) / 12)));
   }
   /** Flies to where all these points are seen in the part of the map that no panel covers, looking from about `dir`. */
   private frame(dir: THREE.Vector3, points: THREE.Vector3[]) {
-    const box = this.renderer.domElement.getBoundingClientRect(), panel = document.querySelector('.main > .side')?.getBoundingClientRect(), bar = parseFloat(getComputedStyle(this.host).getPropertyValue('--top-h')) || 0;
-    const clear = { l: 0, r: box.width, t: bar, b: box.height };
-    if (panel && panel.width && panel.height) { if (panel.width > box.width * 0.8) clear.b = panel.top - box.top; else clear.r = panel.left - box.left; }
-    if (clear.b - clear.t < 120 || clear.r - clear.l < 120) Object.assign(clear, { l: 0, r: box.width, t: 0, b: box.height });
-    const cam = this.camera.clone(), pad = Math.min(48, (clear.r - clear.l) * 0.11), most = this.controls.maxDistance - 0.1, v = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+    const { box, clear, pad } = clearPart(this.host);
+    const cam = this.camera.clone(), most = this.controls.maxDistance - 0.1, v = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
     let to = dir.clone(), dist = 1.7;
     for (; dist <= most; dist += 0.12) {
       to = dir.clone(); let fits = false;

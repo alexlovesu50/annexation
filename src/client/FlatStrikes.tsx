@@ -50,13 +50,19 @@ function burst(g: Element, [x, y]: P, r: number, color = '#ff9a3c') {
 }
 const pop = (g: Element, [x, y]: P) => { const c = el(g, 'circle', { cx: x, cy: y, r: 3, fill: '#fff3cf' }); (c as SVGElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }); };
 
+/** The arc of a flight; `over`: how far past the edge of the map it goes, to come in again at the other side. */
+function course(e: Strike): { arc: Arc; over: number; seen: boolean } {
+  const to = spot(e.to), seen = e.from >= 0 && e.leg !== 'down', a: P = seen ? spot(e.from) : [to[0], Math.min(to[1] - 45, Math.max(0, to[1] - 90))];
+  // the short way round the world
+  const W = MAP.width, dx = to[0] - a[0], over = seen && Math.abs(dx) > W / 2 ? -Math.sign(dx) * W : 0, b: P = e.leg === 'up' ? [a[0] + 14, a[1] - 110] : [to[0] + over, to[1]];
+  const far = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return { over, seen, arc: { a, b, c: seen && e.leg !== 'up' ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - Math.min(150, 14 + far * 0.32)] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] } };
+}
+
 function fly(root: Element, e: Strike, colors: Record<string, string>) {
   // zoomed out, everything is drawn larger so that it can still be seen
   const z = Math.min(2.6, Math.max(0.7, ((root.closest('svg') as SVGSVGElement | null)?.viewBox.baseVal.width ?? 500) / 480));
-  const g = el(root, 'g', {}), to = spot(e.to), seen = e.from >= 0 && e.leg !== 'down', a: P = seen ? spot(e.from) : [to[0], to[1] - 90];
-  // the short way round the world: past the edge of the map it goes on at the other side
-  const W = MAP.width, dx = to[0] - a[0], over = seen && Math.abs(dx) > W / 2 ? -Math.sign(dx) * W : 0, b: P = e.leg === 'up' ? [a[0] + 14, a[1] - 110] : [to[0] + over, to[1]];
-  const far = Math.hypot(b[0] - a[0], b[1] - a[1]), arc: Arc = { a, b, c: seen && e.leg !== 'up' ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - Math.min(150, 14 + far * 0.32)] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+  const g = el(root, 'g', {}), to = spot(e.to), W = MAP.width, { arc, over, seen } = course(e), a = arc.a;
   if (over) { const id = `strike${e.key}`; g.id = id; el(root, 'use', { href: `#${id}`, transform: `translate(${-over},0)` }); }
   const main = rocket(g, arc, colors[e.owner] ?? '#fff', (e.kind === 'ICBM' ? 1.35 : 1.1) * z, e.nuclear ? '#ffd9a0' : '#e6ebf2');
   const tries = e.tries.map((x, i) => {
@@ -86,8 +92,15 @@ function fly(root: Element, e: Strike, colors: Record<string, string>) {
   step();
 }
 
-export function FlatStrikes({ events, colors }: { events: MissileEvent[] | undefined; colors: Record<string, string> }) {
+/** `look`: called with the points of the flight that concerns this player; `now`: their own launch, so the map turns to it at once. */
+export function FlatStrikes({ events, colors, me, look }: { events: MissileEvent[] | undefined; colors: Record<string, string>; me: string; look: (points: [number, number][], now: boolean) => void }) {
   const g = useRef<SVGGElement>(null), fresh = useFresh(events);
+  useEffect(() => {
+    const mine = fresh.find((e) => e.owner === me && e.leg !== 'up'), e = mine ?? fresh.find((x) => x.victim === me);
+    if (!e) return;
+    const { arc, over } = course(e);
+    look(over ? [[0, arc.a[1]], [MAP.width, arc.b[1]]] : Array.from({ length: 9 }, (_, i) => at(arc, i / 8)), !!mine);
+  }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { for (const e of fresh) setTimeout(() => { if (g.current) fly(g.current, e, colors); }, e.wait * 1000); }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   return <g ref={g} pointerEvents="none" />;
 }
