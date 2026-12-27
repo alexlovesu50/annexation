@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { clientIp, createBudget, createLimiter, createOn, roomCode, seatOf } from './guard';
 import { addPlayer, applyAction, createGame, redactFor, removePerson, tick } from '../shared/engine';
+import { closeBook } from '../shared/engine/annals';
 import { grantOldWarheads } from '../shared/engine/warhead';
 import { seedAlarms } from '../shared/engine/arsenal';
 import { botAction, botFallback } from '../shared/bot';
@@ -38,6 +39,8 @@ function load() {
     // the old red-orange looked like the orange slot: repaint it red
     for (const r of rooms.values()) for (const p of Object.values(r.state.players ?? {})) if ((p as { color?: string }).color === OLD_RED) (p as { color: string }).color = PLAYER_COLORS[0];
     for (const r of rooms.values()) if (r.state.players) { grantOldWarheads(r.state); seedAlarms(r.state); }
+    // games that ended before there was a celebration and a look back get theirs now
+    for (const r of rooms.values()) if (r.state.phase === 'gameover' && !r.state.finale) try { closeBook(r.state, r.seen); } catch (e) { console.error('Could not close the book of', r.state.id, e); }
     console.log(`Loaded ${rooms.size} rooms`);
     setTimeout(() => { for (const id of rooms.keys()) scheduleBots(id); }, 1000);
   } catch (e) { console.error('Could not load rooms', e); }

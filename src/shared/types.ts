@@ -257,6 +257,7 @@ export interface ChronTurn { turn: number; idx: Record<string, number>; own: [ti
 export interface Finale {
   turn: number; at: number; order: string[]; power: Record<string, number>; figures: Record<StandingKey, Record<string, number>>; calm: Record<string, number>;
   badges: Record<string, Badge[]>; traits: Record<string, Traits>; top: NewsItem[];
+  since?: number;   // the first turn whose map and power were written down, in a game older than the annals
 }
 export interface BriefFigures { stability: number; inflation: number; approval: number; weariness: number; cities: number; gdp: number; rel: Record<string, number> }
 /** The nation's own figures a turn ago and now; why stability moved, what pushed prices, and why each relation changed. */

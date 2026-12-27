@@ -21,6 +21,8 @@ const T = {
   tabs: { result: ['Result', '결과', 'Итог', '结果'], ranks: ['Rankings', '순위', 'Рейтинг', '排名'], recap: ['Look back', '돌아보기', 'Как это было', '回顾'] },
   victor: ['Victory', '승리', 'Победа', '胜利'], nobody: ['Nobody won', '승자 없음', 'Победителя нет', '无人获胜'],
   place: ['You finished in place {n} of {m}', '{m}개국 중 {n}위로 마쳤어요', 'Ваше место: {n} из {m}', '你在{m}国中名列第{n}'],
+  old: ['This game began before maps were kept turn by turn: here are the news of the time, on the map of turn {n}.', '턴별 지도를 기록하기 전에 치른 턴이에요. 그때 소식을 {n}턴의 지도 위에 보여드려요.', 'Этот ход сыгран до того, как карты стали сохраняться: новости того времени показаны на карте хода {n}.', '该回合早于逐回合保存地图，以下新闻显示在第{n}回合的地图上。'],
+  results: ['See the results', '결과 보기', 'Итоги игры', '查看结果'],
   youwon: ['You won!', '우승을 축하해요!', 'Вы победили!', '恭喜你获胜！'],
   turns: ['Turns', '걸린 턴', 'Ходов', '回合'], battles: ['Battles won', '이긴 전투', 'Выиграно боёв', '战斗胜利'], treaties: ['Treaties', '맺은 조약', 'Договоров', '缔结条约'], calm: ['Stability', '안정도', 'Стабильность', '稳定度'], power: ['National power', '종합 국력', 'Мощь державы', '综合国力'],
   leaders: ['The leaders', '지도자들', 'Лидеры', '各国领袖'], moments: ['The moments that made it', '이 게임의 결정적 순간', 'Решающие моменты', '决定性时刻'],
@@ -43,12 +45,14 @@ type Tab = 'result' | 'ranks' | 'recap';
 const place = (f: Record<string, number>, id: string) => 1 + Object.values(f).filter((v) => v > f[id]).length;
 const num = (v: number) => (v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 100 ? Math.round(v).toLocaleString('en') : String(Math.round(v * 10) / 10));
 
-export function Finale({ s, me, start, onClose }: { s: GameState; me: string; start: Tab; onClose: () => void }) {
-  const [tab, setTab] = useState<Tab>(start), [at, setAt] = useState<number | null>(null);
+export function Finale({ s, me, onClose }: { s: GameState; me: string; onClose: () => void }) {
+  const [tab, setTab] = useState<Tab>('result'), [at, setAt] = useState<number | null>(null), [cheer, setCheer] = useState(s.winner === me);
   useBack(true, onClose);
+  useBack(cheer, () => setCheer(false));
   const f = s.finale, body = useRef<HTMLDivElement>(null);
   useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [tab]);
   if (!f) return null;
+  if (cheer) return createPortal(<Cheer s={s} me={me} go={(x) => { setTab(x); setCheer(false); }} />, document.body);
   return createPortal(
     <div className="finale" role="dialog" aria-label={say(T.tabs[tab])} data-notr>
       <header className="fin-bar">
@@ -57,7 +61,7 @@ export function Finale({ s, me, start, onClose }: { s: GameState; me: string; st
         <button className="small" onClick={leaveRoom}>{say(T.home)}</button>
       </header>
       <div className="fin-body" ref={body}>
-        {tab === 'result' && <Result s={s} me={me} party={start === 'result'} look={(turn) => { setAt(turn); setTab('recap'); }} />}
+        {tab === 'result' && <Result s={s} me={me} look={(turn) => { setAt(turn); setTab('recap'); }} />}
         {tab === 'ranks' && <Ranks s={s} me={me} />}
         {tab === 'recap' && <Recap s={s} me={me} at={at} />}
       </div>
@@ -68,7 +72,26 @@ const Dot = ({ p }: { p?: Player }) => <i className="fin-dot" style={{ backgroun
 const useNations = (s: GameState) => useMemo(() => new Map(s.players.map((p) => [p.id, p])), [s.players]);
 
 // ---------- the result ----------
-function Result({ s, me, party, look }: { s: GameState; me: string; party: boolean; look: (turn: number) => void }) {
+/** You won: the whole screen is yours for a moment. */
+function Cheer({ s, me, go }: { s: GameState; me: string; go: (tab: Tab) => void }) {
+  const f = s.finale!, p = s.players.find((x) => x.id === me)!, badges = (f.badges[me] ?? []).slice(0, 4);
+  return (
+    <div className="cheer" role="dialog" aria-label={say(T.youwon)} style={{ ['--c' as string]: p.color }} data-notr>
+      <i className="ch-rays" aria-hidden />
+      <Fireworks color={p.color} big />
+      <div className="ch-body">
+        <Laurel />
+        <small>{say(T.victor)}</small>
+        <h1>{say(T.youwon)}</h1>
+        <p className="ch-who"><Dot p={p} />{bare(p.name)} · {say(T.turn, { n: f.turn })}</p>
+        {s.winReason && <p>{tr(s.winReason)}</p>}
+        <ul>{badges.map((b) => <li key={b.id}><Medal id={b.id} size={54} /><b>{say(BADGE[b.id].name)}</b></li>)}</ul>
+        <div className="ch-go"><button className="primary" onClick={() => go('result')}>🏆 {say(T.results)}</button><button onClick={() => go('recap')}>▶ {say(T.tabs.recap)}</button></div>
+      </div>
+    </div>
+  );
+}
+function Result({ s, me, look }: { s: GameState; me: string; look: (turn: number | null) => void }) {
   const f = s.finale!, by = useNations(s), w = s.winner ? by.get(s.winner) : undefined, account = useAccount();
   const signed = (id: string) => (s.treaties ?? []).filter((t) => t.parties.includes(id) && t.from !== undefined).length;
   const stats: [string, string][] = w ? [
@@ -79,7 +102,7 @@ function Result({ s, me, party, look }: { s: GameState; me: string; party: boole
   return (
     <>
       <section className="fin-hero" style={{ ['--c' as string]: w?.color ?? '#8a8f98' }}>
-        {w && party && <Fireworks color={w.color} />}
+        {w && <Fireworks color={w.color} />}
         <div className="fin-crown">
           <Laurel />
           <small>{w ? say(T.victor) : say(T.nobody)}</small>
@@ -88,6 +111,7 @@ function Result({ s, me, party, look }: { s: GameState; me: string; party: boole
           {mine > 0 && <p className="fin-mine">{s.winner === me ? say(T.youwon) : say(T.place, { n: mine, m: f.order.length })}</p>}
         </div>
         {w && <dl className="fin-stats">{stats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+        {(s.chron?.length ?? 0) > 1 && <button className="fin-look" onClick={() => look(null)}>▶ {say(T.tabs.recap)}</button>}
       </section>
       <section className="fin-sec">
         <h2>{say(T.leaders)}</h2>
@@ -131,8 +155,8 @@ function Laurel() {
     <path d="M0-20l5.500 11.500 12.500 1.700-9.200 8.700 2.300 12.500L0 8.300l-11.100 6.100 2.300-12.500-9.200-8.700 12.500-1.700z" fill="currentColor" /></svg>;
 }
 
-/** Fireworks over the winner's name: ten seconds, then the sky is quiet again. */
-function Fireworks({ color }: { color: string }) {
+/** Fireworks over the winner's name: ten seconds, then the sky is quiet again. `big`: the whole screen, longer, with confetti. */
+function Fireworks({ color, big }: { color: string; big?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current, g = cv?.getContext('2d');
@@ -141,15 +165,29 @@ function Fireworks({ color }: { color: string }) {
     cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
     type P = { x: number; y: number; vx: number; vy: number; life: number; max: number; c: string; r: number };
     let ps: P[] = [], last = performance.now(), next = 0, raf = 0;
-    const t0 = last, tones = [color, '#ffe2a0', '#fff6df', '#f0b429'];
+    const t0 = last, long = big ? 18 : 10, small = W < 600, tones = [color, '#ffe2a0', '#fff6df', '#f0b429'];
     const burst = () => {
       const x = W * (0.12 + 0.76 * Math.random()), y = H * (0.1 + 0.36 * Math.random()), c = tones[Math.floor(Math.random() * tones.length)], n = W < 600 ? 46 : 80, v = (W < 600 ? 95 : 150) * (0.8 + 0.4 * Math.random());
       for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI + Math.random() * 0.1, k = v * (Math.random() < 0.6 ? 0.85 + 0.15 * Math.random() : 0.2 + 0.65 * Math.random()); ps.push({ x, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k, life: 0, max: 1.3 + Math.random() * 0.9, c: Math.random() < 0.2 ? '#fff6df' : c, r: 0.9 + Math.random() * 0.9 }); }
     };
+    // paper from both sides, then a light fall from above
+    type C = { x: number; y: number; vx: number; vy: number; a: number; s: number; c: string; r: number };
+    let cs: C[] = [], fall = 0;
+    const paper = ['#f0b429', '#ffe2a0', '#ffffff', color, '#e5484d', '#4aa3ff', '#46c28e'], piece = (x: number, y: number, vx: number, vy: number): C => ({ x, y, vx, vy, a: Math.random() * 6.3, s: 2 + Math.random() * 6, c: paper[Math.floor(Math.random() * paper.length)], r: (small ? 3.4 : 4.6) + Math.random() * 3 });
+    if (big) for (let i = 0; i < (small ? 90 : 170); i++) { const side = i % 2; cs.push(piece(side ? W + 6 : -6, H * (0.66 + 0.12 * Math.random()), (side ? -1 : 1) * (0.15 + Math.random()) * Math.min(W, 1200) * 0.8, -(0.45 + Math.random()) * H * 0.85)); }
+    const papers = (dt: number, t: number) => {
+      if (t > 1.5 && t < long - 3 && t > fall && cs.length < 220) { cs.push(piece(Math.random() * W, -10, 0, 40)); fall = t + (small ? 0.09 : 0.05); }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.95;
+      for (const p of cs) {
+        const drag = Math.exp(-1.5 * dt); p.vx *= drag; p.vy = p.vy * drag + 170 * dt; p.a += p.s * dt; p.x += (p.vx + 22 * Math.sin(p.a * 0.6)) * dt; p.y += p.vy * dt;
+        g.save(); g.translate(p.x, p.y); g.rotate(p.a * 0.5); g.scale(1, Math.cos(p.a)); g.fillStyle = p.c; g.fillRect(-p.r / 2, -p.r, p.r, p.r * 2); g.restore();
+      }
+      cs = cs.filter((p) => p.y < H + 20);
+    };
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000), t = (now - t0) / 1000;
       last = now;
-      if (t < 10 && t > next) { burst(); next = t + 0.35 + Math.random() * 0.7; }
+      if (t < long && t > next) { burst(); if (big && t < 3 && !small) burst(); next = t + (big ? 0.25 : 0.35) + Math.random() * (big ? 0.5 : 0.7); }
       g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
       for (const p of ps) {
         p.life += dt; const drag = Math.exp(-1.7 * dt); p.vx *= drag; p.vy = p.vy * drag + 42 * dt;
@@ -158,12 +196,13 @@ function Fireworks({ color }: { color: string }) {
         g.beginPath(); g.moveTo(x - p.vx * 0.09, y - p.vy * 0.09); g.lineTo(x, y); g.stroke();
         p.x = x; p.y = y;
       }
+      if (big) papers(dt, t);
       g.globalAlpha = 1; ps = ps.filter((p) => p.life < p.max);
-      if (t < 10 || ps.length) raf = requestAnimationFrame(step); else g.clearRect(0, 0, W, H);
+      if (t < long || ps.length || cs.length) raf = requestAnimationFrame(step); else g.clearRect(0, 0, W, H);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [color]);
+  }, [color, big]);
   return <canvas ref={ref} className="fin-sky" aria-hidden />;
 }
 
@@ -218,6 +257,8 @@ function Recap({ s, me, at }: { s: GameState; me: string; at: number | null }) {
     if (v && t !== undefined && v.scrollWidth > v.clientWidth + 4) v.scrollTo({ left: (TILES[t].x / 2160) * v.scrollWidth - v.clientWidth / 2, behavior: 'smooth' });
   }, [c, i]);
   if (!c) return null;
+  // in a game older than the annals only some turns know how strong everybody was
+  const known = chron.filter((x) => Object.keys(x.idx).length), here = known.findIndex((x) => x.turn >= c.turn), old = c.turn < (s.finale!.since ?? 0);
   const moved = i ? c.own.length : 0, y = Math.floor((c.turn - 1) / 4) + 1, q = ((c.turn - 1) % 4) + 1;
   return (
     <div className="recap">
@@ -234,9 +275,10 @@ function Recap({ s, me, at }: { s: GameState; me: string; at: number | null }) {
       <div className="rc-cols">
         <section className="fin-sec rc-news">
           {c.news.length ? <ul>{c.news.map((n, k) => <li key={`${c.turn}.${k}`}><Story s={s} n={n} /></li>)}</ul> : <p className="muted">{say(T.quiet)}</p>}
+          {old && <p className="muted">{say(T.old, { n: s.finale!.since! })}</p>}
           {moved > 0 && <p className="muted">{say(T.taken, { n: moved })}</p>}
         </section>
-        <section className="fin-sec"><h2>{say(T.course)}</h2><Course s={s} chron={chron} i={i} go={go} me={me} /></section>
+        {known.length > 1 && <section className="fin-sec"><h2>{say(T.course)}</h2><Course s={s} chron={known} i={Math.max(0, here)} go={(k) => go(chron.indexOf(known[Math.max(0, Math.min(known.length - 1, k))]))} me={me} /></section>}
       </div>
     </div>
   );

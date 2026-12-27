@@ -108,3 +108,25 @@ describe('a person\'s character', () => {
     expect(() => again.addGame(key, game())).not.toThrow();
   });
 });
+
+describe('a game that ended before the annals were kept', () => {
+  it('still gets its celebration and a look back told from the news', () => {
+    const s = setupTwoPlayer();
+    s.turn = 9; s.chron = undefined; s.finale = undefined;
+    for (const p of s.players) p.deeds = undefined;
+    const tile = s.tiles.findIndex((t) => t.cities.p2);
+    s.news = [{ turn: 3, kind: 'battle', a: 'p1', b: 'p2', tile, tone: 1, tag: 'attack' }, { turn: 5, kind: 'battle', a: 'p1', b: 'p2', tile, tone: 1, tag: 'defence' }, { turn: 9, kind: 'fallen', a: 'p2', b: 'p1', tone: -1 }];
+    s.phase = 'gameover'; s.winner = 'p1';
+    closeBook(s, 1234);
+    expect(s.finale).toMatchObject({ at: 1234, since: 9 });
+    expect(s.chron!.map((c) => c.turn)).toEqual([3, 5, 9]);
+    expect(replay(s.chron!, s.tiles.length, 1)).toEqual(ownersOf(s)); expect(replay(s.chron!, s.tiles.length)).toEqual(ownersOf(s));
+    expect(s.players.find((p) => p.id === 'p1')!.deeds).toMatchObject({ attacks: 1, held: 1 });
+    expect(s.finale!.badges.p1[0].id).toBe('champion');
+    expect(s.finale!.top.length).toBe(3);
+  });
+  it('a game kept from the start is left as it was', () => {
+    const s = setupTwoPlayer(); s.turn = 1; s.winner = 'p1'; closeBook(s);
+    expect(s.finale!.since).toBeUndefined(); expect(s.chron![0].turn).toBe(0);
+  });
+});

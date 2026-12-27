@@ -143,7 +143,7 @@ async function play(sc: Scene) {
 async function begin() {
   ensure();
   // not awaited: until the browser allows sound the promise stays open; what is queued meanwhile starts when it does
-  if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {});
+  if (ctx && ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => {});
   await play(wanted);
   if (all) loadAllMusic();
 }
@@ -159,10 +159,15 @@ let armed = false;
 export function armMusic() {
   if (armed) return;
   armed = true;
-  const wake = () => { if (prefs.on && (!voice || ctx?.state !== 'running')) void begin(); };
+  const wake = () => { if (!document.hidden && prefs.on && (!voice || ctx?.state !== 'running')) void begin(); };
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, wake, { capture: true, passive: true });
-  // Phones and some browsers suspend the audio when the screen locks or the tab is hidden; wake it up again.
-  document.addEventListener('visibilitychange', () => { if (ctx && document.visibilityState === 'visible') wake(); });
+  // Whoever leaves the game (Home, Back, another app or tab, a locked screen) leaves the music too: it stops at once and
+  // goes on from the same bar when they come back. The audio clock stands still meanwhile, so nothing queued is lost.
+  const still = () => { if (ctx) void ctx.suspend().catch(() => {}); }, back = () => { if (ctx && !document.hidden) wake(); };
+  document.addEventListener('visibilitychange', () => (document.hidden ? still() : back()));
+  window.addEventListener('pagehide', still);
+  window.addEventListener('pageshow', back);
+  document.addEventListener('freeze', still);
 }
 /** For checking from the console: what is playing and queued. */
 (window as unknown as { __music: () => unknown }).__music = () => ({ scene, wanted, state: ctx?.state, loaded: [...buffers.keys()], queue: voice?.passes.map((x) => [x.file, +(x.began - (ctx?.currentTime ?? 0)).toFixed(1)]) ?? [], sources: voice?.passes.length ?? 0, on: prefs.on, vol: prefs.vol });

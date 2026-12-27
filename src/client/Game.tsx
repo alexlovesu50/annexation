@@ -361,10 +361,10 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     goTo(g);
   };
   const [book, setBook] = useState(false);
-  // the end: the celebration when it happens before your eyes, the look back when a finished game is opened again
-  const [ending, setEnding] = useState<'result' | 'recap' | null>(() => (s.finale ? 'recap' : null)), over = useRef(!!s.finale);
-  useEffect(() => { if (s.finale && !over.current) { over.current = true; setOpenBattle(null); setEnding('result'); } }, [s.finale]);
-  useEffect(() => { const h = () => setEnding('result'); window.addEventListener('annex:finale', h); return () => window.removeEventListener('annex:finale', h); }, []);
+  // the end: the celebration, when it happens before your eyes and whenever a finished game is opened again
+  const [ending, setEnding] = useState(!!s.finale), over = useRef(!!s.finale);
+  useEffect(() => { if (s.finale && !over.current) { over.current = true; setOpenBattle(null); setEnding(true); } }, [s.finale]);
+  useEffect(() => { const h = () => setEnding(true); window.addEventListener('annex:finale', h); return () => window.removeEventListener('annex:finale', h); }, []);
   useEffect(() => { const h = () => setBook(true); window.addEventListener('annex:handbook', h); return () => window.removeEventListener('annex:handbook', h); }, []);
   const kept = useKept(), opening = !kept.story && (s.phase.startsWith('setup') || s.turn <= 1) && s.phase !== 'gameover';
   const toastFrom = useRef<number | null>(null);
@@ -517,7 +517,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       </div>
       {unitGuide && <UnitGuide start={unitGuide.start} color={p.color} onClose={() => setUnitGuide(null)} />}
       {book && <Suspense fallback={null}><Handbook s={s} p={p} go={goFor} onClose={() => setBook(false)} /></Suspense>}
-      {ending && <Suspense fallback={null}><Finale s={s} me={me} start={ending} onClose={() => setEnding(null)} /></Suspense>}
+      {ending && <Suspense fallback={null}><Finale s={s} me={me} onClose={() => setEnding(false)} /></Suspense>}
       {opening && <Story s={s} p={p} onDone={(guide) => { if (guide === false) muteTips(); keep({ story: true, guide: guide ?? !playedBefore() ? 'on' : 'over' }); }} />}
       <Tutorial id="welcome" />
       {s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}

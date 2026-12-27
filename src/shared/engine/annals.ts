@@ -78,11 +78,31 @@ export function chronicle(s: GameState, turn: number) {
   const c = (s.chron ??= []);
   if (c.length && c[c.length - 1].turn >= turn) return;
   const was = replay(c, s.tiles.length), own = ownersOf(s).flatMap((o, t) => (o !== was[t] ? [[t, o] as [number, string]] : []));
-  const news = (s.news ?? []).filter((n) => n.turn === turn && weight(n) > 0).sort((a, b) => weight(b) - weight(a));
-  // three battles tell as much as ten
-  const kinds: Record<string, number> = {}, told = news.filter((n) => (kinds[n.kind] = (kinds[n.kind] ?? 0) + 1) <= 3).slice(0, 6);
-  c.push({ turn, idx: powerOf(figuresOf(s)), own, news: told });
+  c.push({ turn, idx: powerOf(figuresOf(s)), own, news: storiesOf(s, turn) });
 }
+/** The stories of a turn worth telling again. */
+function storiesOf(s: GameState, turn: number): NewsItem[] {
+  // three battles tell as much as ten
+  const kinds: Record<string, number> = {};
+  return (s.news ?? []).filter((n) => n.turn === turn && weight(n) > 0).sort((a, b) => weight(b) - weight(a)).filter((n) => (kinds[n.kind] = (kinds[n.kind] ?? 0) + 1) <= 3).slice(0, 6);
+}
+/** A game begun before the annals were kept: its earlier turns are told from the news, and so is what the nations did.
+ *  Returns the first turn that was written down in full, or undefined if all of them were. */
+function recall(s: GameState): number | undefined {
+  const c = s.chron!, first = c[0].turn, counted = s.players.some((p) => p.deeds);
+  if (first <= 0) return undefined;
+  const old = [...new Set((s.news ?? []).map((n) => n.turn))].filter((t) => t < first).sort((a, b) => a - b).map((turn): ChronTurn => ({ turn, idx: {}, own: [], news: storiesOf(s, turn) }));
+  if (old.length) { old[0].own = c[0].own; c[0].own = []; c.unshift(...old); }   // the oldest map there is stands for all of them
+  for (const n of s.news ?? []) {
+    if (n.turn >= first && counted) continue;
+    if (n.kind === 'battle' && n.tag === 'attack') { deed(s, n.a, 'attacks'); }
+    if (n.kind === 'battle' && n.tag === 'defence') { deed(s, n.a, 'held'); if (n.b) deed(s, n.b, 'attacks'); }
+    const k = TOLD[n.kind];
+    if (k) deed(s, n.a, k);
+  }
+  return first;
+}
+const TOLD: Record<string, DeedKey> = { nuke_strike: 'nukes', nuke_test: 'tests', speech: 'speeches', visit: 'visits', launch: 'sats' };
 
 // ---------- the end ----------
 const sat = (x: number) => Math.round(100 * (1 - Math.exp(-x)));
@@ -134,10 +154,11 @@ function award(s: GameState, f: ReturnType<typeof figuresOf>, power: Record<stri
   for (const p of ps) if (!out[p.id].length) out[p.id].push({ id: 'steady', n: Math.max(0, ...chron.filter((c) => (c.idx[p.id] ?? 0) > 0).map((c) => c.turn), p.alive ? s.turn : 0) });
   return out;
 }
-/** Closes the book: called once, when the game is over. */
-export function closeBook(s: GameState) {
+/** Closes the book: called once, when the game is over (`at`), or later for a game that ended before there was one. */
+export function closeBook(s: GameState, at = Date.now()) {
   if (s.finale) return;
   chronicle(s, s.turn);
+  const since = recall(s);
   const f = figuresOf(s), power = powerOf(f), ps = people(s);
   // a fallen nation is ranked by how long it held out
   const lived = (id: string) => Math.max(0, ...(s.chron ?? []).filter((c) => (c.idx[id] ?? 0) > 0).map((c) => c.turn));
@@ -147,6 +168,6 @@ export function closeBook(s: GameState) {
   for (const n of (s.chron ?? []).flatMap((c) => c.news).sort((a, b) => weight(b) - weight(a) || a.turn - b.turn)) {
     if (top.length < 8 && weight(n) >= 4 && top.filter((x) => x.turn === n.turn).length < 2 && top.filter((x) => x.kind === n.kind).length < 3 && top.filter((x) => third(x) === third(n)).length < 3) top.push(n);
   }
-  s.finale = { turn: s.turn, at: Date.now(), order, power, figures: f, calm: Object.fromEntries(ps.map((p) => [p.id, Math.round(stabilityOf(p))])),
+  s.finale = { turn: s.turn, at, since, order, power, figures: f, calm: Object.fromEntries(ps.map((p) => [p.id, Math.round(stabilityOf(p))])),
     badges: award(s, f, power), traits: Object.fromEntries(ps.map((p) => [p.id, traitsOf(s, p)])), top: top.sort((a, b) => a.turn - b.turn) } satisfies Finale;
 }
