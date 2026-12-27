@@ -52,6 +52,7 @@ export const ROWS: Row[] = [
   ["· {#a}/{#b} sorties used", "· 출격 {#a}/{#b} 사용"],
   ["Hit-to-kill interceptor, {#n}% · uses a salvo", "직접 충돌 요격, {#n}% · 일제사격 1회 사용"],
   ["Finished · {A} won", "종료 · {A} 승리"],
+  ["Turn {#n} · your nation fell", "{#n}턴 · 우리 나라는 멸망했어요"],
   ["Finished", "종료"],
   ["· attack from the north", "· 북쪽에서 공격"],
   ["· attack from the east", "· 동쪽에서 공격"],

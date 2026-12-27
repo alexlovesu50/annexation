@@ -3,8 +3,10 @@ import { useSyncExternalStore } from 'react';
 import type { GameState, Player } from '../../shared/types';
 import type { Said } from './brief';
 import { CHAPTERS, type Chapter, type Goal } from './chapters';
+import type { AideId } from './aides';
+import type { PathId } from '../../shared/paths';
 
-interface Kept { story?: boolean; guide?: 'on' | 'over'; game?: string; done?: string[]; brief?: boolean; said?: Said }
+interface Kept { story?: boolean; guide?: 'on' | 'over'; game?: string; done?: string[]; brief?: boolean; said?: Said; aide?: AideId; aim?: PathId; office?: boolean }
 const KEY = 'annex.elena';
 let kept: Kept = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Kept; } catch { return {}; } })();
 const subs = new Set<() => void>();
@@ -13,7 +15,7 @@ export function keep(x: Partial<Kept>) {
   try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* private mode */ }
   subs.forEach((f) => f());
 }
-export const useKept = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => kept);
+export const useKept = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => kept, () => kept);
 
 const nameOf = (c: number, g: Goal) => `${c}.${g.id}`;
 /** Ticks off what the state shows to be done. What was done in another game counts for that game only. */

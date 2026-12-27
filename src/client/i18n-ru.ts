@@ -2468,6 +2468,7 @@ export const ROWS: Row[] = [
   ["· {#a}/{#b} sorties used", "· вылеты {#a}/{#b}"],
   ["Hit-to-kill interceptor, {#n}% · uses a salvo", "Кинетический перехват, {#n}% · тратит залп"],
   ["Finished · {A} won", "Закончена · победитель: {A}"],
+  ["Turn {#n} · your nation fell", "Ход {#n} · ваша страна пала"],
   ["Finished", "Закончена"],
   ["· attack from the north", "· атака с севера"],
   ["· attack from the east", "· атака с востока"],

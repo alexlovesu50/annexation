@@ -8,6 +8,8 @@ import { setTheme, useTheme } from './theme';
 import { RejoinLink } from './RejoinLink';
 import { useAccount } from './account';
 import { DeleteAccount, PrivacyLink } from './Safety';
+import { Aides } from './guide/Inauguration';
+import { O } from './guide/office';
 import { HOWTO, SETTING, SETTING_TEXT, say } from './guide/say';
 import { keep, useKept } from './guide/state';
 
@@ -73,6 +75,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
         {onHelp && (
           <section>
             <h4>❓ {'Help'}</h4>
+            <div className="setaide" data-notr><span>{say(O.who)}</span><Aides /></div>
             <label className="setrow" data-notr>
               <span className="grow">{say(SETTING)}<small className="muted">{say(SETTING_TEXT)}</small></span>
               <input type="checkbox" className="switch" checked={reports} onChange={(e) => keep({ brief: e.target.checked })} />

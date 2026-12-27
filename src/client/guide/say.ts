@@ -1,6 +1,7 @@
 /** Texts of the chief of staff: every line is written in the four languages side by side, so nothing here goes through
  *  the on-screen translator (its panels carry data-notr). */
-import type { BotStyle } from '../../shared/types';
+import { UNIT_ORDER, kitStacks } from '../../shared/data';
+import type { BotStyle, GameSettings } from '../../shared/types';
 import { getLang, particles, type Lang } from '../i18n';
 
 export type M = readonly [en: string, ko: string, ru: string, zh: string];
@@ -13,7 +14,6 @@ export function say(m: M, v?: Vars) {
 /** Computer nations are called "AI Atlas": the chief of staff leaves the "AI" out. */
 export const bare = (name?: string) => (name ?? '').replace(/^AI\s+/, '');
 
-export const ELENA: M = ['Elena', '엘레나', 'Елена', '埃琳娜'];
 export const ROLE: M = ['Chief of staff', '비서실장', 'Глава аппарата', '幕僚长'];
 export const BOT_BLURB: Record<BotStyle, M> = {
   neutral: ['Avoids friction, trades generously and accepts peace. Only strikes back at nations that attack it.', '다툼을 피하고 후하게 거래하며 평화 제안을 받아들여요. 공격받을 때만 반격해요.', 'Избегает трений, щедро торгует и принимает мир. Отвечает только тем, кто напал.', '避免摩擦，交易慷慨，接受和平。只反击进攻自己的国家。'],
@@ -39,6 +39,11 @@ export const SCENE: Record<'standard' | 'young' | 'eve' | 'builders' | 'crowded'
   builders: { icon: '🏗️', name: ['Age of peace', '평화의 시대', 'Мирная эпоха', '和平年代'], about: ['Many cities, full stores and not one soldier.', '도시와 자원은 넉넉한데 군대는 하나도 없어요.', 'Много городов и запасов, но ни одного солдата.', '城市众多，资源充足，却没有一兵一卒。'] },
   crowded: { icon: '🧩', name: ['Crowded world', '붐비는 세계', 'Тесный мир', '拥挤的世界'], about: ['Independent nations lie in between: win them over or take them.', '독립국이 사이사이에 있어요. 내 편으로 만들거나 차지하세요.', 'Между вами независимые страны: склоните их на свою сторону или захватите.', '各国之间有独立国家：拉拢或夺取。'] },
 };
+/** What each nation starts with in a scenario, in one line. */
+export function sceneFacts({ kit, independents }: GameSettings) {
+  const stacks = kitStacks(kit);
+  return say(LOBBY.facts, { l: stacks.length, c: stacks.reduce((n, x) => n + x, 0), u: UNIT_ORDER.reduce((n, u) => n + (kit.units[u] ?? 0), 0) }) + (independents ? say(LOBBY.plus, { n: independents }) : '');
+}
 export const FINISHED: M = ['Finished games', '끝난 게임', 'Законченные игры', '已结束的游戏'];
 export const HOME: M = ['Home', '홈으로', 'На главную', '返回主页'];
 export const ENDING: M = ['See the results', '결과 보기', 'Итоги игры', '查看结果'];
@@ -64,5 +69,5 @@ export const ORBIT = {
   later: ['in {t} turn(s) ({step})', '{t}턴 뒤 {step} 단계', 'через {t} ход. ({step})', '{t} 回合后（{step}）'] as M,
   steps: [['income', '수입', 'доход', '收入'], ['upkeep', '유지비', 'содержание', '维持'], ['purchase', '구매', 'закупки', '采购'], ['movement', '이동', 'движение', '移动'], ['combat', '전투', 'бой', '战斗'], ['further movement', '추가 이동', 'доп. движение', '追加移动'], ['regrouping', '재정비', 'перегруппировка', '整备']] as M[],
 };
-export const SETTING: M = ['Turn reports by Elena', '엘레나의 턴 보고', 'Доклады Елены', '埃琳娜的回合汇报'];
+export const SETTING: M = ['Turn reports by the chief of staff', '비서실장의 턴 보고', 'Доклады главы аппарата', '幕僚长的回合汇报'];
 export const SETTING_TEXT: M = ['A short card on top of the Command tab: what changed this turn, why, and where to act.', '명령 탭 맨 위의 짧은 카드로 이번 턴에 달라진 점과 이유, 할 일을 알려줘요.', 'Короткая карточка вверху вкладки «Штаб»: что изменилось, почему и что делать.', '“指挥”标签顶部的简短卡片：本回合的变化、原因与应对。'];

@@ -10,7 +10,10 @@ import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
 import { useBackTrap } from './back';
 import { Tutorial } from './tutorial';
-import { BOT_BLURB, ENDING, FINISHED, HOWTO, LOBBY, LOOKBACK, SCENE, say } from './guide/say';
+import { BOT_BLURB, ENDING, FINISHED, HOWTO, LOBBY, LOOKBACK, SCENE, say, sceneFacts } from './guide/say';
+import { Inauguration, Office, type Flow } from './guide/Inauguration';
+import { O } from './guide/office';
+import { useKept } from './guide/state';
 import { LangToggle } from './i18n';
 import { SettingsButton } from './SettingsPanel';
 import { armMusic, setScene } from './music';
@@ -33,6 +36,7 @@ export function App() {
   const playing = !!state && !!me && state.phase !== 'lobby';
   useEffect(() => { armMusic(); }, []);
   useEffect(() => { if (!playing) setScene('nation'); }, [playing]);
+  const [flow, setFlow] = useState<Flow | null>(null);   // taking office, over the home screen or the lobby
   const [intro, setIntro] = useState(true);   // the opening title, once each time the app is opened
   // fetch the game screen once the opening title is over, so joining a game is instant
   useEffect(() => { if (!intro) { const t = setTimeout(() => { loadGame().catch(() => {}); }, 600); return () => clearTimeout(t); } }, [intro]);
@@ -40,7 +44,8 @@ export function App() {
   return (
     <>
       <UnitSymbols />
-      {!state || !me ? <Home /> : state.phase === 'lobby' ? <Lobby s={state} me={me} /> : <Suspense fallback={<div className="gameload"><span className="spin" /> {'Loading the map…'}</div>}><Game s={state} me={me} /></Suspense>}
+      {!state || !me ? <Home begin={setFlow} /> : state.phase === 'lobby' ? <Lobby s={state} me={me} office={() => setFlow({ to: 'office' })} /> : <Suspense fallback={<div className="gameload"><span className="spin" /> {'Loading the map…'}</div>}><Game s={state} me={me} /></Suspense>}
+      {flow && <Inauguration flow={flow} onDone={() => setFlow(null)} />}
       <ToastStack />
       <TipLayer />
       <WhyDisabled />
@@ -49,7 +54,8 @@ export function App() {
   );
 }
 
-function Home() {
+function Home({ begin }: { begin: (f: Flow) => void }) {
+  const fresh = !useKept().office;   // has not taken office on this device yet: the start is told, not filled in
   const [name, setName] = useState(() => localStorage.getItem('annexation-name') ?? '');
   const [room, setRoom] = useState(new URLSearchParams(location.search).get('join') ?? '');
   const remember = () => localStorage.setItem('annexation-name', name);
@@ -63,8 +69,14 @@ function Home() {
           <div className="title"><Emblem size={34} className="title-emblem" />ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 13, letterSpacing: 0 }} data-notr>v{__APP_VERSION__}</span></div>
           <div className="home-tools"><LangToggle /><SettingsButton /></div>
         </div>
-        <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on the real terrain.</p>
+        {fresh ? <p style={{ margin: 0 }} data-notr>{say(O.homeText)}</p> : <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on the real terrain.</p>}
         <AccountBox />
+        {fresh ? <div className="col takeoffice" style={{ gap: 10 }}>
+          <button className={room ? '' : 'primary'} data-notr onClick={() => begin({ to: 'create' })}>{say(O.begin)}</button>
+          <div className="row"><span className="muted">or</span>
+            <input placeholder="Room code" value={room} onChange={(e) => setRoom(e.target.value.toUpperCase())} style={{ flex: 1, minWidth: 0 }} />
+            <button className={room ? 'primary' : ''} disabled={!room} data-why={'Enter the room code'} onClick={() => begin({ to: 'join', room })}>Join</button></div>
+        </div> : <>
         <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
         <div className="row">
           <button className="primary" disabled={!name} data-why={'Enter your name first'} onClick={() => { remember(); createRoom(name); }}>Create room</button>
@@ -72,6 +84,7 @@ function Home() {
           <input placeholder="Room code" value={room} onChange={(e) => setRoom(e.target.value.toUpperCase())} style={{ width: 110 }} />
           <button disabled={!name || !room} data-why={why([!name, 'Enter your name first'], [!room, 'Enter the room code'])} onClick={() => { remember(); joinRoom(room, name); }}>Join</button>
         </div>
+        </>}
         <SavedGames key={account?.name ?? '-'} />
         <InstallApp />
         <div className="homefoot"><button className="linkish" data-notr onClick={() => setBook(true)}>📖 {say(HOWTO)}</button><PrivacyLink /></div>
@@ -172,7 +185,7 @@ function SavedGames() {
   );
 }
 
-function Lobby({ s, me }: { s: GameState; me: string }) {
+function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void }) {
   const host = s.hostId === me;
   const kit = s.settings.kit;
   const setKit = (k: StarterKit) => act({ t: 'updateSettings', settings: { kit: k } });
@@ -217,6 +230,7 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
             <button className="small" style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={() => act({ t: 'addBot' })}>+ Add AI player</button>
           )}
         </div>
+        <Office open={office} />
         <Scenarios s={s} host={host} />
         <details className="more lobbymore">
         <summary data-notr>{say(LOBBY.details)}</summary>
@@ -270,10 +284,6 @@ function Lobby({ s, me }: { s: GameState; me: string }) {
 /** How the world begins, in one tap. Every number behind it can still be changed under the detailed settings. */
 function Scenarios({ s, host }: { s: GameState; host: boolean }) {
   const now = scenarioOf(s.settings);
-  const facts = ({ kit, independents }: GameState['settings']) => {
-    const stacks = kitStacks(kit);
-    return say(LOBBY.facts, { l: stacks.length, c: stacks.reduce((n, x) => n + x, 0), u: UNIT_ORDER.reduce((n, u) => n + (kit.units[u] ?? 0), 0) }) + (independents ? say(LOBBY.plus, { n: independents }) : '');
-  };
   return (
     <div className="section" data-notr>
       <h3>{say(LOBBY.title)}</h3>
@@ -281,9 +291,9 @@ function Scenarios({ s, host }: { s: GameState; host: boolean }) {
         {SCENARIOS.map(({ id, settings }, i) => (
           <button key={id} role="radio" aria-checked={now === id} className={'scene' + (now === id ? ' on' : '')} disabled={!host} onClick={() => act({ t: 'updateSettings', settings: structuredClone(settings) })}>
             <span className="sc-i" aria-hidden>{SCENE[id].icon}</span>
-            <span className="sc-t"><b>{say(SCENE[id].name)}{i === 0 && <em>{say(LOBBY.first)}</em>}</b><span>{say(SCENE[id].about)}</span><small>{facts(settings)}</small></span>
+            <span className="sc-t"><b>{say(SCENE[id].name)}{i === 0 && <em>{say(LOBBY.first)}</em>}</b><span>{say(SCENE[id].about)}</span><small>{sceneFacts(settings)}</small></span>
           </button>))}
-        {!now && <div className="scene on own"><span className="sc-i" aria-hidden>🎛️</span><span className="sc-t"><b>{say(LOBBY.own)}</b><span>{say(LOBBY.ownWhy)}</span><small>{facts(s.settings)}</small></span></div>}
+        {!now && <div className="scene on own"><span className="sc-i" aria-hidden>🎛️</span><span className="sc-t"><b>{say(LOBBY.own)}</b><span>{say(LOBBY.ownWhy)}</span><small>{sceneFacts(s.settings)}</small></span></div>}
       </div>
     </div>
   );

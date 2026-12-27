@@ -5,10 +5,12 @@ import { activeHumans } from '../../shared/engine/helpers';
 import { useBack } from '../back';
 import { Portrait } from './Portrait';
 import { S, STORY } from './chapters';
-import { ELENA, ROLE, bare, say } from './say';
+import { AIDES } from './aides';
+import { ROLE, bare, say } from './say';
+import { useKept } from './state';
 
 export function Story({ s, p, replay, onDone }: { s?: GameState; p?: Player; replay?: boolean; onDone: (guide?: boolean) => void }) {
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(0), aide = AIDES[useKept().aide ?? 'elena'];
   const last = i === STORY.length - 1, scene = STORY[i];
   const all = s ? s.players.filter((x) => !x.isIndependent) : [];
   const next = () => (last ? undefined : setI(i + 1));
@@ -22,9 +24,9 @@ export function Story({ s, p, replay, onDone }: { s?: GameState; p?: Player; rep
       <div className="story-sky" />
       <button className="small story-skip" onClick={(e) => { e.stopPropagation(); onDone(); }}>{say(replay ? S.close : S.skip)}</button>
       <div className="story-card" key={i}>
-        {i === 2 && <div className="story-who"><Portrait size={92} /><span><b>{say(ELENA)}</b><small>{say(ROLE)}</small></span></div>}
+        {i === 2 && <div className="story-who"><Portrait size={92} /><span><b>{say(aide.name)}</b><small>{say(ROLE)}</small></span></div>}
         <h2>{say(scene.title)}</h2>
-        <p>{say(scene.text, { n: s ? activeHumans(s).length : 5, me: p ? bare(p.name) : '…' })}</p>
+        <p>{say(scene.text, { n: s ? activeHumans(s).length : 5, me: p ? bare(p.name) : '…', iam: say(aide.iam) })}</p>
         {i === 1 && all.length > 0 && <div className="story-nations">{all.map((x, k) => <span key={x.id} style={{ animationDelay: `${0.25 + k * 0.12}s` }}><i style={{ background: x.color }} />{bare(x.name)}</span>)}</div>}
         {last && !replay ? (
           <div className="story-pick">

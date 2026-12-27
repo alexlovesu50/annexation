@@ -6,7 +6,10 @@ import { Check } from '../motion';
 import { Portrait } from './Portrait';
 import { briefing, nearestRoad, quieten, T, type Go, type Item } from './brief';
 import { CHAPTERS, EPILOGUE, S } from './chapters';
-import { ELENA, bare, say } from './say';
+import { t } from '../i18n';
+import { AIDES } from './aides';
+import { AIM, ANY, O } from './office';
+import { bare, say } from './say';
 import { chapterNow, keep, markGoals, tick, useKept } from './state';
 
 const OPEN = 'annex.elenaOpen';
@@ -26,6 +29,11 @@ export function ElenaCard({ s, p, go }: { s: GameState; p: Player; go: (g: Go) =
   useEffect(() => { if (told && (kept.said?.game !== s.id || kept.said.turn !== s.turn)) keep({ said: told.said }); }, [told]); // eslint-disable-line react-hooks/exhaustive-deps
   const road = useMemo(() => (live && reports ? nearestRoad(s, p) : null), [s, p, live, reports]);
   if (s.phase === 'gameover' || (!p.alive && s.turn >= 1)) return <Epilogue s={s} p={p} />;
+  // while the map is being settled: one line of advice toward the goal the leader set
+  if (s.phase.startsWith('setup') && reports) {
+    const step = s.phase as keyof typeof ANY, line = step !== 'setup_resources' && kept.aim ? AIM[kept.aim].tips[step] : ANY[step];
+    if (line) return <div className="elenacard setuptip" data-notr><Portrait size={38} /><span><small>{say(AIDES[kept.aide ?? 'elena'].name)}{kept.aim ? ' · ' + say(O.aimIs, { a: say(AIM[kept.aim].name) }) : ''}</small>{say(line)}{step === 'setup_resources' && s.hostId === p.id ? ' ' + say(O.layout, { b: t('Confirm layout') }) : ''}</span></div>;
+  }
   const now = live ? chapterNow(kept, s, p) : null;
   if (!live || (!reports && !now)) return null;
   const toggle = () => { localStorage.setItem(OPEN, open ? '0' : '1'); setOpen(!open); };
@@ -37,7 +45,7 @@ export function ElenaCard({ s, p, go }: { s: GameState; p: Player; go: (g: Go) =
     <div className={'elenacard' + (open ? ' open' : '')} data-notr>
       <button className="ec-head" aria-expanded={open} onClick={toggle}>
         <Portrait size={30} />
-        <span className="ec-line"><small>{say(ELENA)} · {say(S.report, { n: s.turn })}</small>{!open && <b>{reports ? line : now && say(now.chapter.title)}</b>}</span>
+        <span className="ec-line"><small>{say(AIDES[kept.aide ?? 'elena'].name)} · {say(S.report, { n: s.turn })}</small>{!open && <b>{reports ? line : now && say(now.chapter.title)}</b>}</span>
         {!open && items.length > 1 && <i className="ec-n">{items.length}</i>}
         <span aria-hidden>{open ? '▴' : '▾'}</span>
       </button>
