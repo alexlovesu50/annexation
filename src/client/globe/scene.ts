@@ -16,6 +16,7 @@ import type { Gear } from './gear';
 import { buildLandmark, landmarkPlot } from './landmarks';
 import { culturalQuarter } from './culture';
 import { hallsAt } from '../culture';
+import { orbitLine } from './orbitLine';
 import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
 import { mountains } from './relief';
@@ -785,7 +786,7 @@ export class GlobeScene {
     this.shots.push({ a: a.clone().normalize(), b: b.clone().normalize(), lift: lift + (b.length() - 1), t: 0, dur, head, color, done });
   }
 
-/** Satellites in orbit (§8): geostationary high above their territory with a beam down, low-orbit close in with the next passes dotted. */
+/** Satellites in orbit (§8): geostationary high above their territory with a beam down, low-orbit close in with the path ahead drawn. */
   setSatellites(sats: Satellite[], colors: Record<string, string>, clock: number, phase: { turn: number; phase: string }) {
     if (!this.sats.parent) this.scene.add(this.sats);
     for (const c of [...this.sats.children]) { this.sats.remove(c); c.traverse((o) => { if (o.userData.shared) return; const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); }
@@ -815,12 +816,8 @@ export class GlobeScene {
       } else {
         const g = groundPoint(sat, clock), alt = sat.kind === 'meo' ? 1.38 : 1.13;
         pos = lonLatToVec(g.lon, g.lat, alt);
-        // where it will pass next: dotted ground track for the coming phases
-        const pts: THREE.Vector3[] = [];
-        for (let k = 0; k <= 24; k++) { const q = groundPoint(sat, clock + k / 8); pts.push(lonLatToVec(q.lon, q.lat, alt)); }
-        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: col, dashSize: 0.012, gapSize: 0.01, transparent: true, opacity: 0.6 }));
-        line.computeLineDistances();
-        this.sats.add(line);
+        // where it will pass next, over the coming phases
+        this.sats.add(orbitLine((f) => { const q = groundPoint(sat, clock + f * 3); return lonLatToVec(q.lon, q.lat, alt); }, sat.kind === 'meo' ? 120 : 360, col));
       }
       body.position.copy(pos);
       body.lookAt(0, 0, 0);
