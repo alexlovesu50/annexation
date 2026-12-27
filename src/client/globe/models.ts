@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { KEPT } from '../revive';
 import type { UnitType } from '../../shared/types';
 import { realUnit } from './assets';
+import type { Gear } from './gear';
 
 const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
 const sph = new THREE.SphereGeometry(0.5, 12, 8);
@@ -24,12 +25,12 @@ function p(g: THREE.Group, geo: THREE.BufferGeometry, mat: THREE.Material, s: [n
 }
 
 /** Relative length of each unit (its longest side; for aircraft usually the wingspan), so big and small
- *  units read apart at a glance: a carrier is ~1.8 destroyers, a bomber spans twice a fighter, self-propelled
- *  artillery is a tenth longer than a tank. Commissioned models are normalized to this in the unit manifest. */
-export const UNIT_LENGTH: Record<UnitType, number> = {infantry: 0.85, general: 0.6, mech: 1, tank: 1, artillery: 1.1, sam: 1.05, aaa: 0.9, fighter: 0.95, bomber: 1.9, submarine: 1.35, destroyer: 1.4, cruiser: 1.65, transport: 1.6, battleship: 2, carrier: 2.5};
+ *  units read apart at a glance: a carrier is more than two destroyers long, a bomber spans twice a fighter,
+ *  self-propelled artillery is a tenth longer than a tank. The models are drawn to these lengths. */
+export const UNIT_LENGTH: Record<UnitType, number> = {infantry: 0.85, general: 0.6, mech: 1, tank: 1, artillery: 1.1, sam: 1.05, aaa: 0.9, fighter: 0.95, bomber: 1.9, submarine: 1, destroyer: 1.2, cruiser: 1.55, transport: 1.75, battleship: 2.2, carrier: 2.8};
 
-export function buildUnit(type: UnitType, color: string) {
-  const real = realUnit(type, color);
+export function buildUnit(type: UnitType, color: string, gear?: Gear) {
+  const real = realUnit(type, color, gear);
   if (real) return real;
   // the model is still on its way: a plain game piece in the owner's colour stands in
   const g = new THREE.Group(), c = ownerMat(color), k = UNIT_LENGTH[type];

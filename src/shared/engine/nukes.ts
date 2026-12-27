@@ -9,7 +9,7 @@ import {
 import { checkVictory } from './victory';
 import { recordStrike, nuclearViolation, worldOf } from './assembly';
 import { jammed, spreadBlast } from './blast';
-import { MISSILES } from './missiles';
+import { MISSILES, samIntercept, underAttack } from './missiles';
 import { adjustRelation } from './worldrules';
 
 function canFire(s: GameState, pid: string) {
@@ -30,7 +30,7 @@ export function launchNuke(s: GameState, pid: string, nukeId: string, target: nu
   delete s.nukes[nukeId];
   nuclearViolation(s, pid);
   systemChat(s, `☢ ${nameOf(s, pid)} fired a nuclear ${n.kind} at ${TILES[target].name}!`);
-  if (missileDefense(s, pid, n.tile, target)) return;
+  if (missileDefense(s, pid, n.tile, target) || samIntercept(s, underAttack(s, pid, target), target, n.kind, true)) return;
   detonate(s, target, pid);
   checkVictory(s);
 }
@@ -81,7 +81,7 @@ function skipIdleMovers(s: GameState) {
     const n = s.nukes[id];
     if (!n) continue;
     delete s.nukes[id];
-    if (missileDefense(s, n.owner, origin[id] ?? n.tile, n.tile)) continue;
+    if (missileDefense(s, n.owner, origin[id] ?? n.tile, n.tile) || samIntercept(s, underAttack(s, n.owner, n.tile), n.tile, n.kind, true)) continue;
     detonate(s, n.tile, n.owner);
   }
   checkVictory(s);

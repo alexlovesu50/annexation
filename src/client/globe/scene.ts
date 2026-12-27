@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { KEPT, watchContext } from '../revive';
 import { onTouch, SHARP, Sharpness, skipFrame, watchPanels } from './pace';
-import { heart, place, roomOf, type Disc, type Room } from './layout';
+import { discsOf, heart, place, roomOf, type Disc, type Room } from './layout';
 import { pool, RIM, type Site } from './pools';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MAP, TILES } from '../../shared/map';
@@ -12,6 +12,7 @@ import { groundPoint, satCoverage } from '../../shared/engine/space';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap, vecToMap } from './geo';
 import { badge, buildUnit, markBadge, UNIT_LENGTH, type Mark } from './models';
 import { realStructure, spinParts } from './assets';
+import type { Gear } from './gear';
 import { buildLandmark, landmarkPlot } from './landmarks';
 import { culturalQuarter } from './culture';
 import { hallsAt } from '../culture';
@@ -31,6 +32,10 @@ import { cityModel, cityRoom, styleOf } from './cities';
 import { TEX_H, TEX_W } from './paint';
 
 const markerScale = (t: number) => Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(TILES[t].area) * 0.45));
+/** Ships are drawn to one scale on every sea, so that a kind is known by its size. */
+const AT_SEA = 1.1, SEA_SIZES = [1, 0.9, 0.8, 0.7, 0.6];
+/** Half the beam of a ship against half its length, with some water around it. */
+const beam = (type: UnitType) => (type === 'carrier' ? 0.3 : 0.18);
 const ORDER = new Map(UNIT_ORDER.map((t, i) => [t, i]));
 const UNIT_SIZE = 0.015;
 /** Plots rest just above the frontiers drawn on the ground. */
@@ -45,7 +50,7 @@ interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift:
 interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Sprite; color: number; done: () => void }
 interface Flyer extends Flight { obj: THREE.Object3D; tile: number; puff: number }
 
-interface Stack { owner: string; type: UnitType; n: number; r: number; x: number; y: number; fx: number; fy: number }
+interface Stack { owner: string; type: UnitType; n: number; half: number; r: number; bow?: { x: number; y: number }; x: number; y: number; fx: number; fy: number }
 /** A territory laid flat round its centre: its room, and the way from there back to the globe. */
 interface Ground { room: Room; at: (x: number, y: number, r?: number) => THREE.Vector3; flat: (v: THREE.Vector3) => { x: number; y: number }; east: THREE.Vector3; north: THREE.Vector3; peaks: Disc[] }
 const grounds = new Map<number, Ground>();
@@ -447,7 +452,7 @@ export class GlobeScene {
 
   /** Wells, mines, farmland, airbases, radars, enrichment plants and bunkers as little 3D models. */
   /** Structure models arrived: rebuild the facilities with them. */
-  structuresChanged() { this.facKey = ''; }
+  structuresChanged() { this.facKey = ''; this.unitsDirty = true; }
 
   private marks: Record<number, { owner: string; design: LandmarkId }[]> = {};
   /** The landmarks standing on the map (great works of architecture). Call before setFacilities. */
@@ -585,11 +590,12 @@ export class GlobeScene {
   }
 
   private unitsKey = '';
-  /** `alert`: "tile|owner" of aircraft that must stay in the air, and the hostile territory they watch. */
-  setUnits(units: Record<string, Unit>, colors: Record<string, string>, alert: Record<string, number> = {}) {
-    this.lastUnits = units; this.colors = colors; this.alert = alert;
+  private gear: Record<string, Gear | undefined> = {};
+  /** `alert`: "tile|owner" of aircraft that must stay in the air, and the hostile territory they watch. `gear`: "type|owner" of units that research has refitted. */
+  setUnits(units: Record<string, Unit>, colors: Record<string, string>, alert: Record<string, number> = {}, gear: Record<string, Gear | undefined> = {}) {
+    this.gear = gear; this.lastUnits = units; this.colors = colors; this.alert = alert;
     // rebuild the 3D stacks only when what they show changed
-    let k = JSON.stringify([colors, alert]);
+    let k = JSON.stringify([colors, alert, gear]);
     for (const u of Object.values(units)) k += `|${u.id},${u.tile},${u.owner},${u.type},${u.carriedBy ?? ''},${u.pos ? Math.round(u.pos.u * 50) + ',' + Math.round(u.pos.v * 50) : ''},${u.facing ?? ''}`;
     if (k !== this.unitsKey) { this.unitsKey = k; this.unitsDirty = true; }
   }
@@ -619,14 +625,16 @@ export class GlobeScene {
         const [oa, ta] = a.split('|'), [ob, tb] = b.split('|');
         return oa === ob ? ORDER.get(ta as UnitType)! - ORDER.get(tb as UnitType)! : oa < ob ? -1 : 1;
       });
-      const k = markerScale(t), g = groundOf(t), taken = this.occupied.get(t) ?? [];
+      const sea = TILES[t].kind === 'sea', k = sea ? AT_SEA : markerScale(t), g = groundOf(t), taken = this.occupied.get(t) ?? [];
       const middle = g.room.edge(0, 0) > 0 ? { x: 0, y: 0 } : heart(g.room, taken);
       const all = entries.map(([key, n]) => {
         const [owner, type] = key.split('|') as [string, UnitType], w = where.get(t + '|' + key);
         // where its units were deployed, or round the middle; facing their average heading
-        return { owner, type, n, r: MODEL * k * UNIT_LENGTH[type] * 0.52, ...(w ? g.flat(mapToVec(...tilePoint(t, { u: w.u / w.n, v: w.v / w.n }))) : middle), fx: w?.fx ?? 1, fy: w?.fy ?? 0 };
-      }).sort((p, q) => q.r - p.r);
-      const o = { sizes: SIZES, gap: UNIT_SIZE * 0.12 * k, shy: g.peaks };
+        const half = MODEL * k * UNIT_LENGTH[type] * 0.52, ship = UNITS[type].domain === 'sea', r = ship ? half * beam(type) : half, way = Math.hypot(w?.fx ?? 1, w?.fy ?? 0);
+        const bow = ship ? (way > 1e-3 ? { x: ((w?.fx ?? 1) / way) * (half - r), y: ((w?.fy ?? 0) / way) * (half - r) } : { x: half - r, y: 0 }) : undefined;
+        return { owner, type, n, half, r, bow, ...(w ? g.flat(mapToVec(...tilePoint(t, { u: w.u / w.n, v: w.v / w.n }))) : middle), fx: w?.fx ?? 1, fy: w?.fy ?? 0 };
+      }).sort((p, q) => q.half - p.half);
+      const o = { sizes: sea ? SEA_SIZES : SIZES, gap: UNIT_SIZE * 0.12 * k, shy: g.peaks };
       const same = JSON.stringify([all, taken]), before = this.stands.get(t);
       let list = before?.same === same ? before.list : all, fit = before?.same === same ? before.fit : place(g.room, list, taken, o);
       if (list === all && fit.at.includes(null)) {
@@ -638,9 +646,10 @@ export class GlobeScene {
       const put: Disc[] = []; this.put.set(t, put);
       list.forEach((u, i) => {
         let p = fit.at[i], size = fit.size;
-        if (!p) { const h = heart(g.room, [...taken, ...put]); p = h; size = Math.max(0.12, Math.min(size, h.r / u.r)); }
-        put.push({ x: p.x, y: p.y, r: u.r * size });
-        const pos = g.at(p.x, p.y), { up, east, north } = frameAt(pos), fwd = Math.hypot(u.fx, u.fy) > 1e-3 ? east.clone().multiplyScalar(u.fx).addScaledVector(north, u.fy).normalize() : east;
+        if (!p) { const h = heart(g.room, [...taken, ...put]); p = h; size = Math.max(0.12, Math.min(size, h.r / u.half)); }
+        const bow = p.bow ?? (u.bow && { x: u.bow.x * size, y: u.bow.y * size });
+        put.push(...discsOf({ x: p.x, y: p.y, r: u.r * size, bow }));
+        const pos = g.at(p.x, p.y), { up, east, north } = frameAt(pos), fwd = bow ? east.clone().multiplyScalar(bow.x).addScaledVector(north, bow.y).normalize() : Math.hypot(u.fx, u.fy) > 1e-3 ? east.clone().multiplyScalar(u.fx).addScaledVector(north, u.fy).normalize() : east;
         const obj = this.makeUnit(u.type, u.owner, u.n, k * size), domain = UNITS[u.type].domain;
         if (domain === 'air') {
           const big = u.type === 'bomber', span = u.r * size * 0.6, fight = this.battleRings.has(t), foe = this.alert[t + '|' + u.owner], ph = ((t * 7 + i * 3) % 10) / 10;
@@ -654,7 +663,7 @@ export class GlobeScene {
           orient(obj, pos.multiplyScalar(domain === 'sea' ? 1.0007 : 1.0003), fwd);
           if (domain === 'sea') this.bobbers.push({ obj, base: obj.position.clone(), up, ph: Math.random() * 6.28 });
         }
-        obj.userData = { tile: t, reach: u.r * size };
+        obj.userData = { tile: t, reach: u.half * size };
         this.units.add(obj);
       });
     }
@@ -663,7 +672,7 @@ export class GlobeScene {
 
   private makeUnit(type: UnitType, owner: string, n: number, k: number) {
     const g = new THREE.Group();
-    const m = buildUnit(type, this.colors[owner] ?? '#888');
+    const m = buildUnit(type, this.colors[owner] ?? '#888', this.gear[type + '|' + owner]);
     m.scale.setScalar(MODEL * k);
     g.add(m);
     if (UNITS[type].domain === 'sea') m.position.y = MODEL * k * (type === 'submarine' ? -0.16 : -0.025);   // in the water, not on it
@@ -684,7 +693,7 @@ export class GlobeScene {
       const ang = a.angleTo(b);
       const lift = air ? 0.02 + ang * 0.35 : UNITS[mv.type].domain === 'sea' ? 0.0004 : 0.002 + ang * 0.05;
       const dur = Math.min(3.2, 1.1 + ang * 9);
-      const obj = this.makeUnit(mv.type, mv.owner, mv.count, 1);
+      const obj = this.makeUnit(mv.type, mv.owner, mv.count, UNITS[mv.type].domain === 'sea' ? AT_SEA : 1);
       this.units.add(obj);
       // glowing trail along the path
       const pts: THREE.Vector3[] = [];

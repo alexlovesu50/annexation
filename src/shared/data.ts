@@ -145,6 +145,14 @@ export const RADAR_RANGE_KM = [0, 250, 400, 550, 750, 1000];
 export const RADAR_ARC = [0, 120, 180, 360, 360, 360];
 export const RADAR_PD = [0, 0.55, 0.7, 0.85, 0.88, 0.9];
 export const SAM_PK = [0, 0.35, 0.5, 0.65];
+/** The battery each SAM tier stands for: all of a nation's batteries are refitted when it researches the next. */
+export const SAM_NAME = ['', 'Patriot PAC-2', 'Patriot PAC-3', 'THAAD'];
+/** Chance of one salvo to stop a ballistic missile, by tier. THAAD also needs Hit-to-Kill against an ICBM. */
+export const SAM_VS_MISSILE: Record<'SRBM' | 'MRBM' | 'IRBM' | 'ICBM', number[]> = {
+  SRBM: [0, 0.25, 0.5, 0.55], MRBM: [0, 0.15, 0.4, 0.5], IRBM: [0, 0, 0.15, 0.4], ICBM: [0, 0, 0, 0.2],
+};
+/** How many territories away a battery protects from missiles. */
+export const SAM_SHIELD = [0, 1, 1, 2];
 export const ECM_CUT = [0, 0.08, 0.15, 0.22];
 export const STEALTH_CUT = [0, 0.35, 0.55];
 export const INTERCEPT_RANGE_KM = (avionics: number) => 550 + 150 * avionics;

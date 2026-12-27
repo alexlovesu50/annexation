@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { miniBody, miniOwn, miniWash, teamPaint } from './look';
 import { coarse } from './coarse';
 import { onTouch } from './pace';
+import { fitted, type Gear } from './gear';
 import { paintParts } from './paintParts';
 import { retry } from '../revive';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -131,19 +132,37 @@ function tint(obj: THREE.Object3D, color: string) {
 
 /** Lets the page draw a frame between two heavy steps. */
 const breathe = () => new Promise<void>((r) => setTimeout(r));
-/** The same model with far fewer triangles, for a distance. */
+/** The same model with about a third of the triangles, for a distance: a plain shape (a ship) keeps finer detail. */
+const ENOUGH = 2800;
 function light(m: THREE.Object3D) {
   const c = m.clone(true);
-  c.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) x.geometry = coarse(x.geometry, 30); });
+  c.traverse((o) => {
+    const x = o as THREE.Mesh; if (!x.isMesh) return;
+    const full = x.geometry;
+    for (const cells of [30, 56, 90, 130]) { x.geometry = coarse(full, cells); if (x.geometry.index!.count > ENOUGH * 3) break; }
+  });
   return c;
 }
 /** LOD switch distances in world units (globe radius = 1, camera 1.08…4.5 from the centre). */
-const LOD_DIST = [0, onTouch() ? 0.5 : 0.9, 1.5];
+const LOD_DIST = [0, onTouch() ? 0.5 : 2, 3];
 
+/** Models with what research adds to them, made when first needed. */
+const geared = new Map<string, THREE.Object3D[]>();
+function withGear(type: UnitType, gear: Gear, plain: THREE.Object3D[]) {
+  const key = type + gear; let l = geared.get(key);
+  if (!l) {
+    const made = fitted(type, gear, plain, new THREE.Box3().setFromObject(plain[0]).getSize(new THREE.Vector3()).x, loadedStructures.get('mrbm_launcher') ?? null);
+    if (!made) return plain;
+    if (made.length === 1) made.push(light(made[0]));
+    geared.set(key, l = made);
+  }
+  return l;
+}
 /** A real model for this unit type, if one was loaded; otherwise null. */
-export function realUnit(type: UnitType, color: string): THREE.Object3D | null {
-  const lods = lodSets.get(type);
-  if (!lods) return null;
+export function realUnit(type: UnitType, color: string, gear?: Gear): THREE.Object3D | null {
+  const plain = lodSets.get(type);
+  if (!plain) return null;
+  const lods = gear ? withGear(type, gear, plain) : plain;
   const paint = (m: THREE.Object3D) => tint(m, color);
   if (lods.length === 1) return paint(lods[0].clone(true));
   const lod = new THREE.LOD();

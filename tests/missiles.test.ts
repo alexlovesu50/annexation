@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, redactFor } from '../src/shared/engine';
 import type { Action, GameState } from '../src/shared/types';
 import { addUnit } from '../src/shared/engine/helpers';
-import { MISSILES } from '../src/shared/engine/missiles';
-import { hexDistance } from '../src/shared/map';
+import { MISSILES, samIntercept, samVsMissile, underAttack } from '../src/shared/engine/missiles';
+import { TILES, hexDistance } from '../src/shared/map';
 import { setupTwoPlayer } from './helpers';
 
 function act(s: GameState, pid: string, a: Action): GameState {
@@ -56,5 +56,50 @@ describe('ballistic missiles', () => {
     const far = s.players[1].capitalTile!;
     expect(applyAction(s, 'p1', { t: 'fireMissile', missileId: id, target: far, aim: 'units' }).ok).toBe(false);
     expect(cityTile(s, 'p1')).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('batteries against missiles', () => {
+  const setup = (tier: number, research: string[] = []) => {
+    const s = setupTwoPlayer(), p = s.players[1], home = p.capitalTile!;
+    for (const u of Object.values(s.units)) if (u.type === 'sam') delete s.units[u.id];
+    p.tech = { ...p.tech, sam: tier } as typeof p.tech; p.research = research as typeof p.research;
+    return { s, p, home };
+  };
+  const rate = (tier: number, kind: 'SRBM' | 'ICBM', nuclear: boolean, away = 0, research: string[] = []) => {
+    let hit = 0;
+    for (let i = 0; i < 60; i++) {
+      const { s, home } = setup(tier, research);
+      let at = home; for (let k = 0; k < away; k++) at = TILES[at].neighbors.find((n) => hexDistance(n, home, 9) === k + 1)!;
+      addUnit(s, 'sam', 'p2', at); s.rngState = 1000 + i * 7919;
+      if (samIntercept(s, ['p2'], home, kind, nuclear)) hit++;
+    }
+    return hit / 60;
+  };
+  it('get better with every tier, and ICBMs need THAAD with Hit-to-Kill', () => {
+    const at = (tier: number, kind: 'SRBM' | 'MRBM' | 'IRBM' | 'ICBM', r: string[] = []) => samVsMissile(setup(tier, r).p, kind);
+    expect([1, 2, 3].map((t) => at(t, 'SRBM'))).toEqual([0.25, 0.5, 0.55]);
+    expect([1, 2, 3].map((t) => at(t, 'IRBM'))).toEqual([0, 0.15, 0.4]);
+    expect(at(2, 'ICBM', ['hit_to_kill'])).toBe(0);
+    expect(at(3, 'ICBM')).toBe(0);
+    expect(at(3, 'ICBM', ['hit_to_kill'])).toBe(0.2);
+    expect(at(1, 'SRBM', ['guided_missiles'])).toBeCloseTo(0.35);
+    expect(at(1, 'IRBM', ['guided_missiles'])).toBe(0);
+  });
+  it('only THAAD stops nuclear warheads, and it covers two territories', () => {
+    expect(rate(2, 'SRBM', true)).toBe(0);
+    expect(rate(3, 'SRBM', true)).toBeGreaterThan(0.3);
+    expect(rate(3, 'SRBM', true, 2)).toBeGreaterThan(0.3);
+    expect(rate(2, 'SRBM', false, 2)).toBe(0);
+    expect(rate(2, 'SRBM', false, 1)).toBeGreaterThan(0.25);
+  });
+  it('spend a salvo each, two batteries at most, and defend whoever stands where it lands', () => {
+    const { s, home } = setup(1);
+    const sams = [0, 1, 2].map(() => addUnit(s, 'sam', 'p2', home));
+    for (let i = 0; i < 5; i++) samIntercept(s, ['p2'], home, 'SRBM');
+    const spent = sams.reduce((a, u) => a + 4 - (s.units[u.id].salvos ?? 4), 0);
+    expect(spent).toBeGreaterThanOrEqual(5); expect(spent).toBeLessThanOrEqual(10);
+    expect(underAttack(s, 'p1', home)).toContain('p2');
+    expect(underAttack(s, 'p2', home)).not.toContain('p2');
   });
 });

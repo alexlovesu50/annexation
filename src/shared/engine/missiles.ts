@@ -2,13 +2,13 @@
 // Researched in the weapons tree, built on your city territories in the purchasing step and fired during
 // your military turn at enemy troops or facilities in range. SAM batteries and Aegis SM-3 can intercept them.
 // Each carries a conventional or a nuclear warhead. Armed with a nuclear one it is kept in `s.nukes` (see nukes.ts).
-import { UNITS, WARHEAD_COST, WARHEAD_TESTS } from '../data';
+import { SAM_NAME, SAM_SALVOS, SAM_SHIELD, SAM_VS_MISSILE, UNITS, WARHEAD_COST, WARHEAD_TESTS } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { rand } from '../rng';
 import type { GameState, Missile, MissileAim, MissileKind, Player, RaidTarget, Unit, Warhead } from '../types';
 import { TECH_BY_ID, has, type TechId } from '../tech';
 import { missileDefense } from './airdefense';
-import { check, getPlayer, log, nameOf, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
+import { check, cityOwners, getPlayer, log, nameOf, newId, ownCities, pay, removeUnit, systemChat, unfriendlyOwners, unitsAt, withinCapitalReach } from './helpers';
 import { checkNeutral, rememberAttack } from './paths';
 import { checkNotBound } from './treaties';
 import { adjustRelation, inForce } from './worldrules';
@@ -16,11 +16,11 @@ import { news, soleCityOwner } from './helpers';
 import { irradiated, jammed } from './blast';
 import { warheadReady } from './warhead';
 
-export const MISSILES: Record<MissileKind, { name: string; range: number; tech: TechId; cost: { dev: number; iron: number; oil: number }; kills: number; devHit: number; samPk: number }> = {
-  SRBM: { name: 'Short-range ballistic missile', range: 3, tech: 'srbm', cost: { dev: 6, iron: 2, oil: 1 }, kills: 1, devHit: 4, samPk: 0.35 },
-  MRBM: { name: 'Medium-range ballistic missile', range: 5, tech: 'mrbm', cost: { dev: 9, iron: 2, oil: 2 }, kills: 1, devHit: 5, samPk: 0.3 },
-  IRBM: { name: 'Intermediate-range ballistic missile', range: 8, tech: 'irbm', cost: { dev: 12, iron: 3, oil: 2 }, kills: 2, devHit: 6, samPk: 0.25 },
-  ICBM: { name: 'Intercontinental ballistic missile', range: 99, tech: 'icbm', cost: { dev: 22, iron: 5, oil: 3 }, kills: 2, devHit: 8, samPk: 0.12 },
+export const MISSILES: Record<MissileKind, { name: string; range: number; tech: TechId; cost: { dev: number; iron: number; oil: number }; kills: number; devHit: number }> = {
+  SRBM: { name: 'Short-range ballistic missile', range: 3, tech: 'srbm', cost: { dev: 6, iron: 2, oil: 1 }, kills: 1, devHit: 4 },
+  MRBM: { name: 'Medium-range ballistic missile', range: 5, tech: 'mrbm', cost: { dev: 9, iron: 2, oil: 2 }, kills: 1, devHit: 5 },
+  IRBM: { name: 'Intermediate-range ballistic missile', range: 8, tech: 'irbm', cost: { dev: 12, iron: 3, oil: 2 }, kills: 2, devHit: 6 },
+  ICBM: { name: 'Intercontinental ballistic missile', range: 99, tech: 'icbm', cost: { dev: 22, iron: 5, oil: 3 }, kills: 2, devHit: 8 },
 };
 export const MISSILE_KINDS = Object.keys(MISSILES) as MissileKind[];
 export const MISSILE_STOCK_MAX = 12;   // a nation's whole arsenal
@@ -119,22 +119,35 @@ function canFire(s: GameState, pid: string) {
   return s.phase === 'mil_noncombat';
 }
 
-/** Enemy SAM batteries on the target or next to it try to hit the incoming missile (one salvo each, two batteries at most). */
-function samIntercept(s: GameState, victim: string, target: number, kind: MissileKind): boolean {
-  const vp = getPlayer(s, victim);
-  if (kind === 'ICBM' && !has(vp, 'hit_to_kill')) return false;
-  const near = new Set([target, ...TILES[target].neighbors]);
-  const sams = Object.values(s.units).filter((u) => u.owner === victim && u.type === 'sam' && near.has(u.tile) && !u.battle && !jammed(s, u.tile) && (u.salvos ?? 2) > 0).slice(0, 2);
+/** Chance of one salvo of this nation's batteries against a missile; 0 when they cannot reach it. */
+export function samVsMissile(p: Player, kind: MissileKind) {
+  const base = SAM_VS_MISSILE[kind][p.tech?.sam ?? 0] ?? 0;
+  if (!base || (kind === 'ICBM' && !has(p, 'hit_to_kill'))) return 0;
+  return base + (has(p, 'guided_missiles') ? 0.1 : 0);
+}
+/** SAM batteries of the nations under attack try to hit the incoming missile: the two nearest within reach, one salvo each.
+ *  A nuclear warhead comes in too fast for anything but THAAD. */
+export function samIntercept(s: GameState, victims: string[], target: number, kind: MissileKind, nuclear = false): boolean {
+  const far = (u: Unit) => hexDistance(u.tile, target, 3);
+  const sams = Object.values(s.units).filter((u) => {
+    if (u.type !== 'sam' || !victims.includes(u.owner) || u.battle || (u.salvos ?? SAM_SALVOS) <= 0 || jammed(s, u.tile)) return false;
+    const p = getPlayer(s, u.owner), tier = p.tech?.sam ?? 0;
+    return (!nuclear || tier >= 3) && far(u) <= (SAM_SHIELD[tier] ?? 0) && samVsMissile(p, kind) > 0;
+  }).sort((a, b) => samVsMissile(getPlayer(s, b.owner), kind) - samVsMissile(getPlayer(s, a.owner), kind) || far(a) - far(b)).slice(0, 2);
   for (const sam of sams) {
-    sam.salvos = (sam.salvos ?? 2) - 1;
-    const pk = MISSILES[kind].samPk + (has(vp, 'guided_missiles') ? 0.1 : 0);
+    const p = getPlayer(s, sam.owner), pk = samVsMissile(p, kind), what = `${SAM_NAME[p.tech?.sam ?? 1]} battery`, missile = `an incoming ${nuclear ? 'nuclear ' : ''}${kind} over ${TILES[target].name}`;
+    sam.salvos = (sam.salvos ?? SAM_SALVOS) - 1;
     if (rand(s) < pk) {
-      log(s, `🛡 ${vp.name}'s SAM battery shot down an incoming ${kind} over ${TILES[target].name}.`);
+      const text = `🛡 ${p.name}'s ${what} shot down ${missile}.`;
+      log(s, text); if (nuclear) systemChat(s, text);
       return true;
     }
+    log(s, `${p.name}'s ${what} missed ${missile} (${Math.round(pk * 100)}%).`);
   }
   return false;
 }
+/** Nations with something to lose where a nuclear missile comes down, other than the one that fired it. */
+export const underAttack = (s: GameState, by: string, target: number) => [...new Set([...cityOwners(s, target), ...unitsAt(s, target).map((u) => u.owner)])].filter((o) => o !== by);
 
 const worth = (u: Unit) => UNITS[u.type].cost.dev ?? 0;
 
@@ -159,7 +172,7 @@ export function fireMissile(s: GameState, pid: string, missileId: string, target
   (s.missileEvents ??= []).push(ev);
   if (s.missileEvents.length > 16) s.missileEvents.splice(0, s.missileEvents.length - 16);
   systemChat(s, `🚀 ${me} fired an ${kind} at ${where} (${them}).`);
-  if (missileDefense(s, pid, from, target, `an ${kind}`) || samIntercept(s, victim!, target, kind)) { ev.result = 'intercepted'; return; }
+  if (missileDefense(s, pid, from, target, `an ${kind}`) || samIntercept(s, [victim!], target, kind)) { ev.result = 'intercepted'; return; }
   const spec = MISSILES[kind];
   const ts = s.tiles[target];
   if (aim === 'units') {

@@ -28,7 +28,7 @@ import { GlobeView } from './globe/GlobeView';
 import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
 import { TerrainPreview } from './BattlefieldView';
-import { AirDefensePanel, SamAsat, TileAirPanel } from './AirPanel';
+import { AirDefensePanel, SAM_LABEL, SamAsat, TileAirPanel } from './AirPanel';
 import { NationCard } from './NationCard';
 import { jammed, outputShare } from '../shared/engine/blast';
 import { BlastNote, MissileArsenal, MissileBuy, MissilesHere, StrikeCard } from './MissilePanel';
@@ -973,7 +973,7 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
   const contested = Object.keys(s.tiles[tile].cities).filter((o) => s.tiles[tile].cities[o] > 0).length > 1;
   const items: { item: BuyItem; label: string; cost: Partial<Record<string, number>>; via?: number }[] = [];
   if (isLand(tile) && mine > 0 && !contested) {
-    for (const u of UNIT_ORDER) if (UNITS[u].domain !== 'sea' && (u !== 'sam' || p.tech?.sam)) items.push({ item: u, label: UNITS[u].name, cost: UNITS[u].cost });
+    for (const u of UNIT_ORDER) if (UNITS[u].domain !== 'sea' && (u !== 'sam' || p.tech?.sam)) items.push({ item: u, label: u === 'sam' ? say(SAM_LABEL[p.tech?.sam ?? 1]) : UNITS[u].name, cost: UNITS[u].cost });
     if (total < t.cap) items.push({ item: 'city', label: `City (#${total + 1})`, cost: cityCost(total) });
     items.push({ item: 'bunker', label: 'Bunker', cost: BUNKER_COST });
     items.push({ item: 'airbase', label: 'Airbase (interceptors scramble from here)', cost: AIRBASE_COST });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heart, place, roomOf, type Disc, type Ring } from '../src/client/globe/layout';
+import { discsOf, heart, place, roomOf, type Disc, type Ring } from '../src/client/globe/layout';
 
 const box = (x0: number, y0: number, x1: number, y1: number): Ring => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const SIZES = [1, 0.8, 0.6, 0.5];
@@ -38,6 +38,17 @@ describe('where things stand in a territory', () => {
     const fit = place(roomOf([box(0, 0, 10, 10)]), items, [], { sizes: SIZES, gap: 0.3 }), [a, b, c] = fit.at.map((p) => p!);
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(2.5, 1);   // touching
     expect(Math.hypot(a.x - c.x, a.y - c.y)).toBeGreaterThanOrEqual(3.2 - 1e-6);   // another nation keeps its distance, edges and all
+  });
+  it('turns a ship along a narrow channel, whole and at full size', () => {
+    const rings = [box(0, 0, 2, 20)], room = roomOf(rings), ship = { x: 1, y: 6, r: 0.5, bow: { x: 2.5, y: 0 } };
+    const fit = place(room, [ship, ship], [], { sizes: [1, 0.5], gap: 0.1 });
+    expect(fit.size).toBe(1);
+    const parts = fit.at.map((p) => discsOf({ ...ship, ...p! }));
+    for (const d of parts.flat()) expect(room.edge(d.x, d.y)).toBeGreaterThanOrEqual(d.r - 1e-6);
+    for (const a of parts[0]) for (const b of parts[1]) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(1 - 1e-6);
+    expect(Math.abs(fit.at[0]!.bow!.y)).toBeCloseTo(2.5);
+    const open = place(roomOf([box(0, 0, 12, 12)]), [{ ...ship, x: 6 }], [], { sizes: [1], gap: 0 });
+    expect(open.at[0]!.bow).toEqual({ x: 2.5, y: 0 });   // room enough: it keeps its heading
   });
   it('sees no frontier between two parts of the same territory', () => {
     const room = roomOf([box(0, 0, 2, 4), [[2, 0], [4, 0], [4, 4], [2, 4]]]), h = heart(room);

@@ -10,6 +10,7 @@ import { battleConditions, SKY_LABEL } from '../shared/wego/conditions';
 import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
 import { buildUnit } from './globe/models';
+import { gearOf } from './globe/gear';
 import { act } from './net';
 import { HELP } from './help';
 import { REINFORCE_MAX, SUPPORT_MAX, commandSide, loadTo, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
@@ -184,7 +185,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       let r = recs.get(u.id);
       if (r) return r;
       const g = new THREE.Group();
-      const model = buildUnit(u.type, color(u.owner));
+      const model = buildUnit(u.type, color(u.owner), gearOf(s.players.find((p) => p.id === u.owner), u.type));
       model.scale.setScalar(0.32);
       model.traverse((o) => { o.castShadow = true; o.userData.unitId = u.id; });
       const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95, depthWrite: false }));

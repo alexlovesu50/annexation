@@ -62,7 +62,7 @@
       "lod0.glb"
     ],
     "yaw": 90,
-    "size": 1.4,
+    "size": 1.2,
     "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "cruiser": {
@@ -70,7 +70,7 @@
       "lod0.glb"
     ],
     "yaw": 90,
-    "size": 1.65,
+    "size": 1.55,
     "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "battleship": {
@@ -78,7 +78,7 @@
       "lod0.glb"
     ],
     "yaw": 0,
-    "size": 2,
+    "size": 2.2,
     "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "carrier": {
@@ -86,7 +86,7 @@
       "lod0.glb"
     ],
     "yaw": -90,
-    "size": 2.5,
+    "size": 2.8,
     "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "submarine": {
@@ -94,7 +94,7 @@
       "lod0.glb"
     ],
     "yaw": 90,
-    "size": 1.35,
+    "size": 1,
     "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "transport": {
@@ -102,7 +102,7 @@
       "lod0.glb"
     ],
     "yaw": 0,
-    "size": 1.6,
+    "size": 1.75,
     "credit": "Tripo (image-to-3D), commissioned for this project"
   },
   "fighter": {

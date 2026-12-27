@@ -11,6 +11,7 @@ import { hotTurns } from '../../shared/engine/blast';
 import { CAPITAL, say } from '../guide/say';
 import { landmarkMap, landmarksOf } from '../../shared/landmarks';
 import { loadEarth, loadStructure, loadUnitModels } from './assets';
+import { gearOf } from './gear';
 import { UNITS } from '../../shared/data';
 import { relationOf } from '../../shared/engine/worldrules';
 import { TILES } from '../../shared/map';
@@ -204,7 +205,8 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
       const next = foe(u.tile) ? u.tile : TILES[u.tile].neighbors.find(foe) ?? (holds(u.tile).includes(u.owner) ? undefined : u.tile);
       if (next !== undefined) alert[u.tile + '|' + u.owner] = next;
     }
-    g.setUnits(s.units, colors, alert);
+    const gear = Object.fromEntries(s.players.flatMap((p) => (['sam', 'destroyer', 'cruiser'] as const).map((t) => [t + '|' + p.id, gearOf(p, t)])));
+    g.setUnits(s.units, colors, alert, gear);
     g.setLandmarks(landmarkMap(s));
     g.setFacilities(s.tiles, colors, [...Object.values(s.nukes ?? {}).map((n) => ({ ...n, nuclear: true })), ...Object.values(s.missiles ?? {}).map((m) => ({ id: m.id, owner: m.owner, tile: m.tile, kind: (m.kind === 'ICBM' ? 'ICBM' : 'MRBM') as 'ICBM' | 'MRBM' }))],
       plantSites(s),

@@ -7,6 +7,7 @@ import { TILES } from '../shared/map';
 const TILES_NAME = (t: number) => TILES[t].name;
 import type { Battle, GameState, Unit } from '../shared/types';
 import { buildUnit } from './globe/models';
+import { gearOf } from './globe/gear';
 import { createFieldScene } from './fieldScene';
 import { createWego } from '../shared/wego/sim';
 import { wegoInput } from '../shared/wego/ai';
@@ -40,7 +41,7 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
     const w = createWego(wegoInput(s, b, 1));
     const color = (o: string) => s.players.find((p) => p.id === o)?.color ?? '#888';
     for (const u of w.units) {
-      const m = buildUnit(u.type, color(u.owner));
+      const m = buildUnit(u.type, color(u.owner), gearOf(s.players.find((p) => p.id === u.owner), u.type));
       m.scale.setScalar(0.32);
       m.position.copy(fsn.toWorld(u.x, u.y, 0.02));
       m.rotation.y = Math.PI / 2 - (u.facing * Math.PI) / 180;

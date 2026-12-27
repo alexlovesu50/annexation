@@ -12,6 +12,13 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.28 — Missile Shield (2026-12-27)
+- **7.28.0**: SAM research now stands for real batteries, and every battery is refitted when the next one is researched: Patriot PAC-2, Patriot PAC-3, THAAD. Hit chances against aircraft stay as they were (35, 50, 65%).
+  Against missiles each has its own strength. PAC-2: SRBM 25%, MRBM 15%. PAC-3: SRBM 50%, MRBM 40%, IRBM 15%. THAAD: SRBM 55%, MRBM 50%, IRBM 40%, and ICBM 20% with Hit-to-Kill. Guided Missiles add 10 points where a battery can reach at all.
+  PAC-2 and PAC-3 protect their own and neighbouring territories, THAAD everything within two. The best two batteries in reach fire one salvo each, after any SM-3.
+  Nuclear missiles can now be stopped on land too, but only by THAAD, by any nation with cities or troops where they come down.
+  AI nations move on to PAC-3 and THAAD once a rival has missiles or enrichment.
+
 ## 7.27 — The Leader (2026-12-26)
 - **7.27.0**: Every nation has a leader whose charm (50 is average) raises or lowers public opinion every turn, up to 10 points either way, and slowly returns to the middle.
   Speeches: once a turn, to the nation or before the World Assembly, on everyday life, peace, unity or resolve. A subject people worry about counts for more, and speaking often counts for less. The player can give the speech in person into the microphone, and the delivery is scored on their own device, or let a spokesperson read it. Words have a price: attacking within 4 turns of a call for peace costs 10 charm, and promising better days before the economy shrinks costs 4.

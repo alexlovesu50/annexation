@@ -1,7 +1,7 @@
 import { Glide } from './motion';
 // Air defense UI: rules of engagement, research, radar controls and the air-war log.
 import { useState } from 'react';
-import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, SAM_SALVOS, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS, INTERCEPT_RANGE_KM } from '../shared/data';
+import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, SAM_SALVOS, SAM_VS_MISSILE, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS, INTERCEPT_RANGE_KM } from '../shared/data';
 import { TILES } from '../shared/map';
 import type { AirPolicy, GameState, Player, RadarMode } from '../shared/types';
 import { act } from './net';
@@ -9,6 +9,8 @@ import { Icon } from './ui-icons';
 import { Cost, why } from './help';
 import { SAM_ASAT_PK, samAsatTargets, searchFactor } from '../shared/engine/airdefense';
 import { has } from '../shared/tech';
+import { MISSILE_KINDS } from '../shared/engine/missiles';
+import { say, type M } from './guide/say';
 
 const POLICY: Record<AirPolicy, [string, string]> = {
   free: ['Weapons free', 'Engage every foreign aircraft your defenses detect.'],
@@ -17,11 +19,32 @@ const POLICY: Record<AirPolicy, [string, string]> = {
 };
 const TECH_EFFECT: Record<string, (t: number) => string> = {
   radar: (t) => (t ? `${RADAR_RANGE_KM[t]} km, ${RADAR_ARC[t]}° sector` : 'no radar sites'),
-  sam: (t) => (t ? `missile hit chance ${Math.round(SAM_PK[t] * 100)}%${t >= 3 ? ', reaches adjacent tiles' : ''}` : 'no SAM batteries'),
   avionics: (t) => `air-to-air ${t ? `+${t}` : 'baseline'}, intercept range ${550 + 150 * t} km`,
   ecm: (t) => (t ? `enemy detection and missiles −${[0, 8, 15, 22][t]}%` : 'none'),
   stealth: (t) => (t ? `detection −${[0, 35, 55][t]}% (bombers; half for mixed flights)` : 'none'),
 };
+
+const SAM_TEXT = {
+  now: ['Aircraft {a}% · missiles {m}', '항공기 {a}% · 미사일 {m}', 'Самолёты {a}% · ракеты {m}', '飞机 {a}% · 导弹 {m}'],
+  next: ['Next, {n}: {m}', '다음 단계 {n}: {m}', 'Далее {n}: {m}', '下一级{n}：{m}'],
+  nuke: ['nuclear warheads too', '핵미사일도 요격', 'и ядерные', '可拦截核弹'],
+  icbm: ['ICBM {x}% with Hit-to-Kill', 'ICBM {x}% (직격 요격체 필요)', 'ICBM {x}% с прямым попаданием', 'ICBM {x}%（需直接碰撞拦截弹）'],
+} satisfies Record<string, M>;
+export const SAM_LABEL: M[] = [['', '', '', ''], ['Patriot PAC-2', '패트리엇 PAC-2', 'Patriot PAC-2', '爱国者 PAC-2'], ['Patriot PAC-3', '패트리엇 PAC-3', 'Patriot PAC-3', '爱国者 PAC-3'], ['THAAD', '사드(THAAD)', 'THAAD', '萨德（THAAD）']];
+/** What the batteries of a nation do now against each kind of missile, and what the next step brings. */
+function SamLines({ p, tier }: { p: Player; tier: number }) {
+  const more = has(p, 'guided_missiles') ? 0.1 : 0, pc = (x: number) => Math.round((x + more) * 100);
+  const against = (t: number) => {
+    const l = MISSILE_KINDS.filter((k) => SAM_VS_MISSILE[k][t] > 0).map((k) => (k === 'ICBM' && !has(p, 'hit_to_kill') ? say(SAM_TEXT.icbm, { x: pc(SAM_VS_MISSILE[k][t]) }) : `${k} ${pc(SAM_VS_MISSILE[k][t])}%`));
+    return [...l, ...(t >= 3 ? [say(SAM_TEXT.nuke)] : [])].join(', ');
+  };
+  const line = (t: number) => say(SAM_TEXT.now, { a: pc(SAM_PK[t]), m: against(t) });
+  return (
+    <span className="muted col" style={{ fontSize: 11, gap: 1 }} data-notr>
+      {tier > 0 && <span><b>{say(SAM_LABEL[tier])}</b> · {line(tier)}</span>}
+      {tier < 3 && <span>{say(SAM_TEXT.next, { n: say(SAM_LABEL[tier + 1]), m: line(tier + 1) })}</span>}
+    </span>);
+}
 
 export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
   const policy = p.airPolicy ?? 'tight';
@@ -55,7 +78,7 @@ export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
                     onClick={() => act({ t: 'buyTech', track: tr })}>→ {tier + 1}</button>
                 </>}
               </div>
-              <span className="muted" style={{ fontSize: 11 }}>{TECH_EFFECT[tr](tier)}</span>
+              {tr === 'sam' ? <SamLines p={p} tier={tier} /> : <span className="muted" style={{ fontSize: 11 }}>{TECH_EFFECT[tr](tier)}</span>}
             </div>);
         })}
       </div>

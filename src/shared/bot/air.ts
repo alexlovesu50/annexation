@@ -1,5 +1,6 @@
 // AI use of the air-defense system: rules of engagement, research, airbases, radars, SAMs.
 import { AIRBASE_COST, RADAR_COST, TECH_COSTS, TECH_MAX, UNITS } from '../data';
+import { has } from '../tech';
 import { bearing, distKm, techOf } from '../engine/airdefense';
 import { canPay, ownCities } from '../engine/helpers';
 import type { Action, AirPolicy, GameState, Player, TechTrack } from '../types';
@@ -48,6 +49,8 @@ export function airDefensePurchase(s: GameState, p: Player, canBuild: (tile: num
   if (keen < 0.5) return s.turn >= 5 && fighters + bombers(s, p) > 2 ? research('ecm') : null;
   if (s.turn >= 3 && techOf(p, 'sam') === 0) { const a = research('sam'); if (a) return a; }
   if (techOf(p, 'sam') > 0 && sams < (keen >= 0.9 ? 3 : 2) && canBuild(cap) && spare(UNITS.sam.cost)) return { t: 'buy', item: 'sam', tile: cap };
+  // a neighbour with missiles: better batteries, up to THAAD
+  if (s.turn >= 4 && sams > 0 && s.players.some((q) => q.id !== p.id && !q.isIndependent && (q.hasEnrichTech || has(q, 'srbm')))) { const a = research('sam'); if (a) return a; }
   if (fighters > 1 && techOf(p, 'avionics') === 0) { const a = research('avionics'); if (a) return a; }
   if (s.turn >= 6 && p.res.dev > 70) {
     for (const t of ['radar', 'sam', 'avionics'] as TechTrack[]) { const a = research(t); if (a) return a; }
