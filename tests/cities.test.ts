@@ -19,7 +19,7 @@ describe('cities on the map', () => {
     const used = new Set<string>();
     for (const id of Object.keys(STYLES) as StyleId[]) {
       for (const [sight] of STYLES[id].sights) used.add(sight);
-      for (const n of [1, 6, 10]) {
+      for (const n of [1, 6, 10, 12]) {
         const c = buildCity(id, n, n === 6, 0);
         expect(c.triangles, `${id} ${n}`).toBeLessThan(10000);
         for (const g of [c.body, c.own]) expect(Number.isFinite(g.boundingSphere!.radius), `${id} ${n}`).toBe(true);

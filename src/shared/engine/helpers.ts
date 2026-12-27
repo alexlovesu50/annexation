@@ -1,5 +1,5 @@
 import { onPath } from '../paths';
-import { UNITS, MOVE_CAP } from '../data';
+import { UNITS, MOVE_CAP, infraRoom } from '../data';
 import { TILES } from '../map';
 import type { Domain, GameState, Player, RaidTarget, Res, ResKey, Unit, UnitType } from '../types';
 import { allied } from './worldrules';
@@ -41,6 +41,11 @@ export function unitsAt(s: GameState, tile: number, owner?: string): Unit[] {
 export function ownCities(s: GameState, tile: number, pid: string) { return s.tiles[tile].cities[pid] ?? 0; }
 export function totalCities(s: GameState, tile: number) {
   return Object.values(s.tiles[tile].cities).reduce((a, b) => a + b, 0);
+}
+/** The most cities a territory holds: its size, and room made by infrastructure. */
+export function cityCap(s: GameState, tile: number) {
+  const t = TILES[tile];
+  return t.kind === 'land' ? t.cap + (s.tiles[tile].infra ?? 0) * infraRoom(t.desolate) : 0;
 }
 export function cityOwners(s: GameState, tile: number) {
   return Object.entries(s.tiles[tile].cities).filter(([, n]) => n > 0).map(([p]) => p);

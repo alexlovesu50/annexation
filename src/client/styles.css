@@ -1846,7 +1846,7 @@ details.more:not([open]) { gap: 0; }
   .bscreen { overflow: hidden; } .bhead { grid-template-columns: auto 1fr auto; justify-items: stretch; gap: 10px; padding: 5px 12px; } .bplace { align-items: flex-end; text-align: right; } .bhead .bside-card { padding: 2px 12px; }
   .bcenter.wide { padding: 4px 10px 8px; min-height: 0; overflow: hidden; } .wego { grid-template-columns: minmax(0, 1fr) clamp(240px, 34vw, 300px); grid-template-rows: minmax(0, 1fr); height: 100%; gap: 10px; } .wego-side { overflow: auto; }
 }
-.holds { flex-wrap: wrap; gap: 4px 9px; font-size: 12px; } .holds > * { white-space: nowrap; }
+.theyhold { flex-wrap: wrap; gap: 4px 9px; font-size: 12px; } .theyhold > * { white-space: nowrap; }
 .fp-ad i { font-size: 11px; } .seg.airpolicy button { line-height: 1.25; } th { text-wrap: balance; }
 .it-spots small { line-height: 1.4; } .hold-place { line-height: 1.38; } .kv, .hbars { line-height: 1.4; }
 :root:lang(ru) .force { font-size: 11.5px; gap: 5px; padding-right: 7px; }
@@ -1855,3 +1855,4 @@ details.more:not([open]) { gap: 0; }
 .popstats > span { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 7px; } .popstats .ps-chips { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; }
 .ctl-links { display: flex; flex-wrap: wrap; gap: 6px 14px; } .ctl-links > * { white-space: nowrap; flex: none; }
 .cr-legend { line-height: 1.6; }
+.shopnote { grid-column: 1 / -1; color: var(--accent); font-size: 12px; line-height: 1.45; }

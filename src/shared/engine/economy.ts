@@ -4,11 +4,11 @@ import { societyTurn } from './society';
 import { tradeTurn } from './trade';
 import { crisisTurn } from './crises';
 import { buyAirStructure } from './airdefense';
-import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, MAX_BUNKERS, UNITS, cityCost, maxWells, tileYield, wellCost } from '../data';
+import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, INFRA_COSTS, INFRA_MAX, MAX_BUNKERS, UNITS, cityCost, maxWells, tileYield, wellCost } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { Action, GameState, SourceKey, UnitType } from '../types';
 import {
-  activeHumans, addUnit, check, cityOwners, domainOf, contested, getPlayer, killCapital, log, newId, ownCities,
+  activeHumans, addUnit, check, cityCap, cityOwners, domainOf, contested, getPlayer, killCapital, log, newId, ownCities,
   money, pay, priceOf, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, payUpkeep, welcomes, withinCapitalReach,
 } from './helpers';
 import { missileAlarm } from './arsenal';
@@ -255,7 +255,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     sourceTileOk(s, pid, via);
     const total = totalCities(s, tile);
     if (via === tile) {
-      check(total < tdata.cap, tdata.desolate ? 'Desolate territories hold only 1 city' : `${tdata.name} holds at most ${tdata.cap} cities`);
+      check(total < cityCap(s, tile), `${tdata.name} is full (${total}/${cityCap(s, tile)} cities)${(s.tiles[tile].infra ?? 0) < INFRA_MAX ? '. Infrastructure makes room for more' : ''}`);
     } else {
       check(tdata.neighbors.includes(via), 'New cities go in or adjacent to your city tile');
       check(isLand(tile), 'Cities go on land');
@@ -274,6 +274,16 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     pay(p, ENRICHMENT_COST, 'an enrichment center');
     s.tiles[tile].enrichment++;
     s.tiles[tile].placedThisTurn++;
+    return;
+  }
+  if (item === 'infra') {
+    sourceTileOk(s, pid, tile);
+    const ts = s.tiles[tile], lv = ts.infra ?? 0;
+    check(lv < INFRA_MAX, 'The infrastructure here is complete');
+    pay(p, INFRA_COSTS[lv], 'infrastructure');
+    ts.infra = lv + 1;
+    ts.placedThisTurn++;
+    log(s, `${p.name} raised the infrastructure of ${tdata.name} to level ${lv + 1}.`);
     return;
   }
   if (item === 'bunker') {

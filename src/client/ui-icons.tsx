@@ -10,7 +10,7 @@ export type IconName =
   | 'build' | 'trade' | 'battle' | 'log' | 'flag'
   // the tabs, their pages and the steps of a turn: one sign each, the same wherever it is meant
   | 'order' | 'nation' | 'globe' | 'chat' | 'news' | 'treasury' | 'bank' | 'chart' | 'collect' | 'move' | 'regroup' | 'capital'
-  | 'rank' | 'home' | 'court' | 'vote' | 'mic' | 'compass' | 'trophy' | 'plant' | 'art' | 'horn' | 'book';
+  | 'rank' | 'home' | 'court' | 'vote' | 'mic' | 'compass' | 'trophy' | 'plant' | 'art' | 'horn' | 'book' | 'infra';
 
 const C: Record<IconName, string> = {
   dev: '#f5c542', grain: '#e8c06a', iron: '#a9b7c6', oil: '#8fd18a', uranium: '#c6f04a',
@@ -20,7 +20,7 @@ const C: Record<IconName, string> = {
   build: '#ffb74d', trade: '#81c784', battle: '#ef9a9a', log: '#bcaaa4', flag: '#fff176',
   order: '#ff9e7a', nation: '#9fb8ff', globe: '#5fb4f0', chat: '#f29cc0', news: '#d8cfc0', treasury: '#f5c542', bank: '#ffcf87', chart: '#7ddc9a',
   collect: '#e8c06a', move: '#7cc4ff', regroup: '#8fd3c1', capital: '#f0cf7c', rank: '#ffd54f', home: '#ffb38a', court: '#e2c48d', vote: '#f29cc0',
-  mic: '#f2a6a6', compass: '#9ad0c2', trophy: '#f0cf7c', plant: '#ffd54f', art: '#d7a6f0', horn: '#ffb74d', book: '#d8b48a',
+  mic: '#f2a6a6', compass: '#9ad0c2', trophy: '#f0cf7c', plant: '#ffd54f', art: '#d7a6f0', horn: '#ffb74d', book: '#d8b48a', infra: '#8fc9d9',
 };
 
 const P: Record<IconName, JSX.Element> = {
@@ -93,6 +93,8 @@ const P: Record<IconName, JSX.Element> = {
   plant: <><path d="M1.4 14.6V8.2l3.8 2.4V8.2L9 10.6V3.2h2.8v7.4h2.8v4z" /><path d="M10.2 1.8c.8-1 1.8-.4 2.6-.8" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" opacity=".7" /></>,
   art: <><path d="M8 1.4c-4 0-6.8 2.8-6.8 6.4 0 3.8 3 6.8 6.4 6.8 1.4 0 1.8-.8 1.6-1.8-.3-1.3.4-2 1.6-2h1.6c1.6 0 2.4-1 2.4-2.6 0-3.8-3-6.8-6.8-6.8z" /><g fill="#2c1836"><circle cx="4.6" cy="7.4" r="1.1" /><circle cx="7" cy="4.4" r="1.1" /><circle cx="10.6" cy="5" r="1.1" /></g></>,
   horn: <><path d="M1.4 6.2h3.4L12 2.4v10.8L4.8 9.8H1.4z" /><path d="M3.4 10.4l1 4h2l-1-3.6M13.4 6a2.2 2.2 0 0 1 0 3.8" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></>,
+  // a bridge over water: roads, water and power
+  infra: <><path d="M.8 9.2h14.4v1.9H.8z" /><path d="M4 2.4h1.5v11.8H4zM10.5 2.4H12v11.8h-1.5z" /><path d="M.9 8.8C2.7 7.6 4 5.6 4.7 3c.9 3.3 2 4.7 3.3 4.7S10.4 6.3 11.3 3c.7 2.6 2 4.6 3.8 5.8" fill="none" stroke="currentColor" strokeWidth="1.1" /></>,
   book: <><path d="M1.4 2.8c2.4-.8 4.6-.6 6.6.8v10.6c-2-1.4-4.2-1.6-6.6-.8zM14.6 2.8c-2.4-.8-4.6-.6-6.6.8v10.6c2-1.4 4.2-1.6 6.6-.8z" /><path d="M8 3.8v10" stroke="#33251a" strokeWidth="1" /></>,
   eye: <><path d="M8 3.5C4.4 3.5 1.6 6.5 1 8c.6 1.5 3.4 4.5 7 4.5s6.4-3 7-4.5c-.6-1.5-3.4-4.5-7-4.5z" /><circle cx="8" cy="8" r="2.2" fill="#263238" /></>,
 };

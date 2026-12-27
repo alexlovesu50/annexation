@@ -47,12 +47,17 @@ export const UNIT_GLYPH: Record<UnitType, string> = {
   fighter: '✈', bomber: '✇', sam: '⇡', aaa: '⁂',
 };
 
+/** Every second city in a territory makes the next ones dearer: land gets scarce. */
 export function cityCost(existing: number) {
-  if (existing < 2) return { dev: 4, grain: 2, iron: 2, oil: 2 };
-  if (existing < 4) return { dev: 8, grain: 4, iron: 3, oil: 3 };
-  if (existing < 6) return { dev: 12, grain: 6, iron: 4, oil: 4 };
-  return { dev: 16, grain: 8, iron: 5, oil: 5 }; // tier 4: cities 7-8 (huge territories only)
+  const tier = Math.floor(existing / 2);
+  return { dev: 4 * (tier + 1), grain: 2 * (tier + 1), iron: 2 + tier, oil: 2 + tier };
 }
+
+/** Infrastructure (transport, water, power): three levels a territory, each making room for more cities. */
+export const INFRA_COSTS = [{ dev: 12, grain: 0, iron: 4, oil: 1 }, { dev: 20, grain: 0, iron: 6, oil: 2 }, { dev: 30, grain: 0, iron: 9, oil: 4 }] as const;
+export const INFRA_MAX = INFRA_COSTS.length;
+/** Cities one level adds: a wasteland takes one, any other land two. */
+export const infraRoom = (desolate: boolean) => (desolate ? 1 : 2);
 
 /** Output of one resource source: 2 normally, 3/4 in territories rich in that resource. */
 export function sourceYield(deposit: string | undefined, richness: number | undefined, key: string) {

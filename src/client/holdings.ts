@@ -1,6 +1,7 @@
 // What stands on the map: every city, well, base and monument of a territory or of a whole nation, in one list.
 import { LANDMARK_NAME, landmarkMap, type LandmarkId } from '../shared/landmarks';
-import { AIRBASE_SORTIES, BUNKER_CAPACITY, maxWells, sourceYield } from '../shared/data';
+import { AIRBASE_SORTIES, BUNKER_CAPACITY, INFRA_MAX, infraRoom, maxWells, sourceYield } from '../shared/data';
+import { cityCap } from '../shared/engine/helpers';
 import { MARINE_YIELD } from '../shared/engine/maritime';
 import { padOf } from '../shared/engine/space';
 import { TILES } from '../shared/map';
@@ -10,7 +11,7 @@ import { hallName, hallsAt } from './culture';
 import { say, type M } from './guide/say';
 import { t as tr } from './i18n';
 
-export type HoldKind = 'city' | 'oil' | 'iron' | 'grain' | 'rig' | 'fishery' | 'enrichment' | 'thermal' | 'renewable' | 'nuclear'
+export type HoldKind = 'city' | 'infra' | 'oil' | 'iron' | 'grain' | 'rig' | 'fishery' | 'enrichment' | 'thermal' | 'renewable' | 'nuclear'
   | 'airbase' | 'radar' | 'bunker' | 'missile' | 'warhead' | 'pad' | 'museum' | 'landmark';
 export interface Holding {
   kind: HoldKind; tile: number; n: number;
@@ -21,6 +22,7 @@ export interface Holding {
 /** In the order they are listed; the names of the kinds. */
 export const HOLD_KINDS: Record<HoldKind, { icon: string; ui?: string; name: M; about: M }> = {
   city: { icon: '🏙', ui: 'city', name: ['City', '도시', 'Город', '城市'], about: ['Makes money every turn. Units and buildings are placed here.', '매 턴 돈을 벌어요. 유닛과 건물을 배치하는 곳이에요.', 'Приносит деньги каждый ход. Здесь размещают войска и здания.', '每回合产生资金，可在此部署部队和建筑。'] },
+  infra: { icon: '🌉', ui: 'infra', name: ['Infrastructure', '기반시설', 'Инфраструктура', '基础设施'], about: ['Roads, water and power: each level makes room for {y} more here.', '도로와 상하수도, 전력망이에요. 단계마다 도시를 {y}개 더 지을 수 있어요.', 'Дороги, вода и электричество: каждый уровень даёт место ещё для городов: {y}.', '道路、供水与电网：每级可多建 {y} 座城市。'] },
   oil: { icon: '🛢', ui: 'oil', name: ['Oil well', '유정', 'Нефтяная вышка', '油井'], about: ['Each gives +{y} oil a turn.', '하나당 매 턴 석유 +{y}.', 'Каждая даёт +{y} нефти за ход.', '每座每回合石油 +{y}。'] },
   iron: { icon: '⛏', ui: 'iron', name: ['Iron mine', '철광산', 'Железный рудник', '铁矿'], about: ['Each gives +{y} iron a turn.', '하나당 매 턴 철 +{y}.', 'Каждый даёт +{y} железа за ход.', '每座每回合铁 +{y}。'] },
   grain: { icon: '🌾', ui: 'grain', name: ['Farmland', '농지', 'Угодья', '农田'], about: ['Each gives +{y} grain a turn.', '하나당 매 턴 곡물 +{y}.', 'Каждые дают +{y} зерна за ход.', '每处每回合粮食 +{y}。'] },
@@ -53,7 +55,8 @@ export function allHoldings(s: GameState): Holding[] {
     const add = (kind: HoldKind, owner: string | null, n: number, more: Partial<Holding> = {}) => { if (n > 0) out.push({ kind, tile, owner, n, ...more }); };
     const owners = Object.entries(ts.cities).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]), sole = owners.length === 1 ? owners[0][0] : null;
     const t = TILES[tile];
-    for (const [o, n] of owners) add('city', o, n, { max: owners.length === 1 ? t.cap : undefined, capital: s.players.some((p) => p.id === o && p.capitalTile === tile) });
+    for (const [o, n] of owners) add('city', o, n, { max: owners.length === 1 ? cityCap(s, tile) : undefined, capital: s.players.some((p) => p.id === o && p.capitalTile === tile) });
+    add('infra', sole, ts.infra ?? 0, { max: INFRA_MAX });
     for (const k of ['oil', 'iron', 'grain'] as const) add(k, sole, ts.sources[k], { max: maxWells(t.deposit, t.richness, k) || undefined });
     for (const m of ts.marine ?? []) add(m.kind, m.owner, 1);
     add('enrichment', sole, ts.enrichment);
@@ -76,7 +79,7 @@ export const holdName = (h: Pick<Holding, 'kind' | 'design' | 'models'>) => (h.d
 export const holdCount = (h: Holding) => (h.max ? `${h.n}/${h.max}` : h.n > 1 ? `×${h.n}` : '');
 const tally = (l: string[]) => [...new Set(l)].map((m) => { const n = l.filter((x) => x === m).length; return n > 1 ? `${m} ×${n}` : m; }).join(', ');
 export function holdAbout(h: Holding) {
-  const t = TILES[h.tile], y = h.kind === 'oil' || h.kind === 'iron' || h.kind === 'grain' ? sourceYield(t.deposit, t.richness, h.kind) : h.kind === 'rig' || h.kind === 'fishery' ? MARINE_YIELD[h.kind] : h.kind === 'airbase' ? AIRBASE_SORTIES : h.kind === 'bunker' ? BUNKER_CAPACITY : 0;
+  const t = TILES[h.tile], y = h.kind === 'infra' ? infraRoom(t.desolate) : h.kind === 'oil' || h.kind === 'iron' || h.kind === 'grain' ? sourceYield(t.deposit, t.richness, h.kind) : h.kind === 'rig' || h.kind === 'fishery' ? MARINE_YIELD[h.kind] : h.kind === 'airbase' ? AIRBASE_SORTIES : h.kind === 'bunker' ? BUNKER_CAPACITY : 0;
   return say(HOLD_KINDS[h.kind].about, { y, m: tally(h.models ?? []) });
 }
 /** Which building was tapped on the globe. */

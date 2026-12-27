@@ -7,12 +7,12 @@ import { answerReferendumAction, callReferendumAction } from './referendum';
 import { courtResponse, fileCaseAction } from './court';
 import { societyAction } from './society';
 import { foodNeed } from '../engine/food';
-import { UNITS, cityCost, maxWells, wellCost , WAR_COST, WAR_SHORT_DEV } from '../data';
+import { INFRA_COSTS, UNITS, cityCost, maxWells, wellCost , WAR_COST, WAR_SHORT_DEV } from '../data';
 import { TILES, hexDistance, isLand, tilesWithin } from '../map';
 import { irradiated, outputShare } from '../engine/blast';
 import type { Action, Battle, GameState, Player, Side, TMove, Unit, UnitType } from '../types';
 import {
-  canPay, cityTotal, contested, domainOf, isFriendlyTile, movesLeft, ownCities, soleCityOwner,
+  canPay, cityCap, cityTotal, contested, domainOf, isFriendlyTile, movesLeft, ownCities, soleCityOwner,
   totalCities, unfriendlyOwners, unitsAt, upkeepOf, withinCapitalReach,
   rushOf,
 } from '../engine/helpers';
@@ -289,9 +289,17 @@ function purchaseAction(s: GameState, p: Player): Action {
       if (!canPay(p, cost) || irradiated(s, tile)) return;
       if (!best || score > best.score) best = { a: { t: 'buy', item: 'city', tile, via }, score };
     };
+    // a full territory: infrastructure makes room, if there is money left for a city after it
+    const build = (tile: number, score: number) => {
+      const lv = s.tiles[tile].infra ?? 0, c = INFRA_COSTS[lv];
+      if (!c || !canPay(p, { ...c, dev: c.dev + 10 }) || irradiated(s, tile)) return;
+      if (!best || score - lv > best.score) best = { a: { t: 'buy', item: 'infra', tile }, score: score - lv };
+    };
     for (const via of vias) {
       const total = totalCities(s, via);
-      if (total < TILES[via].cap && (total < 4 || sourceCount(s, via) > 0)) consider(via, via, sourceCount(s, via) * 6 + 2 - total * 0.6);
+      const worth = total < 4 || sourceCount(s, via) > 0;
+      if (total < cityCap(s, via)) { if (worth) consider(via, via, sourceCount(s, via) * 6 + 2 - total * 0.6); }
+      else if (worth && !threatened) build(via, sourceCount(s, via) * 6 - total * 0.6);
       for (const n of TILES[via].neighbors) {
         if (!isLand(n) || totalCities(s, n) > 0 || unfriendlyOwners(s, n, p.id).length) continue;
         consider(n, via, sourceCount(s, n) * 10 + TILES[n].cap * 0.6 + 1);

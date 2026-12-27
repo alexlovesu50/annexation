@@ -38,6 +38,7 @@ export const TURN: (Page & { phases: Phase[] })[] = [
     intro: ['The longest step: almost everything outside the battlefield happens here.', '가장 긴 단계예요. 전장 밖의 일은 거의 다 여기서 해요.', 'Самый долгий этап: почти всё вне поля боя происходит здесь.', '最长的阶段：战场之外的事几乎都在这里完成。'],
     acts: [
       { text: ['Buy units, cities, wells, mines and farmland on your city tiles', '도시 지역에서 유닛·도시·유정·광산·농지 사기', 'Покупать войска, города, скважины, шахты и поля', '在城市地块购买部队、城市、油井、矿山与农田'], go: { tab: 'command', el: '.section.recruit' } },
+      { text: ['Raise a territory\'s infrastructure to make room for more cities', '지역의 기반시설을 올려 도시 자리 늘리기', 'Развивать инфраструктуру, чтобы на земле помещалось больше городов', '提升地区基础设施，容纳更多城市'], go: { tab: 'command', el: '.section.recruit' } },
       { text: ['Research technologies', '기술 연구하기', 'Исследовать технологии', '研究科技'], go: { tab: 'science' } },
       { text: ['Borrow with bonds, save in gold, buy shares', '국채로 빌리고, 금으로 모으고, 주식 사기', 'Занимать облигациями, копить в золоте, покупать акции', '发行国债、储备黄金、购买股票'], go: { tab: 'economy', econ: 'treasury' } },
       { text: ['Trade with other nations', '다른 나라와 거래하기', 'Торговать с другими странами', '与他国贸易'], go: { tab: 'trade' } },

@@ -127,6 +127,7 @@ export function detonate(s: GameState, tile: number, by: string) {
   let citiesLost = 0;
   for (const o of cityOwners(s, tile)) { const d = Math.floor(ts.cities[o] / 2); ts.cities[o] -= d; citiesLost += d; }
   if (citiesLost) parts.push(`${citiesLost} cities`);
+  if (ts.infra) { ts.infra = Math.floor(ts.infra / 2); parts.push('half the infrastructure'); }
   for (const k of ['grain', 'iron', 'oil'] as const) {
     if (ts.sources[k] > 0) { ts.sources[k]--; parts.push(`a ${k} source`); break; }
     if (k === 'oil' && ts.enrichment > 0) { ts.enrichment--; parts.push('an enrichment center'); }

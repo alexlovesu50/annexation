@@ -13,11 +13,11 @@ export const cityRadius = (n: number) => 0.27 + Math.min(0.24, n * 0.028);
 /** The ground it takes up. */
 export const cityRoom = (n: number) => cityRadius(step(n)) * 1.16;
 const VARIANTS = 3;
-const step = (n: number) => (n <= 6 ? n : n <= 8 ? 8 : 10);
+const step = (n: number) => (n <= 6 ? n : n <= 8 ? 8 : n <= 10 ? 10 : 12);
 
 export function buildCity(id: StyleId, n: number, capital: boolean, variant: number) {
   const st: CityStyle = STYLES[id], r = rng(variant * 977 + id.length * 31 + id.charCodeAt(0) * 7 + 5), k = new CityKit(r);
-  const R = cityRadius(n), grow = Math.min(1, (n - 1) / 6), q = 0.66 + 0.34 * grow;
+  const R = cityRadius(n), grow = Math.min(1, (n - 1) / 6), q = 0.66 + 0.34 * grow, up = 1 + Math.max(0, n - 6) * 0.055;   // past its natural size a city grows upwards
   const free: { x: number; z: number; r: number }[] = [];
   const WATER = 0x3b7fa6;
   const inWater = (x: number, z: number, m = 0) => (st.water === 'river' ? Math.abs(z - river(x)) < 0.034 + m : st.water === 'bay' ? z > R * 0.8 - m : false);
@@ -63,7 +63,7 @@ export function buildCity(id: StyleId, n: number, capital: boolean, variant: num
     const d = Math.hypot(x, z);
     if (d > R * 0.98 || inWater(x, z, 0.022) || free.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + 0.026)) continue;
     if (r() > dense) { if (st.tree) { k.plate(0x6f9a4e, 0.06, 0.06, x, z, 0.0105, ry); for (let i = 0; i < 3; i++) k.tree(st.tree, x + (r() - 0.5) * 0.045, z + (r() - 0.5) * 0.045, 1.1); } continue; }
-    const mid = 1 - d / R, h = 0.07 + st.tall * nf * mid ** 1.25 * (0.5 + r() * 0.75);
+    const mid = 1 - d / R, h = 0.07 + st.tall * up * nf * mid ** 1.25 * (0.5 + r() * 0.75);
     const kinds = mid > 0.42 - 0.12 * grow ? st.core : st.edge, kind = kinds[Math.floor(r() * kinds.length)];
     const roofed = kind === 'gable' || kind === 'tiled';
     k.plate(st.lot, 0.07, 0.066, x, z, 0.0105, ry);

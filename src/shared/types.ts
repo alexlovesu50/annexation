@@ -127,6 +127,7 @@ export interface TileState {
   cities: Record<string, number>;     // owner -> city count
   sources: Record<SourceKey, number>;
   enrichment: number;                 // uranium enrichment centers
+  infra?: number;                     // infrastructure level (0-3): each makes room for more cities
   bunkers: Record<string, number>;    // owner -> bunker count
   placedThisTurn: number;             // items placed via this tile this turn
   razedThisTurn: Record<string, number>;
@@ -712,4 +713,4 @@ export type Action =
   | { t: 'setEnergy'; reserveTurns: number; sell: boolean }
   | { t: 'respondCrisis'; id: string; choice: string };
 
-export type BuyItem = UnitType | 'city' | 'enrichment' | 'bunker' | 'airbase' | 'radar' | 'cultural';
+export type BuyItem = UnitType | 'city' | 'enrichment' | 'bunker' | 'airbase' | 'radar' | 'cultural' | 'infra';

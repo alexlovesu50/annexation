@@ -12,6 +12,13 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.29 — Infrastructure (2026-12-27)
+- **7.29.0**: The size of a territory no longer fixes how many cities it can hold. In the purchasing step a nation can raise the infrastructure of a territory where only it has cities, in three levels. Each level makes room for two more cities, or one in a wasteland, so a small territory grows from 2 to 8 cities and a huge one from 8 to 14.
+  The levels cost 12 money, 4 iron and 1 oil; 20, 6 and 2; 30, 9 and 4. Each uses one of the territory's placements that turn.
+  City prices go on rising by the same steps past the eighth city, and crowded cities eat more grain, as before.
+  Infrastructure stays when the territory changes hands. A nuclear explosion there destroys half of its levels.
+  AI nations raise infrastructure too, when a good territory is full and they are not under threat.
+
 ## 7.28 — Missile Shield (2026-12-27)
 - **7.28.1**: An aircraft carrier is a flagship and commands like a general. In a sea battle it steadies every ship of its side; from the next sea it also commands its nation's troops in a land battle on the coast. No general is needed. Two commanders do not add up, and only a general can carry the government.
 - **7.28.0**: SAM research now stands for real batteries, and every battery is refitted when the next one is researched: Patriot PAC-2, Patriot PAC-3, THAAD. Hit chances against aircraft stay as they were (35, 50, 65%).
