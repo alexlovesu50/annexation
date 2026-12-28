@@ -83,7 +83,9 @@ export function lampsOf(id: string, P: ArrayLike<number>, I: ArrayLike<number>, 
       for (const s of [-1, 1]) { const q = tops.filter((t) => t[1] < p[1] - size[1] * 0.1 && t[1] > p[1] - size[1] * 0.24 && Math.hypot(t[0] - p[0], t[2] - p[2]) < L * 0.14 && (t[2] - p[2]) * s > L * 0.03)[0]; if (q) pane(1, 1, q, 0.03, 0.03, LAMP.team, 1.5, 0.006); }
     }
   }
-  if (['destroyer', 'cruiser', 'battleship', 'transport', 'carrier', 'submarine'].includes(id)) { above(roof(id === 'carrier' ? 0.05 : 0.08, 0), 0.012, 1.8); above(roof(0.95, 0), 0.009, 1.5); }
+  // let into the flight deck, where nothing may stand
+  if (id === 'carrier') for (const u of [0.05, 0.93]) for (const w of [-0.12, 0.12]) { const m = roof(u, w); if (m) pane(1, 1, m.p, 0.026, 0.005, LAMP.team, 1.8); }
+  if (['destroyer', 'cruiser', 'battleship', 'transport', 'submarine'].includes(id)) { above(roof(0.08, 0), 0.012, 1.8); above(roof(0.95, 0), 0.009, 1.5); }
   if (id === 'fighter' || id === 'bomber') above(roof(0.42, 0), id === 'fighter' ? 0.018 : 0.012, 1.8);
   if (id === 'fighter' || id === 'bomber') {
     const r = id === 'fighter' ? 0.013 : 0.009;
