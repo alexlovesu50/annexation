@@ -45,7 +45,8 @@ export const miniBody = () => mini;
 export const teamPaint = armour(new THREE.MeshStandardMaterial({ vertexColors: true }));
 teamPaint.name = 'part:team';
 const owned = new Map<string, THREE.MeshStandardMaterial>(), washed = new Map<string, THREE.MeshStandardMaterial>();
-const finish = (color: THREE.Color, mark?: THREE.Color) => { const m = armour(new THREE.MeshStandardMaterial({ vertexColors: true }), mark); m.color.copy(color); return m; };
+/** Both sides are drawn: flags, rails and thin plates are single sheets, more so in the lighter models for a distance. */
+const finish = (color: THREE.Color, mark?: THREE.Color) => { const m = armour(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), mark); m.color.copy(color); return m; };
 /** Markings in the owner's colour: dull military paint, not plastic. */
 export function miniOwn(color: string) {
   let m = owned.get(color);

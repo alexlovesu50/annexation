@@ -32,11 +32,11 @@ export function lampsOf(id: string, P: ArrayLike<number>, I: ArrayLike<number>, 
     out.push({ corners, n, lamp, power });
   };
   /** A lamp seen from every side. */
-  const bulb = (p: V3, r: number, lamp: number, power: number) => { for (const axis of [0, 1, 2]) for (const from of [-1, 1]) { const q = [...p] as V3; q[axis] += (from * r * L) / 2; pane(axis, from, q, r, r, lamp, power); } };
+  const bulb = (p: V3, r: number, lamp: number, power: number) => { for (const axis of [0, 1, 2]) for (const from of [-1, 1]) { const q = [...p] as V3; q[axis] += (from * r * L) / 2; pane(axis, from, q, r, r, lamp, power, 0); } };
   const furthest = (axis: number, from: number): V3 => { let k = 0; for (let i = 0; i < P.length; i += 3) if (P[i + axis] * from > P[k + axis] * from) k = i; return [P[k], P[k + 1], P[k + 2]]; };
 
   if (['tank', 'artillery', 'mech', 'sam', 'aaa', 'mrbm_launcher'].includes(id)) {
-    for (const from of [1, -1]) for (const side of [-1, 1]) for (const h of [0.36, 0.42, 0.3, 0.48]) {
+    for (const from of [1, -1]) for (const side of [-1, 1]) for (const h of id === 'mech' ? [0.27, 0.3, 0.24, 0.33] : [0.36, 0.42, 0.3, 0.48]) {
       const m = meet(0, from, at(1, h), (lo[2] + hi[2]) / 2 + (side * size[2] * 0.62) / 2);
       if (!m || m.n[0] * from < 0.3) continue;
       pane(0, from, m.p, from > 0 ? 0.03 : 0.022, from > 0 ? 0.022 : 0.012, from > 0 ? LAMP.warm : LAMP.red, from > 0 ? 1.5 : 0.8); break;

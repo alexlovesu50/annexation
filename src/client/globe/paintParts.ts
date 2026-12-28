@@ -54,7 +54,8 @@ const RULES: Record<string, Rule> = {
   artillery: vehicle('track', 0.56),
   aaa: vehicle('track', 0.42),
   sam: (t) => (t.u > 0.78 && t.n.y > 0.7 && t.h > 0.2 ? 'team' : vehicle('rubber')(t)),
-  mech: (t) => (t.n.y > 0.8 && t.h > 0.34 && t.u > 0.12 && t.u < 0.36 ? 'team' : vehicle('rubber', 0.52)(t)),
+  // its flag stands twice as high as the hull
+  mech: (t) => (t.h > 0.66 || (t.n.y > 0.8 && t.h > 0.41 && t.h < 0.56 && t.w < 0.6) ? 'team' : t.h < 0.19 && (t.w > 0.6 || t.h < 0.06) ? 'rubber' : 'body'),
   mrbm_launcher: (t) => (t.h < 0.2 && t.w > 0.45) || t.h < 0.08 ? 'rubber' : t.h > 0.5 ? 'white' : t.n.y > 0.85 && t.h > 0.4 ? 'team' : 'body',
   destroyer: ship(), cruiser: ship(), battleship: ship(), transport: ship('deck', 'hull'),
   carrier: (t) => (t.h < 0.07 ? 'antifoul' : t.h < 0.11 ? 'boot' : t.n.y > 0.8 && t.h < 0.55 ? (t.u < 0.1 ? 'team' : 'deck') : t.h > 0.8 && t.n.y > 0.4 ? 'team' : t.h > 0.45 ? 'super' : 'hull'),
@@ -75,8 +76,20 @@ const RULES: Record<string, Rule> = {
   general: (t) => (t.h < 0.1 ? 'boots' : t.h > 0.9 ? 'team' : t.h > 0.83 ? 'skin' : 'cloth'),
   museum: (t) => (t.h > 0.66 ? 'team' : t.n.y > 0.55 && t.h > 0.4 ? 'slate' : 'stone'),
   opera: (t) => (t.h > 0.24 ? 'shell' : t.n.y > 0.8 ? 'stone' : t.h > 0.12 ? 'window' : 'brick'),
-  satellite: (t) => (t.w > 0.42 ? 'solar' : 'gold'),
+  satellite: (t) => (Math.abs(t.u - 0.5) > 0.14 ? 'solar' : t.w > 0.72 ? 'white' : 'gold'),   // panels to both sides, the dish in front
 };
+
+/** Turn round every normal that points into the model, against the faces it belongs to: they came dark and unlit. */
+function outward(g: THREE.BufferGeometry) {
+  const p = g.attributes.position, n = g.attributes.normal, idx = g.index!, along = new Float32Array(p.count);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
+  for (let t = 0; t < idx.count; t += 3) {
+    const tri = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+    a.fromBufferAttribute(p, tri[0]); b.fromBufferAttribute(p, tri[1]).sub(a); c.fromBufferAttribute(p, tri[2]).sub(a); b.cross(c);
+    for (const i of tri) along[i] += b.dot(q.fromBufferAttribute(n, i));
+  }
+  for (let i = 0; i < p.count; i++) if (along[i] < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+}
 
 /** Paint a model: its colours go into the mesh itself, which keeps two materials, paint and the owner's colour. */
 export function paintParts(root: THREE.Object3D, id: string) {
@@ -93,6 +106,7 @@ export function paintParts(root: THREE.Object3D, id: string) {
     const g = m.geometry.clone() as THREE.BufferGeometry, from = P.length / 3, nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
     if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
     if (!g.attributes.normal) g.computeVertexNormals();
+    outward(g);
     for (let i = 0; i < g.attributes.position.count; i++) {
       v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m.matrixWorld); P.push(v.x, v.y, v.z);
       v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z);
