@@ -16,7 +16,7 @@ import { sectionOf } from '../newsText';
 import { leaveRoom } from '../net';
 import { Icon, type IconName } from '../ui-icons';
 import { ODD, oddLine } from './oddities';
-import { BADGE, CHARACTER, Founder, Medal, TraitBars, badgeWhy } from './badges';
+import { BADGE, CHARACTER, Medal, NameBadges, TraitBars, badgeWhy } from './badges';
 
 const T = {
   tabs: { result: ['Result', '결과', 'Итог', '结果'], ranks: ['Rankings', '순위', 'Рейтинг', '排名'], recap: ['Look back', '돌아보기', 'Как это было', '回顾'] },
@@ -85,7 +85,7 @@ function Cheer({ s, me, go }: { s: GameState; me: string; go: (tab: Tab) => void
         <Laurel />
         <small>{say(T.victor)}</small>
         <h1>{say(T.youwon)}</h1>
-        <p className="ch-who"><Dot p={p} />{bare(p.name)} <Founder n={p.founder} size={26} /> · {say(T.turn, { n: f.turn })}</p>
+        <p className="ch-who"><Dot p={p} />{bare(p.name)} <NameBadges p={p} size={26} /> · {say(T.turn, { n: f.turn })}</p>
         {s.winReason && <p>{tr(s.winReason)}</p>}
         <ul>{badges.map((b) => <li key={b.id}><Medal id={b.id} size={54} /><b>{say(BADGE[b.id].name)}</b></li>)}</ul>
         {odd && <p className="ch-odd"><span aria-hidden>{ODD[odd.id].e}</span><span><b>{say(ODD[odd.id].name)}</b><small>{oddLine(odd)}</small></span></p>}

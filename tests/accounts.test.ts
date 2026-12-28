@@ -60,6 +60,14 @@ describe('accounts', () => {
     expect([no(c.register('hundred', 'password1', [])), no(c.register('late_one', 'password1', []))]).toEqual([FOUNDERS, undefined]);
   });
 
+  it('gives the honorary badge to the IDs on the list only, however they are written', () => {
+    const a = createAccounts(file());
+    const yes = a.register('EasyGoin', 'password1', []), no = a.register('easygoing', 'password1', []);
+    expect([yes.ok && yes.me.honor, no.ok && no.me.honor]).toEqual([true, undefined]);
+    expect(yes.ok && a.honorOf(a.keyOf(yes.token) ?? undefined)).toBe(true);
+    expect(a.honorOf('nobody')).toBeUndefined();
+  });
+
   it('keeps the games list in step and forgets a session on sign-out', () => {
     const a = createAccounts(file());
     const r = a.register('player', 'password1', []);

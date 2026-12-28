@@ -1968,3 +1968,5 @@ details.more:not([open]) { gap: 0; }
 @keyframes gmote { 0% { transform: none; opacity: 0; } 18% { opacity: .95; } 100% { transform: translate(6px, -46px) scale(.5); opacity: 0; } }
 @media (pointer: coarse) { .gmotes i:nth-child(n+4) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .medal.founder::after, .gmotes i { animation: none; } }
+.medal.honor { --en: #5b2fb0; color: #fff; background: radial-gradient(circle at 34% 26%, #fff4, transparent 46%), radial-gradient(circle, var(--en) 0 59%, #0006 60% 63%, transparent 64%), linear-gradient(135deg, #fff, #a9b0c6 40%, #eef1fa 60%, #8a90ab); box-shadow: 0 0 7px #9b6bff88; } .honor + .founder { margin-left: 4px; }
+.founderrow.honorrow { border-color: #9b7bea66; background: #8b5cf61a; } .honorrow b { color: #d6c6ff; }

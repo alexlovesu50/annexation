@@ -1,6 +1,6 @@
 // What the badges, the character types and the traits are called, how a badge looks, and the card people see of each other.
 import { characterOf, TRAITS, type Badge, type BadgeId, type CharacterId, type PlayerCard, type Traits } from '../../shared/character';
-import { FOUNDER, say, type M } from '../guide/say';
+import { FOUNDER, HONOR, say, type M } from '../guide/say';
 
 type Metal = 'gold' | 'war' | 'peace' | 'wealth' | 'mind' | 'dark';
 export const BADGE: Record<BadgeId, { m: Metal; g: string; name: M; why: M }> = {
@@ -70,6 +70,20 @@ export function Founder({ n, size = 16 }: { n?: number; size?: number }) {
     </span>
   );
 }
+/** The honorary badge: a crown on violet enamel with a silver rim. */
+export function Honor({ on, size = 16 }: { on?: boolean; size?: number }) {
+  if (!on) return null;
+  const name = say(HONOR.name);
+  return (
+    <span className="medal founder honor" style={{ width: size, height: size }} data-tip={name} role="img" aria-label={name} data-notr>
+      <svg viewBox="0 0 24 24" width={size * 0.68} height={size * 0.68} fill="currentColor" stroke="currentColor" strokeWidth="1.200" strokeLinejoin="round" aria-hidden>
+        <path d="M4.500 16L3 7.500l5 3.500 4-6.500 4 6.500 5-3.500L19.500 16zM5 18.300h14v1.700H5z" />
+      </svg>
+    </span>
+  );
+}
+/** What stands beside a person's name: the badges that belong to them, not to one game. */
+export const NameBadges = ({ p, size }: { p: { founder?: number; honor?: true }; size: number }) => <><Honor on={p.honor} size={size} /><Founder n={p.founder} size={size} /></>;
 export const badgeWhy = (b: Badge) => say(BADGE[b.id].why, { n: b.n ?? 0, m: b.m ?? 0 });
 
 export function TraitBars({ t }: { t: Traits }) {

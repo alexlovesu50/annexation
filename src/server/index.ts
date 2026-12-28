@@ -116,8 +116,8 @@ function seat(room: Room, pid: string, accountToken: unknown) {
 }
 function showCard(room: Room, pid: string) {
   const p = room.state.players.find((x) => x.id === pid), c = accounts.cardOf(room.users?.[pid]);
-  const no = accounts.founderOf(room.users?.[pid]);
-  if (p) { if (c) p.card = c; else delete p.card; if (no) p.founder = no; else delete p.founder; }
+  const no = accounts.founderOf(room.users?.[pid]), honor = accounts.honorOf(room.users?.[pid]);
+  if (p) { if (c) p.card = c; else delete p.card; if (no) p.founder = no; else delete p.founder; if (honor) p.honor = honor; else delete p.honor; }
 }
 /** A game that has just ended goes into the career of everyone who played it with an account. */
 const SHORTEST = 4;

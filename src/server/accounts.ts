@@ -10,10 +10,12 @@ export interface AccountGame { roomId: string; token: string; playerId: string; 
 interface Account { name: string; salt: string; hash: string; created: number; games: AccountGame[]; career?: Career; founder?: number }
 /** `founders`: how many founding member numbers were given out. A number is never given twice, even when an account goes. */
 interface Store { users: Record<string, Account>; founders?: number; sessions: Record<string, { user: string; at: number }> }
-export interface Me { name: string; games: AccountGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number }
+export interface Me { name: string; games: AccountGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number; honor?: true }
 export type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
 
 const NAME = /^[A-Za-z0-9_가-힣]{3,20}$/;
+/** IDs the maker of the game gave the honorary badge to, in lower case. Only the badge is ever sent out, never the ID. */
+const HONORED = new Set(['easygoin']);
 const SESSION_DAYS = 90;
 const MAX_FAILS = 8, LOCK_MS = 10 * 60_000;
 /** Wrong passwords for one ID from everywhere together. High, so a prankster cannot easily lock someone else out. */
@@ -62,7 +64,8 @@ export function createAccounts(file: string) {
     if (f.n >= max) { f.until = now + LOCK_MS; f.n = 0; }
     fails.set(who, f);
   };
-  const me = (a: Account): Me => ({ name: a.name, games: a.games, card: cardOf(a.career), last: a.career?.last, founder: a.founder });
+  const honored = (key: string) => (HONORED.has(key) && store.users[key] ? true : undefined);
+  const me = (a: Account): Me => ({ name: a.name, games: a.games, card: cardOf(a.career), last: a.career?.last, founder: a.founder, honor: honored(a.name.toLowerCase()) });
   const open = (key: string) => {
     const t = randomBytes(32).toString('hex'), old = Date.now() - SESSION_DAYS * 86_400_000;
     for (const [k, v] of Object.entries(store.sessions)) if (v.at < old) delete store.sessions[k];
@@ -140,6 +143,8 @@ export function createAccounts(file: string) {
     cardOf: (key: string | undefined) => (key ? cardOf(store.users[key]?.career) : undefined),
     /** Their founding member number, if they were among the first. */
     founderOf: (key: string | undefined) => (key ? store.users[key]?.founder : undefined),
+    /** Whether they wear the honorary badge. */
+    honorOf: (key: string | undefined) => (key ? honored(key) : undefined),
     /** Adds a finished game to the person's career. */
     addGame(key: string, g: GameRecord) {
       const a = store.users[key];

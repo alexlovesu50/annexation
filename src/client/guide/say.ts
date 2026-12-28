@@ -58,6 +58,11 @@ export const FOUNDER = {
   name: ['Founding member', '창립 멤버', 'Участник-основатель', '创始成员'], no: ['Founding member No. {n}', '창립 멤버 {n}번', 'Участник-основатель № {n}', '创始成员 第{n}号'],
   about: ['One of the first to join. In games your name and capital carry a touch of gold.', '가장 먼저 함께한 분이에요. 게임에서 이름과 수도가 금빛으로 빛나요.', 'Один из первых. В играх ваше имя и столица отмечены золотом.', '最早加入的玩家之一，游戏中你的名字和首都会泛着金光。'],
 } satisfies Record<string, M>;
+/** Given by hand to single people. */
+export const HONOR = {
+  name: ['Honorary member', '명예 멤버', 'Почётный участник', '荣誉成员'],
+  about: ['A special badge from the maker of the game. Everyone you play with can see it.', '게임을 만든 사람이 직접 드린 특별 뱃지예요. 함께 게임하는 모두에게 보여요.', 'Особый значок от создателя игры. Его видят все, с кем вы играете.', '由游戏制作者亲自授予的特别徽章，一起玩的人都能看到。'],
+} satisfies Record<string, M>;
 export const CAPITAL: M = ['Capital', '수도', 'Столица', '首都'];
 export const FORECAST: { now: M; next: M; sky: Record<'haze' | 'overcast' | 'rain' | 'storm' | 'fog' | 'snow', M> } = {
   now: ['Weather this turn: {sky}', '이번 턴 날씨: {sky}', 'Погода в этот ход: {sky}', '本回合天气：{sky}'],

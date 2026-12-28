@@ -4,18 +4,19 @@ import { useEffect, useState } from 'react';
 import type { PlayerCard } from '../shared/character';
 import { onGamesChanged, savedGames, setSavedGames, socket, type SavedGame } from './net';
 
-interface Me { name: string; games: SavedGame[]; card?: PlayerCard; founder?: number }
+interface Me { name: string; games: SavedGame[]; card?: PlayerCard; founder?: number; honor?: true }
 type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
 const KEY = 'annexation-account';
 
 let account: { name: string; token: string } | null = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } })();
 let card: PlayerCard | undefined;   // how this person has played so far
 let founder: number | undefined;    // their founding member number
+let honor: true | undefined;        // whether they wear the honorary badge
 const subs = new Set<() => void>();
 const changed = () => subs.forEach((f) => f());
 
 function store(a: typeof account) {
-  account = a; if (!a) card = founder = undefined;
+  account = a; if (!a) card = founder = honor = undefined;
   try { if (a) localStorage.setItem(KEY, JSON.stringify(a)); else localStorage.removeItem(KEY); } catch { /* private mode */ }
   changed();
 }
@@ -25,7 +26,7 @@ const call = (ev: string, payload: unknown) => new Promise<AuthResult>((resolve)
 });
 function signedIn(r: AuthResult, token: string) {
   if (!r.ok) return r;
-  setSavedGames(r.me.games); card = r.me.card; founder = r.me.founder;
+  setSavedGames(r.me.games); card = r.me.card; founder = r.me.founder; honor = r.me.honor;
   if (!localStorage.getItem('annexation-name')) localStorage.setItem('annexation-name', r.me.name);
   store({ name: r.me.name, token });
   return r;
@@ -64,7 +65,7 @@ onGamesChanged((games) => { if (account) socket.emit('auth:games', { token: acco
 // on start, the account's list is the truth (it may have changed on another device)
 if (account) {
   call('auth:me', { token: account.token }).then((r) => {
-    if (r.ok) { setSavedGames(r.me.games); card = r.me.card; founder = r.me.founder; changed(); }
+    if (r.ok) { setSavedGames(r.me.games); card = r.me.card; founder = r.me.founder; honor = r.me.honor; changed(); }
     else if (r.error === 'Signed out') store(null);
   });
 }
@@ -77,3 +78,4 @@ export function useAccount() {
 /** The signed-in person's own play style (call beside useAccount, which redraws when it arrives). */
 export const myCard = () => card;
 export const myFounder = () => founder;
+export const myHonor = () => honor;

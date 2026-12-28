@@ -59,7 +59,7 @@ import { TurnGuide } from './TurnGuide';
 import { MoveButtons, Pebbles } from './Pebbles';
 import { t as tr } from './i18n';
 import { markSeen, wasSeen } from './seen';
-import { Founder } from './end/badges';
+import { NameBadges } from './end/badges';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, muteTips, playedBefore, replayTutorial, type TutId } from './tutorial';
 import { ElenaCard } from './guide/ElenaCard';
@@ -473,7 +473,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             </div>}
           </div>
           <div className="legend">
-            {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="lg-item" role="button" data-tip={x.name} onClick={() => setNationCard(x.id)}><span className="swatch" style={{ background: x.color }} /><span className={'lg-name' + (x.founder ? ' foundername' : '')} data-notr>{x.name.replace(/^AI /, '')}</span><Founder n={x.founder} size={15} />{!x.alive && ' ☠'}</span>)}
+            {mode !== 'diplomacy' && s.players.filter((x) => !x.isIndependent).map((x) => <span key={x.id} className="lg-item" role="button" data-tip={x.name} onClick={() => setNationCard(x.id)}><span className="swatch" style={{ background: x.color }} /><span className={'lg-name' + (x.founder ? ' foundername' : '')} data-notr>{x.name.replace(/^AI /, '')}</span><NameBadges p={x} size={15} />{!x.alive && ' ☠'}</span>)}
             {siteTime(s) && <span className="row lg-sites" data-notr><Icon n="city" size={13} />{say(SITE_KEY.cap)}<Icon n="grain" size={13} /><Icon n="iron" size={13} /><Icon n="oil" size={13} />{say(SITE_KEY.out)}</span>}
             {mode === 'diplomacy' && DIPLO_LEGEND.map(([c, l]) => <span key={l} className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: c }} />{l}</span>)}
             {(mode === 'air' || mode === 'sea') && <span className="row" style={{ gap: 4 }}><span className="swatch" style={{ background: '#ef4444' }} />{'contested'} <span className="muted lg-note">{'(stronger colour = firmer hold)'}</span></span>}
@@ -1087,7 +1087,7 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
   const cap = capitalLocation(s, p);
   return (
     <>
-      <div className="section"><h3><span className="swatch" style={{ background: p.color }} /><span className={p.founder ? 'foundername' : ''}>{p.name}</span><Founder n={p.founder} size={20} /></h3>
+      <div className="section"><h3><span className="swatch" style={{ background: p.color }} /><span className={p.founder ? 'foundername' : ''}>{p.name}</span><NameBadges p={p} size={20} /></h3>
         <span className="iconline"><Icon n="flag" /> Capital: {cap !== null ? TILES[cap].name : '—'}{p.capitalGeneral ? ' (floating on a general)' : ''}</span>
         {(() => { const b = upkeepBill(s, p.id); return <span className="iconline" data-tip={HELP.upkeep}><Icon n="upkeep" /> {'Upkeep next turn'}: <b data-notr>{b.dev}</b> <Icon n="dev" size={13} />
           {b.fuel > 0 && <span data-tip="Fuel the units burn each turn, taken from your oil. What you lack is imported at the world oil price and paid in money."> · ⛽ <b data-notr>{b.fuel}</b> <Icon n="oil" size={13} /> {'fuel'}{b.short > 0 && <span className="warnv"> ({'Fuel short'} <span data-notr>{b.short}</span>, {'imported for'} <span data-notr>{b.importDev}</span>)</span>}</span>}</span>; })()}
