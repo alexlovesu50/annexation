@@ -3,19 +3,20 @@
 // Each scene may get a song of its own here; scenes that share one play it on without a break. Sound starts only after the
 // player's first click (browsers block autoplay).
 export type Scene = 'home' | 'nation' | 'battle' | 'diplomacy' | 'ending' | 'defeat';
-/** `length`: when the song starts over, in seconds (its last ring and a breath included). `gain`: brings songs to one loudness. */
+/** `length`: when the song starts over, in seconds (its last ring and a breath included). `gain`: brings songs to one loudness;
+ *  those of the game itself play at half of that, so they lie under it, a battle a touch above the rest. */
 interface Song { file: string; length: number; gain: number }
-const TITLE: Song = { file: 'triumph-title', length: 125.6, gain: 0.73 }, REALM: Song = { file: 'living-realm-2', length: 176.6, gain: 0.66 };
-const CLASH: Song = { file: 'ah-ah-ah', length: 190.2, gain: 0.68 }, TRIUMPH: Song = { file: 'triumph-of-civilization', length: 122.6, gain: 0.74 };
+const TITLE: Song = { file: 'triumph-title', length: 125.6, gain: 0.73 }, REALM: Song = { file: 'living-realm-2', length: 176.6, gain: 0.33 };
+const CLASH: Song = { file: 'ah-ah-ah', length: 190.2, gain: 0.37 }, TRIUMPH: Song = { file: 'triumph-of-civilization', length: 122.6, gain: 0.74 };
 const SONGS: Record<Scene, Song> = { home: TITLE, nation: REALM, battle: CLASH, diplomacy: REALM, ending: TRIUMPH, defeat: REALM };
 /** The scenes a game moves between: their songs are kept ready while it is played. */
 const PLAY: Scene[] = ['nation', 'battle', 'diplomacy'];
 /** Going from one song to another, in seconds. The old one takes `out` to recede: it dulls as if a door closed on it and rings
  *  on in the hall. `gap` after that began, the new one comes nearer over `come`: muffled first, then clear. */
 interface Move { out: number; gap: number; come: number }
-const FIRST: Move = { out: 0, gap: 0.05, come: 2.4 }, HUSHED: Move = { out: 1.2, gap: 0, come: 0 };
+const FIRST: Move = { out: 0, gap: 0.05, come: 2.4 }, DAWN: Move = { out: 0, gap: 0.05, come: 6.5 }, HUSHED: Move = { out: 1.2, gap: 0, come: 0 };
 function move(from: Song | undefined, to: Song): Move {
-  if (!from) return FIRST;
+  if (!from) return to === SONGS.home ? DAWN : FIRST;   // the title rises slowly out of silence
   if (to === SONGS.battle) return { out: 2, gap: 0.7, come: 1.6 };        // drawn into it
   if (from === SONGS.battle) return { out: 5, gap: 2.2, come: 5 };        // the smoke clears slowly
   if (to === SONGS.ending) return { out: 2.6, gap: 1.7, come: 0.9 };      // a breath, then the triumph
@@ -23,7 +24,7 @@ function move(from: Song | undefined, to: Song): Move {
 }
 const FAR = 380, NEAR = 19000;   // Hz let through: behind the door, and in the room
 const curve = (f: (x: number) => number) => Float32Array.from({ length: 65 }, (_, i) => f(i / 64));
-const RISE = curve((x) => Math.sin((x * Math.PI) / 2)), FALL = curve((x) => Math.cos((x * Math.PI) / 2));   // equal power
+const RISE = curve((x) => Math.sin((x * Math.PI) / 2)), SWELL = curve((x) => Math.sin((x * Math.PI) / 2) ** 2.2), FALL = curve((x) => Math.cos((x * Math.PI) / 2));   // equal power
 const AHEAD = 150;       // seconds of music kept scheduled
 
 const KEY = 'annex.music';
@@ -109,7 +110,7 @@ function start(song: Song, buffer: AudioBuffer) {
   let from = place.get(song.file) ?? 0, at = now + m.gap;
   const v: Voice = { song, near: c.createGain(), door: c.createBiquadFilter(), far: c.createGain(), passes: [] };
   v.near.gain.setValueAtTime(0, now);
-  v.near.gain.setValueCurveAtTime(RISE.map((x) => x * song.gain), at, m.come);
+  v.near.gain.setValueCurveAtTime((m === DAWN ? SWELL : RISE).map((x) => x * song.gain), at, m.come);
   v.door.type = 'lowpass'; v.door.Q.value = 0.4;
   v.door.frequency.setValueAtTime(FAR * 1.6, now);
   v.door.frequency.setValueAtTime(FAR * 1.6, at);
