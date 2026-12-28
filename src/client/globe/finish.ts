@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { noise } from './ground';
 import { SKIN_GLSL, skins } from './skins';
 import { lit } from './glow';
+import { onTouch } from './pace';
 
 let grain: THREE.Texture | null = null;
 const grainMap = () => (grain ??= noise());
@@ -43,12 +44,13 @@ export function masonry(m: THREE.MeshStandardMaterial, own = false) {
   return m;
 }
 
-/** Vehicles, ships, aircraft and soldiers: `surf` on every corner says how rough and how metallic its part is. */
-export function armour(m: THREE.MeshStandardMaterial) {
+/** Vehicles, ships, aircraft and soldiers: `surf` on every corner says how rough and how metallic its part is.
+ *  `mark`: the colour of its identification lamps. */
+export function armour(m: THREE.MeshStandardMaterial, mark = new THREE.Color(0)) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.grain = { value: grainMap() }; s.uniforms.skins = { value: skins() };
+    s.uniforms.grain = { value: grainMap() }; s.uniforms.skins = { value: skins() }; s.uniforms.mark = { value: mark };
     s.vertexShader = vertex(s.vertexShader, ' vSurf2 = surf;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD + '\nvarying vec2 vSurf2;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD + '\nvarying vec2 vSurf2; uniform vec3 mark;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 n1 = worn(2.3, 1.0); vec4 sk = texture(skins, vec3(vSkin.xy, floor(vSkin.z + 0.5)));
         float dust = smoothstep(0.35, 0.75, n1.z), bare = smoothstep(0.08, 0.3, sk.z + 0.5 * (0.5 - sk.w) - 0.5) * smoothstep(0.42, 0.6, n1.z) * step(0.2, vSurf2.y);
@@ -58,9 +60,10 @@ export function armour(m: THREE.MeshStandardMaterial) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(vSurf2.x + 0.22 * (n1.z - 0.45) + 0.12 * dust - 0.16 * bare + (sk.w - 0.502) * 0.7, 0.08, 1.0);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(vSurf2.y + 0.35 * bare, 0.0, 1.0);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.2);')
-      // lamps, lit panes and hot exhausts (lamps.ts)
+      // lamps, lit panes and hot exhausts (lamps.ts); where less light spills over, too strong a lamp would only turn white
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (vSurf2.x > 1.5) { totalEmissiveRadiance += (vSurf2.x < 2.5 ? vec3(1.0, 0.72, 0.38) : vSurf2.x < 3.5 ? vec3(1.0, 0.07, 0.04) : vSurf2.x < 4.5 ? vec3(0.06, 1.0, 0.3) : vec3(1.0, 0.33, 0.07)) * vSurf2.y * lamps; diffuseColor.rgb *= 0.3; }`);
+        if (vSurf2.x > 5.5) { totalEmissiveRadiance += mark * vSurf2.y * marks * ${onTouch() ? '0.5' : '1.0'}; diffuseColor.rgb = mark * 0.3; }
+        else if (vSurf2.x > 1.5) { totalEmissiveRadiance += (vSurf2.x < 2.5 ? vec3(1.0, 0.72, 0.38) : vSurf2.x < 3.5 ? vec3(1.0, 0.07, 0.04) : vSurf2.x < 4.5 ? vec3(0.06, 1.0, 0.3) : vec3(1.0, 0.33, 0.07)) * vSurf2.y * lamps; diffuseColor.rgb *= 0.3; }`);
     lit(m, s);
   };
   m.customProgramCacheKey = () => 'armour';

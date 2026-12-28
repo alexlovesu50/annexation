@@ -9,9 +9,10 @@ import { MAX_ROUNDS, STEPS, active, bearing, stat, type Order, type WBattle, typ
 import { battleConditions, SKY_LABEL } from '../shared/wego/conditions';
 import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
-import { buildUnit } from './globe/models';
+import { buildUnit, UNIT_LENGTH } from './globe/models';
 import { loadUnitModels } from './globe/assets';
 import { gearOf } from './globe/gear';
+import { drapedLight } from './globe/marks';
 import { act } from './net';
 import { HELP } from './help';
 import { REINFORCE_MAX, SUPPORT_MAX, commandSide, loadTo, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
@@ -188,7 +189,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     scene.add(unitsG, ordersG, fxG, ghostsG);
 
     // ---- unit models with strength labels and selection rings ----
-    interface Rec { g: THREE.Group; model: THREE.Object3D; label: THREE.Sprite; ring: THREE.Mesh; key: string }
+    interface Rec { g: THREE.Group; model: THREE.Object3D; label: THREE.Sprite; ring: THREE.Mesh; key: string; light?: { lay: (h: (x: number, z: number) => number) => void; at: string } }
     const recs = new Map<string, Rec>();
     const ringGeo = new THREE.RingGeometry(0.13, 0.16, 32); ringGeo.rotateX(-Math.PI / 2);
     const modelOf = (u: WUnit) => {
@@ -211,6 +212,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       g.add(model, ring, label);
       unitsG.add(g);
       r = { g, model, label, ring, key: '' };
+      if (UNITS[u.type].domain === 'land') { const [pool, lay] = drapedLight(color(u.owner), 0.32 * UNIT_LENGTH[u.type] * 0.8); g.add(pool); r.light = { lay, at: '' }; }
       recs.set(u.id, r);
       return r;
     };
@@ -434,6 +436,8 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         if (!vis) continue;
         const [x, y, f] = posAt(u, pb.t);
         r.g.position.copy(toWorld(x, y, 0.02));
+        const spot = r.light && `${x.toFixed(1)},${y.toFixed(1)}`;
+        if (r.light && spot !== r.light.at) { const p = r.g.position; r.light.at = spot!; r.light.lay((dx, dz) => fs.heightAt(p.x + dx, p.z + dz) - p.y + 0.012); }
         r.model.rotation.y = Math.PI / 2 - (f * Math.PI) / 180;
         r.ring.visible = L.sel.includes(u.id);
         const fr = frameOf(W, u, pb.t, pb.playing);

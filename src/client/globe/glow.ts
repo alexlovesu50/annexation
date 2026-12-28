@@ -4,13 +4,16 @@
 import * as THREE from 'three';
 import { onTouch } from './pace';
 
-/** Shared by every material that can shine: draw the light alone, and how strong lamps burn now (day or night). */
-export const shine = { glowOnly: { value: 0 }, lamps: { value: 1 } };
+/** Shared by every material that can shine: draw the light alone, how strong lamps burn now (day or night), and
+ *  how strong the lamps in a nation's own colour do. */
+export const shine = { glowOnly: { value: 0 }, lamps: { value: 1 }, marks: { value: 1 } };
+/** Identification lamps swell and fade slowly, as if breathing; they never blink. */
+export const breath = (seconds: number) => 0.86 + 0.14 * Math.sin(seconds * 1.7);
 
 /** Make a patched material able to show its light alone. Call it last, on the finished shader. */
 export function lit(m: THREE.Material, s: { fragmentShader: string; uniforms: Record<string, { value: unknown }> }) {
   Object.assign(s.uniforms, shine); m.userData.lit = true;
-  const f = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float glowOnly, lamps;'), end = f.lastIndexOf('}');
+  const f = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float glowOnly, lamps, marks;'), end = f.lastIndexOf('}');
   s.fragmentShader = f.slice(0, end) + '  if (glowOnly > 0.5) gl_FragColor = vec4(totalEmissiveRadiance, 1.0);\n' + f.slice(end);
 }
 

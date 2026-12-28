@@ -13,7 +13,8 @@ export function coarse(g: THREE.BufferGeometry, cells: number) {
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     const k = (Math.round((x - box.min.x) / step) * 1024 + Math.round((y - box.min.y) / step)) * 1024 + Math.round((z - box.min.z) / step);
-    let c = ids.get(k); if (c === undefined) { c = ids.size; ids.set(k, c); sum.push(0, 0, 0, 0); }
+    const own = surf && surf.getX(i) > 5.5 ? -1 - i : k;   // identification lamps are kept whole: from afar they matter most
+    let c = ids.get(own); if (c === undefined) { c = ids.size; ids.set(own, c); sum.push(0, 0, 0, 0); }
     sum[c * 4] += x; sum[c * 4 + 1] += y; sum[c * 4 + 2] += z; sum[c * 4 + 3]++; cell[i] = c;
     // faces that look different ways keep their own corner, so edges stay sharp
     const a = nor.getX(i), b = nor.getY(i), d = nor.getZ(i), A = Math.abs(a), B = Math.abs(b), D = Math.abs(d), way = B >= A && B >= D ? (b > 0 ? 0 : 1) : A >= D ? (a > 0 ? 2 : 3) : d > 0 ? 4 : 5;

@@ -2,6 +2,7 @@
 // ships share a palette, a matt finish and the shade that gathers in their corners.
 import * as THREE from 'three';
 import { armour } from './finish';
+import { lampColor } from './marks';
 import { CityKit, cityMats, geometryOf } from './cities/kit';
 
 /** The paints. */
@@ -44,7 +45,7 @@ export const miniBody = () => mini;
 export const teamPaint = armour(new THREE.MeshStandardMaterial({ vertexColors: true }));
 teamPaint.name = 'part:team';
 const owned = new Map<string, THREE.MeshStandardMaterial>(), washed = new Map<string, THREE.MeshStandardMaterial>();
-const finish = (color: THREE.Color) => { const m = armour(new THREE.MeshStandardMaterial({ vertexColors: true })); m.color.copy(color); return m; };
+const finish = (color: THREE.Color, mark?: THREE.Color) => { const m = armour(new THREE.MeshStandardMaterial({ vertexColors: true }), mark); m.color.copy(color); return m; };
 /** Markings in the owner's colour: dull military paint, not plastic. */
 export function miniOwn(color: string) {
   let m = owned.get(color);
@@ -54,7 +55,7 @@ export function miniOwn(color: string) {
 /** The rest of the paint, with a breath of the owner's colour in it. */
 export function miniWash(color: string) {
   let m = washed.get(color);
-  if (!m) { const c = new THREE.Color(color), l = Math.max(0.2, c.r * 0.3 + c.g * 0.59 + c.b * 0.11); m = finish(new THREE.Color(1, 1, 1).lerp(c.multiplyScalar(0.6 / l), 0.12)); washed.set(color, m); }
+  if (!m) { const c = new THREE.Color(color), l = Math.max(0.2, c.r * 0.3 + c.g * 0.59 + c.b * 0.11); m = finish(new THREE.Color(1, 1, 1).lerp(c.multiplyScalar(0.6 / l), 0.12), lampColor(color)); washed.set(color, m); }
   return m;
 }
 

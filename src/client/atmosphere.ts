@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { KEPT } from './revive';
 import { onTouch } from './globe/pace';
-import { Glow, shine } from './globe/glow';
+import { breath, Glow, shine } from './globe/glow';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -55,9 +55,11 @@ export class Atmosphere {
   private clouds: THREE.Mesh;
   private precip: THREE.Points | THREE.LineSegments | null = null;
   private flash = 0;
+  private time = 0;
   private fill = 0;   // the sky's light without lightning
   private nextFlash = 3;
   private cond: Conditions | null = null;
+  private marks = 1;   // identification lamps: brighter the worse one sees
   night = 0;
   wet = 0;
 
@@ -105,6 +107,7 @@ export class Atmosphere {
     const golden = 1 - THREE.MathUtils.smoothstep(elev, 0.02, 0.45);  // low sun → warm light
     this.night = 1 - day;
     this.wet = p.wet;
+    this.marks = 0.75 + this.night * 0.75 + (1 - this.night) * (p.cloud * 0.3 + (c.sky === 'fog' ? 0.5 : 0));
     // direct sun: warm when low, dimmed by cloud
     this.sun.position.copy(dir.clone().multiplyScalar(30));
     this.sun.target.position.set(0, 0, 0);
@@ -182,6 +185,7 @@ export class Atmosphere {
       this.flash = Math.max(0, this.flash - dt * 5);
       this.hemi.intensity = this.fill + this.flash * this.flash * 4 * (Math.random() < 0.7 ? 1 : 0.3);
     }
+    this.time += dt; shine.marks.value = this.marks * breath(this.time);
     shine.lamps.value = 0.5 + this.night * 2.2 + (1 - this.night) * this.wet; gradeTo(this.grade); this.air.flash = this.flash * this.flash;
     if (!this.plain) { this.composer.render(dt); this.glow.draw(this.renderer, this.scene, this.camera, 0.5 + this.night * 0.35); return; }
     if (this.frame++ % 3 === 0) this.renderer.shadowMap.needsUpdate = true;

@@ -23,7 +23,8 @@ import type { Strike } from '../strikes';
 import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
 import { SeaMirror } from './seaMirror';
-import { Glow, shine } from './glow';
+import { breath, Glow, shine } from './glow';
+import { poolOfLight } from './marks';
 import { GLOBE, gradeTo } from './grade';
 import { Air } from './air';
 import { mountains } from './relief';
@@ -709,6 +710,7 @@ export class GlobeScene {
     const m = buildUnit(type, this.colors[owner] ?? '#888', this.gear[type + '|' + owner]);
     m.scale.setScalar(MODEL * k);
     g.add(m);
+    if (UNITS[type].domain === 'land') { const l = poolOfLight(this.colors[owner] ?? '#888', MODEL * k * UNIT_LENGTH[type] * 0.8); l.position.y = MODEL * 0.01; g.add(l); }
     if (UNITS[type].domain === 'sea') m.position.y = MODEL * k * (type === 'submarine' ? -0.16 : -0.025);   // in the water, not on it
     if (n > 1) {
       const b = badge(n, this.colors[owner] ?? '#888');
@@ -1003,7 +1005,7 @@ export class GlobeScene {
     for (const c of this.sats.children) if (c.userData.way) c.visible = clear;
     this.fx.update(dt);
     this.mirror.draw(this.renderer, this.view, dist, { key: this.key, sky: this.sky, scene: this.scene });
-    shine.lamps.value = 0.7; gradeTo(GLOBE);
+    shine.lamps.value = 0.7; shine.marks.value = 0.85 * breath(time); gradeTo(GLOBE);
     this.haze.light(this.view.position, this.sunward);
     this.renderer.render(this.scene, this.view);
     this.glow.draw(this.renderer, this.scene, this.view, 0.55);
