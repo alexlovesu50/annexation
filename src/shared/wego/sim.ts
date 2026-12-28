@@ -122,6 +122,8 @@ export const concealment = (f: Battlefield, u: WUnit) => Math.min(0.85, coverAt(
 /** How well a unit is protected from fire once seen: terrain plus its own digging. */
 export const protection = (f: Battlefield, u: WUnit) => Math.min(0.85, coverAt(f, u.x, u.y) + 0.08 * u.dug);
 
+/** How much a climb (metres up per metre forward) slows a unit down. */
+const climbing = (up: number) => 1 + Math.max(0, up) * 8;
 /** Metres per second for a unit type entering a cell. 0 = impassable. */
 export function cellSpeed(st: WStat, f: Battlefield, k: number) {
   const [road, open, forest] = st.speed, c = f.cover[k];
@@ -212,14 +214,15 @@ export function findPath(f: Battlefield, st: WStat, from: number, to: number): n
 }
 
 // ---------- line of sight and spotting ----------
-const OBSTACLE: Partial<Record<number, number>> = { [Cover.Forest]: 18, [Cover.Urban]: 14 };
+/** Metres that woods and houses stand above the ground, hiding what is behind them. */
+export const HIDES_BEHIND: Partial<Record<number, number>> = { [Cover.Forest]: 18, [Cover.Urban]: 14 };
 export function lineOfSight(f: Battlefield, smokes: WBattle['smokes'], ax: number, ay: number, bx: number, by: number) {
   const d = Math.hypot(bx - ax, by - ay), steps = Math.ceil(d / (f.cell / 2));
   const ha = heightAt(f, ax, ay) + 3, hb = heightAt(f, bx, by) + 3;
   for (let k = 1; k < steps; k++) {
     const t = k / steps, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, along = t * d;
     let ground = heightAt(f, x, y);
-    if (along > 150 && d - along > 150) ground += OBSTACLE[f.cover[cellIdx(f, x, y)]] ?? 0; // units at a wood's edge see out of it
+    if (along > 150 && d - along > 150) ground += HIDES_BEHIND[f.cover[cellIdx(f, x, y)]] ?? 0; // units at a wood's edge see out of it
     if (ground > ha + (hb - ha) * t) return false;
     for (const s of smokes) if (Math.hypot(x - s.x, y - s.y) < s.r) return false;
   }
@@ -382,8 +385,10 @@ export const DC_PEN = 200;
 /** Anti-ship missiles go out in pairs. */
 export const strikeShots = (type: UnitType, naval: boolean) => (naval && type === 'fighter' ? 2 : AIR_STRIKE[type]!.shots);
 
+/** Metres above its target from which a unit fires with an advantage. */
+export const HIGH_GROUND = 20;
 function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind = false) {
-  const w = stat(u).weapon!, r = dist(u, e), high = heightAt(f, u.x, u.y) - heightAt(f, e.x, e.y) > 20;
+  const w = stat(u).weapon!, r = dist(u, e), high = heightAt(f, u.x, u.y) - heightAt(f, e.x, e.y) > HIGH_GROUND;
   const dc = !!stat(e).sub && !!stat(u).asw; // depth charges and ASW torpedoes: deadly close in, poor at a distance
   const cov = protection(f, e) * (high ? 0.7 : 1);
   const firstShot = u.ambush && u.order.k === 'overwatch' ? 1.3 : 1; // a prepared ambush
@@ -496,6 +501,18 @@ function destination(b: WBattle, f: Battlefield, u: WUnit): { to: [number, numbe
   }
   return null;
 }
+/** The way a unit would take and the seconds it needs, if nothing stops it; null when there is none. */
+export function wayOf(f: Battlefield, u: WUnit, to: [number, number], speed: Speed = 'normal'): { pts: [number, number][]; time: number } | null {
+  const st = stat(u), path = findPath(f, st, cellIdx(f, u.x, u.y), cellIdx(f, to[0], to[1]));
+  if (!path) return null;
+  const pts: [number, number][] = [[u.x, u.y]]; let time = 0;
+  path.forEach((k, i) => {
+    const [x, y] = pts[pts.length - 1], p = i === path.length - 1 ? to : cellCenter(f, k), seg = Math.hypot(p[0] - x, p[1] - y);
+    if (seg < 0.5) return;
+    time += seg / (cellSpeed(st, f, k) / climbing((heightAt(f, ...p) - heightAt(f, x, y)) / seg)) / SPEED_MULT[speed]; pts.push(p);
+  });
+  return { pts, time };
+}
 function moveStep(b: WBattle, f: Battlefield, u: WUnit) {
   u.moving = null;
   if (u.state === 'pinned') return;
@@ -509,8 +526,7 @@ function moveStep(b: WBattle, f: Battlefield, u: WUnit) {
     const last = u.path.length === 1, tx = last ? Math.max(1, Math.min(fieldSize(f) - 1, d.to[0])) : cx, ty = last ? Math.max(1, Math.min(fieldSize(f) - 1, d.to[1])) : cy;
     const seg = Math.hypot(tx - u.x, ty - u.y);
     if (seg < 0.5) { u.path.shift(); continue; }
-    const climb = Math.max(0, heightAt(f, tx, ty) - heightAt(f, u.x, u.y)) / seg;
-    const v = cellSpeed(st, f, k) / (1 + climb * 8), t = seg / v;
+    const v = cellSpeed(st, f, k) / climbing((heightAt(f, tx, ty) - heightAt(f, u.x, u.y)) / seg), t = seg / v;
     u.facing = bearing(u.x, u.y, tx, ty);
     u.moving = d.speed; u.moved = true;
     if (t <= budget) { u.x = tx; u.y = ty; u.path.shift(); budget -= t; } else { const q = budget / t; u.x += (tx - u.x) * q; u.y += (ty - u.y) * q; budget = 0; }

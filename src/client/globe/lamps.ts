@@ -8,10 +8,17 @@ export interface Pane { corners: V3[]; n: V3; lamp: number; power: number }
 
 export function lampsOf(id: string, P: ArrayLike<number>, I: ArrayLike<number>, lo: V3, hi: V3): Pane[] {
   const out: Pane[] = [], size = [0, 1, 2].map((a) => hi[a] - lo[a]), L = Math.max(...size), at = (a: number, t: number) => lo[a] + size[a] * t;
+  // the triangles in strips across each view, so that a look need not go through all of them
+  const STRIPS = 64, strips: number[][][] = [], strip = (b: number, x: number) => Math.max(0, Math.min(STRIPS - 1, Math.floor(((x - lo[b]) / (size[b] || 1)) * STRIPS)));
+  const sorted = (b: number) => strips[b] ??= (() => {
+    const s: number[][] = Array.from({ length: STRIPS }, () => []);
+    for (let t = 0; t < I.length; t += 3) { const x = P[I[t] * 3 + b], y = P[I[t + 1] * 3 + b], z = P[I[t + 2] * 3 + b]; for (let k = strip(b, Math.min(x, y, z)), to = strip(b, Math.max(x, y, z)); k <= to; k++) s[k].push(t); }
+    return s;
+  })();
   /** The outermost point met when looking along `axis` from its `from` end (1 or −1), at `u`, `v` on the other two axes. */
   const meet = (axis: number, from: number, u: number, v: number): { p: V3; n: V3 } | null => {
     const b = (axis + 1) % 3, c = (axis + 2) % 3; let best = -Infinity, tri = -1;
-    for (let t = 0; t < I.length; t += 3) {
+    for (const t of sorted(b)[strip(b, u)]) {
       const i = I[t] * 3, j = I[t + 1] * 3, k = I[t + 2] * 3, x0 = P[i + b] - u, y0 = P[i + c] - v, x1 = P[j + b] - u, y1 = P[j + c] - v, x2 = P[k + b] - u, y2 = P[k + c] - v;
       const w0 = x1 * y2 - x2 * y1, w1 = x2 * y0 - x0 * y2, w2 = x0 * y1 - x1 * y0;
       if (!((w0 > 0 && w1 > 0 && w2 > 0) || (w0 < 0 && w1 < 0 && w2 < 0))) continue;

@@ -39,7 +39,7 @@ export function App() {
   const [flow, setFlow] = useState<Flow | null>(null);   // taking office, over the home screen or the lobby
   const [intro, setIntro] = useState(true);   // the opening title, once each time the app is opened
   // fetch the game screen once the opening title is over, so joining a game is instant
-  useEffect(() => { if (!intro) { const t = setTimeout(() => { loadGame().catch(() => {}); }, 600); return () => clearTimeout(t); } }, [intro]);
+  useEffect(() => { if (!intro) { const t = setTimeout(() => { loadGame().then((m) => m.prepare()).catch(() => {}); }, 600); return () => clearTimeout(t); } }, [intro]);
   useBackTrap(!!state && !!me, () => pushToast('Nothing to close. To quit, use the Leave button.', 'info', 2500));
   return (
     <>

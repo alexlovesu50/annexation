@@ -25,6 +25,7 @@ import { styleLabel } from '../shared/bot/styles';
 import type { BuyItem, GameState, Player, RaidTarget, Unit, UnitType } from '../shared/types';
 import { MapView } from './MapView';
 import { GlobeView } from './globe/GlobeView';
+import { warmUp } from './globe/warm';
 import { useStaged } from './strikes';
 import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
@@ -127,6 +128,8 @@ function reachOf(s: GameState, u: Unit) {
 }
 const Finale = lazy(() => import('./end/Finale').then((m) => ({ default: m.Finale })));
 const Handbook = lazy(() => import('./guide/Handbook').then((m) => ({ default: m.Handbook })));
+/** Work done ahead, while the home screen shows, so that the map opens at once. */
+export const prepare = () => { if (localStorage.getItem('annex.view') !== 'flat') warmUp(); };
 export function Game({ s, me }: { s: GameState; me: string }) {
   const p = s.players.find((x) => x.id === me)!;
   setPriceLevel((p?.fin?.priceLevel ?? 1) * (p ? rushOf(p) : 1));

@@ -12,6 +12,7 @@ import { hotTurns } from '../../shared/engine/blast';
 import { CAPITAL, say } from '../guide/say';
 import { landmarkMap, landmarksOf } from '../../shared/landmarks';
 import { loadEarth, loadStructure, loadUnitModels } from './assets';
+import { had, useWarm } from './warm';
 import { gearOf } from './gear';
 import { UNITS } from '../../shared/data';
 import { relationOf } from '../../shared/engine/worldrules';
@@ -26,17 +27,21 @@ const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '
 export function GlobeView(props: MapProps) {
   const [gen, setGen] = useState(0);
   const eye = useRef<[number, number, number] | null>(null);
+  if (!useWarm()) return <Opening />;
   return <Globe key={gen} {...props} eye={eye} tries={gen} rebuild={() => setGen((n) => n + 1)} />;
 }
 
+const Opening = () => <div className="gameload onmap"><span className="spin" /> {'Loading the map…'}</div>;
+
 function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover, eye, tries, rebuild }: MapProps & { eye: { current: [number, number, number] | null }; tries: number; rebuild: () => void }) {
-  const [satModel, setSatModel] = useState(false);
-  const [structModels, setStructModels] = useState(false);   // rebuild facilities once their models have loaded   // redraw satellites once their model has loaded
+  const [open, setOpen] = useState(false);   // the first picture is ready
+  const [satModel, setSatModel] = useState(had.structures);
+  const [structModels, setStructModels] = useState(had.structures);   // rebuild facilities once their models have loaded   // redraw satellites once their model has loaded
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<GlobeScene | null>(null);
   const flown = useRef(false);
   const [paint, setPaint] = useState(0);   // counts the times the painted map had to be done over
-  const [earthImg, setEarthImg] = useState<HTMLImageElement | undefined>();
+  const [earthImg, setEarthImg] = useState<HTMLImageElement | undefined>(had.earth.color);
   const prev = useRef<{ units: Record<string, Unit>; cities: Record<number, string>; battles: Set<string> } | null>(null);
 
   useEffect(() => {
@@ -51,6 +56,8 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     if (eye.current) { g.camera.position.set(...eye.current); flown.current = true; }
     g.onRepaint = () => setPaint((n) => n + 1);
     g.onDead = rebuild;
+    g.setEarth(had.earth);
+    g.open().then(() => { if (scene.current === g) setOpen(true); });
     if (import.meta.env.DEV) (window as unknown as { __globe: GlobeScene }).__globe = g; // debugging hook
     return () => { eye.current = g.camera.position.toArray(); g.dispose(); scene.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -97,8 +104,10 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
   // optional high-fidelity assets (realism v2 M3)
   useEffect(() => {
     let live = true;
-    loadEarth().then((e) => { if (!live) return; scene.current?.setEarth(e); if (e.color) setEarthImg(e.color); });
-    loadUnitModels().then((n) => { if (live && n) scene.current?.modelsChanged(); });
+    // what came too late for the opening
+    if (!had.earth.color || !had.earth.night) loadEarth().then((e) => { had.earth = e; if (!live) return; scene.current?.setEarth(e); if (e.color) setEarthImg(e.color); });
+    if (!had.units) loadUnitModels().then((n) => { had.units = n > 0; if (live && n) scene.current?.modelsChanged(); });
+    if (had.structures) return () => { live = false; };
     loadStructure('satellite').then((m) => { if (live && m) setSatModel(true); });
     Promise.all(['mrbm_launcher', 'museum', 'opera'].map(loadStructure)).then((ms) => { if (live && ms.some(Boolean)) { scene.current?.structuresChanged(); setStructModels(true); } });
     return () => { live = false; };
@@ -245,6 +254,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
   return (
     <>
       <div ref={host} style={{ position: 'absolute', inset: 0 }} />
+      {!open && <Opening />}
       <div className="zoomctl">
         <button className="small zbtn" onClick={() => scene.current?.zoom(0.75)}>＋</button>
         <button className="small zbtn" onClick={() => scene.current?.zoom(1.33)}>－</button>

@@ -7,7 +7,12 @@ import type { SeaMirror } from './seaMirror';
 import { skinNo, skins } from './skins';
 
 /** Tileable noise: a slope in red and green, a height in blue. */
+let drawn: HTMLCanvasElement | null = null;
 export function noise() {
+  const t = new THREE.CanvasTexture(drawn ??= pattern()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+}
+function pattern() {
   const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const c = cv.getContext('2d', KEPT)!, img = c.createImageData(S, S), h = new Float32Array(S * S);
   const hash = (a: number, b: number, s: number) => { let q = (a * 374761393 + b * 668265263 + s * 974711) | 0; q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
@@ -20,8 +25,7 @@ export function noise() {
     img.data[k] = 127.5 - dx * 900; img.data[k + 1] = 127.5 + dy * 900; img.data[k + 2] = h[y * S + x] * 255; img.data[k + 3] = 255;
   }
   c.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-  return t;
+  return cv;
 }
 
 /** Both maps come as the canvas holds them (sRGB, the overlay with its alpha multiplied in) and are decoded here: any

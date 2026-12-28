@@ -12,8 +12,18 @@ export function setTheme(t: Theme) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'calm' ? '#16191e' : '#0e1628');
   subs.forEach((f) => f());
 }
-export function useTheme() {
-  const [t, set] = useState(getTheme);
-  useEffect(() => { const f = () => set(getTheme()); subs.add(f); return () => { subs.delete(f); }; }, []);
-  return t;
+/** Whether the map shows through the panels, whichever look is chosen. Unless it was set, only where there is a mouse:
+ *  phones start with solid panels, which are easier to read and to draw. */
+export const getGlass = () => !document.documentElement.classList.contains('solid');
+export function setGlass(on: boolean) {
+  document.documentElement.classList.toggle('solid', !on);
+  try { localStorage.setItem('annex.glass', on ? 'on' : 'off'); } catch { /* private mode */ }
+  subs.forEach((f) => f());
 }
+const useLook = <T,>(get: () => T) => {
+  const [t, set] = useState(get);
+  useEffect(() => { const f = () => set(get()); subs.add(f); return () => { subs.delete(f); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return t;
+};
+export const useTheme = () => useLook(getTheme);
+export const useGlass = () => useLook(getGlass);

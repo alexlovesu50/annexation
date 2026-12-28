@@ -18,7 +18,8 @@
     <link rel="preload" as="image" href="/assets/earth/horizon.jpg" fetchpriority="high" />
   </head>
   <body>
-    <script>try { if ((localStorage.getItem('annex.theme') || 'calm') === 'calm') { document.documentElement.classList.add('calm'); document.querySelector('meta[name="theme-color"]').setAttribute('content', '#16191e'); } } catch (e) { document.documentElement.classList.add('calm'); }</script>
+    <script>try { if ((localStorage.getItem('annex.theme') || 'calm') === 'calm') { document.documentElement.classList.add('calm'); document.querySelector('meta[name="theme-color"]').setAttribute('content', '#16191e'); } } catch (e) { document.documentElement.classList.add('calm'); }
+    try { if ((localStorage.getItem('annex.glass') || (matchMedia('(pointer: coarse)').matches ? 'off' : 'on')) === 'off') document.documentElement.classList.add('solid'); } catch (e) { /* as it is */ }</script>
     <div id="root"></div>
     <script type="module" src="./main.tsx"></script>
   </body>

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { musicPrefs, onMusic, setMusic } from './music';
 import { LANGS, getLang, setLang } from './i18n';
-import { setTheme, useTheme } from './theme';
+import { setGlass, setTheme, useGlass, useTheme } from './theme';
 import { RejoinLink } from './RejoinLink';
 import { useAccount } from './account';
 import { DeleteAccount, PrivacyLink } from './Safety';
@@ -35,7 +35,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
   useEffect(() => onMusic(() => setP(musicPrefs())), []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const lang = getLang();
-  const theme = useTheme();
+  const theme = useTheme(), glass = useGlass();
   const account = useAccount();
   const reports = useKept().brief !== false;
   return (
@@ -63,6 +63,10 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
             <button className={theme === 'neon' ? 'on' : ''} onClick={() => setTheme('neon')}>{'Neon'}</button>
           </Glide>
           <small className="muted">{'Calm: muted colours without glow, easier on the eyes. Neon: bright gradients and glow.'}</small>
+          <label className="setrow">
+            <span className="grow">{'See-through panels'}<small className="muted">{'The map shows faintly behind the panels. Off: solid panels, easier to read.'}</small></span>
+            <input type="checkbox" className="switch" checked={glass} onChange={(e) => setGlass(e.target.checked)} />
+          </label>
         </section>
 
         <section>

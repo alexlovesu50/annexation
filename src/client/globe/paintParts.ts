@@ -3,7 +3,7 @@
 // each part takes a colour from the shared palette (look.ts) with the shade of its corners baked in. A marking
 // (turret roof, tail fin, mast top, cap) is painted in the owner's colour.
 import * as THREE from 'three';
-import { miniBody, occlusion, teamPaint } from './look';
+import { miniBody, shading, teamPaint } from './look';
 import { axisOf, onSkin, type Skin } from './skins';
 import { LAMP, lampsOf } from './lamps';
 
@@ -92,7 +92,7 @@ function outward(g: THREE.BufferGeometry) {
 }
 
 /** Paint a model: its colours go into the mesh itself, which keeps two materials, paint and the owner's colour. */
-export function paintParts(root: THREE.Object3D, id: string) {
+export function* painting(root: THREE.Object3D, id: string) {
   const rule = RULES[id];
   if (!rule) return root;
   root.updateMatrixWorld(true);
@@ -114,10 +114,12 @@ export function paintParts(root: THREE.Object3D, id: string) {
     for (let i = 0; i < g.index!.count; i++) I.push(from + g.index!.getX(i));
     meshes.push({ m, g, from });
   });
-  const light = occlusion(new Float32Array(P), new Float32Array(N), I);
+  yield;
+  const light = yield* shading(new Float32Array(P), new Float32Array(N), I);
   const made = { ...MADE, ...OTHER[id] }, long = Math.max(size.x, size.y, size.z) || 1;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), col = new THREE.Color();
   for (const { m, g, from } of meshes) {
+    yield;
     const idx = g.index!.array, paint: number[] = [], team: number[] = [];
     // a corner shared by two parts is doubled, so that colours meet in a sharp line
     const src: number[] = [], rgb: number[] = [], surf: number[] = [], skin: number[] = [], known = new Map<string, number>();
@@ -134,6 +136,7 @@ export function paintParts(root: THREE.Object3D, id: string) {
       return n;
     };
     for (let t = 0; t < idx.length; t += 3) {
+      if (t % 768 === 0) yield;
       const [i, j, l] = [idx[t], idx[t + 1], idx[t + 2]];
       a.fromArray(P, (from + i) * 3); b.fromArray(P, (from + j) * 3); c.fromArray(P, (from + l) * 3);
       const n = e1.subVectors(b, a).cross(e2.subVectors(c, a)).normalize();
@@ -143,6 +146,7 @@ export function paintParts(root: THREE.Object3D, id: string) {
       (part === 'team' ? team : paint).push(corner(i, part, side), corner(j, part, side), corner(l, part, side));
     }
     // its lamps, set on the last mesh in the measure of that mesh
+    yield;
     const more = { position: [] as number[], normal: [] as number[] };
     if (m === meshes[meshes.length - 1].m) {
       const home = m.matrixWorld.clone().invert(), turn = new THREE.Matrix3().getNormalMatrix(home);
@@ -152,6 +156,7 @@ export function paintParts(root: THREE.Object3D, id: string) {
         paint.push(k, k + 1, k + 2, k, k + 2, k + 3);
       }
     }
+    yield;
     const out = new THREE.BufferGeometry();
     for (const name of ['position', 'normal'] as const) {
       const from = g.attributes[name], arr = new Float32Array(src.length * 3 + more[name].length); arr.set(more[name], src.length * 3);

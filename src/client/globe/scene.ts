@@ -10,6 +10,9 @@ import { MAP, TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
 import type { AirEvent, Nuke, RadarSite, Satellite, TileState, Unit, UnitType, PlantKind } from '../../shared/types';
 import { groundPoint, satCoverage } from '../../shared/engine/space';
+import { built } from './ready';
+import { breathe, steps } from './steps';
+import { skins } from './skins';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap, vecToMap } from './geo';
 import { badge, buildUnit, markBadge, UNIT_LENGTH, type Mark } from './models';
 import { realStructure, spinParts } from './assets';
@@ -65,7 +68,7 @@ interface Stack { owner: string; type: UnitType; n: number; half: number; r: num
 /** A territory laid flat round its centre: its room, and the way from there back to the globe. */
 interface Ground { room: Room; at: (x: number, y: number, r?: number) => THREE.Vector3; flat: (v: THREE.Vector3) => { x: number; y: number }; east: THREE.Vector3; north: THREE.Vector3; peaks: Disc[] }
 const grounds = new Map<number, Ground>();
-function groundOf(t: number): Ground {
+export function groundOf(t: number): Ground {
   let g = grounds.get(t);
   if (g) return g;
   const c = tileVec(t), { east, north } = frameAt(c);
@@ -271,11 +274,13 @@ export class GlobeScene {
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;   // asking for errors waits for each shader in turn
     if (onTouch()) this.sharp.level = Math.max(0, Math.min(SHARP.length - 1, Number(localStorage.getItem('annex.sharp') ?? 0) - 1));
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.sharp.ratio));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.setSize(host.clientWidth || 1, host.clientHeight || 1);   // before anything is drawn: resizing later waits for all of it
     host.appendChild(this.renderer.domElement);
     this.labelHost.className = 'glabels';
     host.appendChild(this.labelHost);
@@ -336,7 +341,6 @@ export class GlobeScene {
     this.ro.observe(host);
     this.resize();
     this.bindPointer();
-    this.loop();
   }
 
   /** What is drawn: the orbit camera, tilted toward the horizon when close to the ground so units and
@@ -381,9 +385,11 @@ export class GlobeScene {
     if (Math.abs(cam.right - half) > half * 0.02) { Object.assign(cam, { left: -half, right: half, top: half, bottom: -half, near: 0.1, far: 1.2 }); cam.updateProjectionMatrix(); this.key.shadow.normalBias = half * 0.0022; this.key.shadow.bias = -0.00012; }
   }
 
+  private size = new THREE.Vector2(); private had = new THREE.Vector2();
   private resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
-    this.renderer.setSize(w, h);
+    if (!this.size.set(w, h).equals(this.renderer.getSize(this.had))) this.renderer.setSize(w, h);
+    else if (this.camera.aspect === w / h) return;
     this.drawn = 0;   // resizing cleared the canvas: draw at once
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -493,6 +499,12 @@ export class GlobeScene {
     const key = JSON.stringify([this.marks, tiles.map((t) => [t.cultural, t.marine, t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors, pads]);
     if (key === this.facKey) return;
     this.facKey = key;
+    const job = this.layOut(tiles, colors, nukes, plants, view, capitals, pads);
+    if (this.opening) this.job = job; else for (const _ of job);
+  }
+  private job: Generator | null = null;
+  /** Puts everything up, in steps. */
+  private *layOut(...[tiles, colors, nukes, plants, view, capitals, pads]: Required<Parameters<GlobeScene['setFacilities']>>) {
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
     const pools = this.pools; this.pools = new Map();
     this.occupied.clear();
@@ -503,7 +515,8 @@ export class GlobeScene {
     this.radarRigs = [];
     const a = this.facAnim;
     const radarOf = new Map<THREE.Object3D, { site: RadarSite; dish: THREE.Object3D | null }>();
-    tiles.forEach((ts, t) => {
+    for (const [t, ts] of tiles.entries()) {
+      yield;
       const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
       const accent = colors[owners[0]?.[0]] ?? '#9aa3b2';
       const items: THREE.Object3D[] = [];
@@ -536,11 +549,13 @@ export class GlobeScene {
         else put(at, renewablePlant(col, a));
       }
       // cities as skylines, the count floating above
-      owners.forEach(([o, n], i) => {
+      for (const [i, [o, n]] of owners.entries()) {
+        yield;
         const sky = cityModel(styleOf(TILES[t].name), n, colors[o] ?? '#888', capitals[t] === o, t * 7 + i);
         sky.scale.multiplyScalar(UNIT_SIZE * 2.3 * k);
         todo.push({ obj: sky, hit: { kind: 'city', owner: o }, owner: o, r: UNIT_SIZE * 2.3 * k * cityRoom(n), n });
-      });
+        yield;
+      }
       for (const [o, n] of Object.entries(ts.bunkers)) if (n > 0) put({ kind: 'bunker', owner: o }, bunker(colors[o] ?? accent));
       // cultural centres: one site, a different building for each
       for (const [o, n] of Object.entries(ts.cultural ?? {})) if (n > 0 && ts.cities[o]) put({ kind: 'museum', owner: o }, culturalQuarter(hallsAt(t, n), colors[o] ?? accent));
@@ -556,7 +571,7 @@ export class GlobeScene {
         obj.scale.multiplyScalar(UNIT_SIZE * 1.6 * k);
         todo.push({ obj, hit, owner: hit.owner ?? owners[0]?.[0] ?? '', r: roomUnder(obj) });
       }
-      if (!todo.length) return;
+      if (!todo.length) continue;
       // the biggest first after the cities, each as near its owner's city as the frontier and the others allow
       todo.sort((p, q) => Number(q.n !== undefined) - Number(p.n !== undefined) || q.r - p.r);
       const g = groundOf(t), centre = heart(g.room), home = g.room.edge(0, 0) > 0 ? { x: 0, y: 0 } : centre;
@@ -597,7 +612,7 @@ export class GlobeScene {
       }
       const l = [...stood.values()].flat();
       this.occupied.set(t, l); this.under.set(t, g.at(l[0].x, Math.min(...l.map((d) => d.y - d.r * 1.1)), LIFT));
-    });
+    }
     for (const p of pools.values()) p.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
   }
   /** A count that keeps a readable size on screen at any zoom. */
@@ -911,7 +926,28 @@ export class GlobeScene {
     }
   }
 
+  /** Nothing is drawn until everything that stands on the globe is made and the graphics card has its programs. */
+  private opening = true;
+  private gone = false;
+  async open() {
+    const stop = () => this.gone;   // asked anew after every wait
+    // the map is painted in the frame after this one
+    await new Promise<void>((r) => { const t = setTimeout(r, 250); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); });
+    while (this.job && !stop()) { const job = this.job; await steps((function* () { yield* job; })(), 8, () => this.gone || this.job !== job); if (this.job === job) this.job = null; }
+    if (stop()) return;
+    this.rebuildUnits(); await breathe(); if (stop()) return;
+    const r = this.renderer, dist = this.camera.position.length();
+    this.updateView(dist); this.follow(dist);
+    await built(r, this.scene, this.view, false, stop);
+    // the big pictures one at a time, or the first frame would wait for all of them
+    for (const t of [this.baseTex, this.tex, this.ground.m.emissiveMap, (this.clouds.material as THREE.MeshLambertMaterial).map, skins()]) { if (stop()) return; if (t) r.initTexture(t); await breathe(); }
+    if (stop()) return;
+    this.opening = false; this.clock.getDelta();
+    this.loop();
+  }
+
   private loop = () => {
+    if (this.opening) return;
     this.raf = requestAnimationFrame(this.loop);
     const now = performance.now();
     const moving = now < this.lively || !!this.fly || this.movers.length > 0 || this.shots.length > 0 || this.volley.busy;
@@ -1019,6 +1055,7 @@ export class GlobeScene {
   };
 
   dispose() {
+    this.gone = true;
     cancelAnimationFrame(this.raf);
     this.unwatch();
     this.unwatchContext();

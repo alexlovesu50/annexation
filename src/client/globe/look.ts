@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { armour } from './finish';
 import { lampColor } from './marks';
+import { atOnce } from './steps';
 import { CityKit, cityMats, geometryOf } from './cities/kit';
 
 /** The paints. */
@@ -62,7 +63,8 @@ export function miniWash(color: string) {
 
 /** How much light reaches each point of a model (1 open … 0 buried): shade gathers in corners, under hulls and
  *  between wheels. The model is filled into a coarse grid of cubes, and each point looks around itself in it. */
-export function occlusion(pos: Float32Array, nor: Float32Array, idx: ArrayLike<number>) {
+export const occlusion = (pos: Float32Array, nor: Float32Array, idx: ArrayLike<number>) => atOnce(shading(pos, nor, idx));
+export function* shading(pos: Float32Array, nor: Float32Array, idx: ArrayLike<number>) {
   const N = 44, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < pos.length; i++) { const a = i % 3; if (pos[i] < lo[a]) lo[a] = pos[i]; if (pos[i] > hi[a]) hi[a] = pos[i]; }
   const cell = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 1e-6) / N, dim = [0, 1, 2].map((a) => Math.ceil((hi[a] - lo[a]) / cell) + 1);
@@ -72,6 +74,7 @@ export function occlusion(pos: Float32Array, nor: Float32Array, idx: ArrayLike<n
     return i < 0 || j < 0 || l < 0 || i >= dim[0] || j >= dim[1] || l >= dim[2] ? -1 : (l * dim[1] + j) * dim[0] + i;
   };
   for (let t = 0; t < idx.length; t += 3) {
+    if (t % 768 === 0) yield;
     const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3];
     const e = Math.max(Math.hypot(pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]), Math.hypot(pos[c] - pos[a], pos[c + 1] - pos[a + 1], pos[c + 2] - pos[a + 2]));
     const n = Math.min(24, Math.ceil(e / cell) + 1);
@@ -83,6 +86,7 @@ export function occlusion(pos: Float32Array, nor: Float32Array, idx: ArrayLike<n
   const D = 26, dirs = Array.from({ length: D }, (_, i) => { const y = 1 - (2 * i + 1) / D, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
   const out = new Float32Array(pos.length / 3);
   for (let i = 0; i < out.length; i++) {
+    if (i % 256 === 0) yield;
     const p = i * 3, nx = nor[p], ny = nor[p + 1], nz = nor[p + 2];
     let dark = 0, all = 0;
     for (const [x, y, z] of dirs) {

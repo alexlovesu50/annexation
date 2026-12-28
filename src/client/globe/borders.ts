@@ -6,20 +6,24 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { TILES } from '../../shared/map';
 import { K, latOf, mapToVec, pickTile, tileGeoms } from './geo';
+import { atOnce } from './steps';
 
 const R = 1.0006;
 interface Ring { tile: number; pts: [number, number][]; inward: [number, number][]; beyond: (number | null)[] }
 let rings: Ring[] | null = null;
 
 /** The outline of every land territory: at each corner the way inwards, and across each side the territory beyond. */
-function outlines() {
+const outlines = () => rings ?? atOnce(tracing());
+/** The work behind it, in steps. */
+export function* tracing() {
   if (rings) return rings;
   const geoms = tileGeoms(), side = new Map<string, number[]>(), W = 360 * K;
   const key = (a: [number, number], b: [number, number]) => { const p = a.join(), q = b.join(); return p < q ? p + ';' + q : q + ';' + p; };
   TILES.forEach((t) => { if (t.kind === 'land') for (const r of geoms[t.id].rings) r.forEach((p, i) => { const k = key(p, r[(i + 1) % r.length]), l = side.get(k); if (l) l.push(t.id); else side.set(k, [t.id]); }); });
-  rings = [];
+  const found: Ring[] = [];
   for (const t of TILES) {
     if (t.kind !== 'land') continue;
+    yield;
     for (const raw of geoms[t.id].rings) {
       const pts = raw.filter((p, i) => { const q = raw[(i + 1) % raw.length]; return p[0] !== q[0] || p[1] !== q[1]; });
       if (pts.length < 3) continue;
@@ -36,10 +40,10 @@ function outlines() {
         const o = pickTile(((p[0] + q[0]) / 2 - (nor[i][0] / flat) * 0.5 + W) % W, (p[1] + q[1]) / 2 - nor[i][1] * 0.5);
         return o !== null && TILES[o].kind === 'land' ? o : null;
       });
-      rings.push({ tile: t.id, pts, inward, beyond });
+      found.push({ tile: t.id, pts, inward, beyond });
     }
   }
-  return rings;
+  return (rings = found);
 }
 
 /** Points along a side, close enough together to follow the curve of the globe. */
@@ -55,20 +59,22 @@ export function fatLine(points: ArrayLike<number>, color: number, width: number,
 
 /** The band along each side of each territory, worked out once. */
 let strips: { tile: number; beyond: number | null; pos: Float32Array; alpha: Float32Array }[] | null = null;
-function bands() {
+const bands = () => strips ?? atOnce(banding());
+export function* banding() {
   if (strips) return strips;
-  strips = []; const v = new THREE.Vector3();
-  for (const { tile, pts, inward, beyond } of outlines()) {
+  const found: { tile: number; beyond: number | null; pos: Float32Array; alpha: Float32Array }[] = [], all = yield* tracing(), v = new THREE.Vector3();
+  for (const { tile, pts, inward, beyond } of all) {
+    yield;
     const w = Math.min(3.1, 0.7 + Math.sqrt(TILES[tile].area) * 1.7), n = pts.length;
     pts.forEach((p, i) => {
       const j = (i + 1) % n, s = along(p, pts[j]), last = s.length - 1, P: number[] = [], A: number[] = [];
       const at = (k: number, d: number, alpha: number) => { const f = k / last, nx = inward[i][0] * (1 - f) + inward[j][0] * f, ny = inward[i][1] * (1 - f) + inward[j][1] * f; mapToVec(s[k][0] + nx * d, s[k][1] + ny * d, R - 0.0001, v); P.push(v.x, v.y, v.z); A.push(alpha); };
       // a firm edge, then the fade
       for (const [d0, a0, d1, a1] of [[0, 0.95, w * 0.22, 0.8], [w * 0.22, 0.55, w, 0]]) for (let k = 0; k < last; k++) { at(k, d0, a0); at(k + 1, d0, a0); at(k + 1, d1, a1); at(k, d0, a0); at(k + 1, d1, a1); at(k, d1, a1); }
-      strips!.push({ tile, beyond: beyond[i], pos: new Float32Array(P), alpha: new Float32Array(A) });
+      found.push({ tile, beyond: beyond[i], pos: new Float32Array(P), alpha: new Float32Array(A) });
     });
   }
-  return strips;
+  return (strips = found);
 }
 
 export class Borders {

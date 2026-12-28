@@ -1,11 +1,13 @@
 // Shared 3D scene for the real-terrain battlefield: terrain, water, vegetation, towns, sky and weather, camera.
 // Used by the battlefield preview and by the WEGO battle screen.
 import { holdMap, onTouch } from './globe/pace';
+import { built } from './globe/ready';
 import * as THREE from 'three';
 import { KEPT, watchContext } from './revive';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Cover, type Battlefield } from '../shared/battlefield';
 import { buildScatter, buildTerrain, buildWater } from './battlefield3d';
+import { terrainSheet } from './terrainMap';
 import { Atmosphere, type Conditions } from './atmosphere';
 
 export interface FieldScene {
@@ -21,6 +23,8 @@ export interface FieldScene {
   toWorld: (x: number, y: number, lift?: number) => THREE.Vector3;
   /** Ground point under the screen position, in battle metres. */
   pick: (clientX: number, clientY: number) => [number, number] | null;
+  /** The planning map over the ground: without woods and houses, which would hide its colours. */
+  setMap: (on: boolean) => void;
   onFrame: (fn: (dt: number, t: number) => void) => void;
   dispose: () => void;
 }
@@ -33,6 +37,7 @@ function spot() {
 
 export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Conditions, rebuild: () => void): FieldScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;   // asking for errors waits for each shader in turn
   renderer.setPixelRatio(Math.min(onTouch() ? 1.6 : 2, devicePixelRatio));
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
@@ -80,6 +85,12 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
     const wx = x / 1000 - size / 2, wz = y / 1000 - size / 2;
     return new THREE.Vector3(wx, heightAt(wx, wz) + lift, wz);
   };
+  let sheet: THREE.Mesh | null = null;
+  const setMap = (on: boolean) => {
+    if (on && !sheet) scene.add(sheet = terrainSheet(field, terrain.geometry, onTouch() ? 4 : 8));
+    if (sheet) sheet.visible = on;
+    woods.visible = !on;
+  };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const pick = (cx: number, cy: number): [number, number] | null => {
     const r = renderer.domElement.getBoundingClientRect();
@@ -96,7 +107,7 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   const frames: ((dt: number, t: number) => void)[] = [];
   // the light of the sky is drawn on the graphics card itself: do it again after a loss
   const unwatch = watchContext(renderer, [], () => setConditions(now), rebuild);
-  let raf = 0;
+  let raf = 0, gone = false;
   const t0 = performance.now();
   let last = t0;
   const loop = () => {
@@ -108,12 +119,13 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
     for (const f of frames) f(dt, t);
     controls.update(); water.reflect(renderer, scene, camera, woods); atmo.render(dt);
   };
-  loop();
+  // what the caller puts on the field right away is built along with the ground
+  Promise.resolve().then(() => built(renderer, scene, camera, true, () => gone)).then(() => { if (!gone) loop(); });
   if (import.meta.env.DEV) (window as unknown as { __bf: unknown }).__bf = { atmo, scene, renderer, camera };
   return {
-    scene, camera, controls, renderer, atmo, size, heightAt, setConditions, toWorld, pick,
+    scene, camera, controls, renderer, atmo, size, heightAt, setConditions, toWorld, pick, setMap,
     onFrame: (fn) => frames.push(fn),
-    dispose: () => { cancelAnimationFrame(raf); unwatch(); ro.disconnect(); controls.dispose(); atmo.dispose(); water.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.removeChild(renderer.domElement); },
+    dispose: () => { gone = true; cancelAnimationFrame(raf); unwatch(); ro.disconnect(); controls.dispose(); atmo.dispose(); water.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.removeChild(renderer.domElement); },
   };
 }
 

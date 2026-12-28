@@ -7,6 +7,7 @@ import { coveredBy, observedTiles } from '../../shared/engine/space';
 import { controlFill, diploColor, type MapMode } from '../diplomap';
 import { controlMap } from '../../shared/engine/control';
 import { KEPT } from '../revive';
+import { atOnce } from './steps';
 
 export const TEX_W = 4096, TEX_H = 2048;
 const S = TEX_W / MAP.width; // px per map unit
@@ -51,7 +52,8 @@ const onCanvas = (box: [number, number, number, number], dx: number, m = 0) => b
 /** The shelf round the land as one colour of varying strength, worked out once: strongest at the shore, sinking into
  *  the open sea, its width uneven as real shallows are (an even band of light reads as haze). */
 let shelf: HTMLCanvasElement | null = null;
-function shelfSea() {
+const shelfSea = () => shelf ?? atOnce(shelving());
+export function* shelving() {
   if (shelf) return shelf;
   const W = TEX_W / 4, H = TEX_H / 4, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d', KEPT)!;
@@ -60,13 +62,16 @@ function shelfSea() {
   for (let k = 0; k < n; k++) a[k] = d[k * 4 + 3] / 255;
   // land blurred outwards (a box three times over is close to a soft round brush)
   const r = 2, w = 2 * r + 1;
+  yield;
   for (let pass = 0; pass < 3; pass++) {
+    yield;
     for (let y = 0; y < H; y++) { const o = y * W; let t = 0; for (let x = -r; x <= r; x++) t += a[o + ((x + W) % W)]; for (let x = 0; x < W; x++) { b[o + x] = t / w; t += a[o + ((x + r + 1) % W)] - a[o + ((x - r + W) % W)]; } }
     for (let x = 0; x < W; x++) { const at = (y: number) => b[Math.max(0, Math.min(H - 1, y)) * W + x]; let t = 0; for (let y = -r; y <= r; y++) t += at(y); for (let y = 0; y < H; y++) { a[y * W + x] = t / w; t += at(y + r + 1) - at(y - r); } }
   }
   const hash = (x: number, y: number) => { const q = Math.imul(Math.imul(x, 374761393) + Math.imul(y, 668265263) ^ 0x5bd1e995, 1274126177); return ((q ^ (q >>> 15)) >>> 0) / 4294967296; };
   const noise = (x: number, y: number, cell: number) => { const p = W / cell, i = Math.floor(x / cell), j = Math.floor(y / cell), s = (t: number) => t * t * (3 - 2 * t), u = s(x / cell - i), v = s(y / cell - j), i2 = (i + 1) % p; return (hash(i, j) * (1 - u) + hash(i2, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i2, j + 1) * u) * v; };
   for (let k = 0; k < n; k++) {
+    if (k % (W * 16) === 0) yield;
     let t = 0;
     if (a[k] > 0.004) { const x = k % W, y = (k / W) | 0; t = Math.min(1, a[k] * 2 * (0.25 + 1.1 * (0.6 * noise(x, y, 16) + 0.4 * noise(x, y, 4)))); }
     d[k * 4] = 26; d[k * 4 + 1] = 88; d[k * 4 + 2] = 122; d[k * 4 + 3] = 255 * 0.8 * t * Math.sqrt(t);

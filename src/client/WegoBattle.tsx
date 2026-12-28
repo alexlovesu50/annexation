@@ -1,17 +1,19 @@
 // Realism v2 M6: WEGO battle screen. Plan orders on the real terrain, press Ready, then watch the round play out.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { KEPT } from './revive';
 import * as THREE from 'three';
 import { generateBattlefield } from '../shared/battlefield';
 import { UNITS } from '../shared/data';
 import type { Battle, GameState, Unit } from '../shared/types';
-import { MAX_ROUNDS, STEPS, active, bearing, stat, type Order, type WBattle, type WEvent, type WSide, type WUnit } from '../shared/wego/sim';
+import { MAX_ROUNDS, STEPS, active, bearing, stat, wayOf, type Order, type WBattle, type WEvent, type WSide, type WUnit } from '../shared/wego/sim';
 import { battleConditions, SKY_LABEL } from '../shared/wego/conditions';
 import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
+import { TERRAIN, TERRAIN_TIP, TerrainKey } from './TerrainKey';
 import { buildUnit, UNIT_LENGTH } from './globe/models';
 import { loadUnitModels } from './globe/assets';
 import { gearOf } from './globe/gear';
+import { fatLine } from './globe/borders';
 import { drapedLight } from './globe/marks';
 import { missile } from './globe/missiles';
 import { PALE, Vapour } from './globe/vapour';
@@ -147,9 +149,12 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
   const [speed, setSpeed] = useState(1);
   const [pbUi, setPbUi] = useState<{ playing: boolean; step: number }>({ playing: false, step: STEPS });
   const host = useRef<HTMLDivElement>(null);
-  const live = useRef({ w, draft, sel, mode, mySide, speed, canOrder: false });
+  const field = useMemo(() => generateBattlefield(b.tile, { from: w.from, cities: w.cities }), [b.id, b.tile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [plan, setPlan] = useState(() => localStorage.getItem('annex.terrain') === 'on');   // the planning map over the ground
+  const [spot, setSpot] = useState<[number, number] | null>(null);   // the place looked at on it
+  const live = useRef({ w, draft, sel, mode, mySide, speed, canOrder: false, plan });
   const canOrder = !!command && !ready && !over;
-  live.current = { w, draft, sel, mode, mySide, speed, canOrder };
+  live.current = { w, draft, sel, mode, mySide, speed, canOrder, plan };
   useEffect(() => { setDraft({}); setMode(null); }, [w.round]); // a round was fought (perhaps on the timer): start planning afresh
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if ((!b.wegoDue && !b.wegoAutoAt) || over) return; const i = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(i); }, [b.wegoDue, b.wegoAutoAt, over]);
@@ -158,7 +163,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     const i = setTimeout(() => { void act({ t: 'wegoOrders', battleId: b.id, orders: draft, ready: false }); }, 800);
     return () => clearTimeout(i);
   }, [draft, canOrder, b.id]);
-  const ctl = useRef<{ replay: () => void; skip: () => void; focus: (id: string) => void } | null>(null);
+  const ctl = useRef<{ replay: () => void; skip: () => void; focus: (id: string) => void; map: (on: boolean) => void } | null>(null);
 
   // apply a ground-click order to the selected units, spread in a small formation
   const orderAt = (m: Mode, p: [number, number]) => {
@@ -182,7 +187,6 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
 
   useEffect(() => {
     const el = host.current!;
-    const field = generateBattlefield(b.tile, { from: w.from, cities: w.cities });
     const fs = createFieldScene(el, field, cond, () => setGen((n) => n + 1));
     const { scene, toWorld } = fs;
     const unitsG = new THREE.Group(), ordersG = new THREE.Group(), fxG = new THREE.Group(), ghostsG = new THREE.Group();
@@ -382,6 +386,12 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         v.push(toWorld(pts[k][0] + (pts[k + 1][0] - pts[k][0]) * t, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * t, 0.04));
       }
       v.push(toWorld(pts[pts.length - 1][0], pts[pts.length - 1][1], 0.04));
+      // over the bright colours of the planning map a hair line would be lost
+      if (live.current.plan) {
+        const p = v.slice(1).flatMap((b, i) => (dashed && i % 2 ? [] : [...v[i].toArray(), ...b.toArray()]));
+        for (const [c, w, o] of [[0x0a0e14, 6, 0.75], [col, 3, 1]] as const) { const l = fatLine(p, c, w, o); (l.material as THREE.Material).depthTest = false; l.renderOrder = 4; ordersG.add(l); }
+        return;
+      }
       const geo = new THREE.BufferGeometry().setFromPoints(v);
       const m = dashed ? new THREE.LineDashedMaterial({ color: col, dashSize: 0.06, gapSize: 0.04, depthTest: false, transparent: true }) : new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.9 });
       const l = new THREE.Line(geo, m); l.renderOrder = 4;
@@ -402,13 +412,15 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     const ORDER_COL: Record<string, number> = { move: 0x6fb6ff, fast: 0x37e0ff, careful: 0x7dff9a, assault: 0xff5a4a, retreat: 0xbbbbbb, fire: 0xffa040, smoke: 0xffffff, target: 0xff5a4a };
     const rebuildOrders = () => {
       const { w: W, draft: D, mySide: my } = live.current;
-      ordersG.clear();
+      for (const c of ordersG.children as THREE.Mesh[]) { c.geometry.dispose(); (c.material as THREE.Material).dispose(); } ordersG.clear();
       if (!my || pb.playing) return;
       for (const u of W.units) {
         if (u.side !== my || (u.state !== 'ok' && u.state !== 'pinned')) continue;
         const o = D[u.id] ?? u.order, pending = !!D[u.id];
-        if (o.k === 'move') drapeLine([[u.x, u.y], o.to], ORDER_COL[o.speed === 'fast' ? 'fast' : o.speed === 'careful' ? 'careful' : 'move'], !pending);
-        else if (o.k === 'assault') drapeLine([[u.x, u.y], o.to], ORDER_COL.assault, !pending);
+        // with the planning map on, the way they will really take
+        const way = (to: [number, number]) => (live.current.plan && wayOf(field, u, to)?.pts) || [[u.x, u.y], to] as [number, number][];
+        if (o.k === 'move') drapeLine(way(o.to), ORDER_COL[o.speed === 'fast' ? 'fast' : o.speed === 'careful' ? 'careful' : 'move'], !pending);
+        else if (o.k === 'assault') drapeLine(way(o.to), ORDER_COL.assault, !pending);
         else if (o.k === 'overwatch') fan(u, o.bearing, o.arc ?? 120, o.range ?? stat(u).weapon?.range ?? 1000);
         else if (o.k === 'fire' || o.k === 'smoke') { drapeLine([[u.x, u.y], o.at], ORDER_COL[o.k], true); disc(o.at[0], o.at[1], o.k === 'fire' ? BLAST_R : 220, ORDER_COL[o.k]); }
         else if (o.k === 'target') { const t = W.units.find((x) => x.id === o.id); if (t) drapeLine([[u.x, u.y], [t.x, t.y]], ORDER_COL.target, true); }
@@ -458,7 +470,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xff4040, transparent: true, opacity: 0.55 - (W.round - rd) * 0.12, depthTest: false }));
         sp.position.copy(toWorld(x, y, 0.12)); sp.scale.setScalar(0.18); ghostsG.add(sp);
       }
-      const ok = JSON.stringify([L.draft, W.round, pb.playing, my, W.units.map((u) => u.state)]);
+      const ok = JSON.stringify([L.plan, L.draft, W.round, pb.playing, my, W.units.map((u) => u.state)]);
       if (ok !== ordersKey) { ordersKey = ok; rebuildOrders(); }
       const was = fx; fx = [];   // an effect may start others
       const left = was.filter((e) => {
@@ -483,10 +495,16 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       return hits[0]?.object.userData.unitId as string | undefined;
     };
     const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
+    let looked = 0;
+    const onMove = (e: PointerEvent) => {
+      if (!live.current.plan || e.buttons || e.pointerType !== 'mouse' || performance.now() - looked < 90) return;
+      looked = performance.now(); setSpot(fs.pick(e.clientX, e.clientY));
+    };
     const onUp = (e: PointerEvent) => {
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) { down = null; return; }
       down = null;
       const L = live.current, id = unitUnder(e.clientX, e.clientY);
+      if (L.plan && e.pointerType !== 'mouse') setSpot(fs.pick(e.clientX, e.clientY));
       const u = id ? L.w.units.find((q) => q.id === id) : undefined;
       if (e.button === 2) {
         if (!L.canOrder || !L.sel.length) return;
@@ -501,17 +519,19 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       else if (!e.shiftKey) setSel([]);
     };
     const noMenu = (e: Event) => e.preventDefault();
-    dom.addEventListener('pointerdown', onDown); dom.addEventListener('pointerup', onUp); dom.addEventListener('contextmenu', noMenu);
+    dom.addEventListener('pointerdown', onDown); dom.addEventListener('pointerup', onUp); dom.addEventListener('pointermove', onMove); dom.addEventListener('contextmenu', noMenu);
 
     ctl.current = {
       replay: () => startPlayback(),
+      map: (on) => fs.setMap(on),
       skip: () => { if (pb.playing) { while (pb.next < live.current.w.events.length) pb.next++; pb.t = STEPS; pb.playing = false; drawSmokes(live.current.w.smokes); } },
       focus: (id) => { const u = live.current.w.units.find((q) => q.id === id); if (u) { const p = toWorld(u.x, u.y); const d = fs.camera.position.clone().sub(fs.controls.target); fs.controls.target.copy(p); fs.camera.position.copy(p).add(d.setLength(Math.min(d.length(), 4))); } },
     };
     if (w.round > 1) startPlayback(); // joined right after a round: show it
-    return () => { dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('contextmenu', noMenu); vapour.dispose(); fs.dispose(); ctl.current = null; };
+    return () => { dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('pointermove', onMove); dom.removeEventListener('contextmenu', noMenu); vapour.dispose(); fs.dispose(); ctl.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b.id, b.tile, gen]);
+  useEffect(() => { ctl.current?.map(plan); try { localStorage.setItem('annex.terrain', plan ? 'on' : 'off'); } catch { /* private mode */ } if (!plan) setSpot(null); }, [plan, b.id, b.tile, gen]);
 
   // hotkeys
   useEffect(() => {
@@ -529,6 +549,18 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
 
   const my = w.units.filter((u) => u.side === mySide);
   const selUnits = sel.map((id) => w.units.find((u) => u.id === id)!).filter(Boolean);
+  // how long the slowest of the chosen units is on its way: to the place looked at while a move is being ordered, or where it is going
+  const eta = useMemo(() => {
+    if (!plan || !sel.length) return undefined;
+    const going = mode === 'move' || mode === 'fast' || mode === 'careful' || mode === 'assault' ? mode : null;
+    const times = sel.slice(0, 4).flatMap((id) => {
+      const u = w.units.find((x) => x.id === id); if (!u || !active(u)) return [];
+      const o = draft[id] ?? u.order, to = going && spot ? spot : o.k === 'move' || o.k === 'assault' ? o.to : null; if (!to) return [];
+      return [wayOf(field, u, to, (going && spot ? (going === 'fast' || going === 'careful' ? going : 'normal') : o.k === 'move' ? o.speed : 'normal') ?? 'normal')?.time ?? null];
+    });
+    return !times.length ? undefined : times.some((x) => x === null) ? null : Math.max(...(times as number[]));
+  }, [plan, sel, mode, spot, draft, w, field]);
+  const lead = selUnits[0] ?? my.find((u) => active(u)) ?? my[0];
   const hasArty = selUnits.some((u) => stat(u).indirect), hasGun = selUnits.some((u) => stat(u).weapon);
   const fr = (u: WUnit) => frameOf(w, u, pbUi.step, pbUi.playing);
   const strength = (side: WSide) => w.units.filter((u) => u.side === side).map(fr).filter((f) => f.state === 'ok' || f.state === 'pinned').reduce((a, f) => a + f.str, 0);
@@ -553,6 +585,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
           {mySide && w.recon?.includes(mySide) && <span className="wego-sat" data-tip="Your low-orbit satellite is passing over: enemy units in the open are spotted at the start of each round."><Icon n="satellite" size={12} /> recon pass</span>}
           <span className="wego-str" data-tip={mySide === 'D' ? HELP.strengthSeen : HELP.strength} style={{ color: color(b.attacker) }}>{name(b.attacker)} {strength('A')}{mySide === 'D' ? ' seen' : ''}</span>
           <span className="wego-str" data-tip={mySide === 'A' ? HELP.strengthSeen : HELP.strength} style={{ color: color(b.defender) }}>{name(b.defender)} {strength('D')}{mySide === 'A' ? ' seen' : ''}</span>
+          {mode && <span className="wego-hint"><span>{MODE_HELP[mode]}</span>{!matchMedia('(pointer: coarse)').matches && <> <span>{'· Esc to cancel'}</span></>}</span>}
         </div>
         {pbUi.playing && <div className="wego-play">
           <span>▶ Round {w.round - 1} · {Math.round((pbUi.step / STEPS) * 15)} min</span>
@@ -560,7 +593,8 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
           {[1, 2, 4].map((v) => <button key={v} className={'small' + (speed === v ? ' on' : '')} onClick={() => setSpeed(v)}>{v}×</button>)}
           <button className="small" onClick={() => ctl.current?.skip()}>Skip ⏭</button>
         </div>}
-        {mode && <div className="wego-hint">{MODE_HELP[mode]} · Esc to cancel</div>}
+        <button className={'small wego-terrain' + (plan ? ' on' : '') + (pbUi.playing ? ' up' : '')} data-notr aria-pressed={plan} data-tip={say(TERRAIN_TIP)} onClick={() => setPlan(!plan)}><Icon n="compass" size={14} /> <span>{say(TERRAIN)}</span></button>
+        {plan && !pbUi.playing && <TerrainKey field={field} type={lead?.type ?? 'infantry'} at={spot} from={selUnits[0] ? [selUnits[0].x, selUnits[0].y] : null} eta={eta} />}
         {shownOver && <div className="wego-over"><b>{w.result ? (w.result.winner === 'A' ? name(b.attacker) : name(b.defender)) : b.result ? name(b.result.winner) : ''} wins</b><span>{w.result?.reason ?? b.result?.reason}</span></div>}
       </div>
       <aside className="wego-side col">

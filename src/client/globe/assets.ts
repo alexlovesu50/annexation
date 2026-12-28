@@ -5,7 +5,8 @@ import { miniBody, miniOwn, miniWash, teamPaint } from './look';
 import { coarse } from './coarse';
 import { onTouch } from './pace';
 import { fitted, type Gear } from './gear';
-import { paintParts } from './paintParts';
+import { painting } from './paintParts';
+import { atOnce, breathe, gently } from './steps';
 import { retry } from '../revive';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -65,8 +66,8 @@ export function loadUnitModels() {
     const loader = new GLTFLoader();
     await Promise.all(Object.entries(manifest).map(async ([id, e]) => {
       try {
-        const lods = await Promise.all(e.lods.map((f) => retry(() => loader.loadAsync(`${BASE}units/${id}/${f}`)).then(async (g) => { await breathe(); return paintParts(normalize(g.scene, e), id); })));
-        if (lods.length === 1) lods.push(light(lods[0]));
+        const lods = await Promise.all(e.lods.map((f) => retry(() => loader.loadAsync(`${BASE}units/${id}/${f}`)).then(async (g) => { await breathe(); const m = normalize(g.scene, e); await breathe(); return gently(painting(m, id)); })));
+        if (lods.length === 1) lods.push(await gently(lighter(lods[0])));
         lodSets.set(id as UnitType, lods);
       } catch (err) { console.warn(`[assets] ${id}: no model, a plain marker stands in`, err); }
     }));
@@ -130,19 +131,18 @@ export function tint(obj: THREE.Object3D, color: string) {
   return obj;
 }
 
-/** Lets the page draw a frame between two heavy steps. */
-const breathe = () => new Promise<void>((r) => setTimeout(r));
 /** The same model with about a third of the triangles, for a distance: a plain shape (a ship) keeps finer detail. */
 const ENOUGH = 2800;
-function light(m: THREE.Object3D) {
-  const c = m.clone(true);
-  c.traverse((o) => {
-    const x = o as THREE.Mesh; if (!x.isMesh) return;
+function* lighter(m: THREE.Object3D) {
+  const c = m.clone(true), all: THREE.Mesh[] = [];
+  c.traverse((o) => { if ((o as THREE.Mesh).isMesh) all.push(o as THREE.Mesh); });
+  for (const x of all) {
     const full = x.geometry;
-    for (const cells of [30, 56, 90, 130]) { x.geometry = coarse(full, cells); if (x.geometry.index!.count > ENOUGH * 3) break; }
-  });
+    for (const cells of [30, 56, 90, 130]) { yield; x.geometry = coarse(full, cells); if (x.geometry.index!.count > ENOUGH * 3) break; }
+  }
   return c;
 }
+const light = (m: THREE.Object3D) => atOnce(lighter(m));
 /** LOD switch distances in world units (globe radius = 1, camera 1.08…4.5 from the centre). */
 const LOD_DIST = [0, onTouch() ? 0.5 : 2, 3];
 
@@ -271,12 +271,13 @@ export function loadStructure(id: string) {
   let p = structures.get(id);
   if (!p) {
     p = retry(() => new GLTFLoader().loadAsync(`${BASE}structures/${id}/model.glb`))
-      .then((g) => {
+      .then(async (g) => {
+        await breathe();
         bakeSkins(g.scene);
         const spec = STRUCTURE[id] ?? { lods: [] };
         let m = normalize(g.scene, { size: 1, ...spec });
         if (spec.spin) m = splitSpin(m, spec.spin);
-        paintParts(m, id);
+        await breathe(); await gently(painting(m, id));
         loadedStructures.set(id, m); return m;
       })
       .catch(() => null);

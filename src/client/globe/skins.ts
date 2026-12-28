@@ -6,15 +6,17 @@ import { SKINS, skinNo, type Skin } from './skinBake';
 
 export { skinNo, type Skin };
 
-let stack: THREE.DataArrayTexture | null = null;
+let stack: THREE.DataArrayTexture | null = null, drawn: () => void;
+/** Once the surfaces are in place of the plain grey they start as. */
+export const skinned = new Promise<void>((r) => { drawn = r; });
 export function skins() {
   if (stack) return stack;
   const N = SKINS.length, S = onTouch() ? 256 : 512, t = new THREE.DataArrayTexture(new Uint8Array(N * 4).fill(128), 1, 1, N);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = onTouch() ? 2 : 8;
   t.needsUpdate = true; stack = t;
-  if (typeof Worker === 'undefined') return t;
+  if (typeof Worker === 'undefined') { drawn(); return t; }
   const all = new Uint8Array(S * S * 4 * N).fill(128), of = Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2))); let busy = of;
-  const end = (w: Worker) => { w.terminate(); if (--busy) return; t.dispose(); t.image = { data: all, width: S, height: S, depth: N }; t.needsUpdate = true; };
+  const end = (w: Worker) => { w.terminate(); if (--busy) return; t.dispose(); t.image = { data: all, width: S, height: S, depth: N }; t.needsUpdate = true; drawn(); };
   for (let from = 0; from < of; from++) {
     const w = new Worker(new URL('./skinWorker.ts', import.meta.url), { type: 'module' });
     w.onmessage = (e: MessageEvent<{ i: number; d: Uint8Array } | null>) => { if (e.data) all.set(e.data.d, e.data.i * S * S * 4); else end(w); };
