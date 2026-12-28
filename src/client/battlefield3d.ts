@@ -5,6 +5,8 @@ import { COVER_NAME, Cover, type Battlefield } from '../shared/battlefield';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TILES } from '../shared/map';
 import { styleOf, townPieces } from './globe/cities';
+import { SKIN_GLSL, skinNo, skins, type Skin } from './globe/skins';
+import { Mirror } from './mirror';
 
 export const VZ = 1.6 / 1000; // world units per metre of elevation (1 world unit = 1 km horizontally)
 const RES = 2;                // render vertices per battlefield cell
@@ -35,7 +37,7 @@ function heightSampler(f: Battlefield) {
 }
 
 let detailTex: THREE.Texture | null = null;
-/** Tileable noise used as a fine-detail normal map on terrain and water. */
+/** Tileable noise used as a fine-detail normal map on water. */
 function detailNormal() {
   if (detailTex) return detailTex;
   const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
@@ -61,13 +63,78 @@ function detailNormal() {
   return detailTex;
 }
 
+/** The surfaces of open country, with how many squares of each go to a kilometre. */
+const LAND: [Skin, number][] = [['grass', 4.6], ['soil', 5.5], ['rock', 3.2], ['sand', 2.3], ['snow', 1.8], ['pave', 14], ['leaf', 5]];
+const LIES: Record<number, number> = { [Cover.Water]: 3, [Cover.Open]: 0, [Cover.Farm]: 1, [Cover.Forest]: 6, [Cover.Urban]: 5, [Cover.Desert]: 3, [Cover.Wetland]: 0, [Cover.Snow]: 4, [Cover.Rock]: 2, [Cover.Road]: 5 };
+/** The ground of a battlefield: each corner says how much of each surface lies there (`lieA`, `lieB`); where two meet
+ *  the higher parts of one show through the other. Steep faces are seen from the side, so nothing smears down a cliff. */
+function landMaterial(lite: boolean) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.skins = { value: skins() };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 lieA; attribute vec3 lieB; varying vec4 vLieA; varying vec3 vLieB; varying vec3 vAt; varying vec3 vWay;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLieA = lieA; vLieB = lieB; vAt = position; vWay = normal;');
+    const each = LAND.map(([on, k], i) => `lay(${i < 4 ? 'vLieA' : 'vLieB'}.${'xyzwxyz'[i]}, ${skinNo(on)}.0, ${k.toFixed(1)}, q, dx, dy, sum, all);`).join('\n');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec4 vLieA; varying vec3 vLieB; varying vec3 vAt; varying vec3 vWay; ${SKIN_GLSL}
+      void lay(float w, float on, float k, vec2 q, vec2 dx, vec2 dy, inout vec4 sum, inout float all) {
+        if (w < 0.03) return;
+        vec4 a = textureGrad(skins, vec3(q * k, on), dx * k, dy * k);
+        ${lite ? '' : 'vec4 b = textureGrad(skins, vec3(q.yx * k * 0.19 + 0.37, on), dx.yx * k * 0.19, dy.yx * k * 0.19); a = vec4(a.xy * 0.62 + b.yx * 0.38, a.z * 0.55 + b.z * 0.45, a.w);'}
+        w *= pow(a.z * 1.5 + 0.25, 3.0); sum += a * w; all += w;
+      }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 face = abs(vWay), ax = dFdx(vAt), ay = dFdy(vAt); vec2 q, dx, dy;
+        if (face.y > 0.55) { q = vAt.xz; dx = ax.xz; dy = ay.xz; } else if (face.x > face.z) { q = vAt.zy; dx = ax.zy; dy = ay.zy; } else { q = vAt.xy; dx = ax.xy; dy = ay.xy; }
+        vec4 sum = vec4(0.0); float all = 0.0;
+        ${each}
+        vec4 sk = all > 0.0 ? sum / all : vec4(0.502);
+        diffuseColor.rgb *= clamp(1.0 + (sk.z - 0.502) * 2.1, 0.12, 2.0);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (sk.w - 0.502) * 0.5, 0.2, 1.0);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dx, dy, (sk.xy - 0.502) * 2.0);');
+  };
+  m.customProgramCacheKey = () => 'land' + lite;
+  return m;
+}
+
+/** The height of the sea (metres), if the field has one: a little below its lowest dry land. */
+function seaLevel(f: Battlefield, minH: number): number | null {
+  const dry = [...f.height].filter((_, k) => f.cover[k] !== Cover.Water), low = dry.length ? Math.min(...dry) : minH;
+  return f.height.some((h, k) => f.cover[k] === Cover.Water && h < low - 3) ? low - 2 : null;
+}
+
+/** Where the land is cut off at the edge of the field, a rocky shore down into the sea: without it one sees under the land. */
+function shoreWall(g: THREE.BufferGeometry, side: number, level: number, mat: THREE.Material) {
+  const top = g.attributes.position, tint = g.attributes.color, ring: [number, number, number][] = [], e = side - 1;   // corner number, and which way is out
+  for (let i = 0; i < e; i++) ring.push([i, i ? 0 : -1, -1]);
+  for (let j = 0; j < e; j++) ring.push([j * side + e, 1, j ? 0 : -1]);
+  for (let i = e; i > 0; i--) ring.push([e * side + i, i < e ? 0 : 1, 1]);
+  for (let j = e; j > 0; j--) ring.push([j * side, -1, j < e ? 0 : 1]);
+  const n = ring.length, rows = 6, pos: number[] = [], col: number[] = [], a: number[] = [], b: number[] = [], idx: number[] = [], rock = BASE.rock.map((x) => x ** 2.2);
+  // coves and buttresses: how far the rock stands out goes up and down along the shore
+  const out = (k: number, r: number) => { const w = (len: number, s: number) => { const x = k / len, i = Math.floor(x), t = x - i, m = Math.max(1, Math.round(n / len)); return hashf(i % m, s, r) * (1 - t) + hashf((i + 1) % m, s, r) * t; }; return w(9, 71) * 0.6 + w(3, 72) * 0.4; };
+  for (let r = 0; r <= rows; r++) for (let k = 0; k < n; k++) {
+    const [v, ox, oz] = ring[k], y = top.getY(v), foot = Math.min(level, y) - 0.12, t = r / rows, d = r ? (y - foot) * t * (0.25 + 0.5 * out(k, 0)) + 0.05 * out(k, r) : 0, bare = Math.min(1, r / 2);
+    const wet = 1 - 0.55 * Math.max(0, Math.min(1, 1 - (y + (foot - y) * t - level) / 0.05));
+    pos.push(top.getX(v) + ox * d, y + (foot - y) * t, top.getZ(v) + oz * d);
+    for (let c = 0; c < 3; c++) col.push((tint.getComponent(v, c) * (1 - bare) + rock[c] * bare) * (r ? wet : 1));
+    a.push(0, 0, 1, 0); b.push(0, 0, 0);
+    if (r < rows) { const p = r * n + k, q = r * n + (k + 1) % n; idx.push(p, q, p + n, q, q + n, p + n); }
+  }
+  const w = new THREE.BufferGeometry(); w.setIndex(idx);
+  w.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); w.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  w.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((_, i) => i % 3 ? [] : [pos[i], pos[i + 2]]), 2));
+  w.setAttribute('lieA', new THREE.Float32BufferAttribute(a, 4)); w.setAttribute('lieB', new THREE.Float32BufferAttribute(b, 3)); w.computeVertexNormals();
+  const m = new THREE.Mesh(w, mat); m.receiveShadow = true; return m;
+}
+
 export function buildTerrain(f: Battlefield) {
   const n = f.n, size = (n * f.cell) / 1000, segs = (n - 1) * RES;
   const g = new THREE.PlaneGeometry(size, size, segs, segs);
   g.rotateX(-Math.PI / 2);
   const sample = heightSampler(f);
   const minH = Math.min(...f.height), maxH = Math.max(...f.height), relief = Math.max(1, maxH - minH);
-  const pos = g.attributes.position as THREE.BufferAttribute;
+  const pos = g.attributes.position as THREE.BufferAttribute, sea = seaLevel(f, minH);
   const col = new Float32Array(pos.count * 3);
   const cellCol = (i: number, j: number) => {
     i = Math.max(0, Math.min(n - 1, i)); j = Math.max(0, Math.min(n - 1, j));
@@ -81,6 +148,9 @@ export function buildTerrain(f: Battlefield) {
     const b = BASE[COVER_NAME[c]], v = 0.92 + hashf(i, j, 7) * 0.16;
     return [b[0] * v, b[1] * v, b[2] * v];
   };
+  const lieA = new Float32Array(pos.count * 4), lieB = new Float32Array(pos.count * 3);
+  const lay = (k: number, on: number, w: number) => { if (on < 4) lieA[k * 4 + on] += w; else lieB[k * 3 + on - 4] += w; };
+  const lies = (k: number, i: number, j: number, w: number) => { const c = f.cover[Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))]; if (c === Cover.Farm) { lay(k, 1, w * 0.6); lay(k, 0, w * 0.4); } else lay(k, LIES[c], w); };
   const verts = segs + 1;
   for (let vj = 0; vj < verts; vj++) for (let vi = 0; vi < verts; vi++) {
     const k = vj * verts + vi, x = vi / RES, y = vj / RES;
@@ -94,19 +164,24 @@ export function buildTerrain(f: Battlefield) {
     const near = f.cover[Math.min(n - 1, Math.round(y)) * n + Math.min(n - 1, Math.round(x))];
     if (near === Cover.Water || near === Cover.Road) c = BASE[COVER_NAME[near]];
     else if (near === Cover.Farm) c = cellCol(Math.round(x), Math.round(y)); // crisp field edges
+    if (near === Cover.Water || near === Cover.Road || near === Cover.Farm) lies(k, Math.round(x), Math.round(y), 1);
+    else { lies(k, i0, j0, (1 - tx) * (1 - ty)); lies(k, i0 + 1, j0, tx * (1 - ty)); lies(k, i0, j0 + 1, (1 - tx) * ty); lies(k, i0 + 1, j0 + 1, tx * ty); }
     const slope = Math.hypot(sample(x + 0.5, y) - sample(x - 0.5, y), sample(x, y + 0.5) - sample(x, y - 0.5)) / f.cell;
+    if (slope > 0.3) { const bare = Math.min(1, (slope - 0.3) * 2.2); for (let q = 0; q < 4; q++) lieA[k * 4 + q] *= 1 - bare; for (let q = 0; q < 3; q++) lieB[k * 3 + q] *= 1 - bare; lay(k, 2, bare); }
     if (slope > 0.3 && near !== Cover.Water) c = lerp3(c, BASE.rock, Math.min(1, (slope - 0.3) * 2.2));
+    // a shore is rock or sand down to the water, wet at its foot; the blue is the water's own
+    if (sea !== null && near === Cover.Water) c = lerp3([0.1, 0.17, 0.19], slope > 0.3 ? BASE.rock : [0.7, 0.62, 0.46], Math.max(0, Math.min(1, (h - sea + 4) / 14)));
     const alt = (h - minH) / relief;
     c = lerp3(c, [c[0] * 0.92 + 0.05, c[1] * 0.92 + 0.05, c[2] * 0.95 + 0.07], alt * 0.5);
     // palette is authored in sRGB; lighting works in linear space
     col.set([c[0] ** 2.2, c[1] ** 2.2, c[2] ** 2.2], k * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('lieA', new THREE.BufferAttribute(lieA, 4)); g.setAttribute('lieB', new THREE.BufferAttribute(lieB, 3));
   g.computeVertexNormals();
-  const nm = detailNormal().clone(); nm.repeat.set(40, 40); nm.needsUpdate = true;
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.55, 0.55) });
-  const terrain = new THREE.Mesh(g, mat);
+  const terrain = new THREE.Mesh(g, landMaterial(onTouch()));
   terrain.receiveShadow = true;
+  if (sea !== null) terrain.add(shoreWall(g, segs + 1, (sea - minH) * VZ, terrain.material as THREE.Material));
   const heightAt = (wx: number, wz: number) => (sample((wx / size + 0.5) * (n - 1), (wz / size + 0.5) * (n - 1)) - minH) * VZ;
   const dry = [...f.height].filter((_, k) => f.cover[k] !== Cover.Water);
   const base = dry.length ? (dry.reduce((a, x) => a + x, 0) / dry.length - minH) * VZ : 0;
@@ -115,16 +190,41 @@ export function buildTerrain(f: Battlefield) {
 
 export function buildWater(f: Battlefield, minH: number) {
   const size = (f.n * f.cell) / 1000;
-  const dry = [...f.height].filter((_, k) => f.cover[k] !== Cover.Water);
-  const lowDry = dry.length ? Math.min(...dry) : minH;
-  const sea = f.height.some((h, k) => f.cover[k] === Cover.Water && h < lowDry - 3);
-  const nm = detailNormal().clone(); nm.repeat.set(18, 18); nm.needsUpdate = true;
-  const mat = new THREE.MeshStandardMaterial({ color: 0x1d4a66, roughness: 0.08, metalness: 0.35, normalMap: nm, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.9 });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size * 1.6, size * 1.6), mat);
-  m.rotation.x = -Math.PI / 2; m.position.y = (lowDry - minH - 2) * VZ;
+  const level = seaLevel(f, minH), sea = level !== null;
+  // out to where the haze swallows it: an edge would show as a line under the sky
+  const wide = size * 24, nm = detailNormal().clone(); nm.repeat.setScalar(wide * 0.95); nm.needsUpdate = true; nm.anisotropy = 8;
+  const lite = onTouch(), mirror = new Mirror(lite ? 0.36 : 0.5), u = { mirror: { value: mirror.target.texture }, reflects: { value: mirror.matrix } };
+  const mat = new THREE.MeshStandardMaterial({ color: 0x12384a, roughness: 0.12, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.35, 0.35) });
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 reflects; varying vec4 vShown;').replace('#include <project_vertex>', '#include <project_vertex>\nvShown = reflects * modelMatrix * vec4(position, 1.0);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mirror; varying vec4 vShown;')
+      // small waves on long swell, each going its own way
+      .replace('#include <normal_fragment_maps>', `
+        vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz + texture2D(normalMap, vNormalMapUv.yx * 0.31 + 0.2).xyz + texture2D(normalMap, vNormalMapUv * 0.073 - 0.4).xyz * 0.6 - 1.3;
+        mapN.xy *= normalScale; normal = normalize(tbn * vec3(mapN.xy, 1.0));`)
+      // water is a mirror when seen from low down and dark from above
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        float seen = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), back = 0.03 + 0.97 * pow(1.0 - seen, 4.0);
+        // several looks along the way a wave throws the picture: still an image, but soft as on open water
+        vec2 at = vShown.xy / vShown.w, way = mapN.xy * vec2(0.03, 0.06); vec3 shown = vec3(0.0);
+        for (int i = 0; i < ${lite ? 2 : 5}; i++) shown += texture2D(mirror, at + way * (${lite ? '0.35 + 0.65' : '0.2 + 0.25'} * float(i))).rgb;
+        shown /= ${lite ? '2.0' : '5.0'};
+        reflectedLight.indirectSpecular = shown * back; reflectedLight.indirectDiffuse *= 1.0 - back; reflectedLight.directDiffuse *= 1.0 - back;`);
+  };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide), mat);
+  m.rotation.x = -Math.PI / 2; m.position.y = ((level ?? minH) - minH) * VZ;
   m.visible = sea;
   m.receiveShadow = true;
-  return { mesh: m, tick: (t: number) => { nm.offset.set(t * 0.004, t * 0.0025); } };
+  const box = new THREE.Box3(new THREE.Vector3(-wide / 2, m.position.y - 0.01, -wide / 2), new THREE.Vector3(wide / 2, m.position.y + 0.01, wide / 2)), sees = new THREE.Frustum(); let turn = 0;
+  /** Draw what the water shows, before the picture itself; phones do it every other time and leave the woods out. */
+  const reflect = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, woods: THREE.Object3D) => {
+    if (!sea || (lite && turn++ % 2)) return;
+    camera.updateMatrixWorld();
+    if (!sees.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(box)) return;
+    mirror.draw(renderer, scene, camera, m.position.y, lite ? [m, woods] : [m]);
+  };
+  return { mesh: m, reflect, dispose: () => mirror.dispose(), tick: (t: number) => { nm.offset.set(t * 0.004, t * 0.0025); } };
 }
 
 export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) => number) {
@@ -194,11 +294,16 @@ export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) =>
     for (let i = 0; i < y.count; i++) c.fill(0.55 + 0.4 * Math.max(0, Math.min(1, y.getY(i) + 0.5)), i * 3, i * 3 + 3);
     geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo;
   };
-  const con = shaded((lite ? [[0.5, 0.75, -0.12], [0.32, 0.6, 0.2]] : [[0.5, 0.55, -0.22], [0.38, 0.5, 0.06], [0.25, 0.42, 0.3]]).map(([r, h, y]) => new THREE.ConeGeometry(r, h, lite ? 5 : 7, 1, lite).translate(0, y, 0)));
-  const leaf = shaded(lite ? [new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.85, 1), new THREE.OctahedronGeometry(0.34).translate(0.2, 0.2, 0.08)] : [new THREE.IcosahedronGeometry(0.46, 1).scale(1, 0.85, 1), new THREE.IcosahedronGeometry(0.3, 0).translate(0.24, 0.2, 0.1), new THREE.IcosahedronGeometry(0.28, 0).translate(-0.2, 0.26, -0.14)]);
+  const cone = (lite: boolean) => shaded((lite ? [[0.5, 0.75, -0.12], [0.32, 0.6, 0.2]] : [[0.5, 0.55, -0.22], [0.38, 0.5, 0.06], [0.25, 0.42, 0.3]]).map(([r, h, y]) => new THREE.ConeGeometry(r, h, lite ? 5 : 7, 1, lite).translate(0, y, 0)));
+  const crown = (lite: boolean) => shaded(lite ? [new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.85, 1), new THREE.OctahedronGeometry(0.34).translate(0.2, 0.2, 0.08)] : [new THREE.IcosahedronGeometry(0.46, 1).scale(1, 0.85, 1), new THREE.IcosahedronGeometry(0.3, 0).translate(0.24, 0.2, 0.1), new THREE.IcosahedronGeometry(0.28, 0).translate(-0.2, 0.26, -0.14)]);
   const wood = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true, vertexColors: true });
-  g.add(inst(con, wood, lists.con, tint.con));
-  g.add(inst(leaf, wood, lists.leaf, tint.leaf));
+  for (const [make, list, colors] of [[cone, lists.con, tint.con], [crown, lists.leaf, tint.leaf]] as const) {
+    const m = inst(make(lite), wood, list, colors); g.add(m);
+    if (lite || !list.length) continue;
+    // what the water shows of them is small and blurred: the same trees with far fewer faces
+    const thin = new THREE.InstancedMesh(make(true), wood, m.count); thin.instanceMatrix = m.instanceMatrix; thin.instanceColor = m.instanceColor;
+    thin.receiveShadow = true; thin.visible = false; m.userData.inMirror = thin; g.add(thin);
+  }
   g.add(inst(new THREE.CylinderGeometry(0.5, 0.6, 1, lite ? 3 : 5, 1, true), new THREE.MeshStandardMaterial({ color: 0x7a5a40, roughness: 1 }), lists.trunk));
   [...town.houses, ...town.blocks].forEach((shape, i) => { if (homes[i].length) g.add(inst(shape, town.paint, homes[i])); });
   return g;

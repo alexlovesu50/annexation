@@ -22,6 +22,7 @@ import { pathOf, Volley } from './volley';
 import type { Strike } from '../strikes';
 import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
+import { SeaMirror } from './seaMirror';
 import { mountains } from './relief';
 import { C, piece, plot, roomUnder, groundUnder } from './look';
 import { daylight, skyOver } from './finish';
@@ -50,7 +51,7 @@ const SIZES = [1, 0.9, 0.8, 0.72, 0.64, 0.56, 0.5, 0.44];
 const MODEL = UNIT_SIZE * 1.8;
 
 export interface Move { ids: string[]; from: number; to: number; owner: string; type: UnitType; count: number }
-interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number }
+interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number; type: UnitType }
 interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Sprite; color: number; done: () => void }
 interface Flyer extends Flight { obj: THREE.Object3D; tile: number; puff: number }
 
@@ -99,6 +100,8 @@ export class GlobeScene {
   private selLine?: THREE.Object3D;
   private borders = new Borders();
   private ground: ReturnType<typeof groundMaterial>;
+  private mirror = new SeaMirror();
+  private afloat: THREE.Object3D[] = [];   // ships on the sea
   private key = new THREE.DirectionalLight(0xfff1dc, 2.5);
   private sky = new THREE.HemisphereLight(0xcfe2ff, 0x9a8a6c, 1.05);
   private rim = new THREE.DirectionalLight(0x7fb0ff, 0.7);
@@ -309,7 +312,7 @@ export class GlobeScene {
     this.canvas = over.cv; this.tex = over.t;
     this.unwatchContext = watchContext(this.renderer, [this.baseCanvas, this.canvas], () => { this.drawn = 0; this.light(); this.onRepaint?.(); }, () => this.onDead?.());
     const sphere = onTouch() ? new THREE.SphereGeometry(1, 128, 88) : new THREE.SphereGeometry(1, 192, 128);
-    this.ground = groundMaterial(this.baseTex, this.tex, onTouch());
+    this.ground = groundMaterial(this.baseTex, this.tex, onTouch(), this.mirror);
     this.globe = new THREE.Mesh(sphere, this.ground.m);
     this.globe.receiveShadow = true;
     this.scene.add(this.globe, this.borders.group, mountains(MODEL));
@@ -626,7 +629,7 @@ export class GlobeScene {
   private rebuildUnits() {
     this.unitsDirty = false;
     for (const c of [...this.units.children]) this.units.remove(c);
-    this.flyers = []; this.bobbers = []; this.put.clear();
+    this.flyers = []; this.bobbers = []; this.afloat = []; this.put.clear();
     const byTile = new Map<number, Map<string, number>>();
     const where = new Map<string, { u: number; v: number; fx: number; fy: number; n: number }>();
     for (const u of Object.values(this.lastUnits)) {
@@ -684,14 +687,20 @@ export class GlobeScene {
         }
         else {
           orient(obj, pos.multiplyScalar(domain === 'sea' ? 1.0007 : 1.0003), fwd);
+          if (domain === 'sea' && u.type !== 'submarine') this.afloat.push(obj);
           if (domain === 'sea') this.bobbers.push({ obj, base: obj.position.clone(), up, ph: Math.random() * 6.28 });
         }
         obj.userData = { tile: t, reach: u.half * size };
         this.units.add(obj);
       });
     }
+    for (const m of this.movers) if (UNITS[m.type].domain === 'sea' && m.type !== 'submarine') this.afloat.push(m.obj);
+    this.reflect();
     this.hang();
   }
+
+  /** What the sea mirrors: its ships, rigs and fisheries. */
+  private reflect() { this.mirror.set([...this.afloat, ...this.facilities.children.filter((o) => o.userData.hit && TILES[o.userData.tile as number]?.kind === 'sea' && !(o as THREE.Sprite).isSprite)]); }
 
   private makeUnit(type: UnitType, owner: string, n: number, k: number) {
     const g = new THREE.Group();
@@ -726,7 +735,7 @@ export class GlobeScene {
       trail.computeLineDistances();
       this.scene.add(trail);
       for (const id of mv.ids) this.moving.add(id);
-      this.movers.push({ obj, a, b, lift, t: 0, dur, ids: mv.ids, trail, air, to: mv.to });
+      this.movers.push({ obj, a, b, lift, t: 0, dur, ids: mv.ids, trail, air, to: mv.to, type: mv.type });
     }
     if (moves.length) this.unitsDirty = true;
   }
@@ -991,6 +1000,7 @@ export class GlobeScene {
     const clear = !this.volley.busy;
     for (const c of this.sats.children) if (c.userData.way) c.visible = clear;
     this.fx.update(dt);
+    this.mirror.draw(this.renderer, this.view, dist, { key: this.key, sky: this.sky, scene: this.scene });
     this.renderer.render(this.scene, this.view);
     this.placeLabels();
   };
@@ -1002,6 +1012,7 @@ export class GlobeScene {
     this.ro.disconnect();
     this.controls.dispose();
     this.volley.dispose();
+    this.mirror.dispose();
     this.renderer.dispose();
     // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever
     this.renderer.forceContextLoss();

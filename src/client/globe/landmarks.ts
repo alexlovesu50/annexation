@@ -7,12 +7,18 @@ import type { LandmarkId } from '../../shared/landmarks';
 import { cityMats } from './cities/kit';
 import { masonry } from './finish';
 import { C, occlusion, piece, plot } from './look';
+import { onFace, type Skin } from './skins';
 
 const FINISH = {
   stone: C.stone, pale: 0xf3efe4, sand: C.sand, dark: C.dark, iron: 0x9a7452, steel: C.steel, glass: 0x8cc0de, gold: C.gold, copper: C.copper,
   red: C.red, roof: C.roof, grass: C.grass, water: C.water, brick: C.brick, clock: 0xfff3d0, own: 0xffffff,
 } as const;
 type Fin = keyof typeof FINISH;
+/** The surface of each finish and how many squares of it go to one unit. */
+const MADE: Record<Fin, [Skin, number]> = {
+  stone: ['ashlar', 9], pale: ['ashlar', 7], sand: ['ashlar', 10], dark: ['paint', 4], iron: ['plate', 7], steel: ['plate', 5], glass: ['paint', 0], gold: ['paint', 5], copper: ['ribbed', 6],
+  red: ['paint', 4], roof: ['tile', 10], grass: ['grass', 5], water: ['paint', 0], brick: ['brick', 9], clock: ['paint', 0], own: ['paint', 4],
+};
 let both: THREE.MeshStandardMaterial | null = null;
 /** The paint of the cities, seen from both sides (shells and thin roofs). */
 const paint = () => { if (!both) { both = masonry(cityMats('#fff')[0].clone()); both.side = THREE.DoubleSide; } return both; };
@@ -52,9 +58,13 @@ export class Kit {
   ring(f: Fin, r: number, t: number, at: V3, rot: V3 = [0, 0, 0], n = 40) { return this.add(f, new THREE.TorusGeometry(r, t, 6, n), at, rot); }
   /** Everything in one mesh, corners shaded; a second one for the owner's colour. */
   shapes() {
-    const P: number[] = [], N: number[] = [], col: number[] = [], own: boolean[] = [], c = new THREE.Color();
+    const P: number[] = [], N: number[] = [], col: number[] = [], own: boolean[] = [], skin: number[] = [], c = new THREE.Color(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
     for (const [f, l] of this.by) for (const g of l) {
       const p = g.attributes.position.array, n = g.attributes.normal.array; c.set(FINISH[f]);
+      for (let t = 0; t < p.length; t += 9) {
+        e1.set(p[t + 3] - p[t], p[t + 4] - p[t + 1], p[t + 5] - p[t + 2]); e2.set(p[t + 6] - p[t], p[t + 7] - p[t + 1], p[t + 8] - p[t + 2]); const face = e1.cross(e2).normalize().toArray();
+        for (let q = 0; q < 9; q += 3) skin.push(...onFace([p[t + q], p[t + q + 1], p[t + q + 2]], face, ...MADE[f]));
+      }
       for (let i = 0; i < p.length; i += 3) { P.push(p[i], p[i + 1], p[i + 2]); N.push(n[i], n[i + 1], n[i + 2]); col.push(c.r, c.g, c.b); own.push(f === 'own'); }
     }
     const light = occlusion(new Float32Array(P), new Float32Array(N), own.map((_, i) => i));
@@ -63,6 +73,7 @@ export class Kit {
       const arr = (src: number[], k = (_: number) => 1) => new THREE.Float32BufferAttribute(pick.flatMap((i) => [src[i * 3] * k(i), src[i * 3 + 1] * k(i), src[i * 3 + 2] * k(i)]), 3);
       g.setAttribute('position', arr(P)); g.setAttribute('normal', arr(N)); g.setAttribute('color', arr(col, (i) => 0.45 + 0.58 * light[i]));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(pick.flatMap(() => [0.004, 0.002]), 2));
+      g.setAttribute('skin', new THREE.Float32BufferAttribute(pick.flatMap((i) => skin.slice(i * 4, i * 4 + 4)), 4));
       g.computeBoundingSphere(); return g;
     };
     let r = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < 0.1) r = Math.max(r, Math.hypot(P[i], P[i + 2]));

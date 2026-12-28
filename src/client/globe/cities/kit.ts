@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { KEPT } from '../../revive';
 import { masonry } from '../finish';
+import { onFace, type Skin } from '../skins';
 
 export type V3 = [number, number, number];
 /** One corner of a ready-made triangle: where, which way it faces, its colour. */
@@ -17,7 +18,7 @@ export const rng = (seed: number) => { let a = (seed * 2654435761) >>> 0; return
 const linear = new Map<number, V3>();
 const lin = (hex: number) => { let c = linear.get(hex); if (!c) { const x = new THREE.Color(hex); c = [x.r, x.g, x.b]; linear.set(hex, c); } return c; };
 
-class Buf { pos: number[] = []; nor: number[] = []; col: number[] = []; uv: number[] = []; }
+class Buf { pos: number[] = []; nor: number[] = []; col: number[] = []; uv: number[] = []; wild: boolean[] = []; }
 
 export class CityKit {
   body = new Buf(); own = new Buf();
@@ -29,6 +30,8 @@ export class CityKit {
   room = 0;
   /** Colour of the ground there. */
   ground = 0;
+  /** What is being drawn is a mountain, not a building. */
+  private wild = false;
   constructor(public rnd: () => number = rng(1)) {}
 
   /** Draw a part in the owner's colour. */
@@ -44,10 +47,10 @@ export class CityKit {
     b.pos.push(m.x + (p[0] * m.c + p[2] * m.s) * m.k, y, m.z + (-p[0] * m.s + p[2] * m.c) * m.k);
     b.nor.push(n[0] * m.c + n[2] * m.s, n[1], -n[0] * m.s + n[2] * m.c);
     const shade = b === this.own || this.dusk < 1e-5 ? 1 : 0.58 + 0.42 * Math.max(0, Math.min(1, y / this.dusk));   // the streets between the houses lie in shadow
-    b.col.push(c[0] * shade, c[1] * shade, c[2] * shade); b.uv.push(u, w);
+    b.col.push(c[0] * shade, c[1] * shade, c[2] * shade); b.uv.push(u, w); b.wild.push(this.wild);
   }
   /** A ready-made shape, `s` times its size. */
-  solid(corners: Corner[], s = 1) { for (const { p, n, c } of corners) this.v([p[0] * s, p[1] * s, p[2] * s], n, c, 0.004, 0.002); return this; }
+  solid(corners: Corner[], s = 1) { this.wild = true; for (const { p, n, c } of corners) this.v([p[0] * s, p[1] * s, p[2] * s], n, c, 0.004, 0.002); this.wild = false; return this; }
   /** A flat face, counter-clockwise from outside. */
   face(hex: number, p: V3[], uv?: [number, number][]) {
     const [a, b, c] = p, e: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f: V3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -172,12 +175,35 @@ export class CityKit {
   }
 }
 
+/** What a face is made of, told from its colour (linear), the way it looks and its windows; and how many squares of that
+ *  surface go to one unit. */
+function madeOf(r: number, g: number, b: number, ny: number, win: number, wild: boolean, thin: boolean): [Skin, number] {
+  const hi = Math.max(r, g, b), lo = Math.min(r, g, b), sat = hi > 0 ? (hi - lo) / hi : 0, flat = ny > 0.97, slope = ny > 0.12 && !flat;
+  if (wild) return lo > 0.45 ? ['snow', 2.2] : ['rock', 2.6];
+  if (thin) return ['paint', 5];                                                    // girders, posts, rails
+  if (win) return win === 2 ? ['paint', 0] : win === 4 && sat > 0.45 ? ['brick', 17] : win === 4 ? ['ashlar', 13] : ['concrete', 12];
+  if (g === hi && sat > 0.3) return ['leaf', 9];
+  if (b === hi && sat > 0.45) return ['paint', 0];                                  // water and glass
+  if (flat) return r === hi && sat > 0.55 ? ['soil', 6] : hi < 0.12 ? ['pave', 6] : ['concrete', 9];
+  if (slope) return sat > 0.3 || hi < 0.25 ? ['tile', 16] : ['ribbed', 9];
+  if (r === hi && sat > 0.55) return g > r * 0.55 || g < r * 0.22 ? ['paint', 4] : ['brick', 17];   // gold and red paint, or a brick wall
+  if (lo > 0.6) return ['paint', 4];                                               // plaster
+  return b >= r ? ['ribbed', 9] : ['ashlar', 11];
+}
 export function geometryOf(b: Buf) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+  const skin: number[] = [], P = b.pos, U = new THREE.Vector3(), V = new THREE.Vector3();
+  for (let t = 0; t < P.length; t += 9) {
+    U.set(P[t + 3] - P[t], P[t + 4] - P[t + 1], P[t + 5] - P[t + 2]); V.set(P[t + 6] - P[t], P[t + 7] - P[t + 1], P[t + 8] - P[t + 2]);
+    const long = Math.max(U.length(), V.length(), Math.hypot(U.x - V.x, U.y - V.y, U.z - V.z)), thin = U.clone().cross(V).length() < long * 0.021;
+    const n = U.cross(V).normalize().toArray(), i = t / 3, [on, k] = madeOf(b.col[t], b.col[t + 1], b.col[t + 2], n[1], b.uv[i * 2 + 1] > 0.01 || b.uv[i * 2 + 5] > 0.01 ? Math.floor(((b.uv[i * 2] + b.uv[i * 2 + 2] + b.uv[i * 2 + 4]) / 3) * 4) + 1 : 0, b.wild[i], thin);
+    for (let c = 0; c < 9; c += 3) skin.push(...onFace([P[t + c], P[t + c + 1], P[t + c + 2]], n, on, k));
+  }
+  g.setAttribute('skin', new THREE.Float32BufferAttribute(skin, 4));
   g.computeBoundingSphere();
   return g;
 }

@@ -4,6 +4,7 @@
 // (turret roof, tail fin, mast top, cap) is painted in the owner's colour.
 import * as THREE from 'three';
 import { miniBody, occlusion, teamPaint } from './look';
+import { axisOf, onSkin, type Skin } from './skins';
 
 export type Part = 'body' | 'team' | 'rubber' | 'track' | 'gun' | 'glass' | 'deck' | 'hull' | 'antifoul' | 'boot'
   | 'super' | 'white' | 'solar' | 'gold' | 'helmet' | 'boots' | 'under' | 'nozzle' | 'stone' | 'slate' | 'brick' | 'shell' | 'cloth' | 'skin';
@@ -14,6 +15,19 @@ const PAINT: Record<Part, [number, number, number]> = {
   deck: [0x666a69, 0.85, 0.15], hull: [0x8b979f, 0.45, 0.55], antifoul: [0x6d3027, 0.7, 0.2], boot: [0x24282c, 0.5, 0.4], super: [0x9aa5ac, 0.42, 0.6], white: [0xb9bdb6, 0.5, 0.35],
   solar: [0x1d2f5c, 0.15, 0.7], gold: [0xd0a548, 0.28, 0.95], helmet: [0x4f5638, 0.8, 0.05], boots: [0x3a2f26, 0.85, 0], under: [0xa3adb3, 0.42, 0.55], nozzle: [0x4a4642, 0.32, 0.95],
   stone: [0xc9c0ab, 0.9, 0], slate: [0x5e6972, 0.7, 0.05], brick: [0x8f5a41, 0.9, 0], shell: [0xe9e6dc, 0.35, 0.05], cloth: [0x5f6549, 0.95, 0], skin: [0xb98a68, 0.7, 0],
+};
+
+/** What each part is made of, and how many squares of that surface go to one length of the model. */
+const MADE: Record<Part, [Skin, number]> = {
+  body: ['plate', 1.9], team: ['plate', 1.9], rubber: ['tread', 1.6], track: ['tread', 1.6], gun: ['paint', 3], glass: ['paint', 0], deck: ['deck', 3.2], hull: ['hull', 2.6], antifoul: ['hull', 2.6], boot: ['hull', 2.6],
+  super: ['plate', 2.6], white: ['airframe', 2.2], solar: ['concrete', 3.5], gold: ['cloth', 2], helmet: ['cloth', 1.4], boots: ['paint', 2], under: ['airframe', 1.7], nozzle: ['ribbed', 4],
+  stone: ['ashlar', 5], slate: ['tile', 7], brick: ['brick', 9], shell: ['tile', 6], cloth: ['cloth', 1.4], skin: ['paint', 1],
+};
+/** Models whose paint lies on something else than armour plate. */
+const OTHER: Record<string, Partial<Record<Part, [Skin, number]>>> = {
+  infantry: { body: ['cloth', 1.4], team: ['cloth', 1.4] }, general: { team: ['cloth', 1.4] },
+  fighter: { super: ['airframe', 1.7], team: ['airframe', 1.7] }, bomber: { hull: ['airframe', 2.6], under: ['airframe', 2.6], team: ['airframe', 2.6] },
+  museum: { team: ['tile', 6] }, submarine: { team: ['hull', 2.6] },
 };
 
 /** Where a triangle sits in the model: u along the length (0 rear … 1 front, +X), h height (0 … 1),
@@ -86,18 +100,21 @@ export function paintParts(root: THREE.Object3D, id: string) {
     meshes.push({ m, g, from });
   });
   const light = occlusion(new Float32Array(P), new Float32Array(N), I);
+  const made = { ...MADE, ...OTHER[id] }, long = Math.max(size.x, size.y, size.z) || 1;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), col = new THREE.Color();
   for (const { m, g, from } of meshes) {
     const idx = g.index!.array, paint: number[] = [], team: number[] = [];
     // a corner shared by two parts is doubled, so that colours meet in a sharp line
-    const src: number[] = [], rgb: number[] = [], surf: number[] = [], known = new Map<string, number>();
-    const corner = (i: number, part: Part) => {
-      const key = i + part;
+    const src: number[] = [], rgb: number[] = [], surf: number[] = [], skin: number[] = [], known = new Map<string, number>();
+    const corner = (i: number, part: Part, side: number) => {
+      const key = i + part + side;
       let n = known.get(key);
       if (n === undefined) {
         n = src.length; known.set(key, n); src.push(i);
-        const l = light[from + i], k = 0.3 + 0.75 * l, up = N[(from + i) * 3 + 1];
-        col.set(PAINT[part][0]).multiplyScalar(k * (0.94 + 0.1 * up)); rgb.push(col.r, col.g, col.b); surf.push(PAINT[part][1], PAINT[part][2]);
+        const lit = 0.3 + 0.75 * light[from + i], up = N[(from + i) * 3 + 1];
+        col.set(PAINT[part][0]).multiplyScalar(lit * (0.94 + 0.1 * up)); rgb.push(col.r, col.g, col.b); surf.push(PAINT[part][1], PAINT[part][2]);
+        // the sides of wheels and tracks are plain; only what rolls on the ground has a tread
+        const [on, k] = (part === 'track' || part === 'rubber') && side === 2 ? (['paint', 2] as const) : made[part]; skin.push(...onSkin(P.slice((from + i) * 3, (from + i) * 3 + 3), side, on, k / long));
       }
       return n;
     };
@@ -107,7 +124,8 @@ export function paintParts(root: THREE.Object3D, id: string) {
       const n = e1.subVectors(b, a).cross(e2.subVectors(c, a)).normalize();
       const x = (a.x + b.x + c.x) / 3, y = (a.y + b.y + c.y) / 3, z = (a.z + b.z + c.z) / 3;
       const part = rule({ u: (x - min.x) / (size.x || 1), h: (y - min.y) / (size.y || 1), w: Math.abs(z - cz) / ((size.z || 1) / 2), n });
-      (part === 'team' ? team : paint).push(corner(i, part), corner(j, part), corner(l, part));
+      const side = axisOf([n.x, n.y, n.z]);
+      (part === 'team' ? team : paint).push(corner(i, part, side), corner(j, part, side), corner(l, part, side));
     }
     const out = new THREE.BufferGeometry();
     for (const name of ['position', 'normal']) {
@@ -117,6 +135,7 @@ export function paintParts(root: THREE.Object3D, id: string) {
     }
     out.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
     out.setAttribute('surf', new THREE.Float32BufferAttribute(surf, 2));
+    out.setAttribute('skin', new THREE.Float32BufferAttribute(skin, 4));
     out.setIndex([...paint, ...team]);
     if (paint.length) out.addGroup(0, paint.length, 0);
     if (team.length) out.addGroup(paint.length, team.length, 1);

@@ -62,7 +62,8 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   setConditions(cond);
   const water = buildWater(field, minH);
   scene.add(water.mesh);
-  scene.add(buildScatter(field, heightAt));
+  const woods = buildScatter(field, heightAt);
+  scene.add(woods);
   if (field.entry) scene.add(entryStrip(field, size, heightAt));
 
   const eb = ((field.entry?.bearing ?? 180) * Math.PI) / 180; // camera behind the attackers, looking at the defence
@@ -99,14 +100,14 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
     const t = (now - t0) / 1000;
     water.tick(t);
     for (const f of frames) f(dt, t);
-    controls.update(); atmo.render(dt);
+    controls.update(); water.reflect(renderer, scene, camera, woods); atmo.render(dt);
   };
   loop();
   if (import.meta.env.DEV) (window as unknown as { __bf: unknown }).__bf = { atmo, scene, renderer, camera };
   return {
     scene, camera, controls, renderer, atmo, size, heightAt, setConditions, toWorld, pick,
     onFrame: (fn) => frames.push(fn),
-    dispose: () => { cancelAnimationFrame(raf); unwatch(); ro.disconnect(); controls.dispose(); atmo.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.removeChild(renderer.domElement); },
+    dispose: () => { cancelAnimationFrame(raf); unwatch(); ro.disconnect(); controls.dispose(); atmo.dispose(); water.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.removeChild(renderer.domElement); },
   };
 }
 
@@ -116,6 +117,6 @@ function entryStrip(f: Battlefield, size: number, heightAt: (x: number, z: numbe
   const w = side === 'N' || side === 'S' ? size : d, h = side === 'N' || side === 'S' ? d : size;
   const x = side === 'E' ? half - d / 2 : side === 'W' ? -half + d / 2 : 0, z = side === 'S' ? half - d / 2 : side === 'N' ? -half + d / 2 : 0;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.18, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.position.set(x, heightAt(x, z) + 0.4, z);
+  m.rotation.x = -Math.PI / 2; m.position.set(x, heightAt(x, z) + 0.4, z); m.userData.unmirrored = true;
   return m;
 }

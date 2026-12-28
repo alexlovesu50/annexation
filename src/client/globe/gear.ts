@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Player, UnitType } from '../../shared/types';
 import { has } from '../../shared/tech';
 import { miniBody, teamPaint } from './look';
+import { axisOf, onSkin } from './skins';
 
 export type Gear = 'aegis' | 'pac3' | 'thaad';
 /** What a nation's research has made of its units of a type. */
@@ -19,16 +20,17 @@ const GREY: Coat = [0x9aa5ac, 0.42, 0.6], DARK: Coat = [0x2b3036, 0.6, 0.4], FAC
 
 /** Solids collected into one mesh: service paint first, then what wears the owner's colour. */
 class Parts {
-  private paint: number[][] = [[], [], [], []];
-  private team: number[][] = [[], [], [], []];
+  private paint: number[][] = [[], [], [], [], []];
+  private team: number[][] = [[], [], [], [], []];
   /** Everything added inside `f` is moved by `m`. */
   private at = new THREE.Matrix4();
   within(m: THREE.Matrix4, f: () => void) { const was = this.at; this.at = was.clone().multiply(m); f(); this.at = was; return this; }
   add(coat: Coat | null, g: THREE.BufferGeometry, pos: V3 = [0, 0, 0], rot: V3 = [0, 0, 0]) {
     const s = g.index ? g.toNonIndexed() : g;
     s.applyMatrix4(this.at.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1))));
-    const p = s.attributes.position.array, n = s.attributes.normal.array, [P, N, C, S] = coat ? this.paint : this.team, c = new THREE.Color();
+    const p = s.attributes.position.array, n = s.attributes.normal.array, [P, N, C, S, K] = coat ? this.paint : this.team, c = new THREE.Color();
     for (let i = 0; i < p.length; i += 3) {
+      const t = Math.floor(i / 9) * 9; K.push(...onSkin([p[i], p[i + 1], p[i + 2]], axisOf([n[t] + n[t + 3] + n[t + 6], n[t + 1] + n[t + 4] + n[t + 7], n[t + 2] + n[t + 5] + n[t + 8]].map((x) => x / 3)), 'plate', 2.6));
       P.push(p[i], p[i + 1], p[i + 2]); N.push(n[i], n[i + 1], n[i + 2]);
       c.set(coat ? coat[0] : 0xffffff).multiplyScalar(0.84 + 0.18 * n[i + 1]); C.push(c.r, c.g, c.b); S.push(coat ? coat[1] : 0.5, coat ? coat[2] : 0.35);
     }
@@ -37,7 +39,7 @@ class Parts {
   box(coat: Coat | null, w: number, h: number, d: number, x: number, y: number, z: number, rot?: V3) { return this.add(coat, new THREE.BoxGeometry(w, h, d), [x, y, z], rot); }
   mesh() {
     const g = new THREE.BufferGeometry(), all = (i: number) => [...this.paint[i], ...this.team[i]], n = this.paint[0].length / 3, m = this.team[0].length / 3;
-    (['position', 'normal', 'color', 'surf'] as const).forEach((name, i) => g.setAttribute(name, new THREE.Float32BufferAttribute(all(i), i === 3 ? 2 : 3)));
+    (['position', 'normal', 'color', 'surf', 'skin'] as const).forEach((name, i) => g.setAttribute(name, new THREE.Float32BufferAttribute(all(i), i === 3 ? 2 : i === 4 ? 4 : 3)));
     g.setIndex(Array.from({ length: n + m }, (_, i) => i)); g.addGroup(0, n, 0); if (m) g.addGroup(n, m, 1);
     g.computeBoundingBox(); g.computeBoundingSphere();
     const o = new THREE.Mesh(g, [miniBody(), teamPaint]); o.castShadow = o.receiveShadow = true; return o;

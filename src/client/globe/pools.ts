@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { noise } from './ground';
 import type { Disc } from './layout';
+import { skinNo, skins } from './skins';
 
 /** The line runs this far outside a site, as a part of its radius. */
 export const RIM = 0.1;
@@ -17,13 +18,16 @@ function siteMat(color: string) {
   m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, transparent: true, depthWrite: false });
   const own = new THREE.Color(color);
   m.onBeforeCompile = (s) => {
-    s.uniforms.grain = { value: (grain ??= noise()) }; s.uniforms.own = { value: own };
+    s.uniforms.grain = { value: (grain ??= noise()) }; s.uniforms.own = { value: own }; s.uniforms.skins = { value: skins() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 soil; attribute vec3 place; varying vec4 vSoil; varying vec3 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSoil = soil; vPlace = place;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSoil; varying vec3 vPlace; uniform sampler2D grain; uniform vec3 own;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSoil; varying vec3 vPlace; uniform sampler2D grain; uniform sampler2DArray skins; uniform vec3 own; vec4 sk;')
       .replace('#include <color_fragment>', `
-        float a = texture2D(grain, vPlace.xy * 0.21).z, b = texture2D(grain, vPlace.xy * 0.83).z, c = texture2D(grain, vPlace.xy * 3.1).z, d = vPlace.z;
+        float a = texture2D(grain, vPlace.xy * 0.21).z, b = texture2D(grain, vPlace.xy * 0.83).z, d = vPlace.z;
+        // paving, meadow or trodden earth, whichever the colour of the site stands for
+        float on = vSoil.g > max(vSoil.r, vSoil.b) * 1.04 ? ${skinNo('grass')}.0 : vSoil.r > vSoil.b * 1.9 ? ${skinNo('soil')}.0 : ${skinNo('pave')}.0;
+        sk = textureGrad(skins, vec3(vPlace.xy * 1.3, on), dFdx(vPlace.xy) * 1.3, dFdy(vPlace.xy) * 1.3); float c = sk.z;
         float lie = 1.0 - smoothstep(-0.3, 0.07, d + (a - 0.45) * 0.42 + (b - 0.45) * 0.3);
-        vec3 land = mix(vec3(dot(vSoil.rgb, vec3(0.3, 0.59, 0.11))), vSoil.rgb, 0.7) * 0.62 * (0.42 + 0.5 * a + 0.45 * b + 0.35 * c);
+        vec3 land = mix(vec3(dot(vSoil.rgb, vec3(0.3, 0.59, 0.11))), vSoil.rgb, 0.7) * 0.62 * (0.42 + 0.5 * a + 0.45 * b + 0.17) * (1.0 + (c - 0.502) * 1.5);
         vec2 dd = vec2(dFdx(d), dFdy(d)), px = dFdx(vPlace.xy), py = dFdy(vPlace.xy);
         float unit = sqrt((dot(px, px) + dot(py, py)) * 0.5), off = abs(d - 0.1) / max(0.25, length(dd) / unit), line = 1.0 - smoothstep(0.013, 0.013 + unit * 1.2 + 0.004, off);
         diffuseColor = vec4(mix(land, own, line), max(lie * vSoil.a * 0.94, line * 0.92));`);

@@ -182,6 +182,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     const fs = createFieldScene(el, field, cond, () => setGen((n) => n + 1));
     const { scene, toWorld } = fs;
     const unitsG = new THREE.Group(), ordersG = new THREE.Group(), fxG = new THREE.Group(), ghostsG = new THREE.Group();
+    ordersG.userData.unmirrored = ghostsG.userData.unmirrored = true;   // orders and plans are not in the world
     scene.add(unitsG, ordersG, fxG, ghostsG);
 
     // ---- unit models with strength labels and selection rings ----
