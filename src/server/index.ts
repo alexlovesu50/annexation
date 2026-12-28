@@ -62,7 +62,7 @@ app.use((_req, res, next) => {
     'Referrer-Policy': 'no-referrer', 'Strict-Transport-Security': 'max-age=31536000' });
   next();
 });
-app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
+app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size, build: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }));   // build: which commit is live
 // the operator's list of reports (public/reports.html); closed unless ANNEX_ADMIN_KEY is set on the server
 const badKeys = createLimiter(10, 10 * 60_000);
 app.post('/api/reports', express.json({ limit: '4kb' }), (req, res) => {
