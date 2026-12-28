@@ -428,7 +428,7 @@ export function inflationDrivers(s: GameState, p: Player) {
     war: p.lastWarCost || s.battles.some((b) => b.attacker === p.id || b.defender === p.id) ? 0.8 : 0,
     currency: onPath(p, 'self') ? 0 : (100 - f.currency) / 25,
     boom: Math.max(0, growth) * 3,
-    credit: Math.max(-0.5, Math.min(1.5, (f.creditGrowth ?? 0) * 15)),   // households borrowing to spend
+    credit: Math.max(-0.5, Math.min(1.5, ((f.creditGrowth ?? 0) - (f.livingLoans ?? 0)) * 15)),   // households borrowing to spend more (not to get by)
     energy: onPath(p, 'self') ? 0 : energyInflation(s, p) / 2,
     rush: Math.min(4, 5 * Math.max(0, (f.spent ?? 0) / buyingRoom(p) - 1)),                 // buying more than the economy can make
     tariffs: f.trade && f.trade.m > 0 ? Math.min(2, (f.trade.tariffRev / f.trade.m) * 5) : 0,
@@ -444,13 +444,22 @@ export function bankRates(s: GameState, p: Player) {
   const spread = 1.5 + Math.max(0, STABILITY_BASE - stabilityOf(p)) * 0.03 + Math.max(0, hhRatio - 0.8) * 2 + Math.max(0, (f.delinq ?? 0) - 2) * 0.3 + (defaulted(s, p) ? 3 : 0);
   return { lend: round2(rateOf(p) + spread), deposit: round2(Math.max(0, rateOf(p) - 0.5)), spread: round2(spread) };
 }
-/** One quarter of household credit: cheap loans and a growing economy make families borrow; heavy repayments make them fall behind. */
+/** Quarters of a slump banks go on lending through before they hold back. */
+export const BANK_PATIENCE = 3;
+/** Banks hold back new loans: the slump drags on, or too many families are behind. */
+export const banksTight = (p: Player) => (p.fin?.slump ?? 0) > BANK_PATIENCE || (p.fin?.delinq ?? 0) > 4;
+/** One quarter of household credit: cheap loans and a growing economy make families borrow. When the economy shrinks they
+ *  borrow too, to get by, until the slump drags on and the banks hold back. Heavy repayments make them fall behind. */
 function bankTurn(s: GameState, p: Player) {
   const f = finOf(p), gdpYear = nominalGdp(p) * TURNS_PER_YEAR;
   const growth = f.prevGdp > 0 ? Math.max(-0.3, Math.min(0.3, (f.gdp - f.prevGdp) / f.prevGdp)) : 0;
   const r = bankRates(s, p);
   const h0 = f.household ?? round1(0.6 * gdpYear);
-  const g = Math.max(-0.04, Math.min(0.06, 0.01 + 0.006 * (NEUTRAL_RATE + 1.5 - r.lend) + 0.3 * growth - Math.max(0, (f.delinq ?? 0) - 4) * 0.004));
+  f.slump = growth < -0.01 ? (f.slump ?? 0) + 1 : growth > 0.01 ? 0 : Math.max(0, (f.slump ?? 0) - 1);
+  const long = Math.max(0, f.slump - BANK_PATIENCE);
+  f.livingLoans = Math.round(0.35 * Math.max(0, -growth) * Math.max(0, 1 - 0.4 * long) * 10000) / 10000;
+  const g = Math.max(-0.04, Math.min(0.06, 0.01 + 0.006 * (NEUTRAL_RATE + 1.5 - r.lend) + 0.3 * Math.max(0, growth) + f.livingLoans
+    - Math.min(0.03, 0.012 * long) - Math.max(0, (f.delinq ?? 0) - 4) * 0.004));
   f.household = round1(h0 * (1 + g) * (1 + (f.inflation ?? INFLATION_TARGET) / 400));
   f.creditGrowth = round2(g * 100) / 100;
   const dsr = (f.household * (r.lend / 100 + 0.05)) / Math.max(1, gdpYear);   // interest plus principal against a year's income

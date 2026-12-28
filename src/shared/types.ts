@@ -384,6 +384,8 @@ export interface Finance {
   fxFlow?: number;        // money sent abroad (−) or brought home (+) this turn
   household?: number;     // household loans outstanding (nominal)
   creditGrowth?: number;  // household loan growth last turn (fraction)
+  livingLoans?: number;   // the part of it borrowed to get by while the economy shrank
+  slump?: number;         // quarters in a row the economy has been shrinking
   delinq?: number;        // share of household loans in arrears, percent
   lendRate?: number;      // commercial banks' lending rate, percent a year
   depositRate?: number;

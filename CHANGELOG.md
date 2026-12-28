@@ -13,6 +13,7 @@ Security updates have a date of their own (`securityPatch` in package.json), sho
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
 ## 7.31 — Taxes (2026-12-28)
+- **7.31.1**: When the economy shrinks, families borrow to get by, so household loans grow in a downturn as well as in a boom. These loans do not push prices up. If the slump lasts more than three quarters, or more than 4% of loans are in arrears, banks hold back and household loans shrink.
 - **7.31.0**: Money now comes from taxes, set one by one in Economy → Taxes: income, company, sales, food, fuel and property. Four ready-made levels (Low, Usual, High, Wartime) set them all at once. New rates count from the next income.
   At the usual rates (20, 20, 10, 0, 20 and 1%) a nation collects what it did before. Each further point brings in less than the one before it, and past a peak nothing more.
   What they cost: income and sales taxes cost the most approval; company tax slows growth over a year and lowers shares; sales, food and fuel taxes push prices up once when they rise; a food tax costs stability every turn; a property tax above 1% puts households behind on their loans. A sudden rise shakes stability once. A dear fuel tax saves energy. Low taxes win votes and let the economy grow.

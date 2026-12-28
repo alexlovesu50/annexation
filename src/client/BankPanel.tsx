@@ -1,7 +1,7 @@
 // Bank tab: interest rates (policy, commercial lending and deposits, government bonds), household loans and
 // national debt, each against GDP, over time and next to other nations.
 import type { GameState, Player } from '../shared/types';
-import { TURNS_PER_YEAR, bankRates, reservesOf, debtOf, finOf, foreignHeld, nominalGdp, rateOf, yieldParts } from '../shared/engine/finance';
+import { TURNS_PER_YEAR, bankRates, banksTight, reservesOf, debtOf, finOf, foreignHeld, nominalGdp, rateOf, yieldParts } from '../shared/engine/finance';
 import { has } from '../shared/tech';
 import { Bars, Lines, ShareBar } from './charts';
 import { Icon, Info } from './ui-icons';
@@ -63,11 +63,13 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
 
       <div className="section bank">
         <h3><Icon n="home" size={14} />{'Household loans'}</h3>
-        <Info text="Families borrow more when loans are cheap and the economy grows. Borrowing lifts spending (the consumer sector) and prices. When repayments eat too much of income, more loans fall into arrears; above 3% in arrears, people grow restless." />
+        <Info text="Families borrow more when loans are cheap and the economy grows, which lifts spending (the consumer sector) and prices. They also borrow when it shrinks, to get by. If the slump lasts more than three quarters, or over 4% of loans are in arrears, banks hold back and loans shrink. Above 3% in arrears, people grow restless." />
         <div className="kv">
           <Row k="Outstanding" v={x.hh.toFixed(1)} />
           <Row k="Against GDP" v={pct(x.hhRatio, 0)} tip="Household loans against a year's output" warn={x.hhRatio > 100} />
           <Row k="Growth this quarter" v={`${x.growth >= 0 ? '+' : ''}${x.growth.toFixed(1)}%`} />
+          {(f.livingLoans ?? 0) >= 0.0005 && <Row k="For living costs" v={`+${(f.livingLoans! * 100).toFixed(1)}%`} tip="Loans taken this quarter to get by. They appear when the economy shrinks." />}
+          {banksTight(p) && <Row k="Banks' lending" v="Held back" tip="The slump has lasted more than three quarters, or over 4% of loans are in arrears." warn />}
           <Row k="Repayment burden" v={pct(x.dsr)} tip="Interest and principal due in a year, against a year's output" warn={x.dsr > 10} />
           <Row k="In arrears" v={pct(x.delinq)} tip="Share of household loans behind on payments. Above 3% it unsettles the public." warn={x.delinq > 3} />
         </div>
