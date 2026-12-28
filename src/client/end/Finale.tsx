@@ -79,7 +79,7 @@ function Cheer({ s, me, go }: { s: GameState; me: string; go: (tab: Tab) => void
   const f = s.finale!, p = s.players.find((x) => x.id === me)!, badges = (f.badges[me] ?? []).slice(0, 4), odd = f.fun?.find((o) => o.who.includes(me));
   return (
     <div className="cheer" role="dialog" aria-label={say(T.youwon)} style={{ ['--c' as string]: p.color }} data-notr>
-      <i className="ch-rays" aria-hidden />
+      <i className="ch-motes" aria-hidden />
       <Fireworks color={p.color} big />
       <div className="ch-body">
         <Laurel />

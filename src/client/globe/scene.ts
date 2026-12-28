@@ -100,7 +100,7 @@ export class GlobeScene {
   private flyers: Flyer[] = [];
   private shots: Shot[] = [];
   private bobbers: { obj: THREE.Object3D; base: THREE.Vector3; up: THREE.Vector3; ph: number }[] = [];
-  private fx = new Fx();
+  private fx = new Fx(() => this.daylight());
   private volley = new Volley(this.scene, this.fx, glowTexture);
   private hoverLine?: THREE.Object3D;
   private selLine?: THREE.Object3D;
@@ -783,15 +783,16 @@ export class GlobeScene {
     const d = this.camera.position.length();
     this.fly = { from: this.camera.position.clone().normalize(), to, dist0: d, dist1: Math.min(dist, most), t: 0, dur: 1.2 };
   }
+  private lit = { to: new THREE.Vector3(), sun: new THREE.Color(), sky: new THREE.Color() };
+  private daylight() { const o = this.lit; o.to.copy(this.sunward); o.sun.copy(this.key.color).multiplyScalar(this.key.intensity / Math.PI); o.sky.copy(this.sky.color).multiplyScalar(this.sky.intensity / Math.PI + 0.1); return o; }
   /** Units destroyed on a tile. */
-  boom(t: number, k = 1) { this.fx.explode(tileVec(t, 1.001), k); }
+  boom(t: number, k = 1) { this.fx.explode(tileVec(t, 1.001), k, TILES[t].kind === 'sea'); }
   /** A nuclear explosion: fireball after fireball, and a pale ring for the pulse. */
   nuke(t: number) {
     const p = tileVec(t, 1.001);
-    this.fx.flash(p.clone().multiplyScalar(1.01), 9, 0xffffff);
-    this.fx.shockwave(p, 0.35, 2.6, 0xffd27a);
-    setTimeout(() => this.fx.shockwave(p, 0.6, 3.4, 0x9cc4ff), 350);
-    [0, 180, 420, 760].forEach((ms, i) => setTimeout(() => this.fx.explode(p.clone().multiplyScalar(1 + i * 0.008), 3.4 - i * 0.5), ms));
+    this.fx.nuke(p);
+    this.fx.shockwave(p, 0.5, 2.4, 0xe8dcc6, 0.6);
+    setTimeout(() => this.fx.shockwave(p, 0.7, 3.2, 0xb9c4d0, 0.35), 350);
   }
   /** Tile changed hands. */
   capture(t: number, color: string) {
@@ -816,20 +817,20 @@ export class GlobeScene {
       case 'sam':
         this.shoot(from.clone().multiplyScalar(1.001), at.clone().multiplyScalar(1.012), lift(0.25), 0.9, 0xffffff, () => {
           const p = at.clone().multiplyScalar(1.012);
-          if (e.hit) { this.fx.explode(p, 0.5); this.fx.shockwave(at, 0.06, 0.8, 0xff7043); } else this.fx.flash(p, 1, 0xfff3c4);
+          if (e.hit) { this.fx.burst(p, 0.6); } else this.fx.flash(p, 1, 0xfff3c4);
         }, this.colors[e.defender] ?? '#ffffff');
         break;
       case 'aaa':
         for (let i = 0; i < 6; i++) setTimeout(() => this.fx.flash(jitter(at.clone().multiplyScalar(1.008), 0.012), 0.6, 0xffe082), i * 70);
-        if (e.hit) setTimeout(() => this.fx.explode(at.clone().multiplyScalar(1.01), 0.4), 450);
+        if (e.hit) setTimeout(() => this.fx.burst(at.clone().multiplyScalar(1.01), 0.5), 450);
         break;
       case 'dogfight':
         for (let i = 0; i < 4; i++) setTimeout(() => this.fx.flash(jitter(at.clone().multiplyScalar(1.015), 0.015), 0.7, 0xffffff), i * 90);
-        if (e.hit) setTimeout(() => this.fx.explode(at.clone().multiplyScalar(1.015), 0.45), 380);
+        if (e.hit) setTimeout(() => this.fx.burst(at.clone().multiplyScalar(1.015), 0.5), 380);
         break;
       case 'ground':
         this.fx.flash(at.clone().multiplyScalar(1.006), 0.6);
-        if (e.hit) setTimeout(() => this.fx.explode(at.clone().multiplyScalar(1.008), 0.35), 200);
+        if (e.hit) setTimeout(() => this.fx.burst(at.clone().multiplyScalar(1.008), 0.45), 200);
         break;
     }
   }
@@ -997,7 +998,7 @@ export class GlobeScene {
       (m.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(time * 5);
       const c = tileVec(t, 1.002);
       if (Math.random() < dt * 6) this.fx.flash(jitter(c, m.userData.k * 0.8), 0.8);
-      if (Math.random() < dt * 1.2) this.fx.explode(jitter(c, m.userData.k * 0.7), 0.3);
+      if (Math.random() < dt * 1.2) this.fx.explode(jitter(c, m.userData.k * 0.7), 0.3, TILES[t].kind === 'sea');
       if (Math.random() < dt * 3) this.fx.smoke(jitter(c, m.userData.k * 0.5), 0.6);
     }
 
@@ -1008,7 +1009,7 @@ export class GlobeScene {
     // the paths of satellites step back while missiles draw theirs
     const clear = !this.volley.busy;
     for (const c of this.sats.children) if (c.userData.way) c.visible = clear;
-    this.fx.update(dt);
+    this.fx.update(dt, this.view.position);
     this.mirror.draw(this.renderer, this.view, dist, { key: this.key, sky: this.sky, scene: this.scene });
     shine.lamps.value = 0.7; shine.marks.value = 0.85 * breath(time); gradeTo(GLOBE);
     this.haze.light(this.view.position, this.sunward);
@@ -1024,7 +1025,7 @@ export class GlobeScene {
     this.ro.disconnect();
     this.controls.dispose();
     this.volley.dispose();
-    this.mirror.dispose(); this.glow.dispose();
+    this.mirror.dispose(); this.glow.dispose(); this.fx.dispose();
     this.renderer.dispose();
     // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever
     this.renderer.forceContextLoss();

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { KEPT } from './revive';
 import { onTouch } from './globe/pace';
+import type { Vapour } from './globe/vapour';
 import { breath, Glow, shine } from './globe/glow';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -87,12 +88,25 @@ export class Atmosphere {
     this.ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 1.5, scale: 1 });
     // flames, labels and marks are no solid boards that could throw shade
     const ao = this.ao as unknown as { overrideVisibility(): void }, hide = ao.overrideVisibility.bind(ao);
-    ao.overrideVisibility = () => { hide(); scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if ((o as THREE.Sprite).isSprite || m?.depthTest === false || m?.blending === THREE.AdditiveBlending) o.visible = false; }); };
+    ao.overrideVisibility = () => { hide(); scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if ((o as THREE.Sprite).isSprite || m?.depthTest === false || m?.blending === THREE.AdditiveBlending || m?.userData?.shines) o.visible = false; }); };
     this.composer.addPass(this.ao);
+    this.composer.addPass(new AirPass((to) => { this.smoke?.mesh.layers.enable(0); this.smoke?.over(renderer, camera, this.ao.depthTexture, to); }));
     this.composer.addPass(new AirPass((to, dt) => this.shafts.draw(renderer, camera, this.ao.depthTexture, to, this.air, dt)));
     this.composer.addPass(new OutputPass());
   }
 
+  private out = { to: new THREE.Vector3(), sun: new THREE.Color(), sky: new THREE.Color() };
+  private dull = new THREE.Color();
+  /** The light of the hour, for smoke and dust. */
+  daylight() {
+    const l = this.night > 0.5 ? this.moon : this.sun, o = this.out;
+    o.to.copy(l.position).normalize(); o.sun.copy(l.color).multiplyScalar(l.intensity / Math.PI); o.sky.copy(this.hemi.color).multiplyScalar(this.hemi.intensity / Math.PI + 0.12 * (1 - this.night) + 0.03 + this.flash * 0.3);
+    // by moonlight smoke has next to no colour
+    for (const c of [o.sun, o.sky]) c.lerp(this.dull.setScalar(c.r * 0.3 + c.g * 0.5 + c.b * 0.2), this.night * 0.6); o.sun.multiplyScalar(1 - this.night * 0.35);
+    return o;
+  }
+  /** Fire and smoke on this field. */
+  smoke: Vapour | null = null;
   /** What burns in this group lights up the air. */
   set fires(g: THREE.Object3D) { this.air.fires = g; }
 
@@ -187,7 +201,7 @@ export class Atmosphere {
     }
     this.time += dt; shine.marks.value = this.marks * breath(this.time);
     shine.lamps.value = 0.5 + this.night * 2.2 + (1 - this.night) * this.wet; gradeTo(this.grade); this.air.flash = this.flash * this.flash;
-    if (!this.plain) { this.composer.render(dt); this.glow.draw(this.renderer, this.scene, this.camera, 0.5 + this.night * 0.35); return; }
+    if (!this.plain) { this.smoke?.mesh.layers.disable(0); this.composer.render(dt); this.glow.draw(this.renderer, this.scene, this.camera, 0.5 + this.night * 0.35); return; }
     if (this.frame++ % 3 === 0) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
     // at a clear noon there is nothing in the air to see: a phone saves itself the work

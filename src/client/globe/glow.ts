@@ -27,7 +27,7 @@ function burning(o: THREE.Object3D, glows: boolean): boolean {
   if (!o.visible) return false;
   glows = o.userData.glows ?? glows;
   const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-  return (glows && m?.blending === THREE.AdditiveBlending && m.opacity > 0.02) || o.children.some((c) => burning(c, glows));
+  return (glows && (m?.userData?.shines ? m.userData.heat > 0.05 : m?.blending === THREE.AdditiveBlending && m.opacity > 0.02)) || o.children.some((c) => burning(c, glows));
 }
 
 export class Glow {
@@ -73,7 +73,7 @@ export class Glow {
       const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (mat) {
         const l = Array.isArray(mat) ? mat : [mat];
-        if (glows && l[0].blending === THREE.AdditiveBlending) { /* shines */ }
+        if (glows && (l[0].blending === THREE.AdditiveBlending || l[0].userData.shines)) { /* shines */ }
         else if (!(o as THREE.Mesh).isMesh || l.some((m) => m.transparent || !m.depthWrite)) { gone.push(o); if (!o.children.length) return; }
         else if (light && (o as THREE.InstancedMesh).isInstancedMesh && !l[0].userData.lit) gone.push(o);   // woods hide little, and cost a phone much
         else if (!l.every((m) => m.userData.lit)) dark.push([o as THREE.Mesh, mat]);

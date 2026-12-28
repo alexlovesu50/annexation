@@ -14,6 +14,7 @@ import { loadUnitModels } from './globe/assets';
 import { gearOf } from './globe/gear';
 import { drapedLight } from './globe/marks';
 import { missile } from './globe/missiles';
+import { PALE, Vapour } from './globe/vapour';
 import { act } from './net';
 import { HELP } from './help';
 import { REINFORCE_MAX, SUPPORT_MAX, commandSide, loadTo, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
@@ -238,6 +239,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     // ---- effects ----
     interface Fx { o: THREE.Object3D; ttl: number; life: number; tick?: (k: number) => void; end?: () => void }
     let fx: Fx[] = [];
+    const UP = new THREE.Vector3(0, 1, 0), vapour = new Vapour(() => fs.atmo.daylight(), () => scene.fog); scene.add(vapour.mesh); const wet = TILES[b.tile].kind === 'sea'; fs.atmo.smoke = vapour;
     const glow = (() => {
       const c = document.createElement('canvas'); c.width = c.height = 64;
       const x = c.getContext('2d', KEPT)!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -264,7 +266,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       flame.position.x = -0.62; flame.scale.setScalar(0.7); o.add(missile('guard', col), flame); o.scale.setScalar(0.2); o.position.copy(from);
       o.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), way); fxG.add(o);
       puff(from, 0xffd9a0, 0.3, 0.4, 1); let last = 0;
-      fx.push({ o, ttl: 0.9, life: 0.9, tick: (k) => { const f = (1 - k) * (1 - k); o.position.lerpVectors(from, to, f); flame.scale.setScalar(0.4 + Math.random() * 0.2); for (; f - last > 0.022; last += 0.022) puff(from.clone().lerp(to, last).addScaledVector(way, -0.13), 0xc9ced4, 0.05, 1.1, 1.8, false, 0.04); }, end: () => { m.dispose(); puff(to, 0xff5020, 0.4, 1, 1); puff(to, 0x4a4038, 0.4, 2.4, 1.2, false, 0.2); } });
+      fx.push({ o, ttl: 0.9, life: 0.9, tick: (k) => { const f = (1 - k) * (1 - k); o.position.lerpVectors(from, to, f); flame.scale.setScalar(0.4 + Math.random() * 0.2); for (; f - last > 0.03; last += 0.03) vapour.smoke(from.clone().lerp(to, last).addScaledVector(way, -0.13), UP, 0.11, PALE, 1.5, 0.6); }, end: () => { m.dispose(); puff(to, 0xff8a3c, 0.4, 0.6, 1); vapour.burst(to, UP, 0.24); } });
     };
     /** A ring on the ground showing the area a barrage or bomb run covers, flashing out then fading. */
     const ring = (x: number, y: number, r: number, col: number, life = 2.2) => {
@@ -298,19 +300,14 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       const m = r.model, x0 = (m.userData.x0 ??= m.position.x) as number;
       fx.push({ o: new THREE.Object3D(), ttl: 0.35, life: 0.35, tick: (k) => { m.position.x = k > 0.06 ? x0 + Math.sin(k * 40) * 0.025 * k : x0; }, end: () => { m.position.x = x0; } });
     };
+    const unitType = (id?: string) => live.current.w.units.find((x) => x.id === id)?.type;
     /** Shots worth labelling: artillery shells and air strikes (rifle fire would clutter the field). */
     const armoured = (id?: string) => { const u = id && live.current.w.units.find((x) => x.id === id); return !!u && stat(u).armour[1] > 0; };
     const heavy = (id?: string) => { const W = live.current.w; return !!id && (W.air.some((a) => a.id === id) || !!W.units.find((u) => u.id === id && stat(u).indirect)); };
-    const smokeSprites: THREE.Sprite[] = [];
-    const smokeMat = new THREE.SpriteMaterial({ map: glow, color: 0xd8dde3, transparent: true, opacity: 0.55, depthWrite: false });
-    const drawSmokes = (list: WBattle['smokes']) => {
-      for (const sp of smokeSprites) fxG.remove(sp);
-      smokeSprites.length = 0;
-      for (const sm of list) for (let k = 0; k < 7; k++) {
-        const a = k * 0.9, r = (sm.r / 1000) * 0.6 * (k ? 1 : 0);
-        const sp = new THREE.Sprite(smokeMat); sp.position.copy(toWorld(sm.x + Math.sin(a) * r * 1000, sm.y + Math.cos(a) * r * 1000, 0.12)); sp.scale.setScalar(0.42);
-        fxG.add(sp); smokeSprites.push(sp);
-      }
+    let banks: (() => void)[] = [];
+    const drawSmokes = (list: WBattle['smokes'], fresh = false) => {
+      for (const end of banks) end();
+      banks = list.map((sm) => vapour.screen((x, z) => toWorld(sm.x + x * 1000, sm.y + z * 1000, 0.1), UP, sm.r / 1000, 1e6, fresh));
     };
 
     // ---- playback of the last round ----
@@ -320,8 +317,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       if (!Object.keys(W.track).length) return;
       pb.t = 0; pb.playing = true; pb.next = 0; pb.seen = new Set(); pb.killAt = new Map();
       for (const e of W.events) if (e.k === 'kill' && e.b) pb.killAt.set(e.b, e.s);
-      for (const sp of smokeSprites) fxG.remove(sp);
-      smokeSprites.length = 0;
+      drawSmokes([]);
     };
     const posAt = (u: WUnit, t: number): [number, number, number] => {
       const tr = live.current.w.track[u.id];
@@ -342,26 +338,26 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         case 'fire': {
           const a = unitPos(e.a, 0.1), c = unitPos(e.b, 0.06);
           if (my && e.a) pb.seen.add(e.a); if (my && e.b) pb.seen.add(e.b);
-          if (a && c) { tracer(a, c, 0xffd27a); puff(a, 0xffc46b, 0.12, 0.18, 0.5); }
+          if (a && c) { tracer(a, c, 0xffd27a); const way = c.clone().sub(a).normalize(), small = unitType(e.a) === 'infantry'; vapour.muzzle(a.clone().addScaledVector(way, small ? 0.06 : 0.17), way, UP, small ? 0.05 : 0.14); }
           break;
         }
         case 'loss': case 'hit': {
           const c = unitPos(e.b, 0.08);
           if (!c) break;
-          puff(c, e.k === 'loss' ? 0xff7a30 : 0xfff0c0, e.k === 'loss' ? 0.3 : 0.14, 0.6, 1.2);
+          if (e.k === 'loss') { puff(c, 0xff8a3c, 0.16, 0.4, 1); vapour.blast(c, UP, 0.12, 0.5, wet); } else vapour.hit(c, UP, 0.09, wet);
           if (e.k === 'loss') { tag(c, `−${DMG}`, '#ff5a43', 1.8, 1.15); jolt(e.b); }
           else if (heavy(e.a) || armoured(e.b)) tag(c, `0 · ${t('Blocked')}`, '#d9dee6', 1.3, 0.8);
           break;
         }
         case 'miss': { if (heavy(e.a)) { const c = unitPos(e.b, 0.08); if (c) tag(c, t('Miss'), '#cfd8e3', 1.4); } break; }
-        case 'kill': { const c = unitPos(e.b, 0.05); if (c) { puff(c, 0xff5a1f, 0.45, 1.2, 1.5); puff(c, 0x2a2a2a, 0.5, 4, 1.5, false, 0.6); tag(c, `−${DMG} ✖ ${t('Destroyed')}`, '#ff3b2f', 2.4, 1.2); jolt(e.b); } break; }
-        case 'blast': { ring(e.x!, e.y!, e.r ?? 250, 0xff8a3a); const c = toWorld(e.x!, e.y!, 0.05); puff(c, 0xffd080, 0.9, 0.5, 1); break; }
+        case 'kill': { const c = unitPos(e.b, 0.05); if (c) { const men = unitType(e.b) === 'infantry'; puff(c, 0xff8a3c, men ? 0.2 : 0.4, 0.7, 1.2); vapour.blast(c, UP, men ? 0.13 : 0.24, men ? 0.5 : 1, wet); if (!men) vapour.burn(c, UP, 0.16, 7); tag(c, `−${DMG} ✖ ${t('Destroyed')}`, '#ff3b2f', 2.4, 1.2); jolt(e.b); } break; }
+        case 'blast': { ring(e.x!, e.y!, e.r ?? 250, 0xff8a3a); const c = toWorld(e.x!, e.y!, 0.05); puff(c, 0xff9a4c, 0.45, 0.5, 1); vapour.blast(c, UP, 0.3, 1, wet); break; }
         case 'impact': {
           const c = toWorld(e.x!, e.y!, 0.03);
-          puff(c, 0xffa040, 0.32, 0.5, 1); puff(c, 0x6b5a48, 0.35, 2.2, 1.2, false, 0.2);
+          puff(c, 0xff8a3c, 0.2, 0.4, 1); vapour.blast(c, UP, 0.17, 0.6, wet);
           break;
         }
-        case 'smoke': drawSmokes([{ x: e.x!, y: e.y!, r: 220, ttl: 30 }]); break;
+        case 'smoke': drawSmokes([{ x: e.x!, y: e.y!, r: 220, ttl: 30 }], true); break;
         case 'strike': {
           const c = toWorld(e.x!, e.y!, 0.05);
           const plane = buildUnit(live.current.w.air.find((a) => a.id === e.a)?.type ?? 'fighter', color(live.current.w.air.find((a) => a.id === e.a)?.owner ?? ''));
@@ -369,10 +365,10 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
           const from = c.clone().add(new THREE.Vector3(-3, 1.4, -1)), to = c.clone().add(new THREE.Vector3(3, 1.6, 1));
           plane.lookAt(to);
           fx.push({ o: plane, ttl: 1.6, life: 1.6, tick: (k) => { plane.position.lerpVectors(from, to, 1 - k); } });
-          setTimeout(() => { puff(c, 0xffa040, 0.5, 0.7, 1); puff(c, 0x4a4038, 0.6, 3, 1.2, false, 0.4); ring(e.x!, e.y!, e.r ?? 60, 0xff5a4a, 1.8); }, 700 / live.current.speed);
+          setTimeout(() => { puff(c, 0xff8a3c, 0.45, 0.7, 1); vapour.blast(c, UP, 0.32, 1, wet); ring(e.x!, e.y!, e.r ?? 60, 0xff5a4a, 1.8); }, 700 / live.current.speed);
           break;
         }
-        case 'shotdown': { const a = unitPos(e.a, 0.1), by = live.current.w.units.find((x) => x.id === e.a); if (a) { const top = a.clone().add(new THREE.Vector3(0.4, 1.4, 0.2)); if (by && by.type !== 'aaa') { rise(a, top, color(by.owner)); break; } tracer(a, top, 0xff6040); puff(top, 0xff5020, 0.4, 1, 1); } break; }
+        case 'shotdown': { const a = unitPos(e.a, 0.1), by = live.current.w.units.find((x) => x.id === e.a); if (a) { const top = a.clone().add(new THREE.Vector3(0.4, 1.4, 0.2)); if (by && by.type !== 'aaa') { rise(a, top, color(by.owner)); break; } tracer(a, top, 0xff6040); puff(top, 0xff8a3c, 0.4, 0.6, 1); vapour.burst(top, UP, 0.24); } break; }
         default: break;
       }
     };
@@ -431,7 +427,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         pb.t += (dt * STEPS * L.speed) / PLAY_S;
         while (pb.next < W.events.length && W.events[pb.next].s <= pb.t) playEvent(W.events[pb.next++]);
         if (pb.t >= STEPS - 1) { pb.playing = false; pb.t = STEPS; drawSmokes(W.smokes); }
-      } else if (!smokeSprites.length && W.smokes.length) drawSmokes(W.smokes);
+      } else if (!banks.length && W.smokes.length) drawSmokes(W.smokes);
       uiT += dt;
       if (uiT > 0.2) { uiT = 0; setPbUi((p) => (p.playing === pb.playing && Math.abs(p.step - pb.t) < 0.5 ? p : { playing: pb.playing, step: pb.t })); }
 
@@ -472,6 +468,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         return true;
       });
       fx = [...left, ...fx];
+      vapour.update(dt * Math.max(1, L.speed * 0.7), fs.camera.position);
     });
 
     // ---- input ----
@@ -512,7 +509,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       focus: (id) => { const u = live.current.w.units.find((q) => q.id === id); if (u) { const p = toWorld(u.x, u.y); const d = fs.camera.position.clone().sub(fs.controls.target); fs.controls.target.copy(p); fs.camera.position.copy(p).add(d.setLength(Math.min(d.length(), 4))); } },
     };
     if (w.round > 1) startPlayback(); // joined right after a round: show it
-    return () => { dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('contextmenu', noMenu); fs.dispose(); ctl.current = null; };
+    return () => { dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('contextmenu', noMenu); vapour.dispose(); fs.dispose(); ctl.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b.id, b.tile, gen]);
 
