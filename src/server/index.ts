@@ -9,6 +9,7 @@ import { Server, type Socket } from 'socket.io';
 import { clientIp, createBudget, createLimiter, createOn, roomCode, seatOf } from './guard';
 import { addPlayer, applyAction, createGame, redactFor, removePerson, tick } from '../shared/engine';
 import { closeBook, oddities } from '../shared/engine/annals';
+import { glance } from '../shared/engine/glance';
 import { grantOldWarheads } from '../shared/engine/warhead';
 import { seedAlarms } from '../shared/engine/arsenal';
 import { botAction, botFallback } from '../shared/bot';
@@ -346,9 +347,7 @@ io.on('connection', (sock) => {
       const roomId = g?.roomId, room = roomOf(roomId);
       const pid = seatOf(room?.tokens, g?.token);
       if (!room || !pid) return { roomId, exists: false };
-      const s = room.state, me = s.players.find((p) => p.id === pid);
-      return { roomId, exists: true, phase: s.phase, recap: !!s.finale, turn: s.turn, alive: me?.alive ?? false, name: me?.name,
-        players: s.players.filter((p) => !p.isIndependent).map((p) => p.name), winner: s.winner ? s.players.find((p) => p.id === s.winner)?.name : undefined };
+      return { roomId, exists: true, ...glance(room.state, pid) };
     }));
   });
 

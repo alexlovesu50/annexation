@@ -21,7 +21,7 @@ import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
 import { DeleteAccount, PrivacyLink } from './Safety';
 import { Home } from './home/Home';
-import { Valley } from './home/Valley';
+import { Earth } from './home/Earth';
 import { CharacterCard, NameBadges } from './end/badges';
 
 // the game screen (3D globe, battles) loads on demand, so the home screen opens fast on phones
@@ -32,10 +32,10 @@ export function App() {
   const { state, me } = useGame();
   useEffect(() => onError((e) => pushToast(e, 'error')), []);
   useEffect(() => { const a = trackOrigin(), b = trackMagnets(); return () => { a(); b(); }; }, []);
-  // the main theme plays from the home screen on; the game screen then picks the piece for each scene
+  // the main title plays on the home screen and in the waiting room; the game screen then picks the piece for each scene
   const playing = !!state && !!me && state.phase !== 'lobby';
   useEffect(() => { armMusic(); }, []);
-  useEffect(() => { if (!playing) setScene('nation'); }, [playing]);
+  useEffect(() => { if (!playing) setScene('home'); }, [playing]);
   const [flow, setFlow] = useState<Flow | null>(null);   // taking office, over the home screen or the lobby
   const [intro, setIntro] = useState(true);   // the opening title, once each time the app is opened
   // fetch the game screen once the opening title is over, so joining a game is instant
@@ -64,8 +64,8 @@ function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void
   const setLands = ([a, b, c]: number[]) => setKit({ ...kit, name: 'Custom', tier3: 2 * a, tier2: 2 * (a + b), tier1: 2 * (a + b + c) });
   const invite = `${location.origin}${location.pathname}?join=${s.id}`;
   return (
-    <div className="center onvalley">
-      <Valley strip />
+    <div className="center onearth">
+      <Earth strip />
       <div className="card col" style={{ gap: 14, width: 'min(720px, 100%)' }}>
         <div className="row"><h2 className="grow">Room <span className="mono" style={{ color: 'var(--accent)' }}>{s.id}</span></h2>
           <button className="small" onClick={() => navigator.clipboard?.writeText(invite)}>Copy invite link</button>

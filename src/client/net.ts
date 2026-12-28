@@ -1,6 +1,7 @@
 import { io } from 'socket.io-client';
 import { useEffect, useState } from 'react';
 import type { Action, GameState } from '../shared/types';
+import type { Glance } from '../shared/engine/glance';
 import { share } from './share';
 import { shortFromError } from './help';
 
@@ -42,7 +43,7 @@ function rememberGame(s: Session, name?: string) {
 export function forgetGame(roomId: string, token: string) {
   writeGames(savedGames().filter((g) => !(g.roomId === roomId && g.token === token)));
 }
-export interface GameStatus { roomId: string; exists: boolean; phase?: GameState['phase']; recap?: boolean; turn?: number; alive?: boolean; name?: string; players?: string[]; winner?: string }
+export interface GameStatus extends Partial<Glance> { roomId: string; exists: boolean }
 /** Asks the server which saved games still exist, and how far along they are. */
 export function peekGames(list: SavedGame[]): Promise<GameStatus[]> {
   return new Promise((resolve) => {

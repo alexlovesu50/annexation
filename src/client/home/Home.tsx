@@ -1,5 +1,5 @@
-// The home screen: a valley to look at, and six coats of arms to press. Each opens a small panel, or goes straight there
-// when there is only one thing it can mean.
+// The home screen: the Earth at daybreak, the rooms you have a seat in, and beside them the way into a new one.
+// Profile, look back and how to play are quieter doors; each opens a panel.
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { GameRecord } from '../../shared/character';
 import { login, logout, myCard, myFounder, myHonor, myLast, register, useAccount } from '../account';
@@ -7,7 +7,7 @@ import { useBack, useBackTrap } from '../back';
 import { CharacterCard, Medal, OwnBadges } from '../end/badges';
 import type { Flow } from '../guide/Inauguration';
 import { O } from '../guide/office';
-import { ENDING, FINISHED, LOOKBACK, say } from '../guide/say';
+import { ENDING, FINISHED, LOOKBACK, bare, say } from '../guide/say';
 import { useKept } from '../guide/state';
 import { why } from '../help';
 import { LangToggle, getLang } from '../i18n';
@@ -17,62 +17,51 @@ import { Skeleton, pushToast } from '../motion';
 import { createRoom, forgetGame, joinRoom, peekGames, resumeGame, savedGames, type GameStatus, type SavedGame } from '../net';
 import { DeleteAccount, PrivacyLink } from '../Safety';
 import { SettingsButton } from '../SettingsPanel';
-import { ARMS, H, type ArmsId } from './text';
-import { Valley } from './Valley';
+import { Icon, type IconName } from '../ui-icons';
+import { Earth } from './Earth';
+import { H, PANELS, type PanelId } from './text';
 
 const Handbook = lazy(() => import('../guide/Handbook').then((m) => ({ default: m.Handbook })));
-const ORDER: ArmsId[] = ['go', 'found', 'join', 'me', 'past', 'learn'];
+const DOORS: [PanelId, IconName][] = [['me', 'people'], ['past', 'trophy'], ['learn', 'book']];
 
 export function Home({ begin }: { begin: (f: Flow) => void }) {
   const fresh = !useKept().office;   // has not taken office on this device yet: the start is told, not filled in
-  const account = useAccount();
-  const games = useSavedGames();
+  const games = useSavedGames(), { going } = games;
   const invited = new URLSearchParams(location.search).get('join') ?? '';
-  const [open, setOpen] = useState<ArmsId | null>(invited ? 'join' : null);
+  const [open, setOpen] = useState<PanelId | null>(invited ? 'join' : null);
   const close = () => setOpen(null);
   useBack(!!open && open !== 'learn', close);
   useBackTrap(!!open, () => {});
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
-  const { going, over } = games;
-  const only = going.length === 1 ? going[0] : undefined, st = only && games.status[only.roomId];
-  const sub: Record<ArmsId, string> = {
-    go: !going.length ? say(H.none) : !only ? say(H.many, { n: going.length }) : !st ? only.roomId : st.phase === 'lobby' ? say(H.lobby) : say(H.turn, { n: st.turn ?? 0 }),
-    found: say(fresh ? H.office : H.room), join: say(H.code), me: account?.name ?? say(H.signin),
-    past: over.length ? say(H.many, { n: over.length }) : myLast()?.length ? say(H.record) : say(H.none), learn: say(H.rules),
-  };
-  const lead: ArmsId = invited ? 'join' : going.length ? 'go' : 'found';
-  const press = (id: ArmsId) => {
-    if (id === 'go' && only) return resumeGame(only);
-    if (id === 'found' && fresh) return begin({ to: 'create' });
-    setOpen(id);
-  };
   return (
     <div className="home">
-      <Valley />
-      <header className="home-top">
-        <div className="hometitle"><Emblem size={40} /><h1 data-notr>ANNEXATION</h1></div>
-        <div className="home-tools"><LangToggle /><SettingsButton /></div>
-        <p data-notr>{say(O.homeText)}</p>
-      </header>
-      <nav className="arms" aria-label={say(H.menu)} data-notr>
-        {ORDER.map((id, i) => (
-          <button key={id} className={'arm' + (id === lead ? ' lead' : '') + (id === 'go' && !going.length ? ' idle' : '')} style={{ animationDelay: `${i * 70}ms` }} onClick={() => press(id)}>
-            <img src={`/assets/home/arms-${id}.webp?2`} alt="" width={384} height={456} draggable={false} />
-            <span className="ribbon"><b>{say(ARMS[id])}</b><small>{sub[id]}</small></span>
-          </button>
-        ))}
+      <Earth />
+      <header className="home-top"><Emblem size={34} /><h1 data-notr>ANNEXATION</h1></header>
+      <div className="home-tools"><LangToggle /><SettingsButton /></div>
+      <main className={'home-main' + (going.length ? '' : ' none')} data-notr>
+        <p className="home-say">{say(O.homeText)}</p>
+        {going.length > 0 && (
+          <section className="rooms" aria-label={say(H.rooms)}>
+            <h2>{say(H.rooms)}<span>{going.length}</span></h2>
+            <Rooms list={going} games={games} />
+          </section>
+        )}
+        <div className="home-go">
+          <button className="primary" onClick={() => (fresh ? begin({ to: 'create' }) : setOpen('found'))}>{say(fresh ? H.office : PANELS.found)}</button>
+          <button onClick={() => setOpen('join')}>{say(PANELS.join)}</button>
+        </div>
+      </main>
+      <nav className="home-doors" aria-label={say(H.menu)} data-notr>
+        {DOORS.map(([id, icon]) => <button key={id} onClick={() => setOpen(id)}><Icon n={icon} size={17} /><span>{say(PANELS[id])}</span></button>)}
       </nav>
       <footer className="home-foot"><InstallApp /><PrivacyLink /><small data-notr>v{__APP_VERSION__}</small></footer>
       {open === 'learn' ? <Suspense fallback={null}><Handbook onClose={close} /></Suspense> : open && (
         <div className="modal-back" onClick={close}>
-          <div className="modal homepanel" role="dialog" aria-label={say(ARMS[open])} onClick={(e) => e.stopPropagation()}>
-            <div className="hp-head"><img src={`/assets/home/arms-${open}.webp?2`} alt="" width={40} height={48} /><h3 className="grow" data-notr>{say(ARMS[open])}</h3><button className="small" onClick={close} aria-label="Close">✕</button></div>
-            <div className="hp-body">
-            {open === 'go' && (going.length ? <Games list={going} games={games} /> : <><p data-notr>{say(H.goText)}</p><button className="primary" data-notr onClick={() => { close(); press('found'); }}>{say(ARMS.found)}</button></>)}
+          <div className="modal homepanel" role="dialog" aria-label={say(PANELS[open])} onClick={(e) => e.stopPropagation()}>
+            <div className="row"><h3 className="grow" data-notr>{say(PANELS[open])}</h3><button className="small" onClick={close} aria-label="Close">✕</button></div>
             {(open === 'found' || open === 'join') && <Enter kind={open} fresh={fresh} invited={invited} begin={begin} />}
-            {open === 'me' && <><AccountBox />{account && going.length > 0 && <><h4>Your games</h4><Games list={going} games={games} /></>}</>}
+            {open === 'me' && <AccountBox />}
             {open === 'past' && <Past games={games} />}
-            </div>
           </div>
         </div>
       )}
@@ -147,6 +136,8 @@ function useSavedGames(): Games {
   const [, redraw] = useState(0);
   const [status, setStatus] = useState<Record<string, GameStatus>>({});
   const list = savedGames(), key = list.map((g) => g.roomId + g.token).join();
+  const [beat, tick] = useState(0);   // asked again now and then: friends come in, turns pass
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) tick((n) => n + 1); }, 20000); return () => clearInterval(t); }, []);
   useEffect(() => {
     let live = true;
     peekGames(list).then((st) => {
@@ -156,30 +147,36 @@ function useSavedGames(): Games {
       setStatus(Object.fromEntries(st.map((x) => [x.roomId, x])));
     });
     return () => { live = false; };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, beat]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = (g: SavedGame) => status[g.roomId]?.phase === 'gameover';
   return { going: list.filter((g) => !done(g)), over: list.filter(done), status, forget: (g) => { forgetGame(g.roomId, g.token); redraw((n) => n + 1); } };
 }
 
-function Games({ list, games }: { list: SavedGame[]; games: Games }) {
-  const label = (st?: GameStatus) => !st ? 'Checking…' : st.phase === 'lobby' ? 'In the lobby'
-    : st.phase === 'gameover' ? `Finished${st.winner ? ` · ${st.winner} won` : ''}` : `Turn ${st.turn}${st.alive === false ? ' · your nation fell' : ''}`;
+const STAGE = { lobby: H.lobby, setup: H.setup, econ: H.econ, mil: H.mil, gameover: H.over };
+const ago = (at: number) => {
+  const m = Math.max(0, (Date.now() - at) / 60000), f = new Intl.RelativeTimeFormat(getLang(), { numeric: 'auto', style: 'short' });
+  return m < 1 ? say(H.now) : m < 60 ? f.format(-Math.floor(m), 'minute') : m < 1440 ? f.format(-Math.floor(m / 60), 'hour') : f.format(-Math.floor(m / 1440), 'day');
+};
+/** The rooms, one under the other: how far along each is, who is in it and how the land is shared out. */
+function Rooms({ list, games }: { list: SavedGame[]; games: Games }) {
+  return <ul className="roomlist" data-notr>{list.map((g) => <Room key={g.roomId + g.token} g={g} st={games.status[g.roomId]} forget={() => games.forget(g)} />)}</ul>;
+}
+function Room({ g, st, forget }: { g: SavedGame; st?: GameStatus; forget: () => void }) {
+  const [sure, setSure] = useState(false);   // the first tap on the cross only asks
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
+  const phase = st?.phase, over = phase === 'gameover', nations = st?.nations ?? [], held = nations.filter((n) => n.lands > 0);
+  const stage = phase && say(STAGE[phase.split('_')[0] as keyof typeof STAGE]);
+  const where = over ? (st?.winner ? say(H.winner, { a: st.winner }) : stage) : st?.turn && phase !== 'lobby' ? `${say(H.turn, { n: st.turn })} · ${stage}` : stage;
   return (
-    <div className="col" style={{ gap: 8 }}>
-      {list.map((g) => {
-        const st = games.status[g.roomId], done = st?.phase === 'gameover';
-        return (
-          <div key={g.roomId + g.token} className={'savedgame' + (done ? ' done' : '')}>
-            <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
-              <b>{g.roomId}{st?.name || g.name ? <span className="muted" style={{ fontWeight: 400 }}>{` · as ${st?.name ?? g.name}`}</span> : null}</b>
-              <small className="muted"><Skeleton ready={!!st} width="60%">{label(st)}{st?.players ? ` · ${st.players.join(', ')}` : ''}</Skeleton></small>
-            </div>
-            {done ? <button data-notr onClick={() => resumeGame(g)}>{say(st?.recap ? LOOKBACK : ENDING)}</button> : <button className="primary" onClick={() => resumeGame(g)}>Continue</button>}
-            <button className="small" aria-label="Remove from this list" data-tip="Remove from this device's list (the game itself is not deleted)." onClick={() => games.forget(g)}>✕</button>
-          </div>
-        );
-      })}
-    </div>
+    <li className={'room' + (over ? ' over' : '')}>
+      <button className="room-in" onClick={() => resumeGame(g)}>
+        <span className="room-1"><b>{g.roomId}</b>{st?.due && <em>{say(H.due)}</em>}{st && !st.alive && !over && phase !== 'lobby' && <em className="fell">{say(H.fell)}</em>}<small>{ago(g.at)}</small></span>
+        <span className="room-2"><Skeleton ready={!!st} width="55%">{where}</Skeleton><i>{say(over ? (st?.recap ? LOOKBACK : ENDING) : H.go)} ›</i></span>
+        <span className="room-3">{nations.map((n, i) => <span key={i} className={(n.you ? 'you' : '') + (n.fallen ? ' fallen' : '')}><i style={{ background: n.color }} />{bare(n.name)}</span>)}</span>
+        {held.length > 0 && <span className="room-4" aria-hidden>{held.map((n, i) => <i key={i} style={{ background: n.color, flexGrow: n.lands }} />)}</span>}
+      </button>
+      <button className={'room-x' + (sure ? ' sure' : '')} aria-label={say(H.drop)} data-tip={say(H.dropWhy)} onClick={() => (sure ? forget() : setSure(true))}>{sure ? say(H.drop) : '✕'}</button>
+    </li>
   );
 }
 
@@ -189,7 +186,7 @@ function Past({ games }: { games: Games }) {
   if (!games.over.length && !older.length) return <p data-notr>{say(H.pastText)}</p>;
   return (
     <>
-      {games.over.length > 0 && <><h4 data-notr>{say(FINISHED)}</h4><Games list={games.over} games={games} /></>}
+      {games.over.length > 0 && <><h4 data-notr>{say(FINISHED)}</h4><Rooms list={games.over} games={games} /></>}
       {older.length > 0 && <><h4 data-notr>{say(H.record)}</h4><ul className="record" data-notr>{older.map((r) => <Rec key={r.roomId + r.at} r={r} />)}</ul></>}
     </>
   );

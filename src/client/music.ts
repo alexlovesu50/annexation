@@ -1,15 +1,16 @@
-// Background music: eleven pieces written for the game (score and player in assets-src/audio/score, see
-// public/assets/CREDITS.md). Running the nation, war and the negotiating table have two pieces each, which take
+// Background music. The main title, "A New Dawn of Civilization", plays on the home screen and in the waiting room.
+// In the game: eleven pieces written for it (score and player in assets-src/audio/score, see public/assets/CREDITS.md). Running the nation, war and the negotiating table have two pieces each, which take
 // turns; the end of a game has one for the winner and one for everyone else. Whoever prefers peace and quiet (the
 // default) hears three calm pieces outside of battle instead, at the negotiating table too. Each file ends with the ring of the
 // hall, which sounds on over the next piece, so there is no seam. Sound starts only after the player's first click
 // (browsers block autoplay).
-export type Scene = 'nation' | 'battle' | 'diplomacy' | 'ending' | 'defeat';
+export type Scene = 'home' | 'nation' | 'battle' | 'diplomacy' | 'ending' | 'defeat';
 /** What plays: the scene's own music, or the calm pieces. */
 type Cue = Scene | 'calm';
 /** `length`: seconds of music, without the ring after it: when the next piece starts. */
 interface Track { file: string; length: number }
 const TRACKS: Record<Cue, Track[]> = {
+  home: [{ file: 'new-dawn', length: 182 }],
   calm: [{ file: 'still-harbour', length: 156.84 }, { file: 'first-light', length: 140.822 }, { file: 'lamplight', length: 126.973 }],
   nation: [{ file: 'archon-nation', length: 213.552 }, { file: 'open-country', length: 149.557 }],
   battle: [{ file: 'archon-battle', length: 100 }, { file: 'iron-tide', length: 109.642 }],
@@ -17,7 +18,8 @@ const TRACKS: Record<Cue, Track[]> = {
   ending: [{ file: 'archon-ending', length: 91.039 }],
   defeat: [{ file: 'elegy', length: 114.649 }],
 };
-const LOOPS: Cue[] = ['calm', 'nation', 'battle', 'diplomacy'];   // the two endings play once
+const LOOPS: Cue[] = ['home', 'calm', 'nation', 'battle', 'diplomacy'];   // the two endings play once
+const LEVEL: Partial<Record<Cue, number>> = { home: 0.76 };   // the title was mastered louder than the rest
 const XFADE = 2.2;       // scene change (battle cuts in faster)
 const AHEAD = 150;       // seconds of music kept scheduled
 
@@ -37,8 +39,8 @@ let voice: Voice | null = null;
 let prefs = musicPrefs();
 const cueFor = (sc: Scene): Cue => (prefs.mood === 'calm' && (sc === 'nation' || sc === 'diplomacy') ? 'calm' : sc);
 /** What may play next with the mood chosen: only this is kept ready. */
-const loops = () => LOOPS.filter((x) => (prefs.mood === 'calm' ? x === 'calm' || x === 'battle' : x !== 'calm'));
-let asked: Scene = 'nation', scene: Cue | null = null, wanted: Cue = cueFor(asked);
+const loops = () => LOOPS.filter((x) => x !== 'home' && (prefs.mood === 'calm' ? x === 'calm' || x === 'battle' : x !== 'calm'));
+let asked: Scene = 'home', scene: Cue | null = null, wanted: Cue = cueFor(asked);
 const listeners = new Set<() => void>();
 
 function ensure() {
@@ -77,7 +79,7 @@ function leave() {
   const old = voice, now = ctx.currentTime;
   const cur = [...old.passes].reverse().find((x) => x.began <= now) ?? old.passes[0];
   if (cur && scene === 'battle') place.set(scene, { piece: cur.piece + 1, from: 0 });   // the next battle has the other piece
-  else if (cur && LOOPS.includes(scene)) place.set(scene, { piece: cur.piece, from: Math.min(Math.max(0, now - cur.began), track(scene, cur.piece).length - 1) });
+  else if (cur && scene !== 'home' && LOOPS.includes(scene)) place.set(scene, { piece: cur.piece, from: Math.min(Math.max(0, now - cur.began), track(scene, cur.piece).length - 1) });
   voice = null; scene = null;
   clearTimeout(old.timer);
   old.gain.gain.cancelScheduledValues(now);
@@ -94,7 +96,7 @@ function startScene(next: Cue, buffer: AudioBuffer) {
   let at = now + 0.05, last = buffer, lastPiece = piece;
   const v: Voice = { gain: c.createGain(), passes: [] };
   v.gain.gain.setValueAtTime(0, now);
-  v.gain.gain.linearRampToValueAtTime(1, now + (from > 0 ? XFADE : 0.4));
+  v.gain.gain.linearRampToValueAtTime(LEVEL[next] ?? 1, now + (from > 0 ? XFADE : 0.4));
   v.gain.connect(master);
   voice = v; scene = next;
   /** Queue one piece from `from` seconds on, starting at `at`. */
