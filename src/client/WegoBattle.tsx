@@ -13,6 +13,7 @@ import { buildUnit, UNIT_LENGTH } from './globe/models';
 import { loadUnitModels } from './globe/assets';
 import { gearOf } from './globe/gear';
 import { drapedLight } from './globe/marks';
+import { missile } from './globe/missiles';
 import { act } from './net';
 import { HELP } from './help';
 import { REINFORCE_MAX, SUPPORT_MAX, commandSide, loadTo, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
@@ -257,6 +258,14 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       const l = new THREE.Line(geo, m); fxG.add(l);
       fx.push({ o: l, ttl: 0.3, life: 0.3, tick: (k) => { m.opacity = k; } });
     };
+    /** An interceptor on its flame, trailing smoke, and the burst when it meets the aircraft. */
+    const rise = (from: THREE.Vector3, to: THREE.Vector3, col: string) => {
+      const way = to.clone().sub(from).normalize(), o = new THREE.Group(), m = new THREE.SpriteMaterial({ map: glow, color: 0xffb060, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), flame = new THREE.Sprite(m);
+      flame.position.x = -0.62; flame.scale.setScalar(0.7); o.add(missile('guard', col), flame); o.scale.setScalar(0.2); o.position.copy(from);
+      o.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), way); fxG.add(o);
+      puff(from, 0xffd9a0, 0.3, 0.4, 1); let last = 0;
+      fx.push({ o, ttl: 0.9, life: 0.9, tick: (k) => { const f = (1 - k) * (1 - k); o.position.lerpVectors(from, to, f); flame.scale.setScalar(0.4 + Math.random() * 0.2); for (; f - last > 0.022; last += 0.022) puff(from.clone().lerp(to, last).addScaledVector(way, -0.13), 0xc9ced4, 0.05, 1.1, 1.8, false, 0.04); }, end: () => { m.dispose(); puff(to, 0xff5020, 0.4, 1, 1); puff(to, 0x4a4038, 0.4, 2.4, 1.2, false, 0.2); } });
+    };
     /** A ring on the ground showing the area a barrage or bomb run covers, flashing out then fading. */
     const ring = (x: number, y: number, r: number, col: number, life = 2.2) => {
       const g = new THREE.RingGeometry(r / 1000 - 0.012, r / 1000, 48); g.rotateX(-Math.PI / 2);
@@ -363,7 +372,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
           setTimeout(() => { puff(c, 0xffa040, 0.5, 0.7, 1); puff(c, 0x4a4038, 0.6, 3, 1.2, false, 0.4); ring(e.x!, e.y!, e.r ?? 60, 0xff5a4a, 1.8); }, 700 / live.current.speed);
           break;
         }
-        case 'shotdown': { const a = unitPos(e.a, 0.1); if (a) { const top = a.clone().add(new THREE.Vector3(0.4, 1.4, 0.2)); tracer(a, top, 0xff6040); puff(top, 0xff5020, 0.4, 1, 1); } break; }
+        case 'shotdown': { const a = unitPos(e.a, 0.1), by = live.current.w.units.find((x) => x.id === e.a); if (a) { const top = a.clone().add(new THREE.Vector3(0.4, 1.4, 0.2)); if (by && by.type !== 'aaa') { rise(a, top, color(by.owner)); break; } tracer(a, top, 0xff6040); puff(top, 0xff5020, 0.4, 1, 1); } break; }
         default: break;
       }
     };
@@ -455,12 +464,14 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       }
       const ok = JSON.stringify([L.draft, W.round, pb.playing, my, W.units.map((u) => u.state)]);
       if (ok !== ordersKey) { ordersKey = ok; rebuildOrders(); }
-      fx = fx.filter((e) => {
+      const was = fx; fx = [];   // an effect may start others
+      const left = was.filter((e) => {
         e.ttl -= dt * Math.max(1, L.speed * 0.7);
         if (e.ttl <= 0) { fxG.remove(e.o); e.end?.(); return false; }
         e.tick?.(e.ttl / e.life);
         return true;
       });
+      fx = [...left, ...fx];
     });
 
     // ---- input ----

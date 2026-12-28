@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Player, UnitType } from '../../shared/types';
 import { has } from '../../shared/tech';
 import { miniBody, teamPaint } from './look';
-import { axisOf, onSkin } from './skins';
+import { axisOf, onSkin, type Skin } from './skins';
 
 export type Gear = 'aegis' | 'pac3' | 'thaad';
 /** What a nation's research has made of its units of a type. */
@@ -14,12 +14,12 @@ export function gearOf(p: Pick<Player, 'research' | 'tech'> | undefined, type: U
 }
 
 type V3 = [number, number, number];
-/** Colour, roughness, how metallic. */
-type Coat = [number, number, number];
-const GREY: Coat = [0x9aa5ac, 0.42, 0.6], DARK: Coat = [0x2b3036, 0.6, 0.4], FACE: Coat = [0xcdc6ae, 0.6, 0.05], LID: Coat = [0xadb3b1, 0.5, 0.35], OLIVE: Coat = [0x6b7050, 0.62, 0.35], SAND: Coat = [0xb59f74, 0.7, 0.1], STEEL: Coat = [0x555b5f, 0.38, 0.85], TEAM = null;
+/** Colour, roughness, how metallic, and what it is made of (armour plate, if not said). */
+export type Coat = [number, number, number, Skin?];
+export const GREY: Coat = [0x9aa5ac, 0.42, 0.6], DARK: Coat = [0x2b3036, 0.6, 0.4], FACE: Coat = [0xcdc6ae, 0.6, 0.05], LID: Coat = [0xadb3b1, 0.5, 0.35], OLIVE: Coat = [0x6b7050, 0.62, 0.35], SAND: Coat = [0xb59f74, 0.7, 0.1], STEEL: Coat = [0x555b5f, 0.38, 0.85], TEAM = null;
 
 /** Solids collected into one mesh: service paint first, then what wears the owner's colour. */
-class Parts {
+export class Parts {
   private paint: number[][] = [[], [], [], [], []];
   private team: number[][] = [[], [], [], [], []];
   /** Everything added inside `f` is moved by `m`. */
@@ -30,7 +30,7 @@ class Parts {
     s.applyMatrix4(this.at.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1))));
     const p = s.attributes.position.array, n = s.attributes.normal.array, [P, N, C, S, K] = coat ? this.paint : this.team, c = new THREE.Color();
     for (let i = 0; i < p.length; i += 3) {
-      const t = Math.floor(i / 9) * 9; K.push(...onSkin([p[i], p[i + 1], p[i + 2]], axisOf([n[t] + n[t + 3] + n[t + 6], n[t + 1] + n[t + 4] + n[t + 7], n[t + 2] + n[t + 5] + n[t + 8]].map((x) => x / 3)), 'plate', 2.6));
+      const t = Math.floor(i / 9) * 9; K.push(...onSkin([p[i], p[i + 1], p[i + 2]], axisOf([n[t] + n[t + 3] + n[t + 6], n[t + 1] + n[t + 4] + n[t + 7], n[t + 2] + n[t + 5] + n[t + 8]].map((x) => x / 3)), coat?.[3] ?? 'plate', 2.6));
       P.push(p[i], p[i + 1], p[i + 2]); N.push(n[i], n[i + 1], n[i + 2]);
       c.set(coat ? coat[0] : 0xffffff).multiplyScalar(0.84 + 0.18 * n[i + 1]); C.push(c.r, c.g, c.b); S.push(coat ? coat[1] : 0.5, coat ? coat[2] : 0.35);
     }

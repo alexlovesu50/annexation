@@ -122,7 +122,7 @@ function cutBase(root: THREE.Object3D, y: number) {
 }
 
 /** Paint a copy's markings in the owner's colour. */
-function tint(obj: THREE.Object3D, color: string) {
+export function tint(obj: THREE.Object3D, color: string) {
   obj.traverse((o) => {
     const m = o as THREE.Mesh;
     if (m.isMesh && Array.isArray(m.material)) m.material = m.material.map((x) => (x === teamPaint ? miniOwn(color) : x === miniBody() ? miniWash(color) : x));

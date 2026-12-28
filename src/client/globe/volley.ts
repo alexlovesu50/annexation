@@ -6,6 +6,7 @@ import type { Fx } from './fx';
 import { FADE, HOLD, type Strike } from '../strikes';
 import { smokeTrail } from './trail';
 import { orbitLine } from './orbitLine';
+import { missile, type Shape } from './missiles';
 
 type Path = (f: number) => THREE.Vector3;
 interface Body { obj: THREE.Group; flame: THREE.Sprite; trail: ReturnType<typeof smokeTrail>; line: ReturnType<typeof orbitLine>; path: Path; gone: number }
@@ -13,33 +14,15 @@ interface Run { e: Strike; t0: number; main: Body; tries: { body: Body; done: bo
 
 const AHEAD = 0.42;
 const X = new THREE.Vector3(1, 0, 0), smooth = (t: number) => t * t * (3 - 2 * t);
-let parts: { body: THREE.BufferGeometry; nose: THREE.BufferGeometry; fin: THREE.BufferGeometry; band: THREE.BufferGeometry } | null = null;
-let steel: THREE.MeshStandardMaterial, dark: THREE.MeshStandardMaterial;
 const glowOf = (tex: THREE.Texture, color: number, s: number) => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.scale.setScalar(s); return f; };
-
-/** A rocket pointing along +X, one unit long: tube, nose, a band in its nation's colour and four fins. */
-function rocket(color: string, slim: number) {
-  if (!parts) {
-    const turn = (g: THREE.BufferGeometry, x: number) => g.rotateZ(-Math.PI / 2).translate(x, 0, 0);
-    const fin = new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(-0.24, 0), new THREE.Vector2(-0.44, 0.17), new THREE.Vector2(-0.54, 0.17)]);
-    parts = { body: turn(new THREE.CylinderGeometry(0.075, 0.075, 0.74, 14), -0.13), nose: turn(new THREE.ConeGeometry(0.075, 0.27, 14), 0.375), band: turn(new THREE.CylinderGeometry(0.079, 0.079, 0.09, 14), 0.14), fin: new THREE.ShapeGeometry(fin) };
-    steel = new THREE.MeshStandardMaterial({ color: 0xd9dde2, metalness: 0.35, roughness: 0.42 });
-    dark = new THREE.MeshStandardMaterial({ color: 0x5b636c, metalness: 0.5, roughness: 0.45, side: THREE.DoubleSide });
-  }
-  const g = new THREE.Group(), tint = new THREE.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.5 });
-  g.add(new THREE.Mesh(parts.body, steel), new THREE.Mesh(parts.nose, dark), new THREE.Mesh(parts.band, tint));
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(parts.fin, dark); f.rotation.x = (i * Math.PI) / 2; g.add(f); }
-  g.scale.set(1, slim, slim); g.userData.tint = tint;
-  return g;
-}
 
 export class Volley {
   private runs: Run[] = [];
   constructor(private scene: THREE.Scene, private fx: Fx, private glow: () => THREE.Texture) {}
   get busy() { return this.runs.length > 0; }
 
-  private body(path: Path, color: string, size: number, slim: number, smoke: number, width: number, reach: number): Body {
-    const obj = new THREE.Group(), r = rocket(color, slim), flame = glowOf(this.glow(), 0xffb060, 1.1);
+  private body(path: Path, color: string, size: number, shape: Shape, smoke: number, width: number, reach: number): Body {
+    const obj = new THREE.Group(), r = missile(shape, color), flame = glowOf(this.glow(), 0xffb060, 1.1);
     flame.position.x = -0.62; obj.add(r, flame); obj.scale.setScalar(size); obj.visible = false; obj.userData.size = size; flame.userData.glows = true;
     const trail = smokeTrail(path, 90, smoke, width, reach); trail.mesh.visible = false;
     // the path in the colour of the nation that fired: faint where it will go, strong where it has been
@@ -51,11 +34,11 @@ export class Volley {
   add(strikes: Strike[], colors: Record<string, string>) {
     const now = performance.now();
     for (const e of strikes) {
-      const own = colors[e.owner] ?? '#ffffff', path = pathOf(e), size = e.kind === 'SRBM' ? 0.034 : e.kind === 'ASAT' ? 0.03 : e.kind === 'ICBM' ? 0.05 : 0.042;
-      const main = this.body(path, own, size, 1, e.nuclear ? 0xffe2b8 : 0xe9edf2, e.nuclear ? 7 : 5.5, 0.55);
+      const own = colors[e.owner] ?? '#ffffff', path = pathOf(e), size = e.kind === 'SRBM' ? 0.042 : e.kind === 'ASAT' ? 0.038 : e.kind === 'ICBM' ? 0.06 : 0.051;
+      const main = this.body(path, own, size, e.kind === 'IRBM' ? 'MRBM' : e.kind, e.nuclear ? 0xffe2b8 : 0xe9edf2, e.nuclear ? 7 : 5.5, 0.55);
       const tries = e.tries.map((x, i) => {
         const at = path(x.f), side = path(Math.min(1, x.f + 0.01)).sub(path(x.f - 0.01)).normalize().cross(at.clone().normalize()).normalize();
-        return { body: this.body(rise(x.from >= 0 ? x.from : e.to, x.hit ? at : at.clone().addScaledVector(side, (i % 2 ? -1 : 1) * 0.02), x.hit ? 1 : 1.22), colors[x.by] ?? '#ffffff', 0.024, 0.9, 0xbfe0ff, 3.6, 0.8), done: false };
+        return { body: this.body(rise(x.from >= 0 ? x.from : e.to, x.hit ? at : at.clone().addScaledVector(side, (i % 2 ? -1 : 1) * 0.02), x.hit ? 1 : 1.22), colors[x.by] ?? '#ffffff', 0.036, 'guard', 0xbfe0ff, 3.6, 0.8), done: false };
       });
       this.runs.push({ e, t0: now + e.wait * 1000, main, tries });
     }
@@ -72,7 +55,7 @@ export class Volley {
     return p;
   }
   private drop(b: Body) { b.obj.visible = false; if (!b.gone) b.gone = performance.now(); }
-  private free(b: Body) { b.obj.removeFromParent(); b.flame.material.dispose(); ((b.obj.children[0] as THREE.Group).userData.tint as THREE.Material).dispose(); b.trail.free(); b.line.removeFromParent(); b.line.geometry.dispose(); b.line.material.dispose(); }
+  private free(b: Body) { b.obj.removeFromParent(); b.flame.material.dispose(); b.trail.free(); b.line.removeFromParent(); b.line.geometry.dispose(); b.line.material.dispose(); }
 
   update(camera: THREE.Vector3) {
     const now = performance.now();

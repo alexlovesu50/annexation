@@ -19,6 +19,7 @@ import { culturalQuarter } from './culture';
 import { hallsAt } from '../culture';
 import { orbitLine } from './orbitLine';
 import { pathOf, Volley } from './volley';
+import { missile } from './missiles';
 import type { Strike } from '../strikes';
 import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
@@ -56,7 +57,8 @@ const MODEL = UNIT_SIZE * 1.8;
 
 export interface Move { ids: string[]; from: number; to: number; owner: string; type: UnitType; count: number }
 interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number; type: UnitType }
-interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Sprite; color: number; done: () => void }
+const EAST = new THREE.Vector3(1, 0, 0);
+interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Object3D; glow: THREE.SpriteMaterial; color: number; done: () => void }
 interface Flyer extends Flight { obj: THREE.Object3D; tile: number; puff: number }
 
 interface Stack { owner: string; type: UnitType; n: number; half: number; r: number; bow?: { x: number; y: number }; x: number; y: number; fx: number; fy: number }
@@ -815,7 +817,7 @@ export class GlobeScene {
         this.shoot(from.clone().multiplyScalar(1.001), at.clone().multiplyScalar(1.012), lift(0.25), 0.9, 0xffffff, () => {
           const p = at.clone().multiplyScalar(1.012);
           if (e.hit) { this.fx.explode(p, 0.5); this.fx.shockwave(at, 0.06, 0.8, 0xff7043); } else this.fx.flash(p, 1, 0xfff3c4);
-        }, true);
+        }, this.colors[e.defender] ?? '#ffffff');
         break;
       case 'aaa':
         for (let i = 0; i < 6; i++) setTimeout(() => this.fx.flash(jitter(at.clone().multiplyScalar(1.008), 0.012), 0.6, 0xffe082), i * 70);
@@ -832,12 +834,14 @@ export class GlobeScene {
     }
   }
 
-  private shoot(a: THREE.Vector3, b: THREE.Vector3, lift: number, dur: number, color: number, done: () => void, smoky = false) {
-    const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    head.scale.setScalar(0.012);
-    head.userData.smoky = smoky; head.userData.glows = true;
+  private shoot(a: THREE.Vector3, b: THREE.Vector3, lift: number, dur: number, color: number, done: () => void, rocket?: string) {
+    const glow = new THREE.SpriteMaterial({ map: glowTexture(), color: rocket ? 0xffb060 : color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), light = new THREE.Sprite(glow);
+    light.scale.setScalar(rocket ? 0.6 : 0.012); light.userData.glows = true;
+    let head: THREE.Object3D = light;
+    // an interceptor in the colour of its nation, on its flame
+    if (rocket) { head = new THREE.Group(); light.position.x = -0.62; head.add(missile('guard', rocket), light); head.scale.setScalar(0.03); head.userData.smoky = true; }
     this.scene.add(head);
-    this.shots.push({ a: a.clone().normalize(), b: b.clone().normalize(), lift: lift + (b.length() - 1), t: 0, dur, head, color, done });
+    this.shots.push({ a: a.clone().normalize(), b: b.clone().normalize(), lift: lift + (b.length() - 1), t: 0, dur, head, glow, color, done });
   }
 
 /** Satellites in orbit (§8): geostationary high above their territory with a beam down, low-orbit close in with the path ahead bright and the path behind faint. */
@@ -959,11 +963,12 @@ export class GlobeScene {
       sh.t += dt / sh.dur;
       const p = arcPoint(sh.a, sh.b, Math.min(1, sh.t), sh.lift);
       if (sh.t >= 1) p.setLength(1 + (sh.lift > 0 ? 0.012 : 0.002));
+      if (sh.head.userData.smoky) { const on = arcPoint(sh.a, sh.b, Math.min(1, sh.t + 0.01), sh.lift).sub(arcPoint(sh.a, sh.b, Math.min(0.99, sh.t), sh.lift)); if (on.lengthSq() > 0) sh.head.quaternion.setFromUnitVectors(EAST, on.normalize()); }
       sh.head.position.copy(p);
       if (sh.head.userData.smoky) this.fx.smoke(p, 0.18);
       else if (Math.random() < 0.5) this.fx.flash(p, 0.35, sh.color);
       if (sh.t >= 1) {
-        this.scene.remove(sh.head); (sh.head.material as THREE.SpriteMaterial).dispose();
+        this.scene.remove(sh.head); sh.glow.dispose();
         this.shots.splice(i, 1);
         sh.done();
       }
