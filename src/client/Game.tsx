@@ -483,7 +483,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {hover !== null && <span className="muted lg-hover">· {TILES[hover].name}{TILES[hover].kind === 'land' ? ` · ${SIZE_LABEL[TILES[hover].size]}, ${TILES[hover].deposit} ${'★'.repeat(TILES[hover].richness ?? 1)}` : ''}</span>}
           </div>
         </div>
-        <div ref={sideRef} className={'side' + (folded ? ' folded' : '') + (sheet && tall && !folded ? ' tall' : '')} {...pull}>
+        <div ref={sideRef} className={'side' + (folded ? ' folded' : '') + (sheet && tall && !folded ? ' tall' : '')} {...pull}><i className="frost" aria-hidden><canvas /></i>
           <button className="foldbtn" aria-label={folded ? 'Open the command panel' : 'Drag to resize the command panel'}
             data-tip={sheet ? 'Drag up or down to resize' : undefined}
             onClick={() => { if (!sheet) setFolded(!folded); else if (folded) settle(1); }}><span className="grip" />{folded ? '▴' : '▾'}</button>
@@ -570,7 +570,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
     );
   };
   return (
-    <div className="topbar">
+    <div className="topbar"><i className="frost" aria-hidden><canvas /></i>
       <b className="turnno">{s.phase.startsWith('setup') ? 'Setup' : `Turn ${s.turn || '—'}`}</b>
       <Pebbles s={s} p={p}>
         {simultaneous && p.alive ? (

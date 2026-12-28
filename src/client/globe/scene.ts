@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { KEPT, watchContext } from '../revive';
 import { clearPart } from '../clear';
+import { Frost } from './frost';
 import { onTouch, SHARP, Sharpness, skipFrame, watchPanels } from './pace';
 import { discsOf, heart, place, roomOf, type Disc, type Room } from './layout';
 import { pool, RIM, type Site } from './pools';
@@ -135,6 +136,7 @@ export class GlobeScene {
   private clock = new THREE.Clock();
   private time = 0;        // seconds of animation shown (stands still while the map is held)
   private drawn = 0;       // when the last frame was drawn
+  private frost = new Frost();
   private lively = 0;      // the camera is moving or a finger is on the map until then
   private unwatch = () => {};
   private unwatchContext = () => {};
@@ -1054,6 +1056,7 @@ export class GlobeScene {
     this.haze.light(this.view.position, this.sunward);
     this.renderer.render(this.scene, this.view);
     this.glow.draw(this.renderer, this.scene, this.view, 0.55);
+    this.frost.draw(this.renderer.domElement, now);
     this.placeLabels();
   };
 
@@ -1065,7 +1068,7 @@ export class GlobeScene {
     this.ro.disconnect();
     this.controls.dispose();
     this.volley.dispose();
-    this.mirror.dispose(); this.glow.dispose(); this.fx.dispose();
+    this.mirror.dispose(); this.glow.dispose(); this.frost.dispose(); this.fx.dispose();
     this.renderer.dispose();
     // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever
     this.renderer.forceContextLoss();

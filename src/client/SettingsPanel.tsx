@@ -71,7 +71,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
           </Glide>
           <small className="muted">{'Calm: muted colours without glow, easier on the eyes. Neon: bright gradients and glow.'}</small>
           <label className="setrow">
-            <span className="grow">{'See-through panels'}<small className="muted">{'The map shows faintly behind the panels. Off: solid panels, easier to read.'}</small></span>
+            <span className="grow">{'See-through panels'}<small className="muted">{'Panels of satin glass: the map glows softly through them. Off: solid panels, easier to read.'}</small></span>
             <input type="checkbox" className="switch" checked={glass} onChange={(e) => setGlass(e.target.checked)} />
           </label>
         </section>

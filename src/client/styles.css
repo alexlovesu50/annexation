@@ -2025,3 +2025,26 @@ details.more:not([open]) { gap: 0; }
 /* the waiting room is in the same orbit */
 .onearth > .card { position: relative; z-index: 1; } html:not(.solid) .onearth > .card { backdrop-filter: none; -webkit-backdrop-filter: none; } .center.onearth > .card, html.calm .center.onearth > .card { background: color-mix(in srgb, var(--panel) 12%, #171c25f5); }
 @media (max-width: 600px) { .center.onearth > .card { margin-top: 128px; min-height: calc(100dvh - 128px); border-radius: 16px 16px 0 0; padding-top: 16px; } .orbit.strip img { inset: 0 0 auto; height: 300px; object-position: 62% 0; } .orbit.strip::after { background: linear-gradient(#06080d40, transparent 60px); } }
+
+/* ---- satin glass: what lies behind is melted into soft light and colour, dimmed so text stays easy to read; over it a
+   tint, a slow sheen, a fine grain, and light caught along the edges ---- */
+:root { scrollbar-color: #ffffff3d transparent; --frost-tint: rgba(17, 27, 50, .5); --frost-dense: rgba(16, 25, 45, .66); --frost-lit: #a9c4ff;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .5 0 0 0 -.17'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E");
+  --satin: var(--grain), linear-gradient(128deg, color-mix(in srgb, var(--frost-lit) 15%, transparent), color-mix(in srgb, var(--frost-lit) 5%, transparent) 26%, transparent 52%, color-mix(in srgb, var(--frost-lit) 6%, transparent)); }
+html.calm { --frost-tint: rgba(27, 31, 39, .5); --frost-dense: rgba(25, 29, 36, .68); --frost-lit: #dfe8f2; }
+html:not(.solid) { --glass: blur(30px) saturate(1.7) brightness(.7); --muted: #a6b1cb; } html.calm:not(.solid) { --glass: blur(30px) saturate(1.7) brightness(.7); --muted: #a9b1bd; }
+.frost { display: none; }
+html:not(.solid) :is(.game > .topbar, .main > .side) { background: var(--satin), var(--frost-tint); }
+html:not(.solid) .main > .side { border-color: #ffffff24 !important; box-shadow: inset 1px 0 #ffffff14, -14px 0 34px #0005; }
+html:not(.solid) .game > .topbar { border-bottom-color: #ffffff1f; box-shadow: inset 0 -1px #ffffff0d, 0 10px 26px #0004; }
+html:not(.solid) :is(.modal, .tut, .banner, .movebar, .legend, .mapctl-menu, .strikecard, .bpanel, .terrkey, .wego-top, .toastcard:not(.error)) { background: var(--satin), var(--frost-dense); backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass); }
+html:not(.solid) :is(.modal, .tut, .mapctl-menu, .strikecard, .toastcard:not(.error)) { box-shadow: inset 0 1px #ffffff2b, inset 0 0 0 1px #ffffff0a, 0 20px 50px #0008; }
+html:not(.solid) .secnav { background: rgba(26, 30, 38, .84); border-bottom-color: #ffffff1a; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+html:not(.solid) .side .section { background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .1); box-shadow: inset 0 1px #ffffff0f; }
+/* phones: the two big panels lie on a tiny copy of the globe (globe/frost.ts), everything smaller is dense and unblurred */
+@media (pointer: coarse) {
+  html:not(.solid) { --glass: none; --frost-dense: rgba(17, 26, 44, .96); } html.calm:not(.solid) { --glass: none; --frost-dense: rgba(28, 32, 39, .96); }
+  html:not(.solid) .frost { display: block; position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .5s; } html:not(.solid) .frost.on { opacity: 1; }
+  .frost canvas { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); filter: saturate(1.45) brightness(.5); } .frost::after { content: ''; position: absolute; inset: 0; background: var(--satin), var(--frost-tint); }
+  html:not(.solid) :is(.game > .topbar, .main > .side) { background: var(--satin), rgba(14, 22, 38, .88); } html.calm:not(.solid) :is(.game > .topbar, .main > .side) { background: var(--satin), rgba(22, 25, 31, .88); }
+}

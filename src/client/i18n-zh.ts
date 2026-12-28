@@ -1310,7 +1310,7 @@ export const WORDS: Record<string, string> = {
   "Nations take turns moving. Next nation (or Skip this round) hands over and your turn comes back; Finish moving sits out the rest of this step.": "各国轮流移动。“下一个国家”（或“跳过本轮”）交出移动权，之后还会轮到你；“结束移动”则跳过本步骤的剩余部分。",
   "Look": "外观",
   "See-through panels": "半透明面板",
-  "The map shows faintly behind the panels. Off: solid panels, easier to read.": "地图会隐约透过面板。关闭后面板不透明，文字更清晰。",
+  "Panels of satin glass: the map glows softly through them. Off: solid panels, easier to read.": "磨砂玻璃面板：地图的光与色柔和透出。关闭后面板不透明，文字更清晰。",
   "Calm": "柔和",
   "Neon": "霓虹",
   "Calm: muted colours without glow, easier on the eyes. Neon: bright gradients and glow.": "柔和：色彩淡雅无光晕，更护眼。霓虹：明亮渐变和光晕。",

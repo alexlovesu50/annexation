@@ -1310,7 +1310,7 @@ export const WORDS: Record<string, string> = {
   "Nations take turns moving. Next nation (or Skip this round) hands over and your turn comes back; Finish moving sits out the rest of this step.": "Страны ходят по очереди. «Следующая страна» (или «Пропустить круг») передаёт ход, и он к вам вернётся; «Завершить движение» пропускает остаток этого шага.",
   "Look": "Вид",
   "See-through panels": "Полупрозрачные панели",
-  "The map shows faintly behind the panels. Off: solid panels, easier to read.": "Сквозь панели слегка видна карта. Если выключить, панели станут сплошными и текст будет читаться легче.",
+  "Panels of satin glass: the map glows softly through them. Off: solid panels, easier to read.": "Панели из матового стекла: сквозь них мягко светится карта. Если выключить, панели станут сплошными и текст будет читаться легче.",
   "Calm": "Спокойный",
   "Neon": "Неон",
   "Calm: muted colours without glow, easier on the eyes. Neon: bright gradients and glow.": "Спокойный: приглушённые цвета без свечения, легче для глаз. Неон: яркие переходы и свечение.",

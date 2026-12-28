@@ -9,7 +9,7 @@ export type Scene = 'home' | 'nation' | 'battle' | 'diplomacy' | 'ending' | 'def
 type Cue = Scene | 'calm';
 /** `length`: seconds of music, without the ring after it: when the next piece starts. */
 interface Track { file: string; length: number; /** to bring louder recordings down to the rest */ gain?: number }
-const REALM: Track = { file: 'living-realm', length: 180.5, gain: 0.62 };
+const REALM: Track = { file: 'living-realm-2', length: 176.6, gain: 0.66 };
 const TRACKS: Record<Cue, Track[]> = {
   home: [{ file: 'new-dawn', length: 182, gain: 0.76 }],
   calm: [REALM, { file: 'still-harbour', length: 156.84 }, REALM, { file: 'first-light', length: 140.822 }, REALM, { file: 'lamplight', length: 126.973 }],

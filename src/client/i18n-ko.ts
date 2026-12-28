@@ -1110,7 +1110,7 @@ export const KO: Record<string, string> = {
   "Nations take turns moving. Next nation (or Skip this round) hands over and your turn comes back; Finish moving sits out the rest of this step.": "나라마다 돌아가며 움직여요. \"다음 나라로\"(또는 \"이번 차례 넘기기\")를 누르면 차례가 넘어갔다가 다시 돌아와요. \"이동 완전히 끝내기\"를 누르면 이번 이동 단계에서 빠져요.",
   "Look": "화면 테마",
   "See-through panels": "반투명 패널",
-  "The map shows faintly behind the panels. Off: solid panels, easier to read.": "패널 뒤로 지도가 은은하게 비쳐요. 끄면 패널이 불투명해져서 글씨가 더 잘 보여요.",
+  "Panels of satin glass: the map glows softly through them. Off: solid panels, easier to read.": "젖빛 유리처럼 지도의 빛과 색이 은은하게 번져 보여요. 끄면 패널이 불투명해져서 글씨가 더 잘 보여요.",
   "Calm": "편안한",
   "Neon": "네온",
   "Calm: muted colours without glow, easier on the eyes. Neon: bright gradients and glow.": "편안한: 차분한 색, 빛 번짐 없음, 눈이 덜 피로해요. 네온: 화려한 그라데이션과 발광 효과.",

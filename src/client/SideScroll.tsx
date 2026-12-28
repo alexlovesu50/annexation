@@ -19,7 +19,7 @@ export function SectionNav({ box, id }: { box: RefObject<HTMLDivElement>; id: st
   const [at, setAt] = useState(0);
   const row = useRef<HTMLDivElement>(null);
   const heads = () => [...(box.current?.querySelectorAll<HTMLElement>('.section h3') ?? [])].filter((h) => h.offsetParent !== null && !h.closest('details:not([open])'));
-  const label = (h: HTMLElement) => [...h.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? n.nodeValue : (n as HTMLElement).matches?.('.swatch, .muted, small, button, svg, [class*="info"]') ? '' : n.textContent)).join('').replace(/^[^\p{L}\d]+/u, '').trim();
+  const label = (h: HTMLElement) => [...h.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? n.nodeValue : (n as HTMLElement).matches?.('.swatch, .honortag, .medal, .muted, small, button, svg, [class*="info"]') ? '' : n.textContent)).join('').replace(/^[^\p{L}\d]+/u, '').trim();
   // read the headings after every change, once the translator has been over them
   useEffect(() => {
     const timer = setTimeout(() => {
