@@ -1956,7 +1956,6 @@ details.more:not([open]) { gap: 0; }
 .rategain { margin-left: auto; color: var(--muted, #94a3b8); font-variant-numeric: tabular-nums; }
 .taxes h4 { margin: 12px 0 4px; font-size: 13px; } .taxes .kv { grid-template-columns: 1fr auto; } .taxes .good { color: #4ade80; } .taxes .kv b { text-align: right; font-variant-numeric: tabular-nums; }
 /* ---- founding members: a touch of gold ---- */
-.setmood { padding: 2px 0 8px; } .setmood.off { opacity: .45; } .setmood small { display: block; margin-top: 6px; line-height: 1.45; }
 .foundername { color: #f3d58c; font-weight: 700; }
 .medal.founder { overflow: hidden; vertical-align: -3px; box-shadow: 0 0 6px #e9b94966; }
 .medal.founder::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(115deg, transparent 38%, #fff9 50%, transparent 62%); transform: translateX(-110%); animation: gleam 6s ease-in-out infinite; } @keyframes gleam { 0%, 62% { transform: translateX(-110%); } 88%, 100% { transform: translateX(110%); } }
