@@ -4,6 +4,7 @@ import type { GameState, Player } from '../shared/types';
 import { TURNS_PER_YEAR, bankRates, banksTight, reservesOf, debtOf, finOf, foreignHeld, nominalGdp, rateOf, yieldParts } from '../shared/engine/finance';
 import { has } from '../shared/tech';
 import { Bars, Lines, ShareBar } from './charts';
+import { loanSpending } from '../shared/engine/taxes';
 import { Icon, Info } from './ui-icons';
 
 const C = { policy: '#a78bfa', lend: '#22d3ee', deposit: '#4ade80', bond: '#fbbf24', gov: '#f472b6', hh: '#38bdf8' };
@@ -70,6 +71,7 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
           <Row k="Growth this quarter" v={`${x.growth >= 0 ? '+' : ''}${x.growth.toFixed(1)}%`} />
           {(f.livingLoans ?? 0) >= 0.0005 && <Row k="For living costs" v={`+${(f.livingLoans! * 100).toFixed(1)}%`} tip="Loans taken this quarter to get by. They appear when the economy shrinks." />}
           {banksTight(p) && <Row k="Banks' lending" v="Held back" tip="The slump has lasted more than three quarters, or over 4% of loans are in arrears." warn />}
+          {Math.abs(loanSpending(p) - 1) >= 0.0005 && <Row k="Effect on sales tax" v={`${loanSpending(p) >= 1 ? '+' : ''}${((loanSpending(p) - 1) * 100).toFixed(1)}%`} tip="Families spend what they borrow, so sales and food taxes bring in more while loans grow, and less when they shrink." />}
           <Row k="Repayment burden" v={pct(x.dsr)} tip="Interest and principal due in a year, against a year's output" warn={x.dsr > 10} />
           <Row k="In arrears" v={pct(x.delinq)} tip="Share of household loans behind on payments. Above 3% it unsettles the public." warn={x.delinq > 3} />
         </div>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction } from '../src/shared/engine';
 import { moneyOutput, startEconomicPhase } from '../src/shared/engine/economy';
 import { finOf, inflationDrivers } from '../src/shared/engine/finance';
-import { PLANS, STANDARD, TAX, TAX_IDS, taxDragTo, taxMood, taxTake, taxUnrest, taxesOf } from '../src/shared/engine/taxes';
+import { PLANS, STANDARD, TAX, TAX_IDS, taxDragTo, taxMood, taxShares, taxTake, taxUnrest, taxesOf } from '../src/shared/engine/taxes';
 import { taxPlanFor } from '../src/shared/bot/government';
 import type { GameState } from '../src/shared/types';
 import { setupTwoPlayer } from './helpers';
@@ -40,6 +40,17 @@ describe('taxes', () => {
     expect(Math.abs(got - want)).toBeLessThan(want * 0.3);   // the base follows growth and calm
     expect(p.res.dev).toBeGreaterThan(was);
     expect(finOf(p).taxWas!.income).toBe(30);
+  });
+  it('on sales and food follow what families borrow; the others do not', () => {
+    const p = me(setupTwoPlayer()), f = finOf(p), t = { ...STANDARD, food: 5 };
+    f.creditGrowth = 0.01; const usual = taxShares(p, t);
+    f.creditGrowth = 0.03; const more = taxShares(p, t);
+    f.creditGrowth = -0.02; const less = taxShares(p, t);
+    for (const id of TAX_IDS) {
+      const shop = id === 'goods' || id === 'food';
+      expect(more[id] / usual[id]).toBeCloseTo(shop ? 1.06 : 1, 6);
+      expect(less[id] / usual[id]).toBeCloseTo(shop ? 0.91 : 1, 6);
+    }
   });
   it('refuse rates that make no sense', () => {
     const s = setupTwoPlayer();

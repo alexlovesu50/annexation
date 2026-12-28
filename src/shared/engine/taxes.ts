@@ -34,11 +34,13 @@ export const taxesOf = (p: Player): TaxRates => p.fin?.tax ?? STANDARD;
 export const taxesWere = (p: Player): TaxRates => p.fin?.taxWas ?? STANDARD;
 
 const curve = (id: TaxId, r: number) => { const x = Math.min(r, TAX[id].top); return x * (1 - x / (2 * TAX[id].top)); };
-/** What there is to tax, against a usual quarter: company profits follow growth, shopping follows a calm public. */
+/** What families spend out of new loans moves the tills: 1 when their loans grow at the usual 1% a quarter. */
+export const loanSpending = (p: Player) => 1 + clamp(3 * ((p.fin?.creditGrowth ?? 0.01) - 0.01), -0.15, 0.15);
+/** What there is to tax, against a usual quarter: company profits follow growth, shopping follows a calm public and its loans. */
 function base(p: Player, id: TaxId) {
   const f = p.fin;
   if (id === 'company') return f && f.prevGdp > 0 ? clamp(1 + 2 * ((f.gdp - f.prevGdp) / f.prevGdp), 0.75, 1.25) : 1;
-  if (id === 'goods' || id === 'food') return clamp((p.stability ?? 70) / 70, 0.7, 1.1);
+  if (id === 'goods' || id === 'food') return clamp((p.stability ?? 70) / 70, 0.7, 1.1) * loanSpending(p);
   return 1;
 }
 /** Each tax's take as a part of the nation's money output. */
