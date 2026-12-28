@@ -1,12 +1,13 @@
 // Background music: the game's own songs, and nothing else. "A New Dawn of Civilization" is the title: the home screen, the
-// waiting room and a victory. "The Living Realm" is the game itself, whatever is going on in it. Each scene may get a song of
+// waiting room and a victory. "The Living Realm" is the game itself, and "Ah ah ah" its battles. Each scene may get a song of
 // its own here later; scenes that share one play it on without a break. Sound starts only after the player's first click
 // (browsers block autoplay).
 export type Scene = 'home' | 'nation' | 'battle' | 'diplomacy' | 'ending' | 'defeat';
 /** `length`: when the song starts over, in seconds (its last ring and a breath included). `gain`: brings songs to one loudness. */
 interface Song { file: string; length: number; gain: number }
 const DAWN: Song = { file: 'new-dawn', length: 182, gain: 0.76 }, REALM: Song = { file: 'living-realm-2', length: 176.6, gain: 0.66 };
-const SONGS: Record<Scene, Song> = { home: DAWN, nation: REALM, battle: REALM, diplomacy: REALM, ending: DAWN, defeat: REALM };
+const CLASH: Song = { file: 'ah-ah-ah', length: 190.2, gain: 0.68 };
+const SONGS: Record<Scene, Song> = { home: DAWN, nation: REALM, battle: CLASH, diplomacy: REALM, ending: DAWN, defeat: REALM };
 /** The scenes a game moves between: their songs are kept ready while it is played. */
 const PLAY: Scene[] = ['nation', 'battle', 'diplomacy'];
 const XFADE = 2.2;       // from one song to another
