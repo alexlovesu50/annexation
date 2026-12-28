@@ -57,7 +57,7 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
       <nav className="arms" aria-label={say(H.menu)} data-notr>
         {ORDER.map((id, i) => (
           <button key={id} className={'arm' + (id === lead ? ' lead' : '') + (id === 'go' && !going.length ? ' idle' : '')} style={{ animationDelay: `${i * 70}ms` }} onClick={() => press(id)}>
-            <img src={`/assets/home/arms-${id}.webp`} alt="" width={384} height={456} draggable={false} />
+            <img src={`/assets/home/arms-${id}.webp?2`} alt="" width={384} height={456} draggable={false} />
             <span className="ribbon"><b>{say(ARMS[id])}</b><small>{sub[id]}</small></span>
           </button>
         ))}
@@ -66,11 +66,13 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
       {open === 'learn' ? <Suspense fallback={null}><Handbook onClose={close} /></Suspense> : open && (
         <div className="modal-back" onClick={close}>
           <div className="modal homepanel" role="dialog" aria-label={say(ARMS[open])} onClick={(e) => e.stopPropagation()}>
-            <div className="hp-head"><img src={`/assets/home/arms-${open}.webp`} alt="" width={40} height={48} /><h3 className="grow" data-notr>{say(ARMS[open])}</h3><button className="small" onClick={close} aria-label="Close">✕</button></div>
+            <div className="hp-head"><img src={`/assets/home/arms-${open}.webp?2`} alt="" width={40} height={48} /><h3 className="grow" data-notr>{say(ARMS[open])}</h3><button className="small" onClick={close} aria-label="Close">✕</button></div>
+            <div className="hp-body">
             {open === 'go' && (going.length ? <Games list={going} games={games} /> : <><p data-notr>{say(H.goText)}</p><button className="primary" data-notr onClick={() => { close(); press('found'); }}>{say(ARMS.found)}</button></>)}
             {(open === 'found' || open === 'join') && <Enter kind={open} fresh={fresh} invited={invited} begin={begin} />}
             {open === 'me' && <><AccountBox />{account && going.length > 0 && <><h4>Your games</h4><Games list={going} games={games} /></>}</>}
             {open === 'past' && <Past games={games} />}
+            </div>
           </div>
         </div>
       )}
