@@ -50,8 +50,8 @@ export const ENDING: M = ['See the results', '결과 보기', 'Итоги игр
 export const HOWTO: M = ['How to play', '게임 방법', 'Как играть', '游戏玩法'];
 /** What plays outside of battle. */
 export const MOOD: Record<'calm' | 'grand', { name: M; about: M }> = {
-  calm: { name: ['Peaceful', '평화롭게', 'Спокойная', '平和'], about: ['Quiet harp, woodwinds and strings. Only battles bring stirring music.', '하프와 목관, 현악이 잔잔하게 흘러요. 전투 때만 박진감 있는 음악으로 바뀌어요.', 'Тихие арфа, дерево и струнные. Бурная музыка звучит только в бою.', '竖琴、木管与弦乐轻轻流淌，只有战斗时才转为激昂。'] },
-  grand: { name: ['Grand', '웅장하게', 'Величественная', '恢弘'], about: ['A full orchestra that changes between running the nation, diplomacy and battle.', '국가 운영, 외교, 전투마다 다른 오케스트라 음악이 나와요.', 'Полный оркестр: своя музыка для управления страной, дипломатии и боя.', '完整管弦乐，治国、外交、战斗各有乐曲。'] },
+  calm: { name: ['Peaceful', '평화롭게', 'Спокойная', '平和'], about: ['The main theme, with quiet harp, woodwinds and strings in between. Only battles bring stirring music.', '메인 테마 사이사이로 하프와 목관, 현악이 잔잔하게 흘러요. 전투 때만 박진감 있는 음악으로 바뀌어요.', 'Главная тема, а между ней тихие арфа, дерево и струнные. Бурная музыка звучит только в бою.', '主题曲之间，竖琴、木管与弦乐轻轻流淌，只有战斗时才转为激昂。'] },
+  grand: { name: ['Grand', '웅장하게', 'Величественная', '恢弘'], about: ['The main theme and a full orchestra that changes between running the nation, diplomacy and battle.', '메인 테마와 함께 국가 운영, 외교, 전투마다 다른 오케스트라 음악이 나와요.', 'Главная тема и полный оркестр: своя музыка для управления страной, дипломатии и боя.', '主题曲加完整管弦乐，治国、外交、战斗各有乐曲。'] },
 };
 /** Among the first to sign up: a badge, and a touch of gold in every game. */
 export const FOUNDER = {

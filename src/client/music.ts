@@ -1,5 +1,5 @@
 // Background music. The main title, "A New Dawn of Civilization", plays on the home screen and in the waiting room.
-// In the game: eleven pieces written for it (score and player in assets-src/audio/score, see public/assets/CREDITS.md). Running the nation, war and the negotiating table have two pieces each, which take
+// In the game "The Living Realm" leads: it opens every game and comes back between the others. The others: eleven pieces written for it (score and player in assets-src/audio/score, see public/assets/CREDITS.md). Running the nation, war and the negotiating table have two pieces each, which take
 // turns; the end of a game has one for the winner and one for everyone else. Whoever prefers peace and quiet (the
 // default) hears three calm pieces outside of battle instead, at the negotiating table too. Each file ends with the ring of the
 // hall, which sounds on over the next piece, so there is no seam. Sound starts only after the player's first click
@@ -8,18 +8,18 @@ export type Scene = 'home' | 'nation' | 'battle' | 'diplomacy' | 'ending' | 'def
 /** What plays: the scene's own music, or the calm pieces. */
 type Cue = Scene | 'calm';
 /** `length`: seconds of music, without the ring after it: when the next piece starts. */
-interface Track { file: string; length: number }
+interface Track { file: string; length: number; /** to bring louder recordings down to the rest */ gain?: number }
+const REALM: Track = { file: 'living-realm', length: 180.5, gain: 0.62 };
 const TRACKS: Record<Cue, Track[]> = {
-  home: [{ file: 'new-dawn', length: 182 }],
-  calm: [{ file: 'still-harbour', length: 156.84 }, { file: 'first-light', length: 140.822 }, { file: 'lamplight', length: 126.973 }],
-  nation: [{ file: 'archon-nation', length: 213.552 }, { file: 'open-country', length: 149.557 }],
+  home: [{ file: 'new-dawn', length: 182, gain: 0.76 }],
+  calm: [REALM, { file: 'still-harbour', length: 156.84 }, REALM, { file: 'first-light', length: 140.822 }, REALM, { file: 'lamplight', length: 126.973 }],
+  nation: [REALM, { file: 'archon-nation', length: 213.552 }, REALM, { file: 'open-country', length: 149.557 }],
   battle: [{ file: 'archon-battle', length: 100 }, { file: 'iron-tide', length: 109.642 }],
   diplomacy: [{ file: 'archon-diplomacy', length: 140.048 }, { file: 'long-table', length: 153.517 }],
   ending: [{ file: 'archon-ending', length: 91.039 }],
   defeat: [{ file: 'elegy', length: 114.649 }],
 };
 const LOOPS: Cue[] = ['home', 'calm', 'nation', 'battle', 'diplomacy'];   // the two endings play once
-const LEVEL: Partial<Record<Cue, number>> = { home: 0.76 };   // the title was mastered louder than the rest
 const XFADE = 2.2;       // scene change (battle cuts in faster)
 const AHEAD = 150;       // seconds of music kept scheduled
 
@@ -96,17 +96,18 @@ function startScene(next: Cue, buffer: AudioBuffer) {
   let at = now + 0.05, last = buffer, lastPiece = piece;
   const v: Voice = { gain: c.createGain(), passes: [] };
   v.gain.gain.setValueAtTime(0, now);
-  v.gain.gain.linearRampToValueAtTime(LEVEL[next] ?? 1, now + (from > 0 ? XFADE : 0.4));
+  v.gain.gain.linearRampToValueAtTime(1, now + (from > 0 ? XFADE : 0.4));
   v.gain.connect(master);
   voice = v; scene = next;
   /** Queue one piece from `from` seconds on, starting at `at`. */
   const queue = (b: AudioBuffer, n: number) => {
     const src = c.createBufferSource(), t = track(next, n), pass: Pass = { src, file: t.file, piece: n, began: at - from };
     src.buffer = b;
-    src.connect(v.gain);
+    const level = c.createGain(); level.gain.value = t.gain ?? 1;
+    src.connect(level).connect(v.gain);
     src.start(at, from);
     v.passes.push(pass);
-    src.onended = () => { v.passes = v.passes.filter((x) => x !== pass); src.buffer = null; prune(); };
+    src.onended = () => { level.disconnect(); v.passes = v.passes.filter((x) => x !== pass); src.buffer = null; prune(); };
     at += t.length - from; from = 0; last = b; lastPiece = n;
   };
   // Keep pieces queued on the audio clock well ahead: background tabs and phones throttle timers to about
@@ -127,6 +128,7 @@ function startScene(next: Cue, buffer: AudioBuffer) {
 /** The scene the game is in now; music follows it (after a short settle, so brief flickers do not switch). */
 let settle: number | undefined;
 export function setScene(next: Scene) {
+  if (next === 'home') place.clear();   // whichever game is entered next opens with its main music again
   asked = next; wanted = cueFor(next);
   clearTimeout(settle);
   settle = window.setTimeout(() => { if (prefs.on && ctx) void play(wanted); }, scene ? 1200 : 0);
