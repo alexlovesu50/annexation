@@ -2047,3 +2047,5 @@ html:not(.solid) .side .section { background: rgba(255, 255, 255, .045); border-
   .frost canvas { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); filter: saturate(1.45) brightness(.5); } .frost::after { content: ''; position: absolute; inset: 0; background: var(--satin), var(--frost-tint); }
   html:not(.solid) :is(.game > .topbar, .main > .side) { background: var(--satin), rgba(14, 22, 38, .88); } html.calm:not(.solid) :is(.game > .topbar, .main > .side) { background: var(--satin), rgba(22, 25, 31, .88); }
 }
+/* leaving a game: the screen darkens while the music recedes */
+html.leaving { background: #05070c; } html.leaving body { opacity: 0; transition: opacity .8s ease-in; pointer-events: none; }

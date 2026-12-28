@@ -11,4 +11,5 @@ Source, author, licence and URL for every third-party asset.
 - `home/earth-{wide,tall}.webp` — the Earth at daybreak on the home screen: made for this game by Claude (Anthropic) in code, from the Earth pictures listed here. Source: `assets-src/home`.
 - `audio/living-realm-2.m4a` — the main music in the game, "The Living Realm" (second version), made for this project by the developer with Suno (29 December 2026).
 - `audio/ah-ah-ah.m4a` — the battle music, "Ah ah ah", made for this project by the developer (29 December 2026).
+- `audio/triumph-of-civilization.m4a` — the victory music, "Triumph of Civilization", made for this project by the developer (29 December 2026).
 - `audio/dawn-of-our-reign.m4a` — the main title, "The Dawn of Our Reign", made for this project by the developer (29 December 2026).

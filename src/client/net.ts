@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { farewell } from './music';
 import { useEffect, useState } from 'react';
 import type { Action, GameState } from '../shared/types';
 import type { Glance } from '../shared/engine/glance';
@@ -209,7 +210,10 @@ export function leaveRoom() {
   const s = loadSession();
   if (s) rememberGame(s);
   try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch { /* ignore */ }
-  socket.disconnect(); current = null; me = null; location.href = location.pathname; }
+  // the screen darkens while the music recedes
+  document.documentElement.classList.add('leaving');
+  void farewell().then(() => { socket.disconnect(); current = null; me = null; location.href = location.pathname; });
+}
 export function rejoinLink() {
   const s = loadSession();
   return s ? `${location.origin}${location.pathname}?room=${s.roomId}&token=${s.token}` : '';

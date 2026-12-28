@@ -1,16 +1,29 @@
-// Background music: the game's own songs, and nothing else. "The Dawn of Our Reign" is the title: the home screen, the
-// waiting room and a victory. "The Living Realm" is the game itself, and "Ah ah ah" its battles. Each scene may get a song of
-// its own here later; scenes that share one play it on without a break. Sound starts only after the player's first click
-// (browsers block autoplay).
+// Background music: the game's own songs, and nothing else. "The Dawn of Our Reign" is the title: the home screen and the
+// waiting room. "The Living Realm" is the game itself, "Ah ah ah" its battles and "Triumph of Civilization" a victory. Each
+// scene may get a song of its own here; scenes that share one play it on without a break. Sound starts only after the
+// player's first click (browsers block autoplay).
 export type Scene = 'home' | 'nation' | 'battle' | 'diplomacy' | 'ending' | 'defeat';
 /** `length`: when the song starts over, in seconds (its last ring and a breath included). `gain`: brings songs to one loudness. */
 interface Song { file: string; length: number; gain: number }
 const DAWN: Song = { file: 'dawn-of-our-reign', length: 135.4, gain: 0.68 }, REALM: Song = { file: 'living-realm-2', length: 176.6, gain: 0.66 };
-const CLASH: Song = { file: 'ah-ah-ah', length: 190.2, gain: 0.68 };
-const SONGS: Record<Scene, Song> = { home: DAWN, nation: REALM, battle: CLASH, diplomacy: REALM, ending: DAWN, defeat: REALM };
+const CLASH: Song = { file: 'ah-ah-ah', length: 190.2, gain: 0.68 }, TRIUMPH: Song = { file: 'triumph-of-civilization', length: 122.6, gain: 0.74 };
+const SONGS: Record<Scene, Song> = { home: DAWN, nation: REALM, battle: CLASH, diplomacy: REALM, ending: TRIUMPH, defeat: REALM };
 /** The scenes a game moves between: their songs are kept ready while it is played. */
 const PLAY: Scene[] = ['nation', 'battle', 'diplomacy'];
-const XFADE = 2.2;       // from one song to another
+/** Going from one song to another, in seconds. The old one takes `out` to recede: it dulls as if a door closed on it and rings
+ *  on in the hall. `gap` after that began, the new one comes nearer over `come`: muffled first, then clear. */
+interface Move { out: number; gap: number; come: number }
+const FIRST: Move = { out: 0, gap: 0.05, come: 2.4 }, HUSHED: Move = { out: 1.2, gap: 0, come: 0 };
+function move(from: Song | undefined, to: Song): Move {
+  if (!from) return FIRST;
+  if (to === SONGS.battle) return { out: 2, gap: 0.7, come: 1.6 };        // drawn into it
+  if (from === SONGS.battle) return { out: 5, gap: 2.2, come: 5 };        // the smoke clears slowly
+  if (to === SONGS.ending) return { out: 2.6, gap: 1.7, come: 0.9 };      // a breath, then the triumph
+  return { out: 4, gap: 1.8, come: 4 };
+}
+const FAR = 380, NEAR = 19000;   // Hz let through: behind the door, and in the room
+const curve = (f: (x: number) => number) => Float32Array.from({ length: 65 }, (_, i) => f(i / 64));
+const RISE = curve((x) => Math.sin((x * Math.PI) / 2)), FALL = curve((x) => Math.cos((x * Math.PI) / 2));   // equal power
 const AHEAD = 150;       // seconds of music kept scheduled
 
 const KEY = 'annex.music';
@@ -21,8 +34,9 @@ export function musicPrefs(): Prefs {
 }
 
 interface Pass { src: AudioBufferSourceNode; began: number }
-interface Voice { song: Song; gain: GainNode; passes: Pass[]; timer?: number }
-let ctx: AudioContext | null = null, master: GainNode | null = null;
+interface Voice { song: Song; near: GainNode; door: BiquadFilterNode; far: GainNode; passes: Pass[]; timer?: number }
+let ctx: AudioContext | null = null, master: GainNode | null = null, hall: ConvolverNode | null = null, quiet = false;
+const level = () => (quiet ? 0 : prefs.vol);
 const buffers = new Map<string, AudioBuffer>(), loads = new Map<string, Promise<AudioBuffer | null>>();
 let voice: Voice | null = null;
 let prefs = musicPrefs();
@@ -33,8 +47,15 @@ function ensure() {
   if (ctx) return;
   ctx = new AudioContext();
   master = ctx.createGain();
-  master.gain.value = prefs.vol;
+  master.gain.value = level();
   master.connect(ctx.destination);
+  // the hall a song rings on in as it is left behind: two and a half seconds of dying, darkening echo
+  const n = Math.round(ctx.sampleRate * 2.6), echo = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = echo.getChannelData(ch); let soft = 0;
+    for (let i = 0; i < n; i++) { const t = i / n; soft += (Math.random() * 2 - 1 - soft) * (0.5 - 0.42 * t); d[i] = soft * Math.min(1, i / 900) * (1 - t) ** 3.2; }
+  }
+  hall = ctx.createConvolver(); hall.buffer = echo; hall.connect(master);
 }
 /** Load one piece (once); null if it fails, so a later call tries again. */
 function load(file: string): Promise<AudioBuffer | null> {
@@ -57,29 +78,43 @@ function prune() {
   for (const f of buffers.keys()) if (!keep.has(f)) { buffers.delete(f); loads.delete(f); }
 }
 
-/** Fade out what is playing and remember the place. */
-function leave() {
+/** Let what is playing recede, and remember the place. */
+function leave(m: Move) {
   if (!ctx || !voice) return;
   const old = voice, now = ctx.currentTime;
   const cur = [...old.passes].reverse().find((x) => x.began <= now);
   if (cur && wanted !== SONGS.home) place.set(old.song.file, Math.min(now - cur.began, old.song.length - 1));
   voice = null;
   clearTimeout(old.timer);
-  old.gain.gain.cancelScheduledValues(now);
-  old.gain.gain.setValueAtTime(old.gain.gain.value, now);
-  old.gain.gain.linearRampToValueAtTime(0, now + XFADE);
-  setTimeout(() => { for (const x of old.passes) try { x.src.stop(); } catch { /* done */ } old.gain.disconnect(); prune(); if (all) loadAllMusic(); }, (XFADE + 0.2) * 1000);
+  const f = old.door.frequency, open = Math.max(FAR, Math.min(NEAR, f.value));
+  f.cancelScheduledValues(now);
+  f.setValueAtTime(open, now);
+  f.exponentialRampToValueAtTime(FAR, now + m.out);
+  old.far.gain.setValueCurveAtTime(FALL, now, m.out);
+  if (hall) {
+    const send = ctx.createGain();   // most echo in the middle of the way out
+    send.gain.setValueAtTime(0, now);
+    send.gain.linearRampToValueAtTime(0.5, now + m.out * 0.4);
+    send.gain.linearRampToValueAtTime(0, now + m.out);
+    old.near.connect(send).connect(hall);
+  }
+  setTimeout(() => { for (const x of old.passes) try { x.src.stop(); } catch { /* done */ } old.near.disconnect(); old.door.disconnect(); old.far.disconnect(); prune(); if (all) loadAllMusic(); }, (m.out + 0.3) * 1000);
 }
 
 function start(song: Song, buffer: AudioBuffer) {
   if (!ctx || !master) return;
   const c = ctx, now = c.currentTime;
-  leave();
-  let from = place.get(song.file) ?? 0, at = now + 0.05;
-  const v: Voice = { song, gain: c.createGain(), passes: [] };
-  v.gain.gain.setValueAtTime(0, now);
-  v.gain.gain.linearRampToValueAtTime(song.gain, now + (from > 0 ? XFADE : 0.4));
-  v.gain.connect(master);
+  const m = move(voice?.song, song);
+  leave(m);
+  let from = place.get(song.file) ?? 0, at = now + m.gap;
+  const v: Voice = { song, near: c.createGain(), door: c.createBiquadFilter(), far: c.createGain(), passes: [] };
+  v.near.gain.setValueAtTime(0, now);
+  v.near.gain.setValueCurveAtTime(RISE.map((x) => x * song.gain), at, m.come);
+  v.door.type = 'lowpass'; v.door.Q.value = 0.4;
+  v.door.frequency.setValueAtTime(FAR * 1.6, now);
+  v.door.frequency.setValueAtTime(FAR * 1.6, at);
+  v.door.frequency.exponentialRampToValueAtTime(NEAR, at + m.come);
+  v.near.connect(v.door).connect(v.far).connect(master);
   voice = v;
   // Keep the song queued on the audio clock well ahead: background tabs and phones throttle timers to about
   // once a minute, so a timer that fires just before each seam would leave silence.
@@ -88,7 +123,7 @@ function start(song: Song, buffer: AudioBuffer) {
     while (at < c.currentTime + AHEAD) {
       const src = c.createBufferSource(), pass: Pass = { src, began: at - from };
       src.buffer = buffer;
-      src.connect(v.gain);
+      src.connect(v.near);
       src.start(at, from);
       v.passes.push(pass);
       src.onended = () => { v.passes = v.passes.filter((x) => x !== pass); src.buffer = null; };
@@ -105,20 +140,28 @@ export function setScene(next: Scene) {
   if (next === 'home') { place.clear(); all = false; }   // whichever game is entered next opens with its song from the start
   wanted = SONGS[next];
   clearTimeout(settle);
-  settle = window.setTimeout(() => { if (prefs.on && ctx) void play(wanted); }, voice ? 1200 : 0);
+  settle = window.setTimeout(() => { if (prefs.on && ctx) void play(wanted); }, voice ? 600 : 0);
 }
 
 export function setMusic(p: Partial<Prefs>) {
   prefs = { ...prefs, ...p };
   localStorage.setItem(KEY, JSON.stringify(prefs));
-  if (master && ctx) master.gain.setTargetAtTime(prefs.vol, ctx.currentTime, 0.1);
-  if (!prefs.on) leave(); else void begin();
+  if (master && ctx) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.1);
+  if (!prefs.on) leave(HUSHED); else void begin();
   listeners.forEach((f) => f());
 }
 /** Silence while the player speaks into the microphone; the choice in the settings is left alone. */
-export function hush(on: boolean) { if (master && ctx) master.gain.setTargetAtTime(on ? 0 : prefs.vol, ctx.currentTime, on ? 0.15 : 0.6); }
+export function hush(on: boolean) { quiet = on; if (master && ctx) master.gain.setTargetAtTime(level(), ctx.currentTime, on ? 0.15 : 0.6); }
 export const onMusic = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 
+/** On the way out of a game, which loads the page anew: the music recedes first. Resolves when it has. */
+export function farewell(): Promise<void> {
+  if (!voice || ctx?.state !== 'running') return Promise.resolve();
+  try { sessionStorage.setItem(CARRY, '1'); } catch { /* the next page waits for a tap */ }
+  leave({ out: 0.9, gap: 0, come: 0 });
+  return new Promise((done) => setTimeout(done, 850));
+}
+const CARRY = 'annex.sound';
 /** Load the song if needed and switch to it, unless another is wanted by then. */
 async function play(song: Song) {
   if (voice?.song === song) return;
@@ -149,11 +192,19 @@ export function armMusic() {
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, wake, { capture: true, passive: true });
   // Whoever leaves the game (Home, Back, another app or tab, a locked screen) leaves the music too: it stops at once and
   // goes on from the same bar when they come back. The audio clock stands still meanwhile, so nothing queued is lost.
-  const still = () => { if (ctx) void ctx.suspend().catch(() => {}); }, back = () => { if (ctx && !document.hidden) wake(); };
+  const still = () => { if (ctx) void ctx.suspend().catch(() => {}); };
+  const back = () => {
+    if (!ctx || document.hidden) return;
+    if (master && ctx.state !== 'running') { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(0, ctx.currentTime); master.gain.setTargetAtTime(level(), ctx.currentTime + 0.05, 0.5); }   // and comes back gently
+    wake();
+  };
   document.addEventListener('visibilitychange', () => (document.hidden ? still() : back()));
   window.addEventListener('pagehide', still);
   window.addEventListener('pageshow', back);
   document.addEventListener('freeze', still);
+  // back from a game: most browsers let the sound go on without another tap
+  try { if (!sessionStorage.getItem(CARRY)) return; sessionStorage.removeItem(CARRY); } catch { return; }
+  if (prefs.on) { ensure(); setTimeout(() => { if (ctx?.state === 'running' && !voice) void begin(); }, 400); }
 }
 /** For checking from the console: what is playing and queued. */
 (window as unknown as { __music: () => unknown }).__music = () => ({ song: voice?.song.file, wanted: wanted.file, state: ctx?.state, loaded: [...buffers.keys()], queue: voice?.passes.map((x) => +(x.began - (ctx?.currentTime ?? 0)).toFixed(1)) ?? [], on: prefs.on, vol: prefs.vol });
