@@ -10,6 +10,8 @@ import { UNITS, UNIT_ORDER } from '../shared/data';
 import { controlFill, diploColor, type MapMode } from './diplomap';
 import { siteOf, siteTime } from './sites';
 import { controlMap } from '../shared/engine/control';
+import { look as listen } from './land';
+import { overMap } from './globe/hearing';
 
 // terrain colours by natural deposit; richness makes the colour more vivid
 const DEPOSIT_FILL: Record<string, string[]> = {
@@ -159,6 +161,18 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
   const founders = useMemo(() => new Set(s.players.filter((p) => p.founder).map((p) => p.id)), [s.players]);
 
   const zoomed = vb.w < MAP.width * 0.4;
+
+  // the place in the middle is heard when zoomed in
+  const seen = useRef({ vb, tiles: s.tiles }); seen.current = { vb, tiles: s.tiles };
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const { vb: v, tiles } = seen.current;
+      if (!svgRef.current) return;
+      const { box, clear } = clearPart(svgRef.current), k = Math.max(v.w / box.width, v.h / box.height), y = v.y + v.h / 2 + ((clear.t + clear.b - box.height) / 2) * k;
+      listen(overMap(v.x + v.w / 2 + ((clear.l + clear.r - box.width) / 2) * k, y, (clear.b - clear.t) * k, Math.max(v.w / MAP.width, v.h / MAP.height), (t) => Object.values(tiles[t].cities).reduce((a, b) => a + b, 0)));
+    }, 250);
+    return () => { clearInterval(id); listen(null); };
+  }, []);
 
   return (
     <>

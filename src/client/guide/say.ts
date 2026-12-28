@@ -79,5 +79,7 @@ export const ORBIT = {
   later: ['in {t} turn(s) ({step})', '{t}턴 뒤 {step} 단계', 'через {t} ход. ({step})', '{t} 回合后（{step}）'] as M,
   steps: [['income', '수입', 'доход', '收入'], ['upkeep', '유지비', 'содержание', '维持'], ['purchase', '구매', 'закупки', '采购'], ['movement', '이동', 'движение', '移动'], ['combat', '전투', 'бой', '战斗'], ['further movement', '추가 이동', 'доп. движение', '追加移动'], ['regrouping', '재정비', 'перегруппировка', '整备']] as M[],
 };
+export const SETTING_LAND: M = ['Sounds of the land', '지도 가까이의 소리', 'Звуки местности', '大地的声音'];
+export const SETTING_LAND_TEXT: M = ['Zoom in on the map and the music steps back: people in a city, birds over open land, waves at sea.', '지도를 확대하면 음악이 잦아들고 그곳의 소리가 들려요. 도시는 사람들, 빈 땅은 새와 바람, 바다는 파도예요.', 'Приблизьте карту, и музыка отступит: в городе слышны люди, над землёй птицы, в море волны.', '放大地图时音乐会退后，传来当地的声音：城市的人群、旷野的鸟鸣、海上的波浪。'];
 export const SETTING: M = ['Turn reports by the chief of staff', '비서실장의 턴 보고', 'Доклады главы аппарата', '幕僚长的回合汇报'];
 export const SETTING_TEXT: M = ['A short card on top of the Command tab: what changed this turn, why, and where to act.', '명령 탭 맨 위의 짧은 카드로 이번 턴에 달라진 점과 이유, 할 일을 알려줘요.', 'Короткая карточка вверху вкладки «Штаб»: что изменилось, почему и что делать.', '“指挥”标签顶部的简短卡片：本回合的变化、原因与应对。'];

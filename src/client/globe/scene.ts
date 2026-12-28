@@ -44,6 +44,8 @@ import type { EarthImages } from './assets';
 import type { Hit } from '../holdings';
 import { cityModel, cityRoom, styleOf } from './cities';
 import { TEX_H, TEX_W } from './paint';
+import { look } from '../land';
+import { overGlobe } from './hearing';
 
 const markerScale = (t: number) => Math.max(0.6, Math.min(1.35, 0.55 + Math.sqrt(TILES[t].area) * 0.45));
 /** Ships are drawn to one scale on every sea, so that a kind is known by its size. */
@@ -594,7 +596,7 @@ export class GlobeScene {
         obj.scale.multiplyScalar(size);
         orient(obj, pos.multiplyScalar(LIFT + POOL), east);
         const l = stood.get(owner), disc: Site = { x: p.x, y: p.y, r, rim: r * RIM * 1.4, ground: TILES[t].kind === 'sea' ? undefined : groundUnder(obj) ?? obj.userData.ground ?? C.meadow }; if (l) l.push(disc); else stood.set(owner, [disc]);
-        obj.userData = { hit, tile: t, reach: r };
+        obj.userData = { hit, tile: t, reach: r, n: d.n };
         const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position);
         this.facilities.add(obj);
         if (d.n !== undefined) this.sign(badge(d.n, colors[owner] ?? '#888', capitals[t] === owner, view.laurels?.includes(owner)), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit, capitals[t] === owner, view.laurels?.includes(owner));
@@ -951,6 +953,7 @@ export class GlobeScene {
     this.loop();
   }
 
+  private listened = 0;
   private loop = () => {
     if (this.opening) return;
     this.raf = requestAnimationFrame(this.loop);
@@ -979,6 +982,7 @@ export class GlobeScene {
     this.updateView(dist);
     this.follow(dist);
     this.ground.tick(time, dist);
+    if (now > this.listened + 220) { this.listened = now; look(overGlobe(dist, this.view, this.host, this.facilities.children)); }
 
     for (let i = this.movers.length - 1; i >= 0; i--) {
       const m = this.movers[i];
@@ -1061,7 +1065,7 @@ export class GlobeScene {
   };
 
   dispose() {
-    this.gone = true;
+    this.gone = true; look(null);
     cancelAnimationFrame(this.raf);
     this.unwatch();
     this.unwatchContext();

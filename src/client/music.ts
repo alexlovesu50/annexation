@@ -28,15 +28,16 @@ const RISE = curve((x) => Math.sin((x * Math.PI) / 2)), SWELL = curve((x) => Mat
 const AHEAD = 150;       // seconds of music kept scheduled
 
 const KEY = 'annex.music';
-interface Prefs { on: boolean; vol: number }
+/** `land`: the sounds of the land (land.ts); left alone it goes with the music. */
+interface Prefs { on: boolean; vol: number; land?: boolean }
 export function musicPrefs(): Prefs {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? ''); if (typeof v.on === 'boolean' && typeof v.vol === 'number') return { on: v.on, vol: v.vol }; } catch { /* first time */ }
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? ''); if (typeof v.on === 'boolean' && typeof v.vol === 'number') return { on: v.on, vol: v.vol, land: typeof v.land === 'boolean' ? v.land : undefined }; } catch { /* first time */ }
   return { on: true, vol: 0.45 };
 }
 
 interface Pass { src: AudioBufferSourceNode; began: number }
 interface Voice { song: Song; near: GainNode; door: BiquadFilterNode; far: GainNode; passes: Pass[]; timer?: number }
-let ctx: AudioContext | null = null, master: GainNode | null = null, hall: ConvolverNode | null = null, quiet = false;
+let ctx: AudioContext | null = null, master: GainNode | null = null, songs: GainNode | null = null, hall: ConvolverNode | null = null, quiet = false;
 const level = () => (quiet ? 0 : prefs.vol);
 const buffers = new Map<string, AudioBuffer>(), loads = new Map<string, Promise<AudioBuffer | null>>();
 let voice: Voice | null = null;
@@ -50,13 +51,15 @@ function ensure() {
   master = ctx.createGain();
   master.gain.value = level();
   master.connect(ctx.destination);
+  songs = ctx.createGain();   // all music goes through here, so it can step back behind the sounds of the land
+  songs.connect(master);
   // the hall a song rings on in as it is left behind: two and a half seconds of dying, darkening echo
   const n = Math.round(ctx.sampleRate * 2.6), echo = ctx.createBuffer(2, n, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = echo.getChannelData(ch); let soft = 0;
     for (let i = 0; i < n; i++) { const t = i / n; soft += (Math.random() * 2 - 1 - soft) * (0.5 - 0.42 * t); d[i] = soft * Math.min(1, i / 900) * (1 - t) ** 3.2; }
   }
-  hall = ctx.createConvolver(); hall.buffer = echo; hall.connect(master);
+  hall = ctx.createConvolver(); hall.buffer = echo; hall.connect(songs);
 }
 /** Load one piece (once); null if it fails, so a later call tries again. */
 function load(file: string): Promise<AudioBuffer | null> {
@@ -103,7 +106,7 @@ function leave(m: Move) {
 }
 
 function start(song: Song, buffer: AudioBuffer) {
-  if (!ctx || !master) return;
+  if (!ctx || !songs) return;
   const c = ctx, now = c.currentTime;
   const m = move(voice?.song, song);
   leave(m);
@@ -115,7 +118,7 @@ function start(song: Song, buffer: AudioBuffer) {
   v.door.frequency.setValueAtTime(FAR * 1.6, now);
   v.door.frequency.setValueAtTime(FAR * 1.6, at);
   v.door.frequency.exponentialRampToValueAtTime(NEAR, at + m.come);
-  v.near.connect(v.door).connect(v.far).connect(master);
+  v.near.connect(v.door).connect(v.far).connect(songs);
   voice = v;
   // Keep the song queued on the audio clock well ahead: background tabs and phones throttle timers to about
   // once a minute, so a timer that fires just before each seam would leave silence.
@@ -155,9 +158,24 @@ export function setMusic(p: Partial<Prefs>) {
 export function hush(on: boolean) { quiet = on; if (master && ctx) master.gain.setTargetAtTime(level(), ctx.currentTime, on ? 0.15 : 0.6); }
 export const onMusic = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 
+/** For the sounds of the land: the running sound engine and where to send them; null before the first tap. */
+export const sound = () => (ctx && master && ctx.state === 'running' ? { ctx, out: master } : null);
+export const landOn = () => prefs.land ?? prefs.on;
+/** The land is heard while the nation is run, not under a battle or an ending. */
+export const atPeace = () => wanted === SONGS.nation;
+let back = 0;
+/** The song steps back, to half at `k` = 1, and comes forward again. */
+export function stepBack(k: number) {
+  if (!ctx || !songs || (Math.abs(k - back) < 0.01 && (k === 0) === (back === 0))) return;
+  songs.gain.setTargetAtTime(1 - 0.5 * k, ctx.currentTime, k > back ? 0.5 : 0.9);
+  back = k;
+}
+
 /** On the way out of a game, which loads the page anew: the music recedes first. Resolves when it has. */
 export function farewell(): Promise<void> {
-  if (!voice || ctx?.state !== 'running') return Promise.resolve();
+  if (ctx?.state !== 'running') return Promise.resolve();
+  if (master) master.gain.setTargetAtTime(0, ctx.currentTime + 0.35, 0.16);   // the sounds of the land with it
+  if (!voice) return Promise.resolve();
   try { sessionStorage.setItem(CARRY, '1'); } catch { /* the next page waits for a tap */ }
   leave({ out: 0.9, gap: 0, come: 0 });
   return new Promise((done) => setTimeout(done, 850));
@@ -174,7 +192,7 @@ async function begin() {
   ensure();
   // not awaited: until the browser allows sound the promise stays open; what is queued meanwhile starts when it does
   if (ctx && ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => {});
-  await play(wanted);
+  if (prefs.on) await play(wanted);
   if (all) loadAllMusic();
 }
 /** In a game: fetch the songs of its other scenes in the background, so changing scene is instant. */
@@ -189,7 +207,7 @@ let armed = false;
 export function armMusic() {
   if (armed) return;
   armed = true;
-  const wake = () => { if (!document.hidden && prefs.on && (!voice || ctx?.state !== 'running')) void begin(); };
+  const wake = () => { if (!document.hidden && (prefs.on ? !voice || ctx?.state !== 'running' : landOn() && ctx?.state !== 'running')) void begin(); };
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, wake, { capture: true, passive: true });
   // Whoever leaves the game (Home, Back, another app or tab, a locked screen) leaves the music too: it stops at once and
   // goes on from the same bar when they come back. The audio clock stands still meanwhile, so nothing queued is lost.

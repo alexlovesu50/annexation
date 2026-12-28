@@ -11,7 +11,7 @@ import { OwnBadges } from './end/badges';
 import { DeleteAccount, PrivacyLink } from './Safety';
 import { Aides } from './guide/Inauguration';
 import { O } from './guide/office';
-import { HOWTO, SETTING, SETTING_TEXT, say } from './guide/say';
+import { HOWTO, SETTING, SETTING_LAND, SETTING_LAND_TEXT, SETTING_TEXT, say } from './guide/say';
 import { keep, useKept } from './guide/state';
 
 type Extra = { onHelp?: () => void; link?: string };
@@ -50,9 +50,13 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
             <span className="grow">{'Background music'}</span>
             <input type="checkbox" className="switch" checked={p.on} onChange={(e) => setMusic({ on: e.target.checked })} />
           </label>
-          <label className={'setrow' + (p.on ? '' : ' off')}>
+          <label className="setrow" data-notr>
+            <span className="grow">{say(SETTING_LAND)}<small className="muted">{say(SETTING_LAND_TEXT)}</small></span>
+            <input type="checkbox" className="switch" checked={p.land ?? p.on} onChange={(e) => setMusic({ land: e.target.checked })} />
+          </label>
+          <label className={'setrow' + (p.on || p.land ? '' : ' off')}>
             <span className="grow">{'Volume'}</span>
-            <input type="range" min={0} max={1} step={0.05} value={p.vol} disabled={!p.on} onChange={(e) => setMusic({ vol: +e.target.value })} />
+            <input type="range" min={0} max={1} step={0.05} value={p.vol} disabled={!p.on && !p.land} onChange={(e) => setMusic({ vol: +e.target.value })} />
             <b className="vol">{Math.round(p.vol * 100)}%</b>
           </label>
         </section>
