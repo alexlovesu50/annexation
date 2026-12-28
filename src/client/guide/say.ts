@@ -48,6 +48,16 @@ export const FINISHED: M = ['Finished games', '끝난 게임', 'Закончен
 export const HOME: M = ['Home', '홈으로', 'На главную', '返回主页'];
 export const ENDING: M = ['See the results', '결과 보기', 'Итоги игры', '查看结果'];
 export const HOWTO: M = ['How to play', '게임 방법', 'Как играть', '游戏玩法'];
+/** What plays outside of battle. */
+export const MOOD: Record<'calm' | 'grand', { name: M; about: M }> = {
+  calm: { name: ['Peaceful', '평화롭게', 'Спокойная', '平和'], about: ['Quiet harp, woodwinds and strings. Only battles bring stirring music.', '하프와 목관, 현악이 잔잔하게 흘러요. 전투 때만 박진감 있는 음악으로 바뀌어요.', 'Тихие арфа, дерево и струнные. Бурная музыка звучит только в бою.', '竖琴、木管与弦乐轻轻流淌，只有战斗时才转为激昂。'] },
+  grand: { name: ['Grand', '웅장하게', 'Величественная', '恢弘'], about: ['A full orchestra that changes between running the nation, diplomacy and battle.', '국가 운영, 외교, 전투마다 다른 오케스트라 음악이 나와요.', 'Полный оркестр: своя музыка для управления страной, дипломатии и боя.', '完整管弦乐，治国、外交、战斗各有乐曲。'] },
+};
+/** Among the first to sign up: a badge, and a touch of gold in every game. */
+export const FOUNDER = {
+  name: ['Founding member', '창립 멤버', 'Участник-основатель', '创始成员'], no: ['Founding member No. {n}', '창립 멤버 {n}번', 'Участник-основатель № {n}', '创始成员 第{n}号'],
+  about: ['One of the first to join. In games your name and capital carry a touch of gold.', '가장 먼저 함께한 분이에요. 게임에서 이름과 수도가 금빛으로 빛나요.', 'Один из первых. В играх ваше имя и столица отмечены золотом.', '最早加入的玩家之一，游戏中你的名字和首都会泛着金光。'],
+} satisfies Record<string, M>;
 export const CAPITAL: M = ['Capital', '수도', 'Столица', '首都'];
 export const FORECAST: { now: M; next: M; sky: Record<'haze' | 'overcast' | 'rain' | 'storm' | 'fog' | 'snow', M> } = {
   now: ['Weather this turn: {sky}', '이번 턴 날씨: {sky}', 'Погода в этот ход: {sky}', '本回合天气：{sky}'],

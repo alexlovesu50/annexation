@@ -867,7 +867,6 @@ export const WORDS: Record<string, string> = {
   "Volume": "音量",
   "Language": "语言",
   "Settings": "设置",
-  "Changes with the scene: running the nation, battle, diplomacy, the end of the game.": "随场景变化：治国、战斗、外交、终局。",
   "World power standing": "世界强国地位",
   "Culture, science, diplomacy, the economy or arms alone do not make the leading nation. Every road below also needs both of these:": "仅靠文化、科学、外交、经济或军力之一，成不了领先国家。以下每条路线还需同时满足：",
   "Economy: first, or second within 30% of the first": "经济：第一，或第二且与第一差距在 30% 以内",

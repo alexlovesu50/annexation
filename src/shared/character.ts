@@ -24,6 +24,9 @@ export function characterOf(t: Traits): CharacterId {
   return t.social >= 50 ? 'dealmaker' : 'statesman';
 }
 
+/** The first so many people to open an account are founding members, for good: numbered, with a badge and a touch of gold in play. */
+export const FOUNDERS = 100;
+
 const LAST = 20;
 export interface Career { games: number; wins: number; war: number; trust: number; social: number; badges: Partial<Record<BadgeId, number>>; last: GameRecord[] }
 export const newCareer = (): Career => ({ games: 0, wins: 0, war: 0, trust: 0, social: 0, badges: {}, last: [] });

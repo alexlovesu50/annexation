@@ -666,7 +666,6 @@ export const KO: Record<string, string> = {
   "Volume": "음량",
   "Language": "언어",
   "Settings": "설정",
-  "Changes with the scene: running the nation, battle, diplomacy, the end of the game.": "장면에 따라 바뀌어요: 국가 운영, 전투, 외교, 게임 종료.",
   "World power standing": "강대국 요건",
   "Culture, science, diplomacy, the economy or arms alone do not make the leading nation. Every road below also needs both of these:": "문화·과학·외교·경제·군사 하나만으로는 세계 1위가 될 수 없어요. 아래 모든 승리에는 이 두 가지가 함께 필요해요:",
   "Economy: first, or second within 30% of the first": "경제력: 1위, 또는 1위와 30% 미만 차이의 2위",

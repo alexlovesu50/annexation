@@ -156,6 +156,8 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
     return m;
   }, [s.players, s.units]);
 
+  const founders = useMemo(() => new Set(s.players.filter((p) => p.founder).map((p) => p.id)), [s.players]);
+
   const zoomed = vb.w < MAP.width * 0.4;
 
   return (
@@ -261,6 +263,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
                 </g>);
             });
           }
+          if (founders.has(capitals.get(t.id) ?? '')) items.push(<circle key="fd" cx={t.x - 15} cy={t.y - 5} r={6.6} fill="#0b1220cc" stroke="#e8c56a" strokeWidth={1.1} strokeDasharray="2.4 .9" />);
           if (capitals.has(t.id)) items.push(<text key="cap" x={t.x - 15} y={t.y - 1.5} fontSize={10} textAnchor="middle" fill={colors[capitals.get(t.id)!]} stroke="#000" strokeWidth={0.4}>★</text>);
           if (battleTiles.has(t.id)) items.push(<text key="b" x={t.x - 9} y={t.y + 9} fontSize={9}>⚔</text>);
           if (nukeTiles.has(t.id)) items.push(<text key="n" x={t.x + 8} y={t.y - 6} fontSize={8} fill="#facc15">☢</text>);

@@ -259,6 +259,7 @@ export interface Player {
   brief?: Brief;                   // the chief of staff's report for this turn (engine/brief.ts)
   deeds?: Partial<Record<DeedKey, number>>;   // what it did, counted for the end of the game (engine/annals.ts); secret until then
   card?: PlayerCard;               // how the person behind it has played so far, if they have an account
+  founder?: number;                // founding member number, for the first people to open an account (looks only)
 }
 export type DeedKey = 'attacks' | 'held' | 'missiles' | 'nukes' | 'tests' | 'spy' | 'speeches' | 'visits' | 'sats' | 'signed' | 'broke' | 'betrayed' | 'defied' | 'trades';
 export type StandingKey = 'econ' | 'arms' | 'land' | 'people' | 'culture' | 'science' | 'world';

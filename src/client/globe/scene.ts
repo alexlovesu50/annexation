@@ -175,9 +175,12 @@ export class GlobeScene {
     this.labelKey = '';
   }
   /** The capitals' names: gold, marked, and the first to find room. */
-  setCapitals(tiles: number[], word: string) {
+  setCapitals(tiles: number[], word: string, founders: number[] = []) {
     for (const L of this.labels) {
-      const cap = tiles.includes(L.tile), tag = L.el.querySelector('em');
+      const cap = tiles.includes(L.tile), gold = founders.includes(L.tile), motes = L.el.querySelector('.gmotes');
+      // a founding member's: a gilded sign, and specks of gold drifting up from it
+      if (gold !== !!motes) { L.el.classList.toggle('founder', gold); motes?.remove(); if (gold) { const m = document.createElement('span'); m.className = 'gmotes'; m.innerHTML = '<i></i><i></i><i></i><i></i><i></i>'; L.el.append(m); } }
+      const tag = L.el.querySelector('em');
       if (cap === !!L.cap && (!cap || tag?.textContent === word)) continue;
       L.cap = cap; tag?.remove(); L.el.classList.toggle('cap', cap);
       if (cap) { const e = document.createElement('em'); e.textContent = word; L.el.prepend(e); }
@@ -495,7 +498,7 @@ export class GlobeScene {
   /** The landmarks standing on the map (great works of architecture). Call before setFacilities. */
   setLandmarks(m: Record<number, { owner: string; design: LandmarkId }[]>) { this.marks = m; }
 
-  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: (Nuke & { nuclear?: boolean })[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}, pads: Record<number, string> = {}) {
+  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: (Nuke & { nuclear?: boolean })[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number; laurels?: string[] } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}, pads: Record<number, string> = {}) {
     const key = JSON.stringify([this.marks, tiles.map((t) => [t.cultural, t.marine, t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors, pads]);
     if (key === this.facKey) return;
     this.facKey = key;
@@ -592,7 +595,7 @@ export class GlobeScene {
         obj.userData = { hit, tile: t, reach: r };
         const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position);
         this.facilities.add(obj);
-        if (d.n !== undefined) this.sign(badge(d.n, colors[owner] ?? '#888', capitals[t] === owner), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit, capitals[t] === owner);
+        if (d.n !== undefined) this.sign(badge(d.n, colors[owner] ?? '#888', capitals[t] === owner, view.laurels?.includes(owner)), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit, capitals[t] === owner, view.laurels?.includes(owner));
         const rd = radarOf.get(obj);
         if (rd) {
           const [mx, my] = vecToMap(pos), { rig, beam } = rigRadar(obj, rd.dish, mx, my, rd.site, view.radarTier, rd.site.owner === view.me);
@@ -616,8 +619,8 @@ export class GlobeScene {
     for (const p of pools.values()) p.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
   }
   /** A count that keeps a readable size on screen at any zoom. */
-  private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit, capital = false) {
-    b.material = cityBadgeMat(b.material); b.scale.setScalar(capital ? 0.038 : 0.026); if (capital) b.renderOrder = 11; b.position.copy(at);
+  private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit, capital = false, laurel = false) {
+    b.material = cityBadgeMat(b.material); b.scale.setScalar(capital ? (laurel ? 0.049 : 0.038) : 0.026); if (capital) b.renderOrder = 11; b.position.copy(at);
     b.userData = { hit, tile, reach: 0.001, flat: b.scale.x }; this.facilities.add(b);
   }
 

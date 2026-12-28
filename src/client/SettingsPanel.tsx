@@ -2,7 +2,7 @@
 import { Glide } from './motion';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { musicPrefs, onMusic, setMusic } from './music';
+import { musicPrefs, onMusic, setMusic, type Mood } from './music';
 import { LANGS, getLang, setLang } from './i18n';
 import { setGlass, setTheme, useGlass, useTheme } from './theme';
 import { RejoinLink } from './RejoinLink';
@@ -10,7 +10,7 @@ import { useAccount } from './account';
 import { DeleteAccount, PrivacyLink } from './Safety';
 import { Aides } from './guide/Inauguration';
 import { O } from './guide/office';
-import { HOWTO, SETTING, SETTING_TEXT, say } from './guide/say';
+import { HOWTO, MOOD, SETTING, SETTING_TEXT, say } from './guide/say';
 import { keep, useKept } from './guide/state';
 
 type Extra = { onHelp?: () => void; link?: string };
@@ -46,9 +46,15 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
         <section>
           <h4>🎵 {'Music'}</h4>
           <label className="setrow">
-            <span className="grow">{'Background music'}<small className="muted">{'Changes with the scene: running the nation, battle, diplomacy, the end of the game.'}</small></span>
+            <span className="grow">{'Background music'}</span>
             <input type="checkbox" className="switch" checked={p.on} onChange={(e) => setMusic({ on: e.target.checked })} />
           </label>
+          <div className={'setmood' + (p.on ? '' : ' off')} data-notr>
+            <Glide className="seg">
+              {(['calm', 'grand'] as Mood[]).map((m) => <button key={m} aria-pressed={p.mood === m} disabled={!p.on} className={p.mood === m ? 'on' : ''} onClick={() => setMusic({ mood: m })}>{say(MOOD[m].name)}</button>)}
+            </Glide>
+            <small className="muted">{say(MOOD[p.mood].about)}</small>
+          </div>
           <label className={'setrow' + (p.on ? '' : ' off')}>
             <span className="grow">{'Volume'}</span>
             <input type="range" min={0} max={1} step={0.05} value={p.vol} disabled={!p.on} onChange={(e) => setMusic({ vol: +e.target.value })} />

@@ -1955,3 +1955,16 @@ details.more:not([open]) { gap: 0; }
 .taxrow .ratehead { gap: 8px; justify-content: flex-start; } .taxrow .ratehead span { font-weight: 600; } .taxrow .ratehead span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 3px; background: var(--tax); } .taxrow .ratehead b { min-width: 58px; text-align: right; }
 .rategain { margin-left: auto; color: var(--muted, #94a3b8); font-variant-numeric: tabular-nums; }
 .taxes h4 { margin: 12px 0 4px; font-size: 13px; } .taxes .kv { grid-template-columns: 1fr auto; } .taxes .good { color: #4ade80; } .taxes .kv b { text-align: right; font-variant-numeric: tabular-nums; }
+/* ---- founding members: a touch of gold ---- */
+.setmood { padding: 2px 0 8px; } .setmood.off { opacity: .45; } .setmood small { display: block; margin-top: 6px; line-height: 1.45; }
+.foundername { color: #f3d58c; font-weight: 700; }
+.medal.founder { overflow: hidden; vertical-align: -3px; box-shadow: 0 0 6px #e9b94966; }
+.medal.founder::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(115deg, transparent 38%, #fff9 50%, transparent 62%); transform: translateX(-110%); animation: gleam 6s ease-in-out infinite; } @keyframes gleam { 0%, 62% { transform: translateX(-110%); } 88%, 100% { transform: translateX(110%); } }
+.founderrow { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 10px 12px; border: 1px solid #e9c46a55; border-radius: 10px; background: #e9c46a12; } .founderrow > span:last-child { display: grid; gap: 2px; min-width: 0; } .founderrow small { line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.lg-item .medal.founder { margin-left: 4px; } .section h3 .medal.founder { margin-left: 6px; } .ch-who .medal { flex: none; }
+.glabel.founder { color: #ffe3a0; } .glabel.founder em { padding: 2px 9px; gap: 0; border-radius: 9px; color: #2b1d04; text-shadow: none; background: linear-gradient(100deg, #b98a35, #f5dfa0 45%, #d1a450 70%, #f0d48c); box-shadow: 0 0 9px #f0c45c80, 0 1px 3px #000a; } .glabel.founder em::before, .glabel.founder em::after { display: none; }
+.gmotes { position: absolute; left: 50%; bottom: 40%; width: 0; height: 0; pointer-events: none; } .gmotes i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #ffe6a6; box-shadow: 0 0 6px 1px #f7c65a; opacity: 0; animation: gmote 4.5s linear infinite; }
+.gmotes i:nth-child(1) { left: -34px; } .gmotes i:nth-child(2) { left: -15px; animation-delay: 1.7s; width: 3px; height: 3px; } .gmotes i:nth-child(3) { left: 5px; animation-delay: .8s; } .gmotes i:nth-child(4) { left: 22px; animation-delay: 2.7s; width: 3px; height: 3px; } .gmotes i:nth-child(5) { left: 37px; animation-delay: 3.5s; }
+@keyframes gmote { 0% { transform: none; opacity: 0; } 18% { opacity: .95; } 100% { transform: translate(6px, -46px) scale(.5); opacity: 0; } }
+@media (pointer: coarse) { .gmotes i:nth-child(n+4) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .medal.founder::after, .gmotes i { animation: none; } }

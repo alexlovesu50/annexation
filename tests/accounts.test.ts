@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { FOUNDERS } from '../src/shared/character';
 import { createAccounts } from '../src/server/accounts';
 
 const file = () => join(mkdtempSync(join(tmpdir(), 'annex-acc-')), 'accounts.json');
@@ -35,6 +36,28 @@ describe('accounts', () => {
     const r = a.login('good_id', 'longenough', [], 'ip');
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/Too many/);
+  });
+
+  it('numbers the first hundred people for good, those from before the badge in the order they came', () => {
+    const f = file(), a = createAccounts(f);
+    const no = (x: ReturnType<typeof a.register>) => (x.ok ? x.me.founder : 'failed');
+    const one = a.register('first_1', 'password1', []);
+    expect([no(one), no(a.register('second_2', 'password1', []))]).toEqual([1, 2]);
+    expect(one.ok && a.founderOf(a.keyOf(one.token) ?? undefined)).toBe(1);
+    // a number goes with its account and is not handed out again
+    if (one.ok) a.remove(one.token, 'password1', 'ip');
+    expect(no(a.register('third_3', 'password1', []))).toBe(3);
+    // accounts opened before there was a badge
+    const old = JSON.parse(readFileSync(f, 'utf8')); delete old.founders;
+    for (const u of Object.values(old.users) as { founder?: number; created: number; name: string }[]) { delete u.founder; u.created = u.name === 'third_3' ? 1 : 2; }
+    writeFileSync(f, JSON.stringify(old));
+    const b = createAccounts(f);
+    expect(no(b.login('third_3', 'password1', [], 'ip'))).toBe(1);
+    expect(no(b.login('second_2', 'password1', [], 'ip'))).toBe(2);
+    // the hundredth is the last
+    const full = JSON.parse(readFileSync(f, 'utf8')); full.founders = FOUNDERS - 1; writeFileSync(f, JSON.stringify(full));
+    const c = createAccounts(f);
+    expect([no(c.register('hundred', 'password1', [])), no(c.register('late_one', 'password1', []))]).toEqual([FOUNDERS, undefined]);
   });
 
   it('keeps the games list in step and forgets a session on sign-out', () => {

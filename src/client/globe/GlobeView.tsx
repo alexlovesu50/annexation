@@ -120,8 +120,8 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
   useEffect(() => {
     scene.current?.setLabels(TILES.filter((t) => t.kind === 'land').map((t) => { const p = placeParts(t.name); return { tile: t.id, text: p.main, sub: p.sub }; }));
   }, []);
-  const seats = s.players.flatMap((p) => (p.capitalTile != null && !p.capitalGeneral ? [p.capitalTile] : [])).sort().join();
-  useEffect(() => { scene.current?.setCapitals(seats ? seats.split(',').map(Number) : [], say(CAPITAL)); }, [seats]);
+  const seats = s.players.flatMap((p) => (p.capitalTile != null && !p.capitalGeneral ? [p.capitalTile + (p.founder ? 'f' : '')] : [])).sort().join();
+  useEffect(() => { const l = seats ? seats.split(',') : []; scene.current?.setCapitals(l.map((x) => parseInt(x, 10)), say(CAPITAL), l.filter((x) => x.endsWith('f')).map((x) => parseInt(x, 10))); }, [seats]);
   // while cities are being placed: how many a free territory holds and what it yields
   const siteKey = siteTime(s) ? s.tiles.map((t) => Object.values(t.cities).reduce((a, b) => a + b, 0)).join('') + JSON.stringify(s.tiles.map((t) => t.sources)) : '';
   useEffect(() => {
@@ -239,7 +239,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     g.setLandmarks(landmarkMap(s));
     g.setFacilities(s.tiles, colors, [...Object.values(s.nukes ?? {}).map((n) => ({ ...n, nuclear: true })), ...Object.values(s.missiles ?? {}).map((m) => ({ id: m.id, owner: m.owner, tile: m.tile, kind: (m.kind === 'ICBM' ? 'ICBM' : 'MRBM') as 'ICBM' | 'MRBM' }))],
       plantSites(s),
-      { me: me ?? null, radarTier: s.players.find((pl) => pl.id === me)?.tech?.radar ?? 0 },
+      { me: me ?? null, radarTier: s.players.find((pl) => pl.id === me)?.tech?.radar ?? 0, laurels: s.players.filter((pl) => pl.founder).map((pl) => pl.id) },
       Object.fromEntries(s.players.filter((pl) => pl.capitalTile != null).map((pl) => [pl.capitalTile, pl.id])),
       Object.fromEntries(s.players.flatMap((pl) => { const t = padOf(s, pl); return t === null ? [] : [[t, pl.id]]; })));
     g.setBattles(new Set(live.map((b) => b.tile)));

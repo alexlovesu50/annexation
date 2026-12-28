@@ -867,7 +867,6 @@ export const WORDS: Record<string, string> = {
   "Volume": "Громкость",
   "Language": "Язык",
   "Settings": "Настройки",
-  "Changes with the scene: running the nation, battle, diplomacy, the end of the game.": "Меняется по обстановке: управление страной, бой, дипломатия, конец игры.",
   "World power standing": "Место среди держав",
   "Culture, science, diplomacy, the economy or arms alone do not make the leading nation. Every road below also needs both of these:": "Одной культуры, науки, дипломатии, экономики или армии мало, чтобы стать ведущей страной. Каждый путь ниже требует ещё и этого:",
   "Economy: first, or second within 30% of the first": "Экономика: первая или вторая с отставанием до 30%",

@@ -1,6 +1,6 @@
 // What the badges, the character types and the traits are called, how a badge looks, and the card people see of each other.
 import { characterOf, TRAITS, type Badge, type BadgeId, type CharacterId, type PlayerCard, type Traits } from '../../shared/character';
-import { say, type M } from '../guide/say';
+import { FOUNDER, say, type M } from '../guide/say';
 
 type Metal = 'gold' | 'war' | 'peace' | 'wealth' | 'mind' | 'dark';
 export const BADGE: Record<BadgeId, { m: Metal; g: string; name: M; why: M }> = {
@@ -54,6 +54,19 @@ export function Medal({ id, size = 40, n }: { id: BadgeId; size?: number; n?: nu
     <span className={`medal ${b.m}`} style={{ width: size, height: size }} data-tip={say(b.name)} role="img" aria-label={say(b.name)}>
       <svg viewBox="0 0 24 24" width={size * 0.58} height={size * 0.58} fill="none" stroke="currentColor" strokeWidth={size < 30 ? 2 : 1.700} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={b.g} /></svg>
       {n !== undefined && n > 1 && <i>{n}</i>}
+    </span>
+  );
+}
+/** The founding member's medal: a star between two laurel branches, with a slow gleam. Nothing for anyone else. */
+export function Founder({ n, size = 16 }: { n?: number; size?: number }) {
+  if (!n) return null;
+  const name = say(FOUNDER.no, { n });
+  return (
+    <span className="medal gold founder" style={{ width: size, height: size }} data-tip={name} role="img" aria-label={name} data-notr>
+      <svg viewBox="0 0 24 24" width={size * 0.72} height={size * 0.72} fill="currentColor" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
+        <path d="M12 5.200l1.900 3.900 4.300.6-3.100 3 .7 4.200L12 14.900l-3.800 2 .7-4.200-3.100-3 4.300-.6z" strokeWidth="1" />
+        <path d="M4.200 6.500C1.800 12 4 18.500 10 20.800M19.800 6.500c2.400 5.500.2 12-5.800 14.300" fill="none" strokeWidth={size < 24 ? 2.200 : 1.600} strokeDasharray={size < 24 ? undefined : '3 1.300'} />
+      </svg>
     </span>
   );
 }

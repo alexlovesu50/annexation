@@ -59,12 +59,20 @@ function drawn(key: string, draw: (c: CanvasRenderingContext2D) => void) {
 }
 const disc = (c: CanvasRenderingContext2D, y: number, r: number, fill: string, line: string, w: number) => { c.beginPath(); c.arc(32, y, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = w; c.stroke(); };
 
-export function badge(n: number | string, color: string, capital = false) {
-  return drawn(n + color + capital, (c) => {
+/** `laurel`: the capital of a founding member, between two branches of gold. */
+export function badge(n: number | string, color: string, capital = false, laurel = false) {
+  return drawn(n + color + capital + laurel, (c) => {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     if (!capital) { disc(c, 34, 25, '#0b1220', color, 6); c.fillStyle = '#fff'; c.font = '800 32px Inter, sans-serif'; c.fillText(String(n), 32, 36); return; }
     // the seat of government: the same badge within a fine ring of old gold, a small star set into it
     const gold = c.createLinearGradient(8, 6, 56, 62); gold.addColorStop(0, '#f6e7b8'); gold.addColorStop(0.45, '#c9a254'); gold.addColorStop(0.7, '#a37c35'); gold.addColorStop(1, '#ecd595');
+    if (laurel) {
+      for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {
+        const a = Math.PI / 2 - side * (0.22 + i * 0.36), x = 32 + Math.cos(a) * 26.5, y = 35 + Math.sin(a) * 26.5;
+        for (const out of [1, -1]) { c.save(); c.translate(x, y); c.rotate(a - side * (Math.PI / 2 - out * 0.62)); c.beginPath(); c.ellipse(4, 0, 5.4 - i * 0.25, 2.1, 0, 0, Math.PI * 2); c.fillStyle = gold; c.strokeStyle = '#0a0e17'; c.lineWidth = 1.6; c.stroke(); c.fill(); c.restore(); }
+      }
+      c.translate(32, 34); c.scale(0.76, 0.76); c.translate(-32, -34);
+    }
     c.beginPath(); c.arc(32, 36, 26.6, 0, Math.PI * 2); c.fillStyle = 'rgba(8,11,18,.92)'; c.fill();
     c.beginPath(); c.arc(32, 36, 25, 0, Math.PI * 2); c.strokeStyle = gold; c.lineWidth = 2.8; c.stroke();
     disc(c, 36, 19.6, '#0b1220', color, 5);

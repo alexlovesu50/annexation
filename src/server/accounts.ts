@@ -3,13 +3,14 @@
 // Accounts live in one JSON file next to the rooms (the persistent disk when hosted).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { addGame, cardOf, newCareer, type Career, type GameRecord, type PlayerCard } from '../shared/character';
+import { addGame, cardOf, FOUNDERS, newCareer, type Career, type GameRecord, type PlayerCard } from '../shared/character';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export interface AccountGame { roomId: string; token: string; playerId: string; at: number; name?: string }
-interface Account { name: string; salt: string; hash: string; created: number; games: AccountGame[]; career?: Career }
-interface Store { users: Record<string, Account>; sessions: Record<string, { user: string; at: number }> }
-export interface Me { name: string; games: AccountGame[]; card?: PlayerCard; last?: GameRecord[] }
+interface Account { name: string; salt: string; hash: string; created: number; games: AccountGame[]; career?: Career; founder?: number }
+/** `founders`: how many founding member numbers were given out. A number is never given twice, even when an account goes. */
+interface Store { users: Record<string, Account>; founders?: number; sessions: Record<string, { user: string; at: number }> }
+export interface Me { name: string; games: AccountGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number }
 export type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
 
 const NAME = /^[A-Za-z0-9_가-힣]{3,20}$/;
@@ -47,6 +48,9 @@ export function createAccounts(file: string) {
     writeFileSync(file + '.tmp', JSON.stringify(store), { mode: 0o600 });
     renameSync(file + '.tmp', file);
   };
+  const welcome = (a: Account) => { if ((store.founders ??= 0) < FOUNDERS) a.founder = ++store.founders; };
+  // accounts older than the badge get their numbers in the order they were opened
+  if (store.founders === undefined && Object.keys(store.users).length) { Object.values(store.users).sort((a, b) => a.created - b.created).forEach(welcome); save(); }
   const fails = new Map<string, { n: number; until: number; at: number }>();
   const locked = (who: string) => (fails.get(who)?.until ?? 0) > Date.now();
   const failed = (who: string, max: number) => {
@@ -58,7 +62,7 @@ export function createAccounts(file: string) {
     if (f.n >= max) { f.until = now + LOCK_MS; f.n = 0; }
     fails.set(who, f);
   };
-  const me = (a: Account): Me => ({ name: a.name, games: a.games, card: cardOf(a.career), last: a.career?.last });
+  const me = (a: Account): Me => ({ name: a.name, games: a.games, card: cardOf(a.career), last: a.career?.last, founder: a.founder });
   const open = (key: string) => {
     const t = randomBytes(32).toString('hex'), old = Date.now() - SESSION_DAYS * 86_400_000;
     for (const [k, v] of Object.entries(store.sessions)) if (v.at < old) delete store.sessions[k];
@@ -81,6 +85,7 @@ export function createAccounts(file: string) {
       if (store.users[key]) return { ok: false, error: 'That ID is taken' };
       const salt = randomBytes(16).toString('hex');
       store.users[key] = { name, salt, hash: hashPw(password, salt), created: Date.now(), games: cleanGames(games) };
+      welcome(store.users[key]);
       const token = open(key);
       save();
       return { ok: true, token, me: me(store.users[key]) };
@@ -133,6 +138,8 @@ export function createAccounts(file: string) {
     keyOf: (token: unknown) => userOf(token),
     /** What others may see of how this person plays. */
     cardOf: (key: string | undefined) => (key ? cardOf(store.users[key]?.career) : undefined),
+    /** Their founding member number, if they were among the first. */
+    founderOf: (key: string | undefined) => (key ? store.users[key]?.founder : undefined),
     /** Adds a finished game to the person's career. */
     addGame(key: string, g: GameRecord) {
       const a = store.users[key];
