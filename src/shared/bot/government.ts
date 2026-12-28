@@ -9,6 +9,7 @@ import { canBuildCultural, CULTURAL_COST, INFLATION_TARGET, NEUTRAL_RATE, debtOf
 import { canPay, contested, money, ownCities, priceOf } from '../engine/helpers';
 import { styleOf, whim } from './personality';
 import { irradiated } from '../engine/blast';
+import { PLANS, TAX_IDS, taxesOf, taxesWere, type TaxPlan } from '../engine/taxes';
 
 const PRIORITY: Record<BotStyle, TechId[]> = {
   expansionist: ['industrialization', 'metallurgy', 'power_grid', 'banking', 'central_bank', 'rocketry', 'srbm', 'electromagnetism', 'composite_armor', 'radio', 'guided_missiles', 'naval_engineering'],
@@ -30,6 +31,11 @@ export function governmentFirst(s: GameState, p: Player, threatened: boolean): A
     const amt = money(10 * px);
     if (has(p, 'banking') && (p.fin?.defaultedUntil ?? 0) <= s.turn && f.issuedThisTurn === 0
       && yieldQuote(s, p, amt) < 9 && debtOf(p) + amt <= Math.max(amt, f.gdp * px * 2)) return { t: 'issueBonds', amount: amt };
+  }
+  // taxes: looked at every fourth turn, or at once when the streets or the borders are in trouble
+  if ((s.turn + (p.seat ?? 0)) % 4 === 0 || threatened || (p.soc?.approval ?? 55) < 42) {
+    const plan = PLANS[taxPlanFor(s, p, threatened)], now = taxesOf(p), was = taxesWere(p);
+    if (TAX_IDS.every((id) => now[id] === was[id]) && TAX_IDS.some((id) => plan[id] !== now[id])) return { t: 'setTaxes', rates: plan };
   }
   if (has(p, 'central_bank')) {
     // a simple rule: lean against inflation, defend a weak currency
@@ -54,6 +60,17 @@ export function governmentFirst(s: GameState, p: Player, threatened: boolean): A
     }
   }
   return null;
+}
+
+/** What to ask of the people: more in danger or debt while they still stand with the government, less before a vote it may lose. */
+export function taxPlanFor(s: GameState, p: Player, threatened: boolean): TaxPlan {
+  const style = styleOf(p), mood = p.soc?.approval ?? 55, vote = (p.soc?.nextElection ?? 99) - s.turn, calm = stabilityOf(p);
+  if (mood < 42 || calm < 45 || (vote <= 2 && mood < 54 && style !== 'dictator')) return 'low';
+  if (threatened && p.res.dev < 12 * priceOf(p)) return mood > 58 && calm > 60 ? 'war' : mood > 48 ? 'high' : 'standard';
+  if (debtOf(p) > finOf(p).gdp * priceOf(p) * 2 && mood > 50) return 'high';
+  if (style === 'merchant') return mood < 60 ? 'low' : 'standard';
+  if (style === 'dictator' || style === 'expansionist') return mood > 56 && calm > 62 ? 'high' : 'standard';
+  return 'standard';
 }
 
 /** What kind of country to become: temperament first, bent by how the nation stands in the world. */

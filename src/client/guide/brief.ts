@@ -16,7 +16,7 @@ import { alliesOf, relationOf } from '../../shared/engine/worldrules';
 import { placeName, t as tr } from '../i18n';
 import { bare, say, type M, type Vars } from './say';
 
-export interface Go { tab: 'command' | 'nation' | 'military' | 'economy' | 'science' | 'assembly' | 'trade' | 'chat'; el?: string; econ?: 'treasury' | 'bank' | 'markets' | 'energy'; tile?: number }
+export interface Go { tab: 'command' | 'nation' | 'military' | 'economy' | 'science' | 'assembly' | 'trade' | 'chat'; el?: string; econ?: 'treasury' | 'taxes' | 'bank' | 'markets' | 'energy'; tile?: number }
 /** `key`: what a standing item is about. Said again unchanged, it steps back (see `quieten`). */
 export interface Item { id: string; key?: string; icon: string; tone: 'bad' | 'warn' | 'good' | 'info'; w: number; text: string; why?: string; tip?: string; go?: Go }
 
@@ -57,10 +57,12 @@ export const WHY: Record<string, M> = {
   election: ['election result', '선거 결과', 'итоги выборов', '选举结果'],
   speech: ['your speech', '연설', 'ваша речь', '演讲'],
   pledge: ['promises to the public', '공약 이행 여부', 'обещания народу', '对民众的承诺'],
+  taxes: ['taxes', '세금 부담', 'налоги', '税负'],
   treaty: ['treaty renounced', '조약 파기', 'разрыв договора', '废除条约'],
 };
 /** What to do about it. */
 export const FIX: Record<string, { tip: M; go?: Go }> = {
+  taxes: { tip: ['Drop the food tax, and raise rates a little at a time.', '식료품세를 없애고, 세율은 조금씩 올리세요.', 'Отмените налог на еду и поднимайте ставки понемногу.', '取消食品税，税率逐步上调。'], go: { tab: 'economy', econ: 'taxes' } },
   prices: { tip: ['Borrow less and spread big purchases over several turns.', '돈을 덜 빌리고, 큰 구매는 여러 턴에 나눠서 하세요.', 'Меньше занимайте и делите крупные покупки на несколько ходов.', '减少借款，把大额采购分到几个回合。'], go: { tab: 'economy', econ: 'treasury' } },
   rate: { tip: ['Bring the policy rate back toward the middle.', '기준금리를 중간 수준으로 되돌리세요.', 'Верните ставку к среднему уровню.', '把政策利率调回中间水平。'], go: { tab: 'economy', econ: 'bank' } },
   war: { tip: ['A few turns of peace bring it down.', '몇 턴만 싸우지 않아도 내려가요.', 'Несколько мирных ходов её снизят.', '和平几个回合就会下降。'], go: { tab: 'assembly', el: '.section.treaties' } },
@@ -85,6 +87,7 @@ export const PUSH: Record<string, M> = {
   rush: ['buying more than you produce', '생산보다 많은 구매', 'закупки сверх выпуска', '采购超出产出'],
   energy: ['energy prices', '에너지 가격', 'цены на энергию', '能源价格'],
   tariffs: ['tariffs', '관세', 'пошлины', '关税'],
+  taxes: ['new taxes on sales', '오른 소비 관련 세금', 'новые налоги на покупки', '消费类税上调'],
 };
 /** Why a relation changed. Ours or theirs: the wording fits both. */
 export const REL: Record<string, M> = {

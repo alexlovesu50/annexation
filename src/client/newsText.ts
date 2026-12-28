@@ -13,7 +13,7 @@ const KIND: Record<string, Section> = {
   battle: 'war', mobilise: 'war', spy_caught: 'war', cyber_caught: 'war', cyber: 'war', sabotage: 'war', tech_theft: 'war',
   election: 'politics', censorship: 'politics', frenzy: 'politics', council: 'politics', speech: 'politics', visit: 'politics', pledge: 'politics', censure: 'politics', treaty: 'politics', referendum: 'politics',
   court_filed: 'politics', court_ruling: 'politics', court_complied: 'politics', court_defied: 'politics', path: 'politics',
-  gdp: 'economy', inflation: 'economy', tariff: 'economy', trade: 'economy', bonds: 'economy', default: 'economy', oil_price: 'economy', blackout: 'economy',
+  gdp: 'economy', taxes: 'economy', inflation: 'economy', tariff: 'economy', trade: 'economy', bonds: 'economy', default: 'economy', oil_price: 'economy', blackout: 'economy',
 };
 const ECO_CRISIS = new Set(['oil_shock', 'financial_crisis', 'investment', 'tech_boom', 'strike', 'discovery']);
 export function sectionOf(it: NewsItem): Section {
@@ -70,6 +70,8 @@ export function factOf(it: NewsItem, c: FactCtx): string {
       if (tag.includes('>')) { const [was, now] = tag.split('>'); return say(`With all votes counted the ruling party of ${A} held only ${n}%. Power passes from the ${c.party(was)} to the ${c.party(now)}.`, `${A} 총선 개표 결과 집권당의 득표율은 ${n}%에 그쳤다. 정권은 ${c.party(was)}에서 ${J(c.party(now), '으로', '로')} 넘어갔다.`); }
       return say(`With all votes counted the ruling party of ${A} took ${n}% and stays in office.`, `${A} 총선 개표 결과 집권당이 ${n}%를 얻어 정권을 지켰다.`);
     case 'gdp': return say(`The economy of ${A} ${n > 0 ? 'grew' : 'shrank'} by ${Math.abs(n)}% on the quarter before.`, `${A}의 경제 규모가 지난 분기보다 ${Math.abs(n)}% ${n > 0 ? '커졌다' : '줄었다'}.`);
+    case 'taxes': return tag === 'up' ? say(`Households and firms in ${A} pay the new, higher rates from this quarter.`, `${A}의 가계와 기업은 이번 분기부터 오른 세율로 세금을 낸다.`)
+      : say(`Households and firms in ${A} keep more of what they earn from this quarter.`, `${A}의 가계와 기업은 이번 분기부터 세금을 덜 낸다.`);
     case 'inflation': return say(`Prices in ${A} are rising at ${n}%.`, `${A}의 물가 상승률이 ${n}%를 기록했다.`);
     case 'hunger': return say(`Grain has run out in ${A} and more families go without meals.`, `${A}의 곡물이 바닥나 끼니를 잇지 못하는 가정이 늘고 있다.`);
     case 'migration': return n > 0 ? say(`About ${Math.round(n * 1000)},000 more people came to ${A} this quarter than left it.`, `이번 분기 ${A}에 들어온 사람이 떠난 사람보다 약 ${people(n)} 명 많았다.`)

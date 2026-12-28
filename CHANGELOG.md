@@ -12,6 +12,13 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.31 — Taxes (2026-12-28)
+- **7.31.0**: Money now comes from taxes, set one by one in Economy → Taxes: income, company, sales, food, fuel and property. Four ready-made levels (Low, Usual, High, Wartime) set them all at once. New rates count from the next income.
+  At the usual rates (20, 20, 10, 0, 20 and 1%) a nation collects what it did before. Each further point brings in less than the one before it, and past a peak nothing more.
+  What they cost: income and sales taxes cost the most approval; company tax slows growth over a year and lowers shares; sales, food and fuel taxes push prices up once when they rise; a food tax costs stability every turn; a property tax above 1% puts households behind on their loans. A sudden rise shakes stability once. A dear fuel tax saves energy. Low taxes win votes and let the economy grow.
+  Company tax brings in more in a boom, sales tax while the country is calm. The right minds taxes more than the left.
+  AI nations set their own: more in danger or debt while the public stands with them, less before a vote they may lose.
+
 ## 7.30 — Scenarios (2026-12-27)
 - **7.30.0**: The host picks how the world begins from five scenarios: Balance of power (the settings a new room has always had), Young nations (5 territories, 20 cities and 12 units each), Eve of war, Age of peace (no armies) and Crowded world (8 independent nations). Every number can still be changed under the detailed settings, where starting land is now set by how many territories hold 6, 4 or 2 cities.
   A nation whose capital has fallen no longer sees recruiting and buying.

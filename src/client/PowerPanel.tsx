@@ -87,7 +87,7 @@ export function nationPower(s: GameState, me: string): NationPower[] {
 interface Row { icon: IconName; label: string; tip: string; get: (n: NationPower) => number; fog?: boolean; fmt?: (n: NationPower) => string }
 const GROUPS: { title: string; icon: IconName; rows: Row[] }[] = [
   { title: 'Economy', icon: 'dev', rows: [
-    { icon: 'dev', label: 'Money / turn', tip: '2 per city on territory that is not contested. Pays for everything.', get: (n) => n.income.dev },
+    { icon: 'dev', label: 'Money / turn', tip: '2 per city on territory that is not contested, at the usual tax rates. Pays for everything.', get: (n) => n.income.dev },
     { icon: 'grain', label: 'Grain / turn', tip: 'From grain sources in city territory.', get: (n) => n.income.grain },
     { icon: 'iron', label: 'Iron / turn', tip: 'From iron sources in city territory.', get: (n) => n.income.iron },
     { icon: 'oil', label: 'Oil / turn', tip: 'From oil sources in city territory. Fuels aircraft, armour and moves.', get: (n) => n.income.oil },

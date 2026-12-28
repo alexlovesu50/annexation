@@ -22,21 +22,23 @@ import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
 import { BondAuctionView, BondBook, SectorMarkets } from './MarketPanels';
 import { BankPanel } from './BankPanel';
+import { TaxPanel } from './TaxPanel';
 import { StepNote } from './Pebbles';
 
 const OnlyInPurchase = ({ s, what }: { s: GameState; what: string }) => s.phase === 'econ_purchase' ? null : <StepNote phase="econ_purchase">{what}</StepNote>;
 
-export type EconView = 'treasury' | 'bank' | 'markets' | 'energy';
+export type EconView = 'treasury' | 'taxes' | 'bank' | 'markets' | 'energy';
 /** Economy tab: treasury (bonds, gold, central bank), banks and reserves, and the markets. */
 export function EconomyPanel({ s, p, view, setView }: { s: GameState; p: Player; view: EconView; setView: (v: EconView) => void }) {
   const buying = s.phase === 'econ_purchase';
   return (
     <>
       <Glide className="subtabs">
-        {([['treasury', 'treasury', 'Treasury'], ['bank', 'bank', 'Banks'], ['markets', 'chart', 'Markets'], ['energy', 'power', 'Energy']] as const).map(([k, ic, l]) => (
+        {([['treasury', 'treasury', 'Treasury'], ['taxes', 'collect', 'Taxes'], ['bank', 'bank', 'Banks'], ['markets', 'chart', 'Markets'], ['energy', 'power', 'Energy']] as const).map(([k, ic, l]) => (
           <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}><Icon n={ic} size={15} />{l}</button>))}
       </Glide>
-      <OnlyInPurchase s={s} what="Bonds, gold and shares are traded in the purchasing step. You can look around now." />
+      {view === 'taxes' && <TaxPanel s={s} p={p} />}
+      {view !== 'taxes' && <OnlyInPurchase s={s} what="Bonds, gold and shares are traded in the purchasing step. You can look around now." />}
       {view === 'treasury' && <Treasury s={s} p={p} buying={buying} />}
       {view === 'bank' && <BankPanel s={s} p={p} />}
       {view === 'energy' && <EnergyPanel s={s} p={p} />}
@@ -173,7 +175,7 @@ function InflationWhy({ s, p }: { s: GameState; p: Player }) {
   const d = inflationDrivers(s, p);
   const rows: [string, number][] = [
     ['Policy rate', d.rate], ['Borrowing this turn', d.borrowing], ['New money (bond buybacks)', d.money],
-    ['War spending', d.war], ['Weak currency', d.currency], ['Boom', d.boom], ['Household credit', d.credit], ['Buying beyond output', d.rush], ['Energy prices', d.energy], ['Tariffs', d.tariffs],
+    ['War spending', d.war], ['Weak currency', d.currency], ['Boom', d.boom], ['Household credit', d.credit], ['Buying beyond output', d.rush], ['Energy prices', d.energy], ['Tariffs', d.tariffs], ['New taxes on sales', d.taxes],
   ];
   return (
     <details className="more">

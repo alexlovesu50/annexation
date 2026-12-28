@@ -13,7 +13,7 @@ import { HELP } from './help';
 /** The pages where the work of a step is done, one tap away. */
 const PAGES: Partial<Record<Phase, { icon: IconName; label: string; go: Go }[]>> = {
   econ_upkeep: [{ icon: 'treasury', label: 'Treasury', go: { tab: 'economy', econ: 'treasury' } }, { icon: 'land', label: 'Armed forces', go: { tab: 'military' } }],
-  econ_purchase: [{ icon: 'science', label: 'Science', go: { tab: 'science' } }, { icon: 'treasury', label: 'Treasury', go: { tab: 'economy', econ: 'treasury' } },
+  econ_purchase: [{ icon: 'science', label: 'Science', go: { tab: 'science' } }, { icon: 'treasury', label: 'Treasury', go: { tab: 'economy', econ: 'treasury' } }, { icon: 'collect', label: 'Taxes', go: { tab: 'economy', econ: 'taxes' } },
     { icon: 'power', label: 'Energy', go: { tab: 'economy', econ: 'energy' } }, { icon: 'trade', label: 'Trade', go: { tab: 'trade' } }],
   mil_move: [{ icon: 'land', label: 'Armed forces', go: { tab: 'military' } }, { icon: 'globe', label: 'International', go: { tab: 'assembly' } }],
 };

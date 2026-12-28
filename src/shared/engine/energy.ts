@@ -7,6 +7,7 @@
 import { has } from '../tech';
 import type { Energy, GameState, Player, PlantKind } from '../types';
 import { activeHumans, check, getPlayer, log, money, news, pay, priceOf } from './helpers';
+import { fuelThrift } from './taxes';
 import { finOf, nominalGdp, stabilityOf, steady } from './finance';
 
 export const OIL_BASE = 1.2;
@@ -27,7 +28,7 @@ export function energyOf(p: Player): Energy {
   return p.energy;
 }
 /** Energy the economy needs this turn. */
-export const energyDemand = (p: Player) => r2(0.12 * finOf(p).gdp * (has(p, 'industrialization') ? 1.15 : 1) * (p.soc?.mobilised ? 1.1 : 1));
+export const energyDemand = (p: Player) => r2(0.12 * finOf(p).gdp * (has(p, 'industrialization') ? 1.15 : 1) * (p.soc?.mobilised ? 1.1 : 1) * fuelThrift(p));
 /** Share of solar and wind output the weather allows over the nation's cities. */
 export function weatherFactor(s: GameState, p: Player) {
   let n = 0, k = 0;

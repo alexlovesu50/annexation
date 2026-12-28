@@ -1,13 +1,15 @@
-/** The policy rate: drag for a rough value, − and + for the exact one. The number follows the hand at once;
+/** A rate (the policy rate, or a tax): drag for a rough value, − and + for the exact one. The number follows the hand at once;
  *  the server (and with it the whole screen) hears of it only when the hand rests. */
 import { useEffect, useRef, useState } from 'react';
 import { say, type M } from './guide/say';
 
-const MIN = 0, MAX = 15, STEP = 0.25, REST = 450;
+const REST = 450;
 const LESS: M = ['Lower by 0.25', '0.25 내리기', 'Ниже на 0,25', '降低 0.25'];
 const MORE: M = ['Raise by 0.25', '0.25 올리기', 'Выше на 0,25', '提高 0.25'];
 
-export function RateSlider({ value, disabled, tip, onSet }: { value: number; disabled: boolean; tip: string; onSet: (rate: number) => Promise<boolean> }) {
+interface Spec { min: number; max: number; step: number; name: string; less: string; more: string; show: (v: number) => string; note?: (v: number) => string }
+export function RateSlider({ value, disabled, tip, onSet, spec }: { value: number; disabled: boolean; tip?: string; onSet: (rate: number) => Promise<boolean>; spec?: Spec }) {
+  const { min: MIN, max: MAX, step: STEP, show, less, more } = spec ?? { min: 0, max: 15, step: 0.25, show: (v: number) => `${v.toFixed(2)}%`, less: say(LESS), more: say(MORE) };
   const [draft, setDraft] = useState<number | null>(null);
   const want = useRef<number | null>(null), held = useRef(false), timer = useRef(0);
   const send = useRef(() => {});
@@ -31,14 +33,14 @@ export function RateSlider({ value, disabled, tip, onSet }: { value: number; dis
   const v = draft ?? value;
   return (
     <div className="ratebox">
-      <div className="ratehead"><span data-tip={tip}>Policy rate</span><b data-notr>{v.toFixed(2)}%</b></div>
+      <div className="ratehead"><span data-tip={tip}>{spec?.name ?? 'Policy rate'}</span>{spec?.note && <small className="rategain" data-notr>{spec.note(v)}</small>}<b data-notr>{show(v)}</b></div>
       <div className="rateline">
-        <button className="small" disabled={disabled || v <= MIN} aria-label={say(LESS)} onClick={() => move(v - STEP)} data-notr>−</button>
-        <input type="range" min={MIN} max={MAX} step={STEP} value={v} disabled={disabled} aria-label="Policy rate"
+        <button className="small" disabled={disabled || v <= MIN} aria-label={less} onClick={() => move(v - STEP)} data-notr>−</button>
+        <input type="range" min={MIN} max={MAX} step={STEP} value={v} disabled={disabled} aria-label={spec?.name ?? 'Policy rate'}
           style={{ '--at': `${((v - MIN) / (MAX - MIN)) * 100}%` } as React.CSSProperties}
           onPointerDown={() => { held.current = true; }} onPointerUp={release} onPointerCancel={release} onBlur={release}
           onChange={(e) => move(+e.target.value)} />
-        <button className="small" disabled={disabled || v >= MAX} aria-label={say(MORE)} onClick={() => move(v + STEP)} data-notr>+</button>
+        <button className="small" disabled={disabled || v >= MAX} aria-label={more} onClick={() => move(v + STEP)} data-notr>+</button>
       </div>
     </div>
   );

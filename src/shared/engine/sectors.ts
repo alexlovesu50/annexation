@@ -84,7 +84,7 @@ export function sectorTurn(s: GameState, p: Player, opts: { rate: number; neutra
     // earnings: what the sector sells, what consumers spend, and prices
     st.earn = r2(Math.max(5, st.earn * (1 + 0.3 * outGrowth + BETA[sec] * gdpGrowth * 0.4 + opts.inflation / 400)));
     // valuation: the future the market prices in
-    const mult = 1 + 0.35 * Math.tanh(2 * gap) + 0.3 * Math.tanh(3 * invest) + ((p.stability ?? 70) - 65) / 300 - 0.015 * (opts.rate - opts.neutral)
+    const mult = 1 + 0.35 * Math.tanh(2 * gap) + 0.3 * Math.tanh(3 * invest) + ((p.stability ?? 70) - 65) / 300 - 0.015 * (opts.rate - opts.neutral) - 0.006 * ((f.tax?.company ?? 20) - 20)   // profits after tax
       + (sec === 'defense' && act.out > st.out * 1.05 ? 0.05 : 0);
     const target = st.earn * mult;
     const noise = (rand(s) - 0.5) * 0.04;

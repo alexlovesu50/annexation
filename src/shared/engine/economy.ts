@@ -1,12 +1,13 @@
 // Economic phase, Manual 6.4.0 §II A / §III.
 import { energyTurn } from './energy';
 import { societyTurn } from './society';
+import { TAX_IDS, taxShares } from './taxes';
 import { tradeTurn } from './trade';
 import { crisisTurn } from './crises';
 import { buyAirStructure } from './airdefense';
 import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, INFRA_COSTS, INFRA_MAX, MAX_BUNKERS, UNITS, cityCost, maxWells, tileYield, wellCost } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
-import type { Action, GameState, SourceKey, UnitType } from '../types';
+import type { Action, GameState, Player, SourceKey, UnitType } from '../types';
 import {
   activeHumans, addUnit, check, cityCap, cityOwners, domainOf, contested, getPlayer, killCapital, log, newId, ownCities,
   money, pay, priceOf, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, payUpkeep, welcomes, withinCapitalReach,
@@ -119,28 +120,36 @@ function annexCities(s: GameState) {
   }
 }
 
+/** Money the nation's cities make in a quarter, before taxes decide how much of it is the treasury's. */
+export function moneyOutput(s: GameState, p: Player) {
+  let n = 0;
+  s.tiles.forEach((ts, tile) => { const mine = ts.cities[p.id] ?? 0; if (mine && !contested(s, tile)) n += mine * 2 * outputShare(s, tile); });
+  return money(n * devMultiplier(p) * worldDevFactor(s, p) * priceOf(p));
+}
 function collectResources(s: GameState, first: boolean) {
   for (const p of activeHumans(s)) {
-    let dev = 0, grain = 0, iron = 0, oil = 0, uranium = 0;
+    let dev = moneyOutput(s, p), grain = 0, iron = 0, oil = 0, uranium = 0;
     for (let tile = 0; tile < s.tiles.length; tile++) {
       const ts = s.tiles[tile];
       const mine = ts.cities[p.id] ?? 0;
       if (!mine || contested(s, tile)) continue;
       const t = TILES[tile], k = outputShare(s, tile);
-      dev += mine * 2 * k;
       grain += tileYield(t.deposit, t.richness, ts.sources.grain, 'grain') * k;
       iron += tileYield(t.deposit, t.richness, ts.sources.iron, 'iron') * k;
       oil += tileYield(t.deposit, t.richness, ts.sources.oil, 'oil') * k;
       uranium += ts.enrichment * k;
     }
-    dev = money(dev * devMultiplier(p) * worldDevFactor(s, p) * priceOf(p)); grain = Math.floor(grain * grainMultiplier(p) * worldGrainFactor(s)); iron = Math.floor(iron * ironMultiplier(p));
+    grain = Math.floor(grain * grainMultiplier(p) * worldGrainFactor(s)); iron = Math.floor(iron * ironMultiplier(p));
     if (onPath(p, 'self')) { grain = Math.floor(grain * 1.2); iron = Math.floor(iron * 1.2); oil *= 1.2; }
     oil = Math.floor(oil * worldOilFactor(s)); uranium = Math.floor(uranium);
     const f = finOf(p);
     f.lastOil = oil;
     f.lastIncome = { grain, iron, oil, uranium };
     f.prevGdp = f.gdp; f.gdp = money(dev / priceOf(p) + (grain + iron + oil) / 2); // real output
-    dev = money(Math.max(0, dev - p.pendingDevLoss * priceOf(p)));
+    // the treasury's part of that output: the taxes
+    const part = taxShares(p), made = dev;
+    f.taxed = Object.fromEntries(TAX_IDS.map((id) => [id, money(made * part[id])])) as typeof part;
+    dev = money(Math.max(0, made * TAX_IDS.reduce((a, id) => a + part[id], 0) - p.pendingDevLoss * priceOf(p)));
     p.pendingDevLoss = 0;
     p.res.dev += dev; p.res.grain += grain; p.res.iron += iron; p.res.oil += oil; p.res.uranium += uranium;
   }

@@ -53,6 +53,7 @@ function angleFor(c: Ctx, it: NewsItem): Angle | null {
     return ht > 0 ? 'up' : 'flat';
   }
   // topics the two sides always see differently
+  if (it.kind === 'taxes') return lean === 'right' ? (it.tag === 'up' ? 'down' : 'up') : lean === 'left' ? (it.tag === 'up' ? 'up' : 'down') : 'flat';
   if (it.kind === 'battle' || it.kind === 'mobilise') return lean === 'right' ? (ht > 0 ? 'up' : 'flat') : ht > 0 ? 'flat' : 'down';
   if (it.kind === 'migration' || it.kind === 'immigration') return lean === 'right' ? 'down' : lean === 'left' ? 'up' : 'flat';
   const friendly = lean === gov || lean === 'centre';
@@ -110,6 +111,13 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       if (us && n > 0) return ang === 'up' ? pick(c, { h: `Boom! Economy grows ${n}%`, d: 'Factories hiring across the country.' }, { h: `호황! 경제 ${n}% 성장`, d: '전국 공장마다 채용 행렬.' }) : pick(c, { h: `Economy grows ${n}%; will wages follow?` }, { h: `경제 ${n}% 성장, 임금도 오를까` });
       if (us) return ang === 'down' ? pick(c, { h: `Economy shrinks ${-n}%: the government's failure`, d: 'Shops close, queues grow.' }, { h: `경제 ${-n}% 역성장, 정부 무능 드러나`, d: '문 닫는 가게, 길어지는 줄.' }) : pick(c, { h: `Economy pauses (${n}%); recovery expected` }, { h: `경제 숨 고르기(${n}%), 회복 전망` });
       return pick(c, { h: `${A}: economy ${sgn(n)}%` }, { h: `${A} 경제 ${sgn(n)}%` });
+    case 'taxes': {
+      const up = it.tag === 'up';
+      if (!us) return pick(c, { h: up ? `${A} raises taxes` : `${A} cuts taxes` }, { h: up ? `${A}, 세금 인상` : `${A}, 세금 인하` });
+      if (ang === 'up') return up ? pick(c, { h: 'Taxes rise so the nation can stand taller' }, { h: '세금 인상, 나라 살림 튼튼해진다' }) : pick(c, { h: 'Taxes cut: money back in our pockets' }, { h: '감세 단행, 국민 지갑 두툼해진다' });
+      if (ang === 'down') return up ? pick(c, { h: 'Taxed to the bone', d: 'Shopkeepers ask what is left for them.' }, { h: '세금 폭탄, 허리 휘는 국민', d: '자영업자들은 남는 게 없다고 하소연한다.' }) : pick(c, { h: 'Tax cuts: who will pay for the schools?' }, { h: '감세, 학교와 병원 예산은 누가 메우나' });
+      return pick(c, { h: up ? 'Government raises taxes' : 'Government cuts taxes' }, { h: up ? '정부, 세금 인상' : '정부, 세금 인하' });
+    }
     case 'inflation':
       if (us) return ang === 'down' ? pick(c, { h: `Prices out of control: ${n}% inflation`, d: 'Families struggle to pay for bread.' }, { h: `물가 고삐 풀렸다: 인플레이션 ${n}%`, d: '빵값도 감당 못하는 가계.' }) : pick(c, { h: `Prices up ${n}%; central bank watching` }, { h: `물가 ${n}% 상승, 중앙은행 주시` });
       return pick(c, { h: `Inflation hits ${n}% in ${A}` }, { h: `${A} 인플레이션 ${n}%` });
@@ -266,7 +274,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
 }
 
 const WEIGHT: Record<string, number> = { path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
-  speech: 3, visit: 3, pledge: 4, treaty: 4, tariff: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, fallen: 11, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
+  speech: 3, visit: 3, pledge: 4, treaty: 4, tariff: 4, taxes: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, fallen: 11, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
 
 /** A story as nobody's paper would tell it: the recap at the end of a game. */
 export function storyOf(s: GameState, it: NewsItem): H {

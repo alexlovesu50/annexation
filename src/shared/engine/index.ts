@@ -1,6 +1,7 @@
 import type { Action, GameState, Player } from '../types';
 import { alliesOf } from './worldrules';
 import { buildPlant, setEnergy } from './energy';
+import { setTaxes } from './taxes';
 import { setImmigration, setMobilisation, setPress } from './society';
 import { pledge, speech, stateVisit } from './leader';
 import { setTariff } from './trade';
@@ -109,6 +110,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'setBondBid': requireAlive(s, pid); return setBondBid(s, pid, a.budget, a.minYield);
     case 'issueBonds': requireAlive(s, pid); return issueBonds(s, pid, a.amount);
     case 'repayBond': requireAlive(s, pid); return repayBond(s, pid, a.bondId);
+    case 'setTaxes': requireAlive(s, pid); return setTaxes(s, pid, a.rates);
     case 'setPolicyRate': requireAlive(s, pid); return setPolicyRate(s, pid, a.rate);
     case 'tradeGold': requireAlive(s, pid); return tradeGold(s, pid, a.tonnes);
     case 'invest': requireAlive(s, pid); return invest(s, pid, a.nation, a.dev, a.sector);

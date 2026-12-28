@@ -5,6 +5,7 @@ import { TILES } from '../shared/map';
 import { outputShare } from '../shared/engine/blast';
 import { tileYield } from '../shared/data';
 import { devMultiplier, grainMultiplier, ironMultiplier } from '../shared/engine/finance';
+import { taxTake } from '../shared/engine/taxes';
 import { worldDevFactor } from '../shared/engine/assembly';
 import { money, priceOf } from '../shared/engine/helpers';
 import type { GameState, Player } from '../shared/types';
@@ -30,7 +31,7 @@ export interface TerritoryRow { tile: number; cities: number; pop: number; out: 
 
 /** Every territory where `p` has cities, with its output, people and share of the nation's output. */
 export function territoriesOf(s: GameState, p: Player): TerritoryRow[] {
-  const devK = devMultiplier(p) * worldDevFactor(s, p) * priceOf(p);
+  const devK = devMultiplier(p) * worldDevFactor(s, p) * priceOf(p) * taxTake(p);
   const tiles: number[] = [];
   for (let k = 0; k < s.tiles.length; k++) if ((s.tiles[k].cities[p.id] ?? 0) > 0) tiles.push(k);
   const all = tiles.reduce((a, k) => a + (s.tiles[k].cities[p.id] ?? 0), 0) || 1;
@@ -49,7 +50,7 @@ export function CityValue({ s, me, tile }: { s: GameState; me: string; tile: num
   if (!holders.length) return null;
   const p = s.players.find((x) => x.id === holders[0][0]);
   if (!p) return null;
-  const devK = devMultiplier(p) * worldDevFactor(s, p) * priceOf(p);
+  const devK = devMultiplier(p) * worldDevFactor(s, p) * priceOf(p) * taxTake(p);
   const mine: number[] = [];
   for (let k = 0; k < s.tiles.length; k++) if ((s.tiles[k].cities[p.id] ?? 0) > 0) mine.push(k);
   const outs = new Map(mine.map((k) => [k, outputOf(s, p, k, devK)]));

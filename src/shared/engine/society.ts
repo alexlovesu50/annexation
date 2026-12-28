@@ -5,6 +5,7 @@ import { has } from '../tech';
 import type { GameState, MigrationPolicy, Party, Player, Society } from '../types';
 import { activeHumans, check, cityTotal, getPlayer, log, news } from './helpers';
 import { finOf, stabilityOf, steady } from './finance';
+import { taxMood, taxPull } from './taxes';
 import { electionDay, leaderDrivers, leaderTurn } from './leader';
 
 export const ELECTION_EVERY = 8;   // two years
@@ -39,7 +40,7 @@ export function societyFactor(p: Player) {
 /** Where people want to live: income per head, calm, peace and food. */
 export function attraction(p: Player) {
   const q = societyOf(p), f = finOf(p);
-  return Math.max(0.01, (f.gdp / Math.max(1, q.pop)) * (stabilityOf(p) / 60) * (1 - q.weariness / 150) * (p.hunger ? 0.6 : 1));
+  return Math.max(0.01, (f.gdp / Math.max(1, q.pop)) * (stabilityOf(p) / 60) * (1 - q.weariness / 150) * (p.hunger ? 0.6 : 1) * taxPull(p));
 }
 const openness: Record<MigrationPolicy, number> = { open: 1, managed: 0.4, closed: 0 };
 
@@ -72,6 +73,7 @@ export function approvalDrivers(s: GameState, p: Player) {
     media: (q.press < 40 ? (40 - q.press) * 0.2 : 0) - (q.repress ?? 0) * 0.25 - (q.frenzy === s.turn ? 5 : 0),
     mobilised: q.mobilised ? -3 : 0,
     season: near ? -2 : 0,
+    taxes: taxMood(p),
     ...leaderDrivers(p),
   };
 }

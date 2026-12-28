@@ -5,6 +5,7 @@
  *  Money is counted to one decimal; the price level (1.00 at the start) scales every money cost and upkeep. */
 import { energyFactor, energyInflation } from './energy';
 import { societyFactor } from './society';
+import { dragOf, propertyStrain, taxPrices, taxTurn, taxUnrest } from './taxes';
 import { onPath } from '../paths';
 import { rand } from '../rng';
 import { TECH_BY_ID, canResearch, has, inResearch, researchChance, researchCost, researchSlots, type TechId } from '../tech';
@@ -399,7 +400,7 @@ export function quantitativeEasing(s: GameState, pid: string, amount: number) {
 /** Multiplier on (real) money income: technology, the policy rate and public order. */
 export function devMultiplier(p: Player) {
   const st = stabilityOf(p);
-  return (1 + (has(p, 'industrialization') ? 0.1 : 0)) * (1 + (NEUTRAL_RATE - rateOf(p)) * 0.015) * (st >= 50 ? 1 : 0.6 + 0.008 * st) * societyFactor(p) * energyFactor(p);
+  return (1 + (has(p, 'industrialization') ? 0.1 : 0)) * (1 + (NEUTRAL_RATE - rateOf(p)) * 0.015) * (st >= 50 ? 1 : 0.6 + 0.008 * st) * societyFactor(p) * energyFactor(p) * (1 - dragOf(p));
 }
 export const grainMultiplier = (p: Player) => 1 + (has(p, 'green_revolution') ? 0.2 : 0);
 export const ironMultiplier = (p: Player) => 1 + (has(p, 'metallurgy') ? 0.15 : 0);
@@ -431,6 +432,7 @@ export function inflationDrivers(s: GameState, p: Player) {
     energy: onPath(p, 'self') ? 0 : energyInflation(s, p) / 2,
     rush: Math.min(4, 5 * Math.max(0, (f.spent ?? 0) / buyingRoom(p) - 1)),                 // buying more than the economy can make
     tariffs: f.trade && f.trade.m > 0 ? Math.min(2, (f.trade.tariffRev / f.trade.m) * 5) : 0,
+    taxes: taxPrices(p),                                                                      // a new tax on the till, once
   };
 }
 
@@ -452,7 +454,7 @@ function bankTurn(s: GameState, p: Player) {
   f.household = round1(h0 * (1 + g) * (1 + (f.inflation ?? INFLATION_TARGET) / 400));
   f.creditGrowth = round2(g * 100) / 100;
   const dsr = (f.household * (r.lend / 100 + 0.05)) / Math.max(1, gdpYear);   // interest plus principal against a year's income
-  f.delinq = round2(Math.max(0.3, Math.min(25, 0.6 + Math.max(0, dsr - 0.05) * 30 + Math.max(0, -growth) * 30 + (stabilityOf(p) < 40 ? 1 : 0))));
+  f.delinq = round2(Math.max(0.3, Math.min(25, 0.6 + Math.max(0, dsr - 0.05) * 30 + Math.max(0, -growth) * 30 + (stabilityOf(p) < 40 ? 1 : 0) + propertyStrain(p))));
   f.lendRate = r.lend; f.depositRate = r.deposit;
   f.bankHist = [...(f.bankHist ?? []), { turn: s.turn, policy: round2(rateOf(p)), lend: r.lend, bond: yieldParts(s, p).fair, gov: round2((100 * debtOf(p)) / Math.max(1, gdpYear)), hh: round2((100 * f.household) / Math.max(1, gdpYear)) }].slice(-40);
 }
@@ -471,7 +473,7 @@ export function financeTurn(s: GameState) {
     // 0. inflation (yearly %): last turn's rate, borrowing, money creation, war and the currency push it; it moves gradually
     const d = inflationDrivers(s, p);
     (p.tally ??= {}).prices = d;
-    const push = INFLATION_TARGET + d.rate + d.borrowing + d.money + d.war + d.currency + d.boom + d.credit + d.rush + d.energy + d.tariffs;
+    const push = INFLATION_TARGET + d.rate + d.borrowing + d.money + d.war + d.currency + d.boom + d.credit + d.rush + d.energy + d.tariffs + d.taxes;
     f.inflation = round2(Math.max(-3, Math.min(40, 0.6 * inflationOf(p) + 0.4 * push)));
     f.priceLevel = Math.round(priceOf(p) * (1 + f.inflation / 100 / TURNS_PER_YEAR) * 10000) / 10000;
     f.issuedThisTurn = 0; f.spent = 0; f.qeThisTurn = 0; f.bondBoughtThisTurn = 0;
@@ -522,6 +524,7 @@ export function financeTurn(s: GameState) {
     add(-Math.max(0, (f.delinq ?? 0) - 3) * 0.8, 'loans');                                     // families falling behind on loans
     if (p.warDebt) add(-2, 'supplies');
     if (p.capitalGeneral) add(-5, 'capital');
+    add(taxUnrest(p), 'taxes');
     p.stability = Math.round(Math.max(5, Math.min(100, st)));
     // 4. currency
     const debt = debtOf(p), gdpYear = nominalGdp(p) * TURNS_PER_YEAR;
@@ -538,6 +541,7 @@ export function financeTurn(s: GameState) {
     //    (by sector: each sector's earnings and valuation; the index is their weighted mix)
     s.markets[p.id] = round1(Math.max(5, sectorTurn(s, p, { rate, neutral: NEUTRAL_RATE, inflation: f.inflation, lost })));
     f.lastYield = yieldQuote(s, p);
+    taxTurn(s, p);
   }
   for (const p of s.players) if (!p.alive && s.markets[p.id]) s.markets[p.id] = round1(s.markets[p.id] * 0.3);
   // price history for the charts (one point a turn, last 60)

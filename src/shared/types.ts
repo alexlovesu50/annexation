@@ -351,7 +351,12 @@ export type Sector = 'agri' | 'energy' | 'industry' | 'defense' | 'tech' | 'cons
 /** A stock-market sector: its index, earnings, and the inputs that last moved it. */
 export interface SectorState { idx: number; earn: number; out: number; cap: number; hist?: number[]; drivers?: Record<string, number> }
 export interface Bond { id: string; amount: number; rate: number; issued: number; due: number; held?: Record<string, number>; heldFx?: Record<string, number> } // held: the part other nations bought
+export type TaxId = 'income' | 'company' | 'goods' | 'food' | 'fuel' | 'property';
 export interface Finance {
+  tax?: Record<TaxId, number>;      // tax rates in force from the next income, percent (see engine/taxes)
+  taxWas?: Record<TaxId, number>;   // rates the last income was collected at
+  taxDrag?: number;                 // output lost to them (fraction; negative when low taxes let business grow)
+  taxed?: Record<TaxId, number>;    // what each brought in last income, in money
   gdp: number;            // output last turn, in money
   prevGdp: number;
   bonds: Bond[];
@@ -647,6 +652,7 @@ export type Action =
   | { t: 'setBondBid'; budget: number; minYield: number }
   | { t: 'repayBond'; bondId: string }
   | { t: 'setPolicyRate'; rate: number }
+  | { t: 'setTaxes'; rates: Partial<Record<TaxId, number>> }
   | { t: 'tradeGold'; tonnes: number }
   | { t: 'invest'; nation: string; dev: number; sector?: Sector }
   | { t: 'divest'; nation: string; shares: number }
