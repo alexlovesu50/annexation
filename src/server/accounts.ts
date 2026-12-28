@@ -11,6 +11,8 @@ interface Account { name: string; salt: string; hash: string; created: number; g
 /** `founders`: how many founding member numbers were given out. A number is never given twice, even when an account goes. */
 interface Store { users: Record<string, Account>; founders?: number; sessions: Record<string, { user: string; at: number }> }
 export interface Me { name: string; games: AccountGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number; honor?: true }
+/** What the operator sees of an account: nothing that would open it. */
+export interface Member { name: string; created: number; played: number; open: number; founder?: number; honor?: true; maker?: true }
 export type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
 
 const NAME = /^[A-Za-z0-9_가-힣]{3,20}$/;
@@ -154,6 +156,12 @@ export function createAccounts(file: string) {
     founderOf: (key: string | undefined) => (key ? store.users[key]?.founder : undefined),
     /** Whether they wear the honorary badge. */
     honorOf: (key: string | undefined) => (key ? honored(key) : undefined),
+    /** Everyone with an account, first come first, and the honorary IDs nobody has opened yet. For the operator only. */
+    members(): { members: Member[]; awaited: string[] } {
+      const members = Object.entries(store.users).sort(([, a], [, b]) => a.created - b.created).map(([key, a]): Member => ({ name: a.name, created: a.created,
+        played: a.career?.games ?? 0, open: a.games.length, founder: a.founder, honor: honored(key), maker: key === MAKER || undefined }));
+      return { members, awaited: [...HONORED].filter((x) => !store.users[x]) };
+    },
     /** Adds a finished game to the person's career. */
     addGame(key: string, g: GameRecord) {
       const a = store.users[key];

@@ -63,18 +63,19 @@ app.use((_req, res, next) => {
   next();
 });
 app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size, build: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }));   // build: which commit is live
-// the operator's list of reports (public/reports.html); closed unless ANNEX_ADMIN_KEY is set on the server
+// the operator's page, with the accounts and the reports (public/admin.html); closed unless ANNEX_ADMIN_KEY is set on the server
 const badKeys = createLimiter(10, 10 * 60_000);
-app.post('/api/reports', express.json({ limit: '4kb' }), (req, res) => {
+app.post('/api/admin', express.json({ limit: '4kb' }), (req, res) => {
   const who = clientIp(req.headers, req.socket.remoteAddress ?? ''), a = (req.body ?? {}) as { key?: unknown; remove?: unknown };
   if (badKeys.spent(who)) return void res.status(429).json({ ok: false });
   if (!isOperator(a.key, process.env.ANNEX_ADMIN_KEY)) { badKeys.take(who); return void res.status(403).json({ ok: false }); }
   if (a.remove !== undefined) reports.remove(a.remove);
-  res.set('Cache-Control', 'no-store').json({ ok: true, reports: reports.list() });
+  res.set('Cache-Control', 'no-store').json({ ok: true, reports: reports.list(), ...accounts.members() });
 });
+app.get(['/reports', '/reports.html'], (_req, res) => res.redirect(302, '/admin'));   // its old address
 const dist = join(ROOT, 'dist');
 if (existsSync(dist)) {
-  app.use(express.static(dist, { extensions: ['html'] }));   // /privacy, /delete-account
+  app.use(express.static(dist, { extensions: ['html'] }));   // /privacy, /delete-account, /admin
   // pages left open since before the music was replaced still ask for it by its old name
   for (const s of ['nation', 'battle', 'diplomacy', 'ending']) app.get(`/assets/audio/${s}.m4a`, (_req, res) => res.redirect(302, `/assets/audio/archon-${s}.m4a`));
   app.get('/assets/*', (_req, res) => void res.status(404).end());   // a missing file is not the page

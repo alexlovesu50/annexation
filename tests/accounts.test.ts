@@ -88,6 +88,16 @@ describe('accounts', () => {
     expect(a.honorOf('nobody')).toBeUndefined();
   });
 
+  it('shows the operator who has joined, in order, with nothing that opens an account', () => {
+    const a = createAccounts(file());
+    expect(a.members()).toEqual({ members: [], awaited: ['easygoin'] });
+    for (const n of ['donghun', 'first_1', 'Easygoin']) a.register(n, 'password1', [g('SECRET')]);
+    const { members, awaited } = a.members();
+    expect(awaited).toEqual([]);
+    expect(members.map((m) => [m.name, m.founder, m.honor, m.maker, m.open])).toEqual([['donghun', undefined, undefined, true, 1], ['first_1', 1, undefined, undefined, 1], ['Easygoin', 2, true, undefined, 1]]);
+    expect(JSON.stringify(members)).not.toMatch(/salt|hash|token|SECRET/);
+  });
+
   it('keeps the games list in step and forgets a session on sign-out', () => {
     const a = createAccounts(file());
     const r = a.register('player', 'password1', []);

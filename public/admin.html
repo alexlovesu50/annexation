@@ -2,29 +2,46 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" />
-<title>신고 목록</title>
+<title>관리자</title>
 <style>
   :root { color-scheme: dark; } body { margin: 0 auto; max-width: 680px; padding: 20px; background: #16191e; color: #d6dae0; font: 15px/1.55 system-ui, "Noto Sans KR", sans-serif; overflow-wrap: anywhere; }
   input, button { font: inherit; color: inherit; background: #20242b; border: 1px solid #3c4552; border-radius: 8px; padding: 8px 12px; } form { display: flex; gap: 8px; } input { flex: 1; min-width: 0; }
   article { border: 1px solid #313845; border-radius: 10px; padding: 12px 14px; margin: 12px 0; } small { color: #9aa2ae; } p { margin: 6px 0; } ul { margin: 6px 0; padding-left: 18px; }
+  h2 { font-size: 17px; margin: 28px 0 4px; } .n { color: #9aa2ae; font-weight: 400; } [hidden] { display: none; }
+  .who { padding: 9px 2px; border-bottom: 1px solid #262c36; } .who small { display: block; word-break: keep-all; }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 9px; font-size: 12px; white-space: nowrap; background: #2c333e; } .tag.g { color: #f3d58c; background: #e9c46a1f; } .tag.v { color: #d6c6ff; background: #8b5cf633; }
 </style>
 </head>
 <body>
-<h1 style="font-size:22px">신고 목록</h1>
+<h1 style="font-size:22px">관리자</h1>
 <form id="f"><input id="k" type="password" autocomplete="current-password" placeholder="운영자 키" aria-label="운영자 키" /><button>열기</button></form>
-<p id="m"></p><div id="l"></div>
+<p id="m"></p>
+<div id="all" hidden>
+<h2>가입자 <span class="n" id="wn"></span></h2><p id="aw"></p><div id="w"></div>
+<h2>신고 <span class="n" id="rn"></span></h2><div id="l"></div>
+</div>
 <script>
   var WHY = { abuse: '욕설·괴롭힘', hate: '혐오 발언', sexual: '성적인 내용', spam: '도배·광고', name: '부적절한 이름', other: '기타' };
   var $ = function (id) { return document.getElementById(id); };
-  function el(tag, text) { var e = document.createElement(tag); if (text) e.textContent = text; return e; }   // text only: reports hold what strangers wrote
+  function el(tag, text) { var e = document.createElement(tag); if (text) e.textContent = text; return e; }   // text only: names and reports hold what strangers wrote
+  function tag(text, kind) { var e = el('span', text); e.className = 'tag ' + (kind || ''); return e; }
   function load(remove) {
-    fetch('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: $('k').value, remove: remove }) }).then(function (r) {
+    fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: $('k').value, remove: remove }) }).then(function (r) {
       if (r.status === 403) throw '키가 맞지 않거나, 서버에 운영자 키가 아직 없어요.';
       if (r.status === 429) throw '여러 번 틀렸어요. 10분 뒤에 다시 해 주세요.';
       if (!r.ok) throw '서버가 답하지 않아요.';
       return r.json();
     }).then(function (d) {
-      $('m').textContent = d.reports.length ? d.reports.length + '건' : '신고가 없어요.';
+      $('m').textContent = ''; $('all').hidden = false;
+      $('wn').textContent = d.members.length + '명'; $('rn').textContent = d.reports.length ? d.reports.length + '건' : '없음';
+      $('aw').textContent = d.awaited.length ? '명예 멤버로 정했지만 아직 가입하지 않은 아이디: ' + d.awaited.join(', ') : '';
+      $('w').replaceChildren.apply($('w'), d.members.map(function (p) {
+        var a = el('div'), n = el('span'); a.className = 'who';
+        n.append(el('b', p.name));
+        if (p.maker) n.append(tag('제작자')); if (p.founder) n.append(tag('창립 ' + p.founder + '번', 'g')); if (p.honor) n.append(tag('명예 멤버', 'v'));
+        a.append(n, el('small', new Date(p.created).toLocaleDateString('ko') + ' 가입 · 끝낸 게임 ' + p.played + ' · 참여 중 ' + p.open));
+        return a;
+      }));
       $('l').replaceChildren.apply($('l'), d.reports.map(function (r) {
         var a = el('article');
         a.append(el('b', r.about + ' · ' + (WHY[r.reason] || r.reason)), el('br'), el('small', new Date(r.at).toLocaleString('ko') + ' · 방 ' + r.room + ' · 신고한 사람 ' + r.by));
@@ -34,7 +51,7 @@
         var b = el('button', '처리함 (목록에서 지우기)'); b.onclick = function () { load(r.id); }; a.append(b);
         return a;
       }));
-    }).catch(function (e) { $('m').textContent = typeof e === 'string' ? e : '연결하지 못했어요.'; $('l').replaceChildren(); });
+    }).catch(function (e) { $('m').textContent = typeof e === 'string' ? e : '연결하지 못했어요.'; $('all').hidden = true; });
   }
   $('f').onsubmit = function (e) { e.preventDefault(); load(); };
 </script>
