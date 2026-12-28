@@ -1,5 +1,5 @@
 // The land heard from close by. Zoomed in on the map, the song steps back and the place in the middle of the screen is
-// heard: the crowd of a city, birds and leaves over open land, wind over desert and ice, waves at sea. Zoomed out, it
+// heard: the crowd of a city, birds and leaves over open land, wind over desert and ice, waves and ships' horns at sea. Zoomed out, it
 // recedes and the song comes forward again. Beds go round without a seam; birds, footsteps and the like come by chance.
 import { atPeace, landOn, sound, stepBack } from './music';
 
@@ -8,15 +8,16 @@ export interface Look { near: number; sea: number; green: number; bare: number; 
 export const AFAR: Look = { near: 0, sea: 0, green: 0, bare: 0, town: 0 };
 export const smooth = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 
-type Bed = 'shore' | 'grove' | 'waste' | 'square';
-const LOUD: Record<Bed, number> = { shore: 0.52, grove: 0.4, waste: 0.44, square: 0.5 };
+type Bed = 'surf' | 'grove' | 'waste' | 'square';
+const LOUD: Record<Bed, number> = { surf: 0.7, grove: 0.4, waste: 0.44, square: 0.5 };
 /** Seconds of itself each file carries before and after the part that goes round. */
-const PAD = 0.5, LENGTH: Record<Bed, number> = { shore: 38, grove: 34, waste: 31, square: 35 };
+const PAD = 0.5, LENGTH: Record<Bed, number> = { surf: 37, grove: 34, waste: 31, square: 35 };
 /** Single sounds: [name, where it begins, how long, how often it is picked]. */
 type Call = [string, number, number, number];
 const CALLS: Partial<Record<Bed, { file: string; gain: number; every: [number, number]; list: Call[] }>> = {
-  grove: { file: 'birds', gain: 0.34, every: [1.3, 5.2], list: [['tit', 0.1, 2.784, 2], ['tit', 3.004, 2.404, 2], ['blackbird', 5.528, 2.067, 3], ['blackbird', 7.714, 2.179, 3], ['blackbird', 10.014, 2.151, 3], ['robin', 12.284, 3.373, 3], ['robin', 15.777, 3.053, 3], ['warbler', 18.95, 2.858, 3], ['chiffchaff', 21.928, 2.938, 2], ['wren', 24.986, 2.821, 2], ['sparrow', 27.928, 2.363, 3], ['pigeon', 30.41, 5.181, 1.5], ['cuckoo', 35.711, 4.17, 0.6], ['finch', 40.002, 2.118, 3]] },
-  square: { file: 'street', gain: 0.3, every: [2.4, 7.5], list: [['steps', 0.1, 5.628, 2], ['steps', 5.848, 5.641, 2], ['steps', 11.609, 5.705, 2], ['steps', 17.434, 5.617, 2], ['cups', 23.171, 1.671, 1.5], ['cups', 24.962, 1.802, 1.5], ['crate', 26.884, 1.868, 1.2], ['wings', 28.872, 2.383, 1], ['bell', 31.375, 2.35, 0.5], ['cart', 33.844, 4.944, 0.8]] },
+  surf: { file: 'ships', gain: 0.9, every: [4.5, 12], list: [['liner', 0.1, 5.992, 1.6], ['liner2', 6.212, 7.937, 1.4], ['ferry', 14.27, 6.215, 1.6], ['boat', 20.605, 4.665, 1.2], ['gull', 25.39, 4.179, 1.4], ['gull', 29.689, 3.7, 1.4]] },
+  grove: { file: 'birds', gain: 0.75, every: [1.3, 5.2], list: [['tit', 0.1, 2.784, 2], ['tit', 3.004, 2.404, 2], ['blackbird', 5.528, 2.067, 3], ['blackbird', 7.714, 2.179, 3], ['blackbird', 10.014, 2.151, 3], ['robin', 12.284, 3.373, 3], ['robin', 15.777, 3.053, 3], ['warbler', 18.95, 2.858, 3], ['chiffchaff', 21.928, 2.938, 2], ['wren', 24.986, 2.821, 2], ['sparrow', 27.928, 2.363, 3], ['pigeon', 30.41, 5.181, 1.5], ['cuckoo', 35.711, 4.17, 0.6], ['finch', 40.002, 2.118, 3]] },
+  square: { file: 'street', gain: 0.55, every: [2.4, 7.5], list: [['steps', 0.1, 5.628, 2], ['steps', 5.848, 5.641, 2], ['steps', 11.609, 5.705, 2], ['steps', 17.434, 5.617, 2], ['cups', 23.171, 1.671, 1.5], ['cups', 24.962, 1.802, 1.5], ['crate', 26.884, 1.868, 1.2], ['wings', 28.872, 2.383, 1], ['bell', 31.375, 2.35, 0.5], ['cart', 33.844, 4.944, 0.8]] },
 };
 
 const buffers = new Map<string, AudioBuffer | 'coming'>(), used = new Map<string, number>();
@@ -44,7 +45,7 @@ function call(c: AudioContext, bed: Bed, out: AudioNode) {
   lately = [...lately, one[0]].slice(-3);
   const src = c.createBufferSource(), gain = c.createGain(), dull = c.createBiquadFilter(), pan = c.createStereoPanner(), close = Math.random() ** 1.5, now = c.currentTime, side = Math.random() * 1.7 - 0.85;
   src.buffer = b; src.playbackRate.value = 0.95 + Math.random() * 0.1;
-  gain.gain.value = k.gain * (0.25 + 0.75 * close);
+  gain.gain.value = k.gain * (0.4 + 0.6 * close);
   dull.type = 'lowpass'; dull.frequency.value = 2600 + 9000 * close; dull.Q.value = 0.3;
   pan.pan.setValueAtTime(side, now);
   if (one[0] === 'steps' || one[0] === 'cart' || one[0] === 'wings') pan.pan.linearRampToValueAtTime(-side * 0.8, now + one[2]);   // going by
@@ -75,7 +76,8 @@ export function look(v: Look | null) {
     air.near = near;
   }
   const hush = 1 - 0.72 * (v?.town ?? 0);   // a crowd drowns out the birds
-  const want: Record<Bed, number> = near < 0.02 || !v ? { shore: 0, grove: 0, waste: 0, square: 0 } : { shore: v.sea * hush, grove: v.green * hush, waste: v.bare * hush, square: v.town };
+  const want: Record<Bed, number> = near < 0.02 || !v ? { surf: 0, grove: 0, waste: 0, square: 0 } : { surf: v.sea * hush, grove: v.green * hush * (1 - 0.6 * v.sea), waste: v.bare * hush * (1 - v.sea) ** 2,   // beside the sea wind would only blur the waves
+    square: v.town };
   for (const bed of Object.keys(want) as Bed[]) {
     const w = want[bed] < 0.04 ? 0 : want[bed] ** 0.7;
     let b = beds.get(bed);

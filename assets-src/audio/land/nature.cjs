@@ -1,42 +1,7 @@
-// The sea on a shingle beach, wind in the leaves, wind over bare land, and birds.
+// Wind in the leaves, wind over bare land, and birds.
 const { SR, TAU, random, clamp, smooth, noise, filter, wander, space, place } = require('./kit.cjs');
 const pair = (f) => [f(0), f(1)];
 const add = (y, x, g = 1) => { for (let i = 0; i < y.length; i++) y[i] += x[i] * g; return y; };
-
-/** Waves that come in, break along the beach, run up hissing and drag the pebbles back. */
-exports.shore = () => {
-  const T = 38, n = T * SR, r = random(71);
-  // [when it breaks, how big, seconds by which it reaches the right ear later]
-  const waves = [[2.6, 0.86, 0.5], [9.9, 0.62, -0.35], [16.4, 1, 0.7], [24.9, 0.72, -0.6], [31.4, 0.9, 0.3]];
-  const bands = [[70, 1.5], [140, 1.35], [280, 1.15], [520, 1], [950, 0.86], [1700, 0.7], [3000, 0.55], [5200, 0.4], [9000, 0.24]];
-  const env = (k, t, size) => {   // how loud band k is, t seconds after the crest falls
-    const h = k / 8, low = 1 - h;
-    const swell = low * low * 0.4 * Math.exp(-((t + 0.5) ** 2) / 1.6) + low ** 3 * 0.16 * Math.exp(-((t + 1.6) ** 2) / 2.2);
-    const at = t - h * 0.22, crash = at < -0.75 ? 0 : (at < 0 ? smooth((at + 0.75) / 0.75) ** 2 : Math.exp(-at / (0.75 + 0.7 * h))) * (0.95 - 0.2 * h);
-    const w = t - 0.2, wash = w < 0 ? 0 : smooth(w / 1.3) * Math.exp(-Math.max(0, w - 1) / 1.9) * (0.1 + 0.62 * smooth((h - 0.2) / 0.5));
-    const b = t - 3.3, back = b < 0 ? 0 : smooth(b / 1.2) * Math.exp(-Math.max(0, b - 1.1) / 1.15) * 0.2 * Math.exp(-((h - 0.66) ** 2) / 0.05);
-    return size * (swell + crash * size + wash + back);
-  };
-  return { T, ch: pair((c) => {
-    const y = new Float32Array(n), rc = random(500 + c);
-    bands.forEach(([f, g], k) => {
-      const x = filter(noise(n, rc), 'bp', f, 1.1), rough = wander(n, 7 + k * 2.4, rc, 14), slow = wander(n, 0.16, rc);
-      const far = 0.05 * (k < 6 ? 1 - k * 0.13 : 0.12);
-      const e = new Float32Array(Math.ceil(n / 64) + 1);
-      for (let i = 0; i < e.length; i++) { const t = i * 64 / SR; let v = far * (0.6 + 0.8 * slow[Math.min(n - 1, i * 64)]);
-        for (const [tb, size, late] of waves) { let d = t - tb - c * late; if (d > T - 5) d -= T; if (d < -5) d += T; if (d > -5 && d < 14) v += env(k, d, size); } e[i] = v; }
-      const norm = 1 / Math.sqrt(f / 1000);   // equal-Q bands of white noise grow with their width
-      for (let i = 0; i < n; i++) { const p = i / 64, j = p | 0, v = e[j] + (e[j + 1] - e[j]) * (p - j); y[i] += x[i] * v * g * norm * (0.62 + 0.76 * rough[i]) * 1.5; }
-    });
-    // foam: small bubbles bursting; then pebbles knocking together in the backwash
-    const drop = (at, f, tau, g, up) => { const s = Math.round(at * SR), m = Math.round(tau * 6 * SR); let ph = rc() * TAU; for (let i = 0; i < m; i++) { const t = i / SR; ph += TAU * f * (1 + up * t / tau) / SR; y[(s + i + n * 2) % n] += Math.sin(ph) * g * Math.exp(-t / tau) * Math.min(1, i / 12); } };
-    for (const [tb, size, late] of waves) {
-      for (let i = 0; i < 1500 * size; i++) { const u = rc() ** 1.5 * 5.5, a = smooth(u / 1.2) * Math.exp(-u / 2.6); drop(tb + c * late + 0.5 + u, rc.of(900, 5200), rc.of(0.0015, 0.005), 0.028 * a * size * rc() ** 2, 0.1); }
-      for (let i = 0; i < 950 * size; i++) { const u = rc.of(0, 1) * 4.2, a = smooth(u / 1.1) * smooth((4.2 - u) / 2.4); drop(tb + c * late * 0.6 + 3.1 + u, rc.of(1500, 5600), rc.of(0.001, 0.0032), 0.075 * a * size * rc() ** 3, 0); }
-    }
-    return filter(y, 'hp', 38);
-  }) };
-};
 
 /** Soft gusts through leaves. */
 exports.grove = () => {

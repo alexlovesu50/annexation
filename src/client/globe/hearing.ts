@@ -3,15 +3,16 @@ import * as THREE from 'three';
 import { clearPart } from '../clear';
 import { TILES } from '../../shared/map';
 import { AFAR, smooth, type Look } from '../land';
-import { latOf, mapX, mapY, pickTile } from './geo';
+import { latOf, lonOf, mapX, mapY, pickTile } from './geo';
 
 /** Desert, ice and tundra. The northern forests are poor land in the game, but there are birds in them. */
 const barren = (t: number) => { const { desolate, y, country } = TILES[t], lat = latOf(y); return desolate && (lat <= 62 || lat > 68 || country === 'Greenland'); };
+/** Past the edge of the territories: the Arctic Ocean with the north of Canada and Greenland, the Southern Ocean and Antarctica. */
+const beyond = (x: number, y: number) => { const lat = latOf(y), lon = lonOf(x); return lat < -66 || (lat > 0 && lat < 83 && lon > -92 && lon < -18) ? 'bare' : 'sea'; };
 /** Shares of sea, green and bare land over a few points of the map, the first counting most. */
 function ground(points: [number, number][]) {
   const g = { sea: 0, green: 0, bare: 0 }; let sum = 0;
-  points.forEach(([x, y], i) => { const t = pickTile(x, y); if (t === null) return; const w = i ? 1 : 4; sum += w; g[TILES[t].kind === 'sea' ? 'sea' : barren(t) ? 'bare' : 'green'] += w; });
-  if (!sum) return { sea: 0, green: 0, bare: 1 };
+  points.forEach(([x, y], i) => { const t = pickTile(x, y), w = i ? 1 : 4; sum += w; g[t === null ? beyond(x, y) : TILES[t].kind === 'sea' ? 'sea' : barren(t) ? 'bare' : 'green'] += w; });
   g.sea /= sum; g.green /= sum; g.bare /= sum;
   return g;
 }
