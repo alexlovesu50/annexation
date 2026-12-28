@@ -20,12 +20,12 @@ import { armMusic, setScene } from './music';
 import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
 import { DeleteAccount, PrivacyLink } from './Safety';
-import { login, logout, myCard, myFounder, myHonor, register, useAccount } from './account';
-import { CharacterCard, NameBadges, OwnBadges } from './end/badges';
+import { Home } from './home/Home';
+import { Valley } from './home/Valley';
+import { CharacterCard, NameBadges } from './end/badges';
 
 // the game screen (3D globe, battles) loads on demand, so the home screen opens fast on phones
 const loadGame = () => import('./Game');
-const Handbook = lazy(() => import('./guide/Handbook').then((m) => ({ default: m.Handbook })));
 const Game = lazy(() => loadGame().then((m) => ({ default: m.Game })));
 
 export function App() {
@@ -54,138 +54,6 @@ export function App() {
   );
 }
 
-function Home({ begin }: { begin: (f: Flow) => void }) {
-  const fresh = !useKept().office;   // has not taken office on this device yet: the start is told, not filled in
-  const [name, setName] = useState(() => localStorage.getItem('annexation-name') ?? '');
-  const [room, setRoom] = useState(new URLSearchParams(location.search).get('join') ?? '');
-  const remember = () => localStorage.setItem('annexation-name', name);
-  const account = useAccount();
-  const [book, setBook] = useState(false);
-  useEffect(() => { if (account && !name) setName(localStorage.getItem('annexation-name') ?? account.name); }, [account]); // eslint-disable-line
-  return (
-    <div className="center">
-      <div className="card col" style={{ gap: 16 }}>
-        <div className="home-head">
-          <div className="title"><Emblem size={34} className="title-emblem" />ANNEX<span>ATION</span> <span className="muted" style={{ fontSize: 13, letterSpacing: 0 }} data-notr>v{__APP_VERSION__}</span></div>
-          <div className="home-tools"><LangToggle /><SettingsButton /></div>
-        </div>
-        {fresh ? <p style={{ margin: 0 }} data-notr>{say(O.homeText)}</p> : <p className="muted" style={{ margin: 0 }}>Grand strategy on a world map, battles on the real terrain.</p>}
-        <AccountBox />
-        {fresh ? <div className="col takeoffice" style={{ gap: 10 }}>
-          <button className={room ? '' : 'primary'} data-notr onClick={() => begin({ to: 'create' })}>{say(O.begin)}</button>
-          <div className="row"><span className="muted">or</span>
-            <input placeholder="Room code" value={room} onChange={(e) => setRoom(e.target.value.toUpperCase())} style={{ flex: 1, minWidth: 0 }} />
-            <button className={room ? 'primary' : ''} disabled={!room} data-why={'Enter the room code'} onClick={() => begin({ to: 'join', room })}>Join</button></div>
-        </div> : <>
-        <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
-        <div className="row">
-          <button className="primary" disabled={!name} data-why={'Enter your name first'} onClick={() => { remember(); createRoom(name); }}>Create room</button>
-          <span className="muted">or</span>
-          <input placeholder="Room code" value={room} onChange={(e) => setRoom(e.target.value.toUpperCase())} style={{ width: 110 }} />
-          <button disabled={!name || !room} data-why={why([!name, 'Enter your name first'], [!room, 'Enter the room code'])} onClick={() => { remember(); joinRoom(room, name); }}>Join</button>
-        </div>
-        </>}
-        <SavedGames key={account?.name ?? '-'} />
-        <InstallApp />
-        <div className="homefoot"><button className="linkish" data-notr onClick={() => setBook(true)}>📖 {say(HOWTO)}</button><PrivacyLink /></div>
-        {book && <Suspense fallback={null}><Handbook onClose={() => setBook(false)} /></Suspense>}
-      </div>
-    </div>
-  );
-}
-
-/** Sign in (optional): your games then follow you to any device. */
-function AccountBox() {
-  const account = useAccount();
-  const [open, setOpen] = useState(false);
-  const [id, setId] = useState('');
-  const [pw, setPw] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  if (account) return (
-    <div className="account"><div className="row">
-      <span className="grow">👤 <b data-notr="">{account.name}</b> <span className="muted">· <span>Your games are saved to your account.</span></span></span>
-      <button className="small" onClick={logout}>Sign out</button></div>
-      <OwnBadges p={{ founder: myFounder(), honor: myHonor() }} />
-      {myCard() && <CharacterCard card={myCard()!} mine />}
-      <DeleteAccount />
-    </div>
-  );
-  if (!open) return (
-    <div className="account row">
-      <span className="grow muted">Playing as a guest. Sign in to keep your games on any device.</span>
-      <button className="small primary" onClick={() => setOpen(true)}>Sign in</button>
-    </div>
-  );
-  const go = async (fn: typeof login) => {
-    setBusy(true); setErr('');
-    const r = await fn(id.trim(), pw);
-    setBusy(false);
-    if (!r.ok) setErr(r.error); else { setPw(''); setOpen(false); pushToast('Signed in', 'info', 2500); }
-  };
-  return (
-    <form className="account col" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); go(login); }}>
-      <div className="row" style={{ gap: 8 }}>
-        <input placeholder="ID" autoComplete="username" value={id} onChange={(e) => setId(e.target.value)} maxLength={20} style={{ flex: 1 }} autoFocus />
-        <input placeholder="Password" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} maxLength={200} style={{ flex: 1 }} />
-      </div>
-      {err && <div className="warnv" style={{ fontSize: 13 }}>{err}</div>}
-      <div className="row" style={{ gap: 8 }}>
-        <button type="submit" className="primary" disabled={busy || !id || !pw} data-why={why([busy, 'Working…'], [!id, 'Enter your ID and password'], [!pw, 'Enter your ID and password'])}>Sign in</button>
-        <button type="button" disabled={busy || !id || !pw} data-why={why([busy, 'Working…'], [!id, 'Enter your ID and password'], [!pw, 'Enter your ID and password'])} data-tip="New ID: 3-20 letters, numbers or _. Password: at least 8 characters." onClick={() => go(register)}>Create account</button>
-        <span className="grow" />
-        <button type="button" className="small" onClick={() => { setOpen(false); setErr(''); }}>Cancel</button>
-      </div>
-    </form>
-  );
-}
-
-/** Games this device has a seat in: continue any of them. */
-function SavedGames() {
-  const [list, setList] = useState<SavedGame[]>(savedGames);
-  const [status, setStatus] = useState<Record<string, GameStatus>>({});
-  useEffect(() => {
-    let live = true;
-    peekGames(list).then((st) => {
-      if (!live) return;
-      // games the server no longer has are gone for good
-      st.filter((x) => !x.exists).forEach((x) => { const g = list.find((y) => y.roomId === x.roomId); if (g) forgetGame(g.roomId, g.token); });
-      setStatus(Object.fromEntries(st.map((x) => [x.roomId, x])));
-      setList(savedGames());
-    });
-    return () => { live = false; };
-  }, []); // eslint-disable-line
-  if (!list.length) return null;
-  const label = (st?: GameStatus) => !st ? 'Checking…' : st.phase === 'lobby' ? 'In the lobby'
-    : st.phase === 'gameover' ? `Finished${st.winner ? ` · ${st.winner} won` : ''}` : `Turn ${st.turn}${st.alive === false ? ' · your nation fell' : ''}`;
-  // games still going on come first; the finished ones lie quietly below, under a heading of their own
-  const over = (g: SavedGame) => status[g.roomId]?.phase === 'gameover';
-  const going = list.filter((g) => !over(g));
-  const sorted = [...going, ...list.filter(over)];
-  return (
-    <div className="col" style={{ gap: 8 }}>
-      {going.length > 0 && <h3 className="savedhead">Your games</h3>}
-      {sorted.map((g, i) => {
-        const st = status[g.roomId], done = over(g);
-        return (
-          <Fragment key={g.roomId + g.token}>
-          {done && i === going.length && <h3 className="savedhead" data-notr>{say(FINISHED)}</h3>}
-          <div className={'savedgame' + (done ? ' done' : '')}>
-            <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
-              <b>{g.roomId}{st?.name || g.name ? <span className="muted" style={{ fontWeight: 400 }}>{` · as ${st?.name ?? g.name}`}</span> : null}</b>
-              <small className="muted"><Skeleton ready={!!st} width="60%">{label(st)}{st?.players ? ` · ${st.players.join(', ')}` : ''}</Skeleton></small>
-            </div>
-            {done ? <button data-notr onClick={() => resumeGame(g)}>{say(st?.recap ? LOOKBACK : ENDING)}</button> : <button className="primary" onClick={() => resumeGame(g)}>Continue</button>}
-            <button className="small" aria-label="Remove from this list" data-tip="Remove from this device's list (the game itself is not deleted)."
-              onClick={() => { forgetGame(g.roomId, g.token); setList(savedGames()); }}>✕</button>
-          </div>
-          </Fragment>
-        );
-      })}
-    </div>
-  );
-}
-
 function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void }) {
   const host = s.hostId === me;
   const kit = s.settings.kit;
@@ -196,7 +64,8 @@ function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void
   const setLands = ([a, b, c]: number[]) => setKit({ ...kit, name: 'Custom', tier3: 2 * a, tier2: 2 * (a + b), tier1: 2 * (a + b + c) });
   const invite = `${location.origin}${location.pathname}?join=${s.id}`;
   return (
-    <div className="center">
+    <div className="center onvalley">
+      <Valley strip />
       <div className="card col" style={{ gap: 14, width: 'min(720px, 100%)' }}>
         <div className="row"><h2 className="grow">Room <span className="mono" style={{ color: 'var(--accent)' }}>{s.id}</span></h2>
           <button className="small" onClick={() => navigator.clipboard?.writeText(invite)}>Copy invite link</button>
