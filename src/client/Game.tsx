@@ -1087,7 +1087,7 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
   const cap = capitalLocation(s, p);
   return (
     <>
-      <div className="section"><h3><span className="swatch" style={{ background: p.color }} /><span className={p.founder ? 'foundername' : ''}>{p.name}</span><NameBadges p={p} size={20} /></h3>
+      <div className="section"><h3><span className="swatch" style={{ background: p.color }} /><span className={p.founder ? 'foundername' : ''}>{p.name}</span><NameBadges p={p} size={20} full /></h3>
         <span className="iconline"><Icon n="flag" /> Capital: {cap !== null ? TILES[cap].name : '—'}{p.capitalGeneral ? ' (floating on a general)' : ''}</span>
         {(() => { const b = upkeepBill(s, p.id); return <span className="iconline" data-tip={HELP.upkeep}><Icon n="upkeep" /> {'Upkeep next turn'}: <b data-notr>{b.dev}</b> <Icon n="dev" size={13} />
           {b.fuel > 0 && <span data-tip="Fuel the units burn each turn, taken from your oil. What you lack is imported at the world oil price and paid in money."> · ⛽ <b data-notr>{b.fuel}</b> <Icon n="oil" size={13} /> {'fuel'}{b.short > 0 && <span className="warnv"> ({'Fuel short'} <span data-notr>{b.short}</span>, {'imported for'} <span data-notr>{b.importDev}</span>)</span>}</span>}</span>; })()}

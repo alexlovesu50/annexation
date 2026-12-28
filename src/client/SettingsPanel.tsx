@@ -6,7 +6,8 @@ import { musicPrefs, onMusic, setMusic, type Mood } from './music';
 import { LANGS, getLang, setLang } from './i18n';
 import { setGlass, setTheme, useGlass, useTheme } from './theme';
 import { RejoinLink } from './RejoinLink';
-import { useAccount } from './account';
+import { myFounder, myHonor, useAccount } from './account';
+import { OwnBadges } from './end/badges';
 import { DeleteAccount, PrivacyLink } from './Safety';
 import { Aides } from './guide/Inauguration';
 import { O } from './guide/office';
@@ -105,6 +106,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
         {account && (
           <section>
             <h4>👤 {'Account'} · <span data-notr>{account.name}</span></h4>
+            <OwnBadges p={{ founder: myFounder(), honor: myHonor() }} />
             <DeleteAccount onDone={() => { location.href = location.pathname; }} />
           </section>
         )}

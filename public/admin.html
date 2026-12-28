@@ -36,11 +36,11 @@
     }).then(function (d) {
       $('m').textContent = ''; $('all').hidden = false;
       $('wn').textContent = d.members.length + '명'; $('rn').textContent = d.reports.length ? d.reports.length + '건' : '없음';
-      $('aw').textContent = d.awaited.length ? '명예 멤버로 정했지만 아직 가입하지 않은 아이디: ' + d.awaited.join(', ') : '';
+      $('aw').textContent = d.awaited.length ? '명예 1호 유저로 정했지만 아직 가입하지 않은 아이디: ' + d.awaited.join(', ') : '';
       $('w').replaceChildren.apply($('w'), d.members.map(function (p) {
         var a = el('div'), n = el('span'); a.className = 'who';
         n.append(el('b', p.name));
-        if (p.maker) n.append(tag('제작자')); if (p.founder) n.append(tag('창립 ' + p.founder + '번', 'g')); if (p.honor) n.append(tag('명예 멤버', 'v'));
+        if (p.maker) n.append(tag('제작자')); if (p.founder) n.append(tag('창립 ' + p.founder + '번', 'g')); if (p.honor) n.append(tag('명예 1호 유저', 'v'));
         a.append(n, el('small', new Date(p.created).toLocaleDateString('ko') + ' 가입 · 끝낸 게임 ' + p.played + ' · 참여 중 ' + p.open));
         return a;
       }));

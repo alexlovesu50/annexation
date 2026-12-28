@@ -70,7 +70,7 @@ export function Founder({ n, size = 16 }: { n?: number; size?: number }) {
     </span>
   );
 }
-/** The honorary badge: a crown on violet enamel with a silver rim. */
+/** The honorary first user's badge: a crown on violet enamel with a silver rim, and a 1 in the crown where there is room. */
 export function Honor({ on, size = 16 }: { on?: boolean; size?: number }) {
   if (!on) return null;
   const name = say(HONOR.name);
@@ -78,12 +78,21 @@ export function Honor({ on, size = 16 }: { on?: boolean; size?: number }) {
     <span className="medal founder honor" style={{ width: size, height: size }} data-tip={name} role="img" aria-label={name} data-notr>
       <svg viewBox="0 0 24 24" width={size * 0.68} height={size * 0.68} fill="currentColor" stroke="currentColor" strokeWidth="1.200" strokeLinejoin="round" aria-hidden>
         <path d="M4.500 16L3 7.500l5 3.500 4-6.500 4 6.500 5-3.500L19.500 16zM5 18.300h14v1.700H5z" />
+        {size >= 30 && <path d="M10.700 9.900L12.300 8.800v5.400" fill="none" stroke="var(--en)" strokeWidth="1.700" strokeLinecap="round" />}
       </svg>
     </span>
   );
 }
-/** What stands beside a person's name: the badges that belong to them, not to one game. */
-export const NameBadges = ({ p, size }: { p: { founder?: number; honor?: true }; size: number }) => <><Honor on={p.honor} size={size} /><Founder n={p.founder} size={size} /></>;
+type Own = { founder?: number; honor?: true };
+/** The same with its name written out, where there is room for words. */
+const HonorTag = ({ size }: { size: number }) => <span className="honortag" data-notr><Honor on size={size} />{say(HONOR.name)}</span>;
+/** What stands beside a person's name: the badges that belong to them, not to one game. `full`: the honorary one says what it is. */
+export const NameBadges = ({ p, size, full }: { p: Own; size: number; full?: boolean }) => <>{full && p.honor ? <HonorTag size={size} /> : <Honor on={p.honor} size={size} />}<Founder n={p.founder} size={size} /></>;
+/** A person's own badges with what they mean: on the home screen and with their account in the settings. */
+export const OwnBadges = ({ p }: { p: Own }) => <>
+  {p.honor && <div className="founderrow honorrow" data-notr><Honor on size={38} /><span><b>{say(HONOR.name)}</b><small className="muted">{say(HONOR.about)}</small></span></div>}
+  {p.founder && <div className="founderrow" data-notr><Founder n={p.founder} size={38} /><span><b className="foundername">{say(FOUNDER.no, { n: p.founder })}</b><small className="muted">{say(FOUNDER.about)}</small></span></div>}
+</>;
 export const badgeWhy = (b: Badge) => say(BADGE[b.id].why, { n: b.n ?? 0, m: b.m ?? 0 });
 
 export function TraitBars({ t }: { t: Traits }) {

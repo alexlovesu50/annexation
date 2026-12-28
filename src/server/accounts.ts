@@ -16,7 +16,7 @@ export interface Member { name: string; created: number; played: number; open: n
 export type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
 
 const NAME = /^[A-Za-z0-9_가-힣]{3,20}$/;
-/** IDs the maker of the game gave the honorary badge to, in lower case. Only the badge is ever sent out, never the ID. */
+/** IDs the maker of the game gave the badge of the honorary first user to, in lower case. Only the badge is ever sent out, never the ID. */
 const HONORED = new Set(['easygoin']);
 /** The maker of the game: not counted among the founding members, in lower case. */
 const MAKER = 'donghun';

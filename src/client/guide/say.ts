@@ -60,7 +60,7 @@ export const FOUNDER = {
 } satisfies Record<string, M>;
 /** Given by hand to single people. */
 export const HONOR = {
-  name: ['Honorary member', '명예 멤버', 'Почётный участник', '荣誉成员'],
+  name: ['Honorary 1st user', '명예 1호 유저', 'Почётный игрок № 1', '荣誉一号玩家'],
   about: ['A special badge from the maker of the game. Everyone you play with can see it.', '게임을 만든 사람이 직접 드린 특별 뱃지예요. 함께 게임하는 모두에게 보여요.', 'Особый значок от создателя игры. Его видят все, с кем вы играете.', '由游戏制作者亲自授予的特别徽章，一起玩的人都能看到。'],
 } satisfies Record<string, M>;
 export const CAPITAL: M = ['Capital', '수도', 'Столица', '首都'];

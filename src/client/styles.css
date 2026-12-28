@@ -1970,3 +1970,5 @@ details.more:not([open]) { gap: 0; }
 @media (prefers-reduced-motion: reduce) { .medal.founder::after, .gmotes i { animation: none; } }
 .medal.honor { --en: #5b2fb0; color: #fff; background: radial-gradient(circle at 34% 26%, #fff4, transparent 46%), radial-gradient(circle, var(--en) 0 59%, #0006 60% 63%, transparent 64%), linear-gradient(135deg, #fff, #a9b0c6 40%, #eef1fa 60%, #8a90ab); box-shadow: 0 0 7px #9b6bff88; } .honor + .founder { margin-left: 4px; }
 .founderrow.honorrow { border-color: #9b7bea66; background: #8b5cf61a; } .honorrow b { color: #d6c6ff; }
+/* the honorary badge with its name written out */
+.honortag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 2px; border: 1px solid #9b7bea66; border-radius: 13px; background: #8b5cf626; color: #d6c6ff; font-size: 12px; font-weight: 600; line-height: 1.5; letter-spacing: 0; text-transform: none; white-space: nowrap; vertical-align: middle; } .section h3 .honortag { margin-left: 6px; } .section h3 .honortag .medal.founder { margin-left: 0; }

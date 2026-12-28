@@ -54,7 +54,7 @@ export function NationCard({ s, me, id, onClose }: { s: GameState; me: string; i
       <div className="modal nationcard" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={n.name}>
         <div className="nc-head" style={{ borderColor: n.color }}>
           <span className="nc-flag" style={{ background: n.color }} />
-          <div className="grow"><h3 data-notr><span className={n.founder ? 'foundername' : ''}>{n.name}</span> <NameBadges p={n} size={22} />{!n.alive && ' ☠'}</h3>
+          <div className="grow"><h3 data-notr><span className={n.founder ? 'foundername' : ''}>{n.name}</span> <NameBadges p={n} size={22} full />{!n.alive && ' ☠'}</h3>
             <small className="muted">{n.capitalTile !== null ? <>★ <span>{TILES[n.capitalTile].name}</span></> : '—'}{style && <> · <span>{style.label}</span></>}</small></div>
           {n.capitalTile !== null && <button className="small" onClick={() => { fly(n.capitalTile); onClose(); }}>📍 {'Capital'}</button>}
           <button className="small" onClick={onClose} aria-label="Close">✕</button>

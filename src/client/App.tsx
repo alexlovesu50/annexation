@@ -10,7 +10,7 @@ import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
 import { useBackTrap } from './back';
 import { Tutorial } from './tutorial';
-import { BOT_BLURB, ENDING, FINISHED, HOWTO, LOBBY, LOOKBACK, SCENE, say, sceneFacts, FOUNDER, HONOR } from './guide/say';
+import { BOT_BLURB, ENDING, FINISHED, HOWTO, LOBBY, LOOKBACK, SCENE, say, sceneFacts } from './guide/say';
 import { Inauguration, Office, type Flow } from './guide/Inauguration';
 import { O } from './guide/office';
 import { useKept } from './guide/state';
@@ -21,7 +21,7 @@ import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
 import { DeleteAccount, PrivacyLink } from './Safety';
 import { login, logout, myCard, myFounder, myHonor, register, useAccount } from './account';
-import { CharacterCard, Founder, Honor, NameBadges } from './end/badges';
+import { CharacterCard, NameBadges, OwnBadges } from './end/badges';
 
 // the game screen (3D globe, battles) loads on demand, so the home screen opens fast on phones
 const loadGame = () => import('./Game');
@@ -106,8 +106,7 @@ function AccountBox() {
     <div className="account"><div className="row">
       <span className="grow">👤 <b data-notr="">{account.name}</b> <span className="muted">· <span>Your games are saved to your account.</span></span></span>
       <button className="small" onClick={logout}>Sign out</button></div>
-      {myHonor() && <div className="founderrow honorrow" data-notr><Honor on size={38} /><span><b>{say(HONOR.name)}</b><small className="muted">{say(HONOR.about)}</small></span></div>}
-      {myFounder() && <div className="founderrow" data-notr><Founder n={myFounder()} size={38} /><span><b className="foundername">{say(FOUNDER.no, { n: myFounder()! })}</b><small className="muted">{say(FOUNDER.about)}</small></span></div>}
+      <OwnBadges p={{ founder: myFounder(), honor: myHonor() }} />
       {myCard() && <CharacterCard card={myCard()!} mine />}
       <DeleteAccount />
     </div>
@@ -210,7 +209,7 @@ function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void
               <li key={p.id} className="prow">
                 <div className="prow-main">
                   <span className="swatch" style={{ background: p.color }} />
-                  <span className={'pname' + (p.founder ? ' foundername' : '')}>{p.name}</span><NameBadges p={p} size={20} />
+                  <span className={'pname' + (p.founder ? ' foundername' : '')}>{p.name}</span><NameBadges p={p} size={20} full />
                   {p.isBot && <span className="chip" style={{ fontSize: 11 }}>AI</span>}
                   {p.id === s.hostId && <span className="muted">(host)</span>}{p.id === me && <span className="muted">(you)</span>}
                   {!p.connected && !p.isBot && <span className="muted">· offline</span>}
