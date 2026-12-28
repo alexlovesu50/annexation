@@ -37,7 +37,7 @@ export class Atmosphere {
   readonly sky = dome();
   readonly sun = new THREE.DirectionalLight(0xffffff, 3);
   readonly hemi = new THREE.HemisphereLight(0xbfd8ff, 0x5a4a38, 0.5);
-  readonly moon = new THREE.DirectionalLight(0x9fb4ff, 0);
+  readonly moon = new THREE.DirectionalLight(0xa3b8ff, 0);
   /** Phones draw the scene straight to the screen: corner shade and glow cost them more than the battle itself. */
   private plain = onTouch();
   private frame = 0;
@@ -49,6 +49,7 @@ export class Atmosphere {
   private clouds: THREE.Mesh;
   private precip: THREE.Points | THREE.LineSegments | null = null;
   private flash = 0;
+  private fill = 0;   // the sky's light without lightning
   private nextFlash = 3;
   private cond: Conditions | null = null;
   night = 0;
@@ -98,29 +99,29 @@ export class Atmosphere {
     this.sun.color.setRGB(1, 0.95 - golden * 0.42, 0.88 - golden * 0.7, THREE.SRGBColorSpace);
     this.sun.intensity = 3.4 * p.sun * Math.max(day, Math.min(1, golden * 0.9) * THREE.MathUtils.smoothstep(elev, -0.05, 0.03));
     this.sun.castShadow = p.sun * day > 0.05;
-    // moonlight at night
-    this.moon.position.set(-dir.x * 30, Math.max(8, -dir.y * 30), -dir.z * 30);
-    this.moon.intensity = 2.6 * this.night * (1 - p.cloud * 0.7);
+    // moonlight at night, always from well up: skimming the ground it would leave the units in the dark
+    this.moon.position.set(-dir.x * 30, Math.max(26, -dir.y * 30), -dir.z * 30);
+    this.moon.intensity = 1.9 * this.night * (1 - p.cloud * 0.55);
     // sky fill
-    this.hemi.intensity = p.amb * (0.4 * (0.15 + day * 0.85) + this.night * 0.5);   // nights stay readable
-    this.hemi.color.setHSL(0.6 - day * 0.02, 0.35 - p.cloud * 0.25 + this.night * 0.2, 0.75 * (0.35 + day * 0.65));
-    this.hemi.groundColor.setHSL(0.08, 0.3, 0.25 * (0.3 + day * 0.7));
+    this.fill = this.hemi.intensity = p.amb * 0.4 * (0.15 + day * 0.85) + this.night * (0.7 + p.cloud * 0.75);   // nights stay readable, cloudy ones too
+    this.hemi.color.setHSL(0.6 - day * 0.02, 0.35 - p.cloud * 0.25 + this.night * 0.2, 0.75 * (0.7 + day * 0.3));
+    this.hemi.groundColor.setHSL(0.08, 0.3, 0.25 * (0.8 + day * 0.2));
     // golden hour: warm bounce light from a low sun
     if (day > 0.05) this.hemi.color.lerp(new THREE.Color(0xffb27a), golden * 0.45 * (1 - p.cloud));
     // fog takes the colour of the horizon
-    const fogCol = new THREE.Color().setHSL(0.58 - golden * 0.5 * day * (1 - p.cloud), 0.25 * (1 - p.cloud * 0.6), (0.68 - p.cloud * 0.2) * (0.08 + day * 0.92));
+    const fogCol = new THREE.Color().setHSL(0.58 - golden * 0.5 * day * (1 - p.cloud), 0.25 * (1 - p.cloud * 0.6), (0.68 - p.cloud * 0.2) * (0.17 + day * 0.83));
     if (golden > 0.3 && day > 0.05) fogCol.lerp(new THREE.Color(0xe39a6a), golden * 0.5 * (1 - p.cloud));
     this.scene.fog = new THREE.FogExp2(fogCol, p.fog);
-    this.renderer.toneMappingExposure = 0.7 + day * 0.3;
+    this.renderer.toneMappingExposure = 1;
     (this.clouds.material as THREE.MeshLambertMaterial).opacity = p.cloud * 0.85;
     (this.clouds.material as THREE.MeshLambertMaterial).color.setScalar(0.25 + day * 0.75 - (c.sky === 'storm' ? 0.35 : 0));
     this.bloom.strength = 0.12 + this.night * 0.5;
-    this.bloom.threshold = this.night > 0.5 ? 0.6 : 2.5;
+    this.bloom.threshold = this.night > 0.5 ? 1.3 : 2.5;
     // image-based lighting from the sky itself
     this.envRT?.dispose();
     // calibrated low-dynamic-range sky for image-based light (the physical sky shader is far too bright for IBL)
     const envScene = new THREE.Scene();
-    const zen = new THREE.Color().setHSL(0.6, 0.55 * (1 - p.cloud * 0.8), 0.55 * (0.06 + day * 0.94));
+    const zen = new THREE.Color().setHSL(0.6, 0.55 * (1 - p.cloud * 0.8), 0.55 * (0.15 + day * 0.85));
     const hor = new THREE.Color().copy(fogCol);
     const gnd = new THREE.Color().setHSL(0.09, 0.25, 0.22 * (0.1 + day * 0.9));
     envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
@@ -134,7 +135,7 @@ export class Atmosphere {
     u.night.value = this.night * (1 - p.cloud);
     this.envRT = this.pmrem.fromScene(envScene, 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.5;
+    this.scene.environmentIntensity = 0.5 + this.night * 1.5;   // armour lives on what it reflects
     // precipitation
     if (this.precip) { this.scene.remove(this.precip); this.precip.geometry.dispose(); this.precip = null; }
     if (c.sky === 'rain' || c.sky === 'storm') this.precip = rain((c.sky === 'storm' ? 9000 : 6000) / (this.plain ? 2 : 1));
@@ -163,8 +164,7 @@ export class Atmosphere {
       this.nextFlash -= dt;
       if (this.nextFlash <= 0) { this.flash = 1; this.nextFlash = 2.5 + Math.random() * 6; }
       this.flash = Math.max(0, this.flash - dt * 5);
-      const base = PRESET.storm.amb * 0.4 * (0.15 + (1 - this.night) * 0.85);
-      this.hemi.intensity = base + this.flash * this.flash * 4 * (Math.random() < 0.7 ? 1 : 0.3);
+      this.hemi.intensity = this.fill + this.flash * this.flash * 4 * (Math.random() < 0.7 ? 1 : 0.3);
     }
     if (!this.plain) { this.composer.render(dt); return; }
     if (this.frame++ % 3 === 0) this.renderer.shadowMap.needsUpdate = true;
@@ -178,18 +178,21 @@ export class Atmosphere {
 function dome() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(450, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 } },
+    uniforms: { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, mirrored: { value: false } },
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 zen, hor, sun, sunCol; uniform float night; varying vec3 d;
+    fragmentShader: `uniform vec3 zen, hor, sun, sunCol; uniform float night; uniform bool mirrored; varying vec3 d;
       float dot3(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       void main(){ vec3 v = normalize(d); vec3 c = mix(hor, zen, pow(clamp(v.y, 0.0, 1.0), 0.5)); float s = max(dot(v, sun), 0.0);
         c += sunCol * (pow(s, 900.0) * 4.0 + pow(s, 24.0) * 0.22);
-        vec3 g = floor(v * 160.0); c += night * step(0.9975, dot3(g)) * smoothstep(0.05, 0.4, v.y) * 0.8;
+        vec3 g = floor(v * 160.0), at = fract(v * 160.0) - 0.5; float bright = dot3(g + 7.0);
+        if (!mirrored) c += night * step(0.9945, dot3(g)) * smoothstep(0.03, 0.35, v.y) * (0.25 + bright * bright * 1.1) * smoothstep(0.3, 0.06, length(at));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   }));
+  // stars are too small for the waves to show
+  m.onBeforeRender = (_r, scene) => { const u = m.material.uniforms.mirrored, now = !!scene.userData.mirrored; if (u.value !== now) { u.value = now; m.material.uniformsNeedUpdate = true; } };
   m.renderOrder = -10; m.frustumCulled = false; return m;
 }
 

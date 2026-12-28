@@ -36,7 +36,9 @@ export class Mirror {
     for (const o of instead) o.visible = true;
     const was = renderer.getRenderTarget(), shade = renderer.shadowMap.autoUpdate, fresh = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
+    scene.userData.mirrored = true;
     renderer.setRenderTarget(this.target); renderer.clear(); renderer.render(scene, e); renderer.setRenderTarget(was);
+    scene.userData.mirrored = false;
     renderer.shadowMap.autoUpdate = shade; renderer.shadowMap.needsUpdate = fresh;
     for (const o of instead) o.visible = false;
     for (const o of hidden) o.visible = true;
