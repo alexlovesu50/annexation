@@ -16,6 +16,8 @@ export type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; err
 const NAME = /^[A-Za-z0-9_가-힣]{3,20}$/;
 /** IDs the maker of the game gave the honorary badge to, in lower case. Only the badge is ever sent out, never the ID. */
 const HONORED = new Set(['easygoin']);
+/** The maker of the game: not counted among the founding members, in lower case. */
+const MAKER = 'donghun';
 const SESSION_DAYS = 90;
 const MAX_FAILS = 8, LOCK_MS = 10 * 60_000;
 /** Wrong passwords for one ID from everywhere together. High, so a prankster cannot easily lock someone else out. */
@@ -50,9 +52,16 @@ export function createAccounts(file: string) {
     writeFileSync(file + '.tmp', JSON.stringify(store), { mode: 0o600 });
     renameSync(file + '.tmp', file);
   };
-  const welcome = (a: Account) => { if ((store.founders ??= 0) < FOUNDERS) a.founder = ++store.founders; };
+  const welcome = (a: Account) => { if (a.name.toLowerCase() !== MAKER && (store.founders ??= 0) < FOUNDERS) a.founder = ++store.founders; };
   // accounts older than the badge get their numbers in the order they were opened
   if (store.founders === undefined && Object.keys(store.users).length) { Object.values(store.users).sort((a, b) => a.created - b.created).forEach(welcome); save(); }
+  // the maker once held a number: it is taken back and everyone after moves up one place
+  const held = store.users[MAKER]?.founder;
+  if (held) {
+    delete store.users[MAKER].founder; store.founders!--;
+    for (const a of Object.values(store.users)) if (a.founder && a.founder > held) a.founder--;
+    save();
+  }
   const fails = new Map<string, { n: number; until: number; at: number }>();
   const locked = (who: string) => (fails.get(who)?.until ?? 0) > Date.now();
   const failed = (who: string, max: number) => {

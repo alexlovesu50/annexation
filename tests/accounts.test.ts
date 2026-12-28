@@ -60,6 +60,26 @@ describe('accounts', () => {
     expect([no(c.register('hundred', 'password1', [])), no(c.register('late_one', 'password1', []))]).toEqual([FOUNDERS, undefined]);
   });
 
+  it('leaves the maker out of the founding members, and closes the gap where they once had a number', () => {
+    const f = file(), a = createAccounts(f);
+    const no = (x: ReturnType<typeof a.register>) => (x.ok ? x.me.founder : 'failed');
+    expect(['first_1', 'DongHun', 'second_2', 'third_3'].map((n) => no(a.register(n, 'password1', [])))).toEqual([1, undefined, 2, 3]);
+    // as it was stored when the maker still counted as the second
+    const old = JSON.parse(readFileSync(f, 'utf8')); old.founders = 4;
+    Object.assign(old.users.donghun, { founder: 2 }); old.users.second_2.founder = 3; old.users.third_3.founder = 4;
+    writeFileSync(f, JSON.stringify(old));
+    createAccounts(f);
+    const b = createAccounts(f);                                              // starting again moves nobody twice
+    expect(['first_1', 'donghun', 'second_2', 'third_3'].map((n) => b.founderOf(n))).toEqual([1, undefined, 2, 3]);
+    expect(no(b.register('fourth_4', 'password1', []))).toBe(4);
+    // and from before there was a badge at all
+    const older = JSON.parse(readFileSync(f, 'utf8')); delete older.founders;
+    for (const u of Object.values(older.users) as { founder?: number; created: number; name: string }[]) { delete u.founder; u.created = ['DongHun', 'fourth_4', 'third_3', 'second_2', 'first_1'].indexOf(u.name); }
+    writeFileSync(f, JSON.stringify(older));
+    const c = createAccounts(f);
+    expect(['donghun', 'fourth_4', 'third_3', 'second_2', 'first_1'].map((n) => c.founderOf(n))).toEqual([undefined, 1, 2, 3, 4]);
+  });
+
   it('gives the honorary badge to the IDs on the list only, however they are written', () => {
     const a = createAccounts(file());
     const yes = a.register('EasyGoin', 'password1', []), no = a.register('easygoing', 'password1', []);
