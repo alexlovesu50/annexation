@@ -12,4 +12,4 @@ Source, author, licence and URL for every third-party asset.
 - `audio/living-realm-2.m4a` — the main music in the game, "The Living Realm" (second version), made for this project by the developer with Suno (29 December 2026).
 - `audio/ah-ah-ah.m4a` — the battle music, "Ah ah ah", made for this project by the developer (29 December 2026).
 - `audio/triumph-of-civilization.m4a` — the victory music, "Triumph of Civilization", made for this project by the developer (29 December 2026).
-- `audio/dawn-of-our-reign.m4a` — the main title, "The Dawn of Our Reign", made for this project by the developer (29 December 2026).
+- `audio/triumph-title.m4a` — the main title, "Triumph of Civilization" (version 1), made for this project by the developer (29 December 2026).

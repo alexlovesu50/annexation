@@ -1,13 +1,13 @@
-// Background music: the game's own songs, and nothing else. "The Dawn of Our Reign" is the title: the home screen and the
-// waiting room. "The Living Realm" is the game itself, "Ah ah ah" its battles and "Triumph of Civilization" a victory. Each
-// scene may get a song of its own here; scenes that share one play it on without a break. Sound starts only after the
+// Background music: the game's own songs, and nothing else. "Triumph of Civilization" is the game's theme: one version on the
+// home screen and in the waiting room, the other at a victory. "The Living Realm" is the game itself, "Ah ah ah" its battles.
+// Each scene may get a song of its own here; scenes that share one play it on without a break. Sound starts only after the
 // player's first click (browsers block autoplay).
 export type Scene = 'home' | 'nation' | 'battle' | 'diplomacy' | 'ending' | 'defeat';
 /** `length`: when the song starts over, in seconds (its last ring and a breath included). `gain`: brings songs to one loudness. */
 interface Song { file: string; length: number; gain: number }
-const DAWN: Song = { file: 'dawn-of-our-reign', length: 135.4, gain: 0.68 }, REALM: Song = { file: 'living-realm-2', length: 176.6, gain: 0.66 };
+const TITLE: Song = { file: 'triumph-title', length: 125.6, gain: 0.73 }, REALM: Song = { file: 'living-realm-2', length: 176.6, gain: 0.66 };
 const CLASH: Song = { file: 'ah-ah-ah', length: 190.2, gain: 0.68 }, TRIUMPH: Song = { file: 'triumph-of-civilization', length: 122.6, gain: 0.74 };
-const SONGS: Record<Scene, Song> = { home: DAWN, nation: REALM, battle: CLASH, diplomacy: REALM, ending: TRIUMPH, defeat: REALM };
+const SONGS: Record<Scene, Song> = { home: TITLE, nation: REALM, battle: CLASH, diplomacy: REALM, ending: TRIUMPH, defeat: REALM };
 /** The scenes a game moves between: their songs are kept ready while it is played. */
 const PLAY: Scene[] = ['nation', 'battle', 'diplomacy'];
 /** Going from one song to another, in seconds. The old one takes `out` to recede: it dulls as if a door closed on it and rings
