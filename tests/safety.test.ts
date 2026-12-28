@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAccounts } from '../src/server/accounts';
-import { createReports, isOperator, reportFrom } from '../src/server/reports';
+import { createReports, isOperator, keyTrouble, reportFrom } from '../src/server/reports';
 import { addPlayer, applyAction, createGame, redactFor } from '../src/shared/engine';
 import { FORMER, erasePerson, hideBlocked } from '../src/shared/engine/people';
 import { botAction } from '../src/shared/bot';
@@ -94,5 +94,7 @@ describe('report and block', () => {
   it('opens the list only with a real key', () => {
     const key = 'k'.repeat(20);
     expect([isOperator(key, key), isOperator('x', key), isOperator('', ''), isOperator(undefined, undefined), isOperator('short', 'short'), isOperator({}, key)]).toEqual([true, false, false, false, false, false]);
+    expect(isOperator(key + ' ', ` ${key}\n`)).toBe(true);                    // pasted with a space or a line end
+    expect([keyTrouble(undefined), keyTrouble('  '), keyTrouble('short'), keyTrouble('short'.padEnd(30)), keyTrouble(key)]).toEqual(['unset', 'unset', 'short', 'short', undefined]);
   });
 });

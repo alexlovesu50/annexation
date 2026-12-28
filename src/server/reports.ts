@@ -36,9 +36,11 @@ export function createReports(file: string) {
   };
 }
 
+/** Why the operator's page cannot open for anyone yet, if so. Spaces around a key are a slip of the paste, not part of it. */
+export const keyTrouble = (key: string | undefined) => (!key?.trim() ? 'unset' : key.trim().length < 16 ? 'short' : undefined);
 /** Is this the operator's key? With no key (or a short one) set on the server, nobody gets in. */
 export function isOperator(given: unknown, key: string | undefined): boolean {
-  if (!key || key.length < 16 || typeof given !== 'string' || given.length > 200) return false;
+  if (!key || keyTrouble(key) || typeof given !== 'string' || given.length > 200) return false;
   const h = (x: string) => createHash('sha256').update(x).digest();
-  return timingSafeEqual(h(given), h(key));
+  return timingSafeEqual(h(given.trim()), h(key.trim()));
 }

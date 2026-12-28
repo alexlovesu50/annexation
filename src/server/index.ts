@@ -18,7 +18,7 @@ import { OLD_RED, PLAYER_COLORS } from '../shared/data';
 import { createAccounts } from './accounts';
 import { createStore } from './store';
 import { plainParser, sendLatest } from './wire';
-import { createReports, isOperator, reportFrom } from './reports';
+import { createReports, isOperator, keyTrouble, reportFrom } from './reports';
 import { erasePerson, hideBlocked } from '../shared/engine/people';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -67,6 +67,8 @@ app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size, build
 const badKeys = createLimiter(10, 10 * 60_000);
 app.post('/api/admin', express.json({ limit: '4kb' }), (req, res) => {
   const who = clientIp(req.headers, req.socket.remoteAddress ?? ''), a = (req.body ?? {}) as { key?: unknown; remove?: unknown };
+  const trouble = keyTrouble(process.env.ANNEX_ADMIN_KEY);
+  if (trouble) return void res.status(503).json({ ok: false, trouble });
   if (badKeys.spent(who)) return void res.status(429).json({ ok: false });
   if (!isOperator(a.key, process.env.ANNEX_ADMIN_KEY)) { badKeys.take(who); return void res.status(403).json({ ok: false }); }
   if (a.remove !== undefined) reports.remove(a.remove);
