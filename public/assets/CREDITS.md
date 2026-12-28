@@ -9,7 +9,7 @@ Source, author, licence and URL for every third-party asset.
 - `units/{infantry,mech,tank,artillery,sam,aaa,fighter,bomber,destroyer,cruiser,submarine,carrier}/lod0.glb`, `structures/satellite/model.glb` — image-to-3D models generated with Tripo for this project (originals in `assets-src/tripo/`).
 - `assets-src/audio/archons-pen.m4a` (theme source, not played) — "The Archon's Pen", original music made for this project by the developer with Google Gemini. The eleven pieces composed on it and beside it, played until version 7.31.2, are in the history (commit a4ad854); their scores are in `assets-src/audio/score`.
 - `home/{earth-wide,earth-tall,horizon-wide,horizon-tall,earth-clouds,earth-clouds-small,ground-small,night-small}.webp` — the Earth at daybreak on the home screen and at the ceremonies, with its clouds: made for this game by Claude (Anthropic) in code, from the Earth pictures listed here. Source: `assets-src/home`.
-- `audio/living-realm-2.m4a` — the main music in the game, "The Living Realm" (second version), made for this project by the developer with Suno (29 December 2026).
+- `audio/quietly-the-world-unfolds.m4a` — the main music in the game, "Quietly, the World Unfolds", made for this project by the developer (29 December 2026).
 - `audio/ah-ah-ah.m4a` — the battle music, "Ah ah ah", made for this project by the developer (29 December 2026).
 - `audio/triumph-of-civilization.m4a` — the victory music, "Triumph of Civilization", made for this project by the developer (29 December 2026).
 - `audio/triumph-title.m4a` — the main title, "Triumph of Civilization" (version 1), made for this project by the developer (29 December 2026).
