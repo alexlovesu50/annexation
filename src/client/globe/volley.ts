@@ -40,7 +40,7 @@ export class Volley {
 
   private body(path: Path, color: string, size: number, slim: number, smoke: number, width: number, reach: number): Body {
     const obj = new THREE.Group(), r = rocket(color, slim), flame = glowOf(this.glow(), 0xffb060, 1.1);
-    flame.position.x = -0.62; obj.add(r, flame); obj.scale.setScalar(size); obj.visible = false; obj.userData.size = size;
+    flame.position.x = -0.62; obj.add(r, flame); obj.scale.setScalar(size); obj.visible = false; obj.userData.size = size; flame.userData.glows = true;
     const trail = smokeTrail(path, 90, smoke, width, reach); trail.mesh.visible = false;
     // the path in the colour of the nation that fired: faint where it will go, strong where it has been
     const line = orbitLine(path, 160, new THREE.Color(color), 3.2, 0, 0); line.visible = false; line.renderOrder = 2;

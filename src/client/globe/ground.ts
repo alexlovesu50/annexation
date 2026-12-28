@@ -1,6 +1,7 @@
 // The surface of the globe: the painted map with fine relief that shows as you come closer, richer land colours, and
 // a sea that ripples and catches the light.
 import * as THREE from 'three';
+import { lit } from './glow';
 import { KEPT } from '../revive';
 import type { SeaMirror } from './seaMirror';
 import { skinNo, skins } from './skins';
@@ -99,6 +100,7 @@ export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: bo
       // the air over the curve of the globe
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         gl_FragColor.rgb += vec3(0.36, 0.62, 1.0) * (0.34 * pow(1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal))), 5.0));`);
+    lit(m, s);
   };
   return { m, tick: (t: number, dist: number) => { u.tick.value = t % 10000; u.close.value = Math.max(0, Math.min(1, (1.9 - dist) / 0.7)); } };
 }

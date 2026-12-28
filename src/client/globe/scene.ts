@@ -23,6 +23,7 @@ import type { Strike } from '../strikes';
 import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
 import { SeaMirror } from './seaMirror';
+import { Glow, shine } from './glow';
 import { mountains } from './relief';
 import { C, piece, plot, roomUnder, groundUnder } from './look';
 import { daylight, skyOver } from './finish';
@@ -101,6 +102,7 @@ export class GlobeScene {
   private borders = new Borders();
   private ground: ReturnType<typeof groundMaterial>;
   private mirror = new SeaMirror();
+  private glow = new Glow();
   private afloat: THREE.Object3D[] = [];   // ships on the sea
   private key = new THREE.DirectionalLight(0xfff1dc, 2.5);
   private sky = new THREE.HemisphereLight(0xcfe2ff, 0x9a8a6c, 1.05);
@@ -831,7 +833,7 @@ export class GlobeScene {
   private shoot(a: THREE.Vector3, b: THREE.Vector3, lift: number, dur: number, color: number, done: () => void, smoky = false) {
     const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     head.scale.setScalar(0.012);
-    head.userData.smoky = smoky;
+    head.userData.smoky = smoky; head.userData.glows = true;
     this.scene.add(head);
     this.shots.push({ a: a.clone().normalize(), b: b.clone().normalize(), lift: lift + (b.length() - 1), t: 0, dur, head, color, done });
   }
@@ -1001,7 +1003,9 @@ export class GlobeScene {
     for (const c of this.sats.children) if (c.userData.way) c.visible = clear;
     this.fx.update(dt);
     this.mirror.draw(this.renderer, this.view, dist, { key: this.key, sky: this.sky, scene: this.scene });
+    shine.lamps.value = 0.7;
     this.renderer.render(this.scene, this.view);
+    this.glow.draw(this.renderer, this.scene, this.view, 0.55);
     this.placeLabels();
   };
 
@@ -1012,7 +1016,7 @@ export class GlobeScene {
     this.ro.disconnect();
     this.controls.dispose();
     this.volley.dispose();
-    this.mirror.dispose();
+    this.mirror.dispose(); this.glow.dispose();
     this.renderer.dispose();
     // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever
     this.renderer.forceContextLoss();

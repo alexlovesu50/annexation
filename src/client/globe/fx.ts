@@ -27,6 +27,7 @@ interface P { obj: THREE.Object3D; mat: THREE.SpriteMaterial | THREE.MeshBasicMa
 export class Fx {
   group = new THREE.Group();
   private ps: P[] = [];
+  constructor() { this.group.userData.glows = true; }
   private ringGeo = new THREE.PlaneGeometry(1, 1);
 
   private sprite(tex: THREE.Texture, color: number, additive: boolean) {
@@ -64,7 +65,7 @@ export class Fx {
 
   shockwave(pos: THREE.Vector3, size: number, dur: number, color = 0xffffff) {
     const mat = new THREE.MeshBasicMaterial({ map: ringTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    const m = new THREE.Mesh(this.ringGeo, mat);
+    const m = new THREE.Mesh(this.ringGeo, mat);  m.userData.glows = false;   // a shock wave, not a light
     const up = pos.clone().normalize();
     m.position.copy(up).multiplyScalar(1.0015);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), up);

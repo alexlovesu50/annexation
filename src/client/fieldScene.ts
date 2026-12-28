@@ -2,7 +2,7 @@
 // Used by the battlefield preview and by the WEGO battle screen.
 import { holdMap, onTouch } from './globe/pace';
 import * as THREE from 'three';
-import { watchContext } from './revive';
+import { KEPT, watchContext } from './revive';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Cover, type Battlefield } from '../shared/battlefield';
 import { buildScatter, buildTerrain, buildWater } from './battlefield3d';
@@ -23,6 +23,12 @@ export interface FieldScene {
   pick: (clientX: number, clientY: number) => [number, number] | null;
   onFrame: (fn: (dt: number, t: number) => void) => void;
   dispose: () => void;
+}
+
+/** A lamp seen from afar: a round point. */
+function spot() {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d', KEPT)!, g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, '#fff'); g.addColorStop(0.35, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c);
 }
 
 export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Conditions, rebuild: () => void): FieldScene {
@@ -48,21 +54,21 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
     }
   }
   const lampGeo = new THREE.BufferGeometry(); lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lampPos, 3));
-  const lampMat = new THREE.PointsMaterial({ color: new THREE.Color(0xffc879).multiplyScalar(3), size: 0.05, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  scene.add(new THREE.Points(lampGeo, lampMat));
+  const lampMat = new THREE.PointsMaterial({ map: spot(), fog: false, color: new THREE.Color(0xffc879).multiplyScalar(2), size: 0.035, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const lamps = new THREE.Points(lampGeo, lampMat); lamps.userData.glows = true; scene.add(lamps);
+  const woods = buildScatter(field, heightAt), windows = woods.userData.windows as THREE.MeshStandardMaterial;
   const terrainMat = terrain.material as THREE.MeshStandardMaterial;
   let now = cond;
   const setConditions = (c: Conditions) => {
     now = c;
     atmo.set(c);
-    lampMat.opacity = Math.min(1, atmo.night * 1.4);
+    lampMat.opacity = Math.min(1, atmo.night * 1.4); windows.emissiveIntensity = 0.12 + atmo.night * 1.3;
     terrainMat.roughness = 0.93 - atmo.wet * 0.45;
     terrainMat.color.setScalar(1 - atmo.wet * 0.18);
   };
   setConditions(cond);
   const water = buildWater(field, minH);
   scene.add(water.mesh);
-  const woods = buildScatter(field, heightAt);
   scene.add(woods);
   if (field.entry) scene.add(entryStrip(field, size, heightAt));
 

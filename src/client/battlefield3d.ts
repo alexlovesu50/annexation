@@ -7,6 +7,7 @@ import { TILES } from '../shared/map';
 import { styleOf, townPieces } from './globe/cities';
 import { SKIN_GLSL, skinNo, skins, type Skin } from './globe/skins';
 import { Mirror } from './mirror';
+import { masonry } from './globe/finish';
 
 export const VZ = 1.6 / 1000; // world units per metre of elevation (1 world unit = 1 km horizontally)
 const RES = 2;                // render vertices per battlefield cell
@@ -237,6 +238,7 @@ export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) =>
   const tint = { con: [] as THREE.Color[], leaf: [] as THREE.Color[] };
   // towns are built like the cities of the country they stand in, its famous buildings in the biggest of them
   const town = townPieces(styleOf(TILES[f.tile].name)), homes = [...town.houses, ...town.blocks].map(() => [] as THREE.Matrix4[]);
+  const paint = masonry((town.paint as THREE.MeshStandardMaterial).clone()); g.userData.windows = paint;   // its own: windows are lit by the hour here
   const famous: { x: number; z: number; r: number }[] = [], urban = (i: number, j: number) => i >= 0 && j >= 0 && i < n && j < n && f.cover[j * n + i] === Cover.Urban;
   for (const s of town.sights) {
     let best = -1, spot = { x: 0, z: 0 };
@@ -249,7 +251,7 @@ export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) =>
     }
     if (best < 14) break;
     famous.push({ ...spot, r: s.room });
-    const m = new THREE.Mesh(s.shape, town.paint); m.position.set(spot.x, heightAt(spot.x, spot.z) - 0.004, spot.z); m.castShadow = m.receiveShadow = true; g.add(m);
+    const m = new THREE.Mesh(s.shape, paint); m.position.set(spot.x, heightAt(spot.x, spot.z) - 0.004, spot.z); m.castShadow = m.receiveShadow = true; g.add(m);
   }
   const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const tree = (x: number, z: number, k: number, hm: number) => {
@@ -305,6 +307,6 @@ export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) =>
     thin.receiveShadow = true; thin.visible = false; m.userData.inMirror = thin; g.add(thin);
   }
   g.add(inst(new THREE.CylinderGeometry(0.5, 0.6, 1, lite ? 3 : 5, 1, true), new THREE.MeshStandardMaterial({ color: 0x7a5a40, roughness: 1 }), lists.trunk));
-  [...town.houses, ...town.blocks].forEach((shape, i) => { if (homes[i].length) g.add(inst(shape, town.paint, homes[i])); });
+  [...town.houses, ...town.blocks].forEach((shape, i) => { if (homes[i].length) g.add(inst(shape, paint, homes[i])); });
   return g;
 }

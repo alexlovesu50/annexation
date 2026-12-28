@@ -10,6 +10,7 @@ import { battleConditions, SKY_LABEL } from '../shared/wego/conditions';
 import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
 import { buildUnit } from './globe/models';
+import { loadUnitModels } from './globe/assets';
 import { gearOf } from './globe/gear';
 import { act } from './net';
 import { HELP } from './help';
@@ -183,23 +184,30 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     const { scene, toWorld } = fs;
     const unitsG = new THREE.Group(), ordersG = new THREE.Group(), fxG = new THREE.Group(), ghostsG = new THREE.Group();
     ordersG.userData.unmirrored = ghostsG.userData.unmirrored = true;   // orders and plans are not in the world
+    fxG.userData.glows = true;   // fire, flashes and tracers light the air round them
     scene.add(unitsG, ordersG, fxG, ghostsG);
 
     // ---- unit models with strength labels and selection rings ----
     interface Rec { g: THREE.Group; model: THREE.Object3D; label: THREE.Sprite; ring: THREE.Mesh; key: string }
     const recs = new Map<string, Rec>();
     const ringGeo = new THREE.RingGeometry(0.13, 0.16, 32); ringGeo.rotateX(-Math.PI / 2);
+    const modelOf = (u: WUnit) => {
+      const model = buildUnit(u.type, color(u.owner), gearOf(s.players.find((p) => p.id === u.owner), u.type));
+      model.scale.setScalar(0.32);
+      model.traverse((o) => { o.castShadow = true; o.userData.unitId = u.id; });
+      return model;
+    };
+    // opened before the models had arrived: the plain pieces make way for them
+    void loadUnitModels().then(() => { for (const u of live.current.w.units) { const r = recs.get(u.id); if (!r) continue; const now = modelOf(u); now.position.copy(r.model.position); now.rotation.copy(r.model.rotation); now.visible = r.model.visible; r.g.remove(r.model); r.g.add(now); r.model = now; r.key = ''; } });
     const ensure = (u: WUnit) => {
       let r = recs.get(u.id);
       if (r) return r;
       const g = new THREE.Group();
-      const model = buildUnit(u.type, color(u.owner), gearOf(s.players.find((p) => p.id === u.owner), u.type));
-      model.scale.setScalar(0.32);
-      model.traverse((o) => { o.castShadow = true; o.userData.unitId = u.id; });
+      const model = modelOf(u);
       const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95, depthWrite: false }));
       ring.position.y = 0.01; ring.visible = false;
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false }));
-      label.scale.set(0.1, 0.025, 1); label.position.y = 0.3; // constant size on screen label.renderOrder = 5;
+      label.scale.set(0.1, 0.025, 1); label.position.y = 0.3; label.renderOrder = 5;   // constant size on screen, over the woods
       g.add(model, ring, label);
       unitsG.add(g);
       r = { g, model, label, ring, key: '' };
@@ -235,7 +243,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       return new THREE.CanvasTexture(c);
     })();
     const puff = (pos: THREE.Vector3, col: number, size: number, life: number, grow = 1.5, add = true, rise = 0) => {
-      const m = new THREE.SpriteMaterial({ map: glow, color: col, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+      const m = new THREE.SpriteMaterial({ map: glow, color: col, transparent: true, depthWrite: false, fog: !add, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
       const sp = new THREE.Sprite(m); sp.position.copy(pos); sp.scale.setScalar(size);
       fxG.add(sp);
       const y0 = pos.y;

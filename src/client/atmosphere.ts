@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { KEPT } from './revive';
 import { onTouch } from './globe/pace';
+import { Glow, shine } from './globe/glow';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import type { Conditions, Sky2 } from '../shared/wego/conditions';
@@ -38,11 +38,11 @@ export class Atmosphere {
   readonly sun = new THREE.DirectionalLight(0xffffff, 3);
   readonly hemi = new THREE.HemisphereLight(0xbfd8ff, 0x5a4a38, 0.5);
   readonly moon = new THREE.DirectionalLight(0xa3b8ff, 0);
-  /** Phones draw the scene straight to the screen: corner shade and glow cost them more than the battle itself. */
+  /** Phones draw the scene straight to the screen: corner shade costs them more than the battle itself. */
   private plain = onTouch();
   private frame = 0;
   private composer: EffectComposer;
-  private bloom: UnrealBloomPass;
+  private glow = new Glow();
   private ao: GTAOPass;
   private pmrem: THREE.PMREMGenerator;
   private envRT: THREE.WebGLRenderTarget | null = null;
@@ -70,19 +70,20 @@ export class Atmosphere {
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.clouds = cloudLayer(fieldSize);
     scene.add(this.clouds);
-    // post-processing: ambient occlusion grounds every object, bloom gives the sun and lights a glow
+    // post-processing: ambient occlusion grounds every object
     this.composer = new EffectComposer(renderer);
     this.composer.addPass(new RenderPass(scene, camera));
     this.ao = new GTAOPass(scene, camera, 1, 1);
     this.ao.blendIntensity = 0.85;
     this.ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 1.5, scale: 1 });
+    // flames, labels and marks are no solid boards that could throw shade
+    const ao = this.ao as unknown as { overrideVisibility(): void }, hide = ao.overrideVisibility.bind(ao);
+    ao.overrideVisibility = () => { hide(); scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if ((o as THREE.Sprite).isSprite || m?.depthTest === false || m?.blending === THREE.AdditiveBlending) o.visible = false; }); };
     this.composer.addPass(this.ao);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.5, 2.5);
-    this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
   }
 
-  setSize(w: number, h: number) { if (this.plain) return; this.composer.setSize(w, h); this.ao.setSize(w, h); this.bloom.setSize(w, h); }
+  setSize(w: number, h: number) { if (this.plain) return; this.composer.setSize(w, h); this.ao.setSize(w, h); }
 
   set(c: Conditions) {
     this.cond = c;
@@ -115,8 +116,6 @@ export class Atmosphere {
     this.renderer.toneMappingExposure = 1;
     (this.clouds.material as THREE.MeshLambertMaterial).opacity = p.cloud * 0.85;
     (this.clouds.material as THREE.MeshLambertMaterial).color.setScalar(0.25 + day * 0.75 - (c.sky === 'storm' ? 0.35 : 0));
-    this.bloom.strength = 0.12 + this.night * 0.5;
-    this.bloom.threshold = this.night > 0.5 ? 1.3 : 2.5;
     // image-based lighting from the sky itself
     this.envRT?.dispose();
     // calibrated low-dynamic-range sky for image-based light (the physical sky shader is far too bright for IBL)
@@ -166,12 +165,13 @@ export class Atmosphere {
       this.flash = Math.max(0, this.flash - dt * 5);
       this.hemi.intensity = this.fill + this.flash * this.flash * 4 * (Math.random() < 0.7 ? 1 : 0.3);
     }
-    if (!this.plain) { this.composer.render(dt); return; }
+    shine.lamps.value = 0.5 + this.night * 2.2 + (1 - this.night) * this.wet;
+    if (!this.plain) { this.composer.render(dt); this.glow.draw(this.renderer, this.scene, this.camera, 0.5 + this.night * 0.35); return; }
     if (this.frame++ % 3 === 0) this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera); this.glow.draw(this.renderer, this.scene, this.camera, 0.5 + this.night * 0.35);
   }
 
-  dispose() { this.envRT?.dispose(); this.pmrem.dispose(); this.composer.dispose(); }
+  dispose() { this.envRT?.dispose(); this.pmrem.dispose(); this.composer.dispose(); this.glow.dispose(); }
 }
 
 /** The sky as it is painted: deep above, pale at the horizon, a glow round the sun, stars at night. */
