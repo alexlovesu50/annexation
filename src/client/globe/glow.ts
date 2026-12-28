@@ -43,18 +43,19 @@ export class Glow {
 
   constructor() {
     const o = { type: THREE.HalfFloatType, depthBuffer: false };
-    this.source = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: onTouch() ? 0 : 4 });
+    this.source = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: onTouch() ? 0 : 4, depthTexture: onTouch() ? new THREE.DepthTexture(2, 2) : null });
     this.small = Array.from({ length: onTouch() ? 4 : 5 }, () => new THREE.WebGLRenderTarget(2, 2, o));
     this.quad.frustumCulled = false; this.stage.add(this.quad);
   }
 
-  /** After the picture itself, over it. Things marked `glows` shine by their own colour (fire, sparks, street lamps). */
-  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, strength: number) {
+  /** `air`, on phones: wants to know how far things are, and is called before the light is laid on.
+   *  After the picture itself, over it. Things marked `glows` shine by their own colour (fire, sparks, street lamps). */
+  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, strength: number, air?: (depth: THREE.Texture) => void) {
     // a phone does this only while something burns or it is night: by day its lamps are too faint to spill over
     const light = onTouch(), share = light ? 0.3 : 0.5;
     if (light) {
       this.warm = Math.max(0, Math.min(1, this.warm + (shine.lamps.value > 1 || burning(scene, false) ? 0.2 : -0.06)));
-      if (!this.warm) return;
+      if (!this.warm && !air) return;
       strength *= this.warm;
     }
     renderer.getDrawingBufferSize(this.size).multiplyScalar(share).ceil();
@@ -86,6 +87,8 @@ export class Glow {
     for (const o of gone) o.layers.enable(0);
     for (const [o, m] of dark) o.material = m;
 
+    if (air && this.source.depthTexture) { renderer.setRenderTarget(was); air(this.source.depthTexture); }
+    if (light && !this.warm) { renderer.setClearColor(color, alpha); renderer.setRenderTarget(was); return; }
     renderer.autoClear = false;
     const pass = (m: THREE.ShaderMaterial, from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget | null, k = 1, reach = 1) => {
       m.uniforms.from.value = from.texture; m.uniforms.step.value.set(reach / from.width, reach / from.height); m.uniforms.k.value = k;
@@ -96,5 +99,5 @@ export class Glow {
     pass(this.over, this.small[0], was, strength);
     renderer.autoClear = clears; renderer.setClearColor(color, alpha); renderer.setRenderTarget(was);
   }
-  dispose() { this.source.dispose(); for (const t of this.small) t.dispose(); this.quad.geometry.dispose(); for (const m of [this.down, this.up, this.over]) m.dispose(); }
+  dispose() { this.source.depthTexture?.dispose(); this.source.dispose(); for (const t of this.small) t.dispose(); this.quad.geometry.dispose(); for (const m of [this.down, this.up, this.over]) m.dispose(); }
 }

@@ -8,6 +8,9 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
+import { gradeTo, gradeUniforms, type Grade } from './globe/grade';
+import { Shafts, type Air } from './shafts';
 
 import type { Conditions, Sky2 } from '../shared/wego/conditions';
 export { SKY_LABEL, type Conditions, type Sky2 } from '../shared/wego/conditions';
@@ -44,6 +47,9 @@ export class Atmosphere {
   private composer: EffectComposer;
   private glow = new Glow();
   private ao: GTAOPass;
+  private shafts = new Shafts();
+  private air: Air = { light: this.sun, mist: 0, gaps: 0, flash: 0, fires: null };
+  private grade: Grade = { low: [0, 0, 0], high: [0, 0, 0], mix: [0, 0, 0] };
   private pmrem: THREE.PMREMGenerator;
   private envRT: THREE.WebGLRenderTarget | null = null;
   private clouds: THREE.Mesh;
@@ -66,6 +72,7 @@ export class Atmosphere {
     this.sun.shadow.mapSize.setScalar(this.plain ? 2048 : 4096);
     if (this.plain) renderer.shadowMap.autoUpdate = false;   // redrawn every third frame (render)
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.02; this.sun.shadow.radius = 3;
+    this.moon.shadow.copy(this.sun.shadow); this.moon.shadow.intensity = 0.4;
     scene.add(this.sun, this.sun.target, this.hemi, this.moon);
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.clouds = cloudLayer(fieldSize);
@@ -80,8 +87,12 @@ export class Atmosphere {
     const ao = this.ao as unknown as { overrideVisibility(): void }, hide = ao.overrideVisibility.bind(ao);
     ao.overrideVisibility = () => { hide(); scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if ((o as THREE.Sprite).isSprite || m?.depthTest === false || m?.blending === THREE.AdditiveBlending) o.visible = false; }); };
     this.composer.addPass(this.ao);
+    this.composer.addPass(new AirPass((to, dt) => this.shafts.draw(renderer, camera, this.ao.depthTexture, to, this.air, dt)));
     this.composer.addPass(new OutputPass());
   }
+
+  /** What burns in this group lights up the air. */
+  set fires(g: THREE.Object3D) { this.air.fires = g; }
 
   setSize(w: number, h: number) { if (this.plain) return; this.composer.setSize(w, h); this.ao.setSize(w, h); }
 
@@ -103,6 +114,12 @@ export class Atmosphere {
     // moonlight at night, always from well up: skimming the ground it would leave the units in the dark
     this.moon.position.set(-dir.x * 30, Math.max(26, -dir.y * 30), -dir.z * 30);
     this.moon.intensity = 1.9 * this.night * (1 - p.cloud * 0.55);
+    this.moon.castShadow = !this.plain && !this.sun.castShadow && this.night > 0.5 && p.cloud < 0.9;
+    // the air: clear at noon, misty when the sun is low; beams where the cloud is torn
+    this.air.light = this.night > 0.5 ? this.moon : this.sun;
+    this.air.mist = Math.min(0.035, p.fog * 0.5) + golden * day * 0.07 * (1 - p.cloud * 0.6) + this.night * 0.013;
+    this.air.gaps = c.sky === 'clear' ? 0.75 : c.sky === 'haze' ? 0.9 : c.sky === 'fog' ? 0.7 : 0.4;
+    this.grade = gradeOf(c.sky, golden * day, this.night);
     // sky fill
     this.fill = this.hemi.intensity = p.amb * 0.4 * (0.15 + day * 0.85) + this.night * (0.7 + p.cloud * 0.75);   // nights stay readable, cloudy ones too
     this.hemi.color.setHSL(0.6 - day * 0.02, 0.35 - p.cloud * 0.25 + this.night * 0.2, 0.75 * (0.7 + day * 0.3));
@@ -165,20 +182,46 @@ export class Atmosphere {
       this.flash = Math.max(0, this.flash - dt * 5);
       this.hemi.intensity = this.fill + this.flash * this.flash * 4 * (Math.random() < 0.7 ? 1 : 0.3);
     }
-    shine.lamps.value = 0.5 + this.night * 2.2 + (1 - this.night) * this.wet;
+    shine.lamps.value = 0.5 + this.night * 2.2 + (1 - this.night) * this.wet; gradeTo(this.grade); this.air.flash = this.flash * this.flash;
     if (!this.plain) { this.composer.render(dt); this.glow.draw(this.renderer, this.scene, this.camera, 0.5 + this.night * 0.35); return; }
     if (this.frame++ % 3 === 0) this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.render(this.scene, this.camera); this.glow.draw(this.renderer, this.scene, this.camera, 0.5 + this.night * 0.35);
+    this.renderer.render(this.scene, this.camera);
+    // at a clear noon there is nothing in the air to see: a phone saves itself the work
+    const air = this.air.mist > 0.018 || this.air.flash > 0.02 ? (depth: THREE.Texture) => this.shafts.draw(this.renderer, this.camera, depth, null, this.air, dt) : undefined;
+    this.glow.draw(this.renderer, this.scene, this.camera, 0.5 + this.night * 0.35, air);
   }
 
-  dispose() { this.envRT?.dispose(); this.pmrem.dispose(); this.composer.dispose(); this.glow.dispose(); }
+  dispose() { this.envRT?.dispose(); this.pmrem.dispose(); this.composer.dispose(); this.glow.dispose(); this.shafts.dispose(); }
+}
+
+/** The lit air, laid over the picture while its light still has its full range. */
+class AirPass extends Pass {
+  constructor(private lay: (to: THREE.WebGLRenderTarget, dt: number) => void) { super(); this.needsSwap = false; }
+  render(_r: THREE.WebGLRenderer, _write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget, dt: number) { this.lay(read, dt); }
+}
+
+/** How the picture is graded: amber lights over teal shade when the sun is low, steel under cloud, blue at night. */
+function gradeOf(sky: Sky2, golden: number, night: number): Grade {
+  const look = (low: number[], high: number[], mix: number[]) => [...low, ...high, ...mix];
+  const noon: Record<Sky2, number[]> = {
+    clear: look([-0.015, 0.004, 0.025], [0.035, 0.015, -0.03], [0.2, 0.16, 0]),
+    haze: look([0.012, 0.008, -0.004], [0.05, 0.02, -0.05], [0.12, 0.04, 0.01]),
+    overcast: look([-0.012, 0.004, 0.018], [-0.015, 0.003, 0.015], [0.1, -0.08, 0.01]),
+    rain: look([-0.018, 0.008, 0.024], [-0.03, 0.005, 0.02], [0.08, -0.12, 0.02]),
+    storm: look([-0.02, 0.008, 0.032], [-0.04, 0.005, 0.035], [0.06, -0.15, 0.03]),
+    fog: look([0, 0.004, 0.012], [-0.01, 0.003, 0.012], [0.08, -0.1, 0.02]),
+    snow: look([-0.015, 0.002, 0.03], [-0.015, 0.003, 0.02], [0.16, -0.06, 0]),
+  };
+  const low = look([-0.02, 0.008, 0.035], [0.025, 0.01, -0.02], [0.1, 0.12, 0.025]), dark = look([-0.012, 0.004, 0.03], [0.02, 0.005, 0], [0, 0.12, 0.035]);
+  const clear = sky === 'clear' || sky === 'haze' ? 1 : 0.3, g = noon[sky].map((x, i) => { const d = x + (low[i] - x) * golden * clear; return d + (dark[i] - d) * night; });
+  return { low: [g[0], g[1], g[2]], high: [g[3], g[4], g[5]], mix: [g[6], g[7], g[8]] };
 }
 
 /** The sky as it is painted: deep above, pale at the horizon, a glow round the sun, stars at night. */
 function dome() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(450, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, mirrored: { value: false } },
+    uniforms: { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, mirrored: { value: false }, ...gradeUniforms },
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 zen, hor, sun, sunCol; uniform float night; uniform bool mirrored; varying vec3 d;
       float dot3(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }

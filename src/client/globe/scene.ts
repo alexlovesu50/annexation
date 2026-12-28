@@ -24,6 +24,8 @@ import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
 import { SeaMirror } from './seaMirror';
 import { Glow, shine } from './glow';
+import { GLOBE, gradeTo } from './grade';
+import { Air } from './air';
 import { mountains } from './relief';
 import { C, piece, plot, roomUnder, groundUnder } from './look';
 import { daylight, skyOver } from './finish';
@@ -103,6 +105,8 @@ export class GlobeScene {
   private ground: ReturnType<typeof groundMaterial>;
   private mirror = new SeaMirror();
   private glow = new Glow();
+  private haze = new Air();
+  private sunward = new THREE.Vector3(0, 0, 1);
   private afloat: THREE.Object3D[] = [];   // ships on the sea
   private key = new THREE.DirectionalLight(0xfff1dc, 2.5);
   private sky = new THREE.HemisphereLight(0xcfe2ff, 0x9a8a6c, 1.05);
@@ -318,13 +322,8 @@ export class GlobeScene {
     this.globe = new THREE.Mesh(sphere, this.ground.m);
     this.globe.receiveShadow = true;
     this.scene.add(this.globe, this.borders.group, mountains(MODEL));
-    // atmosphere glow
-    const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.05, 96, 64), new THREE.ShaderMaterial({
-      vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vP = mv.xyz; gl_Position = projectionMatrix*mv; }',
-      fragmentShader: 'varying vec3 vN; varying vec3 vP; void main(){ float f = pow(clamp(0.7 + dot(normalize(vP), vN), 0., 1.), 5.0); gl_FragColor = vec4(0.3,0.58,1.0,1.0)*f*0.85; }',
-      side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-    }));
-    this.scene.add(atmo);
+    // the air round the earth, lit by the sun
+    this.scene.add(this.haze.mesh);
     this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshLambertMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
     this.scene.add(this.clouds);
     this.scene.add(stars());
@@ -368,6 +367,7 @@ export class GlobeScene {
     if (east.lengthSq() < 1e-6) east.set(1, 0, 0); east.normalize();
     const north = up.clone().cross(east), d = Math.max(0, Math.min(1, (dist - 1.2) / 0.8));
     const dir = up.clone().multiplyScalar(0.8 + d * 0.5).addScaledVector(east, -0.62).addScaledVector(north, -0.42 + d * 0.75).normalize();
+    this.sunward.copy(dir);
     skyOver(this.scene, east, up, east.clone().cross(up));
     this.key.target.position.copy(up); this.key.position.copy(up).addScaledVector(dir, 0.6);
     this.sky.position.copy(up); this.rim.position.copy(up).multiplyScalar(-0.3).addScaledVector(east, 2).addScaledVector(north, 0.8);
@@ -1003,7 +1003,8 @@ export class GlobeScene {
     for (const c of this.sats.children) if (c.userData.way) c.visible = clear;
     this.fx.update(dt);
     this.mirror.draw(this.renderer, this.view, dist, { key: this.key, sky: this.sky, scene: this.scene });
-    shine.lamps.value = 0.7;
+    shine.lamps.value = 0.7; gradeTo(GLOBE);
+    this.haze.light(this.view.position, this.sunward);
     this.renderer.render(this.scene, this.view);
     this.glow.draw(this.renderer, this.scene, this.view, 0.55);
     this.placeLabels();
