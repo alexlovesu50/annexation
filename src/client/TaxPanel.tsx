@@ -59,7 +59,7 @@ export function TaxPanel({ s, p }: { s: GameState; p: Player }) {
       {!open && <small className="muted">{say(T.when)}</small>}
       <div className="taxplans">
         {(Object.keys(PLANS) as TaxPlan[]).map((k) => (
-          <button key={k} className={'small' + (plan === k ? ' primary' : '')} aria-pressed={plan === k} disabled={!open} onClick={() => act({ t: 'setTaxes', rates: PLANS[k] })}>{say(PLAN[k])}</button>))}
+          <button key={k} className={'small' + (plan === k ? ' on' : '')} aria-pressed={plan === k} disabled={!open} onClick={() => act({ t: 'setTaxes', rates: PLANS[k] })}>{say(PLAN[k])}</button>))}
       </div>
       {TAX_IDS.map((id) => (
         <div key={id} className="taxrow" style={{ '--tax': LOOK[id].color } as React.CSSProperties}>

@@ -65,8 +65,8 @@ export function SignaturePad({ name, onChange }: { name: string; onChange: (s: S
   return (
     <div className="sigpad">
       <div className="row" style={{ gap: 4 }}>
-        <button className={'small' + (method === 'drawn' ? ' primary' : '')} onClick={() => setMethod('drawn')}>✍ Handwritten</button>
-        <button className={'small' + (method === 'typed' ? ' primary' : '')} onClick={() => setMethod('typed')}>⌨ Electronic</button>
+        <button className={'small' + (method === 'drawn' ? ' on' : '')} onClick={() => setMethod('drawn')}>✍ Handwritten</button>
+        <button className={'small' + (method === 'typed' ? ' on' : '')} onClick={() => setMethod('typed')}>⌨ Electronic</button>
         <span className="grow" />
         {method === 'drawn' && <button className="small" onClick={() => setStrokes([])}>Erase</button>}
       </div>
@@ -164,13 +164,13 @@ function Draft({ s, p }: { s: GameState; p: Player }) {
     <div className="treaty draft-new">
       <div className="subhead">Draft a treaty</div>
       <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-        {TREATY_ORDER.map((k) => <button key={k} className={'small' + (kind === k ? ' primary' : '')} onClick={() => { setKind(k); setWith([]); }}>{TREATIES[k].name}</button>)}
+        {TREATY_ORDER.map((k) => <button key={k} className={'small' + (kind === k ? ' on' : '')} onClick={() => { setKind(k); setWith([]); }}>{TREATIES[k].name}</button>)}
       </div>
       <div className="muted" style={{ fontSize: 12 }}>{TREATIES[kind].text}</div>
       <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
         <span className="muted" style={{ fontSize: 12 }}>{multi ? 'With (up to 3):' : 'With:'}</span>
         {others.map((o) => (
-          <button key={o.id} className={'small' + (chosen.includes(o.id) ? ' primary' : '')} onClick={() => toggle(o.id)}>
+          <button key={o.id} className={'small' + (chosen.includes(o.id) ? ' on' : '')} onClick={() => toggle(o.id)}>
             <span className="swatch" style={{ background: o.color }} /> {o.name} <span className="muted">{`${relationOf(s, p.id, o.id) > 0 ? '+' : ''}${relationOf(s, p.id, o.id)}`}</span>
           </button>))}
       </div>

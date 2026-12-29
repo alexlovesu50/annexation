@@ -627,10 +627,10 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
           {mode && <span className="wego-hint"><span>{MODE_HELP[mode]}</span>{!matchMedia('(pointer: coarse)').matches && <> <span>{'· Esc to cancel'}</span></>}</span>}
         </div>
         {pbUi.playing && <div className="wego-play">
-          <span>▶ Round {w.round - 1} · {Math.round((pbUi.step / STEPS) * 15)} min</span>
+          <span>▶ {`Round ${w.round - 1} / ${MAX_ROUNDS}`}</span>
           <div className="wego-bar"><i style={{ width: `${(pbUi.step / STEPS) * 100}%` }} /></div>
           {[1, 2, 4].map((v) => <button key={v} className={'small' + (speed === v ? ' on' : '')} onClick={() => setSpeed(v)}>{v}×</button>)}
-          <button className="small" onClick={() => ctl.current?.skip()}>Skip ⏭</button>
+          <button className="small" aria-label="Skip" data-tip="Skip" onClick={() => ctl.current?.skip()}>⏭</button>
         </div>}
         <button className={'small wego-terrain' + (plan ? ' on' : '') + (pbUi.playing ? ' up' : '')} data-notr aria-pressed={plan} data-tip={say(TERRAIN_TIP)} onClick={() => setPlan(!plan)}><Icon n="compass" size={14} /> <span>{say(TERRAIN)}</span></button>
         {plan && !pbUi.playing && <TerrainKey field={field} type={lead?.type ?? 'infantry'} at={spot} from={selUnits[0] ? [selUnits[0].x, selUnits[0].y] : null} eta={eta} />}
@@ -641,7 +641,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         {command && !over && (
           <div className="wego-ready">
             {ready ? <span className="muted">Orders sent. Waiting for {waitingFor.join(', ')}…</span>
-              : <button className={'primary magnet' + (pbUi.playing ? '' : ' pulse' + (waitingFor.length === 1 || (left !== null && left <= 10) ? ' urgent' : ''))} data-tip={HELP.clock} disabled={pbUi.playing} onClick={sendReady}>{pbUi.playing ? 'Watching the last round…' : <>Ready — play round {w.round} ▶</>}</button>}
+              : <button className={'primary ready magnet' + (pbUi.playing ? '' : ' pulse' + (waitingFor.length === 1 || (left !== null && left <= 10) ? ' urgent' : ''))} data-tip={HELP.clock} disabled={pbUi.playing} onClick={sendReady}>{pbUi.playing ? 'Watching the last round…' : <>Ready — play round {w.round} ▶</>}</button>}
             {!ready && !auto && <small className="muted">{matchMedia('(pointer: coarse)').matches ? 'Tap a unit, pick an order, then tap the ground.' : 'Click a unit, pick an order, click the ground. Right-click: move / target. Shift-click: select more.'}</small>}
             <label className="auto-battle" data-tip="The AI gives your orders every round. Switch off to take command again from the next round.">
               <input type="checkbox" className="switch" checked={auto} onChange={(e) => { void act({ t: 'wegoAuto', battleId: b.id, on: e.target.checked }); }} /> Auto battle</label>

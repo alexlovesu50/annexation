@@ -3,6 +3,11 @@ import { PATH_IDS } from '../src/shared/paths';
 import { AIDES, AIDE_IDS } from '../src/client/guide/aides';
 import { AIM, ANY, DIFFS, NAMES, O } from '../src/client/guide/office';
 import { HELP } from '../src/client/help';
+import { KO } from '../src/client/i18n-ko';
+import { ROWS } from '../src/client/i18n-ko-rows';
+import * as ru from '../src/client/i18n-ru';
+import * as zh from '../src/client/i18n-zh';
+import { translator } from '../src/shared/phrases';
 import { WEGO_PLAN_S } from '../src/shared/engine/battle';
 import { MAX_ROUNDS } from '../src/shared/wego/sim';
 
@@ -28,6 +33,9 @@ describe('taking office', () => {
   it('gives the battle times the game really uses', async () => {
     (globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
     const { TUTORIALS } = await import('../src/client/tutorial');
+    // every card is written in every language
+    const cards = Object.values(TUTORIALS).flatMap((t) => [t.title, ...t.steps]);
+    for (const tr of [translator(KO, ROWS), translator(ru.WORDS, ru.ROWS), translator(zh.WORDS, zh.ROWS)]) expect(cards.filter((x) => tr(x) === x)).toEqual([]);
     for (const t of [...DIFFS[0].text, TUTORIALS.battle_wego.steps[0], HELP.round]) expect(t.match(/\d+/g)?.map(Number)).toEqual(expect.arrayContaining([WEGO_PLAN_S, MAX_ROUNDS]));
   });
   it('offers names that fit the name field', () => {

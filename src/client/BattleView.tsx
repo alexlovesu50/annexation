@@ -190,7 +190,7 @@ function Setup({ s, b, me, myOwner, mySide, flip, color }: {
       <div className="row">
         <button onClick={auto}>Auto-deploy</button>
         <button onClick={() => setPlace({})}>Clear</button>
-        <button className="primary" disabled={Object.keys(place).length !== need} data-why={'Place all the units first'}
+        <button className="primary ready" disabled={Object.keys(place).length !== need} data-why={'Place all the units first'}
           onClick={() => act({ t: 'battleSetup', battleId: b.id, placement: place })}><span data-notr>{say(AIR.confirm)} ({Object.keys(place).length}/{need})</span></button>
       </div>
     </div>

@@ -63,7 +63,7 @@ export const KO: Record<string, string> = {
   'Launch this ICBM? Other nations may respond.': '이 ICBM을 발사할까요? 다른 나라가 대응할 수 있어요.',
   'Move your capital onto this general? You may only move the general this turn.': '수도를 이 장군에게 옮길까요? 이번 턴에는 장군만 움직일 수 있어요.',
   'Fallen': '멸망', 'Your remaining units can only defend. The game goes on: watch it from here, or leave and see how it ended from the home screen.': '남은 유닛은 방어만 할 수 있어요. 게임은 계속돼요. 여기서 지켜봐도 되고, 나갔다가 홈 화면에서 결과를 봐도 돼요.',
-  'Units to place': '배치할 유닛', 'Auto-place the rest': '나머지 자동 배치', '⚠ Aircraft without a landing spot': '⚠ 착륙할 곳이 없는 항공기',
+  'Units to place': '배치할 유닛', 'Auto-place the rest': '나머지 자동 배치', '"Auto-place the rest" spreads them for you.': '‘나머지 자동 배치’를 누르면 알아서 나눠 놓아요.', '⚠ Aircraft without a landing spot': '⚠ 착륙할 곳이 없는 항공기',
   'Technology': '기술', 'Research Enrichment Technology': '농축 기술 연구', "Re-fix capital on the general's tile": '장군이 있는 영토에 수도 재지정',
   'Recruit': '모집', 'You can afford new units. Pick a city tile:': '새 유닛을 살 수 있어요. 도시 영토를 고르세요:', 'Battles': '전투', 'None': '없음',
   'Aim': '조준', 'Confirm flight': '비행 확정', '☢ Respond to the ICBM launch?': '☢ ICBM 발사에 대응할까요?', '🗺 Terrain': '🗺 지형',
@@ -161,8 +161,8 @@ export const KO: Record<string, string> = {
   'Select a unit, pick an order (Move, Fast, Careful, Assault, Overwatch, Hold, Dig in), then tap the map. Hover an order for details.': '유닛을 고르고 명령(이동·급속·신중·돌격·경계·고수·참호)을 고른 뒤 지도를 누르세요. 명령에 손을 대면 설명이 나와요.',
   'Artillery can fire or lay smoke on a point. You only see what your troops can see.': '포병은 지점에 포격하거나 연막을 칠 수 있어요. 내 병력이 보는 것만 보여요.',
   'Press Ready to play the round early. When the time runs out it starts anyway, and units keep their last orders. Retreat pulls everyone back to your edge.': '준비 완료를 누르면 라운드가 바로 시작돼요. 시간이 다 되면 저절로 시작되고, 유닛은 마지막 명령을 따라요. 후퇴하면 모두 우리 쪽 가장자리로 물러나요.',
-  'Air battle': '공중전', 'First place your pieces on your rows, then the sides take turns moving.': '먼저 내 줄에 말을 놓고, 그다음 번갈아 움직여요.',
-  'Legal moves are highlighted when you select a piece. Capture the enemy pieces to win, or retreat.': '말을 고르면 갈 수 있는 곳이 표시돼요. 적 말을 잡으면 이기고, 후퇴할 수도 있어요.',
+  'Air battle': '공중전', 'First place your pieces on your rows, then the sides take turns moving.': '먼저 내 쪽 절반에 유닛을 놓고, 그다음 번갈아 움직여요.',
+  'Legal moves are highlighted when you select a piece. Capture the enemy pieces to win, or retreat.': '유닛을 고르면 갈 수 있는 곳이 표시돼요. 적 유닛을 잡으면 이기고, 후퇴할 수도 있어요.',
 
   // ---- battles ----
   '← Back to map': '← 지도로', 'Battle log': '전투 기록', 'If both commanders agree, the armies share the tile peacefully.': '양쪽이 동의하면 싸우지 않고 한 영토에 함께 머물러요.',
@@ -173,7 +173,7 @@ export const KO: Record<string, string> = {
   'Retreat: opponent gets three moves first. Four passes in a row: attacker withdraws.': '후퇴: 상대가 먼저 세 번 움직여요. 연속 네 번 패스하면 공격자가 철수해요.',
   'Supported jump': '지원 도약', 'Fire & stay': '사격 후 유지', 'Bomb run': '폭격', 'REAR ATTACK': '후방 공격', 'FLANK ATTACK': '측면 공격',
   'Battle over': '전투 종료', 'Waiting for the opponent…': '상대를 기다리는 중…', 'NAVAL ENGAGEMENT': '해전', 'AIR BATTLE': '공중전', 'GROUND ASSAULT': '지상 공격',
-  'Send support': '지원 보내기', 'weather data': '기상 정보', 'recon pass': '정찰 비행', 'Skip ⏭': '건너뛰기 ⏭',
+  'Send support': '지원 보내기', 'weather data': '기상 정보', 'recon pass': '정찰 비행', 'Skip': '건너뛰기',
   'Click a unit, pick an order, click the ground. Right-click: move / target. Shift-click: select more.': '유닛 클릭, 명령 선택, 땅 클릭. 우클릭: 이동/목표. Shift 클릭: 여러 개 선택.',
   'Fast': '급속', 'Careful': '신중', 'Assault': '돌격', 'Overwatch': '경계', 'Hold': '고수', 'Dig in': '참호', 'Fire mission': '포격', 'Smoke': '연막',
   'Click the ground to move there': '이동할 곳을 누르세요', 'Click the ground: fast move (no firing on the way)': '땅을 누르세요: 급속 이동(이동 중 사격 없음)',

@@ -24,7 +24,7 @@ export const TUTORIALS = {
     'Cities make money every turn, and a city on resource-rich land also produces that resource.'] },
   setup_units: { prio: 0, title: 'Place your starting army', steps: [
     'Pick a unit type in the Command panel, then tap one of your city territories to place it. Sea units go on adjacent sea.',
-    '"Auto-place" spreads them for you.'] },
+    '"Auto-place the rest" spreads them for you.'] },
   econ_upkeep: { prio: 0, title: 'Upkeep', steps: [
     'Your army costs money every turn. Pay it here, or disband units you cannot afford.',
     'Press Ready when done.'] },

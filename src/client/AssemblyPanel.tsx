@@ -110,7 +110,7 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
         <div className="ballot">
           <input placeholder="Speech (optional)" maxLength={240} value={speech} onChange={(e) => setSpeech(e.target.value)} />
           {((accused ? ['abstain'] : ['yes', 'no', 'abstain']) as Vote[]).map((v) => (
-            <button key={v} className={'small' + (mine === v ? ' primary' : '')} aria-pressed={mine === v} onClick={() => send(v)}>{v === 'yes' ? 'For' : v === 'no' ? 'Against' : accused ? 'Speak' : 'Abstain'}</button>
+            <button key={v} className={'small' + (mine === v ? ' on' : '')} aria-pressed={mine === v} onClick={() => send(v)}>{v === 'yes' ? 'For' : v === 'no' ? 'Against' : accused ? 'Speak' : 'Abstain'}</button>
           ))}
         </div>
       )}

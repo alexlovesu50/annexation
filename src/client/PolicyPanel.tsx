@@ -98,8 +98,8 @@ function Markets({ s, p }: { s: GameState; p: Player }) {
     <div className="section">
       <h3><Icon n="chart" size={14} />Markets</h3>
       <div className="row" style={{ gap: 4 }}>
-        <button className={'small' + (view === 'stocks' ? ' primary' : '')} onClick={() => setView('stocks')}>Stock indices</button>
-        <button className={'small' + (view === 'gold' ? ' primary' : '')} onClick={() => setView('gold')}>Gold price</button>
+        <button className={'small' + (view === 'stocks' ? ' on' : '')} onClick={() => setView('stocks')}>Stock indices</button>
+        <button className={'small' + (view === 'gold' ? ' on' : '')} onClick={() => setView('gold')}>Gold price</button>
       </div>
       {n < 2 ? <div className="muted" style={{ fontSize: 12 }}>Charts appear after a couple of turns of trading.</div> : (
         <svg viewBox={`0 0 ${W} ${H}`} className="mktchart">

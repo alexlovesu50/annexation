@@ -479,9 +479,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {ctlOpen && <div className="mapctl-menu">
             <button className="small" onClick={(e) => wipe(e, () => setView(view === 'globe' ? 'flat' : 'globe'))}>{view === 'globe' ? <>🗺 {'2D map'}</> : <>🌐 {'3D globe'}</>}</button>
             <button className="small" onClick={(e) => wipe(e, () => setMode(mode === 'terrain' ? 'political' : 'terrain'))}>{mode === 'terrain' ? <>🏳 {'Political view'}</> : <>⛰ {'Terrain view'}</>}</button>
-            <button className={'small' + (mode === 'diplomacy' ? ' primary' : '')} onClick={(e) => wipe(e, () => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy'))}>{mode === 'diplomacy' ? <>🏳 {'Political view'}</> : <>🕊 {'Diplomatic map'}</>}</button>
-            <button className={'small' + (mode === 'air' ? ' primary' : '')} data-tip="Who holds the skies: fighters, bombers, air defence and airbases, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'air' ? 'political' : 'air'))}>✈ {'Air control'}</button>
-            <button className={'small' + (mode === 'sea' ? ' primary' : '')} data-tip="Who holds the seas: warships, submarines and carriers, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'sea' ? 'political' : 'sea'))}>⚓ {'Sea control'}</button>
+            <button className={'small' + (mode === 'diplomacy' ? ' on' : '')} onClick={(e) => wipe(e, () => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy'))}>{mode === 'diplomacy' ? <>🏳 {'Political view'}</> : <>🕊 {'Diplomatic map'}</>}</button>
+            <button className={'small' + (mode === 'air' ? ' on' : '')} data-tip="Who holds the skies: fighters, bombers, air defence and airbases, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'air' ? 'political' : 'air'))}>✈ {'Air control'}</button>
+            <button className={'small' + (mode === 'sea' ? ' on' : '')} data-tip="Who holds the seas: warships, submarines and carriers, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'sea' ? 'political' : 'sea'))}>⚓ {'Sea control'}</button>
             <button className="small" onClick={() => { setCtlOpen(false); goTo({ tab: 'nation', el: '.section.holdings' }); }} data-notr>🏗 {say(HOLD_TITLE)}</button>
             </div>}
           </div>
@@ -589,13 +589,13 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       <b className="turnno">{s.phase.startsWith('setup') ? 'Setup' : `Turn ${s.turn || '—'}`}</b>
       <Pebbles s={s} p={p}>
         {p.ousted && p.alive ? null : simultaneous && p.alive ? (
-          <ProgressButton active={p.ready} progress={readyN / Math.max(1, totalN)} className={p.ready ? '' : 'primary pulse magnet' + (lastOne ? ' urgent' : '')}
+          <ProgressButton active={p.ready} progress={readyN / Math.max(1, totalN)} className={p.ready ? '' : 'primary ready pulse magnet' + (lastOne ? ' urgent' : '')}
             tip={p.ready ? 'Click to take back your Ready.' : lastOne ? HELP.readyNow : HELP.ready} onClick={() => act({ t: 'setReady', ready: !p.ready })}
             label="Ready ✓" activeLabel="Ready · undo" />
         ) : s.phase === 'mil_move' && p.alive ? (
           <MoveButtons s={s} p={p} />
         ) : s.phase === 'setup_resources' && s.hostId === p.id ? (
-          <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
+          <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary ready magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
         ) : s.phase === 'setup_units' && Object.values(s.unitPool[p.id] ?? {}).some((n) => (n ?? 0) > 0) ? (
           <button className="primary magnet" onClick={() => act({ t: 'autoPlaceUnits' })}>Auto-place the rest</button>
         ) : null}

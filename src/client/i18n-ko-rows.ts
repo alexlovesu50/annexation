@@ -154,6 +154,7 @@ export const ROWS: Row[] = [
   ["{A} reinforces: {#n} unit[s] march in, {#m} give fire support.", "{A} 증원: {#n}개 유닛 진입, {#m}개 유닛 화력 지원."],
   ["{A} reinforces: {#n} unit[s] march in.", "{A} 증원: {#n}개 유닛 진입."],
   ["{A} reinforces: {#m} give fire support.", "{A} 증원: {#m}개 유닛 화력 지원."],
+  ["{A} (attacker) vs {B} (defender)", "{A}(공격) 대 {B}(방어)"],
   ["{A} ran out of time: standing orders carry on.", "{A}의 시간이 끝나서 기존 명령을 이어 가요."],
   ["Place exactly {#n} units", "유닛을 정확히 {#n}개 배치하세요"],
   ["attacker withdrew","공격 측 철수"],
