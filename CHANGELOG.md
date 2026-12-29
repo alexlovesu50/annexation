@@ -12,6 +12,11 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.34 — Voted out (2026-12-29)
+- **7.34.0**: Losing an election now costs the office. A government that wins less than half of the vote is out for 3 turns: a caretaker government, played by the AI, runs the nation, and its leader can only look on and chat. After that the nation is theirs again. The caretaker builds, trades, votes and defends; it starts no wars, fires no missiles, sells no cities or troops, signs or ends no treaties, sends no spies and picks no national path. AI nations that lose an election are held to the same limits.
+  Elections come every 12 turns instead of 8 (the first one still between turns 9 and 12). Staged elections (press freedom under 25) are still always won, but cost 8 stability instead of 3, and 5 relations with every nation whose press freedom is 50 or more.
+  The host can choose 2, 3 or 4 turns out of office, or none, under Detailed settings in the lobby. Games already under way keep the old rules.
+
 ## 7.33 — The world's money (2026-12-29)
 - **7.33.2**: A sea lane shut by pirates no longer adds its 30% to trade that turn. Goods and arms traded by direct offers now count toward a nation's trade volume (for the reserve currency and the trade path), averaged over the last four turns. Gifts do not count, goods sent there and back cancel out, and deals count for at most as much as everyday trade.
 - **7.33.1**: The reserve currency must be used in trade: only a nation with at least its equal part of world trade (a quarter among four nations) can take the crown, and trade now weighs as much as gold at first (35% each) and most of all once a common money is settled (45%).

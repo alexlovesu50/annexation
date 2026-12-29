@@ -129,6 +129,11 @@ const FLAG = {
   tip: ['Your aircraft carrier commands this battle: your units steady themselves twice as fast and break half as often, with or without a general.', '항공모함이 이 전투를 지휘해요. 장군이 없어도 내 부대가 두 배 빨리 침착해지고, 무너질 확률이 절반이에요.', 'Боем командует ваш авианосец: войска вдвое быстрее приходят в себя и вдвое реже бегут, даже без генерала.', '你的航空母舰正在指挥此战：即使没有将军，部队恢复镇定也快一倍，溃逃几率减半。'],
 } satisfies Record<string, M>;
 
+const WATCH = {
+  on: ['Watching.', '관전 중이에요.', 'Вы наблюдаете.', '观战中。'], wait: ['Waiting for {a}…', '{a} 기다리는 중…', 'Ждём: {a}…', '正在等待 {a}…'],
+  lent: ['Your units fight for {a}, who gives their orders.', '내 유닛이 {a} 편에서 싸우고, 명령은 {a} 쪽에서 내려요.', 'Ваши войска сражаются за {a}; приказы отдаёт эта страна.', '你的部队为 {a} 作战，由其下达命令。'],
+} satisfies Record<string, M>;
+
 export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }) {
   const w = b.wego!;
   const actor = (o: string) => b.controller?.[o] ?? o;
@@ -609,7 +614,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
             {auto && b.wegoAutoAt && <small className="muted">Next round in {Math.max(0, Math.ceil((b.wegoAutoAt - now) / 1000))}s</small>}
           </div>
         )}
-        {!command && !over && <span className="muted">{lent ? `Your units fight for ${name(lent === 'A' ? b.attacker : b.defender)}, who gives their orders.` : 'Watching.'} Waiting for {waitingFor.join(', ')}…</span>}
+        {!command && !over && <span className="muted" data-notr>{lent ? say(WATCH.lent, { a: name(lent === 'A' ? b.attacker : b.defender) }) : say(WATCH.on)} {say(WATCH.wait, { a: waitingFor.join(', ') })}</span>}
         {!command && !over && <SupportPanel s={s} b={b} me={me} name={name} />}
         {command && !over && <ReinforcePanel s={s} b={b} me={me} />}
         {w.round > 1 && !pbUi.playing && <button className="small" onClick={() => ctl.current?.replay()}>⟲ Replay round {w.round - 1}</button>}

@@ -62,6 +62,7 @@ import { NameBadges } from './end/badges';
 import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, muteTips, playedBefore, replayTutorial, type TutId } from './tutorial';
 import { ElenaCard } from './guide/ElenaCard';
+import { OustedCard } from './guide/Ousted';
 import { Story } from './guide/Story';
 import { keep, useKept } from './guide/state';
 import type { Go } from './guide/brief';
@@ -240,7 +241,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     && needsMe(s, b, me));
   useEffect(() => { if (myBattle && openBattle === null) setOpenBattle(myBattle.id); }, [myBattle?.id, myBattle?.stage, myBattle?.turn]); // eslint-disable-line
 
-  const canMoveNow = (s.phase === 'mil_move' && s.moveCursor === me && !s.icbm) || (s.phase === 'mil_noncombat' && p.alive);
+  const canMoveNow = !p.ousted && ((s.phase === 'mil_move' && s.moveCursor === me && !s.icbm) || (s.phase === 'mil_noncombat' && p.alive));
   const movers = [...selUnits].map((id) => s.units[id]).filter(Boolean) as Unit[];
   const reach = useMemo(() => {
     const ok = new Set<number>(), atk = new Set<number>(), boosted = new Set<number>();
@@ -396,6 +397,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const keepScroll = useScrollMemory(bodyRef, tab === 'command' ? `command:${sel}` : tab === 'chat' ? `chat:${chatView}` : tab, `${s.phase}:${s.turn}:${folded}`);
 
+  const still: GameState = p.ousted ? { ...s, phase: 'mil_combat' } : s;
   const battleToShow = openBattle ? s.battles.find((b) => b.id === openBattle) : undefined;
   // music follows the scene: war, the negotiating table, the end (won or lost), or running the nation
   const scene: Scene = s.phase === 'gameover' ? (s.winner && s.winner !== me ? 'defeat' : 'ending') : battleToShow || (s.phase === 'mil_combat' && s.battles.some((b) => b.stage !== 'done' && (b.attacker === me || b.defender === me))) ? 'battle'
@@ -498,23 +500,26 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab !== 'command' && tab !== 'chat' && <SectionNav key={tab} id={tab} box={bodyRef} />}
             {tab === 'command' && (
               <>
-                {sel === null && <ElenaCard s={shown} p={p} go={goFor} />}
+                {sel === null && (p.ousted ? <OustedCard s={s} p={p} /> : <ElenaCard s={shown} p={p} go={goFor} />)}
                 {sel === null && <CrisisCards s={s} p={p} />}
-                {/* a fallen nation sees a territory as in a step in which nothing can be bought or moved */}
-                {sel !== null && <TilePanel s={p.alive ? s : { ...s, phase: 'mil_combat' }} p={p} tile={sel} hit={hit?.tile === sel ? hit : null} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
+                {/* a fallen nation, or one out of its leader's hands, sees a territory as in a step in which nothing can be bought or moved */}
+                {sel !== null && <TilePanel s={p.alive && !p.ousted ? s : { ...s, phase: 'mil_combat' }} p={p} tile={sel} hit={hit?.tile === sel ? hit : null} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
                 <PhasePanel s={s} p={p} placing={placing} setPlacing={setPlacing} setOpenBattle={setOpenBattle}
                   icbmTargets={icbmTargets} setIcbmTargets={setIcbmTargets} setAim={setAim} />
                 {sel !== null && <CrisisCards s={s} p={p} />}
                 {sel === null && <p className="muted" style={{ fontSize: 13 }}>{matchMedia('(pointer: coarse)').matches ? 'Tap a tile to inspect it. Pinch to zoom, drag to rotate.' : 'Click a tile to inspect it. Scroll to zoom, drag to rotate.'}</p>}
               </>
             )}
-            {tab === 'nation' && <NationPanel s={s} p={p} />}
-            {tab === 'military' && <MilitaryPanel s={s} p={p} />}
-            {tab === 'intel' && <><NationsList s={s} p={p} /><IntelTab s={s} p={p} /></>}
-            {tab === 'economy' && <EconomyPanel s={s} p={p} view={econView} setView={setEconView} />}
-            {tab === 'science' && <SciencePanel s={s} p={p} />}
-            {tab === 'assembly' && <><ReferendumInbox s={s} p={p} /><AssemblyPanel s={s} p={p} /></>}
-            {tab === 'trade' && <TradePanel s={s} p={p} sel={sel} selUnits={selUnits} />}
+            {/* out of office: everything can be read, but it looks as in a step in which nothing can be done */}
+            <div className={p.ousted ? 'outview' : undefined} style={{ display: 'contents' }}>
+            {tab === 'nation' && <NationPanel s={still} p={p} />}
+            {tab === 'military' && <MilitaryPanel s={still} p={p} />}
+            {tab === 'intel' && <><NationsList s={s} p={p} /><IntelTab s={still} p={p} /></>}
+            {tab === 'economy' && <EconomyPanel s={still} p={p} view={econView} setView={setEconView} />}
+            {tab === 'science' && <SciencePanel s={still} p={p} />}
+            {tab === 'assembly' && <><ReferendumInbox s={still} p={p} /><AssemblyPanel s={still} p={p} /></>}
+            {tab === 'trade' && <TradePanel s={still} p={p} sel={sel} selUnits={selUnits} />}
+            </div>
             {tab === 'chat' && (chatView === 'chat' ? <ChatPanel s={s} me={me} /> : <Newspaper s={shown} me={me} />)}
           </div></>}
         </div>
@@ -528,17 +533,17 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       {s.negotiation?.endsAt && <Tutorial id="negotiation" />}
       {(tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'military' || tab === 'intel' || tab === 'economy' || tab === 'science' || tab === 'assembly') && <Tutorial id={tab} />}
       {terrainTile !== null && !battleToShow && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
-      {battleToShow && <BattleView s={s} me={me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
+      {battleToShow && <BattleView s={s} me={p.ousted ? '' : me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
     </div>
   );
 }
 
 function needsMe(s: GameState, b: GameState['battles'][number], me: string) {
+  if (s.players.find((x) => x.id === me)?.ousted) return false;   // the caretaker fights it
   const actor = (o: string) => b.controller?.[o] ?? o;
   if (b.stage === 'peace') return me === b.attacker || me === b.defender;
   if (b.stage === 'setup') return [b.attacker, b.defender].some((o) => actor(o) === me && !b.setupDone.includes(o));
   if (b.stage === 'fight') return actor(b.turn === 'A' ? b.attacker : b.defender) === me;
-  void s;
   return false;
 }
 
@@ -571,7 +576,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
     <div className="topbar"><i className="frost" aria-hidden><canvas /></i>
       <b className="turnno">{s.phase.startsWith('setup') ? 'Setup' : `Turn ${s.turn || '—'}`}</b>
       <Pebbles s={s} p={p}>
-        {simultaneous && p.alive ? (
+        {p.ousted && p.alive ? null : simultaneous && p.alive ? (
           <ProgressButton active={p.ready} progress={readyN / Math.max(1, totalN)} className={p.ready ? '' : 'primary pulse magnet' + (lastOne ? ' urgent' : '')}
             tip={p.ready ? 'Click to take back your Ready.' : lastOne ? HELP.readyNow : HELP.ready} onClick={() => act({ t: 'setReady', ready: !p.ready })}
             label="Ready ✓" activeLabel="Ready · undo" />
@@ -614,7 +619,7 @@ function Banner({ s, me, placing, aim }: { s: GameState; me: string; placing: Un
     const cur = s.cityPlacementOrder[s.cityPlacementCursor % s.cityPlacementOrder.length];
     text = cur === me ? `Place your next ${s.stacksToPlace[me][0]} cities on any free territory.` : '';
   } else if (s.phase === 'setup_units') text = placing ? `Click your city tile (sea units: adjacent sea) to place ${UNITS[placing].name}.` : 'Choose a unit type in the Command panel, or auto-place.';
-  else if (s.phase === 'mil_move') text = s.moveCursor === me ? 'Your move: select units, click a destination. Extra destinations cost 1 oil.' : '';
+  else if (s.phase === 'mil_move') text = s.moveCursor === me && !s.players.find((x) => x.id === me)?.ousted ? 'Your move: select units, click a destination. Extra destinations cost 1 oil.' : '';
   else if (s.phase === 'mil_combat') text = 'Battles are being fought. Check the Command panel.';
   // a hint about the step fades after a few seconds that could really be read, and the ones that come back every turn
   // are shown once; what still needs an answer stays
@@ -646,7 +651,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   s: GameState; p: Player; placing: UnitType | null; setPlacing: (u: UnitType | null) => void; setOpenBattle: (id: string) => void;
   icbmTargets: Record<string, number>; setIcbmTargets: (x: Record<string, number>) => void; setAim: (a: Aim) => void;
 }) {
-  const parts: JSX.Element[] = [];
+  const parts: JSX.Element[] = [], mayAct = p.alive && !p.ousted;
   const goHome = <button className="homebtn" data-notr onClick={leaveRoom}><Icon n="home" size={15} /> {say(HOME)}</button>;
   if (s.phase === 'gameover') parts.push(<div key="go" className="section"><h3>Game over</h3><b>{s.winReason}</b>{s.finale && <button className="primary" data-notr onClick={() => window.dispatchEvent(new Event('annex:finale'))}>🏆 {say(ENDING)}</button>}{goHome}</div>);
   if (!p.alive && s.phase !== 'gameover') parts.push(<div key="dead" className="section"><h3><Icon n="flag" size={14} />Fallen</h3><p style={{ margin: 0 }}>Your remaining units can only defend. The game goes on: watch it from here, or leave and see how it ended from the home screen.</p>{goHome}</div>);
@@ -659,7 +664,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
         <button onClick={() => act({ t: 'autoPlaceUnits' })}>Auto-place the rest</button>
       </div>);
   }
-  if (s.phase === 'mil_noncombat' && p.alive) {
+  if (s.phase === 'mil_noncombat' && mayAct) {
     const foughtTiles = new Set(s.battles.filter((b) => b.domain !== 'air').map((b) => b.tile));
     const doomed = Object.values(s.units).filter((u) => u.owner === p.id && UNITS[u.type].domain === 'air'
       && !(u.carriedBy && s.units[u.carriedBy]?.type === 'carrier')
@@ -670,11 +675,11 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
       {doomed.map((u) => <span key={u.id} style={{ fontSize: 13 }}>{UNITS[u.type].name} in {TILES[u.tile].name} · {movesLeft(u)} mp left</span>)}
     </div>);
   }
-  if (s.phase === 'econ_upkeep' && p.alive) {
+  if (s.phase === 'econ_upkeep' && mayAct) {
     parts.push(<div key="up" className="section upkeepdue"><h3><Icon n="upkeep" size={14} />Upkeep</h3>
       <p style={{ margin: 0, fontSize: 13 }}>{p.upkeepPaid ? 'Paid.' : `Due: ${upkeepOf(s, p.id)} money (you have ${compact(p.res.dev)}). Select units on the map and disband them until you can pay.`}</p></div>);
   }
-  if (s.phase === 'econ_purchase' && p.alive) {
+  if (s.phase === 'econ_purchase' && mayAct) {
     if (p.capitalGeneral) parts.push(<div key="cap" className="section"><h3><Icon n="flag" size={14} />Capital</h3><button onClick={() => act({ t: 'fixCapital' })}>Re-fix capital on the general's tile</button></div>);
     const ready = recruitTiles(s, p);
     parts.push(<div key="recruit" className="section recruit"><h3><Icon n="people" size={14} />Recruit</h3>
@@ -699,7 +704,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   }
   if (s.icbm) {
     const st = s.icbm;
-    const mine = st.order[st.cursor] === p.id;
+    const mine = st.order[st.cursor] === p.id && !p.ousted;
     if (st.step === 'respond' && mine) {
       const ready = Object.values(s.nukes).filter((n) => n.owner === p.id && n.kind === 'ICBM' && !n.launched);
       parts.push(<IcbmRespond key="ir" ids={ready.map((n) => n.id)} names={ready.map((n) => TILES[n.tile].name)} />);

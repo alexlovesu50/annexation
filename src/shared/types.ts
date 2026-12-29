@@ -215,6 +215,7 @@ export interface Player {
   isIndependent: boolean;
   isBot?: boolean;                 // computer-controlled nation (played by the server)
   botStyle?: BotStyle;
+  ousted?: { from: number; until: number };   // lost an election: a caretaker government (the AI) runs the nation until this turn
   botMemory?: BotMemory;
   allegiance?: Record<string, Allegiance>; // independents only
   indepHome?: number;
@@ -430,6 +431,7 @@ export interface GameSettings {
   resourcesPerType: number; // 6-9
   independents: number;
   negotiationSeconds: number;
+  outTurns?: number;        // turns a government that loses an election is out of office (0 or none: only the party changes)
 }
 
 // ---------- Tactical ----------

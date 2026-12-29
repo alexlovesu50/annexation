@@ -9,10 +9,11 @@ export function answerReferendumAction(s: GameState, p: Player): Action | null {
   const r = (s.referendums ?? []).find((x) => x.owner === p.id && x.status === 'asked');
   if (!r) return null;
   const { yes } = referendumOdds(s, r.by, r.tile);
-  return { t: 'answerReferendum', id: r.id, allow: yes < 0.42 || relationOf(s, p.id, r.by) >= 60 };
+  return { t: 'answerReferendum', id: r.id, allow: !p.ousted && (yes < 0.42 || relationOf(s, p.id, r.by) >= 60) };
 }
 
 export function callReferendumAction(s: GameState, p: Player): Action | null {
+  if (p.ousted) return null;
   if ((p.culture ?? 0) < REFERENDUM_CULTURE || p.res.dev < REFERENDUM_COST.dev + 10) return null;
   if ((s.referendums ?? []).some((r) => r.by === p.id)) return null;
   let best = -1, bestYes = 0.6;

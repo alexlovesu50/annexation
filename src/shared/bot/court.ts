@@ -22,7 +22,7 @@ export function courtResponse(s: GameState, p: Player): Action | null {
 }
 
 export function fileCaseAction(s: GameState, p: Player): Action | null {
-  if (s.phase !== 'econ_purchase' || p.res.dev < FILING_COST.dev + 20) return null;
+  if (p.ousted || s.phase !== 'econ_purchase' || p.res.dev < FILING_COST.dev + 20) return null;
   if (casesOf(s).some((c) => c.by === p.id && c.status === 'filed')) return null;
   let best: Action | null = null, bestW = 0.72;
   for (const c of courtClaims(s, p.id)) {

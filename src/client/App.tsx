@@ -131,6 +131,10 @@ function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void
             <Field label={<span data-tip={HELP.independents}>Independents</span>}><KitNum host={host} v={s.settings.independents} on={(v) => act({ t: 'updateSettings', settings: { independents: v } })} /></Field>
             <Field label={<span data-tip={HELP.negotiationSec}>Negotiation (s)</span>}><KitNum host={host} v={s.settings.negotiationSeconds} on={(v) => act({ t: 'updateSettings', settings: { negotiationSeconds: v } })} /></Field>
           </div>
+          <label className="votelost" data-notr><span>{say(LOBBY.vote)}</span>
+            <select disabled={!host} value={s.settings.outTurns ?? 0} onChange={(e) => act({ t: 'updateSettings', settings: { outTurns: Number(e.target.value) } })}>
+              {[0, 2, 3, 4].map((n) => <option key={n} value={n}>{n ? say(LOBBY.voteOut, { n }) : say(LOBBY.voteStay)}</option>)}
+            </select></label>
         </div>
         </details>
         <details className="rejoin">

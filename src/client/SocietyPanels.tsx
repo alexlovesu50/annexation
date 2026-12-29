@@ -11,7 +11,8 @@ import { NumInput } from './NumInput';
 import { has } from '../shared/tech';
 import { SKINS, facesOf, folkOf } from '../shared/people';
 import { activeHumans, priceOf } from '../shared/engine/helpers';
-import { approvalDrivers, labour, societyOf } from '../shared/engine/society';
+import { say, type M } from './guide/say';
+import { approvalDrivers, electionEvery, labour, societyOf } from '../shared/engine/society';
 import { diploMarks, greatPower, hegemony, holdOf, OWN_ROADS, victoryProgress } from '../shared/engine/victory';
 import { walked } from '../shared/paths';
 import { PathMarks } from './PathPanel';
@@ -31,6 +32,13 @@ const Meter = ({ v, color, tip }: { v: number; color: string; tip?: string }) =>
 );
 const econ = (s: GameState) => s.phase.startsWith('econ_');
 
+const VOTE = { info: [
+  'Approval moves every turn with stability, prices, growth, war, hunger and immigration. Every {e} turns there is an election. Below 50% the government falls: for {n} turns a caretaker government runs the nation and you can only watch, then you return. Stability −4, and the new party changes the economy (left: steadier, slightly lower output; right: more output, a little more unrest). With press freedom under 25 elections are staged and always won, at a price: stability −8, and relations −5 with every nation whose press is free.',
+  '지지율은 안정도·물가·성장·전쟁·굶주림·이민에 따라 턴마다 움직여요. {e}턴마다 선거가 있어요. 50%를 못 넘기면 정권을 잃어, {n}턴 동안 임시 정부가 나라를 운영하고 나는 지켜보기만 해요. 그 뒤 다시 돌아와요. 안정도도 4 떨어지고, 새 여당에 따라 경제가 달라져요(진보: 사회 안정, 생산 조금 감소 / 보수: 생산 증가, 불만 조금 증가). 언론 자유가 25 미만이면 선거를 조작해 항상 이기지만 대가가 커요: 안정도 −8, 언론이 자유로운 모든 나라와 관계 −5.',
+  'Поддержка меняется каждый ход: стабильность, цены, рост, войны, голод и иммиграция. Выборы проходят раз в {e} ходов. Если поддержка ниже 50%, вы теряете власть: ходов под временным правительством — {n}, вы только наблюдаете, затем возвращаетесь. Стабильность −4, новая партия меняет экономику (левые: спокойнее, выпуск чуть ниже; правые: выпуск выше, недовольства чуть больше). При свободе прессы ниже 25 выборы поддельные и всегда выиграны, но дорого: стабильность −8 и отношения −5 с каждой страной со свободной прессой.',
+  '支持率每回合随稳定度、物价、增长、战争、饥饿和移民变化。每 {e} 回合举行一次选举。低于 50% 就会下台：{n} 回合内由看守政府治国，你只能旁观，之后重新执政。稳定度 −4，新执政党也会改变经济（左翼：社会更稳，产出略低；右翼：产出更高，不满略增）。新闻自由低于 25 时选举由官方操控、必定获胜，但代价很大：稳定度 −8，与所有新闻自由的国家关系 −5。',
+] } satisfies Record<string, M>;
+
 // ---------- Nation tab ----------
 export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
   const q = societyOf(p);
@@ -42,7 +50,8 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
     <>
       <div className="section soc">
         <h3><Icon n="vote" size={14} />{'Public opinion'}</h3>
-        <Info text="Approval moves every turn with stability, prices, growth, war, hunger and immigration. Every two years there is an election: below 50% the government falls, the opposition takes over (stability −4) and its platform changes the economy. Left: steadier society, slightly lower output. Right: more output, a little more unrest. With press freedom under 25 elections are staged: always won, but they cost stability. Approval feeds back into stability every turn: keep prices down (a firm policy rate, a sound currency, cheap energy) and the public stays with you." />
+        {s.settings.outTurns ? <span data-notr><Info text={say(VOTE.info, { n: s.settings.outTurns, e: electionEvery(s) })} /></span>
+          : <Info text="Approval moves every turn with stability, prices, growth, war, hunger and immigration. Every two years there is an election: below 50% the government falls, the opposition takes over (stability −4) and its platform changes the economy. Left: steadier society, slightly lower output. Right: more output, a little more unrest. With press freedom under 25 elections are staged: always won, but they cost stability. Approval feeds back into stability every turn: keep prices down (a firm policy rate, a sound currency, cheap energy) and the public stays with you." />}
         <div className="row" style={{ alignItems: 'center', gap: 10 }}>
           <b style={{ fontSize: 24 }}>{q.approval.toFixed(0)}%</b>
           <div className="grow"><Meter v={q.approval} color={q.approval >= 50 ? '#4ade80' : '#f87171'} tip="Approval of the government" /></div>

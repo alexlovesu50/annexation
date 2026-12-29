@@ -71,7 +71,7 @@ export function spaceAction(s: GameState, p: Player): Action | null {
   // shoot down an enemy's low-orbit satellite passing over us
   const clock = orbitClock(s);
   const homes = s.tiles.map((t, i) => ((t.cities[p.id] ?? 0) > 0 ? i : -1)).filter((i) => i >= 0);
-  if (spare(s, p, ASAT_COST)) for (const x of s.satellites ?? []) {
+  if (!p.ousted && spare(s, p, ASAT_COST)) for (const x of s.satellites ?? []) {
     if (x.owner === p.id || x.kind !== 'leo' || !isTarget(s, p, x.owner)) continue;
     const g = nearestTile(leoGround(x, clock)).tile;
     const from = homes.find((h) => hexDistance(h, g) <= ASAT_RANGE);

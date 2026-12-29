@@ -169,6 +169,7 @@ export function assemblyAction(s: GameState, p: Player): Action | null {
 
 /** In the purchasing step: table a resolution early; diplomacy and the arts late, from what the armies left over. */
 export function diplomacyAction(s: GameState, p: Player, threatened: boolean, stage: 'early' | 'late'): Action | null {
+  if (p.ousted) return null;
 
   const st = styleOf(p);
   if (sessionOpen(s) && !assemblyOf(s).proposals.some((x) => x.by === p.id) && whim(p.id, s.turn, 'table') < 0.7) {

@@ -26,7 +26,7 @@ export function erasePerson(s: GameState, pid: string): boolean {
     s.players.forEach((x, i) => { x.seat = i; });
   } else {
     p.name = FORMER; delete p.card; delete p.founder; delete p.honor;
-    if (s.phase !== 'gameover') { p.isBot = true; p.botStyle = DEFAULT_BOT_STYLE; dropTalkCall(s, pid); }
+    if (s.phase !== 'gameover') { p.isBot = true; p.ousted = undefined; p.botStyle = DEFAULT_BOT_STYLE; dropTalkCall(s, pid); }
   }
   if (s.hostId === pid) s.hostId = others[0].id;
   return true;

@@ -191,6 +191,7 @@ function canAfford(s: GameState, p: Player, b: TradeBundle) {
 }
 
 export function judgeTrade(s: GameState, p: Player, t: Trade): boolean {
+  if (p.ousted && (t.take.cities?.length || t.take.units?.length)) return false;   // not theirs to sell
   return explainTrade(s, p, t).accept;
 }
 

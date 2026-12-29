@@ -113,6 +113,7 @@ export const REL: Record<string, M> = {
   visit: ['a state visit', '국빈 방문', 'государственный визит', '国事访问'],
   speech: ['a speech', '연설', 'речь', '演讲'],
   statement: ['a written statement', '서면 입장표명', 'письменное заявление', '书面声明'],
+  rigged: ['a staged election', '조작된 선거', 'поддельные выборы', '操纵选举'],
   referendum: ['a referendum', '주민투표', 'референдум', '公投'],
 };
 
@@ -164,6 +165,8 @@ export const T = {
   pledgeKept: ['You kept your promise: {x}.', '공약을 지켰어요: {x}.', 'Обещание сдержано: {x}.', '承诺已兑现：{x}。'],
   pledgeBroken: ['A promise was broken: {x}.', '공약을 못 지켰어요: {x}.', 'Обещание нарушено: {x}.', '承诺落空：{x}。'],
   pledgeDue: ['Your promise is due next turn: {x}.', '다음 턴이 공약 기한이에요: {x}.', 'Срок обещания — следующий ход: {x}.', '承诺下回合到期：{x}。'],
+  electionOut: ['Election in {t} turns, and only {n}% support you. Lose it and you are out of office for {k} turns.', '선거가 {t}턴 뒤인데 지지율이 {n}%뿐이에요. 지면 {k}턴 동안 정권을 잃어요.', 'До выборов ходов: {t}, а рейтинг всего {n}%. При поражении вы лишитесь власти, ходов: {k}.', '距选举还有 {t} 回合，支持率仅 {n}%。落选将下台 {k} 回合。'],
+  comeback: ['You are back in office. The newspaper tells what happened meanwhile.', '다시 정권을 잡았어요. 그동안의 일은 신문에서 볼 수 있어요.', 'Вы снова у власти. Что было без вас, расскажет газета.', '你重新执政了。期间发生的事可以看报纸。'],
   electionNow: ['The government changed hands: approval had fallen too low.', '선거에서 져 정부가 바뀌었어요.', 'Власть сменилась: выборы проиграны.', '选举失利，政府更迭。'],
   labs: ['The laboratories are idle.', '연구실이 비어 있어요.', 'Лаборатории простаивают.', '实验室处于闲置状态。'],
   labsTip: ['Every technology changes a rule in your favour.', '기술 하나하나가 규칙을 우리에게 유리하게 바꿔요.', 'Каждая технология меняет правила в вашу пользу.', '每项技术都会让规则对您有利。'],
@@ -258,9 +261,11 @@ export function briefing(s: GameState, p: Player): Item[] {
 
   // ---- at home, when there is time
   if (s.turn >= PATH_FROM && !p.path) add('path', '🧭', 'info', s.turn === PATH_FROM ? 65 : 38, T.path, undefined, { tip: T.pathTip, go: { tab: 'nation', el: '.section.path' }, key: 'path' });
+  if ((s.news ?? []).some((n) => n.kind === 'comeback' && n.a === p.id && n.turn === s.turn)) add('comeback', '🗳', 'good', 67, T.comeback, undefined, { go: { tab: 'chat' } });
   const el = p.soc?.elections?.at(-1);
   if (el && el.turn === s.turn && !el.won) add('election', '🗳', 'warn', 53, T.electionNow, undefined, { go: { tab: 'nation', el: '.section.soc' } });
-  else if (p.soc && p.soc.nextElection === s.turn + 1 && p.soc.approval < 50) add('election', '🗳', 'warn', 55, T.election, { n: Math.round(p.soc.approval) }, { tip: FIX.approval.tip, go: { tab: 'nation', el: '.section.soc' } });
+  else if (s.settings.outTurns && p.soc && p.soc.nextElection - s.turn <= 2 && p.soc.nextElection > s.turn && p.soc.approval < 53) add('election', '🗳', 'warn', 66, T.electionOut, { t: p.soc.nextElection - s.turn, n: Math.round(p.soc.approval), k: s.settings.outTurns }, { tip: FIX.approval.tip, go: { tab: 'nation', el: '.section.soc' } });
+  else if (!s.settings.outTurns && p.soc && p.soc.nextElection === s.turn + 1 && p.soc.approval < 50) add('election', '🗳', 'warn', 55, T.election, { n: Math.round(p.soc.approval) }, { tip: FIX.approval.tip, go: { tab: 'nation', el: '.section.soc' } });
   const lead = p.soc?.leader, home: Go = { tab: 'nation', el: '.section.leader' };
   for (const r of (lead?.record ?? []).filter((r) => r.turn === s.turn)) add('pledge.' + r.kind, '📣', r.kept ? 'good' : 'warn', r.kept ? 30 : 54, r.kept ? T.pledgeKept : T.pledgeBroken, { x: say(PLEDGE[r.kind].name) }, { go: home });
   const dueNext = lead?.pledges?.find((x) => x.due === s.turn + 1 && !pledgeState(s, p, x.kind, x.goal).ok);

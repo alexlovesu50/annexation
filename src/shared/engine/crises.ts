@@ -117,7 +117,7 @@ function start(s: GameState, kind: CrisisKind, nations: string[], origin?: strin
   log(s, `${CRISES[kind].icon} ${CRISES[kind].name}: ${who}.`);
   news(s, { kind: 'crisis', a: origin ?? nations[0], tone: GOOD.has(kind) ? 1 : -1, tag: kind, ...(nations.length > 1 ? { b: 'world' } : {}) });
   // bots answer at once
-  for (const id of nations) { const p = getPlayer(s, id); if (p.isBot) choose(s, c, id, botChoice(s, c, p)); }
+  for (const id of nations) { const p = getPlayer(s, id); if (p.isBot || p.ousted) choose(s, c, id, botChoice(s, c, p)); }
 }
 
 function botChoice(s: GameState, c: Crisis, p: Player): string {

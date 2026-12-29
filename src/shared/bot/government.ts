@@ -75,7 +75,7 @@ export function taxPlanFor(s: GameState, p: Player, threatened: boolean): TaxPla
 
 /** What kind of country to become: temperament first, bent by how the nation stands in the world. */
 function pathFor(s: GameState, p: Player): PathId | null {
-  if (p.path || s.turn < PATH_FROM + Math.floor(whim(p.id, 'when') * 4)) return null;
+  if (p.path || p.ousted || s.turn < PATH_FROM + Math.floor(whim(p.id, 'when') * 4)) return null;
   const others = s.players.filter((x) => x.alive && !x.isIndependent && x.id !== p.id);
   const liked = others.reduce((a, x) => a + relationOf(s, p.id, x.id), 0) / Math.max(1, others.length);
   const first = (f: (x: Player) => number) => others.every((x) => f(p) >= f(x));

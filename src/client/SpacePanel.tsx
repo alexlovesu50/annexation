@@ -139,7 +139,7 @@ function Program({ s, p }: { s: GameState; p: Player }) {
         const r = pr.orbits[o], done = mastered(p, o), rel = reliability(p, o), today = launchChance(s, p, o);
         const locked = !done && o !== next;
         return (
-          <div key={o} className={'orbit' + (done ? ' done' : locked ? ' locked' : '')}>
+          <div key={o} className={'orow' + (done ? ' done' : locked ? ' locked' : '')}>
             <span className="oname">{done ? '✓' : locked ? '🔒' : '◌'} {ORBIT_NAME[o]}</span>
             <span className="relbar" data-tip={`Rocket reliability ${pctOf(rel)} · today ${pctOf(today)}`}><i style={{ width: pctOf(rel) }} /><em style={{ left: pctOf(today) }} /></span>
             <Odds s={s} p={p} o={o} bold />

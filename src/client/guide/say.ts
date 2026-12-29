@@ -31,6 +31,8 @@ export const LOBBY = {
   landSum: ['Each nation: {l} territories, {c} cities', '나라마다 영토 {l}곳, 도시 {c}개', 'У каждой страны земель: {l}, городов: {c}', '每国领土{l}块，城市{c}座'],
   facts: ['{l} territories · {c} cities · {u} units', '영토 {l}곳 · 도시 {c}개 · 유닛 {u}개', 'Земель: {l} · городов: {c} · войск: {u}', '领土{l} · 城市{c} · 部队{u}'], plus: [' · {n} independents', ' · 독립국 {n}개', ' · независимых: {n}', ' · 独立国家{n}'],
   size: [['6 cities each', '도시 6개 영토', 'По 6 городов', '6城领土'], ['4 cities each', '도시 4개 영토', 'По 4 города', '4城领土'], ['2 cities each', '도시 2개 영토', 'По 2 города', '2城领土']],
+  vote: ['Losing an election', '선거에서 지면', 'При поражении на выборах', '选举失利时'], voteStay: ['Only the ruling party changes', '여당만 바뀌고 계속 이끌기', 'Меняется только правящая партия', '只更换执政党'],
+  voteOut: ['Out of office for {n} turns', '{n}턴 동안 실각 (AI가 운영)', 'Потеря власти, ходов: {n} (правит ИИ)', '下台 {n} 回合（AI 治国）'],
 } satisfies Record<string, M | M[]>;
 export const SCENE: Record<'standard' | 'young' | 'eve' | 'builders' | 'crowded', { icon: string; name: M; about: M }> = {
   standard: { icon: '🌍', name: ['Balance of power', '힘의 균형', 'Баланс сил', '势均力敌'], about: ['Everyone starts with a settled country and a small army.', '모두 자리 잡은 나라와 적당한 군대로 시작해요.', 'У каждого сложившаяся страна и небольшая армия.', '各国疆域已定，军力适中。'] },

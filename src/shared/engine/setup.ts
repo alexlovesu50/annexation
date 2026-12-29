@@ -6,13 +6,14 @@ import { DEFAULT_BOT_STYLE, isBotStyle } from '../bot/styles';
 import { activeHumans, addUnit, check, fail, getPlayer, humans, log, ownCities, systemChat, totalCities } from './helpers';
 import { sanctioned } from './worldrules';
 import { chat, proposeTrade } from './diplomacy';
+import { OUT_TURNS } from './society';
 
 export function emptyTile(): TileState {
   return { cities: {}, sources: { grain: 0, iron: 0, oil: 0 }, enrichment: 0, bunkers: {}, placedThisTurn: 0, razedThisTurn: {} };
 }
 
 export function createGame(id: string, hostId: string, hostName: string, seed = Date.now()): GameState {
-  const settings: GameSettings = structuredClone(SCENARIOS[0].settings);
+  const settings: GameSettings = { ...structuredClone(SCENARIOS[0].settings), outTurns: OUT_TURNS };
   const s: GameState = {
     id, version: 0, phase: 'lobby', turn: 0, settings, hostId,
     players: [], tiles: TILES.map(() => emptyTile()), units: {}, nukes: {}, nextId: 1, rngState: seed | 0,
@@ -70,7 +71,7 @@ export function setBotStyle(s: GameState, pid: string, id: string, style: BotSty
 /** AI bookkeeping: stores its memory and optionally speaks or offers a trade in the same step. */
 export function setBotMemory(s: GameState, pid: string, a: Extract<Action, { t: 'botMemory' }>) {
   const p = getPlayer(s, pid);
-  check(p.isBot, 'Only AI players keep a memory');
+  check(p.isBot || p.ousted, 'Only AI players keep a memory');
   check(a.memory && typeof a.memory === 'object', 'Bad memory');
   p.botMemory = a.memory;
   if (a.say) chat(s, pid, a.say, a.sayTo?.length ? a.sayTo : null);
@@ -117,6 +118,7 @@ export function updateSettings(s: GameState, pid: string, patch: Partial<GameSet
   if (patch.resourcesPerType !== undefined) s.settings.resourcesPerType = Math.max(1, Math.min(20, patch.resourcesPerType | 0));
   if (patch.independents !== undefined) s.settings.independents = Math.max(0, Math.min(12, patch.independents | 0));
   if (patch.negotiationSeconds !== undefined) s.settings.negotiationSeconds = Math.max(30, Math.min(900, patch.negotiationSeconds | 0));
+  if (patch.outTurns !== undefined) s.settings.outTurns = Math.max(0, Math.min(6, patch.outTurns | 0));
 }
 
 export function startGame(s: GameState, pid: string) {

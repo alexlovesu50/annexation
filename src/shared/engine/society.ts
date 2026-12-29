@@ -7,9 +7,18 @@ import type { GameState, MigrationPolicy, Party, Player, Society } from '../type
 import { activeHumans, check, cityTotal, getPlayer, log, news } from './helpers';
 import { finOf, stabilityOf, steady } from './finance';
 import { taxMood, taxPull } from './taxes';
+import { adjustRelation } from './worldrules';
 import { electionDay, leaderDrivers, leaderTurn } from './leader';
 
-export const ELECTION_EVERY = 8;   // two years
+/** Turns between elections: three years where losing costs the office, two in games that began before it did. */
+export const electionEvery = (s: GameState) => (s.settings.outTurns ? 12 : 8);
+/** Turns the loser of an election is out of office in a new game; a caretaker government runs the nation meanwhile. */
+export const OUT_TURNS = 3;
+export const OUT_OF_OFFICE = 'You lost the election: a new government runs the nation for now.';
+/** What the person of this seat may not do just now, and why (the AI that stands in for them is not asked). */
+export function heldOut(s: GameState, pid: string, a: { t?: unknown } | null | undefined): string | null {
+  return s.phase !== 'gameover' && s.players.find((p) => p.id === pid)?.ousted && a?.t !== 'chat' ? OUT_OF_OFFICE : null;
+}
 const round = (x: number, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const PARTIES: Party[] = ['left', 'centre', 'right'];
@@ -20,7 +29,7 @@ export function societyOf(p: Player): Society {
     p.soc = {
       pop, old: 0.12, base: pop * 0.7, births: 13, migrants: 0, foreign: 0.05,
       immigration: p.botStyle === 'merchant' ? 'open' : p.botStyle === 'dictator' ? 'closed' : 'managed',
-      approval: 55, party: PARTIES[(p.seat ?? 0) % 3], nextElection: ELECTION_EVERY + 1 + (p.seat ?? 0) % 4,
+      approval: 55, party: PARTIES[(p.seat ?? 0) % 3], nextElection: 9 + (p.seat ?? 0) % 4,
       weariness: 0, press: p.botStyle === 'dictator' ? 20 : p.botStyle === 'expansionist' ? 45 : 70,
     };
   }
@@ -82,8 +91,9 @@ export function approvalDrivers(s: GameState, p: Player) {
 /** Once a turn, after the harvest: people, migrants, opinion, elections, war weariness. */
 export function societyTurn(s: GameState) {
   const all = activeHumans(s);
+  for (const p of s.players) if (!p.alive) p.ousted = undefined;   // no country left to be kept from
   // a society that starts in a game already under way votes in a year or two, not at once
-  for (const p of all) if (!p.soc) { societyOf(p).nextElection = Math.max(societyOf(p).nextElection, s.turn + ELECTION_EVERY / 2 + ((p.seat ?? 0) % 4)); }
+  for (const p of all) if (!p.soc) { societyOf(p).nextElection = Math.max(societyOf(p).nextElection, s.turn + electionEvery(s) / 2 + ((p.seat ?? 0) % 4)); }
   // migration: people move from where life is worse to where it is better (and refugees flee war and hunger)
   const flows = new Map<string, number>();
   for (const p of all) {
@@ -151,7 +161,13 @@ export function societyTurn(s: GameState) {
     steady(p, clamp((q.approval - 50) / 25, -1.5, 1), 'approval'); p.stability = Math.round(stabilityOf(p));
     if (p.intel?.gridDown) p.intel.gridDown = undefined;
 
-    // elections every two years
+    // out of office long enough: the voters give the old government another chance
+    if (p.ousted && s.turn >= p.ousted.until) {
+      p.ousted = undefined;
+      if (!p.isBot) { p.botMemory = undefined; news(s, { kind: 'comeback', a: p.id, tone: 1 }); }
+      log(s, `🗳 ${p.name} is back in office.`);
+    }
+    // elections
     if (s.turn >= q.nextElection) election(s, p);
     (q.hist ??= []).push({ turn: s.turn, pop: q.pop, approval: q.approval, weariness: q.weariness, old: q.old });
     if (q.hist.length > 40) q.hist.splice(0, q.hist.length - 40);
@@ -169,7 +185,8 @@ export function societyTurn(s: GameState) {
 
 function election(s: GameState, p: Player) {
   const q = p.soc!;
-  q.nextElection = s.turn + ELECTION_EVERY;
+  const out = s.settings.outTurns ?? 0;
+  q.nextElection = s.turn + electionEvery(s);
   const rigged = q.press < 25;
   const share = rigged ? 88 + rand(s) * 8 : clamp(q.approval + (rand(s) - 0.5) * 12, 10, 90);
   const won = rigged || share >= 50;
@@ -179,9 +196,14 @@ function election(s: GameState, p: Player) {
     q.party = was === 'centre' ? (q.weariness > 30 || (finOf(p).inflation ?? 0) > 5 ? 'left' : 'right') : was === 'left' ? (rand(s) < 0.6 ? 'right' : 'centre') : (rand(s) < 0.6 ? 'left' : 'centre');
     q.approval = 60;
     steady(p, -4, 'election');
+    if (out) p.ousted = { from: s.turn, until: s.turn + out };
     log(s, `🗳 ${p.name}: the government lost the election (${share.toFixed(0)}%). The ${q.party} opposition takes power.`);
   } else {
-    if (rigged) steady(p, -3, 'election');
+    if (rigged) {
+      // the sure way to stay in office has its price: at home, and with every nation whose press is free to say so
+      steady(p, out ? -8 : -3, 'election');
+      if (out) for (const o of activeHumans(s)) if (o.id !== p.id && (o.soc?.press ?? 70) >= 50) adjustRelation(s, p.id, o.id, -5, 'rigged');
+    }
     q.approval = Math.min(100, q.approval + 4);
     log(s, `🗳 ${p.name}: the ${was} government was ${rigged ? 'declared re-elected' : 're-elected'} (${share.toFixed(0)}%).`);
   }

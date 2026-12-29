@@ -13,6 +13,7 @@ import { glance } from '../shared/engine/glance';
 import { grantOldWarheads } from '../shared/engine/warhead';
 import { seedAlarms } from '../shared/engine/arsenal';
 import { botAction, botFallback } from '../shared/bot';
+import { heldOut } from '../shared/engine/society';
 import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
 import { OLD_RED, PLAYER_COLORS } from '../shared/data';
@@ -162,7 +163,7 @@ function botDelay(s: GameState) {
 
 function scheduleBots(roomId: string) {
   const room = rooms.get(roomId);
-  if (!room || botTimers.has(roomId) || !room.state.players.some((p) => p.isBot)) return;
+  if (!room || botTimers.has(roomId) || !room.state.players.some((p) => p.isBot || p.ousted)) return;
   botTimers.set(roomId, setTimeout(() => { botTimers.delete(roomId); try { runBots(roomId); } catch (e) { console.error(`AI turn failed in room ${roomId}:`, e); } }, botDelay(room.state)));
 }
 
@@ -175,7 +176,7 @@ function runBots(roomId: string) {
   const owesPeace = (id: string) => room.state.battles.some((b) => b.stage === 'peace' && (b.attacker === id || b.defender === id) && !b.peaceVotes.includes(id));
   const order = [...ps.slice(start), ...ps.slice(0, start)].sort((a, b) => Number(owesPeace(b.id)) - Number(owesPeace(a.id)));
   for (const p of order) {
-    if (!p.isBot) continue;
+    if (!p.isBot && !p.ousted) continue;
     let a: Action | null = null;
     try { a = botAction(room.state, p.id); } catch (e) { console.error(`AI ${p.id} crashed`, e); }
     if (!a) continue;
@@ -357,6 +358,8 @@ io.on('connection', (sock) => {
     const { roomId, playerId } = sock.data as { roomId?: string; playerId?: string };
     const room = roomId ? rooms.get(roomId) : undefined;
     if (!room || !playerId) return ack({ ok: false, error: 'Not in a room' });
+    const out = heldOut(room.state, playerId, action as { t?: unknown });
+    if (out) return ack({ ok: false, error: out });
     const r = applyAction(room.state, playerId, action as unknown as Action);
     if (!r.ok) return ack({ ok: false, error: r.error });
     room.state = r.state;

@@ -7,6 +7,8 @@ import { activeHumans, nextSeat } from '../shared/engine/helpers';
 import { act } from './net';
 import { L } from './i18n';
 import { HELP } from './help';
+import { OUT } from './guide/Ousted';
+import { say } from './guide/say';
 import { Icon, iconColor, type IconName } from './ui-icons';
 
 /** Computer nations are called "AI Atlas": in the narrow stage the name alone is enough. */
@@ -79,7 +81,8 @@ export function Pebbles({ s, p, children }: { s: GameState; p: Player; children?
   const { phase, turn } = s;
   if (phase === 'gameover') return <div className="phase"><span className="pebend">{'Game over'}</span></div>;
   const setup = phase.startsWith('setup'), steps = setup ? SETUP : STEPS;
-  const at = steps.findIndex((x) => x.phases.includes(phase)), who = whoActs(s, p);
+  const at = steps.findIndex((x) => x.phases.includes(phase)), acts = whoActs(s, p);
+  const who = p.ousted && p.alive ? { ...acts, mine: false, text: say(OUT.bar, { t: p.ousted.until }) } : acts;
   return (
     <div className="phase">
       {/* a new row for each turn, so the pebbles start over instead of rolling back */}

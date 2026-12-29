@@ -38,11 +38,24 @@ const other = (x: Side): Side => (x === 'A' ? 'D' : 'A');
 const sideOwner = (b: Battle, side: Side) => (side === 'A' ? b.attacker : b.defender);
 const ready: Action = { t: 'setReady', ready: true };
 
+/** A caretaker government keeps the country running: it governs, defends and trades, but starts no wars, fires no missiles,
+ *  sells no land, and leaves treaties, courts, spies and the national path to those who come after it. */
+function caretaker(s: GameState, id: string): GameState {
+  return { ...s, players: s.players.map((x) => (x.id === id ? { ...x, botStyle: x.soc?.party === 'centre' ? 'merchant' as const : 'neutral' as const } : x)) };
+}
+
 export function botAction(full: GameState, id: string): Action | null {
+  const a = choose(full, id);
+  if (a?.t !== 'botMemory' || full.players.find((x) => x.id === id)?.isBot) return a;
+  const { say: _say, sayTo: _to, ...quiet } = a;   // a caretaker never speaks in a person's name
+  return quiet;
+}
+function choose(full: GameState, id: string): Action | null {
   // same rules as a person: the bot decides from what its nation can see (fog of war, battle views)
-  const s = full.players.some((x) => x.id === id) && full.phase !== 'lobby' ? redactFor(full, id) : full;
+  const seen = full.players.some((x) => x.id === id) && full.phase !== 'lobby' ? redactFor(full, id) : full;
+  const out = !!full.players.find((x) => x.id === id)?.ousted, s = out ? caretaker(seen, id) : seen;
   const p = s.players.find((x) => x.id === id);
-  if (!p?.isBot || s.phase === 'lobby' || s.phase === 'gameover') return null;
+  if (!(p?.isBot || p?.ousted) || s.phase === 'lobby' || s.phase === 'gameover') return null;
   // a person waiting on a peace offer comes first, whatever the phase (battles open during the move phase)
   const peace = answerPeace(s, id);
   if (peace) return peace;
@@ -50,13 +63,13 @@ export function botAction(full: GameState, id: string): Action | null {
   if (p.alive && !s.phase.startsWith('setup')) {
     const memo = observe(s, p);
     if (memo) return memo;
-    const talk = chatAction(s, p);
+    const talk = p.isBot ? chatAction(s, p) : null;
     if (talk) return talk;
     const pol = policyAction(p);
     if (pol) return pol;
     const assembly = assemblyAction(s, p);
     if (assembly) return assembly;
-    const treaty = treatyAction(s, p);
+    const treaty = out ? null : treatyAction(s, p);
     if (treaty) return treaty;
     const vote = answerReferendumAction(s, p);
     if (vote) return vote;
@@ -92,7 +105,7 @@ export function botAction(full: GameState, id: string): Action | null {
     case 'econ_reconstitute': return p.ready ? null : ready;
     case 'econ_upkeep': return upkeepAction(s, p);
     case 'econ_purchase': return p.ready ? null : (tradeOffer(s, p) ?? missileBuyAction(s, p) ?? purchaseAction(s, larder(s, p)));
-    case 'mil_move': return s.moveCursor === id ? (missileFireAction(s, p) ?? moveAction(s, p)) : null;
+    case 'mil_move': return s.moveCursor === id ? ((out ? null : missileFireAction(s, p)) ?? moveAction(s, p)) : null;
     case 'mil_noncombat': return p.ready ? null : nonCombatAction(s, p);
     default: return null;
   }
@@ -101,7 +114,7 @@ export function botAction(full: GameState, id: string): Action | null {
 /** Safe action that always makes progress, used when the planned action was rejected. */
 export function botFallback(s: GameState, id: string): Action | null {
   const p = s.players.find((x) => x.id === id);
-  if (!p?.isBot) return null;
+  if (!p?.isBot && !p?.ousted) return null;
   const offer = s.trades.find((t) => t.to === id);
   if (offer) return { t: 'respondTrade', tradeId: offer.id, accept: false };
   if (s.phase === 'mil_combat') {

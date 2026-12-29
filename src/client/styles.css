@@ -851,10 +851,10 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .referendum.ask { border-color: rgba(167,139,250,.6); box-shadow: 0 0 14px rgba(167,139,250,.25); }
 /* space program (SpacePanel.tsx) */
 .spaceprog { display: flex; flex-direction: column; gap: 4px; }
-.spaceprog .orbit { display: grid; grid-template-columns: 1fr 70px 36px 34px; align-items: center; gap: 6px; font-size: 12px; }
-.spaceprog .orbit.locked { opacity: .45; }
-.spaceprog .orbit.done .oname { color: #86efac; }
-.spaceprog .orbit b { text-align: right; font-variant-numeric: tabular-nums; }
+.spaceprog .orow { display: grid; grid-template-columns: 1fr 70px 36px 34px; align-items: center; gap: 6px; font-size: 12px; }
+.spaceprog .orow.locked { opacity: .45; }
+.spaceprog .orow.done .oname { color: #86efac; }
+.spaceprog .orow b { text-align: right; font-variant-numeric: tabular-nums; }
 .spaceprog .tally { font-size: 11px; text-align: right; }
 .relbar { position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); }
 .relbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #22b8ff, #a78bfa); }
@@ -2061,3 +2061,8 @@ html:not(.solid) .side .section { background: rgba(255, 255, 255, .045); border-
 }
 /* leaving a game: the screen darkens while the music recedes */
 html.leaving { background: #05070c; } html.leaving body { opacity: 0; transition: opacity .8s ease-in; pointer-events: none; }
+/* out of office: the hints about when a thing can be done do not apply */
+.outview .stepnote { display: none; }
+.elenacard.ousted p { margin: 0; } .ousted .ec-head { display: flex; align-items: center; gap: 10px; cursor: default; } .ousted .ec-line small { display: flex; align-items: center; gap: 4px; }
+.outdots { display: flex; gap: 5px; margin-left: auto; flex: none; } .outdots i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid rgba(190, 205, 235, .55); box-sizing: border-box; } .outdots i.done { background: rgba(190, 205, 235, .55); } .outdots i.on { background: var(--accent); border-color: var(--accent); }
+.votelost { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; } .votelost span { flex: none; } .votelost select { flex: 1; min-width: 0; }

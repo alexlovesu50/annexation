@@ -19,7 +19,7 @@ const BORDERS: Record<string, MigrationPolicy> = { merchant: 'open', dictator: '
 /** The leader: a speech every third turn when people grumble or a vote is near, promises the nation can keep, and state
  *  visits by the friendlier temperaments. Nobody who means to attack calls for peace. */
 function leaderAction(s: GameState, p: Player, others: Player[]): Action | null {
-  if (s.turn < 3) return null;
+  if (s.turn < 3 || p.ousted) return null;
   const q = p.soc!, l = q.leader, style = p.botStyle ?? 'neutral', gentle = style === 'neutral' || style === 'merchant';
   const uneasy = q.approval < 55 || q.nextElection - s.turn <= 2;
   if (uneasy && s.turn - (l?.speeches?.at(-1)?.turn ?? -9) >= 3 && !speechBlock(s, p, 'home')) {
@@ -85,7 +85,7 @@ export function societyAction(s: GameState, p: Player): Action | null {
   const i = p.intel;
   if (has(p, 'computing') && (i?.cyber ?? 0) < (i?.ops?.some((x) => x.by) ? 2 : 1) && dev >= cyberCost(i?.cyber ?? 0).dev * k + 20 && p.res.iron >= 3)
     return { t: 'cyberDefense' };
-  if ((i?.opsTurn === s.turn ? i.opsCount ?? 0 : 0) >= 1 || dev < 25 * k) return null;
+  if ((i?.opsTurn === s.turn ? i.opsCount ?? 0 : 0) >= 1 || dev < 25 * k || p.ousted) return null;
   const rival = [...others].sort((a, b) => relationOf(s, p.id, a.id) - relationOf(s, p.id, b.id))[0];
   if (!rival || relationOf(s, p.id, rival.id) > -10) return null;
   const atWar = s.battles.some((b) => (b.attacker === p.id && b.defender === rival.id) || (b.attacker === rival.id && b.defender === p.id));

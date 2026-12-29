@@ -12,6 +12,8 @@ import { BOT_STYLES } from '../shared/bot/styles';
 import { CharacterCard, NameBadges } from './end/badges';
 import { nationPower } from './PowerPanel';
 import { PersonButton, isPerson } from './Safety';
+import { OUT } from './guide/Ousted';
+import { say } from './guide/say';
 
 const PARTY: Record<string, string> = { left: 'Left', centre: 'Centre', right: 'Right' };
 const fly = (t: number | null) => t !== null && window.dispatchEvent(new CustomEvent('annex:flyto', { detail: t }));
@@ -74,6 +76,7 @@ export function NationCard({ s, me, id, onClose }: { s: GameState; me: string; i
         <section><h4>{'Government'}</h4><div className="nc-grid">
           {n.path && <><span>{'National path'}</span><b>{PATHS[n.path].name}</b></>}
           <span>{'System'}</span><b>{regime}</b>
+          {n.ousted && <><span data-notr>{say(OUT.card)}</span><b data-notr>{say(OUT.until, { t: n.ousted.until })}</b></>}
           {soc && <><span>{'Ruling party'}</span><b>{PARTY[soc.party]}</b>
             <span>{'Approval'}</span><b data-notr>{Math.round(soc.approval)}%</b>
             <span>{'Next election'}</span><b>{press !== undefined && press < 25 ? 'Staged' : <span data-notr>T{soc.nextElection}</span>}</b>

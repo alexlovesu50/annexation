@@ -148,6 +148,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^🏛 (.+) lost its permanent seat on the Security Council\.$/, (_, n) => `🏛 ${n}이(가) 안보리 상임이사국 자리를 잃었어요.`],
   [/^🏛 (.+) was vetoed by (.+)\.$/, (_, w, n) => `🏛 ${tr(w)} — ${n}의 거부권 행사로 부결.`],
   [/^(\d+)\/(\d+) of (\d+) technologies · geostationary orbit (.)$/, (_, a, b, n, g) => `기술 ${a}/${b} (전체 ${n}) · 정지궤도 ${g}`],
+  [/^🗳 (.+) is back in office\.$/, (_, a) => `🗳 ${a}이(가) 다시 정권을 잡았어요.`],
   [/^🗳 (.+): the government lost the election \((\d+)%\)\. The (\w+) opposition takes power\.$/, (_, a, n, p) => `🗳 ${a}: 정부가 선거에서 패배했어요(${n}%). ${({ left: '진보', centre: '중도', right: '보수' } as Record<string, string>)[p] ?? p} 야당이 집권해요.`],
   [/^🗳 (.+): the (\w+) government was (declared re-elected|re-elected) \((\d+)%\)\.$/, (_, a, p, d, n) => `🗳 ${a}: ${({ left: '진보', centre: '중도', right: '보수' } as Record<string, string>)[p] ?? p} 정부가 ${d === 're-elected' ? '재선됐어요' : '재선을 선언했어요'} (${n}%).`],
   [/^📯 (.+) ordered a general mobilisation\.$/, (_, a) => `📯 ${a}이(가) 총동원령을 내렸어요.`],
