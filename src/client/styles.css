@@ -91,7 +91,7 @@ h1, h2, h3 { margin: 0; }
 .sq.kill::after { content: ''; position: absolute; inset: 4px; border: 3px solid rgba(239,68,68,.85); border-radius: 50%; }
 .sq.selected { box-shadow: inset 0 0 0 3px var(--accent); }
 .piece { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 22px; text-shadow: 0 1px 2px #000; border: 2px solid rgba(0,0,0,.4); }
-.piece small { position: absolute; bottom: 2px; font-size: 9px; font-weight: 700; letter-spacing: .02em; }
+.piece small { padding: 0 3px; border-radius: 4px; background: rgba(8, 12, 22, .72); position: absolute; bottom: 2px; font-size: 9px; font-weight: 700; letter-spacing: .02em; }
 .blog { font-size: 12px; max-height: 260px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
 .reserve { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip { font-size: 12px; padding: 2px 6px; border-radius: 10px; background: #1c2948; border: 1px solid var(--line); cursor: pointer; }
@@ -176,9 +176,9 @@ h1, h2, h3 { margin: 0; }
 .bhead, .bbody { position: relative; z-index: 1; } .bhead { grid-row: 1; } .bbody { grid-row: 3; } .bscreen > .refused { grid-row: 2; }
 .bhead { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 10px 16px; background: linear-gradient(180deg, rgba(0,0,0,.75), rgba(0,0,0,0)); }
 .bsides { display: flex; justify-content: center; align-items: stretch; gap: 14px; }
-.bside-card { display: flex; flex-direction: column; padding: 6px 18px; min-width: 180px; background: linear-gradient(90deg, var(--c), rgba(0,0,0,.35)); border-left: 4px solid var(--c); clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%); }
-.bside-card.right { text-align: right; background: linear-gradient(270deg, var(--c), rgba(0,0,0,.35)); border-left: none; border-right: 4px solid var(--c); clip-path: polygon(0 0, 100% 0, 100% 100%, 8% 100%); }
-.bside-card b { font-size: 17px; text-shadow: 0 1px 3px #000; } .bside-card small { font-size: 11px; letter-spacing: .08em; opacity: .85; }
+.bside-card { display: flex; flex-direction: column; padding: 6px 18px; min-width: 180px; color: #fff; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 48%, #0a101d), rgba(8, 12, 22, .84)); border-left: 4px solid var(--c); clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%); }
+.bside-card.right { text-align: right; background: linear-gradient(270deg, color-mix(in srgb, var(--c) 48%, #0a101d), rgba(8, 12, 22, .84)); border-left: none; border-right: 4px solid var(--c); clip-path: polygon(0 0, 100% 0, 100% 100%, 8% 100%); }
+.bside-card b { font-size: 17px; text-shadow: 0 1px 3px #000; } .bside-card small { font-size: 11px; letter-spacing: .08em; }
 .bvs { align-self: center; font-weight: 900; font-size: 22px; color: var(--accent); text-shadow: 0 0 14px rgba(240,180,41,.7); }
 .bplace { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
 .bplace small { color: var(--muted); font-size: 12px; }
@@ -290,7 +290,7 @@ button.pulse:disabled { animation: none; }
 .reschip.low { background: rgba(255, 152, 0, .16); }
 .reschip.low b { color: #ffb74d; }
 .reschip.short { background: rgba(244, 67, 54, .25); animation: resShake .45s ease-in-out 2; }
-.reschip.short b { color: #ff6e5e; }
+.reschip.short b { color: #ffb0a6; }
 .shortbubble { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); white-space: nowrap; font: 600 11px system-ui; font-style: normal;
   background: #d84333; color: #fff; padding: 2px 7px; border-radius: 9px; z-index: 1001; animation: bubbleIn .2s ease-out; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
 @keyframes resShake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
@@ -456,7 +456,7 @@ button.leave { border-color: rgba(244, 67, 54, .45); }
 .overlay { background: rgba(5,8,15,.45); }
 .bpanel { background: rgba(10,16,30,.55); }
 .bscreen .section { background: rgba(10,16,30,.58); backdrop-filter: var(--glass); }
-input, select { background: rgba(13, 21, 38, .8); }
+input, select { background: var(--scrim-field); }
 
 /* ---- first-visit tutorials ---- */
 .tut { position: fixed; z-index: 4000; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -601,7 +601,7 @@ table.mkt th { font-weight: 500; color: var(--muted, #94a3b8); }
 .motion select { max-width: 100%; }
 .votes { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; }
 .vote { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 10px; background: rgba(255,255,255,.06); }
-.vote.yes { color: var(--ok, #4ade80); } .vote.no { color: #f87171; } .vote.none { opacity: .6; }
+.vote.yes { color: var(--ok, #4ade80); } .vote.no { color: #ff8a84; } .vote.none { opacity: .6; }
 .speech { font-size: 12px; font-style: italic; opacity: .9; border-left: 2px solid rgba(255,255,255,.2); padding-left: 6px; }
 .speech b { font-style: normal; }
 .res-row { display: flex; gap: 6px; align-items: center; font-size: 12.5px; padding: 2px 0; }
@@ -714,7 +714,7 @@ button.danger { background: #b91c1c; color: #fff; }
 body { background: radial-gradient(120% 80% at 20% 0%, #121a3d 0%, #0b1220 55%, #070a16 100%); min-height: 100vh; }
 button { transition: border-color .15s, box-shadow .15s, background .15s; }
 button:hover:not(:disabled) { border-color: var(--neon1); box-shadow: 0 0 10px rgba(56,225,255,.28); }
-button.primary { background: linear-gradient(100deg, #22b8ff, #7c5cff 55%, #e040c8); color: #fff; border-color: transparent; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+button.primary { background: linear-gradient(100deg, #0a70b2, #6a45e0 55%, #b02a9c); color: #fff; border-color: transparent; text-shadow: 0 1px 2px rgba(0,0,0,.35);
   box-shadow: 0 0 12px rgba(124,92,255,.45), inset 0 1px 0 rgba(255,255,255,.25); }
 button.primary:hover:not(:disabled) { box-shadow: 0 0 18px rgba(124,92,255,.7), inset 0 1px 0 rgba(255,255,255,.3); border-color: transparent; filter: brightness(1.08); }
 input:focus, select:focus { outline: none; border-color: var(--neon1); box-shadow: 0 0 0 2px rgba(56,225,255,.18); }
@@ -738,7 +738,7 @@ input:focus, select:focus { outline: none; border-color: var(--neon1); box-shado
 .tabs button { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; flex: 1; line-height: 1.1; }
 .tabs .tabico { font-size: 15px; filter: saturate(.7); opacity: .75; }
 .tabs button.on .tabico { filter: drop-shadow(0 0 5px rgba(56,225,255,.8)); opacity: 1; }
-.tabs button { position: relative; } .tabs .tabdot { position: absolute; top: 3px; right: calc(50% - 22px); margin: 0; background: linear-gradient(90deg, var(--neon3), var(--neon2)); color: #fff; box-shadow: 0 0 8px var(--neon3); }
+.tabs button { position: relative; } .tabs .tabdot { position: absolute; top: 3px; right: calc(50% - 22px); margin: 0; background: linear-gradient(90deg, #b02a9c, #6a45e0); color: #fff; box-shadow: 0 0 8px var(--neon3); }
 /* gradient spans the border box (no wrapped colour seams at the edges); pulse ring in the neon violet */
 button.primary { background-origin: border-box; background-clip: border-box; }
 @keyframes readyPulse { 0%, 100% { box-shadow: 0 0 12px rgba(124,92,255,.45), 0 0 0 0 rgba(124,92,255,.55); } 50% { box-shadow: 0 0 16px rgba(124,92,255,.6), 0 0 0 7px rgba(124,92,255,0); filter: brightness(1.1); } }
@@ -837,10 +837,10 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 /* the seas (SeaPanel.tsx) */
 .seastats { display: flex; gap: 14px; font-size: 13px; }
 .seastats b { letter-spacing: 2px; color: #7dd3fc; font-weight: 600; }
-.seastats .pirate b { color: #fca5a5; letter-spacing: 0; } .seastats .pirate.hot b { color: #f87171; text-shadow: 0 0 6px #f87171; }
+.seastats .pirate b { color: #fca5a5; letter-spacing: 0; } .seastats .pirate.hot b { color: #ff8a84; text-shadow: 0 0 6px #f87171; }
 .dispute { color: #fbbf24; font-weight: 600; }
 .lane { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 12.5px; }
-.lane .risk { font-variant-numeric: tabular-nums; } .lane .risk.warm { color: #fbbf24; } .lane .risk.hot { color: #f87171; font-weight: 700; }
+.lane .risk { font-variant-numeric: tabular-nums; } .lane .risk.warm { color: #fbbf24; } .lane .risk.hot { color: #ff8a84; font-weight: 700; }
 .lanepath { display: flex; gap: 2px; flex-wrap: wrap; }
 .lanepath i { width: 12px; height: 6px; border-radius: 3px; background: rgba(56,225,255,.35); cursor: pointer; }
 .lanepath i.warm { background: #f59e0b; } .lanepath i.hot { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
@@ -1021,7 +1021,7 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .rejoin > div { padding: 8px 0 4px; }
 /* game settings */
 .warnnote { color: #f0b96b; }
-.setversions { font-size: 11px; opacity: .8; }
+.setversions { font-size: 11px; }
 .modal.settings { width: min(420px, 92vw); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
 .modal.settings h3 { margin: 0; }
 .modal.settings h4 { margin: 0 0 6px; font-size: 13px; color: var(--muted, #94a3b8); text-transform: uppercase; letter-spacing: .5px; }
@@ -1040,12 +1040,12 @@ input.switch:checked::after { transform: translateX(18px); }
 .gp.ok { border-color: rgba(52,211,153,.4); background: rgba(52,211,153,.06); }
 .gprow { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .gprow b { font-variant-numeric: tabular-nums; }
-small.bad { color: #f87171; }
+small.bad { color: #ff8a84; }
 small.good { color: #34d399; }
 .vic .marks { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; padding-left: 4px; border-left: 2px solid rgba(124,92,255,.35); }
 .council { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; margin: 6px 0; }
 .council .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 10px; background: rgba(255,255,255,.07); }
-b.bad { color: #f87171; }
+b.bad { color: #ff8a84; }
 .project { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 5px 8px; margin: 4px 0; border-radius: 8px; background: rgba(34,184,255,.08); border: 1px solid rgba(34,184,255,.25); }
 .tech.busy { border-color: rgba(34,184,255,.4); }
 
@@ -1056,7 +1056,7 @@ b.bad { color: #f87171; }
 /* ================= motion ================= */
 /* 1 odometer */
 .odo { display: inline-flex; font-variant-numeric: tabular-nums; transition: color .3s; }
-.odo.up { color: #4ade80; } .odo.down { color: #f87171; }
+.odo.up { color: #4ade80; } .odo.down { color: #ff8a84; }
 .odo-d { display: inline-block; height: 1em; line-height: 1em; overflow: hidden; vertical-align: bottom; }
 .odo-s { display: flex; flex-direction: column; transition: transform .7s cubic-bezier(.2,.9,.25,1); }
 .odo-s > span { height: 1em; line-height: 1em; }
@@ -1243,7 +1243,6 @@ html.calm button:hover:not(:disabled) { border-color: #5d6878; box-shadow: none;
 html.calm button.primary { background: #3f6e69; border-color: #4a7c76; color: #f1f3f4; text-shadow: none; box-shadow: none; }
 html.calm button.primary:hover:not(:disabled) { background: #477a74; border-color: #5a8d86; box-shadow: none; filter: none; }
 html.calm input:focus, html.calm select:focus { border-color: var(--neon1); box-shadow: 0 0 0 2px rgba(127,167,160,.16); }
-html.calm input, html.calm select { background: rgba(20, 23, 28, .85); }
 html.calm .card { background: #1c2027; border: 1px solid var(--line); box-shadow: 0 18px 44px rgba(0,0,0,.35); }
 html.calm .title { background: none; color: var(--text); }
 html.calm .title span { color: var(--accent); }
@@ -1303,8 +1302,8 @@ html.calm .bench .seats i.vs { background: #c27e74; box-shadow: none; }
 .cr-table td { padding: 5px 6px; border-bottom: 1px solid rgba(255,255,255,.05); white-space: nowrap; }
 .cr-table tbody tr { cursor: pointer; } .cr-table tbody tr:hover { background: rgba(255,255,255,.05); }
 .cr-tier { font-size: 10.5px; padding: 1px 5px; border-radius: 6px; background: rgba(255,255,255,.07); color: var(--muted); }
-.cr-tier.capital, .cr-tier.vital { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.cr-tier.important { color: #8fb7d9; }
+.cr-tier.capital, .cr-tier.vital { color: #ecd3a2; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.cr-tier.important { color: #b4d1ea; }
 .cr-bar { display: inline-block; width: 46px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); margin-right: 6px; vertical-align: middle; overflow: hidden; }
 .cr-bar i { display: block; height: 100%; background: var(--accent); }
 .cr-warn { color: #e8c170; } .cr-danger { color: #ef6a5a; font-weight: 700; }
@@ -1411,7 +1410,7 @@ p, small, li, .muted, label, h3, h4, td { text-wrap: pretty; }
 .cityrank .cr-top { flex-basis: 100%; width: 100%; } .cityrank > .cr-legend { flex-basis: 100%; }
 .ps-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
 .ps-chip { padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.05); color: var(--muted); white-space: nowrap; }
-.ps-chip b { color: var(--text); font-weight: 600; } .ps-chip b.neg { color: var(--danger); }
+.ps-chip b { color: var(--text); font-weight: 600; } .ps-chip b.neg { color: #ff9d92; }
 .popstats .ps-chips small { margin-left: 0; } .popstats .ps-chips { gap: 4px; }
 .satrow { gap: 6px; align-items: center; }
 /* nation info card (tap a name in the map legend) */
@@ -1428,7 +1427,7 @@ p, small, li, .muted, label, h3, h4, td { text-wrap: pretty; }
 .nc-relrow { display: flex; align-items: center; gap: 4px; }
 .nc-tag { padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.06); font-size: 11.5px; }
 .nc-treaties { display: flex; flex-wrap: wrap; gap: 4px; }
-.nationcard .good { color: #4ade80; } .nationcard .bad { color: #f87171; }
+.nationcard .good { color: #4ade80; } .nationcard .bad { color: #ff8a84; }
 .nc-line { text-align: left; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 12.5px; }
 .nc-pips { display: inline-flex; gap: 3px; } .nc-pips i { width: 14px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); } .nc-pips i.on { background: var(--accent); }
 .nc-op { font-size: 12px; } .nc-foot { padding: 8px 14px 4px; font-size: 11.5px; }
@@ -1486,10 +1485,6 @@ input, textarea, [contenteditable], .msgs, .paper, code { user-select: text; -we
 @media (pointer: coarse) {
   html, html.calm { --glass: none; }
   .modal-back, .bpanel { backdrop-filter: none; }
-  /* without the blur the map must show more faintly, or its names run into the text */
-  html:not(.solid) { --panel: rgba(17, 26, 44, .9); } html.calm:not(.solid) { --panel: rgba(29, 33, 40, .9); }
-  html:not(.solid) :is(.game > .topbar, .main > .side) { background: rgba(14, 22, 38, .86); } html.calm:not(.solid) :is(.game > .topbar, .main > .side) { background: rgba(22, 25, 31, .86); }
-  html:not(.solid) .modal { background: rgba(17, 26, 44, .9); } html.calm:not(.solid) .modal { background: rgba(28, 32, 39, .92); }
 }
 
 /* ---- the planning map of a battle: its switch and its key ---- */
@@ -1504,15 +1499,6 @@ input, textarea, [contenteditable], .msgs, .paper, code { user-select: text; -we
 .terrkey > small { padding: 0 10px 7px; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .terrkey-at { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px 7px; border-top: 1px solid rgba(255,255,255,.1); position: sticky; bottom: 0; background: inherit; } .terrkey-at b { color: #ffd479; }
 @media (max-width: 600px), (max-height: 520px) { .wego-terrain.on > span { display: none; } .wego-terrain.on { padding: 9px 11px; } .terrkey { width: 250px; max-width: calc(100% - 72px); font-size: 11px; max-height: calc(100% - 88px); } .terrkey > small { display: none; } .terrkey th, .terrkey td { padding: 1.5px 3px; } .terrkey-top { padding: 5px 8px; font-size: 11.5px; } }
-
-/* see-through panels switched off (Settings): the same colours, solid, in either look */
-html.solid { --panel: #111a2c; --panel2: #18233d; --glass: none; --solid: #101829; --chip: #1c2948; }
-html.solid.calm { --panel: #1d2128; --panel2: #262b34; --glass: none; --solid: #1a1d23; --chip: #30363f; }
-html.solid :is(.game > .topbar, .main > .side, .legend, .mapwrap .legend, .banner, .movebar, .mapctl-toggle, .mapctl-menu, .foldbtn, .tut, .toastcard:not(.error), .strikecard, .wego-top, .wego-play, .wego-terrain:not(.on), .terrkey, .bfield-info, .bfield-sky, .bpanel, .secnav, .unitacts) { background: var(--solid); }
-html.solid :is(.modal, .modal[class*=" "]) { background: var(--panel); }
-html.solid :is(.section, .bscreen .section) { background: var(--panel2); }
-html.solid .side .chip { background: var(--chip); }
-html.solid :is(.modal-back, .bpanel, .toastcard) { backdrop-filter: none; }
 
 /* safety: report, block, delete the account */
 .msgmore { border: 0; background: none; color: var(--muted); padding: 0 8px; min-height: 0; line-height: 1.2; font-size: 15px; }
@@ -1546,7 +1532,7 @@ select.langpick { width: auto; flex: none; padding: 6px 8px; font-size: 13px; }
 .wmoney p { margin: 6px 0; font-size: 13px; line-height: 1.5; word-break: keep-all; } .wm-bars { display: grid; gap: 6px; margin: 8px 0; } .wm-bars > div { display: grid; grid-template-columns: minmax(64px, 34%) minmax(0, 1fr) 54px; gap: 8px; align-items: center; font-size: 13px; } .wm-bars .me { font-weight: 700; }
 .wm-bars .nm { min-width: 0; display: flex; align-items: center; white-space: nowrap; } .wm-bars .nm span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .wm-bars .nm > b { flex: none; margin-left: 4px; color: #d9b45b; } .wm-bars .nm i { flex: none; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; } .wm-bars .track { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,.09); } .wm-bars .track b { display: block; height: 100%; border-radius: 5px; transition: width .6s; } .wm-bars .track u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: #d9b45b; } .wm-bars .v { font-variant-numeric: tabular-nums; text-align: right; } .wm-bars em { display: inline-block; width: 13px; font-style: normal; font-size: 9px; }
 .wmoney h4.sub { margin: 14px 0 7px; font-size: 13.5px; line-height: 1.35; } .wmoney h4.sub small { font-weight: 400; font-size: 12px; color: var(--muted); }
-.wm-pull { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .wm-pull > span { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; min-width: 0; padding: 7px 9px; border-radius: 8px; background: rgba(255,255,255,.05); } .wm-pull small { font-size: 12px; line-height: 1.25; color: var(--muted); } .wm-pull b { font-size: 16px; } .wm-pull em { font-style: normal; font-size: 12px; color: var(--muted); } .wm-pull .trust { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 10px; } .wm-pull .trust em { margin-left: auto; text-align: right; } .wm-pull .low b { color: #f87171; }
+.wm-pull { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .wm-pull > span { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; min-width: 0; padding: 7px 9px; border-radius: 8px; background: rgba(255,255,255,.05); } .wm-pull small { font-size: 12px; line-height: 1.25; color: var(--muted); } .wm-pull b { font-size: 16px; } .wm-pull em { font-style: normal; font-size: 12px; color: var(--muted); } .wm-pull .trust { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 10px; } .wm-pull .trust em { margin-left: auto; text-align: right; } .wm-pull .low b { color: #ff8a84; }
 .accord { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 6px; margin: 4px 0; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.05); font-size: 13px; } .accord small { font-size: 12.5px; color: var(--muted); line-height: 1.45; } .accord ul { margin: 3px 0 0; padding-left: 16px; line-height: 1.45; } .accord.ballotwhy > div:nth-child(2) { color: var(--muted); } .res-row .accord-in { flex-basis: 100%; color: var(--muted); font-size: 12px; } .res-row:has(.accord-in) { flex-wrap: wrap; }
 .ballot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(max-content, 1fr); gap: 6px; } .ballot input { grid-column: 1 / -1; min-width: 0; width: 100%; box-sizing: border-box; } .ballot button { padding-inline: 4px; }
 @media (max-width: 760px) { :root:lang(ru) .stname { gap: 6px; } :root:lang(ru) .stname b { font-size: 12.5px; letter-spacing: -.02em; } :root:lang(ru) .pstage:has(.handon) .stname b { font-size: 11px; } :root:lang(ru) .mainact > button:not(:only-child) { font-size: 11.5px; letter-spacing: -.02em; } }
@@ -1572,7 +1558,7 @@ body:has(.toastcard:not(.leaving)) .banner.brief { opacity: 0; transition-durati
 .patheff li { padding-left: 18px; position: relative; }
 .patheff li::before { position: absolute; left: 2px; top: 0; font-weight: 700; }
 .patheff .up::before { content: '+'; color: #4ade80; }
-.patheff .down::before { content: '−'; color: #f87171; }
+.patheff .down::before { content: '−'; color: #ff8a84; }
 .patheff .goal { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .patheff .goal span { color: var(--muted); }
 .patheff .goal::before { content: '★'; color: #fbbf24; font-weight: 400; }
@@ -2047,25 +2033,67 @@ details.more:not([open]) { gap: 0; }
    tint, a slow sheen, a fine grain, and light caught along the edges ---- */
 /* the edge of the night, for taking office and for a victory: sharp on any screen (assets-src/home) */
 :root { --horizon: url(/assets/home/horizon-wide.webp); } @media (max-aspect-ratio: 4/5) { :root { --horizon: url(/assets/home/horizon-tall.webp); } }
-:root { scrollbar-color: #ffffff3d transparent; --frost-tint: rgba(17, 27, 50, .5); --frost-dense: rgba(16, 25, 45, .66); --frost-lit: #a9c4ff;
+:root { scrollbar-color: #ffffff3d transparent; --frost-lit: #a9c4ff;
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .5 0 0 0 -.17'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E");
-  --satin: var(--grain), linear-gradient(128deg, color-mix(in srgb, var(--frost-lit) 15%, transparent), color-mix(in srgb, var(--frost-lit) 5%, transparent) 26%, transparent 52%, color-mix(in srgb, var(--frost-lit) 6%, transparent)); }
-html.calm { --frost-tint: rgba(27, 31, 39, .5); --frost-dense: rgba(25, 29, 36, .68); --frost-lit: #dfe8f2; }
-html:not(.solid) { --glass: blur(30px) saturate(1.7) brightness(.7); --muted: #a6b1cb; } html.calm:not(.solid) { --glass: blur(30px) saturate(1.7) brightness(.7); --muted: #a9b1bd; }
+  --satin: var(--grain), linear-gradient(128deg, color-mix(in srgb, var(--frost-lit) 7%, transparent), color-mix(in srgb, var(--frost-lit) 3%, transparent) 26%, transparent 52%, color-mix(in srgb, var(--frost-lit) 3%, transparent)); }
+/* ---- layers. Text never lies on bare glass: what is behind is blurred, its colour calmed and darkened (--glass), and a
+   tint of a fixed strength (the scrim) is laid over it, so that even white or a glaring colour behind keeps 4.5:1.
+     nav    bars, tabs and the side panel: the most glass
+     float  modals and small cards over the map
+     dense  long text, tables and forms: all but solid
+     field  what one types into
+   Every panel takes its ground from here; the switch in Settings and the system's own wish for less transparency only
+   change these values. ---- */
+:root {
+  --scrim-nav: rgba(15, 23, 42, .79); --scrim-float: rgba(15, 23, 42, .82); --scrim-dense: rgba(22, 31, 52, .95); --scrim-field: rgba(9, 14, 27, .96);
+  --glass: blur(24px) saturate(1.15) brightness(.55);
+  --edge: rgba(255, 255, 255, .13); --edge-top: rgba(255, 255, 255, .32); --edge-left: rgba(255, 255, 255, .22);
+  --depth: 0 1px 2px rgba(2, 6, 16, .5), 0 10px 30px rgba(2, 6, 16, .42);
+  --panel: var(--scrim-float); --panel2: rgba(38, 50, 80, .92); --muted: #a6b1cb; --line: #3b4b74;
+}
+html.calm { --frost-lit: #dfe8f2; --scrim-dense: rgba(26, 32, 45, .95); --scrim-field: rgba(12, 16, 26, .96); --glass: blur(24px) saturate(1.15) brightness(.55); --panel: var(--scrim-float); --panel2: rgba(45, 53, 68, .92); --muted: #abb3bf; --line: #465063; }
 .frost { display: none; }
-html:not(.solid) :is(.game > .topbar, .main > .side) { background: var(--satin), var(--frost-tint); }
-html:not(.solid) .main > .side { border-color: #ffffff24 !important; box-shadow: inset 1px 0 #ffffff14, -14px 0 34px #0005; }
-html:not(.solid) .game > .topbar { border-bottom-color: #ffffff1f; box-shadow: inset 0 -1px #ffffff0d, 0 10px 26px #0004; }
-html:not(.solid) :is(.modal, .tut, .banner, .movebar, .legend, .mapctl-menu, .strikecard, .bpanel, .terrkey, .wego-top, .toastcard:not(.error)) { background: var(--satin), var(--frost-dense); backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass); }
-html:not(.solid) :is(.modal, .tut, .mapctl-menu, .strikecard, .toastcard:not(.error)) { box-shadow: inset 0 1px #ffffff2b, inset 0 0 0 1px #ffffff0a, 0 20px 50px #0008; }
-html:not(.solid) .secnav { background: rgba(26, 30, 38, .84); border-bottom-color: #ffffff1a; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-html:not(.solid) .side .section { background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .1); box-shadow: inset 0 1px #ffffff0f; }
-/* phones: the two big panels lie on a tiny copy of the globe (globe/frost.ts), everything smaller is dense and unblurred */
+html:root :is(.game > .topbar, .main > .side, .secnav, .mapctl-toggle, .foldbtn) { background: var(--satin), var(--scrim-nav); }
+html:root :is(.game > .topbar, .main > .side) { backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass); }
+html:root :is(.modal, .tut, .banner, .movebar, .legend, .mapctl-menu, .strikecard, .bpanel, .terrkey, .wego-top, .wego-play, .wego-over, .wego-terrain:not(.on), .bfield-info, .bfield-sky, .pd-live, .toastcard:not(.error)) { background: var(--satin), var(--scrim-float); backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass); }
+/* names that move with the globe: a blur for each of them on every picture would cost too much, so they are denser instead */
+html:root :is(.bpin, .gpin) { background: var(--scrim-dense); backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* to be read rather than looked at */
+html:root :is(.section, .bscreen .section, .side .section, .side .elenacard, .viz-card, .unitacts, .cityvalue, .account) { background: var(--scrim-dense); }
+html:root :is(.modal, .tut, .strikecard, .bpanel, .terrkey):has(p, table, input, select, textarea, .kv) { background: var(--satin), var(--scrim-dense); }
+html:root .side .secnav { background: var(--scrim-dense); border-bottom-color: var(--edge); backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* a hair of light along the top and the left, a soft shadow outside */
+html:root :is(.modal, .legend, .mapctl-menu, .mapctl-toggle, .strikecard, .terrkey, .wego-top, .wego-play, .bfield-info, .bfield-sky, .bpin, .toastcard:not(.error)) { border: 1px solid var(--edge); border-top-color: var(--edge-top); border-left-color: var(--edge-left); box-shadow: var(--depth); }
+html:root :is(.tut, .banner, .movebar, .gpin) { box-shadow: inset 0 1px var(--edge), var(--depth); } html:root .modal { box-shadow: var(--depth), 0 24px 64px rgba(2, 6, 16, .5); }
+html:root .main > .side { border-color: var(--edge-left) !important; box-shadow: inset 0 1px var(--edge), -1px 0 2px rgba(2, 6, 16, .5), -14px 0 34px rgba(2, 6, 16, .38); }
+html:root .game > .topbar { border-bottom: 1px solid var(--edge); box-shadow: inset 0 1px var(--edge), 0 1px 2px rgba(2, 6, 16, .5), 0 10px 26px rgba(2, 6, 16, .34); }
+html:root .side .section { border: 1px solid rgba(255, 255, 255, .1); border-top-color: rgba(255, 255, 255, .22); border-left-color: rgba(255, 255, 255, .16); box-shadow: 0 1px 2px rgba(2, 6, 16, .4), 0 4px 12px rgba(2, 6, 16, .22); }
+html:root .side .chip { background: rgba(255, 255, 255, .08); }
+html:root .filmbar { padding: 5px 12px; border-radius: 12px; background: var(--satin), var(--scrim-float); border: 1px solid var(--edge); box-shadow: var(--depth); }
+/* names on the bare map carry their own dark ground */
+.glabel { text-shadow: 0 0 2px #05080f, 0 0 3px #05080f, 0 1px 3px #05080f, 0 0 8px rgba(5, 8, 15, .75); } .glabel small { color: #eef2f8; }
+/* said quietly by colour, not by fading into what is behind */
+.tech.locked, .op.off, .power-card .fog, .vote.none, .xlate .xl-src, .power-card .rank, .it-units.old, .spaceprog .orow.locked { opacity: 1; } :is(.tech.locked, .op.off, .spaceprog .orow.locked) :is(b, .teff, .grow, span):not(.warnv, .bad) { color: var(--muted); } .power-card .fog, .vote.none, .xlate .xl-src, .power-card .rank { color: var(--muted); }
+.tabs button:not(.on), .subtabs button:not(.on), .seg button:not(.on) { color: #c6cedb; } .tabs .tabico { opacity: .95; } button:disabled { opacity: .6; }
+/* phones: a blur over a moving map costs too much there. The two big panels lie on a tiny softened copy of the globe
+   (globe/frost.ts) under the same scrim; everything smaller is dense */
 @media (pointer: coarse) {
-  html:not(.solid) { --glass: none; --frost-dense: rgba(17, 26, 44, .96); } html.calm:not(.solid) { --glass: none; --frost-dense: rgba(28, 32, 39, .96); }
+  html:root { --glass: none; --scrim-float: rgba(15, 23, 42, .95); --scrim-nav: rgba(15, 23, 42, .94); }
   html:not(.solid) .frost { display: block; position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .5s; } html:not(.solid) .frost.on { opacity: 1; }
-  .frost canvas { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); filter: saturate(1.45) brightness(.5); } .frost::after { content: ''; position: absolute; inset: 0; background: var(--satin), var(--frost-tint); }
-  html:not(.solid) :is(.game > .topbar, .main > .side) { background: var(--satin), rgba(14, 22, 38, .88); } html.calm:not(.solid) :is(.game > .topbar, .main > .side) { background: var(--satin), rgba(22, 25, 31, .88); }
+  .frost canvas { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); filter: saturate(1.15) brightness(.55); } .frost::after { content: ''; position: absolute; inset: 0; background: var(--satin), rgba(15, 23, 42, .74); }
+}
+/* the handle of the pulled-up panel is part of the panel */
+@media (max-width: 620px), (max-width: 900px) and (min-height: 521px) { html:root .main > .side .foldbtn { background: none; } }
+/* a browser that cannot blur gets no thin glass either */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html:root { --scrim-nav: rgba(15, 23, 42, .95); --scrim-float: rgba(15, 23, 42, .96); } }
+/* see-through panels switched off in Settings: the same layers, solid */
+html.solid:root { --glass: none; --satin: none; --scrim-nav: #101829; --scrim-float: #111a2c; --scrim-dense: #18233d; --scrim-field: #0b1220; --panel: #111a2c; --panel2: #223050; }
+html.solid.calm:root { --scrim-nav: #1a1d23; --scrim-float: #1d2128; --scrim-dense: #262b34; --scrim-field: #14171c; --panel: #1d2128; --panel2: #343b47; }
+/* and the same when the system is set to reduce transparency, whatever was chosen in the game */
+@media (prefers-reduced-transparency: reduce) {
+  html:root { --glass: none; --satin: none; --scrim-nav: #101829; --scrim-float: #111a2c; --scrim-dense: #18233d; --scrim-field: #0b1220; --panel: #111a2c; --panel2: #223050; }
+  html.calm:root { --scrim-nav: #1a1d23; --scrim-float: #1d2128; --scrim-dense: #262b34; --scrim-field: #14171c; --panel: #1d2128; --panel2: #343b47; }
+  html:root .frost { display: none; } html:root .modal-back { background: rgba(4, 8, 14, .8); }
 }
 /* leaving a game: the screen darkens while the music recedes */
 html.leaving { background: #05070c; } html.leaving body { opacity: 0; transition: opacity .8s ease-in; pointer-events: none; }

@@ -700,7 +700,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
       {ready.length ? <>
         <span style={{ fontSize: 12 }}>You can afford new units. Pick a city tile:</span>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{ready.slice(0, 6).map(({ tile, left }) => (
-          <button key={tile} className="small primary pulse" onClick={() => { window.dispatchEvent(new CustomEvent('annex:select', { detail: tile })); }}>{TILES[tile].name} <span style={{ opacity: .7 }}>· {left}</span></button>))}
+          <button key={tile} className="small primary pulse" onClick={() => { window.dispatchEvent(new CustomEvent('annex:select', { detail: tile })); }}>{TILES[tile].name} <span>· {left}</span></button>))}
           {ready.length > 6 && <span className="muted" style={{ fontSize: 12 }}>{`+${ready.length - 6} more city tiles`}</span>}</div>
       </> : <span className="muted" style={{ fontSize: 12 }}>{cheapestUnit(p) ? 'No free placement slots left this turn.' : 'Not enough resources for any unit this turn.'}</span>}
     </div>);
@@ -1186,7 +1186,7 @@ function ChatPanel({ s, me }: { s: GameState; me: string }) {
       <div className="msgs">
         {s.chat.map((m) => (
           <div key={m.id} className={'msg' + (m.from === 'system' ? ' sys' : '') + (m.to ? ' priv' : '')}>
-            {m.from !== 'system' && <b style={{ color: color(m.from) }}>{name(m.from)}{m.to ? ` → ${m.to.filter((x) => x !== m.from).map(name).join(', ')}` : ''}: </b>}{m.text}
+            {m.from !== 'system' && <b style={{ color: `color-mix(in srgb, ${color(m.from)} 42%, #fff)` }}>{name(m.from)}{m.to ? ` → ${m.to.filter((x) => x !== m.from).map(name).join(', ')}` : ''}: </b>}{m.text}
             {m.from !== 'system' && <PersonButton s={s} me={me} id={m.from} messageId={m.id} />}
           </div>))}
       </div>

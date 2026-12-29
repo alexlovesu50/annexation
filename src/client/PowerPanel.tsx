@@ -132,7 +132,7 @@ export function PowerPanel({ s, me, onClose }: { s: GameState; me: string; onClo
         <PowerCharts s={s} ns={ns} onClose={onClose} />
         <details className="power-details"><summary><Icon n="log" /> Details</summary>
         <div className="power-scroll"><table className="power-table">
-          <thead><tr><th />{ns.map((n) => <th key={n.id} style={{ color: n.color }}>{n.name}</th>)}</tr></thead>
+          <thead><tr><th />{ns.map((n) => <th key={n.id} style={{ color: `color-mix(in srgb, ${n.color} 55%, #fff)` }}>{n.name}</th>)}</tr></thead>
           {GROUPS.map((g) => (
             <tbody key={g.title}>
               <tr className="grp"><td colSpan={ns.length + 1}><Icon n={g.icon} /> {g.title}</td></tr>
