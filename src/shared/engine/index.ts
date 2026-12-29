@@ -10,7 +10,7 @@ import { respondCrisis } from './crises';
 import { RuleError, activeHumans, check, getPlayer, money, payUpkeep, upkeepOf } from './helpers';
 import {
   addBot, autoPlaceUnits, bindEconomy, confirmResources, placeCapital, placeCityStack, placeUnit, removeBot, rerollResources,
-  setBotMemory, setBotStyle, startGame, updateSettings,
+  setBotMemory, setBotStyle, setColor, startGame, updateSettings,
 } from './setup';
 import { samAsat, setAirPolicy, setRadar } from './airdefense';
 import { buildMarine, closeLane, establishLane } from './maritime';
@@ -36,7 +36,7 @@ import { commissionWork, denounce, openEmbassy, propose, resolveAssembly, sendAi
 bindEconomy(startEconomicPhase);
 
 export { RuleError };
-export { createGame, addPlayer, removePerson } from './setup';
+export { createGame, addPlayer, removePerson, setColor } from './setup';
 
 export interface ApplyResult { ok: boolean; error?: string; state: GameState }
 
@@ -95,6 +95,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'botMemory': return setBotMemory(s, pid, a);
     case 'setAirPolicy': return setAirPolicy(s, pid, a.policy);
     case 'deploy': requireAlive(s, pid); return deploy(s, pid, a);
+    case 'setColor': return setColor(s, pid, a.color);
     case 'startGame': return startGame(s, pid);
     case 'rerollResources': return rerollResources(s, pid);
     case 'requestNegotiation': requireAlive(s, pid); return requestNegotiation(s, pid, now);

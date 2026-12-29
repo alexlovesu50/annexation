@@ -214,8 +214,9 @@ export function scenarioOf(s: GameSettings) {
 }
 
 /** The first slot used to be #e4572e, too close to the orange at the end. */
-export const OLD_RED = '#e4572e';
-export const PLAYER_COLORS = ['#dc2626', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#ec4899', '#14b8a6', '#f97316'];
+export const OLD_RED = '#e4572e', RED = '#dc2626';
+/** Handed out in this order to whoever has not chosen one. */
+export const PLAYER_COLORS = ['#3b82f6', '#dc2626', '#22c55e', '#eab308', '#a855f7', '#ec4899', '#14b8a6', '#f97316'];
 export const INDEPENDENT_COLOR = '#9ca3af';
 
 export const INDEPENDENT_PACKAGE: Partial<Record<UnitType, number>> = {

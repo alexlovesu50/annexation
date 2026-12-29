@@ -669,6 +669,8 @@ export const ROWS: Row[] = [
   ["Game already started", "이미 시작한 게임이에요"],
   ["Already started", "이미 시작했어요"],
   ["Room is full (8 players)", "방이 가득 찼어요(8명)"],
+  ["Someone else has that color", "다른 사람이 쓰고 있는 색이에요"],
+  ["Unknown color", "알 수 없는 색이에요"],
   ["Only the host can add AI players", "방장만 AI를 추가할 수 있어요"],
   ["Only the host can change AI personalities", "방장만 AI 성격을 바꿀 수 있어요"],
   ["Not an AI player", "AI 참가자가 아니에요"],

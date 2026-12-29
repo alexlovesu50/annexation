@@ -3138,6 +3138,8 @@ export const ROWS: Row[] = [
   ["Game already started", "Игра уже началась"],
   ["Already started", "Уже началась"],
   ["Room is full (8 players)", "Комната заполнена (8 игроков)"],
+  ["Someone else has that color", "Этот цвет уже занят другим игроком"],
+  ["Unknown color", "Неизвестный цвет"],
   ["Only the host can add AI players", "Добавлять ИИ может только хост"],
   ["Only the host can change AI personalities", "Менять характер ИИ может только хост"],
   ["Not an AI player", "Это не ИИ"],

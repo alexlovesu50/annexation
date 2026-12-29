@@ -43,6 +43,17 @@ export function addPlayer(s: GameState, id: string, name: string) {
   systemChat(s, `${name} joined.`);
 }
 
+/** Before the game starts a person may take any colour no other person has; an AI that has it swaps. */
+export function setColor(s: GameState, pid: string, color: string) {
+  check(s.phase === 'lobby', 'Game already started');
+  const p = s.players.find((x) => x.id === pid);
+  check(p && PLAYER_COLORS.includes(color), 'Unknown color');
+  const other = s.players.find((x) => x.color === color && x !== p);
+  check(!other || other.isBot, 'Someone else has that color');
+  if (other) other.color = p.color;
+  p.color = color;
+}
+
 const BOT_NAMES = ['AI Atlas', 'AI Boreas', 'AI Ceres', 'AI Draco', 'AI Eos', 'AI Fornax', 'AI Gaia', 'AI Hydra'];
 
 export function addBot(s: GameState, pid: string, style?: BotStyle) {

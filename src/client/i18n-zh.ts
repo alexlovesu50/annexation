@@ -3141,6 +3141,8 @@ export const ROWS: Row[] = [
   ["Game already started", "游戏已开始"],
   ["Already started", "已经开始"],
   ["Room is full (8 players)", "房间已满（8 人）"],
+  ["Someone else has that color", "这个颜色已被其他玩家使用"],
+  ["Unknown color", "未知的颜色"],
   ["Only the host can add AI players", "只有房主可以添加 AI"],
   ["Only the host can change AI personalities", "只有房主可以更改 AI 性格"],
   ["Not an AI player", "不是 AI 玩家"],

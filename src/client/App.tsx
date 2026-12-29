@@ -21,6 +21,7 @@ import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
 import { DeleteAccount, PrivacyLink } from './Safety';
 import { Home } from './home/Home';
+import { LobbyColor } from './home/ColorPicker';
 import { Earth } from './home/Earth';
 import { CharacterCard, NameBadges } from './end/badges';
 
@@ -91,6 +92,7 @@ function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void
                   {host && p.isBot && <button className="small" style={{ marginLeft: 'auto' }} onClick={() => act({ t: 'removeBot', id: p.id })}>Remove</button>}
                   {host && !p.isBot && p.id !== me && <KickButton id={p.id} />}
                 </div>
+                {p.id === me && <LobbyColor s={s} me={me} />}
                 {!p.isBot && p.card && <CharacterCard card={p.card} />}
                 {p.isBot && (host
                   ? <select className="pstyle" value={p.botStyle ?? DEFAULT_BOT_STYLE}

@@ -2,6 +2,7 @@ import { io } from 'socket.io-client';
 import { farewell } from './music';
 import { useEffect, useState } from 'react';
 import type { Action, FilmFrame, GameState } from '../shared/types';
+import { PLAYER_COLORS } from '../shared/data';
 import { skinOf } from '../shared/people';
 import type { Glance } from '../shared/engine/glance';
 import { share } from './share';
@@ -189,9 +190,14 @@ const SKIN = 'annexation-skin';
 export const mySkin = () => { try { return skinOf(JSON.parse(localStorage.getItem(SKIN) ?? 'null')); } catch { return undefined; } };
 export function keepSkin(x: number | undefined) { try { if (x === undefined) localStorage.removeItem(SKIN); else localStorage.setItem(SKIN, String(x)); } catch { /* private mode */ } }
 
+/** The nation colour you like best, kept on this device; blue until you choose. */
+const COLOR = 'annexation-color';
+export const myColor = () => { try { const c = localStorage.getItem(COLOR) ?? ''; return PLAYER_COLORS.includes(c) ? c : PLAYER_COLORS[0]; } catch { return PLAYER_COLORS[0]; } };
+export function keepColor(c: string) { try { localStorage.setItem(COLOR, c); } catch { /* private mode */ } }
+
 export function createRoom(name: string) {
   return new Promise<string | null>((resolve) => {
-    socket.emit('create', { name, account: signIn(), skin: mySkin() ?? null }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
+    socket.emit('create', { name, account: signIn(), skin: mySkin() ?? null, color: myColor() }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
       if (!r.ok) { reportError(r.error ?? 'Failed'); return resolve(null); }
       me = r.playerId!;
       saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! });
@@ -203,7 +209,7 @@ export function createRoom(name: string) {
 
 export function joinRoom(roomId: string, name: string) {
   return new Promise<boolean>((resolve) => {
-    socket.emit('join', { roomId, name, account: signIn(), skin: mySkin() ?? null }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
+    socket.emit('join', { roomId, name, account: signIn(), skin: mySkin() ?? null, color: myColor() }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
       if (!r.ok) { reportError(r.error ?? 'Failed'); return resolve(false); }
       me = r.playerId!;
       saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! });

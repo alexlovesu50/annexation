@@ -659,6 +659,7 @@ export type Action =
   | { t: 'removeBot'; id: string }
   | { t: 'setBotStyle'; id: string; style: BotStyle }
   | { t: 'botMemory'; memory: BotMemory; say?: string; sayTo?: string[]; trade?: { to: string; give: TradeBundle; take: TradeBundle } }
+  | { t: 'setColor'; color: string }
   | { t: 'startGame' }
   | { t: 'rerollResources' }
   | { t: 'placeCapital'; tile: number }

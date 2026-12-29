@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { clientIp, createBudget, createLimiter, createOn, roomCode, seatOf } from './guard';
-import { addPlayer, applyAction, createGame, redactFor, removePerson, tick } from '../shared/engine';
+import { addPlayer, applyAction, createGame, redactFor, removePerson, setColor, tick } from '../shared/engine';
 import { closeBook, oddities } from '../shared/engine/annals';
 import { glance } from '../shared/engine/glance';
 import { mendResearch } from '../shared/tech';
@@ -17,7 +17,7 @@ import { botAction, botFallback } from '../shared/bot';
 import { heldOut } from '../shared/engine/society';
 import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
-import { OLD_RED, PLAYER_COLORS } from '../shared/data';
+import { OLD_RED, RED } from '../shared/data';
 import { skinOf } from '../shared/people';
 import { createAccounts } from './accounts';
 import { createStore } from './store';
@@ -46,7 +46,7 @@ function load() {
     // rooms saved on an older map layout cannot be resumed
     for (const [id, r] of Object.entries(raw)) if (r.state.tiles.length === TILES.length) rooms.set(id, r);
     // the old red-orange looked like the orange slot: repaint it red
-    for (const r of rooms.values()) for (const p of Object.values(r.state.players ?? {})) if ((p as { color?: string }).color === OLD_RED) (p as { color: string }).color = PLAYER_COLORS[0];
+    for (const r of rooms.values()) for (const p of Object.values(r.state.players ?? {})) if ((p as { color?: string }).color === OLD_RED) (p as { color: string }).color = RED;
     for (const r of rooms.values()) if (r.state.players) { mendResearch(r.state); grantOldWarheads(r.state); seedAlarms(r.state); }
     // games that ended before there was a celebration and a look back get theirs now
     for (const r of rooms.values()) if (r.state.phase === 'gameover' && !r.state.finale) try { closeBook(r.state, r.seen); } catch (e) { console.error('Could not close the book of', r.state.id, e); }
@@ -130,6 +130,10 @@ function showCard(room: Room, pid: string) {
   const p = room.state.players.find((x) => x.id === pid), c = accounts.cardOf(room.users?.[pid]);
   const no = accounts.founderOf(room.users?.[pid]), honor = accounts.honorOf(room.users?.[pid]);
   if (p) { if (c) p.card = c; else delete p.card; if (no) p.founder = no; else delete p.founder; if (honor) p.honor = honor; else delete p.honor; }
+}
+/** Someone new gets the colour they like best, unless another person already has it. */
+function dress(s: GameState, pid: string, color: unknown) {
+  if (typeof color === 'string') try { setColor(s, pid, color); } catch { /* taken: the free one they were given stays */ }
 }
 /** A game that has just ended goes into the career of everyone who played it with an account. */
 const SHORTEST = 4;
@@ -270,6 +274,7 @@ io.on('connection', (sock) => {
     const pid = 'p1';
     const t = token();
     rooms.set(roomId, { state: createGame(roomId, pid, nameOr(a.name, 'Host')), tokens: { [t]: pid } });
+    dress(rooms.get(roomId)!.state, pid, a.color);
     seat(rooms.get(roomId)!, pid, a.account, a.skin);
     bind(sock, roomId, pid);
     ack({ ok: true, roomId, token: t, playerId: pid });
@@ -287,6 +292,7 @@ io.on('connection', (sock) => {
     while (room.state.players.some((p) => p.id === `p${n}`)) n++;
     const pid = `p${n}`;
     try { addPlayer(room.state, pid, nameOr(a.name, 'Player')); } catch (e) { return ack({ ok: false, error: (e as Error).message }); }
+    dress(room.state, pid, a.color);
     room.state.version++;
     const t = token();
     room.tokens[t] = pid;

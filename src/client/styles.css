@@ -2025,6 +2025,8 @@ details.more:not([open]) { gap: 0; }
 .skinpick [role=radio] { width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid #161c26; box-shadow: 0 0 0 1px #ffffff26; transition: box-shadow .15s; }
 .skinpick [role=radio].any { width: auto; padding: 0 14px; border-radius: 19px; border: 0; font-size: 13px; }
 .skinpick [role=radio][aria-checked=true] { box-shadow: 0 0 0 2px var(--accent-gold, #d9b36a); }
+.skinpick [role=radio]:disabled { opacity: .22; } .lobbycolor { padding: 4px 0 2px; border-top: 0; }
+.skinpick .natcolor { display: grid; grid-template-columns: repeat(8, minmax(0, 38px)); } .skinpick .natcolor [role=radio] { width: 100%; height: auto; aspect-ratio: 1; } .lobbycolor .natcolor { grid-template-columns: repeat(8, minmax(0, 32px)); }
 .homepanel .roomlist { flex: none; overflow: visible; }
 .record { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; } .record li { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--line); } .record li:first-child { border-top: 0; } .record .grow { display: grid; gap: 1px; } .record .won b { color: var(--accent); }
 /* the waiting room is in the same orbit */

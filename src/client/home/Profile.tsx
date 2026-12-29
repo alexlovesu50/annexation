@@ -9,6 +9,7 @@ import { why } from '../help';
 import { getLang } from '../i18n';
 import { pushToast, useGlide } from '../motion';
 import { DeleteAccount } from '../Safety';
+import { ColorPicker } from './ColorPicker';
 import { SkinPicker } from './SkinPicker';
 import { AGE, ETHNICITY, GENDER, H } from './text';
 
@@ -77,6 +78,7 @@ function About() {
       </div>
       {account && !child ? <label className="setrow"><span className="grow">{say(H.keep)}<small className="muted">{say(H.keepText)}</small></span><input type="checkbox" className="switch" checked={isKept()} onChange={(e) => keepInAccount(e.target.checked)} /></label>
         : <small className="muted">{say(child ? H.child : H.here)}</small>}
+      <ColorPicker />
       <SkinPicker />
     </div>
   );

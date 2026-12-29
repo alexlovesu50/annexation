@@ -25,6 +25,9 @@ export const H = {
   record: ['Your record', '지난 기록', 'Прошлые игры', '过往战绩'],
   won: ['Victory', '승리', 'Победа', '胜利'],
   place: ['Place {n} of {m}', '{m}개국 중 {n}위', '{n}-е место из {m}', '{m}国中第{n}名'],
+  color: ['Your nation\'s color', '내 나라 색', 'Цвет вашей страны', '我国的颜色'],
+  colorText: ['Used in every new game. If a friend already has it, you get the next free one.', '새 게임마다 이 색으로 시작해요. 친구가 먼저 골랐다면 남은 색을 받아요.', 'Используется в каждой новой игре. Если его уже занял друг, вы получите следующий свободный.', '每局新游戏都会使用这个颜色。如果朋友已经选了，你会得到下一个空闲的颜色。'],
+  taken: ['{c} (taken)', '{c} (이미 쓰는 중)', '{c} (занят)', '{c}（已被使用）'],
   skin: ["Your leader's skin", '내 지도자의 피부색', 'Цвет кожи вашего лидера', '领袖的肤色'], skinAuto: ['Any', '상관없음', 'Любой', '不限'], skinN: ['Skin {n} of {m}', '피부색 {n}/{m}', 'Оттенок {n} из {m}', '肤色 {n}/{m}'],
   skinText: ['Your generals and soldiers take after you. The more open your borders, the more of them come from elsewhere.', '내 장군과 병사들이 나를 닮아요. 국경을 활짝 열수록 여러 나라 출신이 섞여요.', 'Ваши генералы и солдаты похожи на вас. Чем открытее границы, тем больше среди них выходцев из других стран.', '你的将军和士兵会像你。边境越开放，来自各地的人就越多。'],
   turns: ['{n} turns', '{n}턴', 'ходов: {n}', '{n}回合'],
@@ -53,4 +56,9 @@ export const ETHNICITY: Record<(typeof ETHNICITIES)[number], M> = {
   east_asian: ['East Asian', '동아시아계', 'Восточная Азия', '东亚裔'], southeast_asian: ['Southeast Asian', '동남아시아계', 'Юго-Восточная Азия', '东南亚裔'], south_asian: ['South Asian', '남아시아계', 'Южная Азия', '南亚裔'], central_asian: ['Central Asian', '중앙아시아계', 'Центральная Азия', '中亚裔'],
   middle_eastern: ['Middle Eastern or North African', '중동·북아프리카계', 'Ближний Восток и Северная Африка', '中东或北非裔'], black: ['Black', '흑인', 'Чернокожие', '黑人'], white: ['White', '백인', 'Белые', '白人'], latino: ['Hispanic or Latino', '히스패닉·라틴계', 'Латиноамериканцы', '西班牙裔或拉丁裔'],
   indigenous: ['Indigenous', '원주민', 'Коренные народы', '原住民'], pacific: ['Pacific Islander', '태평양 섬 주민', 'Народы Океании', '太平洋岛民'], mixed: ['Mixed', '다인종', 'Смешанное происхождение', '混血'], other: ['Other', '기타', 'Другое', '其他'],
+};
+/** The nation colours by name, for people who cannot see or tell them apart. */
+export const COLOR: Record<string, M> = {
+  '#3b82f6': ['Blue', '파란색', 'Синий', '蓝色'], '#dc2626': ['Red', '빨간색', 'Красный', '红色'], '#22c55e': ['Green', '초록색', 'Зелёный', '绿色'], '#eab308': ['Yellow', '노란색', 'Жёлтый', '黄色'],
+  '#a855f7': ['Purple', '보라색', 'Фиолетовый', '紫色'], '#ec4899': ['Pink', '분홍색', 'Розовый', '粉色'], '#14b8a6': ['Teal', '청록색', 'Бирюзовый', '青色'], '#f97316': ['Orange', '주황색', 'Оранжевый', '橙色'],
 };
