@@ -14,7 +14,8 @@ import { BOT_BLURB, ENDING, FINISHED, HOWTO, LOBBY, LOOKBACK, SCENE, say, sceneF
 import { Inauguration, Office, type Flow } from './guide/Inauguration';
 import { O } from './guide/office';
 import { useKept } from './guide/state';
-import { LangToggle } from './i18n';
+import { L, LangToggle, t } from './i18n';
+import { Stone } from './stone/Stone';
 import { SettingsButton } from './SettingsPanel';
 import { armMusic, setScene } from './music';
 import { Emblem, Intro } from './Intro';
@@ -153,7 +154,7 @@ function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void
         <div className="startbar">
           {host
             ? <>
-                <button className="primary" disabled={s.players.length < 2} data-why={'Needs at least two players'} onClick={() => act({ t: 'startGame' })}>Start game</button>
+                <Stone disabled={s.players.length < 2} data-why={t('Needs at least two players')} onClick={() => act({ t: 'startGame' })}>{L('Start game', '게임 시작')}</Stone>
                 {s.players.length < 2 && <p className="muted startnote">{'Invite a friend or add an AI player to start.'}</p>}
               </>
             : <p className="muted startnote">Waiting for the host to start…</p>}

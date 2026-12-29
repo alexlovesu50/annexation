@@ -8,6 +8,7 @@ import { S, STORY } from './chapters';
 import { AIDES } from './aides';
 import { ROLE, bare, say } from './say';
 import { useKept } from './state';
+import { Stone } from '../stone/Stone';
 
 export function Story({ s, p, replay, onDone }: { s?: GameState; p?: Player; replay?: boolean; onDone: (guide?: boolean) => void }) {
   const [i, setI] = useState(0), aide = AIDES[useKept().aide ?? 'elena'];
@@ -30,10 +31,10 @@ export function Story({ s, p, replay, onDone }: { s?: GameState; p?: Player; rep
         {i === 1 && all.length > 0 && <div className="story-nations">{all.map((x, k) => <span key={x.id} style={{ animationDelay: `${0.25 + k * 0.12}s` }}><i style={{ background: x.color }} />{bare(x.name)}</span>)}</div>}
         {last && !replay ? (
           <div className="story-pick">
-            <button className="primary" onClick={(e) => { e.stopPropagation(); onDone(true); }}>{say(S.teach)}</button>
-            <button onClick={(e) => { e.stopPropagation(); onDone(false); }}>{say(S.alone)}</button>
+            <Stone onClick={(e) => { e.stopPropagation(); onDone(true); }}>{say(S.teach)}</Stone>
+            <Stone black onClick={(e) => { e.stopPropagation(); onDone(false); }}>{say(S.alone)}</Stone>
           </div>
-        ) : <button className="primary story-next" onClick={(e) => { e.stopPropagation(); if (last) onDone(); else next(); }}>{say(last ? S.close : S.next)}</button>}
+        ) : <Stone className="story-next" onClick={(e) => { e.stopPropagation(); if (last) onDone(); else next(); }}>{say(last ? S.close : S.next)}</Stone>}
       </div>
       <div className="story-dots" aria-hidden>{STORY.map((_, k) => <i key={k} className={k === i ? 'on' : ''} />)}</div>
     </div>

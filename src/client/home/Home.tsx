@@ -15,6 +15,7 @@ import { Skeleton } from '../motion';
 import { createRoom, forgetGame, joinRoom, peekGames, resumeGame, savedGames, type GameStatus, type SavedGame } from '../net';
 import { PrivacyLink } from '../Safety';
 import { SettingsButton } from '../SettingsPanel';
+import { Stone } from '../stone/Stone';
 import { Icon, type IconName } from '../ui-icons';
 import { Earth } from './Earth';
 import { Profile, Rec } from './Profile';
@@ -46,8 +47,8 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
           </section>
         )}
         <div className="home-go">
-          <button className="primary" onClick={() => (fresh ? begin({ to: 'create' }) : setOpen('found'))}>{say(fresh ? H.office : PANELS.found)}</button>
-          <button onClick={() => setOpen('join')}>{say(PANELS.join)}</button>
+          <Stone onClick={() => (fresh ? begin({ to: 'create' }) : setOpen('found'))}>{say(fresh ? H.office : PANELS.found)}</Stone>
+          <Stone black onClick={() => setOpen('join')}>{say(PANELS.join)}</Stone>
         </div>
       </main>
       <nav className="home-doors" aria-label={say(H.menu)} data-notr>

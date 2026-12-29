@@ -2336,3 +2336,12 @@ button .cost, button .amt { margin-left: 3px; vertical-align: middle; position: 
 .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; } .about-grid label { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 13px; color: var(--muted); } .about-grid select { width: 100%; min-height: 42px; font-size: 15px; text-overflow: ellipsis; }
 .about .setrow { align-items: flex-start; } .about .setrow small { font-size: 12.5px; line-height: 1.5; } .home:has(.homepanel) :is(.home-main, .home-doors) { visibility: hidden; }
 @media (max-width: 340px) { .about-grid { grid-template-columns: 1fr; } }
+
+/* blocks of marble with their label cut in (stone/Stone.tsx); .cut: the picture is there and the page's own letters step back */
+.stone { position: relative; isolation: isolate; } .stone > canvas { position: absolute; z-index: -1; max-width: none; pointer-events: none; opacity: 0; transition: opacity .35s, filter .18s; }
+button.stone.cut, button.stone.cut:hover:not(:disabled) { min-height: 58px; padding: 8px 12px; background: none !important; border-color: transparent !important; box-shadow: none !important; color: transparent !important; text-shadow: none; filter: none; }
+.stone.cut > canvas { opacity: 1; } .stone.cut:hover:not(:disabled) > canvas { filter: brightness(1.09); } .stone.cut:active:not(:disabled) > canvas { filter: brightness(.88); transform: translateY(1px); }
+.stone > span { display: inline-block; } .stone.cut > span { font-size: 17px; font-weight: 900; line-height: 1.2; letter-spacing: 0; text-wrap: balance; word-break: keep-all; } .stone.cut > .st-en { font-weight: 800; font-size: 15.5px; } .stone.cut > .st-ru { font-weight: 800; font-size: 15.5px; } .stone.cut > .st-zh { font-size: 18px; letter-spacing: .06em; }
+.stone.cut:focus-visible { outline: 2px solid #e8c37e; outline-offset: 3px; }
+.home-go:has(.cut), .in-go:has(.cut), .story-pick:has(.cut) { gap: 12px; } .story-next.cut { min-width: 180px; }
+@media (max-height: 480px) { button.stone.cut, button.stone.cut:hover:not(:disabled) { min-height: 44px; padding: 5px 12px; } }

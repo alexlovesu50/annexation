@@ -5,6 +5,7 @@ import { SCENARIOS } from '../../shared/data';
 import { PATH_IDS } from '../../shared/paths';
 import { useBack } from '../back';
 import { act, createRoom, joinRoom } from '../net';
+import { Stone } from '../stone/Stone';
 import { muteTips, playedBefore } from '../tutorial';
 import { AIDES, AIDE_IDS, type AideId } from './aides';
 import { AIM, DIFFS, NAMES, O } from './office';
@@ -94,10 +95,10 @@ export function Inauguration({ flow, onDone }: { flow: Flow; onDone: () => void 
         {page === 'scene' || page === 'join' ? <>
           <label className="in-guide"><input type="checkbox" className="switch" checked={guide} onChange={(e) => setGuide(e.target.checked)} />{say(O.guide)}</label>
           {page === 'scene' ? <div className="in-go">
-            <button className="primary" disabled={busy} onClick={() => enter(true)}>{say(busy ? O.wait : O.solo)}</button>
-            <button disabled={busy} onClick={() => enter(false)}>{say(O.friends)}</button>
-          </div> : <button className="primary" disabled={busy} onClick={() => enter(false)}>{say(busy ? O.wait : O.enter)}</button>}
-        </> : <button className="primary" disabled={!can} onClick={next}>{say(last ? O.done : O.next)}</button>}
+            <Stone disabled={busy} onClick={() => enter(true)}>{say(busy ? O.wait : O.solo)}</Stone>
+            <Stone black disabled={busy} onClick={() => enter(false)}>{say(O.friends)}</Stone>
+          </div> : <Stone disabled={busy} onClick={() => enter(false)}>{say(busy ? O.wait : O.enter)}</Stone>}
+        </> : <Stone disabled={!can} onClick={next}>{say(last ? O.done : O.next)}</Stone>}
       </div>
     </div>
   );
