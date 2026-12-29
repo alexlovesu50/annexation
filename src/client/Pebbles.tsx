@@ -112,17 +112,17 @@ function nextMover(s: GameState, from: string): Player | null {
 
 /** Moving goes round the table. The buttons say to whom the move goes, so that handing it on is not mistaken for
  *  giving up the whole turn. */
-export function MoveButtons({ s, p, small }: { s: GameState; p: Player; small?: boolean }) {
-  const mine = s.moveCursor === p.id && !s.icbm, next = nextMover(s, p.id), size = small ? ' small' : '';
+export function MoveButtons({ s, p }: { s: GameState; p: Player }) {
+  const mine = s.moveCursor === p.id && !s.icbm, next = nextMover(s, p.id);
   // nobody has moved since the last full round: handing on now closes the step for everyone
   const last = mine && s.movesThisTurn === 0 && s.passesInRow + 1 >= activeHumans(s).length;
   return (
     <>
       {!p.doneMoving && mine && next && !last && (
-        <button className={'handon' + size} data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>
+        <button className="handon" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>
           <span className="two" data-notr=""><small>{L('Hand move to', '순서 넘기기')}</small><b><i style={{ background: next.color }} /><span>{short(next)}</span> ›</b></span>
         </button>)}
-      <button className={(p.doneMoving ? 'on' : 'primary pulse') + (small ? size : ' magnet')} data-tip={p.doneMoving ? 'Click to take back: you move again when your turn comes round.' : HELP.doneMoving}
+      <button className={(p.doneMoving ? 'on' : 'primary pulse') + ' magnet'} data-tip={p.doneMoving ? 'Click to take back: you move again when your turn comes round.' : HELP.doneMoving}
         onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>
         <span className="two" data-notr=""><small>{p.doneMoving ? L('Finished moving', '내 이동 끝냄') : L('This turn', '이번 턴')}</small><b>{p.doneMoving ? L('Undo', '취소') : L('Finish ✓', '이동 끝 ✓')}</b></span>
       </button>

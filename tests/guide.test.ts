@@ -4,7 +4,8 @@ import * as book from '../src/client/guide/bookText';
 import * as chapters from '../src/client/guide/chapters';
 import * as words from '../src/client/guide/say';
 import { redactFor } from '../src/shared/engine';
-import { stabilityOf, steady } from '../src/shared/engine/finance';
+import { energyOf } from '../src/shared/engine/energy';
+import { finOf, stabilityOf, steady } from '../src/shared/engine/finance';
 import { startEconomicPhase } from '../src/shared/engine/economy';
 import { adjustRelation } from '../src/shared/engine/worldrules';
 import { TILES } from '../src/shared/map';
@@ -38,6 +39,16 @@ const turn = (s: GameState) => { startEconomicPhase(s); return s; };
 const item = (s: GameState, id: string) => brief.briefing(s, s.players[0]).find((x) => x.id === id);
 
 describe('the turn report', () => {
+  it('warns of too few power plants before the lights go out, once', () => {
+    const s = startedGame(); turn(s);
+    const p = s.players[0]; energyOf(p).plants = { thermal: 0, renewable: 0, nuclear: 0 }; delete p.energy!.last;
+    finOf(p).gdp = 2000;
+    expect(item(s, 'power')!.text).toBe(words.say(brief.T.plants));
+    p.energy!.plants.thermal = 100;
+    expect(item(s, 'power')).toBeUndefined();
+    p.energy!.plants.thermal = 0; p.energy!.last = { short: 0.3 } as never;
+    expect(brief.briefing(s, p).filter((x) => x.id === 'power').map((x) => x.text)).toEqual([words.say(brief.T.dark, { n: 30 })]);
+  });
   it('names why stability moved, and the causes add up to the change', () => {
     const s = startedGame(); turn(s);
     const p = s.players[0]; p.res.grain = 0; p.res.dev = 50;

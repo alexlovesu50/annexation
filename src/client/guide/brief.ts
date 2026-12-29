@@ -10,6 +10,7 @@ import { pledgeState } from '../../shared/engine/leader';
 import { PLEDGE } from '../promises';
 import { nominalGdp } from '../../shared/engine/finance';
 import { foodNeed, foodReserveTarget } from '../../shared/engine/food';
+import { oilPlan } from '../../shared/engine/energy';
 import { activeHumans } from '../../shared/engine/helpers';
 import { holdOf, victoryProgress } from '../../shared/engine/victory';
 import { alliesOf, relationOf } from '../../shared/engine/worldrules';
@@ -135,6 +136,7 @@ export const T = {
   because: ['Why: {x}', '이유: {x}', 'Причины: {x}', '原因：{x}'],
   hungry: ['The people went hungry: {n} grain short.', '국민이 굶었어요. 곡물이 {n} 모자랐어요.', 'Народ голодал: не хватило зерна ({n}).', '国民挨饿：缺粮 {n}。'],
   grainLow: ['Grain for {n} turns is left. Three turns is safe.', '곡물이 {n}턴 치 남았어요. 3턴 치가 안전해요.', 'Зерна хватит на {n} х. Безопасный запас: 3 хода.', '粮食仅够 {n} 回合，三回合才算安全。'],
+  plants: ['Your power plants cannot meet demand. Factories will stop.', '발전소가 모자라요. 이대로면 공장이 멈춰요.', 'Электростанций не хватает. Заводы остановятся.', '发电厂不够用，工厂将会停工。'],
   dark: ['Power fell short by {n}%. Factories stood still.', '전기가 {n}% 모자라 공장이 멈췄어요.', 'Не хватило {n}% энергии. Заводы стояли.', '电力短缺 {n}%，工厂停工。'],
   bondDue: ['Bonds of {n} come due by next turn; you have {m}.', '다음 턴까지 갚을 국채가 {n}인데 금고에는 {m}뿐이에요.', 'К следующему ходу погасить {n}, а в казне {m}.', '下回合前需偿还国债 {n}，国库仅有 {m}。'],
   idle: ['The treasury holds more than two turns of output. Prices eat idle money.', '금고에 두 턴 치 생산보다 많은 돈이 쌓였어요. 묵힌 돈은 물가에 깎여요.', 'В казне больше двух ходов выпуска. Инфляция съедает праздные деньги.', '国库存款超过两回合产出，闲置资金会被通胀侵蚀。'],
@@ -220,6 +222,7 @@ export function briefing(s: GameState, p: Player): Item[] {
   else if (s.turn > 1 && p.res.grain < foodReserveTarget(s, p.id)) add('grain', '🌾', 'warn', p.res.grain < foodNeed(s, p.id) ? 76 : 44, T.grainLow, { n: Math.floor((p.res.grain / Math.max(1, foodNeed(s, p.id))) * 10) / 10 }, { tip: FIX.food.tip, go: FIX.food.go, key: p.res.grain < foodNeed(s, p.id) ? 'bare' : 'low' });
   const short = p.energy?.last?.short ?? 0;
   if (short >= 0.02) add('power', '⚡', short >= 0.15 ? 'bad' : 'warn', 78, T.dark, { n: Math.round(short * 100) }, { tip: FIX.power.tip, go: FIX.power.go });
+  else { const plan = oilPlan(s, p); if (plan.unserved >= 0.02 * plan.demand && plan.unserved > 0) add('power', '⚡', 'warn', 75, T.plants, undefined, { tip: FIX.power.tip, go: FIX.power.go, key: 'plants' }); }
   const due = (p.fin?.bonds ?? []).filter((x) => x.due <= s.turn + 1).reduce((a, x) => a + x.amount, 0);
   if (due > p.res.dev) add('bonds', '💸', 'bad', 82, T.bondDue, { n: Math.round(due * 10) / 10, m: Math.round(p.res.dev * 10) / 10 }, { tip: FIX.debt.tip, go: FIX.debt.go });
   else if (s.turn > 3 && p.fin && p.fin.gdp > 0 && p.res.dev > 2 * nominalGdp(p) && p.path !== 'trade') add('idle', '💰', 'info', 32, T.idle, undefined, { tip: T.idleTip, go: { tab: 'economy', econ: 'treasury' }, key: 'idle' });

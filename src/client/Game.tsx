@@ -55,7 +55,6 @@ import { SeaLanes, SeaTile } from './SeaPanel';
 import { ReferendumInbox, ReferendumTile } from './ReferendumPanel';
 import { StepNote } from './Pebbles';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
-import { TurnGuide } from './TurnGuide';
 import { MoveButtons, Pebbles } from './Pebbles';
 import { t as tr } from './i18n';
 import { markSeen, wasSeen } from './seen';
@@ -97,7 +96,7 @@ function toastRoute(text: string): { tab: Tab; el?: string } | null {
   if (text.startsWith('📜') && /proposes|expired/.test(text)) return { tab: 'assembly', el: '.section.treaties' };
   if (/sent you a trade offer|declined your trade|Trade accepted/.test(text)) return { tab: 'trade' };
   if (text.startsWith('🔬')) return { tab: 'science' };
-  if (/^Upkeep due/.test(text)) return { tab: 'command', el: '.turnguide' };
+  if (/^Upkeep due/.test(text)) return { tab: 'command', el: '.section.upkeepdue' };
   if (/^💸|bond/i.test(text)) return { tab: 'economy' };
   if (/calls for negotiation/.test(text)) return { tab: 'command' };
   return null;
@@ -501,12 +500,11 @@ export function Game({ s, me }: { s: GameState; me: string }) {
               <>
                 {sel === null && <ElenaCard s={shown} p={p} go={goFor} />}
                 {sel === null && <CrisisCards s={s} p={p} />}
-                {sel === null && <TurnGuide s={s} p={p} hasSel={false} go={goFor} />}
                 {/* a fallen nation sees a territory as in a step in which nothing can be bought or moved */}
                 {sel !== null && <TilePanel s={p.alive ? s : { ...s, phase: 'mil_combat' }} p={p} tile={sel} hit={hit?.tile === sel ? hit : null} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
                 <PhasePanel s={s} p={p} placing={placing} setPlacing={setPlacing} setOpenBattle={setOpenBattle}
                   icbmTargets={icbmTargets} setIcbmTargets={setIcbmTargets} setAim={setAim} />
-                {sel !== null && <><CrisisCards s={s} p={p} /><TurnGuide s={s} p={p} hasSel go={goFor} /></>}
+                {sel !== null && <CrisisCards s={s} p={p} />}
                 {sel === null && <p className="muted" style={{ fontSize: 13 }}>{matchMedia('(pointer: coarse)').matches ? 'Tap a tile to inspect it. Pinch to zoom, drag to rotate.' : 'Click a tile to inspect it. Scroll to zoom, drag to rotate.'}</p>}
               </>
             )}
@@ -674,7 +672,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
     </div>);
   }
   if (s.phase === 'econ_upkeep' && p.alive) {
-    parts.push(<div key="up" className="section"><h3><Icon n="upkeep" size={14} />Upkeep</h3>
+    parts.push(<div key="up" className="section upkeepdue"><h3><Icon n="upkeep" size={14} />Upkeep</h3>
       <p style={{ margin: 0, fontSize: 13 }}>{p.upkeepPaid ? 'Paid.' : `Due: ${upkeepOf(s, p.id)} money (you have ${compact(p.res.dev)}). Select units on the map and disband them until you can pay.`}</p></div>);
   }
   if (s.phase === 'econ_purchase' && p.alive) {
