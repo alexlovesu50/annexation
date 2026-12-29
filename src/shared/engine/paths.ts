@@ -30,6 +30,7 @@ export function sphereOf(s: GameState, p: Player): Player[] {
 /** Start of each turn: tribute flows to military powers. A nation in two spheres pays the stronger one. */
 export function pathTurn(s: GameState) {
   const paid = new Set<string>();
+  for (const p of s.players) p.tributePaid = undefined;
   for (const p of activeHumans(s).filter((x) => onPath(x, 'power')).sort((a, b) => milPower(s, b.id) - milPower(s, a.id))) {
     let got = 0;
     for (const q of sphereOf(s, p)) {
@@ -37,7 +38,7 @@ export function pathTurn(s: GameState) {
       paid.add(q.id);
       const due = money(Math.min(q.res.dev, nominalGdp(q) * TRIBUTE));
       if (due <= 0) continue;
-      q.res.dev = money(q.res.dev - due);
+      q.res.dev = money(q.res.dev - due); q.tributePaid = due;
       got += due * fx(q, p);
       adjustRelation(s, q.id, p.id, -1, 'tribute');
     }

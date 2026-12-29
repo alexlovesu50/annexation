@@ -204,7 +204,6 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Lasts (\d+) turns?\.$/, (_, n) => `${n}턴 동안 유지돼요.`],
   [/^until turn (\d+)$/, (_, n) => `${n}턴까지`],
   [/^(.+): (yes|no|abstain|not voted yet) \(([\d.]+) votes\)$/, (_, n, v, w) => `${n}: ${({ yes: '찬성', no: '반대', abstain: '기권', 'not voted yet': '아직 투표 안 함' } as Record<string, string>)[v]} (${w}표)`],
-  [/^Aid ([\d.]+)$/, (_, n) => `원조 ${n}`],
   [/^Culture \+(\d+)\/turn · tourism \+([\d.]+)$/, (_, c, t) => `문화 +${c}/턴 · 관광 +${t}`],
   [/^(Novel|Symphony|Painting|Landmark|Film|Digital work) No\. (\d+)$/, (_, k, n) => `${({ Novel: '소설', Symphony: '교향곡', Painting: '회화', Landmark: '랜드마크', Film: '영화', 'Digital work': '디지털 작품' } as Record<string, string>)[k]} ${n}번`],
   [/^🏛 Resolution adopted: (.+?)(?: \((.+)\))?\. (.+)$/, (_, n, t, d) => `🏛 결의 채택: ${KO[n] ?? n}${t ? ` (${t})` : ''}. ${KO[d] ?? d}`],

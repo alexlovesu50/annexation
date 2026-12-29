@@ -1,5 +1,6 @@
 // Referendums in the side panel: the expected vote in a bordering territory (with what drives it),
 // and requests from other nations to let one of your territories vote.
+import { Cost } from './help';
 import { TILES } from '../shared/map';
 import type { GameState, Player } from '../shared/types';
 import { REFERENDUM_COST, REFERENDUM_CULTURE, referendumBlock, referendumOdds, referendumOwner } from '../shared/engine/referendum';
@@ -31,7 +32,7 @@ export function ReferendumTile({ s, p, tile }: { s: GameState; p: Player; tile: 
         : block ? <div className="muted" style={{ fontSize: 12 }}>{block}</div>
         : buying && culture < REFERENDUM_CULTURE ? <div className="muted" style={{ fontSize: 12 }}>🎭 {'Not enough culture for a campaign'} ({culture}/{REFERENDUM_CULTURE})</div>
         : buying && <button className="small primary" disabled={culture < REFERENDUM_CULTURE} data-why={'Not enough culture'} onClick={() => act({ t: 'callReferendum', tile })}
-            data-tip={`Campaign: ${REFERENDUM_COST.dev} dev + ${REFERENDUM_CULTURE} culture (you have ${culture})`}>🗳 {'Call a referendum'}</button>}
+            data-tip={`Campaign: ${REFERENDUM_COST.dev} dev + ${REFERENDUM_CULTURE} culture (you have ${culture})`}>🗳 {'Call a referendum'} <Cost c={REFERENDUM_COST} have={p.res} /> <span className="cost" data-notr><span className="costpart"><Icon n="art" size={13} />{REFERENDUM_CULTURE}</span></span></button>}
     </div>
   );
 }

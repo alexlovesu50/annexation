@@ -20,7 +20,7 @@ import { OPS, OPS_PER_TURN, cyberCost, opBlock, opChance } from '../shared/engin
 import { OIL_BASE, PLANTS, capacityOf, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
 import { CRISES } from '../shared/engine/crises';
 import { finOf } from '../shared/engine/finance';
-import { why } from './help';
+import { Cost, why } from './help';
 import { Drop } from './low';
 
 const PARTY: Record<string, string> = { left: 'Left', centre: 'Centre', right: 'Right' };
@@ -219,7 +219,7 @@ export function OpsPanel({ s, p, t }: { s: GameState; p: Player; t: Player }) {
           <div key={op} className={'op' + (block ? ' off' : '')} data-tip={spec.text}>
             <span className="grow">{spec.cyber ? '💻' : '🕵'} {spec.name}</span>
             <small className="muted">{block ?? `${Math.round(ch * 100)}%`}</small>
-            <button className="small" disabled={!buying || !!block || p.res.dev < spec.dev * priceOf(p)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [block, block ?? ''], [p.res.dev < spec.dev * priceOf(p), 'Not enough money'])} onClick={() => act({ t: 'spyOp', nation: t.id, op })}>{(spec.dev * priceOf(p)).toFixed(1)}</button>
+            <button className="small" disabled={!buying || !!block || p.res.dev < spec.dev * priceOf(p)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [block, block ?? ''], [p.res.dev < spec.dev * priceOf(p), 'Not enough money'])} onClick={() => act({ t: 'spyOp', nation: t.id, op })}><Cost c={{ dev: spec.dev }} have={p.res} /></button>
           </div>);
       })}</div>
     </div>
@@ -231,7 +231,7 @@ export function CyberDefence({ s, p }: { s: GameState; p: Player }) {
     <div className="section">
       <div className="fin-row"><span data-tip="Each level makes enemy operations against you less likely to work and more likely to be caught.">{'Cyber defence'} {lvl}/3</span>
         <button className="small" disabled={!buying || lvl >= 3 || !has(p, 'computing')} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [lvl >= 3, 'Already at the highest level'], [!has(p, 'computing'), 'Needs the Computing research'])} onClick={() => act({ t: 'cyberDefense' })}>
-          {has(p, 'computing') ? (lvl >= 3 ? '✓' : `+1 · ${(cyberCost(lvl).dev * priceOf(p)).toFixed(1)}`) : 'Requires Computing'}</button></div>
+          {has(p, 'computing') ? (lvl >= 3 ? '✓' : <>{'+1 '}<Cost c={cyberCost(lvl)} have={p.res} /></>) : 'Requires Computing'}</button></div>
     </div>
   );
 }
@@ -340,7 +340,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
             <div key={k} className="row plant" data-tip={spec.text}>
               <span className="grow">{spec.icon} {spec.name} <b>×{e.plants[k]}</b></span>
               {ok ? <button className="small" disabled={!buying || p.res.dev < spec.cost.dev * priceOf(p) || p.res.iron < spec.cost.iron} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < spec.cost.dev * priceOf(p), 'Not enough money'], [p.res.iron < spec.cost.iron, 'Not enough iron'])} onClick={() => act({ t: 'buildPlant', kind: k })}>
-                + {(spec.cost.dev * priceOf(p)).toFixed(1)}💰 {spec.cost.iron}⛏</button>
+                {'+ '}<Cost c={spec.cost} have={p.res} /></button>
                 : <small className="muted">{'Research'} {spec.tech === 'renewable_energy' ? 'Renewable Energy' : 'Nuclear Power'}</small>}
             </div>);
         })}

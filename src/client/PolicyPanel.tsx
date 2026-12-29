@@ -1,4 +1,5 @@
 /** Nation status, economy (treasury, banks, markets) and science panels. */
+import { Amt } from './Amount';
 import { Check, Glide } from './motion';
 import { EnergyPanel } from './SocietyPanels';
 import { Stepper } from './Amount';
@@ -53,7 +54,6 @@ export function SciencePanel({ s, p }: { s: GameState; p: Player }) {
   return <><OnlyInPurchase s={s} what="Research happens in the purchasing step. You can look around now." /><ScienceTree s={s} p={p} buying={s.phase === 'econ_purchase'} turn={s.turn} /></>;
 }
 
-/** Nation tab: how the country is doing (stability, prices, culture). */
 /** The nation at a glance: its name, its capital and upkeep, and how it is doing. */
 export function StatePanel({ s, p, head, children }: { s: GameState; p: Player; head: ReactNode; children: ReactNode }) {
   const st = stabilityOf(p);
@@ -324,7 +324,7 @@ function StockTable({ s, p, buying }: { s: GameState; p: Player; buying: boolean
                   <td>{held ? `${holdingValue(s, p, x.id, held)}` : '—'}</td>
                   <td className="row" style={{ gap: 4 }}>
                     {has(p, 'stock_exchange') && <>
-                      <button className="small tobuy" disabled={!buying || p.res.dev < inv} data-why={why([!buying, 'Only in the purchasing step of the economy phase'])} onClick={() => act({ t: 'invest', nation: x.id, dev: inv })}>{`+${inv}`}</button>
+                      <button className="small tobuy" disabled={!buying || p.res.dev < inv} data-why={why([!buying, 'Only in the purchasing step of the economy phase'])} onClick={() => act({ t: 'invest', nation: x.id, dev: inv })}>+ <Amt of="dev" n={inv} /></button>
                       {held > 0 && <button className="small tosell" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'divest', nation: x.id, shares: held })}>Sell</button>}
                     </>}
                   </td>

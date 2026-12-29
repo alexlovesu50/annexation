@@ -18,7 +18,7 @@ import { AIRBASE_COST, RADAR_COST, BUNKER_COST, ENRICHMENT_COST, ICBM_STEP, INFR
 import { TILES, hexDistance, isLand, isSea, tilesWithin } from '../shared/map';
 import { reachAll, type PathResult } from '../shared/engine/military';
 import { supportCandidates } from '../shared/engine/battle';
-import { capitalLocation, cityCap, cityTotal, money, priceOf, isFriendlyTile, movesLeft, reachLeft, RAID_LABEL, raidTargetsAt, rushOf, unfriendlyOwners, upkeepBill, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
+import { capitalLocation, cityCap, cityTotal, money, priceOf, isFriendlyTile, movesLeft, reachLeft, RAID_LABEL, raidTargetsAt, rushOf, unfriendlyOwners, upkeepOf, withinCapitalReach } from '../shared/engine/helpers';
 import { ownedEnrichment } from '../shared/engine/economy';
 import { validUnitPlacement } from '../shared/engine/setup';
 import { styleLabel } from '../shared/bot/styles';
@@ -44,7 +44,7 @@ import { act, leaveRoom, rejoinLink } from './net';
 import { SpaceSection, SpaceTilePanel } from './SpacePanel';
 import { compact, Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey, why } from './help';
 import { Icon, type IconName } from './ui-icons';
-import { DOMAINS, DomainTag } from './DomainTag';
+import { DomainTag } from './DomainTag';
 import { HoldingsHere } from './HoldingsPanel';
 import type { Hit } from './holdings';
 import { PATHS } from '../shared/paths';
@@ -72,6 +72,8 @@ import { Story } from './guide/Story';
 import { keep, useKept } from './guide/state';
 import type { Go } from './guide/brief';
 import { useBack } from './back';
+import { colourNames } from './nationNames';
+import { BudgetChip, BudgetLine } from './BudgetPanel';
 import { PathPanel } from './PathPanel';
 import { RushNote } from './PolicyPanel';
 import { Arts, EconomyPanel, SciencePanel, StatePanel, type EconView } from './PolicyPanel';
@@ -372,12 +374,18 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     if (r.el) setTimeout(() => { const el = document.querySelector(r.el!); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('flash'); setTimeout(() => el?.classList.remove('flash'), 1600); }, 120);
   };
   // the chief of staff's card and the handbook lead to the place where a thing is done
+  // every nation's name in that nation's colour
+  const who = s.players.map((x) => `${x.name}|${x.color}|${x.isIndependent ? 1 : ''}`).join('\n');
+  useEffect(() => colourNames(s.players), [who]); // eslint-disable-line
+  const goRef = useRef<(g: Go) => void>(() => {});
+  useEffect(() => { const h = (e: Event) => goRef.current((e as CustomEvent<Go>).detail); window.addEventListener('annex:gofor', h); return () => window.removeEventListener('annex:gofor', h); }, []);
   const goFor = (g: Go) => {
     if (g.tile !== undefined) { setTab('command'); window.dispatchEvent(new CustomEvent('annex:flyto', { detail: g.tile })); return; }
     if (g.econ) setEconView(g.econ);
     if (g.tab === 'command') setSel(null);
     goTo(g);
   };
+  goRef.current = goFor;
   const [book, setBook] = useState(false);
   // the end: the celebration, when it happens before your eyes and whenever a finished game is opened again
   const [ending, setEnding] = useState(!!s.finale), over = useRef(!!s.finale);
@@ -611,9 +619,9 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         <span className="reschip" data-notr aria-label={`${say(GOLD)} ${compact(p.fin?.gold ?? 0)}`} data-tip={say(GOLD_TIP)}><Icon n="treasury" size={17} /><b><Odo value={p.fin?.gold ?? 0} format={compact} /></b></span>
         {resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
         <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b><Odo value={cityTotal(s, p.id)} format={compact} /></b></span>
-        <span className="reschip stat" data-tip={`Upkeep: ${HELP.upkeep}`}><Icon n="upkeep" size={17} /><b><Odo value={upkeepOf(s, p.id)} format={compact} /></b></span>
+        <BudgetChip s={s} p={p} />
       </div>
-      <button className="small iconbtn" data-tip="Compare nations: economy, population, science and defence." onClick={() => setPower(true)}><Icon n="rank" /><span className="lbl"> Power</span></button>
+      <button className="small iconbtn powerbtn" data-tip="Compare nations: economy, population, science and defence." onClick={() => setPower(true)}><Icon n="rank" /><span className="lbl"> Power</span></button>
       {power && <><PowerPanel s={s} me={p.id} onClose={() => setPower(false)} /><Tutorial id="power" /></>}
       <div className="grow" />
       {negLeft !== null && <span className="negchip" data-tip="Negotiation in progress">🕊 {Math.floor(negLeft / 60)}:{String(negLeft % 60).padStart(2, '0')} <button className="small" aria-label="Vote to end" onClick={() => act({ t: 'endNegotiation' })}>⏹<span className="lbl"> Vote to end</span></button></span>}
@@ -1078,8 +1086,7 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
     <>
       <StatePanel s={s} p={p} head={<><span className="swatch" style={{ background: p.color }} /><span className={p.founder ? 'foundername' : ''}>{p.name}</span><NameBadges p={p} size={20} full /></>}>
         <span className="iconline"><Icon n="flag" /> Capital: {cap !== null ? TILES[cap].name : '—'}{p.capitalGeneral ? ' (floating on a general)' : ''}</span>
-        {(() => { const b = upkeepBill(s, p.id); return <span className="iconline" data-tip={HELP.upkeep}><Icon n="upkeep" /> {'Upkeep next turn'}: <b data-notr>{b.dev}</b> <Icon n="dev" size={13} />
-          {b.fuel > 0 && <span data-tip="Fuel the units burn each turn, taken from your oil. What you lack is imported at the world oil price and paid in money."> · ⛽ <b data-notr>{b.fuel}</b> <Icon n="oil" size={13} /> {'fuel'}{b.short > 0 && <span className="warnv"> ({'Fuel short'} <span data-notr>{b.short}</span>, {'imported for'} <span data-notr>{b.importDev}</span>)</span>}</span>}</span>; })()}
+        <BudgetLine s={s} p={p} />
         {(p.warDebt ?? 0) > 0 && <span className="iconline" style={{ color: '#ffb4a2' }}>{`${p.warDebt} money owed for combat supplies: taken from next turn's income.`}</span>}
         {p.lastWarCost && <span className="iconline muted" style={{ fontSize: 12 }} data-tip="Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in money (2 each).">{`Last turn's fighting (${p.lastWarCost.units} units): ${(['grain', 'iron', 'oil'] as const).filter((k) => p.lastWarCost![k]).map((k) => `${p.lastWarCost![k]} ${k}`).join(', ')}${p.lastWarCost.dev ? ` + ${p.lastWarCost.dev} money` : ''}`}</span>}
         {p.pendingDevLoss > 0 && <span className="iconline" style={{ color: '#ff8a80' }}><Icon n="missile" /> Bombing will cost {p.pendingDevLoss} money next turn</span>}
@@ -1113,8 +1120,9 @@ function NationsList({ s, p }: { s: GameState; p: Player }) {
 function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
-      <OwnForces s={s} p={p} />
-      <div className="section"><h3><Icon n="move" size={14} />Deployment</h3><AutoDeployButton s={s} p={p} />
+      <div className="section"><h3><Icon n="move" size={14} />Deployment</h3>
+        <button className="small ug-open" onClick={() => openUnitGuide()} data-notr><Icon n="book" size={13} /> {say(UG.title)}</button>
+        <AutoDeployButton s={s} p={p} />
         <div className="ctl-links"><small className="muted">🗺 {'On the map'}</small>
           <button className="linkish" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'air' }))}><Icon n="air" size={13} /> {'Air control'}</button>
           <button className="linkish" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'sea' }))}><Icon n="sea" size={13} /> {'Sea control'}</button></div>
@@ -1124,22 +1132,6 @@ function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
       <MissileArsenal s={s} p={p} />
       <SpaceSection s={s} p={p} />
     </>
-  );
-}
-
-/** What we have under arms, by land, sea and air; a unit opens its page in the unit guide. */
-function OwnForces({ s, p }: { s: GameState; p: Player }) {
-  const count = new Map<UnitType, number>();
-  for (const x of Object.values(s.units)) if (x.owner === p.id) count.set(x.type, (count.get(x.type) ?? 0) + 1);
-  return (
-    <div className="section forces"><h3><Icon n="shield" size={14} />Units</h3>
-      {DOMAINS.map((d) => { const own = UNIT_ORDER.filter((u) => UNITS[u].domain === d && count.has(u)); return own.length > 0 && (
-        <div key={d} className={'force-row ' + d} data-notr>
-          <DomainTag d={d} n={own.reduce((a, u) => a + count.get(u)!, 0)} />
-          <div>{own.map((u) => <button key={u} className="force" onClick={() => openUnitGuide(u)}><UnitIcon type={u} size={22} color={p.color} /><span>{tr(UNITS[u].name)}</span><b>{count.get(u)}</b></button>)}</div>
-        </div>); })}
-      <button className="small ug-open" onClick={() => openUnitGuide()} data-notr><Icon n="book" size={13} /> {say(UG.title)}</button>
-    </div>
   );
 }
 

@@ -107,7 +107,7 @@ function Row({ s, p, id, n = 1, kind, tile, nuclear, sub }: { s: GameState; p: P
       {s.phase === 'econ_purchase'
         ? <button className={'small' + (!nuclear && !no && !canAfford(WARHEAD_COST, p.res) ? ' cantpay' : '')} disabled={!!no} data-why={no ?? undefined}
           data-tip={nuclear ? 'Take the nuclear warhead off. Its uranium comes back.' : 'Fit a nuclear warhead: 8 money and 6 uranium.'}
-          onClick={() => act({ t: 'armMissile', id, warhead: nuclear ? 'conventional' : 'nuclear' })}>{nuclear ? 'Make conventional' : '☢ Fit nuclear'}</button>
+          onClick={() => act({ t: 'armMissile', id, warhead: nuclear ? 'conventional' : 'nuclear' })}>{nuclear ? 'Make conventional' : <>{'☢ Fit nuclear'} <Cost c={WARHEAD_COST} have={p.res} /></>}</button>
         : nuclear && kind === 'ICBM' ? <HoldButton ms={1400} disabled={!fire} tip={fire ? 'Launch this ICBM. Other nations may respond.' : wait} onConfirm={() => act({ t: 'launchICBMs', nukeIds: [id] })}>Launch</HoldButton>
         : <button className="small danger" disabled={!fire} data-why={wait} data-tip={fire ? 'Pick a target territory on the map' : wait} onClick={() => (nuclear ? aimNuke(id) : aimMissile(id))}>{'Fire'}</button>}
     </div>

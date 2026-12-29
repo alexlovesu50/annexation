@@ -10,7 +10,7 @@ export type IconName =
   | 'build' | 'trade' | 'battle' | 'log' | 'flag'
   // the tabs, their pages and the steps of a turn: one sign each, the same wherever it is meant
   | 'order' | 'nation' | 'globe' | 'chat' | 'news' | 'treasury' | 'bank' | 'chart' | 'collect' | 'move' | 'regroup' | 'capital'
-  | 'rank' | 'home' | 'court' | 'vote' | 'mic' | 'compass' | 'trophy' | 'plant' | 'art' | 'horn' | 'book' | 'infra';
+  | 'rank' | 'home' | 'court' | 'vote' | 'mic' | 'compass' | 'trophy' | 'plant' | 'art' | 'horn' | 'book' | 'infra' | 'budget';
 
 const C: Record<IconName, string> = {
   dev: '#f5c542', grain: '#e8c06a', iron: '#a9b7c6', oil: '#8fd18a', uranium: '#c6f04a',
@@ -20,7 +20,7 @@ const C: Record<IconName, string> = {
   build: '#ffb74d', trade: '#81c784', battle: '#ef9a9a', log: '#bcaaa4', flag: '#fff176',
   order: '#ff9e7a', nation: '#9fb8ff', globe: '#5fb4f0', chat: '#f29cc0', news: '#d8cfc0', treasury: '#f5c542', bank: '#ffcf87', chart: '#7ddc9a',
   collect: '#e8c06a', move: '#7cc4ff', regroup: '#8fd3c1', capital: '#f0cf7c', rank: '#ffd54f', home: '#ffb38a', court: '#e2c48d', vote: '#f29cc0',
-  mic: '#f2a6a6', compass: '#9ad0c2', trophy: '#f0cf7c', plant: '#ffd54f', art: '#d7a6f0', horn: '#ffb74d', book: '#d8b48a', infra: '#8fc9d9',
+  mic: '#f2a6a6', compass: '#9ad0c2', trophy: '#f0cf7c', plant: '#ffd54f', art: '#d7a6f0', horn: '#ffb74d', book: '#d8b48a', infra: '#8fc9d9', budget: '#f5c542',
 };
 
 const P: Record<IconName, JSX.Element> = {
@@ -53,6 +53,8 @@ const P: Record<IconName, JSX.Element> = {
   missile: <><path d="M8 .8c1.4 1.3 2 3 2 5v5.4H6V5.8c0-2 .6-3.7 2-5z" /><path d="M6 8.5L3.6 11v1.6L6 11.6zM10 8.5l2.4 2.5v1.6L10 11.6z" /><path d="M6.8 12.6h2.4L8.8 15.2H7.2z" fill="#ff7043" /></>,
   satellite: <><rect x="6.2" y="6.2" width="3.6" height="3.6" rx=".6" transform="rotate(45 8 8)" /><path d="M1.2 4.6l2.6-2.6 3 3-2.6 2.6zM11.8 15.4l-3-3 2.6-2.6 3 3z" opacity=".85" /><path d="M10.6 5.4l2.4-2.4" stroke="currentColor" strokeWidth="1" /></>,
   power: <path d="M9.2 1L3 9.2h4.2L6.6 15l6.4-8.4H8.6z" />,
+  // money in, money out
+  budget: <><path d="M4.6 14.2V2.6M1.4 5.8l3.2-3.4 3.2 3.4" fill="none" stroke="#7ddc9a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /><path d="M11.4 1.8v11.6M8.2 10.2l3.2 3.4 3.2-3.4" fill="none" stroke="#ffab91" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></>,
   // hammer
   build: <><path d="M2.2 13.3l6.4-6.4 1.5 1.5-6.4 6.4a1.06 1.06 0 0 1-1.5-1.5z" /><path d="M7.6 3.2l3-2 4.6 4.6-1.6 1.6-1.4-1.1-1.5 1.5-3-3 .9-.9z" /></>,
   // two arrows swapping

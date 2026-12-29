@@ -1,6 +1,7 @@
 // The International Court of Justice in the Diplomacy tab: cases brought against you (accept or refuse the
 // court, then comply or defy), your own cases, the bench of fifteen judges voting one by one, and new claims.
 import { useState } from 'react';
+import { Amt } from './Amount';
 import { TILES } from '../shared/map';
 import type { CourtCase, GameState, Player } from '../shared/types';
 import { COUNSEL_COST, COURT_KIND, FILING_COST, JUDGES, casesOf, courtClaims, courtOdds, winChance } from '../shared/engine/court';
@@ -64,7 +65,7 @@ export function CourtPanel({ s, p }: { s: GameState; p: Player }) {
                   <button className="small danger" data-tip={L('The case goes on without you; every nation thinks a little less of you.', '재판은 그대로 열려요. 모든 나라와 관계가 조금 나빠져요.')}
                     onClick={() => act({ t: 'answerCase', id: c.id, accept: false })}>{L('Refuse', '거부')}</button></>}
                 {!c.counsel[side] && (side === 'by' || c.accepted !== false) && <button className="small" data-tip={L('Each judge 6 points likelier to side with you', '판사 한 명 한 명의 판단에 6%p 유리')}
-                  disabled={p.res.dev < COUNSEL_COST.dev * priceOf(p)} data-why={'Not enough money'} onClick={() => act({ t: 'hireCounsel', id: c.id })}>👔 {L('Counsel', '변호인단')} {cost(COUNSEL_COST.dev)}</button>}
+                  disabled={p.res.dev < COUNSEL_COST.dev * priceOf(p)} data-why={'Not enough money'} onClick={() => act({ t: 'hireCounsel', id: c.id })}>👔 {L('Counsel', '변호인단')} <Amt of="dev" n={cost(COUNSEL_COST.dev)} /></button>}
                 {c.counsel[side] && <span className="muted small">👔 {L('Counsel hired', '변호인단 선임')}</span>}
               </div>
             </>}
@@ -99,7 +100,7 @@ export function CourtPanel({ s, p }: { s: GameState; p: Player }) {
             <div className="row" style={{ gap: 6, alignItems: 'center' }}>
               <span className="grow small">{L('Chance to win', '승소 가능성')} <b className={c.w >= 0.6 ? 'goodv' : c.w < 0.4 ? 'warnv' : ''}>{pct(c.w)}</b></span>
               <button className="small primary" disabled={p.res.dev < FILING_COST.dev * priceOf(p)} data-why={'Not enough money'} data-tip={L(COURT_KIND[c.kind].remedy, COURT_KIND[c.kind].remedyKo)}
-                onClick={() => act({ t: 'fileCase', kind: c.kind, vs: c.vs, tile: c.tile, evidence: c.evidence })}>⚖️ {L('File', '제소')} {cost(FILING_COST.dev)}</button>
+                onClick={() => act({ t: 'fileCase', kind: c.kind, vs: c.vs, tile: c.tile, evidence: c.evidence })}>{L('File a case', '제소하기')} <Amt of="dev" n={cost(FILING_COST.dev)} /></button>
             </div>
           </div>))}</div>}
       </> : !open.length && !rulings.length && <div className="muted small">{L('No case to bring right now.', '지금은 제소할 사건이 없어요.')}</div>)}

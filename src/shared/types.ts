@@ -257,6 +257,7 @@ export interface Player {
   path?: PathId;                   // the kind of country it chose to become (paths.ts), and when
   pathTurn?: number;
   tribute?: number;                // money received this turn from its sphere of influence
+  tributePaid?: number;            // money paid this turn to the military power whose sphere it is in
   attackedBy?: Record<string, number>; // nation -> last turn it attacked us
   tally?: { stability?: Record<string, number>; prices?: Record<string, number> };   // what moved them since the last briefing
   brief?: Brief;                   // the chief of staff's report for this turn (engine/brief.ts)

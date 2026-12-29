@@ -27,7 +27,7 @@ const PLAN: Record<TaxPlan, M> = {
   low: ['Low', '낮게', 'Низкие', '低税'], standard: ['Usual', '보통', 'Обычные', '标准'], high: ['High', '높게', 'Высокие', '高税'], war: ['Wartime', '전시', 'Военные', '战时'],
 };
 /** A hue for each tax (the bar's parts; every row also carries its name). */
-const LOOK: Record<TaxId, { color: string; name: M; tip: M }> = {
+export const TAX_LOOK: Record<TaxId, { color: string; name: M; tip: M }> = {
   income: { color: '#3987e5', name: ['Income tax', '소득세', 'Подоходный налог', '所得税'], tip: ['The biggest earner. Costs votes, slows growth a little and puts newcomers off.', '가장 많이 걷혀요. 지지율을 깎고 성장을 조금 늦추며, 이민자가 덜 와요.', 'Самый доходный. Отнимает голоса, слегка тормозит рост и отпугивает приезжих.', '收入最多，但会损失支持率、略微拖慢增长，并使移民减少。'] },
   company: { color: '#d95926', name: ['Company tax', '법인세', 'Налог на прибыль', '企业税'], tip: ['Few votes lost, but factories stop growing and shares fall. Brings more in a boom.', '표는 덜 잃지만 공장이 덜 늘고 주가가 내려가요. 호황일 때 더 걷혀요.', 'Голосов почти не стоит, но заводы растут медленнее, а акции падают. В подъём даёт больше.', '几乎不失民心，但工厂增长放缓、股价下跌；经济繁荣时收入更多。'] },
   goods: { color: '#199e70', name: ['Sales tax', '소비세', 'Налог с продаж', '消费税'], tip: ['Prices jump once when it rises. Brings more while the country is calm and families borrow to spend.', '올리면 물가가 한 번 뛰어요. 나라가 안정되고 가계대출이 늘면 더 걷혀요.', 'При повышении цены разово подскакивают. Даёт больше, когда в стране спокойно и семьи берут кредиты на покупки.', '上调时物价会跳涨一次；国家稳定、家庭贷款增加时收入更多。'] },
@@ -55,18 +55,18 @@ export function TaxPanel({ s, p }: { s: GameState; p: Player }) {
       <h3><Icon n="collect" size={14} />{say(T.title)}</h3>
       <Info text={say(T.about)} />
       <div className="taxsum"><span>{say(T.next)}</span><b><Icon n="dev" size={17} />{`+${next.toFixed(1)}`}</b>{last !== null && <small className="muted">{say(T.last, { n: last.toFixed(1) })}</small>}</div>
-      <div className="taxbar" aria-hidden>{TAX_IDS.filter((id) => part[id] > 0).map((id) => <i key={id} style={{ flexGrow: part[id] / sum, background: LOOK[id].color }} />)}</div>
+      <div className="taxbar" aria-hidden>{TAX_IDS.filter((id) => part[id] > 0).map((id) => <i key={id} style={{ flexGrow: part[id] / sum, background: TAX_LOOK[id].color }} />)}</div>
       {!open && <small className="muted">{say(T.when)}</small>}
       <div className="taxplans">
         {(Object.keys(PLANS) as TaxPlan[]).map((k) => (
           <button key={k} className={'small' + (plan === k ? ' on' : '')} aria-pressed={plan === k} disabled={!open} onClick={() => act({ t: 'setTaxes', rates: PLANS[k] })}>{say(PLAN[k])}</button>))}
       </div>
       {TAX_IDS.map((id) => (
-        <div key={id} className="taxrow" style={{ '--tax': LOOK[id].color } as React.CSSProperties}>
-          <RateSlider value={t[id]} disabled={!open} tip={say(LOOK[id].tip)} onSet={(r) => act({ t: 'setTaxes', rates: { [id]: r } })}
-            spec={{ min: 0, max: TAX[id].max, step: TAX[id].step, name: say(LOOK[id].name), less: say(T.less), more: say(T.more), show: (v) => `${v}%`,
+        <div key={id} className="taxrow" style={{ '--tax': TAX_LOOK[id].color } as React.CSSProperties}>
+          <RateSlider value={t[id]} disabled={!open} tip={say(TAX_LOOK[id].tip)} onSet={(r) => act({ t: 'setTaxes', rates: { [id]: r } })}
+            spec={{ min: 0, max: TAX[id].max, step: TAX[id].step, name: say(TAX_LOOK[id].name), less: say(T.less), more: say(T.more), show: (v) => `${v}%`,
               note: (v) => `+${(out * taxShares(p, { ...t, [id]: v })[id]).toFixed(1)}` }} />
-          <small className="muted">{say(LOOK[id].tip)}</small>
+          <small className="muted">{say(TAX_LOOK[id].tip)}</small>
         </div>))}
       <h4>{say(T.effects)}</h4>
       {felt.length ? <div className="kv">{felt.map(([k, v, u, good]) => (

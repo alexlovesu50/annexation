@@ -1,6 +1,6 @@
 // The seas in the side panel: what a sea territory holds and who claims it (tile view), and the
 // nation's merchant sea lanes with their pirate risk (trade tab).
-import { why } from './help';
+import { Cost, why } from './help';
 import { useState } from 'react';
 import { TILES } from '../shared/map';
 import type { GameState, MarineKind, Player } from '../shared/types';
@@ -53,7 +53,7 @@ export function SeaTile({ s, p, tile }: { s: GameState; p: Player; tile: number 
             const c = MARINE_COST[k];
             return <button key={k} className="small" disabled={used(k) >= cap || !!blocked} data-why={why([used(k) >= cap, 'No more room here'], [blocked, `Blockaded by ${s.players.find((x) => x.id === blocked)?.name ?? ''}`])} onClick={() => act({ t: 'buildMarine', tile, kind: k })}
               data-tip={`${MARINE_LABEL[k]}: +${MARINE_YIELD[k]} ${k === 'fishery' ? 'grain' : 'oil'} a turn · ${c.dev} dev, ${c.iron} iron${c.oil ? `, ${c.oil} oil` : ''}`}>
-              {k === 'fishery' ? '🎣' : '🛢'} +{MARINE_YIELD[k]}</button>;
+              {k === 'fishery' ? '🎣' : '🛢'} +{MARINE_YIELD[k]}<Icon n={k === 'fishery' ? 'grain' : 'oil'} size={13} /> <Cost c={c} have={p.res} /></button>;
           })}
         </div>
       )}
@@ -83,7 +83,7 @@ export function SeaLanes({ s, p }: { s: GameState; p: Player }) {
           <div key={l.id} className="lane">
             <div className="row" style={{ gap: 6 }}>
               <span className="swatch" style={{ background: color(l.to) }} /><b className="grow">{name(l.to)}</b>
-              <span data-tip="Money a turn (your partner gets half)">💰 +{Math.round(laneIncome(s, l) * 10) / 10}</span>
+              <span data-tip="Money a turn (your partner gets half)"><Icon n="dev" size={13} />+{Math.round(laneIncome(s, l) * 10) / 10}</span>
               <span className={'risk' + (risk > 0.25 ? ' hot' : risk > 0.1 ? ' warm' : '')} data-tip="Chance pirates seize a ship this turn">☠ {pct(risk)}</span>
               <button className="small" aria-label="Close lane" data-tip="Close this lane" onClick={() => act({ t: 'closeLane', laneId: l.id })}>✕</button>
             </div>
@@ -108,7 +108,7 @@ export function SeaLanes({ s, p }: { s: GameState; p: Player }) {
               return <option key={x.id} value={x.id} disabled={!ok}>{x.name}{ok ? '' : ' ✕'}</option>;
             })}
           </select>
-          <button className="small primary" disabled={!to} data-why={'Choose a destination first'} data-tip={`Merchant fleet: ${LANE_COST.dev} dev, ${LANE_COST.iron} iron`} onClick={() => { act({ t: 'establishLane', to }); setTo(''); }}>🚢 {'Open'}</button>
+          <button className="small primary" disabled={!to} data-why={'Choose a destination first'} data-tip={`Merchant fleet: ${LANE_COST.dev} dev, ${LANE_COST.iron} iron`} onClick={() => { act({ t: 'establishLane', to }); setTo(''); }}>🚢 {'Open'} <Cost c={LANE_COST} have={p.res} /></button>
         </div>
       )}
     </div>
