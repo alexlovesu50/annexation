@@ -110,7 +110,7 @@ const GROUPS: { id: string; icon: IconName; label: string; pages: { tab: Tab; ic
   { id: 'nation', icon: 'nation', label: 'Nation', pages: [{ tab: 'nation', icon: 'nation', label: 'Overview' }, { tab: 'science', icon: 'science', label: 'Science' }] },
   { id: 'economy', icon: 'dev', label: 'Economy', pages: [{ tab: 'economy', icon: 'dev', label: 'Economy' }] },
   { id: 'military', icon: 'shield', label: 'Military', pages: [{ tab: 'military', icon: 'land', label: 'Armed forces' }, { tab: 'intel', icon: 'eye', label: 'Intel' }] },
-  { id: 'diplomacy', icon: 'globe', label: 'Diplomacy', pages: [{ tab: 'assembly', icon: 'globe', label: 'International' }, { tab: 'trade', icon: 'trade', label: 'Trade' }] },
+  { id: 'diplomacy', icon: 'globe', label: 'Foreign Affairs', pages: [{ tab: 'assembly', icon: 'globe', label: 'International' }, { tab: 'trade', icon: 'trade', label: 'Trade' }] },
   { id: 'news', icon: 'chat', label: 'News', pages: [{ tab: 'chat', icon: 'chat', label: 'Chat' }] },
 ];
 type Aim = { kind: 'nuke'; nukeId: string } | { kind: 'icbm'; nukeId: string } | { kind: 'nukeMove'; nukeId: string } | { kind: 'missile'; missileId: string } | null;

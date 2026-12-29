@@ -49,7 +49,7 @@ export function proposeTreaty(s: GameState, pid: string, kind: TreatyKind, withI
   const signature = validSignature(sig);
   const t: Treaty = { id: newId(s, 'tr'), kind, parties, by: pid, turn: s.turn, signatures: [{ ...signature, by: pid, turn: s.turn }], status: 'draft' };
   (s.treaties ??= []).push(t);
-  systemChat(s, `📜 ${me.name} proposes a ${TREATIES[kind].name} with ${list(s, parties)}. Read and sign it in the Diplomacy tab.`, others);
+  systemChat(s, `📜 ${me.name} proposes a ${TREATIES[kind].name} with ${list(s, parties)}. Read and sign it in the Foreign Affairs tab.`, others);
 }
 
 export function signTreaty(s: GameState, pid: string, treatyId: string, sig: SignatureInput) {
@@ -98,7 +98,7 @@ export function renounceTreaty(s: GameState, pid: string, treatyId: string) {
 /** Combat moves may not strike a nation you are bound not to attack. */
 export function checkNotBound(s: GameState, pid: string, dest: number) {
   const partner = unfriendlyOwners(s, dest, pid).find((o) => bound(s, pid, o));
-  check(!partner, `You have a treaty with ${partner ? nameOf(s, partner) : ''} — renounce it in the Diplomacy tab before attacking`);
+  check(!partner, `You have a treaty with ${partner ? nameOf(s, partner) : ''} — renounce it in the Foreign Affairs tab before attacking`);
 }
 
 /** Start of each turn: treaties expire, drafts lapse, allies are told when a partner is attacked. */

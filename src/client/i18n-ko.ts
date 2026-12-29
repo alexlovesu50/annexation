@@ -138,7 +138,7 @@ export const KO: Record<string, string> = {
   'Press Ready when done.': '끝나면 준비 완료를 누르세요.',
   'Tap one of your city territories to buy units there (one purchase per city per turn). Pulsing buttons are things you can afford now.': '내 도시 영토를 눌러 유닛을 사세요(도시 하나당 턴마다 1개). 깜빡이는 버튼은 지금 살 수 있는 거예요.',
   'On resource-rich land you can build oil wells, iron mines or farmland to raise production.': '자원이 풍부한 땅에는 유정·철광산·농지를 지어 생산량을 늘릴 수 있어요.',
-  'Trade resources with other nations under Diplomacy → Trade. Press Ready when done.': '외교 → 무역에서 다른 나라와 자원을 거래하세요. 끝나면 준비 완료를 누르세요.',
+  'Trade resources with other nations under Foreign Affairs → Trade. Press Ready when done.': '외교통상 → 무역에서 다른 나라와 자원을 거래하세요. 끝나면 준비 완료를 누르세요.',
   'Military movement': '군사 이동',
   'Players move in turns. On your turn, select units on a territory, then tap a green tile to move or a red tile to attack.': '차례대로 움직여요. 내 차례에 영토의 유닛을 고르고 초록 영토는 이동, 빨간 영토는 공격이에요.',
   'Each extra destination costs 1 oil. Press End turn (or Pass) to hand over.': '추가 목적지마다 석유 1이 들어요. 차례 끝내기(또는 패스)로 넘기세요.',
@@ -420,7 +420,7 @@ export const KO: Record<string, string> = {
   "Banks": "은행",
   "Control of the skies and seas": "제공권·제해권",
   "Nuclear": "핵",
-  "The side panel: Command for what to do now, then Nation, Economy, Military, Diplomacy and News. The handbook in the settings explains every step.": "옆 패널: 명령은 지금 할 일, 그다음은 국가·경제·군사·외교·소식이에요. 설정의 안내서에서 단계마다 자세히 볼 수 있어요.",
+  "The side panel: Command for what to do now, then Nation, Economy, Military, Foreign Affairs and News. The handbook in the settings explains every step.": "옆 패널: 명령은 지금 할 일, 그다음은 국가·경제·군사·외교통상·소식이에요. 설정의 안내서에서 단계마다 자세히 볼 수 있어요.",
   "money": "자금",
   "nothing": "없음",
   "Military power": "군사 강국",
@@ -1198,7 +1198,7 @@ Object.assign(KO, {
 
 Object.assign(KO, {
   // tab, tutorial
-  'Diplomacy': '외교',
+  'Diplomacy': '외교', 'Foreign Affairs': '외교통상',
   'The World Assembly meets every 2 turns. Each nation may table one resolution on culture, the environment, the economy, health or security, and every nation votes.': '세계 회의는 2턴마다 열려요. 나라마다 문화·환경·경제·보건·안보에 관한 결의안을 하나씩 낼 수 있고, 모든 나라가 투표해요.',
   'Votes are weighted by influence: culture, great works, embassies and aid. A resolution passes with more votes for than against and at least 40% of all votes.': '표의 무게는 영향력(문화, 걸작, 대사관, 원조)에 따라 달라요. 찬성이 반대보다 많고 전체 표의 40% 이상이면 가결돼요.',
   'Relations: trade, aid, embassies and voting together warm them; attacks and denunciations sour them. Friends trade more generously and are slower to attack you.': '관계: 무역, 원조, 대사관, 같은 편 투표로 좋아지고, 공격과 규탄으로 나빠져요. 친한 나라는 더 후하게 거래하고 쉽게 공격하지 않아요.',

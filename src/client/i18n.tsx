@@ -115,7 +115,7 @@ const SIZE_KO: Record<string, string> = { Small: '소형', Medium: '중형', Lar
 const COURT_KO: Record<string, string> = { 'maritime boundary': '해양 경계 획정', 'unlawful occupation': '불법 점령', 'treaty violation': '조약 위반', espionage: '간첩 행위' };
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^(?:(\[T\d+\]) )?⚖ (.+) brought a case against (.+) at the International Court: (.+?)(?: over (.+))?\. The judges rule next turn\.$/, (_, tt, a, b, k, w) => `${tt ? tt + ' ' : ''}⚖ ${a}이(가) ${b}을(를) 국제사법재판소에 제소: ${COURT_KO[k] ?? k}${w ? ` (${placeName(w)})` : ''}. 다음 턴에 판결해요.`],
-  [/^⚖ (.+) is taking you to the International Court \((.+?)(?: over (.+))?\)\. Accept or refuse the court's jurisdiction\.$/, (_, a, k, w) => `⚖ ${a}이(가) 우리를 국제사법재판소에 제소했어요 (${COURT_KO[k] ?? k}${w ? `, ${placeName(w)}` : ''}). 외교 탭에서 관할권을 수락하거나 거부하세요.`],
+  [/^⚖ (.+) is taking you to the International Court \((.+?)(?: over (.+))?\)\. Accept or refuse the court's jurisdiction\.$/, (_, a, k, w) => `⚖ ${a}이(가) 우리를 국제사법재판소에 제소했어요 (${COURT_KO[k] ?? k}${w ? `, ${placeName(w)}` : ''}). 외교통상 탭에서 관할권을 수락하거나 거부하세요.`],
   [/^(?:(\[T\d+\]) )?⚖ (.+) accepts the court's jurisdiction in the case brought by (.+)\.$/, (_, tt, a, b) => `${tt ? tt + ' ' : ''}⚖ ${a}, ${b}이(가) 제기한 소송의 재판 관할권 수락.`],
   [/^(?:(\[T\d+\]) )?⚖ (.+) refuses to recognise the court in the case brought by (.+)\. The judges will hear it anyway\.$/, (_, tt, a, b) => `${tt ? tt + ' ' : ''}⚖ ${a}, ${b}이(가) 제기한 소송의 관할권 거부. 재판은 그대로 열려요.`],
   [/^(?:(\[T\d+\]) )?⚖ The International Court ruled (\d+)–(\d+) for (.+) in (.+) v\. (.+)\.$/, (_, tt, x, y, w, a, b) => `${tt ? tt + ' ' : ''}⚖ 국제사법재판소, ${a} 대 ${b} 사건에서 ${x}대 ${y}로 ${w} 승소 판결.`],
@@ -166,7 +166,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Radar · (\d+) km · (\d+)° facing (\d+)°$/, (_, k, a, f) => `레이더 · ${k} km · ${a}° · 방향 ${f}°`],
   [/^Turn the beam all the way round: every direction, at (\d+)% detection\.$/, (_, p) => `빔을 계속 돌려요: 모든 방향을 보지만 탐지율은 ${p}%.`],
   [/^The dish turns: every direction is covered, at (\d+)% of the tracking detection\.$/, (_, p) => `접시가 돌아요: 모든 방향을 감시하지만 탐지율은 추적 모드의 ${p}%예요.`],
-  [/^📜 (.+) proposes an? (.+) with (.+)\. Read and sign it in the Diplomacy tab\.$/, (_, a, k, w) => `📜 ${a}이(가) ${w} 사이의 ${tr(k)}을(를) 제안했어요. 외교 탭에서 읽고 서명하세요.`],
+  [/^📜 (.+) proposes an? (.+) with (.+)\. Read and sign it in the Foreign Affairs tab\.$/, (_, a, k, w) => `📜 ${a}이(가) ${w} 사이의 ${tr(k)}을(를) 제안했어요. 외교통상 탭에서 읽고 서명하세요.`],
   [/^📜 Signed: (.+) between (.+), in force until turn (\d+)\.$/, (_, k, w, n) => `📜 서명 완료: ${w}의 ${tr(k)}, ${n}턴까지 발효.`],
   [/^📜 (.+) signed an? (.+) \(until turn (\d+)\)\.$/, (_, w, k, n) => `📜 ${w}이(가) ${tr(k)}에 서명했어요(${n}턴까지).`],
   [/^📜 (.+) declined the (.+)\.$/, (_, a, k) => `📜 ${a}이(가) ${tr(k)}을(를) 거절했어요.`],
@@ -174,7 +174,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^📜 (.+) renounced the (.+)\.$/, (_, a, k) => `📜 ${a}이(가) ${tr(k)}을(를) 파기했어요.`],
   [/^📜 The (.+) between (.+) has expired\. Sign a new one to renew it\.$/, (_, k, w) => `📜 ${w}의 ${tr(k)}이(가) 만료됐어요. 새로 서명하면 갱신돼요.`],
   [/^🛡 Your ally (.+) was attacked by (.+)\.$/, (_, a, b) => `🛡 동맹국 ${a}이(가) ${b}의 공격을 받았어요.`],
-  [/^You have a treaty with (.+) — renounce it in the Diplomacy tab before attacking$/, (_, a) => `${a}와(과) 조약을 맺고 있어요. 공격하려면 먼저 외교 탭에서 파기하세요`],
+  [/^You have a treaty with (.+) — renounce it in the Foreign Affairs tab before attacking$/, (_, a) => `${a}와(과) 조약을 맺고 있어요. 공격하려면 먼저 외교통상 탭에서 파기하세요`],
   [/^(.+) attacked our ally (.+)\. We stand with our ally\.$/, (_, a, b) => `${a}이(가) 우리 동맹국 ${b}을(를) 공격했다. 우리는 동맹과 함께한다.`],
   [/^In force until turn (\d+)$/, (_, n) => `${n}턴까지 발효`],
   [/^Renounced by (.+)$/, (_, a) => `${a}이(가) 파기`],

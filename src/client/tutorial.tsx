@@ -15,7 +15,7 @@ export const TUTORIALS = {
     'Drag to turn the globe, scroll or pinch to zoom. Tap a territory to see its terrain, resources, cities and units.',
     'The top bar shows your resources. Hover or tap a chip to learn what it is for. "?" replays these tips.',
     'Each turn has an economic phase (collect, pay upkeep, buy) and a military phase (move, fight). Most steps end when every player presses Ready.',
-    'The side panel: Command for what to do now, then Nation, Economy, Military, Diplomacy and News. The handbook in the settings explains every step.'] },
+    'The side panel: Command for what to do now, then Nation, Economy, Military, Foreign Affairs and News. The handbook in the settings explains every step.'] },
   setup_capitals: { prio: 0, title: 'Choose your capital', steps: [
     'Pick a highlighted territory for your capital. It is where your nation starts.',
     'Your buying range spreads from the capital, so pick land near resources (switch to Terrain view to see them).'] },
@@ -31,7 +31,7 @@ export const TUTORIALS = {
   econ_purchase: { prio: 0, title: 'Buying', steps: [
     'Tap one of your city territories to buy units there (one purchase per city per turn). Pulsing buttons are things you can afford now.',
     'On resource-rich land you can build oil wells, iron mines or farmland to raise production.',
-    'Trade resources with other nations under Diplomacy → Trade. Press Ready when done.'] },
+    'Trade resources with other nations under Foreign Affairs → Trade. Press Ready when done.'] },
   mil_move: { prio: 0, title: 'Military movement', steps: [
     'Players move in turns. On your turn, select units on a territory, then tap a green tile to move or a red tile to attack.',
     'Each extra destination costs 1 oil. Press End turn (or Pass) to hand over.',

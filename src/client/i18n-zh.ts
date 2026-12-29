@@ -260,7 +260,7 @@ export const WORDS: Record<string, string> = {
   "Press Ready when done.": "完成后点击“准备”。",
   "Tap one of your city territories to buy units there (one purchase per city per turn). Pulsing buttons are things you can afford now.": "点击有城市的己方地区购买部队（每座城市每回合一次）。闪烁的按钮是你现在买得起的。",
   "On resource-rich land you can build oil wells, iron mines or farmland to raise production.": "在资源丰富的土地上可建油井、铁矿或农田来提高产量。",
-  "Trade resources with other nations under Diplomacy → Trade. Press Ready when done.": "在“外交 → 贸易”中与其他国家交换资源。完成后点击“准备”。",
+  "Trade resources with other nations under Foreign Affairs → Trade. Press Ready when done.": "在“外交经贸 → 贸易”中与其他国家交换资源。完成后点击“准备”。",
   "Military movement": "军事移动",
   "Players move in turns. On your turn, select units on a territory, then tap a green tile to move or a red tile to attack.": "玩家轮流移动。轮到你时，选择地区内的部队，再点绿色地块移动，或点红色地块进攻。",
   "Each extra destination costs 1 oil. Press End turn (or Pass) to hand over.": "每个额外目的地消耗 1 石油。点击“结束回合”交给下一位。",
@@ -1433,6 +1433,7 @@ export const WORDS: Record<string, string> = {
   "Requires Banking": "需要银行业",
   "Requires a Stock Exchange": "需要证券交易所",
   "Diplomacy": "外交",
+  "Foreign Affairs": "外交经贸",
   "The World Assembly meets every 2 turns. Each nation may table one resolution on culture, the environment, the economy, health or security, and every nation votes.": "世界大会每 2 回合召开一次。每个国家可就文化、环境、经济、卫生或安全提出一项决议，由所有国家投票。",
   "Votes are weighted by influence: culture, great works, embassies and aid. A resolution passes with more votes for than against and at least 40% of all votes.": "票数按影响力加权：文化、杰作、使馆和援助。赞成多于反对，且至少占全部票数的 40%，决议即通过。",
   "Relations: trade, aid, embassies and voting together warm them; attacks and denunciations sour them. Friends trade more generously and are slower to attack you.": "关系：贸易、援助、使馆和共同投票使其升温；攻击和谴责使其恶化。友好国家交易更大方，也更不愿攻击你。",
@@ -1680,7 +1681,7 @@ export const WORDS: Record<string, string> = {
   "Marble Temple": "大理石神庙",
   "money": "资金",
   "nothing": "无",
-  "The side panel: Command for what to do now, then Nation, Economy, Military, Diplomacy and News. The handbook in the settings explains every step.": "侧面板：“指挥”显示当前要务，其后是国家、经济、军事、外交与新闻。设置中的手册会讲解每个步骤。",
+  "The side panel: Command for what to do now, then Nation, Economy, Military, Foreign Affairs and News. The handbook in the settings explains every step.": "侧面板：“指挥”显示当前要务，其后是国家、经济、军事、外交经贸与新闻。设置中的手册会讲解每个步骤。",
 };
 
 /** Sentences with names and numbers in them, and the words of the newspapers (see shared/phrases.ts). */
@@ -1822,7 +1823,7 @@ export const ROWS: Row[] = [
   ["Radar · {#k} km · {#a}° facing {#f}°", "雷达 · {#k} 公里 · {#a}° · 朝向 {#f}°"],
   ["Turn the beam all the way round: every direction, at {#p}% detection.", "波束全方位旋转：覆盖所有方向，探测率 {#p}%。"],
   ["The dish turns: every direction is covered, at {#p}% of the tracking detection.", "天线旋转：覆盖所有方向，探测率为跟踪模式的 {#p}%。"],
-  ["📜 {A} proposes a[n] {K} with {B}. Read and sign it in the Diplomacy tab.", "📜 {A} 提议与 {B} 签订{K}。请在外交页阅读并签署。"],
+  ["📜 {A} proposes a[n] {K} with {B}. Read and sign it in the Foreign Affairs tab.", "📜 {A} 提议与 {B} 签订{K}。请在外交经贸页阅读并签署。"],
   ["📜 Signed: {K} between {A}, in force until turn {#n}.", "📜 已签署：{A} 的{K}，有效至第 {#n} 回合。"],
   ["📜 {A} signed a[n] {K} (until turn {#n}).", "📜 {A} 签署{K}（至第 {#n} 回合）。"],
   ["📜 {A} declined the {K}.", "📜 {A} 拒绝了{K}。"],
@@ -1830,7 +1831,7 @@ export const ROWS: Row[] = [
   ["📜 {A} renounced the {K}.", "📜 {A} 废除了{K}。"],
   ["📜 The {K} between {A} has expired. Sign a new one to renew it.", "📜 {A} 的{K}已到期。重新签署即可续约。"],
   ["🛡 Your ally {A} was attacked by {B}.", "🛡 你的盟友 {A} 遭到 {B} 攻击。"],
-  ["You have a treaty with {A} — renounce it in the Diplomacy tab before attacking", "你与 {A} 有条约，进攻前请先在外交页废除"],
+  ["You have a treaty with {A} — renounce it in the Foreign Affairs tab before attacking", "你与 {A} 有条约，进攻前请先在外交经贸页废除"],
   ["{A} attacked our ally {B}. We stand with our ally.", "{A} 攻击了我们的盟友 {B}。我们与盟友站在一起。"],
   ["In force until turn {#n}", "有效至第 {#n} 回合"],
   ["Renounced by {A}", "由 {A} 废除"],

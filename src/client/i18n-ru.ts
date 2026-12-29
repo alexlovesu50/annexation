@@ -260,7 +260,7 @@ export const WORDS: Record<string, string> = {
   "Press Ready when done.": "Закончив, нажмите «Готово».",
   "Tap one of your city territories to buy units there (one purchase per city per turn). Pulsing buttons are things you can afford now.": "Нажмите на свою территорию с городом, чтобы купить войска (одна покупка на город за ход). Мигают кнопки того, что вам по карману.",
   "On resource-rich land you can build oil wells, iron mines or farmland to raise production.": "На богатой земле можно строить скважины, шахты и фермы, чтобы повысить добычу.",
-  "Trade resources with other nations under Diplomacy → Trade. Press Ready when done.": "Обменивайтесь ресурсами в разделе «Дипломатия → Торговля». Закончив, нажмите «Готово».",
+  "Trade resources with other nations under Foreign Affairs → Trade. Press Ready when done.": "Обменивайтесь ресурсами в разделе «Внешние связи → Торговля». Закончив, нажмите «Готово».",
   "Military movement": "Движение войск",
   "Players move in turns. On your turn, select units on a territory, then tap a green tile to move or a red tile to attack.": "Игроки ходят по очереди. В свой ход выберите войска на территории, затем нажмите на зелёную клетку для движения или на красную для атаки.",
   "Each extra destination costs 1 oil. Press End turn (or Pass) to hand over.": "Каждая дополнительная цель стоит 1 нефть. Чтобы передать ход, нажмите «Завершить ход».",
@@ -1433,6 +1433,7 @@ export const WORDS: Record<string, string> = {
   "Requires Banking": "Нужно банковское дело",
   "Requires a Stock Exchange": "Нужна фондовая биржа",
   "Diplomacy": "Дипломатия",
+  "Foreign Affairs": "Внешние связи",
   "The World Assembly meets every 2 turns. Each nation may table one resolution on culture, the environment, the economy, health or security, and every nation votes.": "Всемирная ассамблея собирается каждые 2 хода. Каждая страна может внести одну резолюцию о культуре, экологии, экономике, здоровье или безопасности, и голосуют все.",
   "Votes are weighted by influence: culture, great works, embassies and aid. A resolution passes with more votes for than against and at least 40% of all votes.": "Вес голоса зависит от влияния: культура, шедевры, посольства и помощь. Резолюция проходит, если «за» больше, чем «против», и это не меньше 40% всех голосов.",
   "Relations: trade, aid, embassies and voting together warm them; attacks and denunciations sour them. Friends trade more generously and are slower to attack you.": "Отношения: торговля, помощь, посольства и общие голосования их согревают; нападения и осуждения портят. Друзья торгуют щедрее и реже нападают.",
@@ -1680,7 +1681,7 @@ export const WORDS: Record<string, string> = {
   "Marble Temple": "Мраморный храм",
   "money": "средства",
   "nothing": "ничего",
-  "The side panel: Command for what to do now, then Nation, Economy, Military, Diplomacy and News. The handbook in the settings explains every step.": "Боковая панель: «Штаб» для текущих дел, далее страна, экономика, армия, дипломатия и новости. Справочник в настройках объясняет каждый этап.",
+  "The side panel: Command for what to do now, then Nation, Economy, Military, Foreign Affairs and News. The handbook in the settings explains every step.": "Боковая панель: «Штаб» для текущих дел, далее страна, экономика, армия, внешние связи и новости. Справочник в настройках объясняет каждый этап.",
 };
 
 /** Sentences with names and numbers in them, and the words of the newspapers (see shared/phrases.ts). */
@@ -1822,7 +1823,7 @@ export const ROWS: Row[] = [
   ["Radar · {#k} km · {#a}° facing {#f}°", "Радар · {#k} км · {#a}° · направление {#f}°"],
   ["Turn the beam all the way round: every direction, at {#p}% detection.", "Вращать луч по кругу: все направления, обнаружение {#p}%."],
   ["The dish turns: every direction is covered, at {#p}% of the tracking detection.", "Антенна вращается: видны все направления, обнаружение {#p}% от режима слежения."],
-  ["📜 {A} proposes a[n] {K} with {B}. Read and sign it in the Diplomacy tab.", "📜 {A} предлагает: {K} ({B}). Прочтите и подпишите во вкладке «Дипломатия»."],
+  ["📜 {A} proposes a[n] {K} with {B}. Read and sign it in the Foreign Affairs tab.", "📜 {A} предлагает: {K} ({B}). Прочтите и подпишите во вкладке «Внешние связи»."],
   ["📜 Signed: {K} between {A}, in force until turn {#n}.", "📜 Подписано: {K} ({A}), действует до хода {#n}."],
   ["📜 {A} signed a[n] {K} (until turn {#n}).", "📜 {A} подписывают: {K} (до хода {#n})."],
   ["📜 {A} declined the {K}.", "📜 {A} отклоняет: {K}."],
@@ -1830,7 +1831,7 @@ export const ROWS: Row[] = [
   ["📜 {A} renounced the {K}.", "📜 {A} расторгает: {K}."],
   ["📜 The {K} between {A} has expired. Sign a new one to renew it.", "📜 Истёк срок: {K} ({A}). Чтобы продлить, подпишите новый."],
   ["🛡 Your ally {A} was attacked by {B}.", "🛡 На вашего союзника {A} нападает {B}."],
-  ["You have a treaty with {A} — renounce it in the Diplomacy tab before attacking", "У вас договор со страной {A}: прежде чем нападать, расторгните его во вкладке «Дипломатия»"],
+  ["You have a treaty with {A} — renounce it in the Foreign Affairs tab before attacking", "У вас договор со страной {A}: прежде чем нападать, расторгните его во вкладке «Внешние связи»"],
   ["{A} attacked our ally {B}. We stand with our ally.", "{A} нападает на нашего союзника {B}. Мы на стороне союзника."],
   ["In force until turn {#n}", "Действует до хода {#n}"],
   ["Renounced by {A}", "Расторг: {A}"],
