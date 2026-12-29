@@ -31,6 +31,7 @@ import { BattleView } from './BattleView';
 import { FilmView } from './FilmView';
 import { WAR, WarBar, openFilm } from './WarBar';
 import { BattlePins, recentFilms } from './BattlePins';
+import { useLow } from './low';
 import { TerrainPreview } from './BattlefieldView';
 import { AirDefensePanel, SAM_LABEL, SamAsat, TileAirPanel } from './AirPanel';
 import { NationCard } from './NationCard';
@@ -146,7 +147,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { localStorage.setItem('annex.fold', folded ? '1' : '0'); }, [folded]);
   // on phones (held upright) and upright tablets the panel is a bottom sheet with three heights: lowered, open, and tall (covers most of the map)
   const sheetQuery = '(max-width: 620px), (max-width: 900px) and (min-height: 521px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px)';
-  const low = useMedia('(max-width: 600px), (max-height: 520px)');   // a phone: height is dear
+  const low = useLow();   // a phone: height is dear
   const [sheet, setSheet] = useState(() => typeof matchMedia === 'function' && matchMedia(sheetQuery).matches);
   useEffect(() => { const m = matchMedia(sheetQuery); const h = () => setSheet(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, []);
   const [tall, setTall] = useState(false);
@@ -547,12 +548,6 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       {film && !battleToShow && <FilmView key={film} s={s} id={film} onClose={() => setFilm(null)} />}
     </div>
   );
-}
-
-function useMedia(query: string) {
-  const [on, setOn] = useState(() => matchMedia(query).matches);
-  useEffect(() => { const m = matchMedia(query), h = () => setOn(m.matches); h(); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, [query]);
-  return on;
 }
 
 function needsMe(s: GameState, b: GameState['battles'][number], me: string) {

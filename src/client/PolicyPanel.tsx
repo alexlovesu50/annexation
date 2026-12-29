@@ -141,7 +141,7 @@ export function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolea
         <span>Great works</span><b>{works.length}</b>
         <span data-tip="Money a turn from visitors (in starting prices). Sanctions stop it; war halves it.">Tourism</span><b>{`+${t}/turn`}</b>
       </div>}
-      <div className="techlist">
+      <div className="techlist artlist">
         {ART_ORDER.map((k) => {
           const a = ART[k], ok = has(p, a.needs), cost = artCost(p, k);
           return (

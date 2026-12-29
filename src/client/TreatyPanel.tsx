@@ -7,6 +7,8 @@ import { act } from './net';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
 import { why } from './help';
+import { say, type M } from './guide/say';
+import { Chevron, useKeptOpen, useLow } from './low';
 
 const nameOf = (s: GameState, id: string) => s.players.find((x) => x.id === id)?.name ?? id;
 const colorOf = (s: GameState, id: string) => s.players.find((x) => x.id === id)?.color ?? '#888';
@@ -95,16 +97,19 @@ function TreatyDoc({ s, p, t }: { s: GameState; p: Player; t: Treaty }) {
   const [confirm, setConfirm] = useState(false);
   const mine = t.parties.includes(p.id);
   const needsMe = t.status === 'draft' && mine && !t.signatures.some((x) => x.by === p.id);
+  const folds = useLow() && !needsMe, [open, flip] = useKeptOpen('treaty-' + t.id), shut = folds && !open;
   return (
-    <div className={'treaty ' + t.status}>
-      <div className="treaty-head">
+    <div className={'treaty ' + t.status + (shut ? ' shut' : '')}>
+      <div className="treaty-head" {...(folds ? { role: 'button', tabIndex: 0, 'aria-expanded': open, onClick: flip, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } } } : {})}>
         <span className="seal">📜</span>
         <div className="grow">
           <div className="treaty-title">{spec.name}</div>
           <div className="treaty-sub">{t.parties.map((id, i) => <span key={id}>{i ? ' · ' : ''}<span className="swatch" style={{ background: colorOf(s, id) }} /> {nameOf(s, id)}</span>)}</div>
         </div>
         <span className={'tstatus ' + t.status}>{t.status === 'draft' ? 'Awaiting signatures' : t.status === 'in_force' ? `In force until turn ${t.until}` : t.ended?.how === 'renounced' ? `Renounced by ${nameOf(s, t.ended.by ?? '')}` : t.ended?.how === 'declined' ? `Declined by ${nameOf(s, t.ended.by ?? '')}` : 'Ended'}</span>
+        {folds && <Chevron open={open} />}
       </div>
+      {!shut && <>
       <div className="treaty-body">
         <span>{`Article 1.`}</span> <span>{spec.text}</span>
         <div className="muted" style={{ fontSize: 11.5 }}>{`Drafted by ${nameOf(s, t.by)} on turn ${t.turn}.`}</div>
@@ -140,6 +145,7 @@ function TreatyDoc({ s, p, t }: { s: GameState; p: Player; t: Treaty }) {
           <button className="small" onClick={() => setConfirm(false)}>Keep it</button>
         </div>
       ) : <button className="small" onClick={() => setConfirm(true)}>Renounce…</button>)}
+      </>}
     </div>
   );
 }
@@ -199,12 +205,13 @@ export function TreatiesSection({ s, p }: { s: GameState; p: Player }) {
 }
 
 // ---------- the web of relations ----------
+const ONMAP: M = ['On the map', '지도로 보기', 'На карте', '在地图上看'];
 export function RelationsWeb({ s, p }: { s: GameState; p: Player }) {
   const ns = s.players.filter((x) => x.alive && !x.isIndependent);
-  const R = 120, C = 160;
+  const low = useLow(), RX = low ? 128 : 120, RY = low ? 56 : 120, CX = 160, CY = low ? 76 : 160;   // a phone gets a flat ring: wide, and its names stay readable
   const pos = Object.fromEntries(ns.map((n, i) => {
     const a = -Math.PI / 2 + (i / ns.length) * Math.PI * 2;
-    return [n.id, [C + R * Math.cos(a), C + R * Math.sin(a)]];
+    return [n.id, [CX + RX * Math.cos(a), CY + RY * Math.sin(a)]];
   }));
   const edges: { a: string; b: string; color: string; w: number; dash?: string; tip: string }[] = [];
   for (const a of ns) for (const b of ns) {
@@ -220,10 +227,12 @@ export function RelationsWeb({ s, p }: { s: GameState; p: Player }) {
     else if (r <= -20) edges.push({ a: a.id, b: b.id, color: r <= -50 ? '#ef4444' : '#f97316', w: 1.5, dash: '2 4', tip });
     else if (r >= 20) edges.push({ a: a.id, b: b.id, color: '#86efac', w: 1.2, dash: '2 4', tip });
   }
+  const inUse = (c: string) => !low || edges.some((e) => e.color === c || (c === '#f97316' && e.color === '#ef4444'));
+  const kinds = ([['#16a34a', 'Alliance'], ['#14b8a6', 'Cooperation'], ['#84cc16', 'Peace / non-aggression'], ['#dc2626', 'At war'], ['#f97316', 'Tense'], ['#86efac', 'Friendly']] as const).filter(([c]) => inUse(c));
   return (
     <div className="section">
       <h3><Icon n="people" size={14} />Web of relations</h3>
-      <svg viewBox="-14 0 348 320" className="relweb">
+      <svg viewBox={low ? '-14 0 348 172' : '-14 0 348 320'} className="relweb">
         {edges.map((e, i) => <line key={i} x1={pos[e.a][0]} y1={pos[e.a][1]} x2={pos[e.b][0]} y2={pos[e.b][1]} stroke={e.color} strokeWidth={e.w} strokeDasharray={e.dash} strokeLinecap="round"><title>{e.tip}</title></line>)}
         {ns.map((n) => (
           <g key={n.id} transform={`translate(${pos[n.id][0]},${pos[n.id][1]})`}>
@@ -233,11 +242,9 @@ export function RelationsWeb({ s, p }: { s: GameState; p: Player }) {
           </g>))}
       </svg>
       <div className="legend-row">
-        <span><i style={{ background: '#16a34a' }} />Alliance</span><span><i style={{ background: '#14b8a6' }} />Cooperation</span>
-        <span><i style={{ background: '#84cc16' }} />Peace / non-aggression</span><span><i style={{ background: '#dc2626' }} />At war</span>
-        <span><i style={{ background: '#f97316' }} />Tense</span><span><i style={{ background: '#86efac' }} />Friendly</span>
+        {kinds.map(([c, k]) => <span key={c}><i style={{ background: c }} />{k}</span>)}
       </div>
-      <button className="small" onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'diplomacy' }))}>🗺 Open the diplomatic map</button>
+      <button className={'small' + (low ? ' ug-open' : '')} onClick={() => window.dispatchEvent(new CustomEvent('annex:mapmode', { detail: 'diplomacy' }))}>{low ? <span data-notr>🗺 {say(ONMAP)}</span> : <>🗺 {'Open the diplomatic map'}</>}</button>
     </div>
   );
 }

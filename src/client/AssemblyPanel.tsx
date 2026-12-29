@@ -13,6 +13,7 @@ import { nominalGdp } from '../shared/engine/finance';
 import { Glide } from './motion';
 import { bare, say, type M } from './guide/say';
 import { act } from './net';
+import { Drop, useLow } from './low';
 import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
 import { CourtPanel } from './CourtPanel';
@@ -40,7 +41,7 @@ export function AssemblyPanel({ s, p }: { s: GameState; p: Player }) {
 }
 
 function Session({ s, p }: { s: GameState; p: Player }) {
-  const open = sessionOpen(s);
+  const open = sessionOpen(s), low = useLow();
   const a = s.assembly;
   const agenda = a?.proposals ?? [];
   const mine = agenda.some((x) => x.by === p.id);
@@ -48,10 +49,10 @@ function Session({ s, p }: { s: GameState; p: Player }) {
   return (
     <div className="section">
       <h3><Icon n="globe" size={14} />World Assembly</h3>
-      <div className="muted" style={{ fontSize: 12.5 }}>
+      {low && open ? <Info text="In session: table a resolution, vote and speak. Votes are counted when the purchasing step ends." /> : <div className="muted" style={{ fontSize: 12.5 }}>
         {open ? 'In session: table a resolution, vote and speak. Votes are counted when the purchasing step ends.'
           : `Next session: turn ${nextSession(s)}. The Assembly meets every ${SESSION_EVERY} turns (twice a year).`}
-      </div>
+      </div>}
       <div className="kv" style={{ fontSize: 12.5, marginTop: 4 }}>
         <span data-tip="Your weight in every vote: 1, plus up to 2 more from influence (culture, great works, embassies, aid), plus 0.5 with a Diplomatic Corps.">Your votes</span>
         <b>{votesOf(p)}</b>
@@ -64,9 +65,8 @@ function Session({ s, p }: { s: GameState; p: Player }) {
           : <span className="muted">{`Founded on turn ${Math.max(COUNCIL_FROM, nextSession(s))}`}</span>}
       </div>
       {agenda.map((x) => <Motion key={x.id} s={s} p={p} m={x} open={open} />)}
-      {open && !mine && <Table s={s} p={p} />}
-      {active.length > 0 && <>
-        <div className="subhead">In force</div>
+      {open && !mine && <Drop id="table" className="boxed" head={<b className="grow">{'Table a resolution'}</b>}><Table s={s} p={p} /></Drop>}
+      {active.length > 0 && <Drop id="force" className="boxed" head={<><b className="grow">{'In force'}</b><span data-notr>{active.length}</span></>} wide={<div className="subhead">In force</div>}>
         {active.map((r) => (
           <div key={r.id} className="res-row" data-tip={RESOLUTIONS[r.kind].text}>
             <span>{FIELD_ICON[RESOLUTIONS[r.kind].field]}</span>
@@ -74,7 +74,7 @@ function Session({ s, p }: { s: GameState; p: Player }) {
             <span className="muted">{`until turn ${r.until}`}</span>
             {r.members && <small className="accord-in" data-notr>{r.members.length ? say(A.members, { x: r.members.map((id) => bare(nameOf(s, id))).join(', ') }) : say(A.alone)}{r.share ? ` · ${r.share * 100}%` : ''}</small>}
           </div>))}
-      </>}
+      </Drop>}
     </div>
   );
 }
@@ -82,7 +82,7 @@ function Session({ s, p }: { s: GameState; p: Player }) {
 function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open: boolean }) {
   const spec = RESOLUTIONS[m.kind];
   const [speech, setSpeech] = useState('');
-  const t = tally(s, m);
+  const t = tally(s, m), low = useLow();
   const mine = m.votes[p.id], accused = !!spec.judged && m.target === p.id;
   const send = (v: Vote) => { act({ t: 'vote', proposalId: m.id, vote: v, speech: speech.trim() || undefined }); setSpeech(''); };
   return (
@@ -93,7 +93,7 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
         <span className={t.passes ? 'landok' : 'landbad'} style={{ fontSize: 11.5 }}>{`${t.yes} for · ${t.no} against`}</span>
       </div>
       {spec.grand && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; nobody can veto it.'}</div>}
-      {spec.veto && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; a permanent member can veto it.'}{t.vetoedBy?.length ? <b className="bad"> ⛔ {'Veto'}: {t.vetoedBy.map((id) => nameOf(s, id)).join(', ')}</b> : null}</div>}
+      {spec.veto && (!low || !!t.vetoedBy?.length) && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; a permanent member can veto it.'}{t.vetoedBy?.length ? <b className="bad"> ⛔ {'Veto'}: {t.vetoedBy.map((id) => nameOf(s, id)).join(', ')}</b> : null}</div>}
       {spec.judged && <div className="muted" style={{ fontSize: 11.5 }}>{accused ? 'You stand accused: you may speak, but you have no vote.' : 'Needs two thirds of the votes of the other nations; nobody can veto it.'}</div>}
       <div className="muted" style={{ fontSize: 12 }}><span>{m.by === 'assembly' ? 'Tabled by the Assembly itself.' : `Tabled by ${nameOf(s, m.by)}.`}</span>{m.kind !== 'reserve_currency' && <> <span>{spec.text}</span></>}</div>
       {m.kind === 'reserve_currency' && <Accord s={s} p={p} m={m} />}
@@ -203,7 +203,7 @@ function World({ s }: { s: GameState }) {
 
 function Relations({ s, p }: { s: GameState; p: Player }) {
   const buying = s.phase === 'econ_purchase';
-  const [aid, setAid] = useState(5);
+  const [aid, setAid] = useState(5), low = useLow();
   const others = nations(s).filter((x) => x.id !== p.id);
   const cost = embassyCost(p);
   return (
@@ -217,7 +217,7 @@ function Relations({ s, p }: { s: GameState; p: Player }) {
             const r = relationOf(s, p.id, o.id);
             return (
               <tr key={o.id}>
-                <td><span className="swatch" style={{ background: o.color }} /> {o.name}{sanctioned(s, o.id) ? ' 🚫' : ''}</td>
+                <td><span className="swatch" style={{ background: o.color }} /> {low ? bare(o.name) : o.name}{sanctioned(s, o.id) ? ' 🚫' : ''}</td>
                 <td style={{ color: relColor(r) }} data-tip={relationLabel(r)}>{`${r > 0 ? '+' : ''}${r}`}</td>
                 <td>{votesOf(o)}</td>
                 <td className="row" style={{ gap: 4 }}>

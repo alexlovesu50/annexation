@@ -6,6 +6,7 @@ import { HOLD_KINDS, allHoldings, holdAbout, holdCount, holdName, holdingsAndRoo
 import { bare, say, type M } from './guide/say';
 import { placeName, placeParts } from './i18n';
 import { Icon } from './ui-icons';
+import { useLow } from './low';
 
 const T: Record<string, M> = {
   title: ['My buildings', '내 건축물', 'Мои постройки', '我的建筑'],
@@ -44,7 +45,7 @@ let kept: HoldKind | 'all' = 'all';   // the kind last looked at, so coming back
 /** Nation tab: everything this nation has built, by kind, and where. */
 export function HoldingsPanel({ s, p }: { s: GameState; p: Player }) {
   const mine = useMemo(() => allHoldings(s).filter((h) => h.owner === p.id || (h.owner === null && (s.tiles[h.tile].cities[p.id] ?? 0) > 0)), [s, p.id]);
-  const [kind, setKind] = useState(kept), [full, setFull] = useState(false);
+  const [kind, setKind] = useState(kept), [full, setFull] = useState(false), few = useLow() ? 4 : 7;
   const kinds = (Object.keys(HOLD_KINDS) as HoldKind[]).map((k) => ({ k, n: mine.reduce((a, h) => a + (h.kind === k ? h.n : 0), 0) })).filter((x) => x.n > 0);
   const now = kind !== 'all' && !kinds.some((x) => x.k === kind) ? 'all' : kind;
   const list = now === 'all' ? mine : mine.filter((h) => h.kind === now);
@@ -61,21 +62,21 @@ export function HoldingsPanel({ s, p }: { s: GameState; p: Player }) {
   if (!mine.length) return null;
   const go = (t: number) => { window.dispatchEvent(new CustomEvent('annex:select', { detail: t })); window.dispatchEvent(new CustomEvent('annex:flyto', { detail: t })); };
   const pick = (k: typeof kind) => { kept = k; setKind(k); setFull(false); };
-  const shown = full ? places : places.slice(0, 7);
+  const shown = full ? places : places.slice(0, few);
   return (
     <div className="section holdings" data-notr>
       <h3><Icon n="build" size={14} />{say(T.title)}</h3>
       <div className="hold-chips">
         <button className={'hold' + (now === 'all' ? ' on' : '')} aria-pressed={now === 'all'} onClick={() => pick('all')}><span>{say(T.all)}</span></button>
-        {kinds.map(({ k, n }) => <button key={k} className={'hold' + (now === k ? ' on' : '')} aria-pressed={now === k} onClick={() => pick(now === k ? 'all' : k)}><Mark k={k} /><span>{say(HOLD_KINDS[k].name)}</span><b>{n}</b></button>)}
+        {kinds.map(({ k, n }) => <button key={k} className={'hold' + (now === k ? ' on' : '')} aria-pressed={now === k} aria-label={`${say(HOLD_KINDS[k].name)} ${n}`} onClick={() => pick(now === k ? 'all' : k)}><Mark k={k} /><span>{say(HOLD_KINDS[k].name)}</span><b>{n}</b></button>)}
       </div>
-      <small className="muted">{now === 'all' ? say(T.hint) : say(T.sum, { n: list.reduce((a, h) => a + h.n, 0), t: places.length })}</small>
+      <small className={'muted' + (now === 'all' ? ' hold-hint' : '')}>{now === 'all' ? say(T.hint) : say(T.sum, { n: list.reduce((a, h) => a + h.n, 0), t: places.length })}</small>
       <div className="hold-list">{shown.map(([t, l]) => { const { main, sub } = placeParts(TILES[t].name); return (
         <button key={t} className="hold-row" onClick={() => go(t)}>
           <span className="hold-place">{sub ?? main}{sub && <small>{main}</small>}</span>
           <span className="hold-items">{l.map((h) => <span key={h.kind + (h.design ?? '')} title={holdName(h)}><Mark k={h.kind} size={13} />{h.design && now !== 'all' ? holdName(h) : h.max ? `${h.n}/${h.max}` : h.n}</span>)}</span>
         </button>); })}</div>
-      {places.length > 7 && <button className="small" onClick={() => setFull(!full)}>{full ? say(T.less) : say(T.more, { n: places.length })}</button>}
+      {places.length > few && <button className="small" onClick={() => setFull(!full)}>{full ? say(T.less) : say(T.more, { n: places.length })}</button>}
     </div>
   );
 }

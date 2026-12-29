@@ -1,5 +1,6 @@
 /** National paths: choosing what kind of country to become, and how far along it is (rules in shared/paths.ts). */
-import { Icon } from './ui-icons';
+import { Icon, Info } from './ui-icons';
+import { useLow } from './low';
 import { useState } from 'react';
 import type { GameState, Player } from '../shared/types';
 import { PATHS, PATH_FROM, PATH_IDS, PATH_WALK, type PathId } from '../shared/paths';
@@ -30,7 +31,8 @@ export function PathMarks({ s, p }: { s: GameState; p: Player }) {
 export function PathPanel({ s, p }: { s: GameState; p: Player }) {
   const [look, setLook] = useState<PathId | null>(null);
   const [sure, setSure] = useState(false), aim = useKept().aim;
-  const econ = s.phase.startsWith('econ_'), early = s.turn < PATH_FROM;
+  const econ = s.phase.startsWith('econ_'), early = s.turn < PATH_FROM, low = useLow();
+  const about = early ? `From turn ${PATH_FROM} you can choose what kind of country to become. Once chosen, it stays.` : 'Choose what kind of country to become. Once chosen, it stays: its own rules and victories open, the others close.';
   if (p.path) {
     const c = PATHS[p.path], left = PATH_WALK - (s.turn - (p.pathTurn ?? s.turn));
     return (
@@ -46,7 +48,7 @@ export function PathPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <div className="section path">
       <h3><Icon n="compass" size={14} />{'National path'}</h3>
-      <small className="muted">{early ? `From turn ${PATH_FROM} you can choose what kind of country to become. Once chosen, it stays.` : 'Choose what kind of country to become. Once chosen, it stays: its own rules and victories open, the others close.'}</small>
+      {low && !early ? <Info text={about} /> : <small className="muted">{about}</small>}
       <div className="pathgrid">{PATH_IDS.map((id) => (
         <button key={id} className={look === id ? 'on' : ''} aria-pressed={look === id} onClick={() => { setLook(look === id ? null : id); setSure(false); }}><i aria-hidden>{PATHS[id].icon}</i><span>{PATHS[id].name}</span>{aim === id && <small className="pathaim" data-notr>{say(O.yours)}</small>}</button>))}</div>
       {look && <div className="pathlook">

@@ -3,7 +3,8 @@ import type { GameState, Player } from '../shared/types';
 import { canCallTalks } from '../shared/engine/diplomacy';
 import { act } from './net';
 import { say, type M } from './guide/say';
-import { Icon } from './ui-icons';
+import { Icon, Info } from './ui-icons';
+import { useLow } from './low';
 
 const T: Record<string, M> = {
   title: ['Negotiation', '협상', 'Переговоры', '谈判'],
@@ -18,10 +19,16 @@ const T: Record<string, M> = {
 };
 
 export function Talks({ s, p }: { s: GameState; p: Player }) {
+  const low = useLow();
   if (!p.alive || s.phase === 'gameover' || s.turn < 1 || (!s.negotiation && !canCallTalks(s, p.id))) return null;
   const n = s.negotiation, own = n?.requestedBy === p.id, spent = s.negotiationsThisTurn >= 2;
   const text = n?.endsAt ? say(T.on) : own ? say(T.wait) : n ? say(T.asked, { x: s.players.find((x) => x.id === n.requestedBy)?.name ?? '' })
     : spent ? say(T.spent) : say(T.about, { n: Math.round(s.settings.negotiationSeconds / 6) / 10 });
+  if (low && !n && !spent) return (
+    <div className="section talks brief" data-notr>
+      <h3><Icon n="chat" size={14} />{say(T.title)}</h3><Info text={text} />
+      <button className="small ug-open" onClick={() => act({ t: 'requestNegotiation' })}>{say(T.call)}</button>
+    </div>);
   return (
     <div className="section talks" data-notr>
       <h3><Icon n="chat" size={14} />{say(T.title)}</h3>

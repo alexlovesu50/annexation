@@ -21,6 +21,7 @@ import { OIL_BASE, PLANTS, capacityOf, energyDemand, energyOf, oilPlan, reserveC
 import { CRISES } from '../shared/engine/crises';
 import { finOf } from '../shared/engine/finance';
 import { why } from './help';
+import { Drop } from './low';
 
 const PARTY: Record<string, string> = { left: 'Left', centre: 'Centre', right: 'Right' };
 const PARTY_C: Record<string, string> = { left: '#f472b6', centre: '#a78bfa', right: '#38bdf8' };
@@ -37,6 +38,8 @@ const VOTE = { info: [
   'Поддержка меняется каждый ход: стабильность, цены, рост, войны, голод и иммиграция. Выборы проходят раз в {e} ходов. Если поддержка ниже 50%, вы теряете власть: ходов под временным правительством — {n}, вы только наблюдаете, затем возвращаетесь. Стабильность −4, новая партия меняет экономику (левые: спокойнее, выпуск чуть ниже; правые: выпуск выше, недовольства чуть больше). При свободе прессы ниже 25 выборы поддельные и всегда выиграны, но дорого: стабильность −8 и отношения −5 с каждой страной со свободной прессой.',
   '支持率每回合随稳定度、物价、增长、战争、饥饿和移民变化。每 {e} 回合举行一次选举。低于 50% 就会下台：{n} 回合内由看守政府治国，你只能旁观，之后重新执政。稳定度 −4，新执政党也会改变经济（左翼：社会更稳，产出略低；右翼：产出更高，不满略增）。新闻自由低于 25 时选举由官方操控、必定获胜，但代价很大：稳定度 −8，与所有新闻自由的国家关系 −5。',
 ] } satisfies Record<string, M>;
+
+const CURVE: M = ['How it has moved', '지지율 흐름', 'Как менялась поддержка', '支持率走势'];
 
 // ---------- Nation tab ----------
 export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
@@ -62,10 +65,10 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
           <Row k="Next election" v={left <= 0 ? '—' : `${left}`} tip="Turns until the vote" warn={left <= 1 && q.approval < 50} />
           {q.elections?.length ? <Row k="Last election" v={`${q.elections.at(-1)!.share.toFixed(0)}% · ${q.elections.at(-1)!.won ? '✓' : '✗'}`} /> : null}
         </div>
-        {hist.length >= 2 && <Lines firstTurn={hist[0].turn} height={110} unit="" series={[
+        {hist.length >= 2 && <Drop id="opinion" head={<span className="grow" data-notr>{say(CURVE)}</span>}><Lines firstTurn={hist[0].turn} height={110} unit="" series={[
           { id: 'a', label: 'Approval', color: '#4ade80', pts: hist.map((h) => h.approval) },
           { id: 'w', label: 'War weariness', color: '#f87171', pts: hist.map((h) => h.weariness) },
-        ]} />}
+        ]} /></Drop>}
         <div className="fin-row"><span data-tip="High: free debate and culture, but above 85 the press can whip up the public (a media frenzy costs stability). Low (under 40): state media lift approval; under 25 elections are staged. Every cut shakes the country by how big it is, and the shock lingers a few turns.">{'Press freedom'}</span>
           <Stepper label="Press freedom" max={100} step={5} value={press} onChange={setPress} />
           <button className="small" disabled={!econ(s) || press === q.press} data-why={why([!econ(s), 'Only during the economy phase'], [press === q.press, 'Nothing changed yet'])} onClick={() => act({ t: 'setPress', level: press })}>{'Set'}</button></div>
@@ -110,12 +113,13 @@ export function VictoryPanel({ s, p }: { s: GameState; p: Player }) {
       {p.path && <small className="muted">{'Your national path opens these roads and closes the others.'}</small>}
       {v.map((x) => (
         <div key={x.id} className="vic">
-          <div className="row"><span className="grow">{x.label}</span><b>{Math.round(x.value * 100)}%</b></div>
-          <Meter v={x.value * 100} color={x.value >= 0.75 ? '#fbbf24' : '#7c5cff'} />
+          <Drop id={'road-' + x.id} className="road" head={<><span className="grow">{x.label}</span><Meter v={x.value * 100} color={x.value >= 0.75 ? '#fbbf24' : '#7c5cff'} /><b>{Math.round(x.value * 100)}%</b></>}
+            wide={<><div className="row"><span className="grow">{x.label}</span><b>{Math.round(x.value * 100)}%</b></div><Meter v={x.value * 100} color={x.value >= 0.75 ? '#fbbf24' : '#7c5cff'} /></>}>
           <small className="muted">{x.detail}</small>
           {OWN_ROADS.includes(x.id) && <PathMarks s={s} p={p} />}
           {x.id === 'econ' && <EconMarks s={s} p={p} />}
           {x.id === 'diplo' && <DiploMarks s={s} p={p} />}
+          </Drop>
           {x.holding !== undefined && <small className="good">⏳ {'Hold it'} {x.holding}/{holdOf(x.id)}</small>}
           {x.blocked && <small className="bad">{p.path ? walked(p, s.turn) ? 'Reached, but your standing in the world is too low for it.' : 'Reached, but your nation has not walked its path long enough.' : 'Reached, but you are not yet a world power (see above).'}</small>}
         </div>))}
@@ -160,7 +164,8 @@ function GreatPower({ s, p }: { s: GameState; p: Player }) {
   const top = s.players.find((x) => x.id === g.milTop);
   return (
     <div className={'gp ' + (g.ok ? 'ok' : '')}>
-      <div className="row"><b className="grow iconline"><Check ok={g.ok} /> {'World power standing'}</b></div>
+      <Drop id="power" head={<><b className="grow iconline"><Check ok={g.ok} /> {'World power standing'}</b><span className="gpshort" data-notr><Icon n="dev" size={13} />#{g.econRank}<Check ok={g.econOk} /><Icon n="shield" size={13} />#{g.milRank}<Check ok={g.milOk} /></span></>}
+        wide={<div className="row"><b className="grow iconline"><Check ok={g.ok} /> {'World power standing'}</b></div>}>
       <small className="muted">{'Culture, science, diplomacy, the economy or arms alone do not make the leading nation. Every road below also needs both of these:'}</small>
       <div className="gprow"><Check ok={g.econOk} /><span className="grow">{'Economy: first, or second within 30% of the first'}</span>
         <b>{`#${g.econRank}`}{g.econRank > 1 && <small className="muted"> −{Math.round(g.gap * 100)}%</small>}</b></div>
@@ -168,6 +173,7 @@ function GreatPower({ s, p }: { s: GameState; p: Player }) {
         <b>{`#${g.milRank}`}{g.milRank > 1 && <small className="muted"> {Math.round(g.power)}/{Math.round(g.topPower)}</small>}</b></div>
       {g.milRank > 1 && top && <small className={g.allied ? 'good' : 'muted'}>{g.allied ? '🤝' : '⚔'} {top.name}: {g.allied ? 'allied' : 'not allied'}</small>}
       <small className={g.econOk && (g.milRank <= 2 || g.allied) ? 'good' : 'muted'}>{'Cultural victory and economic hegemony: second-strongest military is enough.'}</small>
+      </Drop>
     </div>
   );
 }

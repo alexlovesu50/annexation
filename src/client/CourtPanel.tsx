@@ -8,9 +8,11 @@ import { priceOf } from '../shared/engine/helpers';
 import { act } from './net';
 import { L, placeName } from './i18n';
 import { Icon, Info } from './ui-icons';
+import { Drop } from './low';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
+const score = (c: CourtCase) => { const r = c.ruling!, yes = r.votes.filter(Boolean).length; return `${r.forBy ? yes : JUDGES - yes}–${r.forBy ? JUDGES - yes : yes}`; };
 /** Fifteen judges' seats; on a fresh ruling each vote lights up in turn, then the verdict lands. */
 function Bench({ c, fresh }: { c: CourtCase; fresh: boolean }) {
   const r = c.ruling!;
@@ -81,10 +83,11 @@ export function CourtPanel({ s, p }: { s: GameState; p: Player }) {
 
       {rulings.filter((c) => c.status === 'closed').map((c) => (
         <div key={c.id} className="case closed">
-          <div className="case-hd">{title(c)}</div>
+          <Drop id={'case-' + c.id} start={c.ruling!.turn === s.turn} head={<><span className="grow case-hd">{title(c)}</span><b className="score">{score(c)}</b></>} wide={<div className="case-hd">{title(c)}</div>}>
           <Bench c={c} fresh={c.ruling!.turn === s.turn} />
           <div className="muted small">{L(`Ruled turn ${c.ruling!.turn} · `, `${c.ruling!.turn}턴 판결 · `)}{name(c.ruling!.forBy ? c.by : c.vs)} {L('won', '승소')}
             {c.outcome === 'complied' && <> · {L('complied', '이행됨')}</>}{c.outcome === 'defied' && <b className="warnv"> · {L('defied', '불복')}</b>}</div>
+          </Drop>
         </div>))}
 
       {sitting && (claims.length ? <>
