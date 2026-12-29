@@ -12,9 +12,9 @@ import { onPath, worksLeft } from '../paths';
 import { rememberAttack } from './paths';
 import { charm } from './leader';
 import { LANDMARK_NAME, landmarkSite, landmarksOf, nextDesign } from '../landmarks';
-import { finOf, stabilityOf, steady } from './finance';
+import { finOf, fx, nominalGdp, stabilityOf, steady } from './finance';
 import {
-  ART, RESOLUTIONS, adjustRelation, cooperationPartners, artCost, hasEmbassy, inForce, relationBaseline, relationOf, sanctioned, tourismOf, votesOf,
+  ACCORD_SHARES, ART, RESOLUTIONS, adjustRelation, cooperationPartners, artCost, hasEmbassy, inForce, relationBaseline, relationOf, sanctioned, tourismOf, votesOf,
 } from './worldrules';
 
 export const SESSION_EVERY = 2;
@@ -47,7 +47,7 @@ const nameOf = (s: GameState, id?: string) => s.players.find((x) => x.id === id)
 const nations = (s: GameState) => activeHumans(s);
 
 // ---------- the Assembly ----------
-export function propose(s: GameState, pid: string, kind: ResolutionKind, target?: string) {
+export function propose(s: GameState, pid: string, kind: ResolutionKind, target?: string, share?: number) {
   check(sessionOpen(s), `The World Assembly meets on turn ${nextSession(s)}`);
   const spec = RESOLUTIONS[kind];
   check(spec, 'Unknown resolution');
@@ -64,7 +64,8 @@ export function propose(s: GameState, pid: string, kind: ResolutionKind, target?
   if (kind === 'council_seat') { check(!!s.assembly?.council, `The Security Council is founded at the first session from turn ${COUNCIL_FROM}`); check(!onCouncil(s, target!), 'Already a permanent member'); check(!inForce(s, 'nuclear_censure', target), 'Barred from the Security Council for using a nuclear weapon'); }
   if (kind === 'nuclear_censure') check(strikesOf(s, target!).length > 0, 'That nation has not used a nuclear weapon lately');
   if (kind === 'global_vaccination') check(Object.keys(worldOf(s).epidemic?.cases ?? {}).length > 0, 'There is no epidemic to fight');
-  const p: Proposal = { id: newId(s, 'r'), kind, by: pid, target, turn: s.turn, votes: { [pid]: 'yes' }, speeches: [] };
+  check(share === undefined || (kind === 'reserve_currency' && target === pid && ACCORD_SHARES.includes(share)), 'You cannot promise that');
+  const p: Proposal = { ...(share ? { share } : {}), id: newId(s, 'r'), kind, by: pid, target, turn: s.turn, votes: { [pid]: 'yes' }, speeches: [] };
   a.proposals.push(p);
   log(s, `🏛 ${nameOf(s, pid)} tabled a resolution: ${spec.name}${target ? ` (${nameOf(s, target)})` : ''}.`);
 }
@@ -83,6 +84,10 @@ export function vote(s: GameState, pid: string, proposalId: string, v: Vote, spe
     p!.speeches.push({ by: pid, stance: v, text });
   }
 }
+
+/** What the issuer pays a turn (in its own money), and what each of `n` members receives (in `to`'s money). */
+export const accordDue = (host: Player, share = 0) => money(Math.min(Math.max(0, host.res.dev), nominalGdp(host) * share));
+export const accordGain = (host: Player, to: Player, share: number | undefined, n: number) => money((nominalGdp(host) * (share ?? 0)) / Math.max(1, n) * fx(host, to));
 
 /** Weighted tally. A resolution passes with more yes than no, and yes worth at least 40% of all votes in the hall;
  *  a grand one (the reserve currency) needs two thirds of all votes, and nobody can veto it. */
@@ -140,7 +145,8 @@ export function resolveAssembly(s: GameState) {
     if (author) charm(author, 3);
     systemChat(s, `🏛 Resolution adopted: ${what}. ${spec.text}`);
     if (p.kind === 'reserve_currency') a.active = a.active.filter((r) => r.kind !== 'reserve_currency');   // one reserve currency at a time
-    a.active.push({ id: p.id, kind: p.kind, by: p.by, target: p.target, from: s.turn, until: s.turn + spec.turns });
+    a.active.push({ id: p.id, kind: p.kind, by: p.by, target: p.target, from: s.turn, until: s.turn + spec.turns,
+      ...(p.kind === 'reserve_currency' ? { share: p.share ?? 0, members: nations(s).filter((n) => n.id !== p.target && p.votes[n.id] === 'yes').map((n) => n.id) } : {}) });
     adopt(s, p);
   }
   a.proposals = [];
@@ -275,6 +281,13 @@ export function worldTurn(s: GameState) {
       case 'pandemic_preparedness':
         for (const p of all) p.res.dev = money(Math.max(0, p.res.dev - priceOf(p)));
         break;
+      case 'reserve_currency': {
+        const members = all.filter((x) => r.members?.includes(x.id)), due = host ? accordDue(host, r.share) : 0;
+        if (!host || !members.length || due <= 0) break;
+        host.res.dev = money(host.res.dev - due);
+        for (const p of members) p.res.dev = money(p.res.dev + (due / members.length) * fx(host, p));
+        break;
+      }
       case 'development_fund': {
         const sorted = [...all].sort((a, b) => finOf(b).gdp - finOf(a).gdp);
         const half = Math.floor(sorted.length / 2);

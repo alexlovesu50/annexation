@@ -120,7 +120,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'signTreaty': requireAlive(s, pid); return signTreaty(s, pid, a.treatyId, a.signature);
     case 'declineTreaty': return declineTreaty(s, pid, a.treatyId);
     case 'renounceTreaty': requireAlive(s, pid); return renounceTreaty(s, pid, a.treatyId);
-    case 'propose': requireAlive(s, pid); return propose(s, pid, a.kind, a.target);
+    case 'propose': requireAlive(s, pid); return propose(s, pid, a.kind, a.target, a.share);
     case 'vote': requireAlive(s, pid); return vote(s, pid, a.proposalId, a.vote, a.speech);
     case 'openEmbassy': requireAlive(s, pid); return openEmbassy(s, pid, a.nation);
     case 'sendAid': requireAlive(s, pid); return sendAid(s, pid, a.nation, a.dev);

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction } from '../src/shared/engine';
-import { finOf } from '../src/shared/engine/finance';
-import { tally } from '../src/shared/engine/assembly';
+import { finOf, yieldParts } from '../src/shared/engine/finance';
+import { resolveAssembly, tally, worldTurn } from '../src/shared/engine/assembly';
+import { rememberAttack } from '../src/shared/engine/paths';
+import { accordOf } from '../src/shared/engine/worldrules';
+import { judgeResolution } from '../src/shared/bot/diplomacy';
 import { greatPower, hegemony, HOLD_TURNS, standing, trackVictory, victoryProgress } from '../src/shared/engine/victory';
 import type { GameState, Proposal } from '../src/shared/types';
 import { setupTwoPlayer } from './helpers';
@@ -62,6 +65,38 @@ describe('roads to victory need a world power', () => {
     expect(standing(s, a, 'econ')).toBe(true); expect(standing(s, a, 'science')).toBe(false);
     expect(ranked(1)).toBe(3);
     expect(standing(s, a, 'econ')).toBe(false);
+  });
+
+  it('those who vote for a reserve currency share what its issuer promised, borrow cheaper, and are not to be attacked', () => {
+    const s = purchase(), [a, b] = s.players;
+    for (const id of ['p3', 'p4']) s.players.push({ ...structuredClone(b), id, name: id });
+    s.turn = 4;
+    const table = (extra: object) => applyAction(s, a.id, { t: 'propose', kind: 'reserve_currency', target: a.id, ...extra });
+    expect(table({ share: 0.5 }).ok).toBe(false); expect(table({ share: -0.02 }).ok).toBe(false);
+    expect(table({ target: b.id, share: 0.04 }).ok).toBe(false);   // nobody promises another's money
+    const r = table({ share: 0.04 }); if (!r.ok) throw new Error(r.error);
+    const t = r.state, m = t.assembly!.proposals[0]; expect(m.share).toBe(0.04);
+    Object.assign(m.votes, { [b.id]: 'yes', p3: 'yes', p4: 'no' });
+    const [h, x, y, z] = t.players, before = yieldParts(t, x).fair, other = yieldParts(t, z).fair;
+    resolveAssembly(t);
+    expect(accordOf(t)).toMatchObject({ target: h.id, share: 0.04, members: [x.id, 'p3'] });
+    expect(yieldParts(t, x).fair).toBeLessThan(before); expect(yieldParts(t, z).fair).toBe(other);
+    for (const q of t.players) q.res.dev = 100;
+    worldTurn(t);
+    const [ph, px, py, pz] = t.players.map((q) => q.res.dev);
+    expect(px).toBe(py); expect(px).toBeGreaterThan(pz); expect(ph).toBeLessThan(pz);
+    expect(px - pz).toBeCloseTo((pz - ph) / 2, 0);
+    // attacking the issuer costs a member its place; the issuer attacking a member ends it all
+    rememberAttack(t, 'p3', h.id);
+    expect(accordOf(t)!.members).toEqual([x.id]);
+    rememberAttack(t, h.id, z.id); expect(accordOf(t)).toBeDefined();   // not a member
+    rememberAttack(t, h.id, x.id); expect(accordOf(t)).toBeUndefined();
+    expect(hegemony(t, h).reserve).toBe(false);
+  });
+  it('an AI is likelier to vote for a rival\'s money that pays', () => {
+    const s = purchase(), [a, b] = s.players; b.isBot = true;
+    const v = (share: number) => judgeResolution(s, b, { kind: 'reserve_currency', by: a.id, target: a.id, share, votes: {} });
+    expect(v(0.02)).toBeGreaterThan(v(0)); expect(v(0.04)).toBeGreaterThan(v(0.02));
   });
 
   it('military supremacy needs battles fought and an 80% win rate', () => {

@@ -360,6 +360,8 @@ export const ROWS: Row[] = [
   ["🏛 {A} tabled a resolution: {R}.", "🏛 {A}이(가) 결의안을 냈어요: {R}."],
   ["🏛 {A} tabled a resolution: {R} ({B}).", "🏛 {A}이(가) 결의안을 냈어요: {R}({B})."],
   ["🏛 The Assembly rejected {R}: {#y} for, {#n} against.", "🏛 세계 회의 부결: {R}. 찬성 {#y}, 반대 {#n}."],
+  ["🏛 {A} attacked {B}, a member of its currency accord: its money is no longer the reserve currency.", "🏛 {A}이(가) 통화 협정 회원인 {B}을(를) 공격했어요. {A}의 돈은 이제 기축통화가 아니에요."],
+  ["🏛 {A} attacked {B} and is out of its currency accord.", "🏛 {A}이(가) {B}을(를) 공격해 통화 협정에서 빠졌어요."],
   ["🏛 The Assembly adopted {R}: {#y} for, {#n} against.", "🏛 세계 회의 가결: {R}. 찬성 {#y}, 반대 {#n}."],
   ["🏛 The Assembly rejected {R} ({B}): {#y} for, {#n} against.", "🏛 세계 회의 부결: {R}({B}). 찬성 {#y}, 반대 {#n}."],
   ["🏛 The Assembly adopted {R} ({B}): {#y} for, {#n} against.", "🏛 세계 회의 가결: {R}({B}). 찬성 {#y}, 반대 {#n}."],

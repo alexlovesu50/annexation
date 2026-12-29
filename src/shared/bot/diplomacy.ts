@@ -2,12 +2,12 @@
  *  vote by self-interest and friendship (with a short speech), open embassies, send aid, denounce rivals
  *  and commission great works. */
 import { worksLeft } from '../paths';
-import { onCouncil, strikesOf, struckFirst } from '../engine/assembly';
+import { accordGain, onCouncil, strikesOf, struckFirst } from '../engine/assembly';
 import { hegemony } from '../engine/victory';
 import type { Action, ArtKind, BotStyle, GameState, Player, Proposal, ResolutionKind, Vote } from '../types';
 import { has } from '../tech';
 import { canPay, priceOf } from '../engine/helpers';
-import { finOf, stabilityOf } from '../engine/finance';
+import { debtOf, finOf, nominalGdp, stabilityOf } from '../engine/finance';
 import { sessionOpen, embassyCost, worldOf, assemblyOf } from '../engine/assembly';
 import { ART, ART_ORDER, RESOLUTIONS, artCost, allied, hasEmbassy, inForce, relationOf } from '../engine/worldrules';
 import { memoryOf, strength, styleOf, whim } from './personality';
@@ -20,7 +20,7 @@ const goesNuclear = (s: GameState, id: string) => hasNukes(s, id) || (s.players.
 const hasNukes = (s: GameState, id: string) => Object.values(s.nukes).some((n) => n.owner === id);
 
 /** How much this AI likes a resolution (positive: vote yes). */
-export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind' | 'by' | 'target'>): number {
+export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind' | 'by' | 'target'> & Partial<Pick<Proposal, 'share' | 'votes'>>): number {
   const st = styleOf(p);
   const pick = (m: Partial<Record<BotStyle, number>>, d = 0) => m[st] ?? d;
   const w = worldOf(s);
@@ -71,8 +71,11 @@ export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind
       const lead = alive(s).every((x) => finOf(x).gdp <= finOf(s.players.find((y) => y.id === t)!).gdp);
       const h = hegemony(s, s.players.find((y) => y.id === t)!);
       const marks = [h.lowestYield, h.topIndex, h.held].filter(Boolean).length;
-      v = (relationOf(s, me, t!) - 35) / 12 + (allied(s, me, t!) ? 2 : 0) + (lead ? 0.6 : -0.6)
+      v = (relationOf(s, me, t!) - 28) / 12 + (allied(s, me, t!) ? 2 : 0) + (lead ? 0.6 : -0.6)
         + pick({ merchant: 0.6, neutral: 0.3, expansionist: -0.8, dictator: -1.2 }) - (marks >= 3 && !allied(s, me, t!) ? 1.5 : 0);
+      // what a yes brings: a share of the issuer's output, cheaper loans, and its word not to attack
+      const issuer = s.players.find((y) => y.id === t)!, sharers = alive(s).filter((x) => x.id !== t && x.id !== me && r.votes?.[x.id] === 'yes').length + 1;
+      v += Math.min(2.5, (120 * accordGain(issuer, p, r.share, sharers)) / nominalGdp(p)) + (debtOf(p) > 0 ? 0.4 : 0.1) + (strength(s, t!) > strength(s, me) ? 0.3 : 0);
       break;
     }
     case 'nuclear_test_ban': v = (hasNukes(s, me) ? -2 : 0.8) + pick({ neutral: 1.8, merchant: 0.8, dictator: -2, expansionist: -0.6 }); break;
@@ -124,12 +127,12 @@ function voteAction(s: GameState, p: Player): Action | null {
 }
 
 /** What this AI would table this session (null: nothing). */
-function proposalFor(s: GameState, p: Player): { kind: ResolutionKind; target?: string } | null {
+function proposalFor(s: GameState, p: Player): { kind: ResolutionKind; target?: string; share?: number } | null {
   const st = styleOf(p);
   const w = worldOf(s);
   const others = alive(s).filter((x) => x.id !== p.id);
   const foe = others.find((o) => attackedBy(s, p, o.id) || memoryOf(p).enemy === o.id);
-  const ideas: { kind: ResolutionKind; target?: string }[] = [];
+  const ideas: { kind: ResolutionKind; target?: string; share?: number }[] = [];
   if (w.epidemic) ideas.push({ kind: 'global_vaccination' });
   if (w.pollution > 45 && st !== 'dictator') ideas.push({ kind: 'climate_accord' }, { kind: 'reforestation' });
   if (foe) {
@@ -151,7 +154,7 @@ function proposalFor(s: GameState, p: Player): { kind: ResolutionKind; target?: 
   // a nation without a Council seat asks for one
   if (s.assembly?.council && !onCouncil(s, p.id) && !inForce(s, 'nuclear_censure', p.id)) ideas.unshift({ kind: 'council_seat', target: p.id });
   // a nation with most of the marks of financial hegemony asks the world to adopt its money
-  { const h = hegemony(s, p); if ([h.lowestYield, h.topIndex, h.held].filter(Boolean).length >= 2 && !inForce(s, 'reserve_currency', p.id)) ideas.unshift({ kind: 'reserve_currency', target: p.id }); }
+  { const h = hegemony(s, p); if ([h.lowestYield, h.topIndex, h.held].filter(Boolean).length >= 2 && !inForce(s, 'reserve_currency', p.id)) ideas.unshift({ kind: 'reserve_currency', target: p.id, share: st === 'merchant' || st === 'neutral' ? 0.04 : st === 'dictator' ? 0 : 0.02 }); }
   const a = assemblyOf(s);
   return ideas.find((i) => !inForce(s, i.kind, i.target) && !a.proposals.some((x) => x.kind === i.kind && x.target === i.target)
     && (i.kind !== 'global_vaccination' || !!w.epidemic) && judgeResolution(s, p, { ...i, by: p.id }) > 0.5) ?? null;
@@ -170,7 +173,7 @@ export function diplomacyAction(s: GameState, p: Player, threatened: boolean, st
   const st = styleOf(p);
   if (sessionOpen(s) && !assemblyOf(s).proposals.some((x) => x.by === p.id) && whim(p.id, s.turn, 'table') < 0.7) {
     const idea = proposalFor(s, p);
-    if (idea) return { t: 'propose', kind: idea.kind, target: idea.target };
+    if (idea) return { t: 'propose', kind: idea.kind, target: idea.target, share: idea.share };
   }
   if (threatened) return null;
   const px = priceOf(p);

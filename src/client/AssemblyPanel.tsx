@@ -4,10 +4,14 @@ import { Talks } from './Talks';
 import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player, Proposal, ResolutionKind, Vote } from '../shared/types';
-import { COUNCIL_FROM, SESSION_EVERY, councilOf, embassyCost, nextSession, sessionOpen, strikesOf, tally } from '../shared/engine/assembly';
+import { accordGain, COUNCIL_FROM, SESSION_EVERY, councilOf, embassyCost, nextSession, sessionOpen, strikesOf, tally } from '../shared/engine/assembly';
 import {
-  FIELD_NAME, RESOLUTIONS, RESOLUTION_ORDER, hasEmbassy, inForce, influenceOf, relationLabel, relationOf, sanctioned, votesOf, type Field,
+  ACCORD_SHARES, FIELD_NAME, RESOLUTIONS, RESOLUTION_ORDER, hasEmbassy, inForce, influenceOf, relationLabel, relationOf, sanctioned, votesOf, type Field,
 } from '../shared/engine/worldrules';
+import { hegemony } from '../shared/engine/victory';
+import { nominalGdp } from '../shared/engine/finance';
+import { Glide } from './motion';
+import { bare, say, type M } from './guide/say';
 import { act } from './net';
 import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
@@ -68,6 +72,7 @@ function Session({ s, p }: { s: GameState; p: Player }) {
             <span>{FIELD_ICON[RESOLUTIONS[r.kind].field]}</span>
             <span className="grow"><span>{RESOLUTIONS[r.kind].name}</span>{r.target ? ` · ${nameOf(s, r.target)}` : ''}</span>
             <span className="muted">{`until turn ${r.until}`}</span>
+            {r.members && <small className="accord-in" data-notr>{r.members.length ? say(A.members, { x: r.members.map((id) => bare(nameOf(s, id))).join(', ') }) : say(A.alone)}{r.share ? ` · ${r.share * 100}%` : ''}</small>}
           </div>))}
       </>}
     </div>
@@ -90,7 +95,8 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
       {spec.grand && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; nobody can veto it.'}</div>}
       {spec.veto && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; a permanent member can veto it.'}{t.vetoedBy?.length ? <b className="bad"> ⛔ {'Veto'}: {t.vetoedBy.map((id) => nameOf(s, id)).join(', ')}</b> : null}</div>}
       {spec.judged && <div className="muted" style={{ fontSize: 11.5 }}>{accused ? 'You stand accused: you may speak, but you have no vote.' : 'Needs two thirds of the votes of the other nations; nobody can veto it.'}</div>}
-      <div className="muted" style={{ fontSize: 12 }}><span>{m.by === 'assembly' ? 'Tabled by the Assembly itself.' : `Tabled by ${nameOf(s, m.by)}.`}</span> <span>{spec.text}</span></div>
+      <div className="muted" style={{ fontSize: 12 }}><span>{m.by === 'assembly' ? 'Tabled by the Assembly itself.' : `Tabled by ${nameOf(s, m.by)}.`}</span>{m.kind !== 'reserve_currency' && <> <span>{spec.text}</span></>}</div>
+      {m.kind === 'reserve_currency' && <Accord s={s} p={p} m={m} />}
       <div className="votes">
         {nations(s).map((n) => {
           const v = m.votes[n.id];
@@ -112,15 +118,46 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
   );
 }
 
+const num = (x: number) => (Math.round(x * 10) / 10).toString();
+const A: Record<string, M> = {
+  offer: ['What you promise those who vote for it, each turn', '찬성한 나라에 매 턴 나눠 줄 몫', 'Что вы обещаете проголосовавшим «за» каждый ход', '每回合分给赞成国的份额'], none: ['Nothing', '없음', 'Ничего', '无'],
+  cost: ['About {x} money a turn, shared among them for 12 turns.', '12턴 동안 매 턴 약 {x}을 찬성한 나라들이 나눠 받아요.', 'Около {x} денег за ход на всех, 12 ходов.', '12 回合内每回合约 {x} 资金，由赞成国平分。'],
+  free: ['They only borrow cheaper. Rivals will want more than that.', '국채 금리만 낮아져요. 경쟁국은 더 바랄 거예요.', 'Им лишь дешевле занимать. Соперники захотят большего.', '他们只能更便宜地借款。竞争对手会要求更多。'],
+  yes: ['If you vote for it', '찬성하면', 'Если вы «за»', '若赞成'], no: ['If you do not', '찬성하지 않으면', 'Если нет', '若不赞成'],
+  gain: ['About +{x} money a turn for 12 turns', '12턴 동안 매 턴 돈 약 +{x}', 'Около +{x} денег за ход, 12 ходов', '12 回合内每回合约 +{x} 资金'],
+  rate: ['Your bonds pay 0.5 points less', '우리 국채 금리 0.5%p 낮아짐', 'Ваши облигации платят на 0,5 пункта меньше', '我国国债利率降低 0.5 个百分点'],
+  safe: ['If {a} attacks you, it loses the reserve currency', '{a}이(가) 우리를 공격하면 기축통화 자격을 잃음', 'Напав на вас, {a} лишится резервной валюты', '{a} 若攻击我国，将失去储备货币地位'],
+  out: ['None of this, even if it passes', '통과돼도 혜택 없음', 'Ничего из этого, даже если примут', '即使通过也没有这些好处'],
+  mark: ['{a} would hold {n} of 4 marks of economic hegemony', '통과되면 {a}의 경제 승리 조건은 4개 중 {n}개', 'У {a} станет {n} из 4 признаков экономической гегемонии', '通过后，{a} 将满足经济霸权 4 项中的 {n} 项'],
+  yours: ['You promised {x} money a turn to those who vote for it.', '찬성한 나라들에 매 턴 {x}을 나눠 주기로 했어요.', 'Вы обещали проголосовавшим «за» {x} денег за ход.', '你承诺每回合向赞成国分发 {x} 资金。'],
+  bare: ['You promised no money: the others gain only cheaper loans.', '돈은 약속하지 않았어요. 다른 나라들은 금리 혜택만 받아요.', 'Денег вы не обещали: остальным достанутся лишь дешёвые займы.', '你没有承诺资金：他国只享受低息借款。'],
+  members: ['Members: {x}', '회원: {x}', 'Участники: {x}', '成员：{x}'], alone: ['No members', '회원 없음', 'Участников нет', '无成员'],
+};
+/** Why vote for a rival's money: what a yes brings this nation, and what it gives away. */
+function Accord({ s, p, m }: { s: GameState; p: Player; m: Proposal }) {
+  const host = s.players.find((x) => x.id === m.target);
+  if (!host) return null;
+  if (host.id === p.id) return <div className="accord" data-notr><small>{m.share ? say(A.yours, { x: num(nominalGdp(p) * m.share) }) : say(A.bare)}</small></div>;
+  const a = bare(host.name), h = hegemony(s, host), n = [h.lowestYield, h.topIndex, h.held].filter(Boolean).length + 1;
+  const sharers = nations(s).filter((x) => x.id !== host.id && x.id !== p.id && m.votes[x.id] === 'yes').length + 1;
+  return (
+    <div className="accord ballotwhy" data-notr>
+      <div><b className="good">{say(A.yes)}</b><ul>{!!m.share && <li>{say(A.gain, { x: num(accordGain(host, p, m.share, sharers)) })}</li>}<li>{say(A.rate)}</li><li>{say(A.safe, { a })}</li></ul></div>
+      <div><b>{say(A.no)}</b><ul><li>{say(A.out)}</li></ul></div>
+      <small>⚖ {say(A.mark, { a, n })}</small>
+    </div>
+  );
+}
+
 function Table({ s, p }: { s: GameState; p: Player }) {
   const [kind, setKind] = useState<ResolutionKind>('free_trade');
   const spec = RESOLUTIONS[kind];
   const others = nations(s).filter((x) => x.id !== p.id);
   const guilty = others.filter((x) => strikesOf(s, x.id).length > 0);
   const choices = kind === 'nuclear_censure' ? guilty : spec.target === 'host' ? nations(s) : others;
-  const [target, setTarget] = useState<string>('');
+  const [target, setTarget] = useState<string>(''), [share, setShare] = useState(ACCORD_SHARES[1]);
   const tgt = spec.target ? (choices.some((x) => x.id === target) ? target : choices[0]?.id) : undefined;
-  const fields = Object.keys(FIELD_NAME) as Field[];
+  const fields = Object.keys(FIELD_NAME) as Field[], offer = kind === 'reserve_currency' && tgt === p.id;
   return (
     <div className="motion table">
       <div className="subhead">Table a resolution</div>
@@ -134,8 +171,13 @@ function Table({ s, p }: { s: GameState; p: Player }) {
         {spec.target && <select value={tgt} onChange={(e) => setTarget(e.target.value)}>
           {choices.map((x) => <option key={x.id} value={x.id}>{x.id === p.id ? `${x.name} (yours)` : x.name}</option>)}
         </select>}
-        <button className="small primary" disabled={inForce(s, kind, tgt)} data-why={'Already in force'} onClick={() => act({ t: 'propose', kind, target: tgt })}>Table</button>
+        <button className="small primary" disabled={inForce(s, kind, tgt)} data-why={'Already in force'} onClick={() => act({ t: 'propose', kind, target: tgt, ...(offer ? { share } : {}) })}>Table</button>
       </div>
+      {offer && <div className="accord" data-notr>
+        <b>{say(A.offer)}</b>
+        <Glide className="seg">{ACCORD_SHARES.map((x) => <button key={x} className={share === x ? 'on' : ''} onClick={() => setShare(x)}>{x ? `${x * 100}%` : say(A.none)}</button>)}</Glide>
+        <small>{share ? say(A.cost, { x: num(nominalGdp(p) * share) }) : say(A.free)}</small>
+      </div>}
       <div className="muted" style={{ fontSize: 12 }}><span>{spec.text}</span> <span>{`Lasts ${spec.turns} turn${spec.turns > 1 ? 's' : ''}.`}</span></div>
     </div>
   );

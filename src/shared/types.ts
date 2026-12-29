@@ -511,8 +511,9 @@ export type ResolutionKind =
   | 'reserve_currency' | 'council_seat' | 'nuclear_censure';
 export type Vote = 'yes' | 'no' | 'abstain';
 export interface Speech { by: string; stance: Vote; text: string }
-export interface Proposal { id: string; kind: ResolutionKind; by: string; target?: string; turn: number; votes: Record<string, Vote>; speeches: Speech[] }
-export interface Resolution { id: string; kind: ResolutionKind; by: string; target?: string; from: number; until: number }
+export interface Proposal { id: string; kind: ResolutionKind; by: string; target?: string; turn: number; votes: Record<string, Vote>; speeches: Speech[]; share?: number }
+/** share, members: a reserve currency's accord. The issuer pays that part of its output each turn to the nations that voted for it. */
+export interface Resolution { id: string; kind: ResolutionKind; by: string; target?: string; from: number; until: number; share?: number; members?: string[] }
 export interface AssemblyRecord { turn: number; kind: ResolutionKind; by: string; target?: string; passed: boolean; yes: number; no: number }
 export interface Assembly { proposals: Proposal[]; active: Resolution[]; history: AssemblyRecord[]; council?: string[];   // council: permanent Security Council members
   strikes?: { by: string; victim?: string; turn: number; tabled?: boolean }[] }   // nuclear weapons used in anger
@@ -667,7 +668,7 @@ export type Action =
   | { t: 'divest'; nation: string; shares: number }
   | { t: 'creditSupport'; dev: number }
   | { t: 'quantitativeEasing'; amount: number }
-  | { t: 'propose'; kind: ResolutionKind; target?: string }
+  | { t: 'propose'; kind: ResolutionKind; target?: string; share?: number }
   | { t: 'vote'; proposalId: string; vote: Vote; speech?: string }
   | { t: 'openEmbassy'; nation: string }
   | { t: 'sendAid'; nation: string; dev: number }

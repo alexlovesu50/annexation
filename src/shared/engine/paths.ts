@@ -6,7 +6,7 @@ import { activeHumans, check, getPlayer, log, money, nameOf, news, systemChat, u
 import { brokePeace } from './leader';
 import { milPower } from './victory';
 import { deed } from './annals';
-import { adjustRelation, alliesOf } from './worldrules';
+import { accordOf, adjustRelation, alliesOf } from './worldrules';
 
 export function choosePath(s: GameState, pid: string, path: PathId) {
   check(s.phase.startsWith('econ_'), 'A national path is chosen in the economic phase');
@@ -47,6 +47,19 @@ export function pathTurn(s: GameState) {
   if (s.turn === PATH_FROM) systemChat(s, '🧭 Your nation can now choose its path: open the Nation tab.', activeHumans(s).filter((p) => !p.isBot && !p.path).map((p) => p.id));
 }
 
+/** A reserve currency rests on trust: its issuer may not attack a member, nor a member the issuer. */
+function breakAccord(s: GameState, attacker: string, victim: string) {
+  const r = accordOf(s);
+  if (r?.target === attacker && r.members?.includes(victim)) {
+    s.assembly!.active = s.assembly!.active.filter((x) => x !== r);
+    const t = `🏛 ${nameOf(s, attacker)} attacked ${nameOf(s, victim)}, a member of its currency accord: its money is no longer the reserve currency.`;
+    log(s, t); systemChat(s, t);
+  } else if (r?.target === victim && r.members?.includes(attacker)) {
+    r.members = r.members.filter((x) => x !== attacker);
+    log(s, `🏛 ${nameOf(s, attacker)} attacked ${nameOf(s, victim)} and is out of its currency accord.`);
+  }
+}
+
 /** Remember who attacked whom: a trading neutral may only strike back. */
 export function rememberAttack(s: GameState, attacker: string, victim: string) {
   const v = s.players.find((p) => p.id === victim);
@@ -56,6 +69,7 @@ export function rememberAttack(s: GameState, attacker: string, victim: string) {
     // striking right after tearing up a treaty with them is remembered as treachery
     if ((v.attackedBy?.[attacker] ?? -99) < s.turn - 3 && s.treaties?.some((t) => t.ended?.how === 'renounced' && t.ended.by === attacker && s.turn - t.ended.turn <= 3 && t.parties.includes(victim))) deed(s, attacker, 'betrayed');
     if (a) brokePeace(s, a, victim);
+    breakAccord(s, attacker, victim);
     (v.attackedBy ??= {})[attacker] = s.turn;
   }
 }
