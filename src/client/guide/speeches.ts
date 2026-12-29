@@ -1,5 +1,5 @@
 /** What the leader reads from the teleprompter, by audience and subject. {me} is the nation. */
-import type { SpeechStage, SpeechTheme } from '../../shared/types';
+import type { PledgeKind, SpeechStage, SpeechTheme } from '../../shared/types';
 import type { M } from './say';
 
 export const HELLO: Record<SpeechStage, M> = {
@@ -55,4 +55,13 @@ export const LINES: Record<SpeechStage, Record<SpeechTheme, M[]>> = {
 export const BYE: Record<SpeechStage, M> = {
   home: ['Thank you, and good night.', '고맙습니다. 편안한 밤 되십시오.', 'Спасибо, и доброй ночи.', '谢谢大家，晚安。'],
   world: ['Thank you.', '경청해 주셔서 감사합니다.', 'Благодарю за внимание.', '谢谢各位。'],
+};
+/** The promise, said aloud. */
+export const VOW: Record<PledgeKind, M> = {
+  food: ['I give you my word: within a year, nobody in this country will go to bed hungry.', '약속드립니다. 1년 안에, 이 나라에서 굶고 잠드는 사람이 없게 하겠습니다.', 'Даю слово: через год в нашей стране никто не ляжет спать голодным.', '我向大家承诺：一年之内，这个国家不会再有人饿着肚子入睡。'],
+  prices: ['I give you my word: within a year, prices will be under control.', '약속드립니다. 1년 안에 물가를 잡겠습니다.', 'Даю слово: через год цены будут под контролем.', '我向大家承诺：一年之内，稳住物价。'],
+  growth: ['I give you my word: a year from now, this economy will stand taller than today.', '약속드립니다. 1년 뒤 우리 경제는 오늘보다 더 커져 있을 것입니다.', 'Даю слово: через год наша экономика будет больше, чем сегодня.', '我向大家承诺：一年之后，我们的经济会比今天更强大。'],
+  power: ['I give you my word: within a year, the lights will stay on in every home.', '약속드립니다. 1년 안에, 어느 집도 불이 꺼지지 않게 하겠습니다.', 'Даю слово: через год свет не погаснет ни в одном доме.', '我向大家承诺：一年之内，让每个家庭灯火长明。'],
+  homes: ['I give you my word: within a year, new cities will stand where there are fields today.', '약속드립니다. 1년 안에, 오늘의 빈 들에 새 도시를 세우겠습니다.', 'Даю слово: через год там, где сегодня поля, встанут новые города.', '我向大家承诺：一年之内，在今天的旷野上建起新的城市。'],
+  peace: ['I give you my word: we will not be the first to attack anyone.', '약속드립니다. 우리가 먼저 누군가를 공격하는 일은 없을 것입니다.', 'Даю слово: мы ни на кого не нападём первыми.', '我向大家承诺：我们绝不首先攻击任何人。'],
 };

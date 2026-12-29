@@ -8,13 +8,15 @@ import { KEPT } from './revive';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TILES } from '../shared/map';
-import type { MissileKind, GameState, NewsItem, Party, Player } from '../shared/types';
+import type { MissileKind, GameState, NewsItem, Party, Player, SpeechStage, SpeechTheme } from '../shared/types';
 import { activeHumans } from '../shared/engine/helpers';
 import { relationOf } from '../shared/engine/worldrules';
 import { L, getLang, placeName, t as tr, type Lang } from './i18n';
 import { useBack } from './back';
 import { adFor } from './ads';
-import { say } from './guide/say';
+import { say, type M } from './guide/say';
+import { LINES } from './guide/speeches';
+import { PersonButton } from './Safety';
 import { SECTION, deskOf, factOf, hash, people, reactionOf, sectionOf, type Section } from './newsText';
 
 type Lean = 'left' | 'right' | 'centre' | 'state';
@@ -148,7 +150,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       self: pick(c, { h: `${A} vows to stand on its own` }, { h: `${A}, 자립 선언` }),
     } as Record<string, ReturnType<typeof pick>>)[it.tag ?? 'self'];
     case 'speech': {
-      const world = (it.tag ?? '').startsWith('world'), great = (it.n ?? 50) >= 75;
+      const world = (it.tag ?? '').startsWith('world'), great = (it.n ?? 50) >= 70;
       if (world) return pick(c, { h: us ? 'Our leader speaks to the world' : `${A} takes the floor at the World Assembly` }, { h: us ? '우리 지도자, 세계 앞에 서다' : `${A} 지도자, 세계 총회 연설` });
       if (us) return great ? pick(c, { h: 'A speech to remember', d: 'Crowds stayed in the square long after the broadcast.' }, { h: '오래 남을 연설', d: '방송이 끝난 뒤에도 광장의 인파는 흩어지지 않았다.' })
         : pick(c, { h: 'The leader addresses the nation' }, { h: '지도자, 대국민 연설' });
@@ -342,6 +344,11 @@ function Graph({ pts, first }: { pts: number[]; first?: number }) {
   );
 }
 
+const LETTER: Record<'title' | 'home' | 'world', M> = {
+  title: ['Statements', '성명', 'Заявления', '声明'],
+  home: ['The leader of {x}, to the nation', '{x} 지도자가 국민에게', 'Лидер страны {x} — народу', '{x} 领导人致国民'],
+  world: ['The leader of {x}, to the World Assembly', '{x} 지도자가 세계 총회에', 'Лидер страны {x} — Всемирной ассамблее', '{x} 领导人致世界大会'],
+};
 type Story = { it: NewsItem; h: H; ang: Angle; score: number };
 
 /** One issue of one paper, laid out as a front page. It fits itself to the width it is given. */
@@ -352,7 +359,7 @@ function FrontPage({ s, me, paper, issue }: { s: GameState; me: string; paper: P
   const place = (t?: number) => (t === undefined ? '' : placeName(TILES[t].name, lang));
   const c: Ctx = { s, paper, home, lang, name, place };
   const latest = issue === s.turn;
-  const stories = (s.news ?? []).filter((it) => it.turn <= issue && it.turn >= issue - 1).map((it): Story | null => {
+  const stories = (s.news ?? []).filter((it) => it.turn <= issue && it.turn >= issue - 1 && it.kind !== 'statement').map((it): Story | null => {
     const ang = angleFor(c, it);
     if (ang === null) return null;
     const h = write(c, it, ang);
@@ -368,6 +375,12 @@ function FrontPage({ s, me, paper, issue }: { s: GameState; me: string; paper: P
   const sections = (['war', 'politics', 'economy', 'society'] as Section[]).map((k) => ({ k, list: left.filter((x) => sectionOf(x.it) === k).slice(0, 4) })).filter((x) => x.list.length > 0);
   const inSections = new Set(sections.flatMap((x) => x.list));
   const briefs = left.filter((x) => !inSections.has(x)).slice(0, 6);
+
+  // what leaders put in writing, word for word: a ready-made draft is read in one's own language
+  const letters = (s.news ?? []).filter((it) => it.kind === 'statement' && it.turn === issue).map((it) => {
+    const [stage, theme] = (it.tag ?? '').split('.') as [SpeechStage, SpeechTheme];
+    return { it, stage, text: it.text ?? LINES[stage]?.[theme]?.map((m) => say(m)).join(' ') ?? '' };
+  });
 
   const q = home.soc, f = home.fin;
   const shownApproval = paper.lean === 'state' ? Math.max(q?.approval ?? 50, 72) : q?.approval ?? 50;
@@ -426,6 +439,8 @@ function FrontPage({ s, me, paper, issue }: { s: GameState; me: string; paper: P
             </section>))}</div>}
         </div>
         <aside className="fp-rail">
+          {letters.length > 0 && <section className="fp-letters"><h5>{say(LETTER.title)}</h5>{letters.map(({ it, stage, text }) => (
+            <div key={it.a}><p>{text}</p><small>{say(stage === 'world' ? LETTER.world : LETTER.home, { x: name(it.a) })}{it.text && <PersonButton s={s} me={me} id={it.a} />}</small></div>))}</section>}
           <section className="fp-ed"><h5>{L('Editorial', '사설')}</h5><p>{editorial(c)}</p></section>
           {latest && <section className="fp-fig"><h5>{L('The figures', '오늘의 지표')}</h5>
             {shares.length > 2 && <figure><Graph pts={shares.slice(-16)} first={Math.max(1, s.turn - Math.min(16, shares.length) + 1)} /><figcaption>{L('Share index', '주가지수')}</figcaption></figure>}

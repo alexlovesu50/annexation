@@ -9,7 +9,7 @@ export const REASONS = ['abuse', 'hate', 'sexual', 'spam', 'name', 'other'] as c
 export interface Report { id: string; at: number; room: string; by: string; about: string; reason: string; note: string; message?: string; recent: string[] }
 const KEEP_MS = 90 * 86_400_000, MAX = 1000;
 
-/** What a report holds: the server's own copy of the messages, so nobody can make up what someone else said. */
+/** What a report holds: the server's own copy of the messages and written statements, so nobody can make up what someone else said. */
 export function reportFrom(s: GameState, by: string, a: Record<string, unknown>): Omit<Report, 'id' | 'at'> | null {
   const them = s.players.find((p) => p.id === a.about), me = s.players.find((p) => p.id === by);
   if (!me || !them || them === me || them.isBot || them.isIndependent) return null;
@@ -17,7 +17,7 @@ export function reportFrom(s: GameState, by: string, a: Record<string, unknown>)
   const theirs = s.chat.filter((m) => m.from === them.id && (!m.to || m.to.includes(by)));
   const message = theirs.find((m) => m.id === a.messageId)?.text;
   return { room: s.id, by: me.name, about: them.name, reason: a.reason as string, note: typeof a.note === 'string' ? a.note.trim().slice(0, 300) : '',
-    ...(message ? { message } : {}), recent: theirs.slice(-10).map((m) => m.text) };
+    ...(message ? { message } : {}), recent: [...theirs.slice(-10).map((m) => m.text), ...(s.news ?? []).flatMap((n) => (n.a === them.id && n.text ? [`[statement] ${n.text}`] : [])).slice(-4)] };
 }
 
 export function createReports(file: string) {

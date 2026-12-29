@@ -19,6 +19,7 @@ export function erasePerson(s: GameState, pid: string): boolean {
   s.chat = s.chat.map((m) => (m.from === pid ? { ...m, text: REMOVED_TEXT } : { ...m, text: scrub(m.text) }));
   s.log = s.log.map(scrub);
   for (const r of s.assembly?.proposals ?? []) r.speeches = r.speeches.filter((x) => x.by !== pid);
+  if (s.news) s.news = s.news.filter((n) => !(n.text && n.a === pid));
   for (const t of s.treaties ?? []) t.signatures = t.signatures.map((x) => (x.by === pid ? { by: pid, turn: x.turn, method: 'typed' as const, text: FORMER } : x));
   if (s.phase === 'lobby') {
     s.players = s.players.filter((x) => x !== p);
@@ -36,5 +37,6 @@ export function hideBlocked(s: GameState, blocked: string[] | undefined): GameSt
   if (!blocked?.length) return s;
   const out = new Set(blocked);
   return { ...s, blocked, chat: s.chat.filter((m) => !out.has(m.from)),
+    ...(s.news ? { news: s.news.filter((n) => !(n.text && out.has(n.a))) } : {}),
     ...(s.assembly ? { assembly: { ...s.assembly, proposals: s.assembly.proposals.map((r) => ({ ...r, speeches: r.speeches.filter((x) => !out.has(x.by)) })) } } : {}) };
 }

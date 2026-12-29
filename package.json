@@ -1,6 +1,6 @@
 {
   "name": "annexation-online",
-  "version": "7.31.3",
+  "version": "7.32.0",
   "securityPatch": "2026-12-23",
   "private": true,
   "type": "module",

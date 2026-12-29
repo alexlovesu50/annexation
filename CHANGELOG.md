@@ -12,6 +12,10 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.32 — Speeches and statements (2026-12-29)
+- **7.32.0**: A leader can put a position in writing instead of speaking: to the nation, or to the World Assembly while it is in session. Players use their own words or a ready-made draft, and the text is printed in the newspapers for every nation. A written statement brings about half the approval of a middling speech, hardly any charm, and moves relations and stability less than a speech does. Going back on it also costs half as much. It takes the place of the spokesperson, and a leader gives one speech or statement a turn.
+  Speeches are judged more strictly. Clear pronunciation now counts, one weak side pulls the whole speech down, and what is said counts too: whether the subject is what people worry about, whether the speech holds a promise they want, whether earlier promises were kept, and whether they have heard it all lately. A promise can be made in the speech itself. AI leaders' speeches are unchanged.
+
 ## 7.31 — Taxes (2026-12-28)
 - **7.31.3**: A call for negotiation can be taken back by the player who made it, and it lapses at the end of the turn or when that player's nation falls. In a game with only AI nations there is nobody to agree to one, so it can no longer be made there; trades and messages reach them at any time.
 - **7.31.2**: Sales and food taxes follow household loans: each point their growth stands above the usual 1% a quarter brings in 3% more at the next income, and each point below 3% less, up to 15% either way.

@@ -324,12 +324,14 @@ export type PledgeKind = 'food' | 'prices' | 'growth' | 'power' | 'homes' | 'pea
 export interface Pledge { kind: PledgeKind; turn: number; due: number; goal: number; held?: number; want?: boolean }
 export interface Leader {
   charm: number;                       // 0-100, 50 = average
-  speeches?: { turn: number; theme: SpeechTheme; stage: SpeechStage; score: number; live?: boolean; approval: number; charm: number }[];
+  speeches?: { turn: number; theme: SpeechTheme; stage: SpeechStage; score: number; live?: boolean; written?: boolean; approval: number; charm: number }[];
   visited?: number; visits?: Record<string, number>;   // turn of the last state visit, and of the last one to each nation
   pledges?: Pledge[];
   record?: { kind: PledgeKind; turn: number; kept: boolean }[];
   calm?: number;                       // turn of the last call for peace
+  mild?: boolean;                      // that call was only written: going back on it costs half
   boast?: number;                      // turn of the last promise of better days
+  boastMild?: boolean;
 }
 export type SpyOp = 'network' | 'watch' | 'steal_tech' | 'sabotage' | 'meddle' | 'cyber_bank' | 'cyber_grid' | 'cyber_air';
 /** What an operation brought home, kept for the intelligence tab. */
@@ -349,6 +351,7 @@ export interface Crisis { id: string; kind: CrisisKind; turn: number; nations: s
 /** A story for the newspapers: who, what, and whether it is good (+) or bad (−) news for the subject. */
 export interface NewsItem {
   turn: number; kind: string; a: string; b?: string; n?: number; m?: number; tone: number; tile?: number; tag?: string;
+  text?: string;   // the author's own words (a written statement)
 }
 
 export type Sector = 'agri' | 'energy' | 'industry' | 'defense' | 'tech' | 'consumer';
@@ -732,7 +735,8 @@ export type Action =
   | { t: 'setImmigration'; policy: MigrationPolicy }
   | { t: 'setPress'; level: number }
   | { t: 'setMobilisation'; on: boolean }
-  | { t: 'speech'; theme: SpeechTheme; stage: SpeechStage; delivery?: number }
+  | { t: 'statement'; theme: SpeechTheme; stage: SpeechStage; text?: string }   // no text: the ready-made draft, which everyone reads in their own language
+  | { t: 'speech'; theme: SpeechTheme; stage: SpeechStage; delivery?: number; pledge?: PledgeKind }
   | { t: 'stateVisit'; nation: string }
   | { t: 'pledge'; kind: PledgeKind }
   | { t: 'setTariff'; nation: string; rate: number }
