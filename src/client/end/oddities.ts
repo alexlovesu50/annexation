@@ -6,7 +6,7 @@ export const ODD: Record<OddityId, { e: string; name: M; line: M }> = {
   rust: { e: '🚀', name: ['Missile collector', '자원 낭비 1등', 'Коллекционер ракет', '资源浪费冠军'],
     line: ['Built missiles and never fired {n} of them. {m} in money, now a home for pigeons.', '미사일 {n}기를 만들어 놓고 끝내 쏘지 않았어요. 돈 {m}어치가 비둘기 집이 됐어요.', 'Построил и не запустил ракет: {n}. Потрачено {m}, теперь там живут голуби.', '造好的导弹有{n}枚始终没发射。花掉的{m}资金，如今成了鸽子窝。'] },
   unloved: { e: '🍅', name: ['Least loved leader', '국민 밉상', 'Самый нелюбимый лидер', '最不受欢迎的领袖'],
-    line: ['Approval sank to {n}% on turn {m}. Even the family voted for someone else.', '{m}턴에 지지도가 {n}%까지 떨어졌어요. 가족도 다른 후보를 찍었대요.', 'Рейтинг упал до {n}% на ходу {m}. Даже семья голосовала за другого.', '第{m}回合支持率跌到{n}%。连家人都把票投给了别人。'] },
+    line: ['Approval sank to {n}% on turn {m}. Even the family voted for someone else.', '{m}턴에 지지율이 {n}%까지 떨어졌어요. 가족도 다른 후보를 찍었대요.', 'Рейтинг упал до {n}% на ходу {m}. Даже семья голосовала за другого.', '第{m}回合支持率跌到{n}%。连家人都把票投给了别人。'] },
   ornament: { e: '☢️', name: ['Most expensive ornaments', '세상에서 제일 비싼 장식품', 'Самые дорогие украшения', '史上最贵摆设'],
     line: ['Nuclear weapons kept for show: {n}. They only ever gathered dust, luckily.', '핵무기 {n}발을 끝까지 장식으로만 뒀어요. 먼지만 쌓여서 다행이에요.', 'Ядерных боеголовок для красоты: {n}. К счастью, на них лишь оседала пыль.', '{n}枚核武器从头到尾只是摆设。幸好只落了灰。'] },
   rockets: { e: '🎆', name: ['Priciest fireworks', '제일 비싼 불꽃놀이', 'Самый дорогой фейерверк', '最贵的烟花秀'],

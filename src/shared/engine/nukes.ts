@@ -136,7 +136,7 @@ export function detonate(s: GameState, tile: number, by: string) {
   if (citiesLost) parts.push(`${citiesLost} cities`);
   if (ts.infra) { ts.infra = Math.floor(ts.infra / 2); parts.push('half the infrastructure'); }
   for (const k of ['grain', 'iron', 'oil'] as const) {
-    if (ts.sources[k] > 0) { ts.sources[k]--; parts.push(`a ${k} source`); break; }
+    if (ts.sources[k] > 0) { ts.sources[k]--; parts.push(`${k === 'grain' ? 'a' : 'an'} ${k} source`); break; }
     if (k === 'oil' && ts.enrichment > 0) { ts.enrichment--; parts.push('an enrichment center'); }
   }
   // units: half of each type of each player, except submarines; bunkers protect up to 4 per bunker

@@ -10,12 +10,12 @@ import { Icon } from './ui-icons';
 const T: Record<string, M> = {
   title: ['My buildings', '내 건축물', 'Мои постройки', '我的建筑'],
   all: ['All', '전체', 'Все', '全部'],
-  hint: ['Pick a kind to mark it on the map. Tap a territory to go there.', '종류를 고르면 지도에 표시돼요. 지역을 누르면 그곳으로 가요.', 'Выберите вид — он отметится на карте. Нажмите на территорию, чтобы перейти.', '选择种类即可在地图上标出，点按地区可前往。'],
-  sum: ['{n} in {t} territories', '{t}개 지역에 {n}개', '{n} на {t} территориях', '{t} 个地区共 {n} 个'],
+  hint: ['Pick a kind to mark it on the map. Tap a territory to go there.', '종류를 고르면 지도에 표시돼요. 영토를 누르면 그곳으로 가요.', 'Выберите вид — он отметится на карте. Нажмите на территорию, чтобы перейти.', '选择种类即可在地图上标出，点按地区可前往。'],
+  sum: ['{n} in {t} territories', '영토 {t}곳에 {n}개', '{n} на {t} территориях', '{t} 个地区共 {n} 个'],
   more: ['Show all ({n})', '모두 보기 ({n})', 'Показать все ({n})', '全部显示（{n}）'],
   less: ['Show fewer', '접기', 'Свернуть', '收起'],
   here: ['Built here', '이곳에 있는 것', 'Что здесь построено', '此处建筑'],
-  shared: ['shared territory', '여러 나라가 함께 있는 지역', 'спорная территория', '多国共处地区'],
+  shared: ['shared territory', '여러 나라가 함께 있는 영토', 'спорная территория', '多国共处地区'],
   capital: ['capital', '수도', 'столица', '首都'],
 };
 export const HOLD_TITLE = T.title;

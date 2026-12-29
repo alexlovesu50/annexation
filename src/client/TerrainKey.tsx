@@ -29,7 +29,7 @@ const W = {
   high: ['Brown lines: one every {n} m of height. Firing from over {h} m higher, {c}% more shots hit and cover helps the target 30% less.', '갈색 선은 높이 {n}m마다 하나예요. {h}m 넘게 높은 곳에서 쏘면 {c}% 더 잘 맞고, 상대의 엄폐 효과가 30% 줄어요.', 'Коричневые линии: через каждые {n} м высоты. С позиции выше цели более чем на {h} м попаданий на {c}% больше, а укрытие цели слабее на 30%.', '棕色线：每 {n} 米高度一条。从高出 {h} 米以上处射击，命中提高 {c}%，目标掩护效果降低 30%。'],
   here: ['{k}, {h} m up', '{k} · 높이 {h}m', '{k}, высота {h} м', '{k} · 高 {h} 米'],
   above: ['{d} m above your unit', '내 부대보다 {d}m 높음', 'на {d} м выше отряда', '比所选部队高 {d} 米'], below: ['{d} m below your unit', '내 부대보다 {d}m 낮음', 'на {d} м ниже отряда', '比所选部队低 {d} 米'],
-  eta: ['Arrives in about {m} min ({r} rounds)', '도착까지 약 {m}분 ({r}라운드)', 'Прибытие примерно через {m} мин (раундов: {r})', '约 {m} 分钟到达（{r} 回合）'],
+  eta: ['Arrives in about {m} min ({r} rounds)', '도착까지 약 {m}분 ({r}라운드)', 'Прибытие примерно через {m} мин (раундов: {r})', '约 {m} 分钟到达（{r} 轮）'],
   none: ['No way there', '갈 수 있는 길이 없어요', 'Туда не пройти', '无法到达'],
   fold: ['Show or hide the table', '표 접기/펴기', 'Свернуть или развернуть таблицу', '收起或展开表格'],
 } satisfies Record<string, M>;

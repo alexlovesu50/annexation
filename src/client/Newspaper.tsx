@@ -69,7 +69,7 @@ const pick = (c: Ctx, en: H, ko: H): H => (c.lang === 'ko' ? ko : c.lang === 'en
 const sgn = (x: number) => (x >= 0 ? '+' : '') + x;
 const OPNAME: Record<string, [string, string]> = {
   network: ['planting agents', '요원 침투'], watch: ['spying on troops', '군사 동향 염탐'], steal_tech: ['stealing technology', '기술 탈취'],
-  sabotage: ['sabotage', '사보타주'], meddle: ['election meddling', '선거 개입'], cyber_bank: ['a bank hack', '은행 해킹'],
+  sabotage: ['sabotage', '파괴 공작'], meddle: ['election meddling', '선거 개입'], cyber_bank: ['a bank hack', '은행 해킹'],
   cyber_grid: ['a grid blackout', '전력망 공격'], cyber_air: ['blinding radars', '레이더 무력화'],
 };
 const CRISIS: Record<string, [string, string]> = {
@@ -98,7 +98,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
     case 'election': {
       const tag = it.tag ?? '';
       if (tag === 'rigged') return us ? pick(c, { h: `People back their leaders with ${n}%`, d: 'A historic show of unity.' }, { h: `국민, ${n}% 압도적 지지`, d: '역사적인 단결의 순간.' })
-        : pick(c, { h: `${A} stages a ${n}% "election"`, d: 'Observers were not admitted.' }, { h: `${A}, ${n}% '선거' 연출`, d: '참관인 출입은 허용되지 않았다.' });
+        : pick(c, { h: `${A} stages a ${n}% "election"`, d: 'Observers were not admitted.' }, { h: `${A}, ${n}% 득표 '요식 선거'`, d: '참관인 출입은 허용되지 않았다.' });
       if (tag.includes('>')) {
         const [was, now] = tag.split('>');
         if (us && ang === 'up') return pick(c, { h: `A new dawn: ${lx(PARTYN, now)} government takes office`, d: `Voters turned out the ${lx(PARTYN, was)} government (${n}%).` }, { h: `새 시대 개막: ${lx(PARTYN, now)} 정부 출범`, d: `유권자들이 ${lx(PARTYN, was)} 정부를 심판했다 (${n}%).` });
@@ -139,7 +139,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       return us && c.paper.lean === 'state' ? null as unknown as H : pick(c, { h: us ? 'Press freedom curtailed' : `${A} tightens its grip on the press`, d: `Index now ${n}.` }, { h: us ? '언론 자유 위축' : `${A}, 언론 통제 강화`, d: `언론 자유 지수 ${n}.` });
     case 'frenzy':
       if (us) return c.paper.lean === 'state' ? null as unknown as H : pick(c, { h: 'Rumours run wild: the street boils over', d: 'Headlines outrun the facts; the government pleads for calm.' }, { h: '걷잡을 수 없는 소문, 거리가 들끓다', d: '사실보다 앞서간 헤드라인에 정부는 자제를 호소.' });
-      return pick(c, { h: `Media frenzy grips ${A}` }, { h: `${A}, 언론발 선동 열풍` });
+      return pick(c, { h: `Media frenzy grips ${A}` }, { h: `${A}, 자극적 보도에 여론 들끓어` });
     case 'censure':
       if (it.tag === 'seat') return us ? pick(c, { h: 'We lost our seat on the Security Council', d: 'The bomb cost us our veto.' }, { h: '우리, 상임이사국 지위 박탈', d: '핵 사용의 대가로 거부권을 잃었다.' }) : pick(c, { h: `${A} thrown off the Security Council`, d: 'The price of using the bomb.' }, { h: `${A}, 상임이사국 지위 박탈`, d: '핵무기 사용의 대가다.' });
       return us ? pick(c, { h: 'The world punishes us for the bomb', d: 'Sanctions begin at once.' }, { h: '세계, 우리에게 핵 사용 책임 물어', d: '제재가 즉시 시작된다.' }) : pick(c, { h: `The world punishes ${A} for the bomb`, d: 'Sanctions begin at once.' }, { h: `세계, ${A}에 핵 사용 책임 물어`, d: '제재가 즉시 시작된다.' });
@@ -202,7 +202,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       return pick(c, { h: `${A} complies with World Court ruling` }, { h: `${A}, 국제사법재판소 판결 이행` });
     case 'court_defied':
       if (us) return c.paper.lean === 'state' ? pick(c, { h: 'We will not bow to foreign judges', d: 'Sovereignty above all.' }, { h: '외국 판사들에게 굴복하지 않는다', d: '주권이 최우선.' }) : pick(c, { h: 'Government defies the World Court', d: 'Allies voice alarm.' }, { h: '정부, 국제사법재판소 판결 불복', d: '우방국들도 우려 표명.' });
-      if (them) return pick(c, { h: `${A} spits on international law`, d: 'The world must answer.' }, { h: `${A}, 국제법을 짓밟다`, d: '국제사회가 응답해야 한다.' });
+      if (them) return pick(c, { h: `${A} spits on international law`, d: 'The world must answer.' }, { h: `${A}, 국제법을 짓밟다`, d: '국제사회가 나서야 한다.' });
       return pick(c, { h: `${A} defies the World Court`, d: `${B} demands action.` }, { h: `${A}, 국제사법재판소 판결 불복`, d: `${B}, 국제사회 행동 촉구.` });
     case 'spy_caught': case 'cyber_caught': {
       const op = lx(OPNAME, it.tag);
@@ -211,7 +211,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       return pick(c, { h: `${B} exposes ${A} ${op}` }, { h: `${B}, ${A}의 ${op} 적발` });
     }
     case 'cyber':
-      if (us) return pick(c, { h: `Cyber attack hits us: ${lx(OPNAME, it.tag)}`, d: 'Nobody has claimed it.' }, { h: `사이버 공격 피습: ${lx(OPNAME, it.tag)}`, d: '배후는 오리무중.' });
+      if (us) return pick(c, { h: `Cyber attack hits us: ${lx(OPNAME, it.tag)}`, d: 'Nobody has claimed it.' }, { h: `사이버 공격 받아: ${lx(OPNAME, it.tag)}`, d: '배후는 오리무중.' });
       return pick(c, { h: `${A} hit by unexplained cyber attack` }, { h: `${A}, 정체불명 사이버 공격 받아` });
     case 'tech_theft':
       return us ? pick(c, { h: 'Secrets stolen from our labs', d: 'Foreign agents suspected.' }, { h: '연구소 기술 유출', d: '외국 정보기관 소행 의심.' }) : pick(c, { h: `${A} loses technology secrets` }, { h: `${A} 기술 유출 사건` });
@@ -227,7 +227,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
     case 'crisis_choice': {
       const [k, ch] = (it.tag ?? '').split('.');
       const CH: Record<string, [string, string]> = { accept: ['opens its doors to refugees', '난민 수용 결정'], refuse: ['closes its border to refugees', '난민 수용 거부'], aid: ['accepts foreign aid', '해외 원조 수용'], rebuild: ['rebuilds on its own', '자력 재건 선언'],
-        share: ['shares its discovery with the world', '발견을 세계와 공유'], keep: ['keeps its discovery secret', '발견을 독점'], import: ['buys grain abroad', '해외 곡물 긴급 수입'], ration: ['rations food', '식량 배급제 실시'],
+        share: ['shares its discovery with the world', '연구 성과 세계와 공유'], keep: ['keeps its discovery secret', '연구 성과 비공개'], import: ['buys grain abroad', '해외 곡물 긴급 수입'], ration: ['rations food', '식량 배급제 실시'],
         bailout: ['bails out its banks', '은행 구제금융'], austerity: ['chooses austerity', '긴축 선택'], wait: ['lets the crisis run', '위기 방관'], release: ['releases oil reserves', '비축유 방출'], ride: ['rides out the oil shock', '오일 쇼크 감내'],
         cope: ['leaves flooded towns to cope', '수해 지역 방치'], relief: ['sends flood relief', '수해 구호 착수'], deny: ['denies the scandal', '스캔들 전면 부인'], sack: ['sacks a minister', '장관 경질'],
         concede: ['raises wages to end the strike', '임금 인상으로 파업 수습'], crush: ['breaks the strike', '파업 강제 해산'], ignore: ['ignores the protests', '시위 외면'], talk: ['opens talks with protesters', '시위대와 대화'], police: ['sends police against protesters', '시위 진압'],
@@ -238,8 +238,8 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       return pick(c, { h: `${A} ${CH[ch]?.[0] ?? ch}` }, { h: `${A}, ${CH[ch]?.[1] ?? ch}` });
     }
     case 'default':
-      return us ? (c.paper.lean === 'state' ? pick(c, { h: 'Debt restructured to protect the people' }, { h: '국민 보호 위한 채무 조정' }) : pick(c, { h: 'BANKRUPT: the state defaults', d: 'Savings and pensions in danger.' }, { h: '국가 부도: 디폴트 선언', d: '예금과 연금이 위험하다.' }))
-        : pick(c, { h: `${A} defaults on its debt` }, { h: `${A} 디폴트 선언` });
+      return us ? (c.paper.lean === 'state' ? pick(c, { h: 'Debt restructured to protect the people' }, { h: '국민을 지키기 위한 채무 조정' }) : pick(c, { h: 'BANKRUPT: the state defaults', d: 'Savings and pensions in danger.' }, { h: '국가 부도 선언', d: '예금과 연금이 위험하다.' }))
+        : pick(c, { h: `${A} defaults on its debt` }, { h: `${A}, 국가 부도 선언` });
     case 'bonds':
       if (us) return ang === 'down' ? pick(c, { h: `Government borrows ${n} more at ${it.m}%`, d: 'Who will pay it back?' }, { h: `정부, ${it.m}% 금리로 ${n} 추가 차입`, d: '누가 갚을 것인가?' }) : pick(c, { h: `Bond sale raises ${n} for the nation` }, { h: `국채 발행으로 ${n} 조달` });
       return pick(c, { h: `${A} borrows ${n} at ${it.m}%` }, { h: `${A}, ${it.m}%에 ${n} 국채 발행` });
@@ -273,7 +273,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       if (them) return ang === 'down' ? pick(c, { h: `We lost ${P} in a vote`, d: `${n}% chose ${A}.` }, { h: `${P}을(를) 투표로 잃었다`, d: `${n}%가 ${A}을(를) 택했다.` }) : pick(c, { h: `${P} leaves for ${A}` }, { h: `${P}, ${A}에 편입` });
       return pick(c, { h: `${P} votes to join ${A} (${n}%)` }, { h: `${P}, ${A} 편입 투표 가결 (${n}%)` });
     case 'blackout':
-      return us ? (ang === 'down' ? pick(c, { h: `Lights out: ${n}% of power missing`, d: 'Factories idle; no oil to be had.' }, { h: `암흑: 전력 ${n}% 부족`, d: '기름이 없어 공장이 멈췄다.' }) : pick(c, { h: 'Power cuts as oil runs short' }, { h: '유류 부족으로 제한 송전' })) : pick(c, { h: `Blackouts in ${A}` }, { h: `${A} 대정전` });
+      return us ? (ang === 'down' ? pick(c, { h: `Lights out: ${n}% of power missing`, d: 'Factories idle; no oil to be had.' }, { h: `전력 ${n}% 부족, 도시마다 암흑`, d: '기름이 없어 공장이 멈췄다.' }) : pick(c, { h: 'Power cuts as oil runs short' }, { h: '유류 부족으로 제한 송전' })) : pick(c, { h: `Blackouts in ${A}` }, { h: `${A} 대정전` });
     case 'oil_price':
       return pick(c, { h: `Oil soars to ${n.toFixed(2)}`, d: 'Importers feel the squeeze.' }, { h: `유가 ${n.toFixed(2)}로 급등`, d: '수입국 비명.' });
   }

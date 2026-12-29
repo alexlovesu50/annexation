@@ -121,15 +121,15 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
 const num = (x: number) => (Math.round(x * 10) / 10).toString();
 const A: Record<string, M> = {
   offer: ['What you promise those who vote for it, each turn', '찬성한 나라에 매 턴 나눠 줄 몫', 'Что вы обещаете проголосовавшим «за» каждый ход', '每回合分给赞成国的份额'], none: ['Nothing', '없음', 'Ничего', '无'],
-  cost: ['About {x} money a turn, shared among them for 12 turns.', '12턴 동안 매 턴 약 {x}을 찬성한 나라들이 나눠 받아요.', 'Около {x} денег за ход на всех, 12 ходов.', '12 回合内每回合约 {x} 资金，由赞成国平分。'],
+  cost: ['About {x} money a turn, shared among them for 12 turns.', '12턴 동안 매 턴 약 {x}을 찬성한 나라들이 나눠 받아요.', 'Около {x} ден. ед. за ход на всех, 12 ходов.', '12 回合内每回合约 {x} 资金，由赞成国平分。'],
   free: ['They only borrow cheaper. Rivals will want more than that.', '국채 금리만 낮아져요. 경쟁국은 더 바랄 거예요.', 'Им лишь дешевле занимать. Соперники захотят большего.', '他们只能更便宜地借款。竞争对手会要求更多。'],
   yes: ['If you vote for it', '찬성하면', 'Если вы «за»', '若赞成'], no: ['If you do not', '찬성하지 않으면', 'Если нет', '若不赞成'],
-  gain: ['About +{x} money a turn for 12 turns', '12턴 동안 매 턴 돈 약 +{x}', 'Около +{x} денег за ход, 12 ходов', '12 回合内每回合约 +{x} 资金'],
+  gain: ['About +{x} money a turn for 12 turns', '12턴 동안 매 턴 돈 약 +{x}', 'Около +{x} ден. ед. за ход, 12 ходов', '12 回合内每回合约 +{x} 资金'],
   rate: ['Your bonds pay 0.5 points less', '우리 국채 금리 0.5%p 낮아짐', 'Ваши облигации платят на 0,5 пункта меньше', '我国国债利率降低 0.5 个百分点'],
   safe: ['If {a} attacks you, the accord ends and its money loses trust', '{a}이(가) 우리를 공격하면 협정이 깨지고 그 돈의 신뢰도 떨어짐', 'Если {a} нападёт на вас, соглашению конец, а её деньгам — меньше веры', '{a} 若攻击我国，协定终止，其货币信誉受损'],
   out: ['None of this, even if it passes', '통과돼도 혜택 없음', 'Ничего из этого, даже если примут', '即使通过也没有这些好处'],
   mark: ['The money of {a} is {x}% of the world\'s now. The accord makes it grow faster; at {n}% it becomes the reserve currency.', '지금 {a}의 돈은 세계의 {x}%예요. 협정이 통과되면 더 빨리 커지고, {n}%가 되면 기축통화가 돼요.', 'Сейчас деньги страны {a} — {x}% мировых. С соглашением доля растёт быстрее; при {n}% они станут резервной валютой.', '{a} 的货币目前占世界的 {x}%。协定会加快其增长，达到 {n}% 即成为储备货币。'],
-  yours: ['You promised {x} money a turn to those who vote for it.', '찬성한 나라들에 매 턴 {x}을 나눠 주기로 했어요.', 'Вы обещали проголосовавшим «за» {x} денег за ход.', '你承诺每回合向赞成国分发 {x} 资金。'],
+  yours: ['You promised {x} money a turn to those who vote for it.', '찬성한 나라들에 매 턴 {x}을 나눠 주기로 했어요.', 'Вы обещали проголосовавшим «за» {x} ден. ед. за ход.', '你承诺每回合向赞成国分发 {x} 资金。'],
   bare: ['You promised no money: the others gain only cheaper loans.', '돈은 약속하지 않았어요. 다른 나라들은 금리 혜택만 받아요.', 'Денег вы не обещали: остальным достанутся лишь дешёвые займы.', '你没有承诺资金：他国只享受低息借款。'],
   members: ['Members: {x}', '회원: {x}', 'Участники: {x}', '成员：{x}'], alone: ['No members', '회원 없음', 'Участников нет', '无成员'],
 };
