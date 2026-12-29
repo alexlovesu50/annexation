@@ -22,7 +22,7 @@ import type { Gear } from './gear';
 import { buildLandmark, landmarkPlot } from './landmarks';
 import { culturalQuarter } from './culture';
 import { hallsAt } from '../culture';
-import { orbitLine } from './orbitLine';
+import { orbitLine, SKY } from './orbitLine';
 import { pathOf, Volley } from './volley';
 import { missile } from './missiles';
 import type { Strike } from '../strikes';
@@ -891,7 +891,7 @@ export class GlobeScene {
       body.add(core);
       }
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-      glow.scale.setScalar(0.03); body.add(glow);
+      glow.scale.setScalar(0.03); glow.renderOrder = SKY; body.add(glow);
       let pos: THREE.Vector3;
       const cover = satCoverage(phase as never, sat);
       if (sat.kind === 'geo') {
@@ -908,7 +908,7 @@ export class GlobeScene {
         // bright where it will pass over the coming phases, faint where it came from (not before its launch)
         const path = (span: number, width: number, strength: number) => orbitLine((f) => { const q = groundPoint(sat, clock + f * span); return lonLatToVec(q.lon, q.lat, alt); }, Math.ceil(Math.abs(span) * (sat.kind === 'meo' ? 40 : 120)), col, width, strength);
         const past = Math.min(1.5, clock - sat.launched);
-        for (const l of [...(past > 0 ? [path(-past, 1.6, 0.34)] : []), path(3, 2.6, 1)]) { l.userData.way = true; this.sats.add(l); }
+        for (const l of [...(past > 0 ? [path(-past, 1.6, 0.34)] : []), path(3, 2.6, 1)]) { l.userData.way = true; l.renderOrder = SKY; this.sats.add(l); }
       }
       body.position.copy(pos);
       body.lookAt(0, 0, 0);
@@ -1093,9 +1093,12 @@ export class GlobeScene {
 /** Place obj at surface point p with its +X axis pointing along `fwd` (tangent). */
 const tmp = new THREE.Vector3();
 const cityBadgeMats = new Map<THREE.SpriteMaterial, THREE.SpriteMaterial>();
+/** The number of a city shows in front of its buildings, but behind what flies high above it: it counts as this much nearer than it is. */
+const BADGE_LIFT = 0.1;
 function cityBadgeMat(m: THREE.SpriteMaterial) {
   let c = cityBadgeMats.get(m);
-  if (!c) { c = m.clone(); c.sizeAttenuation = false; c.depthTest = false; cityBadgeMats.set(m, c); }
+  if (!c) { c = m.clone(); c.sizeAttenuation = false; cityBadgeMats.set(m, c);
+    c.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', `#include <logdepthbuf_vertex>\nfloat nearest = projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0), away = max(gl_Position.w - ${BADGE_LIFT}, nearest * 1.01);\ngl_Position.z = (projectionMatrix[3][2] / away - projectionMatrix[2][2]) * gl_Position.w;`); }; }
   return c;
 }
 

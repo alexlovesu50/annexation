@@ -2,7 +2,7 @@
 import type { Row } from '../shared/phrases';
 
 export const WORDS: Record<string, string> = {
-  "Nothing to close. To quit, use the Leave button.": "没有可关闭的窗口。要退出请点“离开”。",
+  "Press Back once more to leave. The game is saved.": "再按一次返回键即可离开，游戏已保存。",
   "Grand strategy on a world map, battles on the real terrain.": "世界地图上的大战略，真实地形上的战斗。",
   "Create room": "创建房间",
   "or": "或",

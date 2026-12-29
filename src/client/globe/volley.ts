@@ -5,7 +5,7 @@ import { tileVec, lonLatToVec, arcPoint, frameAt } from './geo';
 import type { Fx } from './fx';
 import { FADE, HOLD, type Strike } from '../strikes';
 import { smokeTrail } from './trail';
-import { orbitLine } from './orbitLine';
+import { orbitLine, SKY } from './orbitLine';
 import { missile, type Shape } from './missiles';
 
 type Path = (f: number) => THREE.Vector3;
@@ -26,7 +26,7 @@ export class Volley {
     flame.position.x = -0.62; obj.add(r, flame); obj.scale.setScalar(size); obj.visible = false; obj.userData.size = size; flame.userData.glows = true;
     const trail = smokeTrail(path, 90, smoke, width, reach); trail.mesh.visible = false;
     // the path in the colour of the nation that fired: faint where it will go, strong where it has been
-    const line = orbitLine(path, 160, new THREE.Color(color), 3.2, 0, 0); line.visible = false; line.renderOrder = 2;
+    const line = orbitLine(path, 160, new THREE.Color(color), 3.2, 0, 0); line.visible = false; line.renderOrder = trail.mesh.renderOrder = flame.renderOrder = SKY;
     this.scene.add(obj, trail.mesh, line);
     return { obj, flame, trail, line, path, gone: 0 };
   }

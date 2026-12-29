@@ -12,14 +12,12 @@ export const socket = io({ autoConnect: true });
 interface Session { roomId: string; token: string; playerId: string }
 const KEY = 'annexation-session';
 
-// Per-tab session first (so two tabs can be two players), then the device's last session.
-// An invite link (?join=) never auto-resumes an old session.
+// The seat belongs to the tab: a reload, or a phone that dropped the page behind another app, comes back to the game.
+// Opening the app anew starts at the home screen with its theme; the game waits there under "Your games".
 export function loadSession(): Session | null {
   try {
     const tab = sessionStorage.getItem(KEY);
-    if (tab) return JSON.parse(tab);
-    if (new URLSearchParams(location.search).has('join')) return null;
-    return JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    return tab ? JSON.parse(tab) : null;
   } catch { return null; }
 }
 // every game this device has a seat in, so Leave never loses a game
@@ -65,8 +63,8 @@ export function resumeGame(g: SavedGame) {
 function saveSession(s: Session | null) {
   if (s) rememberGame(s);
   try {
-    if (s) { const v = JSON.stringify(s); sessionStorage.setItem(KEY, v); localStorage.setItem(KEY, v); }
-    else { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
+    if (s) sessionStorage.setItem(KEY, JSON.stringify(s)); else sessionStorage.removeItem(KEY);
+    localStorage.removeItem(KEY);   // where it was kept before
   } catch { /* ignore */ }
 }
 
@@ -228,6 +226,16 @@ export function leaveRoom() {
   // the screen darkens while the music recedes
   document.documentElement.classList.add('leaving');
   void farewell().then(() => { socket.disconnect(); current = null; me = null; location.href = location.pathname; });
+}
+/** The app was closed with Back: phones may keep the page, but opening it again starts at the home screen. Returns the way to stop watching. */
+export function watchClosing(closing: () => boolean) {
+  let closed = false;
+  const f = () => {
+    if (!document.hidden) { if (closed) location.replace(location.pathname); return; }
+    if (closing()) { closed = true; saveSession(null); }
+  };
+  document.addEventListener('visibilitychange', f);
+  return () => document.removeEventListener('visibilitychange', f);
 }
 export function rejoinLink() {
   const s = loadSession();

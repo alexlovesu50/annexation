@@ -1,14 +1,14 @@
-import { Fragment, Suspense, lazy, useEffect, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { SCENARIOS, UNITS, UNIT_ORDER, kitStacks, scenarioOf } from '../shared/data';
 import type { BotStyle, GameState, StarterKit, UnitType } from '../shared/types';
 import { BOT_STYLES, DEFAULT_BOT_STYLE, styleLabel } from '../shared/bot/styles';
 import { HELP, TipLayer, WhyDisabled, why } from './help';
-import { act, createRoom, forgetGame, joinRoom, kick, leaveRoom, onError, peekGames, rejoinLink, resumeGame, savedGames, useGame, type GameStatus, type SavedGame } from './net';
+import { act, createRoom, forgetGame, joinRoom, kick, leaveRoom, onError, peekGames, rejoinLink, resumeGame, savedGames, useGame, watchClosing, type GameStatus, type SavedGame } from './net';
 import { RejoinLink } from './RejoinLink';
 import { UnitSymbols } from './icons';
 import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
-import { useBackTrap } from './back';
+import { backJustPressed, useBackTrap } from './back';
 import { Tutorial } from './tutorial';
 import { BOT_BLURB, ENDING, FINISHED, HOWTO, LOBBY, LOOKBACK, SCENE, say, sceneFacts } from './guide/say';
 import { Inauguration, Office, type Flow } from './guide/Inauguration';
@@ -40,7 +40,13 @@ export function App() {
   const [intro, setIntro] = useState(true);   // the opening title, once each time the app is opened
   // fetch the game screen once the opening title is over, so joining a game is instant
   useEffect(() => { if (!intro) { const t = setTimeout(() => { loadGame().then((m) => m.prepare()).catch(() => {}); }, 600); return () => clearTimeout(t); } }, [intro]);
-  useBackTrap(!!state && !!me, () => pushToast('Nothing to close. To quit, use the Leave button.', 'info', 2500));
+  // Back with nothing left to close: once more leaves the game, to the home screen or out of the app
+  const asked = useRef(0);
+  useBackTrap(!!state && !!me, () => {
+    if (Date.now() - asked.current < 3000) { asked.current = 0; leaveRoom(); return; }
+    asked.current = Date.now(); pushToast('Press Back once more to leave. The game is saved.', 'info', 2800);
+  });
+  useEffect(() => (state && me ? watchClosing(backJustPressed) : undefined), [!!state && !!me]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <UnitSymbols />

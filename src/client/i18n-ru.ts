@@ -2,7 +2,7 @@
 import type { Row } from '../shared/phrases';
 
 export const WORDS: Record<string, string> = {
-  "Nothing to close. To quit, use the Leave button.": "Закрывать нечего. Чтобы выйти, нажмите «Выйти».",
+  "Press Back once more to leave. The game is saved.": "Нажмите «Назад» ещё раз, чтобы выйти. Игра сохранена.",
   "Grand strategy on a world map, battles on the real terrain.": "Большая стратегия на карте мира, сражения на реальной местности.",
   "Create room": "Создать комнату",
   "or": "или",

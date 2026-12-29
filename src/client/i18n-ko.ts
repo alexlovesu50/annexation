@@ -1,7 +1,7 @@
 /** Korean UI text, keyed by the exact English text shown on screen. */
 export const KO: Record<string, string> = {
   // ---- home & lobby ----
-  'Nothing to close. To quit, use the Leave button.': '닫을 창이 없어요. 나가려면 나가기 버튼을 누르세요.',
+  'Press Back once more to leave. The game is saved.': '한 번 더 누르면 게임에서 나가요. 게임은 저장돼요.',
   'Grand strategy on a world map, battles on the real terrain.': '세계 지도 위의 대전략, 실제 지형에서 벌이는 전투.',
   'Create room': '방 만들기', 'or': '또는', 'Join': '참가', 'Your games': '내 게임', 'Continue': '이어하기', 'Room': '방',
   'Copy invite link': '초대 링크 복사', 'Leave': '나가기', 'AI': 'AI', '(host)': '(방장)', '(you)': '(나)', '· offline': '· 오프라인',

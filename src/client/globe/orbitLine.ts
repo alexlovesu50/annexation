@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 
 const size = new THREE.Vector2();
+/** Drawn after the numbers of the cities (10 to 12): paths high in the sky pass in front of what stands on the ground. */
+export const SKY = 13;
 /** `at(f)`: the point a share f of the way along; `steps`: enough of them that no corner shows. The uniforms `head` and `ahead`:
  *  how far something has come along it, and how much of the line is left beyond that. `tail`: up to where it has gone out, softly over the 0.4 before. */
 export function orbitLine(at: (f: number) => THREE.Vector3, steps: number, color: THREE.Color, width: number, strength: number, fade = 0.8) {

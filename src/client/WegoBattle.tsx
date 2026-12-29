@@ -235,7 +235,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       const model = modelOf(u);
       const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95, depthWrite: false }));
       ring.position.y = 0.01; ring.visible = false;
-      const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false }));
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, toneMapped: false }));
       label.scale.set(0.1, 0.025, 1); label.position.y = 0.3; label.renderOrder = 5;   // constant size on screen, over the woods
       g.add(model, ring, label);
       unitsG.add(g);
@@ -247,16 +247,16 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     const labelTex = (u: WUnit, mine: boolean) => {
       const c = document.createElement('canvas'); c.width = 256; c.height = 64;
       const x = c.getContext('2d', KEPT)!;
-      x.fillStyle = 'rgba(8,12,20,.72)'; x.beginPath(); x.roundRect(0, 6, 256, 52, 12); x.fill();
+      x.fillStyle = 'rgba(8,12,20,.88)'; x.beginPath(); x.roundRect(0, 6, 256, 52, 12); x.fill();
       x.strokeStyle = color(u.owner); x.lineWidth = 4; x.stroke();
       // health: strength 3/2/1 shown as 100/67/33 HP
       const hp = hpOf(u.str), hc = hp > 60 ? '#5cd17a' : hp > 30 ? '#f2c14e' : '#ef5a4a';
       x.fillStyle = 'rgba(255,255,255,.14)'; x.beginPath(); x.roundRect(14, 18, 74, 12, 4); x.fill();
       x.fillStyle = hc; x.beginPath(); x.roundRect(14, 18, Math.max(4, 74 * hp / 100), 12, 4); x.fill();
-      x.fillStyle = '#e8eef7'; x.font = 'bold 15px system-ui'; x.textBaseline = 'middle'; x.fillText(`HP ${hp}`, 14, 44);
+      x.fillStyle = '#f4f7fb'; x.font = 'bold 17px system-ui'; x.textBaseline = 'middle'; x.fillText(`HP ${hp}`, 14, 44);
       x.fillStyle = '#fff'; x.font = 'bold 22px system-ui'; x.textBaseline = 'middle';
       const tag = (STATE_ICON[u.state] && translate(STATE_ICON[u.state])) || (u.dug ? '⛏'.repeat(Math.min(3, u.dug)) : mine || !live.current.mySide ? '' : say(FOE));
-      x.fillStyle = u.state === 'routed' || u.state === 'pinned' ? '#ff8a65' : '#e8eef7';
+      x.fillStyle = u.state === 'routed' || u.state === 'pinned' ? '#ffb8a0' : '#f4f7fb';
       x.fillText(tag, 100, 33, 148);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
       return t;
@@ -622,8 +622,8 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
           {mySide && w.visBy && (w.visBy[mySide] ?? w.vis) > w.vis && <span className="wego-sat" data-tip="Your satellite's weather data halves the weather's effect on your troops' sight here."><Icon n="satellite" size={12} /> weather data</span>}
           {mySide && (w.flagship?.includes(mySide) || w.units.some((u) => u.side === mySide && u.type === 'carrier' && active(u))) && <span className="wego-sat" data-notr data-tip={say(FLAG.tip)}><Icon n="flag" size={12} /> {say(FLAG.name)}</span>}
           {mySide && w.recon?.includes(mySide) && <span className="wego-sat" data-tip="Your low-orbit satellite is passing over: enemy units in the open are spotted at the start of each round."><Icon n="satellite" size={12} /> recon pass</span>}
-          <span className="wego-str" data-tip={mySide === 'D' ? HELP.strengthSeen : HELP.strength} style={{ color: color(b.attacker) }}>{name(b.attacker)} {strength('A')}{mySide === 'D' ? ' seen' : ''}</span>
-          <span className="wego-str" data-tip={mySide === 'A' ? HELP.strengthSeen : HELP.strength} style={{ color: color(b.defender) }}>{name(b.defender)} {strength('D')}{mySide === 'A' ? ' seen' : ''}</span>
+          <span className="wego-str" data-tip={mySide === 'D' ? HELP.strengthSeen : HELP.strength} style={{ color: `color-mix(in srgb, ${color(b.attacker)} 42%, #fff)` }}>{name(b.attacker)} {strength('A')}{mySide === 'D' ? ' seen' : ''}</span>
+          <span className="wego-str" data-tip={mySide === 'A' ? HELP.strengthSeen : HELP.strength} style={{ color: `color-mix(in srgb, ${color(b.defender)} 42%, #fff)` }}>{name(b.defender)} {strength('D')}{mySide === 'A' ? ' seen' : ''}</span>
           {mode && <span className="wego-hint"><span>{MODE_HELP[mode]}</span>{!matchMedia('(pointer: coarse)').matches && <> <span>{'· Esc to cancel'}</span></>}</span>}
         </div>
         {pbUi.playing && <div className="wego-play">
@@ -679,7 +679,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
                 <div key={u.id} className={'wego-unit' + (sel.includes(u.id) ? ' sel' : '') + (f.state === 'dead' || f.state === 'gone' ? ' out' : '')}
                   onClick={(e) => setSel((sv) => (e.shiftKey ? (sv.includes(u.id) ? sv.filter((q) => q !== u.id) : [...sv, u.id]) : [u.id]))}
                   onDoubleClick={() => ctl.current?.focus(u.id)}>
-                  <span className="hpbar" data-notr title={`HP ${hpOf(f.str)}`}><i style={{ width: `${hpOf(f.str)}%`, background: hpOf(f.str) > 60 ? '#5cd17a' : hpOf(f.str) > 30 ? '#f2c14e' : '#ef5a4a' }} /><small>{hpOf(f.str)}</small></span>
+                  <span className="hpbar" data-notr title={`HP ${hpOf(f.str)}`}><i style={{ width: `${hpOf(f.str)}%`, background: hpOf(f.str) > 60 ? '#1f7f42' : hpOf(f.str) > 30 ? '#8f6206' : '#c0281c' }} /><small>{hpOf(f.str)}</small></span>
                   <UnitIcon type={u.type} size={24} color={s.players.find((x) => x.id === me)?.color} />
                   <b>{UNITS[u.type].name}</b>
                   <small className={f.state === 'ok' ? 'muted' : 'warn'}>{STATE_ICON[f.state] || orderLabel(o, w)}{draft[u.id] ? ' •' : ''}{u.dug ? ` ⛏${u.dug}` : ''}</small>

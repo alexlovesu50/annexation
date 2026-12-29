@@ -5,6 +5,9 @@ import { useEffect, useRef } from 'react';
 const stack: { close: () => void }[] = [];
 let trapped = false;
 let onIdle: (() => void) | null = null;
+let pressed = 0;
+/** Was Back pressed a moment ago? If the page is hidden right after, the next Back closed the app. */
+export const backJustPressed = () => Date.now() - pressed < 5000;
 
 /** While `active`, Back calls `close` (the latest opened closes first). */
 export function useBack(active: boolean, close: () => void) {
@@ -20,6 +23,7 @@ export function useBack(active: boolean, close: () => void) {
 
 function onPop() {
   if (!trapped) return;
+  pressed = Date.now();
   history.pushState({ annexTrap: true }, '');
   const top = stack.pop();
   if (top) top.close();
