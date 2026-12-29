@@ -6,7 +6,7 @@ import { TILES } from '../shared/map';
 import { explainTrade } from '../shared/bot/personality';
 import { fx } from '../shared/engine/finance';
 import { relationOf } from '../shared/engine/worldrules';
-import { Stepper } from './Amount';
+import { Amt, Stepper } from './Amount';
 import { compact, why } from './help';
 import { Fold, useExit } from './motion';
 import { act } from './net';
@@ -74,7 +74,7 @@ function Side({ title, hint, has, basket, set, children, chips }: { title: strin
         const max = Math.max(whole(k, has[k]), k === 'dev' ? 0.1 : 1);
         return (
           <div key={k} className="titem">
-            <span className="tname"><Icon n={k as IconName} size={18} /><span>{say(NAME[k])}<small>{say(T.has, { n: compact(has[k]) })}</small></span></span>
+            <span className="tname" data-tip={say(NAME[k])}><Icon n={k as IconName} size={24} /><small>{say(T.has, { n: compact(has[k]) })}</small></span>
             <Stepper label={`${title}: ${say(NAME[k])}`} min={k === 'dev' ? 0.1 : 1} max={max} decimals={k === 'dev' ? 1 : 0} value={Math.min(basket[k]!, max)} onChange={(n) => set({ ...basket, [k]: n })} />
             <button className="tout" aria-label={say(T.out, { a: say(NAME[k]) })} onClick={() => drop(k)}>✕</button>
           </div>);
@@ -82,7 +82,7 @@ function Side({ title, hint, has, basket, set, children, chips }: { title: strin
       {children}
       {!inIt.length && !children && <small className="muted">{hint}</small>}
       {(rest.length > 0 || chips) && <div className="tchips">
-        {rest.map((k) => <button key={k} onClick={() => set({ ...basket, [k]: Math.min(10, whole(k, has[k])) })}><Icon n={k as IconName} size={15} />{say(NAME[k])}<small>{compact(has[k])}</small></button>)}
+        {rest.map((k) => <button key={k} aria-label={say(NAME[k])} data-tip={say(NAME[k])} onClick={() => set({ ...basket, [k]: Math.min(10, whole(k, has[k])) })}><Amt of={k as IconName} size={19} n={compact(has[k])} /></button>)}
         {chips}
       </div>}
     </div>);

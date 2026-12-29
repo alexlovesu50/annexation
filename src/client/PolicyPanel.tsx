@@ -322,8 +322,8 @@ function StockTable({ s, p, buying }: { s: GameState; p: Player; buying: boolean
                   <td>{held ? `${holdingValue(s, p, x.id, held)}` : '—'}</td>
                   <td className="row" style={{ gap: 4 }}>
                     {has(p, 'stock_exchange') && <>
-                      <button className="small" disabled={!buying || p.res.dev < inv} data-why={why([!buying, 'Only in the purchasing step of the economy phase'])} onClick={() => act({ t: 'invest', nation: x.id, dev: inv })}>{`+${inv}`}</button>
-                      {held > 0 && <button className="small" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'divest', nation: x.id, shares: held })}>Sell</button>}
+                      <button className="small tobuy" disabled={!buying || p.res.dev < inv} data-why={why([!buying, 'Only in the purchasing step of the economy phase'])} onClick={() => act({ t: 'invest', nation: x.id, dev: inv })}>{`+${inv}`}</button>
+                      {held > 0 && <button className="small tosell" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'divest', nation: x.id, shares: held })}>Sell</button>}
                     </>}
                   </td>
                 </tr>);

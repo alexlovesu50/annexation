@@ -587,7 +587,9 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         ) : null}
       </Pebbles>
       <div className="res">
-        {resChip('dev', 'Money')}{resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
+        {resChip('dev', 'Money')}
+        <span className="reschip" data-notr aria-label={`${say(GOLD)} ${compact(p.fin?.gold ?? 0)}`} data-tip={say(GOLD_TIP)}><Icon n="treasury" size={17} /><b><Odo value={p.fin?.gold ?? 0} format={compact} /></b></span>
+        {resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
         <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b><Odo value={cityTotal(s, p.id)} format={compact} /></b></span>
         <span className="reschip stat" data-tip={`Upkeep: ${HELP.upkeep}`}><Icon n="upkeep" size={17} /><b><Odo value={upkeepOf(s, p.id)} format={compact} /></b></span>
       </div>
@@ -991,6 +993,7 @@ function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
   );
 }
 
+const GOLD: M = ['Gold', '금', 'Золото', '黄金'], GOLD_TIP: M = ['Gold: tonnes in your vault. It backs your currency. Buy and sell it under Economy, Treasury.', '금: 금고에 있는 톤 수예요. 통화를 떠받쳐요. 경제 탭의 재정에서 사고팔아요.', 'Золото: тонны в вашем хранилище. Поддерживает валюту. Покупка и продажа: Экономика, Казна.', '黄金：金库中的吨数，支撑本国货币。在“经济”的国库中买卖。'];
 const BUY: M = ['Buy', '구매', 'Купить', '购买'];
 /** The shelves of the shop: units by land, sea and air, then buildings. */
 const shelf = (item: BuyItem) => UNITS[item as UnitType]?.domain ?? 'works';

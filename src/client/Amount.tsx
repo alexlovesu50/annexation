@@ -1,13 +1,14 @@
 /** The one way to enter an amount: − number +, one capsule wide enough for a thumb. Tap the number to type it, hold − or +
  *  to run, or take one of the ready amounts below it. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { NumInput } from './NumInput';
 import { say, type M } from './guide/say';
+import { Icon, type IconName } from './ui-icons';
 
 const LESS: M = ['Less', '줄이기', 'Меньше', '减少'], MORE: M = ['More', '늘리기', 'Больше', '增加'], MAX: M = ['Max', '최대', 'Макс.', '最大'];
 
-export interface AmountProps { value: number; onChange: (n: number) => void; min?: number; max?: number; step?: number; decimals?: number; unit?: string; label: string; disabled?: boolean }
-export function Stepper({ value, onChange, min = 0, max = Infinity, step = 1, decimals = 0, unit, label, disabled }: AmountProps) {
+export interface AmountProps { value: number; onChange: (n: number) => void; min?: number; max?: number; step?: number; decimals?: number; unit?: string; icon?: IconName; label: string; disabled?: boolean }
+export function Stepper({ value, onChange, min = 0, max = Infinity, step = 1, decimals = 0, unit, icon, label, disabled }: AmountProps) {
   const live = useRef({ value, onChange }), hold = useRef(0), ran = useRef(false);
   live.current = { value, onChange };
   useEffect(() => () => clearTimeout(hold.current), []);
@@ -32,7 +33,7 @@ export function Stepper({ value, onChange, min = 0, max = Infinity, step = 1, de
   return (
     <div className="stepper" data-notr>
       {button(-1)}
-      <label><NumInput fit min={min} max={max} step={step} decimals={decimals} value={value} onChange={onChange} disabled={disabled} label={label} />{unit && <i>{unit}</i>}</label>
+      <label>{icon && <Icon n={icon} size={17} />}<NumInput fit min={min} max={max} step={step} decimals={decimals} value={value} onChange={onChange} disabled={disabled} label={label} />{unit && <i>{unit}</i>}</label>
       {button(1)}
     </div>);
 }
@@ -46,6 +47,9 @@ export function Quick({ vals, value, onPick, max, unit = '' }: { vals: number[];
     </div>);
 }
 
+/** An amount of something, told by its picture. */
+export const Amt = ({ n, of, size = 15 }: { n: ReactNode; of: IconName; size?: number }) => <span className="amt"><Icon n={of} size={size} />{n}</span>;
+
 /** A few figures side by side: what is, or what follows from the amount above. */
-export const Facts = ({ of }: { of: [name: string, value: string, tip?: string][] }) => (
+export const Facts = ({ of }: { of: [name: string, value: ReactNode, tip?: string][] }) => (
   <dl className="facts" data-notr>{of.map(([k, v, tip]) => <div key={k} data-tip={tip}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>);

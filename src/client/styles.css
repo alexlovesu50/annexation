@@ -737,8 +737,8 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 @keyframes readyPulse { 0%, 100% { box-shadow: 0 0 12px rgba(124,92,255,.45), 0 0 0 0 rgba(124,92,255,.55); } 50% { box-shadow: 0 0 16px rgba(124,92,255,.6), 0 0 0 7px rgba(124,92,255,0); filter: brightness(1.1); } }
 /* narrow screens: every resource fits on one line, no sideways scrolling */
 @media (max-width: 760px) {
-  .res { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; overflow: visible; gap: 2px; font-size: 11.5px; }
-  .reschip { padding: 2px 2px; gap: 2px; justify-content: center; min-width: 0; }
+  .res { justify-content: space-between; overflow: visible; gap: 1px; font-size: 11.5px; }
+  .reschip { padding: 2px 2px; gap: 2px; justify-content: center; }
   .reschip .ico { width: 14px; height: 14px; flex: none; }
   .reschip b { min-width: 0; letter-spacing: -.02em; }
 }
@@ -2091,3 +2091,11 @@ html.leaving { background: #05070c; } html.leaving body { opacity: 0; transition
 .dutyask { display: flex; align-items: center; gap: 8px; font-size: 13.5px; } .dutyask > span { flex: 1; min-width: 0; } .dutyask small { display: block; color: var(--muted); font-size: 12px; } .dutyask button { min-height: 38px; padding: 5px 14px; border-radius: 11px; }
 
 .desk details.more > summary, .newoffer details.more > summary { text-transform: none; letter-spacing: 0; }
+/* an amount told by its picture */
+.amt { white-space: nowrap; font-variant-numeric: tabular-nums; } .amt .ico { margin-right: 5px; vertical-align: -.16em; } .deskgo b { display: inline-flex; align-items: center; gap: 9px; } .deskgo b i { font-style: normal; font-weight: 400; opacity: .6; } .deskgo .ico { filter: drop-shadow(0 1px 1px #0007); } .deskafter .amt { margin-left: 8px; color: var(--text); }
+.stepper label .ico { align-self: center; margin-right: 4px; } .tname > small { font-size: 12.5px; }
+/* buying and selling, in the colours each country's markets use */
+:root { --buy: #35785a; --sell: #a4433f; --buy-ink: #7fd3a6; --sell-ink: #f0938c; } :root:lang(ko) { --buy: #a4433f; --sell: #38609f; --buy-ink: #f0938c; --sell-ink: #8db6f2; } :root:lang(zh) { --buy: #a4433f; --sell: #35785a; --buy-ink: #f0938c; --sell-ink: #7fd3a6; }
+.golddesk .seg.glide::before { background: var(--buy); box-shadow: none; } .golddesk[data-side=sell] .seg.glide::before { background: var(--sell); }
+button.primary.deskgo.buy, html.calm button.primary.deskgo.buy { background: var(--buy); border-color: transparent; color: #fff; } button.primary.deskgo.sell, html.calm button.primary.deskgo.sell { background: var(--sell); border-color: transparent; color: #fff; }
+button.tobuy { color: var(--buy-ink); border-color: color-mix(in srgb, var(--buy-ink) 45%, transparent); } button.tosell { color: var(--sell-ink); border-color: color-mix(in srgb, var(--sell-ink) 45%, transparent); }
