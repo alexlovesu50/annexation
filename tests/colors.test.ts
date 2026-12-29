@@ -22,10 +22,17 @@ describe('nation colours', () => {
     expect(applyAction(s, 'p2', { t: 'setColor', color: '#123456' }).ok).toBe(false);
     expect(new Set(s.players.map((p) => p.color)).size).toBe(3);
   });
-  it('is settled once the game starts', () => {
+  it('can change in the middle of a game, but not to what another person has', () => {
     let s = createGame('g', 'p1', 'Host', 1);
     s = applyAction(s, 'p1', { t: 'addBot' }).state;
+    addPlayer(s, 'p2', 'Ann');
     s = applyAction(s, 'p1', { t: 'startGame' }).state;
+    s = applyAction(s, 'p1', { t: 'setColor', color: RED }).state;
+    expect([color(s, 'p1'), color(s, 'ai1')]).toEqual([RED, BLUE]);
+    expect(s.log.at(-1)).toContain('swapped');
     expect(applyAction(s, 'p1', { t: 'setColor', color: GREEN }).ok).toBe(false);
+    const lines = s.log.length;
+    s = applyAction(s, 'p1', { t: 'setColor', color: RED }).state;
+    expect(s.log.length).toBe(lines);
   });
 });

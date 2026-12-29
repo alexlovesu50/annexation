@@ -2798,6 +2798,8 @@ export const ROWS: Row[] = [
   ["🗳 The request for a referendum in {P} lapsed unanswered.", "🗳 Просьба о референдуме осталась без ответа. {P}."],
   ["🗳 {P} voted YES ({A}) and joined {B} peacefully.", "🗳 {P}: «за» ({A}), мирное присоединение к {B}."],
   ["{A} has joined {B}.", "{A} входит в состав {B}."],
+  ["{A} and {B} swapped their colors on the map.", "{A} и {B} поменялись цветами на карте."],
+  ["{A} has a new color on the map.", "У страны {A} новый цвет на карте."],
   ["Starter kit needs more territories than the map has. Pick a smaller kit.", "На карте не хватает территорий. Выберите набор поменьше."],
   ["{A} founded their capital in {P}.", "{A} основывает столицу. {P}."],
   ["City placement begins with {A}.", "Первой города ставит {A}."],

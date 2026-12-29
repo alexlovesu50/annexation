@@ -2801,6 +2801,8 @@ export const ROWS: Row[] = [
   ["🗳 The request for a referendum in {P} lapsed unanswered.", "🗳 {P}的公投请求无人答复而失效。"],
   ["🗳 {P} voted YES ({A}) and joined {B} peacefully.", "🗳 {P}投票赞成（{A}），和平并入 {B}。"],
   ["{A} has joined {B}.", "{A} 已并入 {B}。"],
+  ["{A} and {B} swapped their colors on the map.", "{A} 和 {B} 交换了地图上的颜色。"],
+  ["{A} has a new color on the map.", "{A} 更换了地图上的颜色。"],
   ["Starter kit needs more territories than the map has. Pick a smaller kit.", "地图上的地区不够，请选择较小的初始套装。"],
   ["{A} founded their capital in {P}.", "{A} 在{P}建都。"],
   ["City placement begins with {A}.", "由 {A} 开始部署城市。"],

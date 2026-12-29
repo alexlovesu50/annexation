@@ -323,6 +323,8 @@ export const ROWS: Row[] = [
   ["🗳 The request for a referendum in {P} lapsed unanswered.", "🗳 {P} 주민투표 요청이 답 없이 끝났어요."],
   ["🗳 {P} voted YES ({A}) and joined {B} peacefully.", "🗳 {P}이(가) 찬성({A})으로 {B}에 평화롭게 편입됐어요."],
   ["{A} has joined {B}.", "{A}이(가) {B}에 편입됐어요."],
+  ["{A} and {B} swapped their colors on the map.", "{A}과(와) {B}이(가) 지도에서 쓰는 색을 맞바꿨어요."],
+  ["{A} has a new color on the map.", "{A}이(가) 지도에서 쓰는 색을 바꿨어요."],
   ["Pick your capital: any free territory. Its {#n} cities go there.", "수도를 고르세요: 빈 땅이면 어디든 돼요. 도시 {#n}개가 들어서요."],
   ["Place your next {#n} cities on any free territory.", "다음 도시 {#n}개를 빈 땅 아무 곳에나 놓으세요."],
   ["Pick a free territory on land", "빈 땅을 고르세요"],

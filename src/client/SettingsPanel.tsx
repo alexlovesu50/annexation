@@ -7,6 +7,7 @@ import { LANGS, getLang, setLang } from './i18n';
 import { setGlass, setTheme, useGlass, useTheme } from './theme';
 import { RejoinLink } from './RejoinLink';
 import { myFounder, myHonor, useAccount } from './account';
+import { GameColor } from './home/ColorPicker';
 import { OwnBadges } from './end/badges';
 import { DeleteAccount, PrivacyLink } from './Safety';
 import { Aides } from './guide/Inauguration';
@@ -63,6 +64,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
 
         <section>
           <h4>🎨 {'Look'}</h4>
+          <GameColor />
           <Glide className="seg">
             <button className={theme === 'calm' ? 'on' : ''} onClick={() => setTheme('calm')}>{'Calm'}</button>
             <button className={theme === 'neon' ? 'on' : ''} onClick={() => setTheme('neon')}>{'Neon'}</button>

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { PLAYER_COLORS } from '../../shared/data';
 import type { GameState } from '../../shared/types';
 import { say } from '../guide/say';
-import { act, keepColor, myColor } from '../net';
+import { act, keepColor, myColor, useGame } from '../net';
 import { COLOR, H } from './text';
 
 function Swatches({ now, taken, on }: { now: string; taken?: string[]; on: (c: string) => void }) {
@@ -27,8 +27,23 @@ export function ColorPicker() {
   );
 }
 
+const others = (s: GameState, me: string) => s.players.filter((x) => x.id !== me && !x.isBot).map((x) => x.color);
+
+/** In the settings while a game is on: this game's colour only, the one for new games stays. */
+export function GameColor() {
+  const { state: s, me } = useGame(), p = s?.players.find((x) => x.id === me);
+  if (!s || !p || s.phase === 'lobby' || s.phase === 'gameover') return null;
+  return (
+    <div className="skinpick lobbycolor" data-notr>
+      <span>{say(H.color)}</span>
+      <Swatches now={p.color} taken={others(s, p.id)} on={(color) => act({ t: 'setColor', color })} />
+      <small className="muted">{say(H.colorGame)}</small>
+    </div>
+  );
+}
+
 /** Under your own name in the waiting room. An AI gives its colour up, another person does not. */
 export function LobbyColor({ s, me }: { s: GameState; me: string }) {
   const p = s.players.find((x) => x.id === me);
-  return p ? <div className="skinpick lobbycolor" data-notr><Swatches now={p.color} taken={s.players.filter((x) => x !== p && !x.isBot).map((x) => x.color)} on={(c) => { keepColor(c); act({ t: 'setColor', color: c }); }} /></div> : null;
+  return p ? <div className="skinpick lobbycolor" data-notr><Swatches now={p.color} taken={others(s, me)} on={(c) => { keepColor(c); act({ t: 'setColor', color: c }); }} /></div> : null;
 }
