@@ -7,6 +7,7 @@ import { TURNS_PER_YEAR, bondHoldings, foreignHeld, marketIndex, nominalGdp, res
 import { PATHS, walked } from '../paths';
 import { sphereOf } from './paths';
 import { foodReserveTarget } from './food';
+import { tradeVolume } from './trade';
 import { reserveHolder } from './worldrules';
 import { activeHumans, log, soleCityOwner, systemChat } from './helpers';
 import { onCouncil } from './assembly';
@@ -104,7 +105,7 @@ export function pathMarks(s: GameState, p: Player): PathMark[] {
   }
   if (p.path === 'trade') {
     const year = nominalGdp(p) * TURNS_PER_YEAR, wealth = p.res.dev + reservesOf(s, p).total;
-    const flow = (x: Player) => (x.fin?.trade?.x ?? 0) + (x.fin?.trade?.m ?? 0), rank = all.filter((x) => flow(x) > flow(p)).length + 1;
+    const flow = tradeVolume, rank = all.filter((x) => flow(x) > flow(p)).length + 1;
     const need = Math.ceil(others.length * 2 / 3), n = others.filter((x) => relationOf(s, p.id, x.id) >= 20).length;
     return [mark('wealth', wealth >= year, `${Math.round((100 * wealth) / year)}%`, wealth / year), mark('trader', rank === 1 && flow(p) > 0, `#${rank}`, 1 / rank), mark('friends', n >= need, `${n}/${need}`, n / Math.max(1, need)), mark('peace', !fighting, '')];
   }

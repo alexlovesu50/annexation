@@ -381,7 +381,7 @@ export interface Finance {
   priceLevel?: number;    // 1 = prices at the start of the game
   lastOil?: number;       // oil produced last turn (pollution)
   lastIncome?: { grain: number; iron: number; oil: number; uranium: number };
-  trade?: { x: number; m: number; nx: number; tariffRev: number; income: number; ca: number; partners: Record<string, { x: number; m: number }> };
+  trade?: { x: number; m: number; nx: number; tariffRev: number; income: number; ca: number; partners: Record<string, { x: number; m: number }>; deals?: number };   // deals: goods traded by direct offers, a turn (see engine/trade)
   tradeHist?: { turn: number; x: number; m: number; ca: number }[];
   inflation?: number;     // annual rate, percent (4 turns = 1 year)
   creditSupport?: number; // money put into backing the credit market (fades by half each turn)
@@ -537,6 +537,8 @@ export interface Treaty {
 export type ArtKind = 'literature' | 'music' | 'painting' | 'architecture' | 'film' | 'digital';
 export interface GreatWork { id: string; kind: ArtKind; title: string; turn: number; design?: string; tile?: number }   // design, tile: landmarks (see landmarks.ts)
 
+/** Goods that went from `a` to `b` (below zero: from `b` to `a`) in one accepted offer; arms at what they cost to build. */
+export interface Deal { turn: number; a: string; b: string; goods: Partial<Record<'grain' | 'iron' | 'oil' | 'uranium' | 'arms', number>> }
 export interface TradeBundle {
   res: Partial<Record<'dev' | 'grain' | 'iron' | 'oil' | 'uranium', number>>;   // dev: money, counted in the giver's own currency
   units: string[];
@@ -620,6 +622,7 @@ export interface GameState {
   airEventSeq?: number;
   permissions: Record<string, Record<string, number[]>>; // granter -> grantee -> tiles
   trades: Trade[];
+  dealLog?: Deal[];                // goods that changed hands in accepted offers, this last year (each side sees its own)
   negotiation: Negotiation | null;
   negotiationsThisTurn: number;
   chat: ChatMsg[];

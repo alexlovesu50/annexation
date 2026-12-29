@@ -3,6 +3,7 @@ import { TILES } from '../map';
 import type { GameState, TradeBundle } from '../types';
 import { activeHumans, check, getPlayer, log, money, nameOf, newId, systemChat } from './helpers';
 import { capitalFlow, fx } from './finance';
+import { noteDeal } from './trade';
 import { adjustRelation, inForce, sanctioned } from './worldrules';
 
 function validateBundle(s: GameState, owner: string, b: TradeBundle) {
@@ -63,6 +64,7 @@ export function respondTrade(s: GameState, pid: string, tradeId: string, accept:
   // the proposer spent what it offered since: the offer lapses (it is not the accepter's fault)
   try { validateBundle(s, t.from, t.give); } catch { systemChat(s, `${nameOf(s, t.from)} can no longer deliver what it offered; the trade lapsed.`, [t.from, t.to]); return; }
   validateBundle(s, t.to, t.take);
+  noteDeal(s, t.from, t.to, t.give, t.take);
   transfer(s, t.from, t.to, t.give);
   transfer(s, t.to, t.from, t.take);
   adjustRelation(s, t.from, t.to, inForce(s, 'free_trade') ? 8 : 4, 'trade');

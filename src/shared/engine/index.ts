@@ -261,6 +261,7 @@ export function redactFor(state: GameState, pid: string): GameState {
   s.players = state.players.map((p) => (p.id === pid ? p : withoutSecrets(p, friends.has(p.id))));
   s.chat = state.chat.filter((m) => !m.to || m.to.includes(pid));
   s.trades = state.trades.filter((t) => t.from === pid || t.to === pid);
+  if (state.dealLog) s.dealLog = state.dealLog.filter((d) => d.a === pid || d.b === pid);
   if (state.phase !== 'lobby') {
     // fog of war on the world map: other nations' forces are known only where you can see (§8)
     const seen = observedTiles(state, pid);

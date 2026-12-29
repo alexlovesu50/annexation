@@ -10,6 +10,7 @@
 import type { GameState, Player } from '../types';
 import { GOLD_BASE, STABILITY_BASE, TURNS_PER_YEAR, debtOf, defaulted, finOf, foreignHeld, inflationOf, nominalGdp, stabilityOf } from './finance';
 import { activeHumans, log, news, priceOf } from './helpers';
+import { tradeVolume } from './trade';
 import { accordOf, inForce, reserveHolder } from './worldrules';
 
 export const RESERVE_AT = 50;       // percent of the world's money that makes a reserve currency
@@ -46,7 +47,7 @@ export function moneyPull(s: GameState) {
   const all = activeHumans(s), holder = reserveHolder(s), w = holder || s.reserve?.since ? WEIGHTS.settled : WEIGHTS.young;
   const raw: Record<Pull, (p: Player) => number> = {
     gold: (p) => finOf(p).gold,
-    trade: (p) => (finOf(p).trade?.x ?? 0) + (finOf(p).trade?.m ?? 0),
+    trade: tradeVolume,
     bonds: (p) => finOf(p).bonds.reduce((a, b) => a + foreignHeld(b), 0) / priceOf(p),
     size: (p) => finOf(p).gdp,
   };

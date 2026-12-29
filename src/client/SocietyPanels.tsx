@@ -256,13 +256,14 @@ export function TradeBalance({ s, p }: { s: GameState; p: Player }) {
   return (
     <div className="section trade">
       <h3><Icon n="trade" size={14} />{'Trade balance'}</h3>
-      <Info text="Goods flow between nations every turn: big economies on good terms trade most, sea lanes add 30%, war and sanctions nearly stop it. A weaker currency sells more abroad. Trade adds income (more from exports). Tariffs keep a nation's goods out and earn revenue, but raise prices at home and sour relations every turn. Exports, imports, oil bought and sold, and income from foreign assets make the current account: a surplus lifts your currency, a deficit weakens it." />
+      <Info text="Goods flow between nations every turn: big economies on good terms trade most, sea lanes add 30% while pirates leave them open, war and sanctions nearly stop it. Goods traded by direct offers count toward your trade volume. A weaker currency sells more abroad. Trade adds income (more from exports). Tariffs keep a nation's goods out and earn revenue, but raise prices at home and sour relations every turn. Exports, imports, oil bought and sold, and income from foreign assets make the current account: a surplus lifts your currency, a deficit weakens it." />
       {t ? <div className="kpis">
         <div className="kpi"><span className="k"><i style={{ background: '#4ade80' }} />{'Exports'}</span><b>{t.x.toFixed(1)}</b></div>
         <div className="kpi"><span className="k"><i style={{ background: '#f87171' }} />{'Imports'}</span><b>{t.m.toFixed(1)}</b></div>
         <div className="kpi"><span className="k"><i style={{ background: '#fbbf24' }} />{'Trade balance'}</span><b className={t.nx < 0 ? 'warnv' : ''}>{t.nx >= 0 ? '+' : ''}{t.nx.toFixed(1)}</b></div>
         <div className="kpi" data-tip="Trade balance plus income from foreign bonds minus interest paid abroad"><span className="k"><i style={{ background: '#a78bfa' }} />{'Current account'}</span><b className={t.ca < 0 ? 'warnv' : ''}>{t.ca >= 0 ? '+' : ''}{t.ca.toFixed(1)}</b></div>
       </div> : <span className="muted" style={{ fontSize: 12 }}>{'Trade figures appear from next turn.'}</span>}
+      {!!t?.deals && <div className="fin-row"><span className="grow" data-tip="Goods and arms traded by accepted offers. They count toward your trade volume, up to as much as your everyday trade.">{'Direct deals (a turn, over the last year)'}</span><b>{t.deals.toFixed(1)}</b></div>}
       {hist.length >= 2 && <Lines firstTurn={hist[0].turn} height={110} series={[
         { id: 'x', label: 'Exports', color: '#4ade80', pts: hist.map((h) => h.x) },
         { id: 'm', label: 'Imports', color: '#f87171', pts: hist.map((h) => h.m) },
