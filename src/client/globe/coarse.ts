@@ -1,6 +1,7 @@
 // A lighter version of a shape for when it is small on screen: corners that fall into the same cell of a coarse grid
 // become one, and the triangles that vanish with them are left out.
 import * as THREE from 'three';
+import { inside } from './livery';
 import { slid } from './skins';
 
 export function coarse(g: THREE.BufferGeometry, cells: number) {
@@ -8,7 +9,7 @@ export function coarse(g: THREE.BufferGeometry, cells: number) {
   const box = g.boundingBox!, size = box.getSize(new THREE.Vector3()), step = Math.max(size.x, size.y, size.z, 1e-6) / cells;
   const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, cell = new Int32Array(n), at = new Int32Array(n);
   const surf = g.attributes.surf;   // paint and bare metal: two parts of a model never share a corner, or their colours run
-  const skin = g.attributes.skin;
+  const skin = g.attributes.skin, band = g.attributes.band;
   const ids = new Map<number, number>(), sum: number[] = [], corners = new Map<string, number>(), src: number[] = [];
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -18,7 +19,7 @@ export function coarse(g: THREE.BufferGeometry, cells: number) {
     sum[c * 4] += x; sum[c * 4 + 1] += y; sum[c * 4 + 2] += z; sum[c * 4 + 3]++; cell[i] = c;
     // faces that look different ways keep their own corner, so edges stay sharp
     const a = nor.getX(i), b = nor.getY(i), d = nor.getZ(i), A = Math.abs(a), B = Math.abs(b), D = Math.abs(d), way = B >= A && B >= D ? (b > 0 ? 0 : 1) : A >= D ? (a > 0 ? 2 : 3) : d > 0 ? 4 : 5;
-    const key = c + ':' + way + (surf ? ':' + surf.getX(i).toFixed(2) + surf.getY(i).toFixed(2) : '') + (skin ? ':' + skin.getZ(i) : ''); let m = corners.get(key); if (m === undefined) { m = src.length; corners.set(key, m); src.push(i); }
+    const key = c + ':' + way + (surf ? ':' + surf.getX(i).toFixed(2) + surf.getY(i).toFixed(2) : '') + (skin ? ':' + skin.getZ(i) : '') + (band ? ':' + Math.floor(band.getW(i)) : ''); let m = corners.get(key); if (m === undefined) { m = src.length; corners.set(key, m); src.push(i); }
     at[i] = m;
   }
   const idx = g.index, total = idx ? idx.count : n, groups = g.groups.length ? g.groups : [{ start: 0, count: total, materialIndex: 0 }];
@@ -43,6 +44,11 @@ export function coarse(g: THREE.BufferGeometry, cells: number) {
   if (skin) {
     const to = out.attributes.skin, p = out.attributes.position;
     src.forEach((i, m) => { const [u, v] = slid([p.getX(m) - pos.getX(i), p.getY(m) - pos.getY(i), p.getZ(m) - pos.getZ(i)], [nor.getX(i), nor.getY(i), nor.getZ(i)], skin.getZ(i), skin.getW(i)); to.setXY(m, to.getX(m) + u, to.getY(m) + v); });
+  }
+  // and the edges of the markings stay where they were
+  if (band) {
+    const to = out.attributes.band, l = g.userData.bands as THREE.Vector4[][]; out.userData.bands = l;
+    src.forEach((i, m) => { const w = band.getW(i); if (w >= 1 || band.getX(i) || band.getY(i)) to.setXYZW(m, ...(inside(l[Math.floor(w) % 8], out.attributes.position, m) as [number, number, number]), w); });
   }
   out.setIndex(index); out.computeBoundingBox(); out.computeBoundingSphere();
   return out;
