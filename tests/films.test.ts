@@ -98,3 +98,28 @@ it('the server keeps films in small files and throws the oldest away', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
   expect(FILMS_KEPT).toBeGreaterThanOrEqual(8);
 });
+
+it('an enemy nobody sees is reported by scouts, to the side that looks for him only', async () => {
+  const { createWego, runRound } = await import('../src/shared/wego/sim');
+  const { planOrders } = await import('../src/shared/wego/ai');
+  const { setOrders } = await import('../src/shared/wego/sim');
+  const land = TILES.map((_, i) => i).filter((i) => TILES[i].kind === 'land');
+  let met = 0, reports = 0;
+  for (let k = 0; k < 12; k++) {
+    const b = createWego({ tile: land[k * 11], seed: 77 + k, vis: 0.6, attacker: 'A', defender: 'D', units: [
+      ...[0, 1, 2, 3, 4, 5].map((i) => ({ id: `t${i}`, owner: 'A', type: 'tank' as const })), { id: 'foot', owner: 'D', type: 'infantry' as const, pos: { u: 0.5, v: 0.5 }, facing: 180, dig: 1 }] });
+    const r = b.report?.A;
+    if (r) {
+      reports++;
+      const foot = b.units.find((u) => u.id === 'foot')!;
+      expect(Math.hypot(foot.x - r[0], foot.y - r[1])).toBeLessThanOrEqual(r[2]);
+      expect(wegoView(b, 'A').report?.A).toEqual(r);
+      expect(wegoView(b, 'D').report?.A).toBeUndefined();
+      expect(openView(b).report).toBeUndefined();
+    }
+    while (!b.result) { setOrders(b, 'A', planOrders(b, 'A')); setOrders(b, 'D', planOrders(b, 'D')); runRound(b); }
+    if (b.result.winner === 'A') met++;
+  }
+  expect(reports).toBeGreaterThan(3);
+  expect(met).toBeGreaterThanOrEqual(11);              // six tanks do find a single infantry unit
+});

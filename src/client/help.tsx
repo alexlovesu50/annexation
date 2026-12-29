@@ -35,7 +35,7 @@ export const HELP = {
   // battle
   round: 'Each round is 15 minutes of battle. Both sides give orders, then the round plays out at the same time. At most 8 rounds.',
   clock: 'Planning time left for this round: 30 seconds, or a minute for a commander with several battles at once. Orders not sent by then stand as they are; units keep doing what they were told last.',
-  sight: 'How far units can see compared with a clear day. Lower at dusk, night, fog and in rain or snow.',
+  sight: 'How far units can see compared with a clear day. Lower at dusk, night, fog and in rain or snow. Within 350 m nobody stays hidden.',
   strength: 'Total strength of the units still fighting (each unit has up to 3 points).',
   strengthSeen: 'Strength of the enemy units your troops can see right now. There may be more out of sight.',
   move: 'Move at normal speed along the best path (M).',

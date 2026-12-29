@@ -351,7 +351,7 @@ export const WORDS: Record<string, string> = {
   "Shot down": "被击落",
   "Each round is 15 minutes of battle. Both sides give orders, then the round plays out at the same time. At most 8 rounds.": "每轮为 15 分钟战斗。双方下达命令后同时执行，最多 8 轮。",
   "Planning time left for this round: 30 seconds, or a minute for a commander with several battles at once. Orders not sent by then stand as they are; units keep doing what they were told last.": "本轮下达命令的时间：30 秒；同时指挥多场战斗时为 1 分钟。届时未发送的命令保持原样，部队继续执行上一个命令。",
-  "How far units can see compared with a clear day. Lower at dusk, night, fog and in rain or snow.": "与晴天相比部队能看多远。黄昏、夜间、雾和雨雪中会降低。",
+  "How far units can see compared with a clear day. Lower at dusk, night, fog and in rain or snow. Within 350 m nobody stays hidden.": "与晴天相比部队能看多远。黄昏、夜间、雾和雨雪中会降低。350 米以内无法隐藏。",
   "Total strength of the units still fighting (each unit has up to 3 points).": "仍在作战的部队总战力（每支最多 3 点）。",
   "Strength of the enemy units your troops can see right now. There may be more out of sight.": "你的部队目前能看到的敌军战力，视野外可能还有。",
   "Move at normal speed along the best path (M).": "沿最佳路线正常移动（M）。",

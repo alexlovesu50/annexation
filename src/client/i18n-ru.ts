@@ -351,7 +351,7 @@ export const WORDS: Record<string, string> = {
   "Shot down": "Сбит",
   "Each round is 15 minutes of battle. Both sides give orders, then the round plays out at the same time. At most 8 rounds.": "Раунд — это 15 минут боя. Обе стороны отдают приказы, затем раунд разыгрывается одновременно. Не больше 8 раундов.",
   "Planning time left for this round: 30 seconds, or a minute for a commander with several battles at once. Orders not sent by then stand as they are; units keep doing what they were told last.": "Время на приказы в этом раунде: 30 секунд, а если вы ведёте несколько боёв сразу — минута. Что не отправлено — остаётся как есть; отряды выполняют последний приказ.",
-  "How far units can see compared with a clear day. Lower at dusk, night, fog and in rain or snow.": "Насколько далеко видят отряды по сравнению с ясным днём. Меньше в сумерках, ночью, в тумане, дождь и снег.",
+  "How far units can see compared with a clear day. Lower at dusk, night, fog and in rain or snow. Within 350 m nobody stays hidden.": "Насколько далеко видят отряды по сравнению с ясным днём. Меньше в сумерках, ночью, в тумане, дождь и снег. Ближе 350 м спрятаться нельзя.",
   "Total strength of the units still fighting (each unit has up to 3 points).": "Общая сила отрядов, которые ещё сражаются (у каждого до 3 очков).",
   "Strength of the enemy units your troops can see right now. There may be more out of sight.": "Сила вражеских отрядов, которые ваши войска видят сейчас. Вне обзора могут быть ещё.",
   "Move at normal speed along the best path (M).": "Движение с обычной скоростью по лучшему пути (M).",

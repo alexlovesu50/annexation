@@ -2145,3 +2145,4 @@ button.tobuy { color: var(--buy-ink); border-color: color-mix(in srgb, var(--buy
 .bcenter .filmbar { justify-content: center; width: min(100%, 460px); } .bcenter .filmbar input[type=range] { min-height: 34px; }
 @media (max-width: 900px) and (orientation: portrait) { .bcenter.wide { justify-content: flex-start; } }
 @media (max-width: 1100px), (pointer: coarse) { .bscreen button.small { min-height: 34px; min-width: 38px; } }
+.wego-scout { display: grid; gap: 5px; justify-items: start; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(255, 183, 77, .55); background: rgba(255, 183, 77, .08); } .wego-scout b { color: #ffcf8a; font-size: 13.5px; } .wego-scout small { font-size: 12.5px; line-height: 1.45; color: #d5dbe6; }

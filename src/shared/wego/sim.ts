@@ -73,6 +73,8 @@ export interface WBattle {
   track: Record<string, number[]>;               // last round, per unit: x, y, facing for each step
   events: WEvent[];                              // last round
   seen?: Record<WSide, Record<string, number>>;  // last round, per side: the last step each enemy was seen
+  hunt?: Partial<Record<WSide, number>>;         // rounds in a row a side has ended without knowing of any enemy
+  report?: Partial<Record<WSide, [number, number, number]>>; // what scouts say of an enemy nobody sees: he is somewhere in this circle (x, y, radius)
   before?: Record<string, [number, WState]>;     // last round: strength and state at its start
   log: string[];
   result?: { winner: WSide; reason: string };
@@ -229,9 +231,33 @@ export function lineOfSight(f: Battlefield, smokes: WBattle['smokes'], ax: numbe
   return true;
 }
 const MOVE_SEEN: Record<Speed, number> = { fast: 1, normal: 0.9, careful: 0.7 };
+/** Closer than this nobody stays hidden, unless something stands between them (submarines excepted). */
+const CLOSE = 350;
+/** Every round without a trace of the enemy, the search gets more thorough: units see this much farther. */
+const HUNT = 0.35, HUNT_MAX = 4;
 /** How far `o` can spot `e`, in metres (§3.3). */
 export function spotRange(b: WBattle, f: Battlefield, o: WUnit, e: WUnit) {
-  return stat(o).spot * (stat(e).sub && !stat(o).asw ? 0.3 : 1) * (0.4 + 0.6 * stat(e).size) * (1 - concealment(f, e)) * (e.moving ? MOVE_SEEN[e.moving] : stat(e).naval && !stat(e).sub ? 1 : 0.6) * (e.reveal > 0 ? 2.5 : 1) * (o.moving && !stat(o).naval ? (o.moving === 'careful' ? 0.85 : 0.65) : 1) * (b.visBy?.[o.side] ?? b.vis);
+  const r = stat(o).spot * (stat(e).sub && !stat(o).asw ? 0.3 : 1) * (0.4 + 0.6 * stat(e).size) * (1 - concealment(f, e)) * (e.moving ? MOVE_SEEN[e.moving] : stat(e).naval && !stat(e).sub ? 1 : 0.6) * (e.reveal > 0 ? 2.5 : 1) * (o.moving && !stat(o).naval ? (o.moving === 'careful' ? 0.85 : 0.65) : 1) * (b.visBy?.[o.side] ?? b.vis)
+    * (1 + HUNT * Math.min(HUNT_MAX, b.hunt?.[o.side] ?? 0));
+  return stat(e).naval ? r : Math.max(CLOSE, r);
+}
+/** At the end of a round: a side on land that knows of no enemy searches harder, and its scouts say roughly where he must be.
+ *  The circle shrinks the longer the search lasts. At sea ships see far enough without. */
+function scoutReports(b: WBattle) {
+  if (isSea(b.tile)) return;
+  b.report = {}; b.hunt ??= {};
+  for (const side of ['A', 'D'] as WSide[]) {
+    const foes = b.units.filter((u) => u.side !== side && active(u) && !stat(u).naval), own = b.units.filter((u) => u.side === side && active(u));
+    const known = foes.some((e) => b.visible[side].includes(e.id) || b.seen?.[side][e.id] !== undefined);
+    b.hunt[side] = known ? 0 : (b.hunt[side] ?? -1) + 1;
+    if (known || !foes.length || !own.length) continue;
+    const mx = own.reduce((a, u) => a + u.x, 0) / own.length, my = own.reduce((a, u) => a + u.y, 0) / own.length;
+    const e = foes.reduce((a, u) => (Math.hypot(u.x - mx, u.y - my) < Math.hypot(a.x - mx, a.y - my) ? u : a));
+    const r = Math.max(400, 1000 - 200 * b.hunt[side]!);
+    // off by a different amount each round, without touching the dice of the battle
+    const h = (Math.imul(b.seed ^ (b.round * 7919) ^ (side === 'A' ? 31 : 97), 2654435761) >>> 0) / 2 ** 32, ang = h * 2 * Math.PI, off = r * 0.75 * ((h * 97) % 1);
+    b.report[side] = [Math.round(e.x + Math.sin(ang) * off), Math.round(e.y + Math.cos(ang) * off), r];
+  }
 }
 /** A low-orbit satellite overhead: enemy units in the open are spotted for the coming round's planning. */
 export function satRecon(b: WBattle, f: Battlefield = fieldOf(b)) {
@@ -296,6 +322,8 @@ export function addSupport(b: WBattle, u: { id: string; owner: string; type: Uni
   b.log.push(`R${b.round}: ${u.type} ${u.id} joins the ${side === 'A' ? 'attack' : 'defence'} in support`);
 }
 
+/** Infantry walks a kilometre a round: it starts closer than what drives, or it would never arrive. */
+const FOOT_START = 4300;
 export function createWego(inp: WInput): WBattle {
   const b: WBattle = {
     tile: inp.tile, from: inp.from, cities: inp.cities ?? 0, seed: inp.seed, rng: inp.seed >>> 0, round: 1, vis: inp.vis ?? 1,
@@ -329,7 +357,7 @@ export function createWego(inp: WInput): WBattle {
       facing = u.facing ?? (f.entry?.bearing ?? 180);
       dug = Math.min(3, (u.dig ?? 0) + (u.stance === 'entrenched' ? 1 : 0));
     } else {
-      const i = ai++, along = (0.25 + ((i * 0.618) % 1) * 0.5) * S, depth = (naval ? 1500 : 3200) + (i % 3) * 300; // start line ~2 km from the defence
+      const i = ai++, along = (0.25 + ((i * 0.618) % 1) * 0.5) * S, depth = (naval ? 1500 : WSTAT[u.type]!.foot ? FOOT_START : 3200) + (i % 3) * 300; // start line ~2 km from the defence
       const e = homeEdge(f, 'A');
       x = e === 'E' ? S - depth : e === 'W' ? depth : along;
       y = e === 'S' ? S - depth : e === 'N' ? depth : along;
@@ -342,6 +370,7 @@ export function createWego(inp: WInput): WBattle {
   const defs2 = b.units.filter((u) => u.side === 'D');
   b.objective = defs2.length ? [Math.round(defs2.reduce((q, u) => q + u.x, 0) / defs2.length), Math.round(defs2.reduce((q, u) => q + u.y, 0) / defs2.length)] : [S / 2, S / 2];
   updateSpotting(b, f);
+  scoutReports(b);
   return b;
 }
 
@@ -607,6 +636,7 @@ export function runRound(b: WBattle) {
   for (const u of b.units) if (active(u) && !u.moved && u.order.k === 'dig' && !stat(u).naval) u.dug = Math.min(3, u.dug + 1);
   updateSpotting(b, f);
   satRecon(b, f);
+  scoutReports(b);
   // a side still fights while it has guns, or a ship or unit on the field with its aircraft still flying (a carrier group)
   // (ships lending fire to a land battle cannot hold the ground)
   const fights = (u: WUnit) => active(u) && (naval || !stat(u).naval);

@@ -80,7 +80,7 @@ export function BattleView({ s, me, b, onClose, film, cond }: { s: GameState; me
         <div className="bplace">
           <b>⚔ {TILES[b.tile].name}</b>
           <small><Icon n={b.domain} size={12} /> <span data-notr>{say(FIGHT[b.domain])}</span>{b.mountain ? ' · mountains' : ''}{b.paratrooper ? ' · paratroopers' : ''}</small>
-          {film ? <span className="filmtag" data-notr>⟲ {filmTag()}</span> : b.stage !== 'done' && b.due ? <Due at={b.due} /> : null}
+          {film ? <span className="filmtag" data-notr>⟲ {filmTag()}</span> : b.stage !== 'done' && !(b.wego && b.stage === 'fight') && b.due ? <Due at={b.due} /> : null}
           {b.exposure && b.exposure !== 'front' && <span className={`exposure ${b.exposure}`}>{b.exposure === 'rear' ? 'REAR ATTACK' : 'FLANK ATTACK'}</span>}
           {b.controller && Object.entries(b.controller).map(([o, h]) => <small key={o}>({name(o)} played by {name(h)})</small>)}
         </div>

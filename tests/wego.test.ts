@@ -111,7 +111,7 @@ describe('WEGO replay state', () => {
         expect(frameOf(b, u, -1, true)).toEqual({ str: str0, state: st0 });
         const end = frameOf(b, u, 1e9, true);
         expect(end.str).toBe(u.str);
-        if (u.state === 'dead' || u.state === 'gone' || u.state === 'routed') expect(end.state).toBe(u.state);
+        if (!b.result && (u.state === 'dead' || u.state === 'gone' || u.state === 'routed')) expect(end.state).toBe(u.state);
         if (str0 !== u.str) checked++;
       }
     }
@@ -149,8 +149,8 @@ describe('WEGO satellite effects (design §8)', () => {
     satRecon(b, f);
     for (const e of b.units.filter((u) => u.side === 'D')) expect(b.visible.A.includes(e.id)).toBe(coverAt(f, e.x, e.y) + 0.05 * e.dug <= 0.2);
     const o = b.units.find((u) => u.side === 'A')!, e = b.units.find((u) => u.side === 'D')!;
-    b.vis = 0.5; const r0 = spotRange(b, f, o, e);
-    b.visBy = { A: 0.75 }; expect(spotRange(b, f, o, e)).toBeCloseTo(r0 * 1.5);
+    b.vis = 1; const r0 = spotRange(b, f, o, e);
+    b.visBy = { A: 1.5 }; expect(spotRange(b, f, o, e)).toBeCloseTo(r0 * 1.5);
   });
 });
 

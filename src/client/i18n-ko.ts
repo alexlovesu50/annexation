@@ -185,7 +185,7 @@ export const KO: Record<string, string> = {
   'Fast move': '급속 이동', 'Careful move': '신중 이동', 'Air strike each round': '라운드마다 공습', 'Shot down': '격추',
   'Each round is 15 minutes of battle. Both sides give orders, then the round plays out at the same time. At most 8 rounds.': '한 라운드는 전투 15분이에요. 양쪽이 명령을 내리면 동시에 진행돼요. 최대 8라운드.',
   'Planning time left for this round: 30 seconds, or a minute for a commander with several battles at once. Orders not sent by then stand as they are; units keep doing what they were told last.': '이번 라운드에 명령을 내릴 수 있는 시간이에요. 30초이고, 여러 전투를 함께 치르면 1분이에요. 그때까지 보내지 않은 명령은 그대로이고, 유닛은 마지막 명령을 계속해요.',
-  'How far units can see compared with a clear day. Lower at dusk, night, fog and in rain or snow.': '맑은 날 대비 시야 거리. 해질녘·밤·안개·비·눈에는 줄어요.',
+  'How far units can see compared with a clear day. Lower at dusk, night, fog and in rain or snow. Within 350 m nobody stays hidden.': '맑은 날 대비 시야 거리. 해질녘·밤·안개·비·눈에는 줄어요. 350m 안에서는 아무도 숨을 수 없어요.',
   'Total strength of the units still fighting (each unit has up to 3 points).': '아직 싸우는 유닛의 총 전력(유닛당 최대 3).',
   'Strength of the enemy units your troops can see right now. There may be more out of sight.': '지금 보이는 적 유닛의 전력. 보이지 않는 적이 더 있을 수 있어요.',
   'Move at normal speed along the best path (M).': '가장 좋은 길로 보통 속도로 이동(M).',

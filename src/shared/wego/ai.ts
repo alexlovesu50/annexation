@@ -116,7 +116,8 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
     const obj = groups.length
       ? groups.reduce((a, g) => ((d2({ x: cx, y: cy }, g.x, g.y) / 1000 + g.str * (1.2 - T.agg)) < (d2({ x: cx, y: cy }, a.x, a.y) / 1000 + a.str * (1.2 - T.agg)) ? g : a))
       : undefined;
-    const aim: [number, number] = obj ? [obj.x, obj.y] : [S / 2, S / 2];
+    const rep = b.report?.[side];
+    const aim: [number, number] = obj ? [obj.x, obj.y] : rep ? [rep[0], rep[1]] : [S / 2, S / 2];
     const dObj = d2({ x: cx, y: cy }, aim[0], aim[1]);
     const arty = mine.filter((u) => stat(u).indirect);
     const preparing = !!obj && arty.length > 0 && b.round <= 1 + T.patience + (b.intel[side] ? 0 : 0) && dObj < 3500 && T.agg < 0.9;
@@ -132,10 +133,10 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
       if (!st.weapon) { out[u.id] = support(u, backOff(cx, cy, st.aura ? 500 : 900)); return; }
       if (u.str === 1 && u.state === 'pinned' && T.agg < 0.7) { out[u.id] = { k: 'move', to: backOff(u.x, u.y, 700), speed: 'fast' }; return; }
       if (!obj) { // search: approach, then bound forward - half watch while half move carefully
-        if (d2(u, aim[0], aim[1]) > 1800) { out[u.id] = { k: 'move', to: aim, speed: 'normal' }; return; }
+        if (d2(u, aim[0], aim[1]) > (rep ? rep[2] : 1800)) { out[u.id] = { k: 'move', to: aim, speed: 'normal' }; return; }
         if ((i + b.round) % 2 === 0 && T.agg < 0.9) { out[u.id] = { k: 'overwatch', bearing: Math.round(bearing(u.x, u.y, aim[0], aim[1])), arc: 200 }; return; }
         
-        const a = (((i * 137 + b.round * 47) % 360) * Math.PI) / 180, r = 800 + ((i * 53 + b.round * 31) % 4) * 450;
+        const a = (((i * 137 + b.round * 47) % 360) * Math.PI) / 180, r = rep ? rep[2] * (0.2 + ((i * 53 + b.round * 31) % 4) * 0.25) : 800 + ((i * 53 + b.round * 31) % 4) * 450;
         out[u.id] = { k: 'move', to: [Math.max(200, Math.min(S - 200, aim[0] + Math.sin(a) * r)), Math.max(200, Math.min(S - 200, aim[1] - Math.cos(a) * r))], speed: 'normal' };
         return;
       }
@@ -188,7 +189,8 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
       out[u.id] = u.dug < 3 && d > st.weapon.range ? { k: 'dig' } : { k: 'hold' };
       continue;
     }
-    const brg = threat ? Math.round(bearing(u.x, u.y, threat.x, threat.y)) : entryBearing;
+    const rep = b.report?.[side];
+    const brg = threat ? Math.round(bearing(u.x, u.y, threat.x, threat.y)) : rep ? Math.round(bearing(u.x, u.y, rep[0], rep[1])) : entryBearing;
     out[u.id] = (b.round * 7 + u.id.charCodeAt(u.id.length - 1)) % 10 < T.overwatch * 10 ? { k: 'overwatch', bearing: brg, arc: 150 } : { k: 'dig' };
   }
   return out;

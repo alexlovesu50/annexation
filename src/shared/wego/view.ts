@@ -33,6 +33,7 @@ export function wegoView(w: WBattle, side: WSide | null): WBattle {
     ...w,
     ...(w.flagship ? { flagship: w.flagship.filter((x) => x === side) } : {}),
     rng: 0, seed: 0,
+    ...(w.report ? { report: { [side]: w.report[side] } } : {}), ...(w.hunt ? { hunt: { [side]: w.hunt[side] } } : {}),
     units, track,
     events: w.events
       .filter((e) => !(e.k !== 'fire' && hid(e.b)) && !hid(e.a))     // what happened to unseen enemies stays unknown
@@ -50,7 +51,7 @@ export function wegoView(w: WBattle, side: WSide | null): WBattle {
 /** The whole field, for those who watch and for films: every unit, but nothing of what is planned. */
 export function openView(w: WBattle): WBattle {
   const ids = (side: WSide) => w.units.filter((x) => x.side === side).map((x) => x.id);
-  return { ...w, rng: 0, seed: 0, flagship: undefined, units: w.units.map(scrub), orders: { A: {}, D: {} }, pending: [], intel: { A: {}, D: {} }, seen: undefined, visible: { A: ids('D'), D: ids('A') } };
+  return { ...w, rng: 0, seed: 0, flagship: undefined, report: undefined, hunt: undefined, units: w.units.map(scrub), orders: { A: {}, D: {} }, pending: [], intel: { A: {}, D: {} }, seen: undefined, visible: { A: ids('D'), D: ids('A') } };
 }
 
 /** Drop log lines that name a unit the reader has not seen. */

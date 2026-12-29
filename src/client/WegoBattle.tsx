@@ -51,6 +51,12 @@ export function orderLabel(o: Order, w: WBattle) {
     default: return 'Hold';
   }
 }
+const SCOUT = {
+  title: ['Scout report', '정찰 보고', 'Донесение разведки', '侦察报告'],
+  go: ['The enemy is somewhere inside the ring on the ground. The longer you search, the smaller it gets and the farther your units see.', '땅에 그려진 원 안 어딘가에 적이 있어요. 수색이 길어질수록 원이 좁아지고 부대가 더 멀리 봐요.', 'Противник где-то внутри круга на земле. Чем дольше поиск, тем уже круг и тем дальше видят ваши отряды.', '敌军就在地面圆圈内的某处。搜索越久，圆圈越小，部队看得越远。'],
+  wait: ['The nearest enemy is somewhere inside the ring on the ground.', '가장 가까운 적이 땅에 그려진 원 안 어딘가에 있어요.', 'Ближайший противник где-то внутри круга на земле.', '最近的敌军就在地面圆圈内的某处。'],
+  search: ['Send everyone to search', '모두 수색 보내기', 'Отправить всех на поиск', '全员前往搜索'],
+} satisfies Record<string, M>;
 const FOE: M = ['ENEMY', '적', 'ВРАГ', '敌军'];
 const STATE_ICON: Record<WUnit['state'], string> = { ok: '', pinned: 'PINNED', routed: 'ROUTED', gone: 'LEFT', dead: 'DESTROYED' };
 
@@ -478,9 +484,19 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         if (key !== r.key) { r.key = key; (r.label.material.map as THREE.Texture | null)?.dispose(); r.label.material.map = labelTex({ ...u, ...fr }, mine); r.label.material.needsUpdate = true; }
       }
       // last-known positions of enemies out of sight
-      const gk = my && !pb.playing ? JSON.stringify([W.intel[my], W.visible[my], W.round]) : '';
-      if (gk !== ghostKey) { ghostKey = gk; for (const c of ghostsG.children) (c as THREE.Sprite).material.dispose(); ghostsG.clear(); }
-      if (my && gk && !ghostsG.children.length) for (const [id, [x, y, rd]] of Object.entries(W.intel[my])) {
+      const gk = my && !pb.playing ? JSON.stringify([W.intel[my], W.visible[my], W.round, W.report?.[my]]) : '';
+      if (gk !== ghostKey) { ghostKey = gk; for (const c of ghostsG.children) { (c as THREE.Sprite).material.dispose(); if (c instanceof THREE.Mesh) c.geometry.dispose(); } ghostsG.clear(); }
+      // where scouts say an unseen enemy is: a broken ring on the ground
+      const rep = my && gk && !ghostsG.children.length ? W.report?.[my] : undefined;
+      if (rep) {
+        const [rx, ry, rr] = rep, at: number[] = [], N = 96;
+        const p = (k: number, r: number) => { const a = (k / N) * Math.PI * 2, q = toWorld(Math.max(60, Math.min(11940, rx + Math.sin(a) * r)), Math.max(60, Math.min(11940, ry + Math.cos(a) * r)), 0.05); return [q.x, q.y, q.z]; };
+        for (let k = 0; k < N; k++) if (k % 4 !== 3) { const a = p(k, rr - 45), b1 = p(k, rr), c = p(k + 1, rr - 45), d = p(k + 1, rr); at.push(...a, ...b1, ...c, ...c, ...b1, ...d); }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+        const ring = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffb74d, transparent: true, opacity: 0.85, depthTest: false, side: THREE.DoubleSide, toneMapped: false }));
+        ring.renderOrder = 4; ghostsG.add(ring);
+      }
+      if (my && gk && ghostsG.children.length <= (rep ? 1 : 0)) for (const [id, [x, y, rd]] of Object.entries(W.intel[my])) {
         const u = W.units.find((q) => q.id === id);
         if (W.visible[my].includes(id) || (u && (u.state === 'dead' || u.state === 'gone')) || W.round - rd > 3) continue;
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xff4040, transparent: true, opacity: 0.55 - (W.round - rd) * 0.12, depthTest: false }));
@@ -586,6 +602,12 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
   const left = b.wegoDue ? Math.max(0, Math.min(planSeconds(s, b), Math.ceil((b.wegoDue - now) / 1000))) : null;
   const waitingFor = [b.attacker, b.defender].filter((o) => !b.wegoReady?.includes(o)).map(name);
   const roundShown = over || film ? w.round - 1 : Math.min(w.round, MAX_ROUNDS);
+  const rep = mySide && !over && !film && !pbUi.playing ? w.report?.[mySide] : undefined;
+  /** Everybody who can fight goes to look, spread over the circle. */
+  const search = () => {
+    const go = my.filter((u) => (u.state === 'ok' || u.state === 'pinned') && stat(u).weapon && !stat(u).naval);
+    setDraft((d) => ({ ...d, ...Object.fromEntries(go.map((u, i) => { const a = i * 2.4, r = go.length > 1 ? rep![2] * 0.6 * Math.sqrt((i + 0.5) / go.length) : 0; return [u.id, { k: 'move', to: [Math.max(150, Math.min(11850, Math.round(rep![0] + Math.sin(a) * r))), Math.max(150, Math.min(11850, Math.round(rep![1] + Math.cos(a) * r)))], speed: 'normal' } as Order]; })) }));
+  };
   const sendReady = () => { act({ t: 'wegoOrders', battleId: b.id, orders: draft, ready: true }).then((ok) => { if (ok) { setDraft({}); setMode(null); } }); };
   const hh = `${String(Math.floor(cond.hour)).padStart(2, '0')}:${String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0')}`;
 
@@ -630,6 +652,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         {!command && !over && !film && <SupportPanel s={s} b={b} me={me} name={name} />}
         {command && !over && <ReinforcePanel s={s} b={b} me={me} />}
         {w.round > 1 && !pbUi.playing && !film && <button className="small" onClick={() => ctl.current?.replay()}>⟲ Replay round {w.round - 1}</button>}
+        {rep && <div className="wego-scout" data-notr><b>{say(SCOUT.title)}</b><small>{say(command === 'A' ? SCOUT.go : SCOUT.wait)}</small>{canOrder && command === 'A' && <button className="small" onClick={search}>{say(SCOUT.search)}</button>}</div>}
         {canOrder && selUnits.length > 0 && (
           <div className="wego-orders">
             <div className="muted" style={{ fontSize: 12 }}>{selUnits.length} selected</div>
