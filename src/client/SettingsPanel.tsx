@@ -1,4 +1,5 @@
 // Game settings (⚙ in the top bar): music, look, language, help and the rejoin link. Saved on this device.
+import { Slab } from './stone/Stone';
 import { Glide } from './motion';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -17,16 +18,14 @@ import { keep, useKept } from './guide/state';
 
 type Extra = { onHelp?: () => void; link?: string };
 
-export function SettingsButton(x: Extra) {
-  const [open, setOpen] = useState(false);
+export function SettingsButton(x: Extra & { stone?: boolean }) {
+  const [open, setOpen] = useState(false), B = (x.stone ? Slab : 'button') as 'button';
   return (
     <>
-      <button className="small iconbtn" aria-label="Settings" onClick={() => setOpen(true)}>
-        <svg className="ico" viewBox="0 0 16 16" width={16} height={16} fill="none" stroke="currentColor" aria-hidden>
+      <B className="small iconbtn" aria-label="Settings" onClick={() => setOpen(true)} {...{ [x.stone ? 'icon' : 'children']: <svg className="ico" viewBox="0 0 16 16" width={16} height={16} fill="none" stroke="currentColor" aria-hidden>
           <circle cx="8" cy="8" r="3.7" strokeWidth={2.4} />
           <path strokeWidth={2.6} d="M8 .9v2.6M8 12.5v2.6M.9 8h2.6M12.5 8h2.6M2.98 2.98l1.84 1.84M11.18 11.18l1.84 1.84M2.98 13.02l1.84-1.84M11.18 4.82l1.84-1.84" />
-        </svg>
-      </button>
+        </svg> }} />
       {open && createPortal(<SettingsModal {...x} onClose={() => setOpen(false)} />, document.body)}
     </>
   );

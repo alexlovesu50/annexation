@@ -8,7 +8,7 @@ import { S, STORY } from './chapters';
 import { AIDES } from './aides';
 import { ROLE, bare, say } from './say';
 import { useKept } from './state';
-import { Stone } from '../stone/Stone';
+import { Slab, Stone } from '../stone/Stone';
 
 export function Story({ s, p, replay, onDone }: { s?: GameState; p?: Player; replay?: boolean; onDone: (guide?: boolean) => void }) {
   const [i, setI] = useState(0), aide = AIDES[useKept().aide ?? 'elena'];
@@ -23,7 +23,7 @@ export function Story({ s, p, replay, onDone }: { s?: GameState; p?: Player; rep
   return (
     <div className="story" role="dialog" aria-modal aria-label={say(scene.title)} data-notr onClick={next}>
       <div className="story-sky" />
-      <button className="small story-skip" onClick={(e) => { e.stopPropagation(); onDone(); }}>{say(replay ? S.close : S.skip)}</button>
+      <Slab className="story-skip" onClick={(e) => { e.stopPropagation(); onDone(); }}>{say(replay ? S.close : S.skip)}</Slab>
       <div className="story-card" key={i}>
         {i === 2 && <div className="story-who"><Portrait size={92} /><span><b>{say(aide.name)}</b><small>{say(ROLE)}</small></span></div>}
         <h2>{say(scene.title)}</h2>

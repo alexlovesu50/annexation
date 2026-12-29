@@ -37,7 +37,7 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
     <div className="home">
       <Earth />
       <header className="home-top"><Emblem size={34} /><h1 data-notr>ANNEXATION</h1></header>
-      <div className="home-tools"><LangToggle /><SettingsButton /></div>
+      <div className="home-tools"><LangToggle /><SettingsButton stone /></div>
       <main className={'home-main' + (going.length ? '' : ' none')} data-notr>
         <p className="home-say">{say(O.homeText)}</p>
         {going.length > 0 && (

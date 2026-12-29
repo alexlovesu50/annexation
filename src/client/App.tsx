@@ -15,7 +15,7 @@ import { Inauguration, Office, type Flow } from './guide/Inauguration';
 import { O } from './guide/office';
 import { useKept } from './guide/state';
 import { L, LangToggle, t } from './i18n';
-import { Stone } from './stone/Stone';
+import { Slab, Stone } from './stone/Stone';
 import { SettingsButton } from './SettingsPanel';
 import { armMusic, setScene } from './music';
 import { Emblem, Intro } from './Intro';
@@ -75,10 +75,10 @@ function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void
     <div className="center onearth">
       <Earth strip />
       <div className="card col" style={{ gap: 14, width: 'min(720px, 100%)' }}>
-        <div className="row"><h2 className="grow">Room <span className="mono" style={{ color: 'var(--accent)' }}>{s.id}</span></h2>
-          <button className="small" onClick={() => navigator.clipboard?.writeText(invite)}>Copy invite link</button>
-          <button className="small" onClick={leaveRoom}>Leave</button>
-          <SettingsButton /></div>
+        <div className="row lobbytop"><h2 className="grow">Room <span className="mono" style={{ color: 'var(--accent)' }}>{s.id}</span></h2>
+          <div className="lobbytools"><Slab onClick={() => navigator.clipboard?.writeText(invite)}>{t('Copy invite link')}</Slab>
+          <Slab onClick={leaveRoom}>{t('Leave')}</Slab>
+          <SettingsButton stone /></div></div>
         <div className="section">
           <h3><span>Players</span> ({s.players.length}/8)</h3>
           <ul className="players" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
@@ -90,7 +90,7 @@ function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void
                   {p.isBot && <span className="chip" style={{ fontSize: 11 }}>AI</span>}
                   {p.id === s.hostId && <span className="muted">(host)</span>}{p.id === me && <span className="muted">(you)</span>}
                   {!p.connected && !p.isBot && <span className="muted">· offline</span>}
-                  {host && p.isBot && <button className="small" style={{ marginLeft: 'auto' }} onClick={() => act({ t: 'removeBot', id: p.id })}>Remove</button>}
+                  {host && p.isBot && <Slab style={{ marginLeft: 'auto' }} onClick={() => act({ t: 'removeBot', id: p.id })}>{t('Remove')}</Slab>}
                   {host && !p.isBot && p.id !== me && <KickButton id={p.id} />}
                 </div>
                 {p.id === me && <LobbyColor s={s} me={me} />}
@@ -106,7 +106,7 @@ function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void
             ))}
           </ul>
           {host && s.players.length < 8 && (
-            <button className="small" style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={() => act({ t: 'addBot' })}>+ Add AI player</button>
+            <Slab style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={() => act({ t: 'addBot' })}>{t('+ Add AI player')}</Slab>
           )}
         </div>
         <Office open={office} />
@@ -186,7 +186,7 @@ function Scenarios({ s, host }: { s: GameState; host: boolean }) {
 function KickButton({ id }: { id: string }) {
   const [sure, setSure] = useState(false);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
-  return <button className={'small' + (sure ? ' danger' : '')} style={{ marginLeft: 'auto' }} onClick={() => (sure ? kick(id) : setSure(true))}>{sure ? 'Tap again to remove' : 'Send out'}</button>;
+  return <Slab style={{ marginLeft: 'auto' }} onClick={() => (sure ? kick(id) : setSure(true))}>{t(sure ? 'Tap again to remove' : 'Send out')}</Slab>;
 }
 
 function Field({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {

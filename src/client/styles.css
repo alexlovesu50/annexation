@@ -2339,9 +2339,18 @@ button .cost, button .amt { margin-left: 3px; vertical-align: middle; position: 
 
 /* blocks of marble with their label cut in (stone/Stone.tsx); .cut: the picture is there and the page's own letters step back */
 .stone { position: relative; isolation: isolate; } .stone > canvas { position: absolute; z-index: -1; max-width: none; pointer-events: none; opacity: 0; transition: opacity .35s, filter .18s; }
-button.stone.cut, button.stone.cut:hover:not(:disabled) { min-height: 58px; padding: 8px 12px; background: none !important; border-color: transparent !important; box-shadow: none !important; color: transparent !important; text-shadow: none; filter: none; }
+button.stone.cut:not(.slab), button.stone.cut:not(.slab):hover:not(:disabled) { min-height: 58px; padding: 8px 12px; background: none !important; border-color: transparent !important; box-shadow: none !important; color: transparent !important; text-shadow: none; filter: none; }
 .stone.cut > canvas { opacity: 1; } .stone.cut:hover:not(:disabled) > canvas { filter: brightness(1.09); } .stone.cut:active:not(:disabled) > canvas { filter: brightness(.88); transform: translateY(1px); }
 .stone > span { display: inline-block; } .stone.cut > span { font-size: 17px; font-weight: 900; line-height: 1.2; letter-spacing: 0; text-wrap: balance; word-break: keep-all; } .stone.cut > .st-en { font-weight: 800; font-size: 15.5px; } .stone.cut > .st-ru { font-weight: 800; font-size: 15.5px; } .stone.cut > .st-zh { font-size: 18px; letter-spacing: .06em; }
 .stone.cut:focus-visible { outline: 2px solid #e8c37e; outline-offset: 3px; }
 .home-go:has(.cut), .in-go:has(.cut), .story-pick:has(.cut) { gap: 12px; } .story-next.cut { min-width: 180px; }
-@media (max-height: 480px) { button.stone.cut, button.stone.cut:hover:not(:disabled) { min-height: 44px; padding: 5px 12px; } }
+@media (max-height: 480px) { button.stone.cut:not(.slab), button.stone.cut:not(.slab):hover:not(:disabled) { min-height: 44px; padding: 5px 12px; } }
+/* the small polished slabs */
+.stone.slab.cut, .stone.slab.cut:hover:not(:disabled) { background: none !important; border-color: transparent !important; box-shadow: none !important; color: transparent !important; text-shadow: none; filter: none; }
+.stone.slab > span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; } .stone.slab.cut > span { font-size: 14px; font-weight: 900; line-height: 1.3; }
+.slabunder { display: inline-flex; align-items: center; padding: 8px 12px; flex: none; } .slabunder:not(.cut) { padding: 0; } .slabunder:not(.cut) > span { display: none; } .slabunder.cut > select.langpick { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; opacity: 0; cursor: pointer; }
+.slabunder:has(:focus-visible) { outline: 2px solid #e8c37e; outline-offset: 2px; border-radius: 6px; }
+.stone.story-skip { position: absolute; }
+.lobbytools { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 560px) { .lobbytop > h2 { flex: 1 0 100%; } .lobbytools { width: 100%; } .lobbytools > .iconbtn { margin-left: auto; } }
+.home-tools:has(.cut) { align-items: stretch; }

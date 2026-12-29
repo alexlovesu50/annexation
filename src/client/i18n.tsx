@@ -1,6 +1,7 @@
 /** Language setting. The UI is written in English; in the other languages, visible text is swapped through a
  *  dictionary as it appears on screen (text, tooltips, labels), and place names are translated. Korean has its
  *  own patterns below; Russian and Chinese use the templates of shared/phrases.ts, loaded when chosen. */
+import { SlabUnder } from './stone/Stone';
 import { useEffect, useState } from 'react';
 import { KO } from './i18n-ko';
 import { UNITS } from '../shared/data';
@@ -357,8 +358,8 @@ export function LangToggle({ className = 'small' }: { className?: string }) {
   const l = useLang();
   useEffect(() => { startTranslator(); }, []);
   return (
-    <select className={'langpick ' + className} data-notr="" aria-label="Language" value={l} onChange={(e) => setLang(e.target.value as Lang)}>
+    <SlabUnder words={LANGS.find(([k]) => k === l)![1]}><select className={'langpick ' + className} data-notr="" aria-label="Language" value={l} onChange={(e) => setLang(e.target.value as Lang)}>
       {LANGS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
-    </select>
+    </select></SlabUnder>
   );
 }

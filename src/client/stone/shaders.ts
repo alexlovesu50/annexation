@@ -8,7 +8,7 @@ const NOISE = `
   float fb(vec3 p){ float a=.5,r=0.; for(int i=0;i<5;i++){ r+=a*vn(p); p=p*2.03+vec3(17.1,9.2,4.7); a*=.5; } return r/.97; }`;
 /** r height, g inside the block, b depth of the letters, a how rough the break is. */
 export const SHAPE = `#version 300 es
-  precision highp float; out vec4 o; uniform vec2 S,B; uniform vec4 at; uniform float K,seed,dark; uniform sampler2D T; ${NOISE}
+  precision highp float; out vec4 o; uniform vec2 S,B; uniform vec4 at; uniform float K,seed,dark,fine; uniform sampler2D T; ${NOISE}
   float facet(vec2 p,float s){ vec2 q=p/s,i=floor(q),f=fract(q); float d=9.; vec3 id=vec3(0); vec2 at=vec2(0);
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec3 r=h3(i+g+seed); vec2 v=g+r.xy-f; float l=dot(v,v); if(l<d){d=l;id=r;at=v;} }
     return dot(at,(id.yz-.5)*2.)+ (id.x-.5)*.9; }
@@ -19,18 +19,20 @@ export const SHAPE = `#version 300 es
     float chip=smoothstep(.55,.76,fb(vec3(p*.034,seed+21.))); float f=facet(p,11.)*(.55+2.6*chip)+facet(p+31.,5.)*(.32+.8*chip)+facet(p+77.,2.2)*.12;
     float band=clamp(3.1+wob*3.+chip*6.,1.9,9.);
     float e2=e+f*smoothstep(band*1.7,0.,e)*1.05+wob*1.3+1.5-chip*1.7;
-    float t=clamp(e2/band,0.,1.), rough=1.-smoothstep(.80,1.,t);
-    float h=-8.5*pow(1.-t,1.35);
+    // a small slab is sawn and polished: a narrow even bevel, hardly a nick
+    if(fine>.5){ vec2 r=abs(p-c)-(B*.5-5.); e2=5.-length(max(r,0.))-min(max(r.x,r.y),0.)+wob*.35-.5*smoothstep(.62,.8,fb(vec3(p*.16,seed+9.))); band=2.; }
+    float t=clamp(e2/band,0.,1.), rough=(1.-smoothstep(.80,1.,t))*(fine>.5?.12:1.);
+    float h=fine>.5?-1.7*pow(1.-t,1.5):-8.5*pow(1.-t,1.35);
     h+=rough*(facet(p+13.,3.4)*.34+(fb(vec3(p*.45,seed+3.))-.5)*.9);
     float face=1.-rough;
     h+=face*(vn(vec3(p*.016,seed+5.))-.5)*1.1;
     vec2 tq=(p-at.xy)/at.zw; float s=all(greaterThan(tq,vec2(0)))&&all(lessThan(tq,vec2(1)))?texture(T,tq).r:0.; if(s>0.) s+=(vn(vec3(p*.8,seed+2.3))-.5)*.07;
-    float cut=0.; if(s>0.){ float q=1.-min(s/1.35,1.); cut=(dark>.5?1.7:2.15)*sqrt(max(1.-q*q,0.)); }   // the round gouge: steep walls, a hollow floor
+    float cut=0.; if(s>0.){ float q=1.-min(s/(fine>.5?.6:1.35),1.); cut=(fine>.5?1.25:dark>.5?1.7:2.15)*sqrt(max(1.-q*q,0.)); }   // the round gouge: steep walls, a hollow floor
     h-=cut;
     o=vec4(h,smoothstep(-.35,.35,e2),cut,rough);
   }`;
 export const LIGHT = `#version 300 es
-  precision highp float; out vec4 o; uniform vec2 S,B; uniform float K,seed,dark; uniform vec3 L; uniform sampler2D H; ${NOISE}
+  precision highp float; out vec4 o; uniform vec2 S,B; uniform float K,seed,dark,fine; uniform vec3 L; uniform sampler2D H; ${NOISE}
   float ht(vec2 p){ return textureLod(H,p/S,0.).r; }
   vec3 nrm(vec2 p,float e,float l){ vec2 a=vec2(e,0); return normalize(vec3(textureLod(H,(p-a)/S,l).r-textureLod(H,(p+a)/S,l).r,textureLod(H,(p-a.yx)/S,l).r-textureLod(H,(p+a.yx)/S,l).r,2.*e)); }
   float line(vec3 q,vec2 dir,float gap,float warp,float w,out float id){ float u=dot(q.xy,dir)/gap+(fb(q*.013+seed)-.5)*warp+(fb(q*.05+seed+4.)-.5)*.26+q.z*.02;
@@ -50,12 +52,12 @@ export const LIGHT = `#version 300 es
     vec2 p=gl_FragCoord.xy/K; vec4 g=textureLod(H,p/S,0.); if(g.g<.003){ o=vec4(0); return; }
     float z=g.r, cut=clamp(g.b/2.2,0.,1.), rough=g.a, px=1./K;
     vec3 n=nrm(p,px*1.2,0.), ns=nrm(p,1.6,log2(K)+.8), v=normalize(vec3(S.x*.5-p.x,-60.+S.y*.5-p.y,430.));
-    float gr=max(rough,cut*.8); vec3 j=h3(floor(p*K*.5))-.5; n=normalize(n+vec3(j.xy,0)*(.012+.26*gr*mix(1.,.3,cut))*vec2(1).xyx);
+    float gr=max(rough,cut*.8); vec3 j=h3(floor(p*K*.5))-.5; n=normalize(n+vec3(j.xy,0)*((fine>.5?.004:.012)+.26*gr*mix(1.,.3,cut))*vec2(1).xyx);
     // how much of the lamp reaches this point past the edges around it
     vec2 ld=normalize(L.xy); float sl=L.z/length(L.xy), sh=1., jit=h3(gl_FragCoord.xy).x;
     for(int i=0;i<30;i++){ float t=(float(i)+jit)*.42+.25; float dz=ht(p+ld*t)-(z+sl*t); sh=min(sh,1.-smoothstep(-.10*t-.05,.13*t+.05,dz)); }
     float ao=0.; for(int i=0;i<14;i++){ float a=(float(i)+jit)*.4488; for(int k=1;k<=3;k++){ float r=float(k*k)*.62; ao+=clamp((ht(p+vec2(cos(a),sin(a))*r)-z)/r,0.,1.6)/float(k); } } ao=exp(-ao/14.*1.5);
-    vec3 q=vec3(p,z*1.0)+vec3(seed*37.,seed*11.,0.); vec3 al=marble(q,1.-.8*smoothstep(.03,.45,textureLod(H,p/S,log2(K*7.)).b));
+    vec3 q=vec3(p*(fine>.5?1.5:1.),z)+vec3(seed*37.,seed*11.,0.); vec3 al=marble(q,(fine>.5?.9:1.)-.8*smoothstep(.03,.45,textureLod(H,p/S,log2(K*7.)).b));
     // a fresh break is paler and sugary, a cut holds the dust of years (pale on black stone)
     al=mix(al,dark<.5?al*1.04+.02:al*1.8+.018,rough*.8);
     al=mix(al,dark<.5?mix(vec3(.075,.042,.014),vec3(.40,.225,.045),smoothstep(.12,.55,cut)):vec3(.80,.79,.75),smoothstep(.04,dark<.5?.22:.5,cut));
@@ -68,6 +70,7 @@ export const LIGHT = `#version 300 es
     vec3 col=al*(dif*key/3.1416*1.5+sky*(.5-.5*n.y)*.62*ao+vec3(.10,.09,.085)*ao);
     float ro=mix(.12+.10*fb(vec3(p*.05,seed)),.62,gr); vec3 r=reflect(-v,n); float fr=.04+.96*pow(1.-max(dot(n,v),0.),5.);
     col+=ggx(n,L,v,ro)*key*sh*1.25+env(r,ro)*fr*mix(1.,.25,gr)*ao*(dark<.5?1.7:.85);
+    if(fine>.5) col+=(1.-gr)*vec3(.62,.70,.82)*(.012+.075*smoothstep(1.05,.0,(p.y-14.)/B.y+.25*(p.x-14.)/B.x));   // the sky lying in the polish
     float lf=smoothstep(.16,.6,cut); if(dark<.5){ vec3 gd=vec3(1.,.64,.19); col+=lf*gd*(ggx(n,L,v,.36)*15.*key*sh+env(r,.30)*.34*ao+vec3(.10,.085,.06)*ao); } else col+=lf*vec3(.33,.32,.28)*(.45+.55*ao);
     vec3 cr=h3(floor(p*K*.62)+5.); float sp=pow(max(dot(normalize(vec3(cr.xy-.5,.55)),normalize(L+v)),0.),90.)*step(.86,cr.z); col+=sp*sh*key*(.02+.5*rough)*(dark<.5?.5:.35);
     o=vec4(col*g.g,g.g);

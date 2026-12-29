@@ -5,7 +5,7 @@ import { SCENARIOS } from '../../shared/data';
 import { PATH_IDS } from '../../shared/paths';
 import { useBack } from '../back';
 import { act, createRoom, joinRoom } from '../net';
-import { Stone } from '../stone/Stone';
+import { Slab, Stone } from '../stone/Stone';
 import { muteTips, playedBefore } from '../tutorial';
 import { AIDES, AIDE_IDS, type AideId } from './aides';
 import { AIM, DIFFS, NAMES, O } from './office';
@@ -59,9 +59,9 @@ export function Inauguration({ flow, onDone }: { flow: Flow; onDone: () => void 
     <div className="story inaug" role="dialog" aria-modal aria-label={say(title)} data-notr>
       <div className="story-sky" />
       <div className="in-top">
-        <button className="small" onClick={back}>‹ {say(i > 0 ? O.back : O.close)}</button>
+        <Slab onClick={back}>{say(i > 0 ? O.back : O.close)}</Slab>
         <div className="in-dots" aria-hidden>{pages.map((x, k) => <i key={x} className={k === i ? 'on' : k < i ? 'was' : ''} />)}</div>
-        {!last ? <button className="small" onClick={skip}>{say(O.skip)}</button> : <span className="in-gap" />}
+        {!last ? <Slab onClick={skip}>{say(O.skip)}</Slab> : <span className="in-gap" />}
       </div>
       <div className="in-body" ref={box}>
         <div className="in-page" key={page}>
@@ -124,7 +124,7 @@ export function Office({ open }: { open: () => void }) {
     <div className="office" data-notr>
       <Portrait size={44} />
       <span><b>{say(AIDES[kept.aide ?? 'elena'].name)} <small>{say(O.who)}</small></b><span>{kept.aim ? say(O.aimIs, { a: say(AIM[kept.aim].name) }) : say(O.noAim)}</span></span>
-      <button className="small" onClick={open}>{say(O.change)}</button>
+      <Slab onClick={open}>{say(O.change)}</Slab>
     </div>
   );
 }
