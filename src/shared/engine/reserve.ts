@@ -1,7 +1,8 @@
 /** The world's money. Nobody votes for it: it emerges. Each nation's money has a share of what the world keeps and trades in,
  *  and the share drifts, turn by turn, toward its pull:
  *  - backing: the gold behind it (what opens the door while the world has no common money yet);
- *  - use: how much of the world's trade is with this nation;
+ *  - use: how much of the world's trade is with this nation (the heaviest pull once a common money is settled, and a
+ *    must for the crown: money that trade does not run on never becomes the world's);
  *  - a safe place: its bonds held abroad;
  *  - all of it times trust: calm at home, steady prices, debts and wars it can carry.
  *  Money draws money (everyone uses what everyone uses), and habit keeps the leader ahead: it changes slowly, until a shock.
@@ -15,9 +16,12 @@ export const RESERVE_AT = 50;       // percent of the world's money that makes a
 export const RESERVE_TWO = 65;      // with only two nations left, one always has half
 export const RESERVE_LOST = 38;     // the leader keeps its standing down to here
 const DRIFT = 0.12, SHOCK = 0.3, HABIT = 1.35, ACCORD = 0.6;
-const WEIGHTS = { young: { gold: 0.4, trade: 0.25, bonds: 0.15, size: 0.2 }, settled: { gold: 0.15, trade: 0.3, bonds: 0.3, size: 0.25 } };
+const WEIGHTS = { young: { gold: 0.35, trade: 0.35, bonds: 0.1, size: 0.2 }, settled: { gold: 0.1, trade: 0.45, bonds: 0.25, size: 0.2 } };
 export type Pull = keyof typeof WEIGHTS.young;
 export const PULLS: Pull[] = ['gold', 'trade', 'bonds', 'size'];
+/** To take the crown a nation must also carry at least its equal part of the world's trade (0 to 1). */
+export const tradeNeed = (n: number) => 1 / Math.max(1, n);
+export const tradesEnough = (part: number, n: number) => part >= tradeNeed(n) - 0.005;
 export const reserveAt = (n: number) => (n <= 2 ? RESERVE_TWO : RESERVE_AT);
 
 /** How far the world trusts a nation to look after its money (0.1 to 1.2), and what eats at it. */
@@ -78,10 +82,11 @@ export function reserveTurn(s: GameState) {
   const total = rows.reduce((a, r) => a + st.share[r.p.id], 0) || 1, share: Record<string, number> = {};
   for (const r of rows) share[r.p.id] = r1((100 * st.share[r.p.id]) / total);
   st.share = share; st.was = was;
-  // the crown: taken at half, held until it slips below RESERVE_LOST or another money overtakes it
+  // the crown: taken at half by a nation the world trades with, held until it slips below RESERVE_LOST or another money overtakes it
+  const able = (id: string) => share[id] >= reserveAt(rows.length) && (fresh || tradesEnough(rows.find((r) => r.p.id === id)!.part.trade, rows.length));
   const old = st.holder, top = rows.map((r) => r.p.id).sort((a, b) => share[b] - share[a])[0];
-  const keeps = !!old && (share[old] ?? 0) >= Math.max(RESERVE_LOST, rows.length <= 2 ? RESERVE_AT : 0) && (top === old || share[top] < reserveAt(rows.length));
-  const now = keeps ? old : share[top] >= reserveAt(rows.length) ? top : undefined;
+  const keeps = !!old && (share[old] ?? 0) >= Math.max(RESERVE_LOST, rows.length <= 2 ? RESERVE_AT : 0) && (top === old || !able(top));
+  const now = keeps ? old : able(top) ? top : undefined;
   if (now === old) return;
   st.holder = now;
   if (now) st.since = s.turn;

@@ -53,6 +53,17 @@ describe('roads to victory need a world power', () => {
     expect(victoryProgress(s, a).find((v) => v.id === 'culture')!.value).toBe(1);
   });
 
+  it('economic hegemony: a yield within a point of the lowest counts, ties at the floor included', () => {
+    const s = purchase(), [a, b] = s.players;
+    s.players.push({ ...structuredClone(b), id: 'p3', name: 'p3' });
+    const low = (...y: (number | undefined)[]) => { s.players.forEach((p, i) => { finOf(p).lastYield = y[i]; }); return s.players.map((p) => hegemony(s, p).lowestYield); };
+    expect(low(0.3, 0.3, 0.3)).toEqual([true, true, true]);
+    expect(low(1.3, 0.3, 1.4)).toEqual([true, true, false]);
+    expect(low(5, 2, 3.1)).toEqual([false, true, false]);
+    expect(low(undefined, undefined, undefined)).toEqual([false, false, false]);   // before the first yields are known
+    expect(hegemony(s, a).all).toBe(false);
+  });
+
   it('economic hegemony: bonds with two thirds of the others, and the second army will do', () => {
     const s = purchase(), [a, b] = s.players;
     for (const id of ['p3', 'p4']) s.players.push({ ...structuredClone(b), id, name: id });

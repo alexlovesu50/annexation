@@ -34,6 +34,15 @@ describe('the reserve currency emerges by itself', () => {
     const settled = moneyPull(s)[0].goal; delete s.reserve!.since; delete s.reserve!.holder;
     expect(settled).toBeLessThan(moneyPull(s)[0].goal * 1.35);
   });
+  it('money that trade does not run on never takes the crown', () => {
+    const s = world(); s.reserve = { share: { p1: 60, p2: 15, p3: 15, p4: 10 } };
+    Object.assign(finOf(s.players[0]), { gold: 200, gdp: 300, trade: { x: 5, m: 5 } });
+    run(s, 1); expect(share(s)).toBeGreaterThan(50); expect(s.reserve!.holder).toBeUndefined();
+    finOf(s.players[0]).trade = { ...finOf(s.players[0]).trade!, x: 20, m: 20 };
+    run(s, 1); expect(s.reserve!.holder).toBe('p1');
+    // once crowned, a poor year of trade does not take it at once
+    finOf(s.players[0]).trade!.x = 4; run(s, 1); expect(s.reserve!.holder).toBe('p1');
+  });
   it('gold without trade, bonds or an economy cannot do it once another money is settled', () => {
     const s = world(); s.reserve = { share: { p1: 10, p2: 60, p3: 15, p4: 15 }, holder: 'p2', since: 1 };
     Object.assign(finOf(s.players[0]), { gold: 80, gdp: 40, trade: { x: 3, m: 3 } });

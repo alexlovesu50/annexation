@@ -661,7 +661,7 @@ export const KO: Record<string, string> = {
   "not allied": "동맹 아님",
   "Reached, but you are not yet a world power (see above).": "조건은 채웠지만 아직 강대국이 아니에요(위 참고).",
   "Hold it": "유지",
-  "Lowest government bond yield in the world": "세계에서 가장 낮은 국채 금리",
+  "Government bond yield within 1 point of the lowest in the world": "세계 최저 국채 금리와 1%p 이내",
   "Highest stock index in the world": "세계에서 가장 높은 주가지수",
   "Two thirds of the other nations hold your bonds": "다른 나라의 3분의 2가 우리 국채 보유",
   "Reserve currency (half of the world's money)": "기축통화 (세계 돈의 절반)",

@@ -860,7 +860,7 @@ export const WORDS: Record<string, string> = {
   "not allied": "非盟友",
   "Reached, but you are not yet a world power (see above).": "已达成，但你还不是世界强国（见上）。",
   "Hold it": "保持",
-  "Lowest government bond yield in the world": "全球最低的国债收益率",
+  "Government bond yield within 1 point of the lowest in the world": "国债收益率与全球最低相差不超过 1 个百分点",
   "Highest stock index in the world": "全球最高的股指",
   "Two thirds of the other nations hold your bonds": "三分之二的其他国家持有你的国债",
   "Reserve currency (half of the world's money)": "储备货币（世界货币的一半）",

@@ -54,6 +54,8 @@ export function checkVictory(s: GameState): boolean {
 }
 
 // ---------- other roads to victory: economy, culture, diplomacy, science ----------
+/** Economic hegemony: bond yields this close to the lowest in the world (percentage points) count as the lowest. Late in a game many sit on the floor together. */
+export const YIELD_NEAR = 1;
 export const ECON_TURNS = 5;          // turns in a row holding all four marks of financial hegemony
 export const CULTURE_WIN = 900;
 export const CULTURE_LEAD = 2.5;
@@ -135,18 +137,18 @@ export const MIL_WINRATE = 0.8;
 export const TECH_WIN = 30;
 const rivals = (s: GameState) => activeHumans(s);
 /** Financial hegemony is not just a big economy: the world must trust and hold your money.
- *  The lowest bond yield, the highest stock index, your bonds in the reserves of two thirds of the other nations, and
+ *  A bond yield within a point of the lowest, the highest stock index, your bonds in the reserves of two thirds of the other nations, and
  *  your money the reserve currency, with half of what the world keeps (engine/reserve). */
 export function hegemony(s: GameState, p: Player) {
   const all = rivals(s), others = all.filter((x) => x.id !== p.id);
   const yld = (x: Player) => x.fin?.lastYield ?? 99;
-  const lowestYield = all.every((x) => x.id === p.id || yld(p) < yld(x));
+  const yieldCap = Math.round((Math.min(...all.map(yld)) + YIELD_NEAR) * 100) / 100, lowestYield = p.fin?.lastYield !== undefined && yld(p) <= yieldCap;
   const idx = (id: string) => marketIndex(s, id);
   const topIndex = all.every((x) => x.id === p.id || idx(p.id) > idx(x.id));
   const holders = others.filter((x) => bondHoldings(s, x.id).some((h) => h.issuer === p.id && h.amount > 0));
   const reserve = reserveHolder(s) === p.id;     // it emerges by itself: see engine/reserve
   const need = Math.ceil(others.length * 2 / 3), held = others.length > 0 && holders.length >= need;
-  return { lowestYield, yield: yld(p), topIndex, index: idx(p.id), holders: holders.length, need, held, reserve,
+  return { lowestYield, yield: yld(p), yieldCap, topIndex, index: idx(p.id), holders: holders.length, need, held, reserve,
     all: lowestYield && topIndex && held && reserve };
 }
 

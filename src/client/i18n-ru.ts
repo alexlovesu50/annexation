@@ -860,7 +860,7 @@ export const WORDS: Record<string, string> = {
   "not allied": "не союзник",
   "Reached, but you are not yet a world power (see above).": "Условие выполнено, но вы ещё не мировая держава (см. выше).",
   "Hold it": "Удержать",
-  "Lowest government bond yield in the world": "Самая низкая в мире доходность гособлигаций",
+  "Government bond yield within 1 point of the lowest in the world": "Доходность гособлигаций не выше самой низкой в мире более чем на 1 пункт",
   "Highest stock index in the world": "Самый высокий в мире фондовый индекс",
   "Two thirds of the other nations hold your bonds": "Ваши облигации держат две трети других стран",
   "Reserve currency (half of the world's money)": "Резервная валюта (половина мировых денег)",
