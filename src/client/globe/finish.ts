@@ -58,7 +58,7 @@ export function armour(m: THREE.MeshStandardMaterial, mark = new THREE.Color(0),
     s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD + '\nvarying vec2 vSurf2; uniform vec3 mark, own; uniform vec3 folk[5]; varying vec4 vBand;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 inBand = clamp(vBand.xyz / max(fwidth(vBand.xyz), vec3(1e-6)), 0.0, 1.0);
-        float band = vBand.w < 8.0 ? min(inBand.x, min(inBand.y, inBand.z)) : 1.0; vec2 rim = clamp((0.01 - vBand.xy) / max(fwidth(vBand.xy), vec2(1e-6)) + 0.5, 0.0, 1.0);
+        float band = min(inBand.x, min(inBand.y, inBand.z)); vec2 rim = clamp((0.01 - vBand.xy) / max(fwidth(vBand.xy), vec2(1e-6)) + 0.5, 0.0, 1.0);
         float face = step(8.0, vBand.w) * band, trim = (band - face) * max(rim.x, rim.y);   // a thin line of light along its edges
         float shade = fract(vBand.w) * 2.0, blood = face * vSurf2.y; vec3 bare0 = folk[clamp(int(vBand.w / 8.0) - 1, 0, 4)]; bare0 = mix(vec3(dot(bare0, vec3(0.3, 0.59, 0.11))), bare0, 0.86);
         diffuseColor.rgb = mix(diffuseColor.rgb, vBand.w < 8.0 ? own * shade : bare0 * pow(vec3(shade), vec3(0.72, 1.0, 1.12)), band);
@@ -67,25 +67,8 @@ export function armour(m: THREE.MeshStandardMaterial, mark = new THREE.Color(0),
         dust *= 1.0 - face; bare *= 1.0 - face;
         diffuseColor.rgb *= mix(vec3((0.78 + 0.44 * n1.z) * (1.0 + (sk.z - 0.502) * 1.7)), (0.86 + 0.28 * pore.z) * mix(vec3(1.0), blood > 0.0 ? vec3(1.1, 0.8, 0.8) : vec3(0.8, 0.84, 0.9), min(1.0, abs(blood) + 0.12 * n1.z)), face);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.82 + vec3(0.03, 0.026, 0.02), dust * 0.6);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.43, 0.44), bare * 0.45);
-        // the eyes of a soldier (gaze, figures.ts): the hollow they lie in, white, iris, pupil, a glint, the lashes and the brow; and a mouth
-        float wet = 0.0, px = max(fwidth(vBand.x), fwidth(vBand.y));
-        if (vBand.w >= 8.0 && vBand.z > 1.0 && abs(vBand.y + 0.8) < 2.6 && abs(vBand.x) < 3.2) {
-          vec2 e = vec2(abs(vBand.x) - 1.35, vBand.y); float arc = 1.0 - e.x * e.x / 0.56, lum = dot(bare0, vec3(0.3, 0.59, 0.11)), whose = floor(vBand.w / 8.0);
-          #define INK(d) clamp((d) / px + 0.5, 0.0, 1.0)
-          diffuseColor.rgb *= 1.0 - 0.3 * exp(-dot(e, e) * 1.1);
-          wet = INK(min(0.3 * arc - e.y, e.y + 0.22 * arc)) * step(0.0, arc);
-          vec3 iris = mix(vec3(0.05, 0.022, 0.01), mod(whose, 2.0) < 0.5 ? vec3(0.09, 0.16, 0.2) : vec3(0.12, 0.075, 0.03), smoothstep(0.25, 0.5, lum)); float r = length(e - vec2(0.0, 0.05));
-          vec3 eye = mix(vec3(0.62, 0.58, 0.54) * (0.75 + 0.25 * arc), iris, INK(0.29 - r)); eye = mix(eye, vec3(0.008), INK(0.13 - r));
-          eye = mix(eye, vec3(0.9), INK(0.055 - length(vec2(vBand.x < 0.0 ? -e.x : e.x, e.y) - vec2(0.09, 0.15))));
-          diffuseColor.rgb = mix(diffuseColor.rgb, eye * (0.35 + 0.65 * shade) * (0.7 + 0.3 * smoothstep(0.05, 0.4, lum)), wet);
-          float lash = INK(0.07 - abs(e.y - 0.3 * arc)) * step(-0.12, arc), brow = INK(0.13 - 0.05 * e.x - abs(e.y - 0.7 - 0.12 * e.x + 0.16 * e.x * e.x)) * INK(0.85 - abs(e.x - 0.05));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.02, 0.015), max(lash * 0.85, brow * 0.7));
-          float x2 = vBand.x * vBand.x, m = vBand.y + 2.45 + 0.05 * x2, lips = 1.0 - x2 / 0.85;
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.86, 0.6, 0.58), 0.75 * smoothstep(0.0, 0.5, lips) * smoothstep(0.3, 0.16, abs(m + 0.03)));
-          diffuseColor.rgb *= 1.0 - 0.6 * INK(0.045 - abs(m)) * step(-0.1, lips);
-        }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(vSurf2.x + 0.22 * (n1.z - 0.45) + 0.12 * dust - 0.16 * bare + (sk.w - 0.502) * 0.7, 0.08, 1.0);\nroughnessFactor = mix(roughnessFactor, clamp(vSurf2.x + 0.2 * (pore.z - 0.5) - 0.14 * max(blood, 0.0), 0.2, 1.0), face);\nroughnessFactor = mix(roughnessFactor, 0.1, wet);')
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.43, 0.44), bare * 0.45);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(vSurf2.x + 0.22 * (n1.z - 0.45) + 0.12 * dust - 0.16 * bare + (sk.w - 0.502) * 0.7, 0.08, 1.0);\nroughnessFactor = mix(roughnessFactor, clamp(vSurf2.x + 0.2 * (pore.z - 0.5) - 0.14 * max(blood, 0.0), 0.2, 1.0), face);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(vSurf2.y + 0.35 * bare, 0.0, 1.0) * (1.0 - face);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.2);' + CALM)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, vec3(0.028), face);')
