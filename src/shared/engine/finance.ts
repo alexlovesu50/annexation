@@ -10,7 +10,7 @@ import { onPath } from '../paths';
 import { rand } from '../rng';
 import { TECH_BY_ID, canResearch, has, inResearch, researchChance, researchCost, researchSlots, type TechId } from '../tech';
 import type { Bond, Finance, GameState, Player, Sector } from '../types';
-import { inAccord, inForce, relationOf, worksCulture } from './worldrules';
+import { inAccord, inForce, relationOf, reserveHolder, worksCulture } from './worldrules';
 import { SECTORS, sectorIndex, sectorTurn } from './sectors';
 import { news } from './helpers';
 import { activeHumans, buyingRoom, check, cityTotal, getPlayer, log, money, newId, pay, payNominal, priceOf, systemChat } from './helpers';
@@ -22,6 +22,8 @@ export const STABILITY_BASE = 70;
 export const INFLATION_TARGET = 2;    // percent a year
 export const NEUTRAL_RATE = 3;        // policy rate that neither heats nor cools the economy
 export const CULTURAL_COST = { dev: 14, iron: 1 };
+/** Everyone wants the reserve currency, so it is dear: cheap loans for its issuer, but exports that cost more abroad. */
+export const RESERVE_STRONG = 0.08;
 const TRADE_FEE = 0.01;
 const feeOf = (p: Player) => (onPath(p, 'trade') ? 0 : TRADE_FEE);
 
@@ -78,7 +80,7 @@ export function yieldParts(s: GameState, p: Player) {
   const infl = Math.max(0, inflationOf(p) - INFLATION_TARGET) * 0.6;   // lenders want to be paid for inflation
   const backstop = Math.min(2, (6 * (f.creditSupport ?? 0)) / nominalGdp(p));
   const dflt = defaulted(s, p) ? 10 : 0;
-  const politics = (inForce(s, 'sanctions', p.id) ? 2 : 0) + (inForce(s, 'condemn_aggression', p.id) ? 1.5 : 0) - (inForce(s, 'reserve_currency', p.id) ? 1 : inAccord(s, p.id) ? 0.5 : 0);
+  const politics = (inForce(s, 'sanctions', p.id) ? 2 : 0) + (inForce(s, 'condemn_aggression', p.id) ? 1.5 : 0) - (reserveHolder(s) === p.id ? 1 : inAccord(s, p.id) ? 0.5 : 0);
   const premium = risk + stab + war - goldCut + fx + infl - backstop + dflt + politics - (onPath(p, 'power') ? 1.5 : 0);
   return { policy: round2(policy), premium: round2(premium), fair: round1(Math.min(45, Math.max(0.25, policy + premium))) };
 }
@@ -540,7 +542,7 @@ export function financeTurn(s: GameState) {
     const res = reservesOf(s, p);
     const cover = res.total / Math.max(debt, gdpYear / 4);
     const target = 100 * (1 + 0.03 * (rate - NEUTRAL_RATE) - 0.02 * (f.inflation - INFLATION_TARGET) + Math.min(0.3, 0.25 * cover)
-      - 0.25 * (debt / gdpYear) + (p.stability - STABILITY_BASE) / 250 - (defaulted(s, p) ? 0.25 : 0)
+      - 0.25 * (debt / gdpYear) + (p.stability - STABILITY_BASE) / 250 - (defaulted(s, p) ? 0.25 : 0) + (reserveHolder(s) === p.id ? RESERVE_STRONG : 0)
       + Math.max(-0.12, Math.min(0.12, 0.5 * (f.trade?.ca ?? 0) / Math.max(1, f.gdp))));   // a current-account surplus lifts the currency
     // a central bank with big reserves sells them to slow a fall (up to half of it)
     const cushion = target < f.currency ? Math.min(0.5, res.total / Math.max(1, gdpYear)) : 0;

@@ -164,6 +164,10 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       if (how === 'kept') return pick(c, { h: us ? 'Promise kept' : `${A} keeps its promise` }, { h: us ? '약속, 지켜졌다' : `${A}, 공약 이행` });
       return pick(c, { h: us ? 'Promise broken' : `Broken promise in ${A}` }, { h: us ? '지켜지지 않은 약속' : `${A}, 공약 파기` });
     }
+    case 'reserve':
+      if (it.tag === 'lost') return us ? pick(c, { h: 'The world turns away from our money', d: 'Savers abroad look for something safer.' }, { h: '세계가 우리 돈에 등을 돌리다', d: '해외 자금, 더 안전한 곳을 찾아 이동.' }) : pick(c, { h: `The reign of ${A}'s money is over` }, { h: `${A} 통화 시대 저물다` });
+      return us ? pick(c, { h: 'Our money is now the world\'s money', d: 'Nobody voted for it. Everyone simply uses it.' }, { h: '우리 돈, 세계의 돈이 되다', d: '투표는 없었다. 모두가 그냥 쓰기 시작했을 뿐.' })
+        : pick(c, { h: `The world now saves in the money of ${A}`, d: it.b ? `${B} loses the crown.` : 'Nobody voted for it. Everyone simply uses it.' }, { h: `세계의 돈, 이제 ${A} 통화`, d: it.b ? `${B}, 왕좌를 내주다.` : '투표는 없었다. 모두가 그냥 쓰기 시작했을 뿐.' });
     case 'council':
       return us ? pick(c, { h: 'A permanent seat on the Security Council!', d: 'A voice, and a veto, at the top table.' }, { h: '안보리 상임이사국 진출!', d: '세계 최고 무대에서 발언권과 거부권을 얻다.' })
         : pick(c, { h: `${A} joins the Security Council` }, { h: `${A}, 안보리 상임이사국 진출` });
@@ -276,7 +280,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
 }
 
 const WEIGHT: Record<string, number> = { path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
-  speech: 3, visit: 3, pledge: 4, treaty: 4, tariff: 4, taxes: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, fallen: 11, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5 };
+  speech: 3, visit: 3, pledge: 4, treaty: 4, tariff: 4, taxes: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, fallen: 11, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5, reserve: 8 };
 
 /** A story as nobody's paper would tell it: the recap at the end of a game. */
 export function storyOf(s: GameState, it: NewsItem): H {

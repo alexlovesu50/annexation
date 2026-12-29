@@ -6,6 +6,7 @@ import { has } from '../shared/tech';
 import { Bars, Lines, ShareBar } from './charts';
 import { loanSpending } from '../shared/engine/taxes';
 import { Icon, Info } from './ui-icons';
+import { WorldMoney } from './WorldMoney';
 
 const C = { policy: '#a78bfa', lend: '#22d3ee', deposit: '#4ade80', bond: '#fbbf24', gov: '#f472b6', hh: '#38bdf8' };
 const pct = (x: number, d = 1) => `${x.toFixed(d)}%`;
@@ -60,6 +61,7 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
         {hist.length < 2 ? <Soon /> : <Lines firstTurn={first} unit="%" height={130} series={[line('policy', 'Policy', (h) => h.policy), line('lend', 'Lending', (h) => h.lend), line('bond', 'Bonds', (h) => h.bond)]} />}
       </div>
 
+      <WorldMoney s={s} p={p} />
       <Reserves s={s} p={p} gdpYear={x.gdpYear} />
 
       <div className="section bank">

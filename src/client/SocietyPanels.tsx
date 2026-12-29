@@ -142,7 +142,7 @@ function EconMarks({ s, p }: { s: GameState; p: Player }) {
       {row(h.lowestYield, 'Lowest government bond yield in the world', `${h.yield.toFixed(1)}%`)}
       {row(h.topIndex, 'Highest stock index in the world', `${Math.round(h.index)}`)}
       {row(h.held, 'Two thirds of the other nations hold your bonds', `${h.holders}/${h.need}`)}
-      {row(h.reserve, 'Reserve currency (two thirds of the Assembly votes)', h.reserve ? '✓' : '—')}
+      {row(h.reserve, "Reserve currency (half of the world's money)", `${Math.round(s.reserve?.share[p.id] ?? 0)}%`)}
     </div>
   );
 }

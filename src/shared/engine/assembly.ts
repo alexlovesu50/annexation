@@ -90,7 +90,7 @@ export const accordDue = (host: Player, share = 0) => money(Math.min(Math.max(0,
 export const accordGain = (host: Player, to: Player, share: number | undefined, n: number) => money((nominalGdp(host) * (share ?? 0)) / Math.max(1, n) * fx(host, to));
 
 /** Weighted tally. A resolution passes with more yes than no, and yes worth at least 40% of all votes in the hall;
- *  a grand one (the reserve currency) needs two thirds of all votes, and nobody can veto it. */
+ *  a grand one (a currency accord) needs two thirds of all votes, and nobody can veto it. */
 export function tally(s: GameState, p: Proposal) {
   let yes = 0, no = 0, total = 0;
   const spec = RESOLUTIONS[p.kind];
@@ -144,7 +144,7 @@ export function resolveAssembly(s: GameState) {
     const author = s.players.find((x) => x.id === p.by);
     if (author) charm(author, 3);
     systemChat(s, `🏛 Resolution adopted: ${what}. ${spec.text}`);
-    if (p.kind === 'reserve_currency') a.active = a.active.filter((r) => r.kind !== 'reserve_currency');   // one reserve currency at a time
+    if (p.kind === 'reserve_currency') a.active = a.active.filter((r) => r.kind !== 'reserve_currency');   // one accord at a time
     a.active.push({ id: p.id, kind: p.kind, by: p.by, target: p.target, from: s.turn, until: s.turn + spec.turns,
       ...(p.kind === 'reserve_currency' ? { share: p.share ?? 0, members: nations(s).filter((n) => n.id !== p.target && p.votes[n.id] === 'yes').map((n) => n.id) } : {}) });
     adopt(s, p);

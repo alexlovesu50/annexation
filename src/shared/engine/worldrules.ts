@@ -52,7 +52,7 @@ export const RESOLUTIONS: Record<ResolutionKind, ResolutionSpec> = {
   law_of_the_sea: { name: 'Law of the Sea Convention', field: 'economy', turns: 10, text: 'Disputed EEZs are shared in peace: working them no longer sours relations, and only a hostile navy can blockade sea facilities.' },
   council_seat: { name: 'Security Council Seat', field: 'military', target: 'host', turns: 1, veto: true, text: 'Gives the nation a permanent seat on the Security Council. Needs two thirds of the votes, and any permanent member can veto it. A seat is lost under sanctions.' },
   nuclear_censure: { name: 'Nuclear Aggression Resolution', field: 'military', target: 'nation', turns: 12, judged: true, text: 'The nation that used a nuclear weapon loses its permanent seat on the Security Council, cannot win one for 12 turns, and is under economic sanctions for 6 turns. Needs two thirds of the votes; the accused has no vote, and nobody can veto it.' },
-  reserve_currency: { name: 'Reserve Currency Accord', field: 'economy', target: 'host', turns: 12, grand: true, text: 'Needs two thirds of the votes, and nobody can veto it. The host\'s money becomes the world\'s reserve currency: its bonds pay 1 point less. Nations that vote for it borrow half a point cheaper and share what the host promised to pay; if the host attacks one of them, the accord is over. Replaces any earlier accord. One of the four marks of economic hegemony.' },
+  reserve_currency: { name: 'Currency Accord', field: 'economy', target: 'host', turns: 12, grand: true, text: 'Needs two thirds of the votes, and nobody can veto it. Its members settle their trade in the host\'s money, so its share of the world\'s money grows faster: the more members, the faster. Nations that vote for it borrow half a point cheaper and share what the host promised to pay; if the host attacks one of them, the accord is over. Replaces any earlier accord.' },
   nuclear_test_ban: { name: 'Nuclear Non-Proliferation Treaty', field: 'military', turns: 12, text: 'No new nuclear weapons, tests or enrichment. A nation that fires one is put under sanctions automatically.' },
 };
 export const RESOLUTION_ORDER = Object.keys(RESOLUTIONS) as ResolutionKind[];
@@ -60,9 +60,10 @@ export const FIELD_NAME: Record<Field, string> = { culture: 'Culture', environme
 
 export const inForce = (s: GameState, kind: ResolutionKind, target?: string) =>
   !!s.assembly?.active.some((r) => r.kind === kind && r.until >= s.turn && (target === undefined || r.target === target));
-/** What the issuer of a reserve currency may promise its members: part of its output, each turn. */
+/** What the host of a currency accord may promise its members: part of its output, each turn. */
 export const ACCORD_SHARES = [0, 0.02, 0.04];
 export const accordOf = (s: GameState) => s.assembly?.active.find((r) => r.kind === 'reserve_currency' && r.until >= s.turn);
+export const reserveHolder = (s: GameState) => s.reserve?.holder;
 export const inAccord = (s: GameState, pid: string) => !!accordOf(s)?.members?.includes(pid);
 export const sanctioned = (s: GameState, pid: string) => inForce(s, 'sanctions', pid);
 

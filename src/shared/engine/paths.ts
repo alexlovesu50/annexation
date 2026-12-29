@@ -47,12 +47,13 @@ export function pathTurn(s: GameState) {
   if (s.turn === PATH_FROM) systemChat(s, '🧭 Your nation can now choose its path: open the Nation tab.', activeHumans(s).filter((p) => !p.isBot && !p.path).map((p) => p.id));
 }
 
-/** A reserve currency rests on trust: its issuer may not attack a member, nor a member the issuer. */
+/** A currency accord rests on trust: its host may not attack a member, nor a member the host. */
 function breakAccord(s: GameState, attacker: string, victim: string) {
   const r = accordOf(s);
   if (r?.target === attacker && r.members?.includes(victim)) {
     s.assembly!.active = s.assembly!.active.filter((x) => x !== r);
-    const t = `🏛 ${nameOf(s, attacker)} attacked ${nameOf(s, victim)}, a member of its currency accord: its money is no longer the reserve currency.`;
+    if (s.reserve?.share[attacker]) s.reserve.share[attacker] *= 0.8;   // and the world trusts its money less
+    const t = `🏛 ${nameOf(s, attacker)} attacked ${nameOf(s, victim)}, a member of its currency accord: the accord is over.`;
     log(s, t); systemChat(s, t);
   } else if (r?.target === victim && r.members?.includes(attacker)) {
     r.members = r.members.filter((x) => x !== attacker);

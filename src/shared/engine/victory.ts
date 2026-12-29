@@ -7,7 +7,7 @@ import { TURNS_PER_YEAR, bondHoldings, foreignHeld, marketIndex, nominalGdp, res
 import { PATHS, walked } from '../paths';
 import { sphereOf } from './paths';
 import { foodReserveTarget } from './food';
-import { inForce } from './worldrules';
+import { reserveHolder } from './worldrules';
 import { activeHumans, log, soleCityOwner, systemChat } from './helpers';
 import { onCouncil } from './assembly';
 import { stabilityOf } from './finance';
@@ -136,7 +136,7 @@ export const TECH_WIN = 30;
 const rivals = (s: GameState) => activeHumans(s);
 /** Financial hegemony is not just a big economy: the world must trust and hold your money.
  *  The lowest bond yield, the highest stock index, your bonds in the reserves of two thirds of the other nations, and
- *  your money named the reserve currency by two thirds of the Assembly's votes. */
+ *  your money the reserve currency, with half of what the world keeps (engine/reserve). */
 export function hegemony(s: GameState, p: Player) {
   const all = rivals(s), others = all.filter((x) => x.id !== p.id);
   const yld = (x: Player) => x.fin?.lastYield ?? 99;
@@ -144,7 +144,7 @@ export function hegemony(s: GameState, p: Player) {
   const idx = (id: string) => marketIndex(s, id);
   const topIndex = all.every((x) => x.id === p.id || idx(p.id) > idx(x.id));
   const holders = others.filter((x) => bondHoldings(s, x.id).some((h) => h.issuer === p.id && h.amount > 0));
-  const reserve = inForce(s, 'reserve_currency', p.id);     // named by the Assembly
+  const reserve = reserveHolder(s) === p.id;     // it emerges by itself: see engine/reserve
   const need = Math.ceil(others.length * 2 / 3), held = others.length > 0 && holders.length >= need;
   return { lowestYield, yield: yld(p), topIndex, index: idx(p.id), holders: holders.length, need, held, reserve,
     all: lowestYield && topIndex && held && reserve };

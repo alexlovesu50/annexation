@@ -26,6 +26,7 @@ import { referendumTurn } from './referendum';
 import { courtTurn } from './court';
 import { tableStrikes, countUnitBought, worldDevFactor, worldGrainFactor, worldOilFactor, worldTurn } from './assembly';
 import { inForce } from './worldrules';
+import { reserveTurn } from './reserve';
 import { treatyTurn } from './treaties';
 import { chronicle } from './annals';
 import { digIn, placeNew } from './deploy';
@@ -51,6 +52,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   if (!first) { researchTurn(s); societyTurn(s); energyTurn(s); tradeTurn(s); missileAlarm(s); }
   financeTurn(s);
   worldTurn(s);
+  reserveTurn(s);
   if (!first) pathTurn(s);
   tableStrikes(s);
   if (!first) crisisTurn(s);

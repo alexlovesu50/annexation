@@ -8,7 +8,7 @@ import { accordGain, COUNCIL_FROM, SESSION_EVERY, councilOf, embassyCost, nextSe
 import {
   ACCORD_SHARES, FIELD_NAME, RESOLUTIONS, RESOLUTION_ORDER, hasEmbassy, inForce, influenceOf, relationLabel, relationOf, sanctioned, votesOf, type Field,
 } from '../shared/engine/worldrules';
-import { hegemony } from '../shared/engine/victory';
+import { reserveAt } from '../shared/engine/reserve';
 import { nominalGdp } from '../shared/engine/finance';
 import { Glide } from './motion';
 import { bare, say, type M } from './guide/say';
@@ -126,9 +126,9 @@ const A: Record<string, M> = {
   yes: ['If you vote for it', '찬성하면', 'Если вы «за»', '若赞成'], no: ['If you do not', '찬성하지 않으면', 'Если нет', '若不赞成'],
   gain: ['About +{x} money a turn for 12 turns', '12턴 동안 매 턴 돈 약 +{x}', 'Около +{x} денег за ход, 12 ходов', '12 回合内每回合约 +{x} 资金'],
   rate: ['Your bonds pay 0.5 points less', '우리 국채 금리 0.5%p 낮아짐', 'Ваши облигации платят на 0,5 пункта меньше', '我国国债利率降低 0.5 个百分点'],
-  safe: ['If {a} attacks you, it loses the reserve currency', '{a}이(가) 우리를 공격하면 기축통화 자격을 잃음', 'Напав на вас, {a} лишится резервной валюты', '{a} 若攻击我国，将失去储备货币地位'],
+  safe: ['If {a} attacks you, the accord ends and its money loses trust', '{a}이(가) 우리를 공격하면 협정이 깨지고 그 돈의 신뢰도 떨어짐', 'Если {a} нападёт на вас, соглашению конец, а её деньгам — меньше веры', '{a} 若攻击我国，协定终止，其货币信誉受损'],
   out: ['None of this, even if it passes', '통과돼도 혜택 없음', 'Ничего из этого, даже если примут', '即使通过也没有这些好处'],
-  mark: ['{a} would hold {n} of 4 marks of economic hegemony', '통과되면 {a}의 경제 승리 조건은 4개 중 {n}개', 'У {a} станет {n} из 4 признаков экономической гегемонии', '通过后，{a} 将满足经济霸权 4 项中的 {n} 项'],
+  mark: ['The money of {a} is {x}% of the world\'s now. The accord makes it grow faster; at {n}% it becomes the reserve currency.', '지금 {a}의 돈은 세계의 {x}%예요. 협정이 통과되면 더 빨리 커지고, {n}%가 되면 기축통화가 돼요.', 'Сейчас деньги страны {a} — {x}% мировых. С соглашением доля растёт быстрее; при {n}% они станут резервной валютой.', '{a} 的货币目前占世界的 {x}%。协定会加快其增长，达到 {n}% 即成为储备货币。'],
   yours: ['You promised {x} money a turn to those who vote for it.', '찬성한 나라들에 매 턴 {x}을 나눠 주기로 했어요.', 'Вы обещали проголосовавшим «за» {x} денег за ход.', '你承诺每回合向赞成国分发 {x} 资金。'],
   bare: ['You promised no money: the others gain only cheaper loans.', '돈은 약속하지 않았어요. 다른 나라들은 금리 혜택만 받아요.', 'Денег вы не обещали: остальным достанутся лишь дешёвые займы.', '你没有承诺资金：他国只享受低息借款。'],
   members: ['Members: {x}', '회원: {x}', 'Участники: {x}', '成员：{x}'], alone: ['No members', '회원 없음', 'Участников нет', '无成员'],
@@ -138,13 +138,13 @@ function Accord({ s, p, m }: { s: GameState; p: Player; m: Proposal }) {
   const host = s.players.find((x) => x.id === m.target);
   if (!host) return null;
   if (host.id === p.id) return <div className="accord" data-notr><small>{m.share ? say(A.yours, { x: num(nominalGdp(p) * m.share) }) : say(A.bare)}</small></div>;
-  const a = bare(host.name), h = hegemony(s, host), n = [h.lowestYield, h.topIndex, h.held].filter(Boolean).length + 1;
+  const a = bare(host.name), x = Math.round(s.reserve?.share[host.id] ?? 0), n = reserveAt(nations(s).length);
   const sharers = nations(s).filter((x) => x.id !== host.id && x.id !== p.id && m.votes[x.id] === 'yes').length + 1;
   return (
     <div className="accord ballotwhy" data-notr>
       <div><b className="good">{say(A.yes)}</b><ul>{!!m.share && <li>{say(A.gain, { x: num(accordGain(host, p, m.share, sharers)) })}</li>}<li>{say(A.rate)}</li><li>{say(A.safe, { a })}</li></ul></div>
       <div><b>{say(A.no)}</b><ul><li>{say(A.out)}</li></ul></div>
-      <small>⚖ {say(A.mark, { a, n })}</small>
+      <small>⚖ {say(A.mark, { a, x, n })}</small>
     </div>
   );
 }

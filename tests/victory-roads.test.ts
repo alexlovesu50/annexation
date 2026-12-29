@@ -91,7 +91,6 @@ describe('roads to victory need a world power', () => {
     expect(accordOf(t)!.members).toEqual([x.id]);
     rememberAttack(t, h.id, z.id); expect(accordOf(t)).toBeDefined();   // not a member
     rememberAttack(t, h.id, x.id); expect(accordOf(t)).toBeUndefined();
-    expect(hegemony(t, h).reserve).toBe(false);
   });
   it('an AI is likelier to vote for a rival\'s money that pays', () => {
     const s = purchase(), [a, b] = s.players; b.isBot = true;
@@ -113,7 +112,7 @@ describe('roads to victory need a world power', () => {
     expect(mil().value).toBe(0.95);                       // reached: now it must be held
   });
 
-  it('the reserve currency needs two thirds of the votes, and one nation alone cannot stop it', () => {
+  it('a currency accord needs two thirds of the votes, and one nation alone cannot stop it', () => {
     const s = purchase();
     const [a, b] = s.players;
     const p: Proposal = { id: 'r', kind: 'reserve_currency', by: a.id, target: a.id, turn: s.turn, votes: { [a.id]: 'yes', [b.id]: 'abstain' }, speeches: [] };
@@ -126,6 +125,8 @@ describe('roads to victory need a world power', () => {
     p.votes.p3 = 'no';
     expect(tally(s, p).passes).toBe(false);
     s.assembly = { proposals: [], history: [], active: [{ id: 'r', kind: 'reserve_currency', by: a.id, target: a.id, from: s.turn, until: s.turn + 12 }] };
+    expect(hegemony(s, a).reserve).toBe(false);   // an accord only helps: the world's money is not voted
+    s.reserve = { share: { [a.id]: 60, [b.id]: 40 }, holder: a.id };
     expect(hegemony(s, a).reserve).toBe(true);
     expect(hegemony(s, b).reserve).toBe(false);
   });

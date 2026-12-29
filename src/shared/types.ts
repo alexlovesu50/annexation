@@ -629,6 +629,8 @@ export interface GameState {
   oilPrice?: number;        // world oil price, money per barrel-unit at par
   oilHistory?: number[];
   oilShockUntil?: number;
+  /** The world's money: each nation's share in percent (now and a turn ago), and whose is the reserve currency (see engine/reserve). */
+  reserve?: { share: Record<string, number>; was?: Record<string, number>; holder?: string; since?: number };
   victoryTrack?: { econ: Record<string, number>; hold?: Record<string, number> };   // hold: "pid:road" -> turns a reached victory has been kept
   winner: string | null;
   winReason: string | null;
