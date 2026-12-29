@@ -3,6 +3,7 @@
 // plane passes (finish.ts), not along the triangles of the model: sorted by triangles the paint looked torn.
 // Places are measured on the model: u along it (0 rear … 1 front), h height (0 … 1), s across it (−1 … 1).
 import type * as THREE from 'three';
+import { gaze } from './figures';
 
 type Plane = [number, number, number, number];
 /** `on`: which triangles it may lie on. `tone`: not the nation's paint but the skin of a face: the four of a squad, then the general. */
@@ -17,8 +18,8 @@ const across = (u: number, wide: number, h: number, lean = 0): Band => ({ planes
 /** Several of them along one hull, in order. */
 const row = (h: number, ...l: [number, number][]): Band[] => l.map(([u, wide], i) => ({ ...across(u, wide, h), on: (x) => x < half(l[i], l[i + 1]) && x > half(l[i - 1], l[i]) }));
 const half = (a?: [number, number], b?: [number, number]) => (!a ? -1 : !b ? 2 : (a[0] + a[1] + b[0]) / 2);
-/** People are told apart triangle by triangle (figures.ts): helmet or cap, then the skins. */
-const whole = (...tones: number[]): Band[] => [{ planes: [[0, 0, 0, 1]] }, ...tones.map((tone): Band => ({ planes: [[0, 0, 0, 1]], tone }))];
+/** People are told apart triangle by triangle (figures.ts): helmet or cap, then the skins, whose planes say where the eyes are. */
+const whole = (...tones: number[]): Band[] => [{ planes: [[0, 0, 0, 1]] }, ...tones.map((tone): Band => ({ planes: tone < 4 ? gaze(tone) : [[0, 0, 0, 99]], tone }))];
 const tips = (s: number): Band[] => [{ planes: [right(s)], on: (_u, _h, z) => z > s - 0.3 }, { planes: [left(s)], on: (_u, _h, z) => z < 0.3 - s }];
 
 const BANDS: Record<string, Band[]> = {

@@ -18,6 +18,14 @@ function off({ u, h, s, size: [x, y, z] }: Spot, a: P3, b: P3) {
 
 /** The four soldiers: the axis of the head (u, s), the brim of the helmet, and which way the face looks (along u and s). */
 export const HEADS = [[0.18, -0.42, 0.885, 0.92, -0.38], [0.318, 0.61, 0.885, 0.88, 0.47], [0.623, 0.195, 0.785, 0.95, 0.3], [0.614, -0.425, 0.575, 0.7, -0.7]] as const;
+/** Where between the eyes the middle of each face is: aside from the axis of the head, and height; in lengths of the model. */
+const BROWS = [[-0.005, 0.876], [0.0, 0.876], [-0.008, 0.776], [0.005, 0.566]] as const;
+/** How far a spot of soldier `i` is from the point between the eyes (to the side, up, ahead of the axis of the head), in hundredths
+ *  of the length of the squad, as planes on u, h, s. The soldiers have no eyes in their mesh: they are drawn there (finish.ts). */
+export function gaze(i: number): [number, number, number, number][] {
+  const [a, b, , fu, fs] = HEADS[i], [mid, high] = BROWS[i], [x, y, z] = [78.46, 69.66, 50], l = Math.hypot(fu, fs), [f, g] = [fu / l, fs / l];
+  return [[-g * x, 0, f * z, g * a * x - f * b * z - mid * 100], [0, y, 0, -high * y], [f * x, 0, g * z, -f * a * x - g * b * z]];
+}
 /** Bare hands: whose, from the wrist to the fingers, how thick; `c`: only on a piece larger than this. */
 const HANDS: [number, P3, P3, number, number][] = [
   [0, [0.325, 0.67, -0.405], [0.315, 0.665, -0.46], 0.024, 1000], [0, [0.325, 0.61, -0.655], [0.325, 0.61, -0.7], 0.025, 1000],
