@@ -1,7 +1,7 @@
-// node make.cjs <surf|grove|waste|square|ships|birds|street> <folder>: writes <name>.wav, and for the single sounds <name>.json with where each lies.
+// node make.cjs <surf|grove|meadow|waste|square|ships|birds|street> <folder>: writes <name>.wav, and for the single sounds <name>.json with where each lies.
 // Loops carry half a second of themselves before and after, so what an encoder does to the ends is never heard.
 const fs = require('fs'), path = require('path'), { SR, level, loud, rms } = require('./kit.cjs'), { write } = require('../score/wav.cjs');
-const [name, dir] = process.argv.slice(2), all = { ...require('./nature.cjs'), ...require('./town.cjs'), ...require('./sea.cjs') }, made = all[name]();
+const [name, dir] = process.argv.slice(2), all = { ...require('./nature.cjs'), ...require('./town.cjs'), ...require('./sea.cjs'), ...require('./insects.cjs') }, made = all[name]();
 if (Array.isArray(made)) {
   let n = Math.round(0.1 * SR); const at = [];
   for (const m of made) { let y = m[1], end = y.length; while (end > 1 && Math.abs(y[end - 1]) < 0.0012) end--; const f = Math.min(end, 3000); m[1] = y = y.slice(0, end); for (let i = 0; i < f; i++) y[end - 1 - i] *= i / f; at.push([m[0], +(n / SR).toFixed(3), +(end / SR).toFixed(3)]); n += end + Math.round(0.12 * SR); }

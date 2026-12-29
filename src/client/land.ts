@@ -1,5 +1,5 @@
 // The land heard from close by. Zoomed in on the map, the song steps back and the place in the middle of the screen is
-// heard: the crowd of a city, birds and leaves over open land, wind over desert and ice, waves and ships' horns at sea. Zoomed out, it
+// heard: the crowd of a city, birds, leaves and crickets over open land, wind over desert and ice, waves and ships' horns at sea. Zoomed out, it
 // recedes and the song comes forward again. Beds go round without a seam; birds, footsteps and the like come by chance.
 import { atPeace, landOn, sound, stepBack } from './music';
 
@@ -8,10 +8,10 @@ export interface Look { near: number; sea: number; green: number; bare: number; 
 export const AFAR: Look = { near: 0, sea: 0, green: 0, bare: 0, town: 0 };
 export const smooth = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 
-type Bed = 'surf' | 'grove' | 'waste' | 'square';
-const LOUD: Record<Bed, number> = { surf: 0.7, grove: 0.4, waste: 0.44, square: 0.5 };
+type Bed = 'surf' | 'grove' | 'meadow' | 'waste' | 'square';
+const LOUD: Record<Bed, number> = { surf: 0.7, grove: 0.4, meadow: 0.31, waste: 0.44, square: 0.5 };
 /** Seconds of itself each file carries before and after the part that goes round. */
-const PAD = 0.5, LENGTH: Record<Bed, number> = { surf: 37, grove: 34, waste: 31, square: 35 };
+const PAD = 0.5, LENGTH: Record<Bed, number> = { surf: 37, grove: 34, meadow: 33, waste: 31, square: 35 };
 /** Single sounds: [name, where it begins, how long, how often it is picked]. */
 type Call = [string, number, number, number];
 const CALLS: Partial<Record<Bed, { file: string; gain: number; every: [number, number]; list: Call[] }>> = {
@@ -76,7 +76,8 @@ export function look(v: Look | null) {
     air.near = near;
   }
   const hush = 1 - 0.72 * (v?.town ?? 0);   // a crowd drowns out the birds
-  const want: Record<Bed, number> = near < 0.02 || !v ? { surf: 0, grove: 0, waste: 0, square: 0 } : { surf: v.sea * hush, grove: v.green * hush * (1 - 0.6 * v.sea), waste: v.bare * hush * (1 - v.sea) ** 2,   // beside the sea wind would only blur the waves
+  const green = (v?.green ?? 0) * hush * (1 - 0.6 * (v?.sea ?? 0));
+  const want: Record<Bed, number> = near < 0.02 || !v ? { surf: 0, grove: 0, meadow: 0, waste: 0, square: 0 } : { surf: v.sea * hush, grove: green, meadow: green, waste: v.bare * hush * (1 - v.sea) ** 2,   // beside the sea wind would only blur the waves
     square: v.town };
   for (const bed of Object.keys(want) as Bed[]) {
     const w = want[bed] < 0.04 ? 0 : want[bed] ** 0.7;
