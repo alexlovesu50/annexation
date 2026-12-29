@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { KEPT, watchContext } from './revive';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Cover, type Battlefield } from '../shared/battlefield';
+import { isSea } from '../shared/map';
 import { buildScatter, buildTerrain, buildWater } from './battlefield3d';
 import { terrainSheet } from './terrainMap';
 import { Atmosphere, type Conditions } from './atmosphere';
@@ -18,6 +19,8 @@ export interface FieldScene {
   atmo: Atmosphere;
   size: number;                                       // field width in world units (km)
   heightAt: (x: number, z: number) => number;
+  /** Height of the sea's surface, where the field has any. */
+  sea: number | null;
   setConditions: (c: Conditions) => void;
   /** Battle metres (x east, y south from the north-west corner) to a world point on the ground. */
   toWorld: (x: number, y: number, lift?: number) => THREE.Vector3;
@@ -75,15 +78,17 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   const water = buildWater(field, minH);
   scene.add(water.mesh);
   scene.add(woods);
-  if (field.entry) scene.add(entryStrip(field, size, heightAt));
+  if (field.entry) scene.add(entryStrip(field, size, (x, z) => (isSea(field.tile) ? water.level! + 0.012 : heightAt(x, z) + 0.4)));
 
   const eb = ((field.entry?.bearing ?? 180) * Math.PI) / 180; // camera behind the attackers, looking at the defence
   camera.position.set(Math.sin(eb) * 9, 7, -Math.cos(eb) * 9);
   controls.target.set(0, base, 0);
 
+  // over water things are on its surface, not on the ground below it
+  const surface = (x: number, z: number) => Math.max(heightAt(x, z), water.level ?? -Infinity);
   const toWorld = (x: number, y: number, lift = 0) => {
     const wx = x / 1000 - size / 2, wz = y / 1000 - size / 2;
-    return new THREE.Vector3(wx, heightAt(wx, wz) + lift, wz);
+    return new THREE.Vector3(wx, surface(wx, wz) + lift, wz);
   };
   let sheet: THREE.Mesh | null = null;
   const setMap = (on: boolean) => {
@@ -96,9 +101,10 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObject(terrain, false)[0];
+    const hit = ray.intersectObjects(water.level === null ? [terrain] : [terrain, water.mesh], false)[0];
     if (!hit) return null;
-    return [(hit.point.x + size / 2) * 1000, (hit.point.z + size / 2) * 1000];
+    const at = (v: number) => Math.max(0, Math.min(size * 1000, (v + size / 2) * 1000));   // the sea goes on beyond the field
+    return [at(hit.point.x), at(hit.point.z)];
   };
 
   const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); atmo.setSize(w, h); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); };
@@ -123,7 +129,7 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   Promise.resolve().then(() => built(renderer, scene, camera, true, () => gone)).then(() => { if (!gone) loop(); });
   if (import.meta.env.DEV) (window as unknown as { __bf: unknown }).__bf = { atmo, scene, renderer, camera };
   return {
-    scene, camera, controls, renderer, atmo, size, heightAt, setConditions, toWorld, pick, setMap,
+    scene, camera, controls, renderer, atmo, size, heightAt, sea: water.level, setConditions, toWorld, pick, setMap,
     onFrame: (fn) => frames.push(fn),
     dispose: () => { gone = true; cancelAnimationFrame(raf); unwatch(); ro.disconnect(); controls.dispose(); atmo.dispose(); water.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.removeChild(renderer.domElement); },
   };
@@ -135,6 +141,6 @@ function entryStrip(f: Battlefield, size: number, heightAt: (x: number, z: numbe
   const w = side === 'N' || side === 'S' ? size : d, h = side === 'N' || side === 'S' ? d : size;
   const x = side === 'E' ? half - d / 2 : side === 'W' ? -half + d / 2 : 0, z = side === 'S' ? half - d / 2 : side === 'N' ? -half + d / 2 : 0;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.18, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.position.set(x, heightAt(x, z) + 0.4, z); m.userData.unmirrored = true;
+  m.rotation.x = -Math.PI / 2; m.position.set(x, heightAt(x, z), z); m.userData.unmirrored = true;
   return m;
 }

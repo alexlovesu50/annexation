@@ -100,7 +100,7 @@ function landMaterial(lite: boolean) {
 
 /** The height of the sea (metres), if the field has one: a little below its lowest dry land. */
 function seaLevel(f: Battlefield, minH: number): number | null {
-  const dry = [...f.height].filter((_, k) => f.cover[k] !== Cover.Water), low = dry.length ? Math.min(...dry) : minH;
+  const dry = [...f.height].filter((_, k) => f.cover[k] !== Cover.Water), low = dry.length ? Math.min(...dry) : minH + 31;   // out at sea there is only water
   return f.height.some((h, k) => f.cover[k] === Cover.Water && h < low - 3) ? low - 2 : null;
 }
 
@@ -225,7 +225,7 @@ export function buildWater(f: Battlefield, minH: number) {
     if (!sees.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(box)) return;
     mirror.draw(renderer, scene, camera, m.position.y, lite ? [m, woods] : [m]);
   };
-  return { mesh: m, reflect, dispose: () => mirror.dispose(), tick: (t: number) => { nm.offset.set(t * 0.004, t * 0.0025); } };
+  return { mesh: m, level: sea ? m.position.y : null, reflect, dispose: () => mirror.dispose(), tick: (t: number) => { nm.offset.set(t * 0.004, t * 0.0025); } };
 }
 
 export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) => number) {

@@ -223,6 +223,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     const modelOf = (u: WUnit) => {
       const model = buildUnit(u.type, color(u.owner), gearOf(owner(u.owner), u.type), facesOf(folkOf(owner(u.owner)), u.id));
       model.scale.setScalar(0.32);
+      if (stat(u).naval) model.position.y = 0.32 * (u.type === 'submarine' ? -0.16 : -0.025) - 0.02;   // a hull lies in the water to its waterline, a submarine deeper
       model.traverse((o) => { o.castShadow = true; o.userData.unitId = u.id; });
       return model;
     };
