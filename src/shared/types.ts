@@ -209,7 +209,6 @@ export interface Player {
   space?: SpaceProgram;  // launch pad, test flights and the orbits it has mastered
   hasSpace?: boolean;    // Space Launch researched: may launch satellites and anti-satellite missiles
   tech?: Partial<Record<TechTrack, number>>;
-  techTurn?: Partial<Record<TechTrack, number>>; // turn each track was last upgraded
   airPolicy?: AirPolicy;
   ready: boolean;
   connected: boolean;
@@ -670,8 +669,6 @@ export type Action =
   | { t: 'raze'; tile: number }
   | { t: 'disband'; unitIds: string[] }
   | { t: 'buy'; item: BuyItem; tile: number; via?: number; forIndependent?: string; facing?: number }
-  | { t: 'buyEnrichTech' }
-  | { t: 'buyTech'; track: TechTrack }
   | { t: 'researchSpace' }
   | { t: 'research'; tech: TechId }
   | { t: 'cancelResearch'; tech: TechId }

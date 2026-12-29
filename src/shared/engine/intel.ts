@@ -4,7 +4,7 @@
 // costs far more goodwill than the operation was worth.
 import { TILES } from '../map';
 import { rand } from '../rng';
-import { TECH, canResearch, has } from '../tech';
+import { TECH, canResearch, has, learn } from '../tech';
 import type { GameState, Intel, Player, SpyFinding, SpyOp } from '../types';
 import { check, getPlayer, log, news, pay } from './helpers';
 import { finOf, steady } from './finance';
@@ -51,7 +51,7 @@ export function opBlock(s: GameState, p: Player, t: Player, op: SpyOp): string |
   if (op === 'steal_tech' && !stealable(p, t).length) return 'They know nothing you could use yet';
   return null;
 }
-const stealable = (p: Player, t: Player) => TECH.filter((x) => has(t, x.id) && canResearch(p, x.id)).map((x) => x.id);
+const stealable = (p: Player, t: Player) => TECH.filter((x) => x.id !== 'enrichment' && has(t, x.id) && canResearch(p, x.id)).map((x) => x.id);
 
 export function spyOp(s: GameState, pid: string, nation: string, op: SpyOp) {
   check(s.phase === 'econ_purchase', 'Operations are ordered in the purchasing step');
@@ -103,7 +103,7 @@ function apply(s: GameState, p: Player, t: Player, op: SpyOp, got: SpyFinding) {
     case 'steal_tech': {
       const list = stealable(p, t);
       const id = list[Math.floor(rand(s) * list.length)];
-      (p.research ??= []).push(id);
+      learn(p, id);
       got.tech = id;
       news(s, { kind: 'tech_theft', a: t.id, tone: -1, tag: id });
       break;

@@ -1,6 +1,7 @@
 /** The opening story and the first six turns, told as chapters with a few things to do. A thing done stays done. */
 import type { GameState, Player } from '../../shared/types';
 import { sessionOpen } from '../../shared/engine/assembly';
+import { TECH_WIN } from '../../shared/engine/victory';
 import { foodReserveTarget } from '../../shared/engine/food';
 import { PATH_FROM } from '../../shared/paths';
 import type { Go } from './brief';
@@ -58,7 +59,7 @@ export const CHAPTERS: Chapter[] = [
       { id: 'guard', text: ['Keep troops in the capital', '수도에 병력 두기', 'Держите войска в столице', '在首都驻军'], go: (p) => ({ tab: 'command', tile: p.capitalTile ?? undefined }), done: guards }] },
   { from: 2, title: ['Lights in the laboratory', '꺼지지 않는 연구실', 'Свет в лаборатории', '实验室的灯光'],
     story: ['The scientists stayed. They only ask what they should work on. And the World Assembly has sent its first invitation.', '과학자들은 떠나지 않았어요. 무엇을 연구할지만 정해 달래요. 그리고 세계 총회에서 첫 초대장이 왔어요.', 'Учёные остались и ждут задания. А Всемирная ассамблея прислала первое приглашение.', '科学家们留了下来，只等您指明方向。世界大会也送来了第一封邀请函。'],
-    why: ['Every technology changes a rule in your favour, and 30 of them open the scientific victory. Votes make friends, and friends make the diplomatic one.', '기술은 하나하나 규칙을 유리하게 바꾸고, 30개를 모으면 과학 승리의 길이 열려요. 표결은 친구를 만들고, 친구는 외교 승리의 밑거름이에요.', 'Каждая технология меняет правила в вашу пользу, а 30 открывают научную победу. Голоса дают друзей, а друзья дипломатическую.', '每项科技都让规则对您有利，集齐 30 项便开启科学胜利。投票赢得朋友，朋友成就外交胜利。'],
+    why: [`Every technology changes a rule in your favour, and ${TECH_WIN} of them open the scientific victory. Votes make friends, and friends make the diplomatic one.`, `기술은 하나하나 규칙을 유리하게 바꾸고, ${TECH_WIN}개를 모으면 과학 승리의 길이 열려요. 표결은 친구를 만들고, 친구는 외교 승리의 밑거름이에요.`, `Каждая технология меняет правила в вашу пользу, а ${TECH_WIN} открывают научную победу. Голоса дают друзей, а друзья дипломатическую.`, `每项科技都让规则对您有利，集齐 ${TECH_WIN} 项便开启科学胜利。投票赢得朋友，朋友成就外交胜利。`],
     goals: [
       { id: 'research', text: ['Start a research project', '연구 하나 시작하기', 'Начните исследование', '启动一项研究'], go: { tab: 'science' }, done: (_, p) => !!p.projects?.length || !!p.research?.length },
       { id: 'vote', text: ['Vote in the World Assembly', '세계 총회에서 투표하기', 'Проголосуйте в Ассамблее', '在世界大会投票'], go: { tab: 'assembly' }, open: (s) => s.turn === 2 && sessionOpen(s) && !!s.assembly?.proposals.length, done: (s, p) => !!s.assembly?.proposals.some((x) => x.votes[p.id]) }] },

@@ -41,7 +41,7 @@ import { BlastNote, MissileArsenal, MissileBuy, MissilesHere, StrikeCard } from 
 import { MISSILES, missileVictims } from '../shared/engine/missiles';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
-import { SpaceSection, SpaceTilePanel } from './SpacePanel';
+import { Satellites, TestRange, SpaceTilePanel } from './SpacePanel';
 import { compact, Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey, why } from './help';
 import { Icon, type IconName } from './ui-icons';
 import { DomainTag } from './DomainTag';
@@ -76,7 +76,8 @@ import { colourNames } from './nationNames';
 import { BudgetChip, BudgetLine } from './BudgetPanel';
 import { PathPanel } from './PathPanel';
 import { RushNote } from './PolicyPanel';
-import { Arts, EconomyPanel, SciencePanel, StatePanel, type EconView } from './PolicyPanel';
+import { Arts, EconomyPanel, StatePanel, type EconView } from './PolicyPanel';
+import { SciencePanel } from './SciencePanel';
 import { AssemblyPanel } from './AssemblyPanel';
 import { DIPLO_LEGEND, type MapMode } from './diplomap';
 import { sessionOpen } from '../shared/engine/assembly';
@@ -1130,7 +1131,8 @@ function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
       <MobilisePanel s={s} p={p} />
       <AirDefensePanel s={s} p={p} />
       <MissileArsenal s={s} p={p} />
-      <SpaceSection s={s} p={p} />
+      <TestRange s={s} p={p} />
+      <Satellites s={s} p={p} />
     </>
   );
 }

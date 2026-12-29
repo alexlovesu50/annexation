@@ -8,16 +8,20 @@ import { TECH, canResearch, has, researchCost, researchSlots, type TechId } from
 import { canBuildCultural, CULTURAL_COST, INFLATION_TARGET, NEUTRAL_RATE, debtOf, finOf, goldPriceFor, inflationOf, marketIndex, stabilityOf, yieldQuote } from '../engine/finance';
 import { canPay, contested, money, ownCities, priceOf } from '../engine/helpers';
 import { styleOf, whim } from './personality';
+import { airWish } from './air';
 import { irradiated } from '../engine/blast';
 import { PLANS, TAX_IDS, taxesOf, taxesWere, type TaxPlan } from '../engine/taxes';
 
 const PRIORITY: Record<BotStyle, TechId[]> = {
-  expansionist: ['industrialization', 'metallurgy', 'power_grid', 'banking', 'central_bank', 'rocketry', 'srbm', 'electromagnetism', 'composite_armor', 'radio', 'guided_missiles', 'naval_engineering'],
-  dictator: ['metallurgy', 'industrialization', 'power_grid', 'banking', 'central_bank', 'rocketry', 'srbm', 'solid_rocket_motors', 'mrbm', 'irbm', 'electromagnetism', 'radio', 'guided_missiles', 'banking', 'composite_armor', 'naval_engineering', 'radar_theory'],
-  merchant: ['banking', 'industrialization', 'power_grid', 'stock_exchange', 'central_bank', 'printing', 'green_revolution', 'fine_arts', 'naval_engineering', 'rocketry', 'scientific_method', 'computing', 'nuclear_power'],
-  neutral: ['printing', 'banking', 'philosophy', 'electromagnetism', 'radio', 'radar_theory', 'industrialization', 'power_grid', 'rocketry', 'fine_arts', 'scientific_method', 'central_bank', 'renewable_energy', 'computing', 'nuclear_power'],
-  opportunist: ['banking', 'industrialization', 'electromagnetism', 'power_grid', 'scientific_method', 'radio', 'rocketry', 'computing', 'nuclear_power', 'metallurgy', 'central_bank', 'stock_exchange'],
+  expansionist: ['industrialization', 'metallurgy', 'power_grid', 'banking', 'central_bank', 'rocketry', 'srbm', 'electromagnetism', 'composite_armor', 'radio', 'solid_rocket_motors', 'guided_missiles', 'naval_engineering'],
+  dictator: ['metallurgy', 'industrialization', 'power_grid', 'banking', 'central_bank', 'rocketry', 'srbm', 'solid_rocket_motors', 'mrbm', 'irbm', 'electromagnetism', 'radio', 'guided_missiles', 'composite_armor', 'naval_engineering'],
+  merchant: ['banking', 'industrialization', 'power_grid', 'stock_exchange', 'central_bank', 'printing', 'green_revolution', 'fine_arts', 'naval_engineering', 'rocketry', 'scientific_method', 'computing', 'metallurgy', 'enrichment', 'nuclear_power'],
+  neutral: ['printing', 'banking', 'philosophy', 'electromagnetism', 'radio', 'industrialization', 'power_grid', 'rocketry', 'fine_arts', 'scientific_method', 'central_bank', 'renewable_energy', 'computing', 'metallurgy', 'enrichment', 'nuclear_power'],
+  opportunist: ['banking', 'industrialization', 'electromagnetism', 'power_grid', 'scientific_method', 'radio', 'rocketry', 'computing', 'metallurgy', 'enrichment', 'nuclear_power', 'central_bank', 'stock_exchange'],
 };
+
+/** Enrichment is dear and alarming: only for a nation that has power stations to feed. */
+const wantsAtom = (s: GameState, p: Player) => has(p, 'power_grid') && has(p, 'computing') && !inForce(s, 'nuclear_test_ban') && p.res.dev >= researchCost(s, p, 'enrichment').dev * priceOf(p) + 25;
 
 /** Early in the purchasing step: raise money when threatened, research, steer the central bank. */
 export function governmentFirst(s: GameState, p: Player, threatened: boolean): Action | null {
@@ -51,13 +55,12 @@ export function governmentFirst(s: GameState, p: Player, threatened: boolean): A
     if (stabilityOf(p) < 50 && !f.supportThisTurn && p.res.dev > need) return { t: 'creditSupport', dev: money(Math.min(p.res.dev - need, 6 * px)) };
   }
   if ((p.projects?.length ?? 0) < researchSlots(p)) {
-    const order = [...PRIORITY[styleOf(p)], ...TECH.map((t) => t.id)];
-    const next = order.find((id) => canResearch(p, id));
-    if (next) {
-      const c = researchCost(p, next);
-      // research only from a surplus: armies first when danger is near
-      if (canPay(p, c) && p.res.dev - c.dev * px >= (threatened ? 14 : 4) * px) return { t: 'research', tech: next };
-    }
+    // research only from a surplus: armies first when danger is near. The air war comes first where it can be paid, but never holds up the rest
+    const pays = (id: TechId, keep: number) => { const c = researchCost(s, p, id); return canPay(p, c) && p.res.dev - c.dev * px >= keep * px; };
+    const air = airWish(s, p);
+    if (air && pays(air, threatened ? 8 : 6)) return { t: 'research', tech: air };
+    const next = [...PRIORITY[styleOf(p)], ...TECH.map((t) => t.id)].find((id) => id !== air && canResearch(p, id) && (id !== 'enrichment' || wantsAtom(s, p)));
+    if (next && pays(next, threatened ? 14 : 4)) return { t: 'research', tech: next };
   }
   return null;
 }

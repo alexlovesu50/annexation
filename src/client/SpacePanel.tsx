@@ -7,6 +7,8 @@ import type { Orbit } from '../shared/types';
 import type { GameState, Player, Satellite } from '../shared/types';
 import { Cost, canAfford, why } from './help';
 import { act } from './net';
+import { NuclearTests } from './NuclearPanel';
+import { ResearchLink } from './research';
 import { Icon } from './ui-icons';
 import { placeName } from './i18n';
 import { ORBIT as TXT, say } from './guide/say';
@@ -34,19 +36,28 @@ const passText = (s: GameState, x: Satellite) => {
   return say(n.turns ? TXT.later : TXT.same, { t: n.turns, step: say(TXT.steps[n.slot]) });
 };
 
-/** Command-panel section in the purchase phase: research, launches, your satellites. */
-export function SpaceSection({ s, p }: { s: GameState; p: Player }) {
+/** Military tab: the test range. Rockets and nuclear devices are tried out here; what they need is researched in the science tab. */
+export function TestRange({ s, p }: { s: GameState; p: Player }) {
+  return (
+    <div className="section testrange">
+      <h3><Icon n="missile" size={14} />Test range</h3>
+      <div className="msl-part"><b>🚀 {'Test flights'} <span className="muted" style={{ fontWeight: 400 }} data-tip={SPACE_HELP.tech}>ⓘ</span></b><Program s={s} p={p} /></div>
+      <NuclearTests s={s} p={p} />
+    </div>
+  );
+}
+
+/** Military tab: the satellites up there. They are launched from the territory they are to watch. */
+export function Satellites({ s, p }: { s: GameState; p: Player }) {
   const mine = (s.satellites ?? []).filter((x) => x.owner === p.id);
   const others = (s.satellites ?? []).filter((x) => x.owner !== p.id);
   const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
+  const can = mastered(p, 'leo') && padOf(s, p) !== null;
+  if (!mine.length && !others.length && !can) return null;
   return (
     <div className="section">
-      <h3><Icon n="satellite" size={14} />Space <span className="muted" style={{ textTransform: 'none', fontWeight: 400 }} data-tip={SPACE_HELP.tech}>ⓘ</span></h3>
-      <Program s={s} p={p} />
-      {mastered(p, 'leo') && padOf(s, p) !== null && <>
-        <small className="muted" data-notr>{say(TXT.pick)}</small>
-        <small className="muted">{mastered(p, 'geo') ? 'Geostationary satellites are aimed at a territory: select one on the map.' : ''} 🛰 {mine.length}/{MAX_SATELLITES}</small>
-      </>}
+      <h3><Icon n="satellite" size={14} />Satellites <small className="muted" data-notr>{mine.length}/{MAX_SATELLITES}</small></h3>
+      {can && <small className="muted" data-notr>{say(TXT.pick)}</small>}
       {mine.map((x) => <div key={x.id}><div className="row satrow">
         <small className="iconline grow"><Icon n="satellite" size={13} /> {x.kind === 'geo' ? 'Geostationary' : x.kind === 'meo' ? 'Medium-orbit' : 'Low-orbit'}{' · '}{where(s, x)}{x.kind === 'geo' && x.aimedTurn === s.turn ? ' · aimed this turn' : ''}
           {x.kind !== 'geo' && <span className="muted" data-tip="Orbit tilt: the satellite passes between this latitude north and south."> · {'tilt'} <span data-notr>{x.inc ?? 60}°</span></span>}</small>
@@ -121,7 +132,7 @@ const WX: Record<string, string> = { clear: '☀ Clear', cloudy: '☁ Cloudy', s
 function Program({ s, p }: { s: GameState; p: Player }) {
   const pad = padOf(s, p), pr = programOf(p), next = nextOrbit(p);
   const buying = s.phase === 'econ_purchase';
-  if (pad === null && !has(p, 'rocketry')) return <small className="muted">🚀 {'Research Rocketry to start a space program.'}</small>;
+  if (pad === null && !has(p, 'rocketry')) return <ResearchLink id="rocketry" missing />;
   if (pad === null) {
     const home = p.capitalTile;
     return (

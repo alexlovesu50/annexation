@@ -3,7 +3,7 @@
 import { TILES } from '../../shared/map';
 import { UNITS } from '../../shared/data';
 import { PATHS, PATH_FROM } from '../../shared/paths';
-import { TECH, has } from '../../shared/tech';
+import { TECH, has, techCount } from '../../shared/tech';
 import type { GameState, Player } from '../../shared/types';
 import { sessionOpen } from '../../shared/engine/assembly';
 import { pledgeState } from '../../shared/engine/leader';
@@ -270,7 +270,7 @@ export function briefing(s: GameState, p: Player): Item[] {
   for (const r of (lead?.record ?? []).filter((r) => r.turn === s.turn)) add('pledge.' + r.kind, '📣', r.kept ? 'good' : 'warn', r.kept ? 30 : 54, r.kept ? T.pledgeKept : T.pledgeBroken, { x: say(PLEDGE[r.kind].name) }, { go: home });
   const dueNext = lead?.pledges?.find((x) => x.due === s.turn + 1 && !pledgeState(s, p, x.kind, x.goal).ok);
   if (dueNext) add('pledgeDue', '📣', 'warn', 47, T.pledgeDue, { x: say(PLEDGE[dueNext.kind].name) }, { go: home });
-  if (s.turn >= 2 && !p.projects?.length && (p.research?.length ?? 0) < TECH.length) add('labs', '🔬', 'info', 42, T.labs, undefined, { tip: T.labsTip, go: { tab: 'science' }, key: 'labs' });
+  if (s.turn >= 2 && !p.projects?.length && techCount(p) < TECH.length) add('labs', '🔬', 'info', 42, T.labs, undefined, { tip: T.labsTip, go: { tab: 'science' }, key: 'labs' });
   return out.sort((x, y) => y.w - x.w);
 }
 

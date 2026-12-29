@@ -15,7 +15,7 @@ import { useState, type ReactNode } from 'react';
 import { act } from './net';
 import { Cost, canAfford } from './help';
 import { Glide, HoldButton } from './motion';
-import { NuclearTests } from './NuclearPanel';
+import { ResearchLink } from './research';
 
 const canFireNow = (s: GameState, me: string) => !s.icbm && ((s.phase === 'mil_move' && s.moveCursor === me) || s.phase === 'mil_noncombat');
 const range = (k: MissileKind) => (MISSILES[k].range >= 99 ? '∞' : String(MISSILES[k].range));
@@ -58,7 +58,7 @@ function Kinds({ s, p }: { s: GameState; p: Player }) {
             </summary>
             <div className="msl-more">
               <small>{TECH_BY_ID[spec.tech].effect}</small>
-              {!ok && <small className="muted">{'Research'}: <span>{TECH_BY_ID[spec.tech].name}</span></small>}
+              {!ok && <ResearchLink id={spec.tech} missing />}
               <span className="row" style={{ gap: 6, fontSize: 12 }}><span className="muted">{'Conventional'}</span> <Cost c={spec.cost} have={p.res} /></span>
               <span className="row" style={{ gap: 6, fontSize: 12 }}><span className="muted">☢ {'Nuclear'}</span> <Cost c={nuclearCost(k)} have={p.res} /></span>
               {!hot && <small className="muted">{`Needs ${need} successful nuclear tests for an ${k} warhead`}</small>}
@@ -71,20 +71,19 @@ function Kinds({ s, p }: { s: GameState; p: Player }) {
   );
 }
 
-/** Military tab: every ballistic missile, yours to arm and fire, and the nuclear tests. */
+/** Military tab: every ballistic missile, yours to arm and fire. */
 export function MissileArsenal({ s, p }: { s: GameState; p: Player }) {
   const mine = missilesOf(s, p.id), nukes = Object.values(s.nukes).filter((n) => n.owner === p.id && !n.launched);
   return (
     <div className="section"><h3><Icon n="missile" size={14} />{'Ballistic missiles'}</h3>
       <Kinds s={s} p={p} />
       <div className="msl-part"><b>{'Your missiles'}{mine.length > 0 && <small className="muted" data-notr> {mine.length}/{MISSILE_STOCK_MAX}</small>}</b>
-        {!mine.length && !nukes.length && <small className="muted">{MISSILE_KINDS.some((k) => has(p, MISSILES[k].tech))
-          ? 'Build missiles on one of your city territories in the purchasing step (tap the territory → Build).'
-          : 'Research Short-Range Ballistic Missiles under Nation → Science (Weapons) to start.'}</small>}
+        {!mine.length && !nukes.length && (MISSILE_KINDS.some((k) => has(p, MISSILES[k].tech))
+          ? <small className="muted">{'Build missiles on one of your city territories in the purchasing step (tap the territory → Build).'}</small>
+          : <ResearchLink id="srbm" missing />)}
         {alike(mine, (m) => `${m.kind} ${m.tile}`).map(([m, n]) => <Row key={`${m.kind} ${m.tile}`} s={s} p={p} id={m.id} n={n} kind={m.kind} tile={m.tile} />)}
         {alike(nukes, (m) => `${m.kind} ${m.tile} ${!!m.onSub}`).map(([m, n]) => <Row key={`${m.kind} ${m.tile} ${!!m.onSub}`} s={s} p={p} id={m.id} n={n} kind={m.kind} tile={m.tile} nuclear sub={!!m.onSub} />)}
       </div>
-      <NuclearTests s={s} p={p} />
     </div>
   );
 }

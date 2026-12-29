@@ -12,13 +12,13 @@ import {
   addBot, autoPlaceUnits, bindEconomy, confirmResources, placeCapital, placeCityStack, placeUnit, removeBot, rerollResources,
   setBotMemory, setBotStyle, startGame, updateSettings,
 } from './setup';
-import { buyTech, samAsat, setAirPolicy, setRadar } from './airdefense';
+import { samAsat, setAirPolicy, setRadar } from './airdefense';
 import { buildMarine, closeLane, establishLane } from './maritime';
 import { answerReferendum, callReferendum } from './referendum';
 import { answerCase, complyRuling, defyRuling, fileCase, hireCounsel } from './court';
 import { creditSupport, quantitativeEasing, divest, invest, issueBonds, setBondBid, repayBond, research, cancelResearch, setPolicyRate, tradeGold } from './finance';
 import { deploy } from './deploy';
-import { buy, buyEnrichTech, disband, fixCapital, raze, buildWell, setSubphase, startEconomicPhase } from './economy';
+import { buy, disband, fixCapital, raze, buildWell, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, setDoneMoving, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
 import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoAuto, wegoOrders, wegoReinforce, wegoSupport, wegoTick, battlesDue } from './battle';
 import { redactLog, wegoView } from '../wego/view';
@@ -164,8 +164,6 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'raze': return raze(s, pid, a.tile);
     case 'disband': return disband(s, pid, a.unitIds);
     case 'buy': return buy(s, pid, a);
-    case 'buyEnrichTech': return buyEnrichTech(s, pid);
-    case 'buyTech': return buyTech(s, pid, a.track);
     case 'setRadar': return setRadar(s, pid, a.tile, a.radarId, a.facing, a.emitting, a.mode);
     case 'fixCapital': return fixCapital(s, pid);
     case 'move': return moveUnits(s, pid, a.unitIds, a.dest, a.raid, a.altitude);

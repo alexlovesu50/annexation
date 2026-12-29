@@ -8,7 +8,7 @@ import { activeHumans, priceOf } from '../engine/helpers';
 import { inForce, relationOf } from '../engine/worldrules';
 import { ownedEnrichment } from '../engine/economy';
 import { canPay, contested, ownCities, unfriendlyOwners, withinCapitalReach } from '../engine/helpers';
-import { ENRICHMENT_COST, ENRICH_TECH_COSTS } from '../data';
+import { ENRICHMENT_COST } from '../data';
 import { OPS, cyberCost, opBlock } from '../engine/intel';
 import { tariffOn } from '../engine/trade';
 import { VISIT_COST, moods, pledgeBlock, speechBlock, visitBlock, wanted } from '../engine/leader';
@@ -67,13 +67,10 @@ export function societyAction(s: GameState, p: Player): Action | null {
   const need = energyDemand(p) * 1.2 + 2, cap = capacityOf(s, p) - x.nuclear + Math.min(e.plants.nuclear, enr * 2 + Math.floor(p.res.uranium)) * 12;
   const oilFree = e.plants.renewable + e.plants.nuclear, thermal = e.plants.thermal;
   if (cap < need || (oilFree < thermal / 2 && dev >= 60 * k)) {
-    // nuclear: one enrichment center fuels two plants; buy the technology and centers once the physics is known
+    // nuclear: one enrichment center fuels two plants; build the centers once the physics is known
     if (plantFor('nuclear') && (enr * 2 > e.plants.nuclear || p.res.uranium >= 4)) return { t: 'buildPlant', kind: 'nuclear' };
-    if (has(p, 'nuclear_power') && !inForce(s, 'nuclear_test_ban') && enr * 2 <= e.plants.nuclear) {
-      if (!p.hasEnrichTech) {
-        const c = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, ENRICH_TECH_COSTS.length - 1)];
-        if (canPay(p, c) && dev >= c.dev * k + 25) return { t: 'buyEnrichTech' };
-      } else if (canPay(p, ENRICHMENT_COST) && dev >= ENRICHMENT_COST.dev * k + 10) {
+    if (p.hasEnrichTech && has(p, 'nuclear_power') && !inForce(s, 'nuclear_test_ban') && enr * 2 <= e.plants.nuclear) {
+      if (canPay(p, ENRICHMENT_COST) && dev >= ENRICHMENT_COST.dev * k + 10) {
         const tile = s.tiles.findIndex((t, i) => ownCities(s, i, p.id) > 0 && !irradiated(s, i) && !contested(s, i) && unfriendlyOwners(s, i, p.id, true).length === 0
           && withinCapitalReach(s, p, i) && t.placedThisTurn < ownCities(s, i, p.id));
         if (tile >= 0) return { t: 'buy', item: 'enrichment', tile };

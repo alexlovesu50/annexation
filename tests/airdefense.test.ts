@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { researchTurn } from '../src/shared/engine/finance';
+import { canResearch } from '../src/shared/tech';
 import { applyAction, createGame, tick } from '../src/shared/engine';
 import { botAction } from '../src/shared/bot';
 import { STARTER_KITS } from '../src/shared/data';
@@ -57,6 +59,8 @@ function defendedScenario(seed: number, policy: 'free' | 'tight' | 'hold' = 'tig
   return { s, cap, planes, from };
 }
 
+const me = (s: GameState) => s.players.find((x) => x.id === 'p1')!;
+
 describe('air defense', () => {
   it('measures distance and bearing on the globe', () => {
     const t = TILES.findIndex((x) => x.kind === 'land');
@@ -108,19 +112,26 @@ describe('air defense', () => {
     expect(planes.every((u) => after.units[u.id])).toBe(true);
   });
 
-  it('researches one tier per track per turn and gates SAMs and radars', () => {
+  it('needs the research before SAMs and radars can be built', () => {
     let s = toMilitary(5);
     s = structuredClone(s);
     s.phase = 'econ_purchase';
     const p = s.players.find((x) => x.id === 'p1')!;
     p.res = { dev: 200, grain: 50, iron: 50, oil: 50, uranium: 0 };
+    p.research = []; p.projects = []; p.tech = {};
     const city = s.tiles.findIndex((t, i) => (t.cities.p1 ?? 0) > 0 && TILES[i].kind === 'land');
     s.tiles[city].placedThisTurn = 0;
     expect(applyAction(s, 'p1', { t: 'buy', item: 'sam', tile: city }).ok).toBe(false);
     expect(applyAction(s, 'p1', { t: 'buy', item: 'radar', tile: city }).ok).toBe(false);
-    s = must(s, 'p1', { t: 'buyTech', track: 'radar' });
-    expect(applyAction(s, 'p1', { t: 'buyTech', track: 'radar' }).ok).toBe(false);
-    s = must(s, 'p1', { t: 'buyTech', track: 'sam' });
+    // military technology takes a laboratory like any other, and its steps come in order
+    expect(applyAction(s, 'p1', { t: 'research', tech: 'radar_1' }).ok).toBe(false);          // electromagnetism first
+    Object.assign(me(s), { research: ['electromagnetism', 'radio', 'rocketry'], projects: [], tech: {} });
+    expect(applyAction(s, 'p1', { t: 'research', tech: 'radar_2' }).ok).toBe(false);
+    s = must(must(s, 'p1', { t: 'research', tech: 'radar_1' }), 'p1', { t: 'research', tech: 'sam_1' });
+    expect(applyAction(s, 'p1', { t: 'buy', item: 'radar', tile: city }).ok).toBe(false);     // still in the laboratory
+    for (let i = 0; i < 20 && me(s).projects!.length; i++) { s.turn++; researchTurn(s); }
+    expect(me(s).tech).toMatchObject({ radar: 1, sam: 1 });
+    expect(canResearch(me(s), 'radar_2')).toBe(true);
     s = must(s, 'p1', { t: 'buy', item: 'radar', tile: city, facing: 90 });
     s = must(s, 'p1', { t: 'buy', item: 'airbase', tile: city });
     expect(s.tiles[city].radars?.[0].facing).toBe(90);

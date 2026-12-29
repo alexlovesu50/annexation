@@ -1,0 +1,121 @@
+// The science tab: every technology, civil and military. The laboratories are on top, then one field at a time, and in it
+// a card for each line of technology: what we have now and the next step. Tapping a card shows all its steps.
+import { useEffect, useRef, useState } from 'react';
+import { TECH, TECH_BY_ID, TECH_FIELDS, canResearch, fieldOf, has, inResearch, researchChance, researchCost, researchSlots, techCount, type TechId, type TechLine } from '../shared/tech';
+import { inForce } from '../shared/engine/worldrules';
+import type { GameState, Player } from '../shared/types';
+import { say, type M } from './guide/say';
+import { Cost, canAfford, why } from './help';
+import { t as tr } from './i18n';
+import { InRange, missileOfTech } from './MissilePanel';
+import { act } from './net';
+import { StepNote } from './Pebbles';
+import { goResearch, looking } from './research';
+import { Icon } from './ui-icons';
+
+const T = {
+  labs: ['Laboratories', '연구실', 'Лаборатории', '实验室'],
+  idle: ['Free', '비어 있음', 'Свободна', '空闲'],
+  about: ['Pay to start a project. Every turn it may succeed, likelier the longer it runs.', '비용을 내고 시작하면 매 턴 성공할 기회가 와요. 오래 할수록 잘 돼요.', 'Оплатите проект, и каждый ход он может завершиться успехом: чем дольше идёт работа, тем вероятнее.', '付费启动后，每回合都有机会成功，研究越久成功率越高。'],
+  turn: ['turn {n}', '{n}턴째', 'ход {n}', '第{n}回合'],
+  chance: ['Chance it is ready at the start of next turn', '다음 턴에 완성될 확률', 'Вероятность завершения к началу следующего хода', '下回合开始时完成的概率'],
+  stop: ['Stop to free the laboratory. The money spent is lost.', '그만두면 연구실이 비지만 쓴 돈은 돌아오지 않아요.', 'Прекратить и освободить лабораторию. Потраченные деньги пропадут.', '停止研究以腾出实验室，已投入的资金不予退还。'],
+  start: ['Research', '연구', 'Изучить', '研究'],
+  under: ['Under way', '연구 중', 'Идёт работа', '研究中'],
+  done: ['Complete', '완료', 'Изучено', '已完成'],
+  step: ['Step {n}', '{n}단계', 'Ступень {n}', '第{n}级'],
+  needs: ['First', '먼저 필요', 'Сначала', '需先研究'],
+  steps: ['All steps', '모든 단계', 'Все ступени', '全部等级'],
+} satisfies Record<string, M>;
+
+export function SciencePanel({ s, p }: { s: GameState; p: Player }) {
+  const [, redraw] = useState(0);
+  useEffect(() => { const h = () => redraw((n) => n + 1); window.addEventListener('annex:research', h); return () => window.removeEventListener('annex:research', h); }, []);
+  const field = looking.field ?? (p.projects?.[0] ? fieldOf(p.projects[0].tech) : 'basics');
+  const pick = (id: typeof field) => { looking.field = id; looking.tech = null; redraw((n) => n + 1); };
+  const buying = s.phase === 'econ_purchase', here = TECH_FIELDS.find((f) => f.id === field)!;
+  return (
+    <>
+      {!buying && <StepNote phase="econ_purchase">Research happens in the purchasing step. You can look around now.</StepNote>}
+      <Labs s={s} p={p} buying={buying} />
+      <div className="section sci">
+        <h3><Icon n="science" size={14} />Technologies <small className="muted" data-notr>{techCount(p)}/{TECH.length}</small></h3>
+        <div className="sci-fields" role="tablist" data-notr>
+          {TECH_FIELDS.map((f) => {
+            const all = f.lines.flatMap((l) => l.steps), n = all.filter((id) => has(p, id)).length;
+            return (
+              <button key={f.id} role="tab" aria-selected={f.id === field} className={f.id === field ? 'on' : ''} onClick={() => pick(f.id)}>
+                <span>{tr(f.name)}</span><i aria-hidden><b style={{ width: `${(100 * n) / all.length}%` }} /></i><small>{n}/{all.length}</small>
+              </button>);
+          })}
+        </div>
+        <div className="sci-lines" key={field}>{here.lines.map((l) => <Line key={l.id} s={s} p={p} line={l} buying={buying} />)}</div>
+      </div>
+    </>
+  );
+}
+
+function Labs({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
+  const slots = researchSlots(p), at = p.projects ?? [];
+  return (
+    <div className="section sci-labs" data-notr>
+      <h3><Icon n="science" size={14} />{say(T.labs)} <small className="muted">{at.length}/{slots}</small></h3>
+      <div className="lab-row">
+        {at.map((x) => {
+          const n = s.turn - x.started + 1, ch = Math.round(researchChance(p, x.tech, n) * 100);
+          return (
+            <div key={x.tech} className="lab busy">
+              <button className="lab-in" onClick={() => goResearch(x.tech)}><b>{tr(TECH_BY_ID[x.tech].name)}</b><small className="muted">{say(T.turn, { n })}</small></button>
+              <span className="lab-ch" data-tip={say(T.chance)}><i style={{ width: `${ch}%` }} /><b>{ch}%</b></span>
+              <button className="small lab-x" disabled={!buying} aria-label={say(T.stop)} data-why={tr('Only in the purchasing step of the economy phase')} data-tip={say(T.stop)} onClick={() => act({ t: 'cancelResearch', tech: x.tech })}>✕</button>
+            </div>);
+        })}
+        {slots > at.length && <div className="lab">{say(T.idle)} · {slots - at.length}</div>}
+      </div>
+      <small className="muted">{say(T.about)}</small>
+    </div>
+  );
+}
+
+function Line({ s, p, line, buying }: { s: GameState; p: Player; line: TechLine; buying: boolean }) {
+  const came = looking.tech !== null && line.steps.includes(looking.tech);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (came) box.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [came]);
+  const got = line.steps.filter((id) => has(p, id)), now = got.at(-1), next = line.steps.find((id) => !has(p, id));
+  const many = line.steps.length > 1;
+  return (
+    <div ref={box} className={'sci-line' + (next ? '' : ' full') + (came ? ' came' : '')}>
+      <button className="sl-head" onClick={() => many && setOpen(!open)} aria-expanded={many ? open : undefined} disabled={!many}>
+        <span className="sl-ic" aria-hidden>{line.icon}</span><b>{tr(line.name)}</b>
+        <span className="sl-dots" aria-label={`${got.length}/${line.steps.length}`}>{line.steps.map((id) => <i key={id} className={has(p, id) ? 'on' : inResearch(p, id) ? 'busy' : ''} />)}</span>
+        {many && <span className={'sl-more' + (open ? ' up' : '')} aria-hidden>⌄</span>}
+      </button>
+      {open ? <ol className="sl-steps">{line.steps.map((id, i) => <Step key={id} s={s} p={p} id={id} n={i + 1} many buying={buying} next={id === next} />)}</ol> : <>
+        {now && <p className="sl-now"><span className="ok">✓</span> <b>{tr(TECH_BY_ID[now].name)}</b> <span>{tr(TECH_BY_ID[now].effect)}</span></p>}
+        {next && <Step s={s} p={p} id={next} n={line.steps.indexOf(next) + 1} many={many} buying={buying} next />}
+      </>}
+    </div>
+  );
+}
+
+function Step({ s, p, id, n, many, buying, next }: { s: GameState; p: Player; id: TechId; n: number; many: boolean; buying: boolean; next: boolean }) {
+  const t = TECH_BY_ID[id], got = has(p, id), busy = inResearch(p, id), ok = canResearch(p, id), cost = researchCost(s, p, id);
+  const full = (p.projects?.length ?? 0) >= researchSlots(p), banned = id === 'enrichment' && inForce(s, 'nuclear_test_ban');
+  const lacks = t.requires.filter((r) => !has(p, r)), missile = missileOfTech(id);
+  const Box = many && !next ? 'li' : 'div';
+  return (
+    <Box className={'sl-step' + (got ? ' got' : busy ? ' busy' : ok ? ' open' : ' locked')}>
+      <div className="sl-t">{many && <small>{say(T.step, { n })}</small>}<b>{tr(t.name)}</b></div>
+      <p>{tr(t.effect)}</p>
+      {!got && missile && <div className="sl-reach"><InRange s={s} p={p} k={missile} /></div>}
+      {got ? <span className="ok sl-do">✓</span> : busy ? <span className="muted sl-do">🔬 {say(T.under)}</span> : <>
+        <span className="sl-cost"><Cost c={cost} have={p.res} /></span>
+        {ok ? <button className={'small sl-do' + (buying && !full && !banned && canAfford(cost, p.res) ? ' primary' : '')} disabled={!buying || full || banned}
+          data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [banned, 'The Non-Proliferation Treaty forbids enrichment'], [full, 'Every laboratory is busy'])}
+          onClick={() => act({ t: 'research', tech: id })}>{say(T.start)}</button>
+          : next && <span className="sl-need"><small>{say(T.needs)}</small>{lacks.map((r) => <button key={r} className="small" onClick={() => goResearch(r)}>{tr(TECH_BY_ID[r].name)}</button>)}</span>}
+      </>}
+    </Box>
+  );
+}

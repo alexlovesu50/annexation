@@ -22,7 +22,7 @@ const TECHS: Record<Sector, TechId[]> = {
   energy: ['renewable_energy', 'industrialization'],
   industry: ['industrialization', 'metallurgy', 'composite_armor', 'naval_engineering', 'architecture'],
   defense: ['rocketry', 'guided_missiles', 'solid_rocket_motors', 'guidance_control', 'hit_to_kill', 'composite_armor', 'aegis', 'sm2', 'sm6', 'sm3'],
-  tech: ['scientific_method', 'electromagnetism', 'radio', 'radar_theory', 'computing', 'phased_array', 'internet'],
+  tech: ['scientific_method', 'electromagnetism', 'radio', 'radar_2', 'computing', 'radar_3', 'internet'],
   consumer: ['printing', 'fine_arts', 'broadcasting', 'banking', 'stock_exchange', 'central_bank', 'internet'],
 };
 

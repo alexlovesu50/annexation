@@ -73,7 +73,7 @@ describe('sector stock markets', () => {
     const run = () => sectorTurn(s, a, { rate: 3, neutral: 3, inflation: 2, lost: 0 });
     run();
     const before = a.fin!.sectors!.tech!.idx;
-    a.research = [...a.research!, 'electromagnetism', 'radio', 'computing', 'radar_theory', 'phased_array'];
+    a.research = [...a.research!, 'electromagnetism', 'radio', 'computing']; a.tech = { radar: 3 };
     expect(techGap(s, a, 'tech')).toBeGreaterThan(0.3);
     for (let i = 0; i < 4; i++) run();
     expect(a.fin!.sectors!.tech!.idx).toBeGreaterThan(before * 1.05);

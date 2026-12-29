@@ -8,7 +8,7 @@ import { societyFactor } from './society';
 import { dragOf, propertyStrain, taxPrices, taxTurn, taxUnrest } from './taxes';
 import { onPath } from '../paths';
 import { rand } from '../rng';
-import { TECH_BY_ID, canResearch, has, inResearch, researchChance, researchCost, researchSlots, type TechId } from '../tech';
+import { TECH_BY_ID, canResearch, has, inResearch, learn, researchChance, researchCost, researchSlots, type TechId } from '../tech';
 import type { Bond, Finance, GameState, Player, Sector } from '../types';
 import { inAccord, inForce, relationOf, reserveHolder, worksCulture } from './worldrules';
 import { SECTORS, sectorIndex, sectorTurn } from './sectors';
@@ -164,7 +164,8 @@ export function research(s: GameState, pid: string, tech: TechId) {
   check(!inResearch(p, tech), 'Already under way');
   check(canResearch(p, tech), `Research ${TECH_BY_ID[tech].requires.filter((r) => !has(p, r)).map((r) => TECH_BY_ID[r].name).join(' and ')} first`);
   check((p.projects?.length ?? 0) < researchSlots(p), `All ${researchSlots(p)} laboratories are busy`);
-  pay(p, researchCost(p, tech), TECH_BY_ID[tech].name);
+  check(tech !== 'enrichment' || !inForce(s, 'nuclear_test_ban'), 'The Non-Proliferation Treaty forbids enrichment');
+  pay(p, researchCost(s, p, tech), TECH_BY_ID[tech].name);
   (p.projects ??= []).push({ tech, started: s.turn });
   log(s, `🔬 ${p.name} began researching ${TECH_BY_ID[tech].name}.`);
 }
@@ -182,9 +183,11 @@ export function researchTurn(s: GameState) {
     for (const x of [...p.projects]) {
       if (has(p, x.tech)) { p.projects = p.projects.filter((y) => y !== x); continue; }   // got it another way (spies, a crisis)
       const turns = s.turn - x.started;
+      if (x.tech === 'enrichment' && inForce(s, 'nuclear_test_ban')) continue;   // the treaty stops the work
       if (turns < 1 || rand(s) >= researchChance(p, x.tech, turns)) continue;
       p.projects = p.projects.filter((y) => y !== x);
-      (p.research ??= []).push(x.tech);
+      learn(p, x.tech);
+      if (x.tech === 'enrichment') { s.enrichTechBuyers.push(p.id); systemChat(s, `☢ ${p.name} acquired Enrichment Technology.`); }
       log(s, `🔬 ${p.name} completed ${TECH_BY_ID[x.tech].name} after ${turns} turn${turns > 1 ? 's' : ''} of research.`);
       if (!p.isBot) systemChat(s, `🔬 Breakthrough: ${TECH_BY_ID[x.tech].name} is ready.`, [p.id]);
     }

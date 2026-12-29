@@ -1,4 +1,4 @@
-import { TECH } from '../tech';
+import { TECH, techCount } from '../tech';
 import type { GameState, Player } from '../types';
 import { mastered } from './space';
 import { alliesOf, relationOf } from './worldrules';
@@ -135,7 +135,7 @@ export function standing(s: GameState, p: Player, road: string) {
 /** Military supremacy: the strongest armed forces, proven in battle. */
 export const MIL_BATTLES = 12;   // battles against other nations
 export const MIL_WINRATE = 0.8;
-export const TECH_WIN = 30;
+export const TECH_WIN = 38;
 const rivals = (s: GameState) => activeHumans(s);
 /** Financial hegemony is not just a big economy: the world must trust and hold your money.
  *  A bond yield within a point of the lowest, the highest stock index, your bonds in the reserves of two thirds of the other nations, and
@@ -208,7 +208,7 @@ function rawProgress(s: GameState, p: Player) {
   const culture = p.culture ?? 0, rival = Math.max(0, ...others.map((x) => x.culture ?? 0));
   const passed = (s.assembly?.history ?? []).filter((h) => h.by === p.id && h.passed).length;
   const dm = diploMarks(s, p);
-  const techs = p.research?.length ?? 0;
+  const techs = techCount(p);
   const streak = s.victoryTrack?.econ[p.id] ?? 0;
   const h = hegemony(s, p);
   const marks = [h.lowestYield, h.topIndex, h.held, h.reserve].filter(Boolean).length;

@@ -128,7 +128,6 @@ export const TECH_LABEL: Record<(typeof TECH_TRACKS)[number], string> = { radar:
 export const TECH_MAX: Record<(typeof TECH_TRACKS)[number], number> = { radar: 5, sam: 3, avionics: 3, ecm: 3, stealth: 2 };
 // ---- space (§8) ----
 // within reach of one good turn; a nation can also save up for them
-export const SPACE_TECH_COST = { dev: 18, iron: 5, oil: 2 };
 export const SAT_COST = { geo: { dev: 18, iron: 4, oil: 2 }, meo: { dev: 15, iron: 4, oil: 2 }, leo: { dev: 12, iron: 3, oil: 1 } } as const;
 export const LAUNCH_PAD_COST = { dev: 14, iron: 5, oil: 1 };
 /** A test flight to each orbit: a full rocket, flown to learn. */
@@ -140,13 +139,6 @@ export const ASAT_RANGE = 6;       // hexes from the launch territory to the sat
 export const ASAT_PK = 0.7;
 export const MAX_SATELLITES = 4;   // per nation
 
-export const TECH_COSTS = [
-  { dev: 12, grain: 0, iron: 4, oil: 2 },
-  { dev: 20, grain: 0, iron: 6, oil: 4 },
-  { dev: 32, grain: 0, iron: 8, oil: 6 },
-  { dev: 40, grain: 0, iron: 10, oil: 8 },   // radar 4: over-the-horizon class
-  { dev: 48, grain: 0, iron: 12, oil: 10 },  // radar 5: 1000 km early warning
-];
 /** Radar tiers 4-5 are long-range early-warning sets (up to 1000 km); low flights still hide under the horizon. */
 export const RADAR_RANGE_KM = [0, 250, 400, 550, 750, 1000];
 export const RADAR_ARC = [0, 120, 180, 360, 360, 360];

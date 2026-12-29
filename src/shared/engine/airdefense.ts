@@ -2,7 +2,7 @@
 // SAM salvos and AAA fire. Runs when aircraft fly a combat move; everything is logged with its odds.
 import {
   AIRBASE_COST, AIRBASE_SORTIES, ECM_CUT, INTERCEPT_RANGE_KM, MAX_AIRBASES, MAX_RADARS, RADAR_ARC, RADAR_COST,
-  RADAR_PD, RADAR_RANGE_KM, SAM_PK, SAM_SALVOS, STEALTH_CUT, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS,
+  RADAR_PD, RADAR_RANGE_KM, SAM_PK, SAM_SALVOS, STEALTH_CUT, UNITS,
 } from '../data';
 import { TILES, hexDistance, isLand } from '../map';
 import { has } from '../tech';
@@ -87,19 +87,6 @@ export function prepareAirDefense(s: GameState) {
 }
 
 // ---------- purchases & settings ----------
-export function buyTech(s: GameState, pid: string, track: TechTrack) {
-  check(s.phase === 'econ_purchase', 'Research happens in the purchasing sub-phase');
-  check((TECH_TRACKS as readonly string[]).includes(track), 'Unknown technology');
-  const p = getPlayer(s, pid);
-  const tier = techOf(p, track);
-  check(tier < TECH_MAX[track], `${TECH_LABEL[track]} is fully researched`);
-  check(p.techTurn?.[track] !== s.turn, `One ${TECH_LABEL[track]} upgrade per turn`);
-  pay(p, TECH_COSTS[tier], `${TECH_LABEL[track]} ${tier + 1}`);
-  (p.tech ??= {})[track] = tier + 1;
-  (p.techTurn ??= {})[track] = s.turn;
-  log(s, `${p.name} researched ${TECH_LABEL[track]} ${tier + 1}.`);
-}
-
 export function buyAirStructure(s: GameState, pid: string, item: 'airbase' | 'radar', tile: number, facing = 0) {
   const p = getPlayer(s, pid);
   check(isLand(tile), 'Build on land');
@@ -360,14 +347,14 @@ export const AEGIS_SALVOS = 2;
 export function aegisShips(s: GameState, pid: string) {
   return Object.values(s.units).filter((u) => u.owner === pid && AEGIS_HULLS.includes(u.type) && !u.battle && !jammed(s, u.tile));
 }
-/** Better radio and radar science sharpens every radar site. */
+/** Radio and better radars sharpen every radar site. */
 function radarBonus(p: Player) {
-  return 1 + (has(p, 'radio') ? 0.1 : 0) + (has(p, 'radar_theory') ? 0.1 : 0) + (has(p, 'phased_array') ? 0.15 : 0);
+  return 1 + (has(p, 'radio') ? 0.1 : 0) + (has(p, 'radar_2') ? 0.1 : 0) + (has(p, 'radar_3') ? 0.15 : 0);
 }
 function aegisDetection(s: GameState, d: Player, att: Player, seg: number, alt: Altitude, bombersOnly: boolean) {
   const stealth = STEALTH_CUT[techOf(att, 'stealth')] * (bombersOnly ? 1 : 0.5);
   const wx = s.weather?.[seg] === 'storm' ? 0.8 : 1;
-  return 0.85 * (alt === 'low' ? 0.75 : 1) * (1 - stealth) * (1 - ECM_CUT[techOf(att, 'ecm')] * 0.6) * wx * (has(d, 'phased_array') ? 1.05 : 1);
+  return 0.85 * (alt === 'low' ? 0.75 : 1) * (1 - stealth) * (1 - ECM_CUT[techOf(att, 'ecm')] * 0.6) * wx * (has(d, 'radar_3') ? 1.05 : 1);
 }
 /** SM-3: Aegis ships of other nations near the missile's path try to shoot it down (40% each, two ships at most). */
 export function missileDefense(s: GameState, launcher: string, from: number, target: number, what = 'a nuclear missile', shots: Interceptor[] = []): boolean {

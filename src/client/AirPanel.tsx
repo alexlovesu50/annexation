@@ -1,12 +1,12 @@
 import { Glide } from './motion';
 // Air defense UI: rules of engagement, research, radar controls and the air-war log.
 import { useState } from 'react';
-import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, SAM_SALVOS, SAM_VS_MISSILE, TECH_COSTS, TECH_LABEL, TECH_MAX, TECH_TRACKS, UNITS, INTERCEPT_RANGE_KM } from '../shared/data';
+import { RADAR_ARC, RADAR_RANGE_KM, SAM_PK, SAM_SALVOS, SAM_VS_MISSILE, UNITS, INTERCEPT_RANGE_KM } from '../shared/data';
 import { TILES } from '../shared/map';
 import type { AirPolicy, GameState, Player, RadarMode } from '../shared/types';
 import { act } from './net';
+import { ResearchLink } from './research';
 import { Icon } from './ui-icons';
-import { Cost, why } from './help';
 import { SAM_ASAT_PK, samAsatTargets, searchFactor } from '../shared/engine/airdefense';
 import { has } from '../shared/tech';
 import { MISSILE_KINDS } from '../shared/engine/missiles';
@@ -17,21 +17,13 @@ const POLICY: Record<AirPolicy, [string, string]> = {
   tight: ['Weapons tight', 'Engage only aircraft entering your territory or attacking your forces.'],
   hold: ['Hold fire', 'Never engage. Your defenses stay hidden.'],
 };
-const TECH_EFFECT: Record<string, (t: number) => string> = {
-  radar: (t) => (t ? `${RADAR_RANGE_KM[t]} km, ${RADAR_ARC[t]}° sector` : 'no radar sites'),
-  avionics: (t) => `air-to-air ${t ? `+${t}` : 'baseline'}, intercept range ${550 + 150 * t} km`,
-  ecm: (t) => (t ? `enemy detection and missiles −${[0, 8, 15, 22][t]}%` : 'none'),
-  stealth: (t) => (t ? `detection −${[0, 35, 55][t]}% (bombers; half for mixed flights)` : 'none'),
-};
-
 const SAM_TEXT = {
   now: ['Aircraft {a}% · missiles {m}', '항공기 {a}% · 미사일 {m}', 'Самолёты {a}% · ракеты {m}', '飞机 {a}% · 导弹 {m}'],
-  next: ['Next, {n}: {m}', '다음 단계 {n}: {m}', 'Далее {n}: {m}', '下一级{n}：{m}'],
   nuke: ['nuclear warheads too', '핵미사일도 요격', 'и ядерные', '可拦截核弹'],
   icbm: ['ICBM {x}% with Hit-to-Kill', 'ICBM {x}% (직격 요격체 필요)', 'ICBM {x}% с прямым попаданием', 'ICBM {x}%（需直接碰撞拦截弹）'],
 } satisfies Record<string, M>;
 export const SAM_LABEL: M[] = [['', '', '', ''], ['Patriot PAC-2', '패트리엇 PAC-2', 'Patriot PAC-2', '爱国者 PAC-2'], ['Patriot PAC-3', '패트리엇 PAC-3', 'Patriot PAC-3', '爱国者 PAC-3'], ['THAAD', '사드(THAAD)', 'THAAD', '萨德（THAAD）']];
-/** What the batteries of a nation do now against each kind of missile, and what the next step brings. */
+/** What the batteries of a nation do now against aircraft and each kind of missile. */
 function SamLines({ p, tier }: { p: Player; tier: number }) {
   const more = has(p, 'guided_missiles') ? 0.1 : 0, pc = (x: number) => Math.round((x + more) * 100);
   const against = (t: number) => {
@@ -41,14 +33,12 @@ function SamLines({ p, tier }: { p: Player; tier: number }) {
   const line = (t: number) => say(SAM_TEXT.now, { a: pc(SAM_PK[t]), m: against(t) });
   return (
     <span className="muted col" style={{ fontSize: 11, gap: 1 }} data-notr>
-      {tier > 0 && <span><b>{say(SAM_LABEL[tier])}</b> · {line(tier)}</span>}
-      {tier < 3 && <span>{say(SAM_TEXT.next, { n: say(SAM_LABEL[tier + 1]), m: line(tier + 1) })}</span>}
+      <span><b>{say(SAM_LABEL[tier])}</b> · {line(tier)}</span>
     </span>);
 }
 
 export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
   const policy = p.airPolicy ?? 'tight';
-  const canResearch = s.phase === 'econ_purchase';
   const radars = s.tiles.flatMap((t, i) => (t.radars ?? []).filter((r) => r.owner === p.id).map((r) => ({ r, i })));
   const bases = s.tiles.reduce((a, t) => a + (t.airbases?.[p.id] ?? 0), 0);
   const sams = Object.values(s.units).filter((u) => u.owner === p.id && u.type === 'sam').length;
@@ -63,24 +53,8 @@ export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
         </Glide>
         <small className="muted airpolicy-note">{POLICY[policy][1]}</small>
         <span className="muted" style={{ fontSize: 12 }}>{`Airbases ${bases} · radars ${radars.length} · SAM ${sams} · AAA ${aaa}`}</span>
-      </div>
-      <div className="section"><h3><Icon n="science" size={14} />Military research</h3>
-        {TECH_TRACKS.map((tr) => {
-          const tier = p.tech?.[tr] ?? 0, max = TECH_MAX[tr];
-          const done = p.techTurn?.[tr] === s.turn;
-          return (
-            <div key={tr} className="col" style={{ gap: 2 }}>
-              <div className="row" style={{ fontSize: 13 }}>
-                <b className="grow">{TECH_LABEL[tr]} <span className="muted">{'●'.repeat(tier)}{'○'.repeat(max - tier)}</span></b>
-                {tier < max && <>
-                  <Cost c={TECH_COSTS[tier]} have={p.res} />
-                  <button className="small" disabled={!canResearch || done} data-why={why([!canResearch, 'Research in the purchasing step'], [done, 'One upgrade per track per turn'])} title={!canResearch ? 'Research in the purchasing sub-phase' : done ? 'One upgrade per track per turn' : ''}
-                    onClick={() => act({ t: 'buyTech', track: tr })}>→ {tier + 1}</button>
-                </>}
-              </div>
-              {tr === 'sam' ? <SamLines p={p} tier={tier} /> : <span className="muted" style={{ fontSize: 11 }}>{TECH_EFFECT[tr](tier)}</span>}
-            </div>);
-        })}
+        {(p.tech?.sam ?? 0) > 0 && <SamLines p={p} tier={p.tech!.sam!} />}
+        <ResearchLink id="radar_1" />
       </div>
       {events.length > 0 && (
         <div className="section"><h3><Icon n="air" size={14} />Air war</h3>

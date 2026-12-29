@@ -6,6 +6,7 @@ import { TECH_TRACKS } from '../data';
 import { MISSILES } from './missiles';
 import { milPower } from './victory';
 import { debtOf, stabilityOf } from './finance';
+import { techCount } from '../tech';
 import { relationOf } from './worldrules';
 import { programOf } from './space';
 
@@ -142,7 +143,7 @@ function award(s: GameState, f: ReturnType<typeof figuresOf>, power: Record<stri
     ['trader', (p) => ({ score: d(p, 'trades') + (p.lanes?.length ?? 0), min: 3, n: d(p, 'trades') })],
     ['muse', (p) => ({ score: f.culture[p.id], min: 60, n: Math.round(f.culture[p.id]) })],
     ['builder', (p) => ({ score: (p.works ?? []).filter((w) => w.kind === 'architecture').length, min: 2, n: (p.works ?? []).filter((w) => w.kind === 'architecture').length })],
-    ['sage', (p) => ({ score: p.alive ? p.research?.length ?? 0 : 0, min: 5, n: p.research?.length })],
+    ['sage', (p) => ({ score: p.alive ? techCount(p) : 0, min: 7, n: techCount(p) })],
     ['star', (p) => ({ score: d(p, 'sats'), min: 2, n: d(p, 'sats') })],
     ['spy', (p) => ({ score: d(p, 'spy'), min: 3, n: d(p, 'spy') })],
     ['button', (p) => ({ score: d(p, 'nukes'), min: 1, n: d(p, 'nukes') })],

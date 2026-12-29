@@ -5,7 +5,7 @@ import { TAX_IDS, taxShares } from './taxes';
 import { tradeTurn } from './trade';
 import { crisisTurn } from './crises';
 import { buyAirStructure } from './airdefense';
-import { BUNKER_COST, ENRICHMENT_COST, ENRICH_TECH_COSTS, INFRA_COSTS, INFRA_MAX, MAX_BUNKERS, UNITS, cityCost, maxWells, tileYield, wellCost } from '../data';
+import { BUNKER_COST, ENRICHMENT_COST, INFRA_COSTS, INFRA_MAX, MAX_BUNKERS, UNITS, cityCost, maxWells, tileYield, wellCost } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import type { Action, GameState, Player, SourceKey, UnitType } from '../types';
 import {
@@ -340,19 +340,6 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
   pay(p, unitCost(p, type), spec.name);
   placeNew(s, addUnit(s, type, pid, tile));
   s.tiles[via].placedThisTurn++;
-}
-
-export function buyEnrichTech(s: GameState, pid: string) {
-  check(s.phase === 'econ_purchase', 'Purchasing sub-phase only');
-  const p = getPlayer(s, pid);
-  check(!p.hasEnrichTech, 'Already researched');
-  check(!inForce(s, 'nuclear_test_ban'), 'The Non-Proliferation Treaty forbids enrichment');
-  const cost = ENRICH_TECH_COSTS[Math.min(s.enrichTechBuyers.length, ENRICH_TECH_COSTS.length - 1)];
-  pay(p, cost, 'Enrichment Technology');
-  p.hasEnrichTech = true;
-  s.enrichTechBuyers.push(pid);
-  log(s, `${p.name} acquired Enrichment Technology.`);
-  systemChat(s, `☢ ${p.name} acquired Enrichment Technology.`);
 }
 
 export function fixCapital(s: GameState, pid: string) {

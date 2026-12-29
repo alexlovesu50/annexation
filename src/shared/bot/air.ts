@@ -1,9 +1,9 @@
 // AI use of the air-defense system: rules of engagement, research, airbases, radars, SAMs.
-import { AIRBASE_COST, RADAR_COST, TECH_COSTS, TECH_MAX, UNITS } from '../data';
-import { has } from '../tech';
+import { AIRBASE_COST, RADAR_COST, TECH_MAX, UNITS } from '../data';
+import { TECH_BY_ID, canResearch, has, inResearch, type TechId } from '../tech';
 import { bearing, distKm, techOf } from '../engine/airdefense';
 import { canPay, ownCities } from '../engine/helpers';
-import type { Action, AirPolicy, GameState, Player, TechTrack } from '../types';
+import type { Action, AirPolicy, GameState, Player, TechTrack, UnitType } from '../types';
 
 export function desiredPolicy(p: Player): AirPolicy {
   switch (p.botStyle) {
@@ -31,35 +31,40 @@ export function airDefensePurchase(s: GameState, p: Player, canBuild: (tile: num
   const keen = DEFENSIVE[p.botStyle ?? 'opportunist'] ?? 0.5;
   const reserve = 4 + (1 - keen) * 16; // keep this much money for the army
   const spare = (cost: { dev: number }) => canPay(p, cost) && p.res.dev - cost.dev >= reserve;
-  const research = (track: TechTrack): Action | null => {
-    const tier = techOf(p, track);
-    if (tier >= TECH_MAX[track] || p.techTurn?.[track] === s.turn) return null;
-    return spare(TECH_COSTS[tier]) ? { t: 'buyTech', track } : null;
-  };
   const ts = s.tiles[cap];
   const fighters = Object.values(s.units).filter((u) => u.owner === p.id && u.type === 'fighter').length;
   const sams = Object.values(s.units).filter((u) => u.owner === p.id && u.type === 'sam' && u.tile === cap).length;
 
   if (fighters > 0 && !(ts.airbases?.[p.id]) && canBuild(cap) && spare(AIRBASE_COST)) return { t: 'buy', item: 'airbase', tile: cap };
-  const r1 = techOf(p, 'radar') === 0 ? research('radar') : null;
-  if (r1) return r1;
   if (techOf(p, 'radar') > 0 && !ts.radars?.some((r) => r.owner === p.id) && canBuild(cap) && spare(RADAR_COST)) {
     return { t: 'buy', item: 'radar', tile: cap, facing: Math.round(threatBearing(s, p, cap)) };
   }
-  if (keen < 0.5) return s.turn >= 5 && fighters + bombers(s, p) > 2 ? research('ecm') : null;
-  if (s.turn >= 3 && techOf(p, 'sam') === 0) { const a = research('sam'); if (a) return a; }
+  if (keen < 0.5) return null;
   if (techOf(p, 'sam') > 0 && sams < (keen >= 0.9 ? 3 : 2) && canBuild(cap) && spare(UNITS.sam.cost)) return { t: 'buy', item: 'sam', tile: cap };
-  // a neighbour with missiles: better batteries, up to THAAD
-  if (s.turn >= 4 && sams > 0 && s.players.some((q) => q.id !== p.id && !q.isIndependent && (q.hasEnrichTech || has(q, 'srbm')))) { const a = research('sam'); if (a) return a; }
-  if (fighters > 1 && techOf(p, 'avionics') === 0) { const a = research('avionics'); if (a) return a; }
-  if (s.turn >= 6 && p.res.dev > 70) {
-    for (const t of ['radar', 'sam', 'avionics'] as TechTrack[]) { const a = research(t); if (a) return a; }
-  }
   return null;
 }
 
-function bombers(s: GameState, p: Player) {
-  return Object.values(s.units).filter((u) => u.owner === p.id && u.type === 'bomber').length;
+/** The air-war technology this nation would research next, or what that needs first; null: something else may go first. */
+export function airWish(s: GameState, p: Player): TechId | null {
+  if (p.capitalTile === null || s.turn < (has(p, 'industrialization') ? 2 : 6)) return null;   // factories first
+  const keen = DEFENSIVE[p.botStyle ?? 'opportunist'] ?? 0.5;
+  const own = Object.values(s.units).filter((u) => u.owner === p.id), n = (t: UnitType) => own.filter((u) => u.type === t).length;
+  const next = (track: TechTrack) => (techOf(p, track) < TECH_MAX[track] ? toward(p, `${track}_${techOf(p, track) + 1}` as TechId) : null);
+  if (techOf(p, 'radar') === 0) return next('radar');
+  if (keen < 0.5) return s.turn >= 5 && n('fighter') + n('bomber') > 2 ? next('ecm') : null;
+  if (s.turn >= 3 && techOf(p, 'sam') === 0) return next('sam');
+  // a neighbour with missiles: better batteries, up to THAAD
+  if (s.turn >= 4 && n('sam') > 0 && s.players.some((q) => q.id !== p.id && !q.isIndependent && (q.hasEnrichTech || has(q, 'srbm')))) { const a = next('sam'); if (a) return a; }
+  if (n('fighter') > 1 && techOf(p, 'avionics') === 0) return next('avionics');
+  if (s.turn >= 6 && p.res.dev > 70) for (const t of ['radar', 'sam', 'avionics'] as TechTrack[]) { const a = next(t); if (a) return a; }
+  return null;
+}
+/** The first step on the way to a technology that can be started now (null while one of them is in the laboratory). */
+function toward(p: Player, id: TechId): TechId | null {
+  if (inResearch(p, id)) return null;
+  if (canResearch(p, id)) return id;
+  for (const r of TECH_BY_ID[id].requires) if (!has(p, r)) return toward(p, r);
+  return null;
 }
 
 /** Bearing from `from` to the nearest rival city (where an air threat comes from). */
