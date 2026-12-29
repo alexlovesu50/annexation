@@ -57,8 +57,8 @@ export function checkVictory(s: GameState): boolean {
 export const ECON_TURNS = 5;          // turns in a row holding all four marks of financial hegemony
 export const CULTURE_WIN = 900;
 export const CULTURE_LEAD = 2.5;
-/** Cultural victory: the military must be at least this high in the ranking (or allied with the strongest). */
-export const CULTURE_MIL_RANK = 2;   // times the next nation's culture
+/** Cultural victory and economic hegemony: the military must be at least this high in the ranking (or allied with the strongest). */
+export const MIL_RANK = 2;   // times the next nation's culture
 export const RESOLUTIONS_WIN = 6;
 /** A reached culture, diplomatic or science victory must be kept this many turns (the world is warned) before it counts. */
 export const HOLD_TURNS = 5;
@@ -126,7 +126,7 @@ export function standing(s: GameState, p: Player, road: string) {
     return half;
   }
   if (road === 'diplo') return gp.econOk;
-  if (road === 'culture') return gp.econOk && (gp.milRank <= CULTURE_MIL_RANK || gp.allied); // a cultural power needs arms in the front rank, not the very first
+  if (road === 'culture' || road === 'econ') return gp.econOk && (gp.milRank <= MIL_RANK || gp.allied); // arms in the front rank, not the very first
   return gp.ok;
 }
 /** Military supremacy: the strongest armed forces, proven in battle. */
@@ -135,8 +135,8 @@ export const MIL_WINRATE = 0.8;
 export const TECH_WIN = 30;
 const rivals = (s: GameState) => activeHumans(s);
 /** Financial hegemony is not just a big economy: the world must trust and hold your money.
- *  The lowest bond yield, the highest stock index, your bonds in every other nation's reserves, and your money named the
- *  reserve currency by a unanimous Assembly vote. */
+ *  The lowest bond yield, the highest stock index, your bonds in the reserves of two thirds of the other nations, and
+ *  your money named the reserve currency by two thirds of the Assembly's votes. */
 export function hegemony(s: GameState, p: Player) {
   const all = rivals(s), others = all.filter((x) => x.id !== p.id);
   const yld = (x: Player) => x.fin?.lastYield ?? 99;
@@ -144,9 +144,10 @@ export function hegemony(s: GameState, p: Player) {
   const idx = (id: string) => marketIndex(s, id);
   const topIndex = all.every((x) => x.id === p.id || idx(p.id) > idx(x.id));
   const holders = others.filter((x) => bondHoldings(s, x.id).some((h) => h.issuer === p.id && h.amount > 0));
-  const reserve = inForce(s, 'reserve_currency', p.id);     // named by the Assembly, unanimously
-  return { lowestYield, yield: yld(p), topIndex, index: idx(p.id), holders: holders.length, others: others.length, allHold: others.length > 0 && holders.length === others.length, reserve,
-    all: lowestYield && topIndex && others.length > 0 && holders.length === others.length && reserve };
+  const reserve = inForce(s, 'reserve_currency', p.id);     // named by the Assembly
+  const need = Math.ceil(others.length * 2 / 3), held = others.length > 0 && holders.length >= need;
+  return { lowestYield, yield: yld(p), topIndex, index: idx(p.id), holders: holders.length, need, held, reserve,
+    all: lowestYield && topIndex && held && reserve };
 }
 
 /** Each turn: who holds the economic lead (called at the start of the economic phase). */
@@ -207,7 +208,7 @@ function rawProgress(s: GameState, p: Player) {
   const techs = p.research?.length ?? 0;
   const streak = s.victoryTrack?.econ[p.id] ?? 0;
   const h = hegemony(s, p);
-  const marks = [h.lowestYield, h.topIndex, h.allHold, h.reserve].filter(Boolean).length;
+  const marks = [h.lowestYield, h.topIndex, h.held, h.reserve].filter(Boolean).length;
   const min = (...xs: number[]) => Math.max(0, Math.min(1, ...xs));
   const rec = p.record ?? { won: 0, lost: 0 }, fought = rec.won + rec.lost, rate = fought ? rec.won / fought : 0;
   const gp = greatPower(s, p);

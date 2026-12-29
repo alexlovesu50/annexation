@@ -29,7 +29,7 @@ export interface ResolutionSpec {
   name: string;
   field: Field;
   target?: 'host' | 'nation';   // host: any nation (yourself too); nation: another nation
-  unanimous?: boolean;          // passes only if every nation votes yes
+  grand?: boolean;              // needs two thirds of all the votes; no veto
   judged?: boolean;             // a judgment on its target: two thirds of the votes of all the others, and no veto
   veto?: boolean;               // needs two thirds of the votes, and any permanent Security Council member can block it
   turns: number;               // how long it stays in force
@@ -52,7 +52,7 @@ export const RESOLUTIONS: Record<ResolutionKind, ResolutionSpec> = {
   law_of_the_sea: { name: 'Law of the Sea Convention', field: 'economy', turns: 10, text: 'Disputed EEZs are shared in peace: working them no longer sours relations, and only a hostile navy can blockade sea facilities.' },
   council_seat: { name: 'Security Council Seat', field: 'military', target: 'host', turns: 1, veto: true, text: 'Gives the nation a permanent seat on the Security Council. Needs two thirds of the votes, and any permanent member can veto it. A seat is lost under sanctions.' },
   nuclear_censure: { name: 'Nuclear Aggression Resolution', field: 'military', target: 'nation', turns: 12, judged: true, text: 'The nation that used a nuclear weapon loses its permanent seat on the Security Council, cannot win one for 12 turns, and is under economic sanctions for 6 turns. Needs two thirds of the votes; the accused has no vote, and nobody can veto it.' },
-  reserve_currency: { name: 'Reserve Currency Accord', field: 'economy', target: 'host', turns: 12, unanimous: true, text: 'Needs every nation to vote yes. The host\'s money becomes the world\'s reserve currency: its bonds pay 1 point less. Replaces any earlier accord. One of the four marks of economic hegemony.' },
+  reserve_currency: { name: 'Reserve Currency Accord', field: 'economy', target: 'host', turns: 12, grand: true, text: 'Needs two thirds of the votes, and nobody can veto it. The host\'s money becomes the world\'s reserve currency: its bonds pay 1 point less. Replaces any earlier accord. One of the four marks of economic hegemony.' },
   nuclear_test_ban: { name: 'Nuclear Non-Proliferation Treaty', field: 'military', turns: 12, text: 'No new nuclear weapons, tests or enrichment. A nation that fires one is put under sanctions automatically.' },
 };
 export const RESOLUTION_ORDER = Object.keys(RESOLUTIONS) as ResolutionKind[];

@@ -85,10 +85,10 @@ export function vote(s: GameState, pid: string, proposalId: string, v: Vote, spe
 }
 
 /** Weighted tally. A resolution passes with more yes than no, and yes worth at least 40% of all votes in the hall;
- *  a unanimous one (the reserve currency) only if every nation votes yes. */
+ *  a grand one (the reserve currency) needs two thirds of all votes, and nobody can veto it. */
 export function tally(s: GameState, p: Proposal) {
   let yes = 0, no = 0, total = 0;
-  const spec = RESOLUTIONS[p.kind], unanimous = !!spec.unanimous;
+  const spec = RESOLUTIONS[p.kind];
   for (const n of nations(s)) {
     if (spec.judged && n.id === p.target) continue;
     const w = votesOf(n);
@@ -98,9 +98,8 @@ export function tally(s: GameState, p: Proposal) {
   }
   const r1 = (x: number) => Math.round(x * 10) / 10;
   const vetoedBy = spec.veto ? councilOf(s).filter((id) => p.votes[id] === 'no') : [];
-  const passes = unanimous ? nations(s).every((n) => p.votes[n.id] === 'yes')
-    : spec.judged ? yes > 0 && yes >= total * (2 / 3) : spec.veto ? !vetoedBy.length && yes >= total * (2 / 3) : yes > no && yes >= total * 0.4;
-  return { yes: r1(yes), no: r1(no), total: r1(total), passes, unanimous, vetoedBy };
+  const passes = spec.grand ? yes >= total * (2 / 3) : spec.judged ? yes > 0 && yes >= total * (2 / 3) : spec.veto ? !vetoedBy.length && yes >= total * (2 / 3) : yes > no && yes >= total * 0.4;
+  return { yes: r1(yes), no: r1(no), total: r1(total), passes, vetoedBy };
 }
 
 /** Founding the Security Council, and seats lost under sanctions. */

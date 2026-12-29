@@ -87,7 +87,7 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
         <b className="grow"><span>{spec.name}</span>{m.target ? ` · ${nameOf(s, m.target)}` : ''}</b>
         <span className={t.passes ? 'landok' : 'landbad'} style={{ fontSize: 11.5 }}>{`${t.yes} for · ${t.no} against`}</span>
       </div>
-      {t.unanimous && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs every nation to vote for it.'}</div>}
+      {spec.grand && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; nobody can veto it.'}</div>}
       {spec.veto && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; a permanent member can veto it.'}{t.vetoedBy?.length ? <b className="bad"> ⛔ {'Veto'}: {t.vetoedBy.map((id) => nameOf(s, id)).join(', ')}</b> : null}</div>}
       {spec.judged && <div className="muted" style={{ fontSize: 11.5 }}>{accused ? 'You stand accused: you may speak, but you have no vote.' : 'Needs two thirds of the votes of the other nations; nobody can veto it.'}</div>}
       <div className="muted" style={{ fontSize: 12 }}><span>{m.by === 'assembly' ? 'Tabled by the Assembly itself.' : `Tabled by ${nameOf(s, m.by)}.`}</span> <span>{spec.text}</span></div>

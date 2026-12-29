@@ -70,7 +70,7 @@ export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind
       // a strong, friendly economy's money is a convenience; a rival about to dominate the world is not
       const lead = alive(s).every((x) => finOf(x).gdp <= finOf(s.players.find((y) => y.id === t)!).gdp);
       const h = hegemony(s, s.players.find((y) => y.id === t)!);
-      const marks = [h.lowestYield, h.topIndex, h.allHold].filter(Boolean).length;
+      const marks = [h.lowestYield, h.topIndex, h.held].filter(Boolean).length;
       v = (relationOf(s, me, t!) - 35) / 12 + (allied(s, me, t!) ? 2 : 0) + (lead ? 0.6 : -0.6)
         + pick({ merchant: 0.6, neutral: 0.3, expansionist: -0.8, dictator: -1.2 }) - (marks >= 3 && !allied(s, me, t!) ? 1.5 : 0);
       break;
@@ -151,7 +151,7 @@ function proposalFor(s: GameState, p: Player): { kind: ResolutionKind; target?: 
   // a nation without a Council seat asks for one
   if (s.assembly?.council && !onCouncil(s, p.id) && !inForce(s, 'nuclear_censure', p.id)) ideas.unshift({ kind: 'council_seat', target: p.id });
   // a nation with most of the marks of financial hegemony asks the world to adopt its money
-  { const h = hegemony(s, p); if ([h.lowestYield, h.topIndex, h.allHold].filter(Boolean).length >= 2 && !inForce(s, 'reserve_currency', p.id)) ideas.unshift({ kind: 'reserve_currency', target: p.id }); }
+  { const h = hegemony(s, p); if ([h.lowestYield, h.topIndex, h.held].filter(Boolean).length >= 2 && !inForce(s, 'reserve_currency', p.id)) ideas.unshift({ kind: 'reserve_currency', target: p.id }); }
   const a = assemblyOf(s);
   return ideas.find((i) => !inForce(s, i.kind, i.target) && !a.proposals.some((x) => x.kind === i.kind && x.target === i.target)
     && (i.kind !== 'global_vaccination' || !!w.epidemic) && judgeResolution(s, p, { ...i, by: p.id }) > 0.5) ?? null;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction } from '../src/shared/engine';
 import { finOf } from '../src/shared/engine/finance';
 import { tally } from '../src/shared/engine/assembly';
-import { greatPower, hegemony, HOLD_TURNS, trackVictory, victoryProgress } from '../src/shared/engine/victory';
+import { greatPower, hegemony, HOLD_TURNS, standing, trackVictory, victoryProgress } from '../src/shared/engine/victory';
 import type { GameState, Proposal } from '../src/shared/types';
 import { setupTwoPlayer } from './helpers';
 
@@ -50,6 +50,20 @@ describe('roads to victory need a world power', () => {
     expect(victoryProgress(s, a).find((v) => v.id === 'culture')!.value).toBe(1);
   });
 
+  it('economic hegemony: bonds with two thirds of the others, and the second army will do', () => {
+    const s = purchase(), [a, b] = s.players;
+    for (const id of ['p3', 'p4']) s.players.push({ ...structuredClone(b), id, name: id });
+    const bond = (held: Record<string, number>) => { finOf(a).bonds = [{ id: 'x', held } as any]; return hegemony(s, a); };
+    expect(bond({ [b.id]: 5 })).toMatchObject({ holders: 1, need: 2, held: false });
+    expect(bond({ [b.id]: 5, p3: 5 })).toMatchObject({ holders: 2, need: 2, held: true });
+    finOf(a).gdp = 500; finOf(a).bonds = [];
+    const ranked = (n: number) => { s.units = {}; ['p1', b.id, 'p3', 'p4'].forEach((id, i) => { for (let k = 0; k < (id === a.id ? n : 6 - i * 2); k++) s.units[id + k] = { id: id + k, owner: id, type: 'infantry', tile: 0 } as any; }); return greatPower(s, a).milRank; };
+    expect(ranked(3)).toBe(2);
+    expect(standing(s, a, 'econ')).toBe(true); expect(standing(s, a, 'science')).toBe(false);
+    expect(ranked(1)).toBe(3);
+    expect(standing(s, a, 'econ')).toBe(false);
+  });
+
   it('military supremacy needs battles fought and an 80% win rate', () => {
     const s = purchase();
     const [a, b] = s.players;
@@ -64,13 +78,18 @@ describe('roads to victory need a world power', () => {
     expect(mil().value).toBe(0.95);                       // reached: now it must be held
   });
 
-  it('the reserve currency passes only with every nation voting yes', () => {
+  it('the reserve currency needs two thirds of the votes, and one nation alone cannot stop it', () => {
     const s = purchase();
     const [a, b] = s.players;
     const p: Proposal = { id: 'r', kind: 'reserve_currency', by: a.id, target: a.id, turn: s.turn, votes: { [a.id]: 'yes', [b.id]: 'abstain' }, speeches: [] };
     expect(tally(s, p).passes).toBe(false);
     p.votes[b.id] = 'yes';
     expect(tally(s, p).passes).toBe(true);
+    for (const id of ['p3', 'p4']) s.players.push({ ...structuredClone(b), id, name: id });
+    Object.assign(p.votes, { p3: 'yes', p4: 'no' });
+    expect(tally(s, p).passes).toBe(true);
+    p.votes.p3 = 'no';
+    expect(tally(s, p).passes).toBe(false);
     s.assembly = { proposals: [], history: [], active: [{ id: 'r', kind: 'reserve_currency', by: a.id, target: a.id, from: s.turn, until: s.turn + 12 }] };
     expect(hegemony(s, a).reserve).toBe(true);
     expect(hegemony(s, b).reserve).toBe(false);

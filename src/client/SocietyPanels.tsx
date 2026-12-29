@@ -141,8 +141,8 @@ function EconMarks({ s, p }: { s: GameState; p: Player }) {
     <div className="marks">
       {row(h.lowestYield, 'Lowest government bond yield in the world', `${h.yield.toFixed(1)}%`)}
       {row(h.topIndex, 'Highest stock index in the world', `${Math.round(h.index)}`)}
-      {row(h.allHold, 'Every other nation holds your bonds', `${h.holders}/${h.others}`)}
-      {row(h.reserve, 'Reserve currency (unanimous Assembly vote)', h.reserve ? '✓' : '—')}
+      {row(h.held, 'Two thirds of the other nations hold your bonds', `${h.holders}/${h.need}`)}
+      {row(h.reserve, 'Reserve currency (two thirds of the Assembly votes)', h.reserve ? '✓' : '—')}
     </div>
   );
 }
@@ -159,7 +159,7 @@ function GreatPower({ s, p }: { s: GameState; p: Player }) {
       <div className="gprow"><Check ok={g.milOk} /><span className="grow">{'Military: strongest, or allied with the strongest'}</span>
         <b>{`#${g.milRank}`}{g.milRank > 1 && <small className="muted"> {Math.round(g.power)}/{Math.round(g.topPower)}</small>}</b></div>
       {g.milRank > 1 && top && <small className={g.allied ? 'good' : 'muted'}>{g.allied ? '🤝' : '⚔'} {top.name}: {g.allied ? 'allied' : 'not allied'}</small>}
-      <small className={g.econOk && (g.milRank <= 2 || g.allied) ? 'good' : 'muted'}>{'Cultural victory: second-strongest military is enough.'}</small>
+      <small className={g.econOk && (g.milRank <= 2 || g.allied) ? 'good' : 'muted'}>{'Cultural victory and economic hegemony: second-strongest military is enough.'}</small>
     </div>
   );
 }
