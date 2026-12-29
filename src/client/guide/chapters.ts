@@ -80,7 +80,7 @@ export const CHAPTERS: Chapter[] = [
     goals: [{ id: 'path', text: ['Choose a national path', '국가 노선 고르기', 'Выберите путь страны', '选择国家道路'], go: { tab: 'nation', el: '.section.path' }, done: (_, p) => !!p.path }] },
   { from: PATH_FROM + 1, title: ['The road ahead', '앞으로의 길', 'Дорога вперёд', '前路'],
     story: ['The map on your wall has fresh ink on it. Some of it is ours.', '벽에 걸린 지도에 새 잉크가 번졌어요. 그중에는 우리가 그은 선도 있어요.', 'На карте в кабинете свежие чернила. Часть линий наша.', '您墙上的地图添了新墨，其中有几笔出自我们之手。'],
-    why: ['Look at the percentages every few turns. Push the highest one, and watch for rivals above 60%.', '몇 턴마다 퍼센트를 확인하세요. 가장 높은 길을 밀고, 60%를 넘은 나라를 견제하세요.', 'Раз в несколько ходов смотрите на проценты. Продвигайте самый высокий и следите за соперниками выше 60%.', '每隔几回合查看百分比，全力推进最高的一项，并警惕超过 60% 的对手。'],
+    why: ['Look at the percentages every few turns. Push the highest one, and watch for rivals above 60%. The first election comes between turns 9 and 12, so mind your approval early.', '몇 턴마다 퍼센트를 확인하세요. 가장 높은 길을 밀고, 60%를 넘은 나라를 견제하세요. 첫 선거는 9~12턴에 있으니 지지율도 미리 챙기세요.', 'Раз в несколько ходов смотрите на проценты. Продвигайте самый высокий и следите за соперниками выше 60%. Первые выборы пройдут между 9-м и 12-м ходом, так что заранее берегите поддержку.', '每隔几回合查看百分比，全力推进最高的一项，并警惕超过 60% 的对手。首次选举在第 9 至 12 回合之间，请提早维护支持率。'],
     goals: [{ id: 'roads', text: ['Look at your roads to victory', '승리로 가는 길 살펴보기', 'Изучите пути к победе', '查看胜利之路'], go: { tab: 'nation', el: '.section.roads' } }] },
 ];
 

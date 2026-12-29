@@ -187,7 +187,7 @@ function startWego(s: GameState, b: Battle) {
   b.wegoReady = [];
   b.stage = 'fight';
   const hh = String(Math.floor(cond.hour)).padStart(2, '0') + ':' + String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0');
-  b.log.push(`${b.domain === 'sea' ? 'Naval battle off' : 'Battle on the real ground of'} ${TILES[b.tile].name}, ${hh} local time, ${cond.sky}. Both sides give orders, then each 15-minute round plays out at once.`);
+  b.log.push(`${b.domain === 'sea' ? 'Naval battle off' : 'Battle on the real ground of'} ${TILES[b.tile].name}, ${hh} local time, ${cond.sky}. Both sides give orders, then each round plays out at once.`);
   const hasA = b.wego.units.some((u) => u.side === 'A'), hasD = b.wego.units.some((u) => u.side === 'D');
   navalSupport(s, b);
   if (!hasA || !hasD) { finishBattle(s, b, hasA ? 'A' : 'D', b.domain === 'sea' ? 'no warships to contest the sea' : 'no ground forces to contest the territory'); return; }

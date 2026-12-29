@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { PATH_IDS } from '../src/shared/paths';
 import { AIDES, AIDE_IDS } from '../src/client/guide/aides';
 import { AIM, ANY, DIFFS, NAMES, O } from '../src/client/guide/office';
+import { HELP } from '../src/client/help';
+import { WEGO_PLAN_S } from '../src/shared/engine/battle';
+import { MAX_ROUNDS } from '../src/shared/wego/sim';
 
 const lines = (x: unknown): string[][] => (Array.isArray(x) && x.every((y) => typeof y === 'string') ? [x as string[]]
   : x && typeof x === 'object' ? Object.values(x).flatMap(lines) : []);
@@ -21,6 +24,11 @@ describe('taking office', () => {
       for (const t of m) { expect(t.trim()).not.toBe(''); expect(holes(t)).toBe(holes(m[0])); }
       expect(m[1]).toMatch(/[가-힣]/); expect(m[2]).toMatch(/[а-яё]/i); expect(m[3]).toMatch(/[\u4e00-\u9fff]/);
     }
+  });
+  it('gives the battle times the game really uses', async () => {
+    (globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+    const { TUTORIALS } = await import('../src/client/tutorial');
+    for (const t of [...DIFFS[0].text, TUTORIALS.battle_wego.steps[0], HELP.round]) expect(t.match(/\d+/g)?.map(Number)).toEqual(expect.arrayContaining([WEGO_PLAN_S, MAX_ROUNDS]));
   });
   it('offers names that fit the name field', () => {
     for (const m of NAMES) for (const n of m) expect(n.length).toBeLessThanOrEqual(20);

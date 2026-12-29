@@ -39,7 +39,7 @@ export const TUTORIALS = {
   mil_noncombat: { prio: 0, title: 'Regroup', steps: [
     'After battles, move units that did not fight and land your aircraft. Press Ready when done.'] },
   mil_combat: { prio: 0, title: 'Battles', steps: [
-    'Every attacked territory becomes a battle. Yours open automatically; others can be watched from the Command panel.'] },
+    'Every attacked territory becomes a battle. Yours open automatically. To watch the others, tap the battle bubble on the map.'] },
   negotiation: { prio: 1, title: 'Negotiation', steps: [
     'The game is paused for talks. Chat with other nations and send trades.',
     'Vote to end when you are done. The timer ends it anyway.'] },
@@ -64,13 +64,13 @@ export const TUTORIALS = {
     'Foreign numbers only include what you can see, so the real strength may be higher.'] },
   battle_peace: { prio: 3, title: 'Fight or coexist?', steps: [
     'Before a battle, both commanders may agree to share the territory peacefully.',
-    'Offer peace and wait for the answer, or press Fight! to start the battle at once.'] },
+    'Offer peace and wait for the answer, or press Fight! to start the battle at once. After about 30 seconds without a deal, the battle begins.'] },
   battle_wego: { prio: 3, title: 'Land battle', steps: [
-    'Battles are fought on the real terrain in rounds of 15 minutes. Both sides give orders, then the round plays out at the same time.',
+    'Battles are fought on the real terrain, in at most 8 rounds. You have 30 seconds to give orders, then both sides act at the same time.',
     'Select a unit, pick an order (Move, Fast, Careful, Assault, Overwatch, Hold, Dig in), then tap the map. Hover an order for details.',
     'Artillery can fire or lay smoke on a point. You only see what your troops can see.',
-    'Press Ready to play the round. Retreat pulls everyone back to your edge.'] },
-  battle_tactical: { prio: 3, title: 'Sea and air battle', steps: [
+    'Press Ready to play the round early. When the time runs out it starts anyway, and units keep their last orders. Retreat pulls everyone back to your edge.'] },
+  battle_tactical: { prio: 3, title: 'Air battle', steps: [
     'First place your pieces on your rows, then the sides take turns moving.',
     'Legal moves are highlighted when you select a piece. Capture the enemy pieces to win, or retreat.'] },
 } satisfies Record<string, Tut>;
