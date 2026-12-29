@@ -1,5 +1,6 @@
 import { SettingsButton } from './SettingsPanel';
-import { CityValue, ControlNote } from './CityValue';
+import { CityValue, ControlNote, TileYields } from './CityValue';
+import { QB } from './quickBuy';
 import { loadAllMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
 import { AvatarStack, Fold, HoldButton, Odo, ProgressButton, TabRow, pushToast, useExit, wipe } from './motion';
@@ -90,8 +91,6 @@ const PHASE_LABEL: Record<GameState['phase'], string> = {
 
 /** How far a battle on the list has come. */
 const FOUGHT: Record<'peace' | 'setup' | 'fight' | 'done' | 'won', M> = { peace: ['Peace talks', '평화 협상 중', 'Переговоры о мире', '和谈中'], setup: ['Deploying', '배치 중', 'Расстановка', '部署中'], fight: ['Fighting', '교전 중', 'Идёт бой', '交战中'], done: ['Over', '끝남', 'Окончен', '已结束'], won: ['{a} won', '{a} 승리', 'Победа: {a}', '{a} 获胜'] };
-/** The word on the button that opens up a tile's resource. */
-const BUILD_SOURCE: Record<string, M> = { oil: ['Build oil well', '유정 건설', 'Построить скважину', '建造油井'], iron: ['Build iron mine', '철광산 건설', 'Построить рудник', '建造铁矿场'], grain: ['Build farmland', '농지 건설', 'Построить ферму', '开垦农田'] };
 type Tab = 'command' | 'nation' | 'military' | 'intel' | 'economy' | 'science' | 'assembly' | 'trade' | 'chat';
 /** Where a system notice's action is taken, if it asks for one. */
 function toastRoute(text: string): { tab: Tab; el?: string } | null {
@@ -791,8 +790,6 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
   };
 
   const moving = s.phase === 'mil_move' || s.phase === 'mil_noncombat';
-  // what is done here comes first: the facts about the territory go below the orders or the shop
-  const factsBelow = moving || (s.phase === 'econ_purchase' && (ts.cities[p.id] ?? 0) > 0);
   const [spread, setSpread] = useState<Set<UnitType>>(new Set());   // unit types shown one by one
   const unitsSection = mine.length > 0 && (
         <div className="section">
@@ -845,15 +842,14 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
     <>
       <div className="section tilehead">
         <div className="row"><h3 className="grow" style={{ color: 'var(--text)', textTransform: 'none', fontSize: 15 }}>{t.name}</h3>
+          {t.kind === 'sea' ? <span className="muted">sea</span> : <button className="small" data-tip={`${SIZE_LABEL[t.size]}${t.desolate ? ' · desolate' : ''}`} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}
           <button className="small" aria-label="Close" onClick={onClose}>✕</button></div>
-        <div className="row">
-          <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${Math.max(cityCap(s, tile), total)} ${Math.max(cityCap(s, tile), total) === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.kind === 'land' && <button className="small" style={{ marginLeft: 6 }} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}{t.mountains.length ? <> · <span>{`${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}`}</span></> : null}</span></div>
-        {capHere && <span style={{ fontSize: 13 }}>★ {`Capital of ${capHere.name}`}</span>}
+        {capHere && !ts.cities[capHere.id] && <span style={{ fontSize: 13 }}>★ {`Capital of ${capHere.name}`}</span>}
         {forecast && <span style={{ fontSize: 13 }} data-notr>{{ haze: '🌫', overcast: '☁', rain: '🌧', storm: '⛈', fog: '🌫', snow: '🌨' }[forecast]} {say(s.phase.startsWith('econ') ? FORECAST.now : FORECAST.next, { sky: say(FORECAST.sky[forecast]) })}</span>}
         {s.battles.filter((b) => b.tile === tile && b.stage !== 'done').map((b) => <button key={b.id} className="small war-here" onClick={() => window.dispatchEvent(new CustomEvent('annex:battle', { detail: b.id }))} data-notr><Icon n="battle" size={14} /> {say(WAR.watch)}</button>)}
         {recentFilms(s).filter((f) => f.tile === tile).map((f) => <button key={f.id} className="small war-here" onClick={() => openFilm(f.id)} data-notr>⟲ {say(WAR.past)}</button>)}
-        <HoldingsHere s={s} tile={tile} hit={hit} />
-        {!factsBelow && <TileInfo s={s} p={p} tile={tile} />}
+        <HoldingsHere s={s} p={p} tile={tile} hit={hit} />
+        <TileInfo s={s} p={p} tile={tile} />
         {others.length > 0 && <div style={{ fontSize: 13 }}>{summary(others).map(([k, n]) => {
           const [o, type] = k.split('|');
           return <div key={k} className="row" style={{ gap: 6 }}><UnitIcon type={type as UnitType} size={18} color={color(o)} />{n}× {UNITS[type as UnitType].name} <span className="muted">({name(o)})</span></div>;
@@ -861,7 +857,6 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
       </div>
       {moving && unitsSection}
       {s.phase === 'econ_purchase' && <><BuildPanel s={s} p={p} tile={tile} total={total} />{unitsSection}</>}
-      {factsBelow && <div className="section"><TileInfo s={s} p={p} tile={tile} /></div>}
       {t.kind === 'sea' && <SeaTile s={s} p={p} tile={tile} />}
       <SamAsat s={s} p={p} tile={tile} />
       <ReferendumTile s={s} p={p} tile={tile} />
@@ -938,73 +933,40 @@ function recruitTiles(s: GameState, p: Player) {
 const SOURCES = ['grain', 'iron', 'oil'] as const;
 
 /** Lowered command panel: just the chosen tile's owner, output and forces. */
-function MiniTile({ s, tile, hit, onOpen }: { s: GameState; p: Player; tile: number | null; hit: (Hit & { tile: number }) | null; onOpen: () => void }) {
+function MiniTile({ s, p, tile, hit, onOpen }: { s: GameState; p: Player; tile: number | null; hit: (Hit & { tile: number }) | null; onOpen: () => void }) {
   if (tile === null) return <div className="minitile muted" onClick={onOpen}><span>{PHASE_LABEL[s.phase]}</span><span>Tap a territory to see its resources and forces.</span></div>;
-  const t = TILES[tile], ts = s.tiles[tile];
+  const t = TILES[tile];
   const pl = (o: string) => s.players.find((x) => x.id === o);
-  const cities = Object.entries(ts.cities).filter(([, n]) => n > 0);
-  const out = t.kind === 'land' ? SOURCES.map((k) => [k, tileYield(t.deposit, t.richness, ts.sources[k], k)] as const).filter(([, n]) => n > 0) : [];
   const forces = new Map<string, number>();
   for (const u of Object.values(s.units)) if (u.tile === tile && !u.carriedBy) forces.set(`${u.owner}|${u.type}`, (forces.get(`${u.owner}|${u.type}`) ?? 0) + 1);
   return (
     <div className="minitile">
       <div className="row" style={{ gap: 8 }}><b className="grow">{t.name}</b>
         {t.kind === 'sea' && <span className="muted">sea</span>}</div>
-      <HoldingsHere s={s} tile={tile} hit={hit?.tile === tile ? hit : null} />
+      <HoldingsHere s={s} p={p} tile={tile} hit={hit?.tile === tile ? hit : null} />
+      <TileYields s={s} tile={tile} />
       <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-        {out.map(([k, n]) => <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} /><b>+{n}</b></span>)}
-        {cities.length > 0 && <span className="row" style={{ gap: 3 }}><Icon n="dev" size={14} /><b>+{2 * cities.reduce((a, [, n]) => a + n, 0)}</b></span>}
         {forces.size === 0 ? <span className="muted">No forces seen</span>
           : [...forces.entries()].map(([k, n]) => { const [o, type] = k.split('|'); return <span key={k} className="row" style={{ gap: 2 }} data-tip={`${pl(o)?.name}: ${UNITS[type as UnitType].name}`}><UnitIcon type={type as UnitType} size={16} color={pl(o)?.color ?? '#999'} />{n}</span>; })}
       </div>
     </div>
   );
 }
-const DEPOSIT_NAME = { grain: 'Fertile farmland', iron: 'Iron ore', oil: 'Oil field' } as const;
 
+/** Facts of a territory that its chips do not tell: the card of its cities, or what empty land would give. */
 function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
   const t = TILES[tile], ts = s.tiles[tile];
-  if (t.kind === 'sea') return <div className="tileinfo"><span className="muted">Open sea · no resources. Ships are built here from a neighbouring city tile.</span></div>;
-  const share = outputShare(s, tile);
-  const myCities = ts.cities[p.id] ?? 0;
-  const owners = Object.values(ts.cities).filter((n) => n > 0).length;
-  const has = SOURCES.filter((k) => tileYield(t.deposit, t.richness, ts.sources[k], k) > 0);
-  const collect = myCities === 0 ? 'Build or capture a city here to collect.' : owners > 1 ? 'Contested: nobody collects while rival cities share the tile.' : 'You collect this every turn.';
-  const k = t.deposit, max = k ? maxWells(k, t.richness, k) : 0, built = k ? ts.sources[k] : 0;
-  const next = k && built < max ? wellCost(built + 1) : null;
-  const canBuild = !!next && s.phase === 'econ_purchase' && myCities > 0 && owners === 1 && withinCapitalReach(s, p, tile)
-    && ts.placedThisTurn < myCities;
-  const wellName = k === 'oil' ? 'oil well' : k === 'iron' ? 'iron mine' : 'farmland';
+  if (t.kind === 'sea') return s.phase === 'econ_purchase' ? null : <div className="tileinfo"><span className="muted">Open sea · no resources. Ships are built here from a neighbouring city tile.</span></div>;
+  const share = outputShare(s, tile), empty = !Object.values(ts.cities).some((n) => n > 0);
+  const has = empty ? SOURCES.filter((k) => tileYield(t.deposit, t.richness, ts.sources[k], k) > 0) : [];
   return (
     <div className="tileinfo">
       <BlastNote s={s} tile={tile} />
       <CityValue s={s} me={p.id} tile={tile} />
       <ControlNote s={s} tile={tile} />
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <span className="muted">Terrain</span>
-        {t.deposit ? <b className="row" style={{ gap: 3 }}><Icon n={t.deposit} size={14} />{DEPOSIT_NAME[t.deposit]} <span style={{ color: 'var(--accent)' }}>{'★'.repeat(t.richness ?? 1)}</span><span className="muted">{'☆'.repeat(3 - (t.richness ?? 1))}</span></b> : <b>Plain land</b>}
-        {t.desolate && <span className="muted">· desolate</span>}
-        {t.mountains.length > 0 && <span className="muted">· <span>{`${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}`}</span></span>}
-      </div>
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <span className="muted">Produces</span>
-        {has.length ? has.map((k) => <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} /><b>+{tileYield(t.deposit, t.richness, ts.sources[k], k) * share}</b></span>)
-          : <span>nothing yet</span>}
-        <span className="row" style={{ gap: 3 }}><Icon n="dev" size={14} /><b>+{2 * share}</b><span className="muted">per city</span></span>
-        {ts.enrichment > 0 && <span className="row" style={{ gap: 3 }}><Icon n="uranium" size={14} /><b>+{ts.enrichment * share}</b></span>}
-      </div>
-      <span className="muted" style={{ fontSize: 12 }}>{has.length || ts.enrichment ? collect : 'No natural resources on this tile.'}</span>
-      {k && max > 0 && (
-        <div className="wells">
-          <span className="row" style={{ gap: 4 }}><Icon n={k} size={13} />{`${wellName}s`} <b>{built}/{max}</b>
-            <span className="muted">{`· each adds +${sourceYield(k, t.richness, k)}/turn`}</span></span>
-          {next && (canBuild
-            ? <div className="row" style={{ gap: 6 }}>
-                <button className={'small' + (canAfford(next, p.res) ? ' primary pulse' : ' cantpay')} onClick={() => act({ t: 'buildWell', tile, source: k })} data-notr>{say(BUILD_SOURCE[k])}</button>
-                <Cost c={next} have={p.res} /></div>
-            : <span className="muted" style={{ fontSize: 12 }}>{myCities === 0 ? 'Hold a city here to invest.' : owners > 1 ? 'Contested tile.' : s.phase !== 'econ_purchase' ? 'Invest during the purchasing step.' : 'No placement slot left on this tile this turn.'} Next: <Cost c={next} have={p.res} /></span>)}
-          {!next && <span className="muted" style={{ fontSize: 12 }}>Fully developed.</span>}
-        </div>)}
+      {has.length > 0 && <div className="cv-line">
+        {has.map((k) => <span key={k}><Icon n={k} size={14} /><b data-notr>+{tileYield(t.deposit, t.richness, ts.sources[k], k) * share}</b></span>)}
+        <small className="muted">Build or capture a city here to collect.</small></div>}
     </div>
   );
 }
@@ -1012,7 +974,7 @@ function TileInfo({ s, p, tile }: { s: GameState; p: Player; tile: number }) {
 const GOLD: M = ['Gold', '금', 'Золото', '黄金'], GOLD_TIP: M = ['Gold: tonnes in your vault. It backs your currency. Buy and sell it under Economy, Treasury.', '금: 금고에 있는 톤 수예요. 통화를 떠받쳐요. 경제 탭의 재정에서 사고팔아요.', 'Золото: тонны в вашем хранилище. Поддерживает валюту. Покупка и продажа: Экономика, Казна.', '黄金：金库中的吨数，支撑本国货币。在“经济”的国库中买卖。'];
 const BUY: M = ['Buy', '구매', 'Купить', '购买'];
 /** The shelves of the shop: units by land, sea and air, then buildings. */
-const shelf = (item: BuyItem) => UNITS[item as UnitType]?.domain ?? 'works';
+const shelf = (item: BuyItem | 'source') => UNITS[item as UnitType]?.domain ?? 'works';
 const INFRA: Record<'buy' | 'full' | 'done', M> = {
   buy: ['Infrastructure {l} (cities +{n})', '기반시설 {l}단계 (도시 +{n})', 'Инфраструктура {l} (города +{n})', '基础设施 {l} 级（城市 +{n}）'],
   full: ['No room for another city ({n}/{n}). Raise the infrastructure to make room.', '도시가 가득 찼어요({n}/{n}). 기반시설을 올리면 더 지을 수 있어요.', 'Места для городов нет ({n}/{n}). Развивайте инфраструктуру, и оно появится.', '城市已满（{n}/{n}）。提升基础设施即可继续建造。'],
@@ -1024,11 +986,13 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
   const mine = s.tiles[tile].cities[p.id] ?? 0;
   const contested = Object.keys(s.tiles[tile].cities).filter((o) => s.tiles[tile].cities[o] > 0).length > 1;
   const room = cityCap(s, tile), level = s.tiles[tile].infra ?? 0;
-  const items: { item: BuyItem; label: string; cost: Partial<Record<string, number>>; via?: number }[] = [];
+  const items: { item: BuyItem | 'source'; label: string; cost: Partial<Record<string, number>>; via?: number }[] = [];
+  const src = t.deposit, built = src ? s.tiles[tile].sources[src] : 0;
   if (isLand(tile) && mine > 0 && !contested) {
     for (const u of UNIT_ORDER) if (UNITS[u].domain !== 'sea' && (u !== 'sam' || p.tech?.sam)) items.push({ item: u, label: u === 'sam' ? say(SAM_LABEL[p.tech?.sam ?? 1]) : UNITS[u].name, cost: UNITS[u].cost });
     if (total < room) items.push({ item: 'city', label: `City (#${total + 1})`, cost: cityCost(total) });
     if (level < INFRA_MAX) items.push({ item: 'infra', label: say(INFRA.buy, { l: level + 1, n: infraRoom(t.desolate) }), cost: INFRA_COSTS[level] });
+    if (src && built < maxWells(src, t.richness, src)) items.push({ item: 'source', label: say(QB[src]), cost: wellCost(built + 1) });
     items.push({ item: 'bunker', label: 'Bunker', cost: BUNKER_COST });
     items.push({ item: 'airbase', label: 'Airbase (interceptors scramble from here)', cost: AIRBASE_COST });
     if (p.tech?.radar) items.push({ item: 'radar', label: 'Radar site (aim it afterwards)', cost: RADAR_COST });
@@ -1070,9 +1034,9 @@ function BuildPanel({ s, p, tile, total }: { s: GameState; p: Player; tile: numb
       <div className="buildgrid">
         {items.map((it, i) => (
           <div key={i} className="shopitem">
-            {items.length > 3 && (i === 0 || shelf(items[i - 1].item) !== shelf(it.item)) && <><DomainTag d={shelf(it.item)} />{!UNITS[it.item as UnitType] && mine > 0 && total >= room && <small className="shopnote" data-notr>{say(level < INFRA_MAX ? INFRA.full : INFRA.done, { n: room })}</small>}</>}
-            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] ? <button className="linkish ug-link" onClick={() => openUnitGuide(it.item as UnitType)}><UnitIcon type={it.item as UnitType} size={18} color={p.color} /><span>{it.label}</span></button> : <span className="iconline"><Icon n={WORKS[it.item] ?? 'build'} size={16} />{it.label}</span>} <Cost c={it.cost} have={p.res} />{UNITS[it.item as UnitType] && <small className="muted upk" data-tip="Upkeep: money paid every turn to keep this unit"><Icon n="upkeep" size={12} />{money(UNITS[it.item as UnitType].upkeep * priceOf(p))}</small>}{it.item === 'city' && newPeople !== null && <small className="popgain" data-tip="A new city brings people: your population grows by this much at the next turn"><Icon n="people" size={12} /><span data-notr>+{newPeople >= 1 ? newPeople.toFixed(1) : newPeople.toFixed(2)}M</span></small>}</span>
-            <button className={'small' + (!canAfford(it.cost, p.res) ? ' cantpay' : (UNITS[it.item as UnitType] || (it.item === 'infra' && total >= room)) && slotsLeft > 0 ? ' primary pulse' : '')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act({ t: 'buy', item: it.item, tile, via: it.via })} data-notr>{say(BUY)}</button>
+            {items.length > 3 && (i === 0 || shelf(items[i - 1].item) !== shelf(it.item)) && <><DomainTag d={shelf(it.item)} />{!UNITS[it.item as UnitType] && mine > 0 && total >= room && <small className="shopnote" data-notr>{say(level < INFRA_MAX ? INFRA.full : INFRA.done, { n: Math.max(room, total) })}</small>}</>}
+            <span className="row" style={{ gap: 6 }}>{UNITS[it.item as UnitType] ? <button className="linkish ug-link" onClick={() => openUnitGuide(it.item as UnitType)}><UnitIcon type={it.item as UnitType} size={18} color={p.color} /><span>{it.label}</span></button> : <span className="iconline"><Icon n={it.item === 'source' ? src! : WORKS[it.item] ?? 'build'} size={16} /><span>{it.label}</span>{it.item === 'source' && <small className="muted iconline" data-notr>+{sourceYield(src!, t.richness, src!)}<Icon n={src!} size={12} /></small>}</span>} <Cost c={it.cost} have={p.res} />{UNITS[it.item as UnitType] && <small className="muted upk" data-tip="Upkeep: money paid every turn to keep this unit"><Icon n="upkeep" size={12} />{money(UNITS[it.item as UnitType].upkeep * priceOf(p))}</small>}{it.item === 'city' && newPeople !== null && <small className="popgain" data-tip="A new city brings people: your population grows by this much at the next turn"><Icon n="people" size={12} /><span data-notr>+{newPeople >= 1 ? newPeople.toFixed(1) : newPeople.toFixed(2)}M</span></small>}</span>
+            <button className={'small' + (!canAfford(it.cost, p.res) ? ' cantpay' : (UNITS[it.item as UnitType] || (it.item === 'infra' && total >= room)) && slotsLeft > 0 ? ' primary pulse' : '')} data-tip={canAfford(it.cost, p.res) ? undefined : 'Not enough resources — the missing ones are marked red'} onClick={() => act(it.item === 'source' ? { t: 'buildWell', tile, source: src! } : { t: 'buy', item: it.item, tile, via: it.via })} data-notr>{say(BUY)}</button>
           </div>))}
       </div>
       {independents.length > 0 && isLand(tile) && mine > 0 && (

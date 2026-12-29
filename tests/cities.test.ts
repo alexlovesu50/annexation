@@ -5,6 +5,7 @@ import { SIGHTS } from '../src/client/globe/cities/sights';
 import { STYLES, hasStyle, styleOf, type StyleId } from '../src/client/globe/cities/styles';
 import { BUY_HALL, HALL_KINDS, HALL_NAME, hallsAt } from '../src/client/culture';
 import { HOLD_KINDS, allHoldings, holdAbout, holdCount, holdName, holdingsAndRoom, holdingsAt, matches } from '../src/client/holdings';
+import { QB, buyable, offerFor, refused, type Offer } from '../src/client/quickBuy';
 import { setupTwoPlayer } from './helpers';
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -56,6 +57,26 @@ describe('what is built where', () => {
     expect(count()).toEqual([`city 1/${free.cap}`, `oil 1/${free.richness}`]);
     expect(holdingsAndRoom(s, TILES.find((t) => t.kind === 'sea')!.id).filter((h) => !h.n)).toEqual([]);
     expect(allHoldings(s).every((h) => h.n > 0)).toBe(true);   // the nation's list and the map show only what stands
+  });
+  it('sells a city, a well and the infrastructure from the chips of a territory, and says why when it cannot', () => {
+    const s = setupTwoPlayer(), p = s.players[0], q = s.players[1];
+    const t = TILES.find((x) => x.kind === 'land' && x.deposit === 'oil' && (x.richness ?? 1) > 1 && x.cap >= 2 && !Object.values(s.tiles[x.id].cities).some((n) => n > 0) && !x.neighbors.some((n) => Object.values(s.tiles[n].cities).some((c) => c > 0)))!, ts = s.tiles[t.id];
+    s.turn = 3; s.phase = 'econ_purchase'; ts.sources.oil = 0; ts.placedThisTurn = 0;
+    const at = (k: 'city' | 'oil' | 'infra') => offerFor(s, p, t.id, k) as Offer & { why?: unknown };
+    expect(at('city').why).toBe(QB.reach); expect(at('oil').why).toBe(QB.hold);
+    ts.cities[p.id] = 2; ts.infra = 0;
+    p.res = { dev: 999, grain: 999, iron: 999, oil: 999, uranium: 0 };
+    expect(at('oil')).toMatchObject({ act: { t: 'buildWell', tile: t.id, source: 'oil' }, left: 2 });
+    expect(buyable(s, p, t.id, 'oil')).toBe(true); expect(refused(s, p, at('oil'))).toBeNull();
+    const before = JSON.stringify(s); refused(s, p, at('oil')); expect(JSON.stringify(s)).toBe(before);   // asking changes nothing
+    // too dear: the button stays and shows the price
+    p.res.dev = 0; expect(refused(s, p, at('oil'))).toBeNull(); expect(buyable(s, p, t.id, 'oil')).toBe(false); p.res.dev = 999;
+    ts.cities[p.id] = t.cap; expect(at('city')).toMatchObject({ act: { item: 'infra' }, note: QB.room });
+    s.phase = 'mil_move'; expect(at('oil').why).toBe(QB.phase); s.phase = 'econ_purchase';
+    ts.placedThisTurn = t.cap; expect(at('oil').why).toBe(QB.slots); ts.placedThisTurn = 0;
+    ts.sources.oil = t.richness!; expect(at('oil').why).toBe(QB.full);
+    ts.cities[q.id] = 1; expect(at('oil').why).toBe(QB.share);
+    delete ts.cities[p.id]; expect(offerFor(s, p, t.id, 'oil')).toBeNull();   // somebody else's land
   });
   it('gives the cultural centers of a territory different buildings that never change', () => {
     const first = new Set<string>();

@@ -10,6 +10,7 @@ import { worldDevFactor } from '../shared/engine/assembly';
 import { money, priceOf } from '../shared/engine/helpers';
 import type { GameState, Player } from '../shared/types';
 import { Icon } from './ui-icons';
+import { t as tr } from './i18n';
 
 export interface Out { dev: number; grain: number; iron: number; oil: number; uranium: number; score: number }
 
@@ -67,28 +68,32 @@ export function CityValue({ s, me, tile }: { s: GameState; me: string; tile: num
   const yours = p.id === me;
   return (
     <div className={'cityvalue ' + tierCls}>
-      <div className="row" style={{ gap: 6 }}>
-        <b className="cv-tier">{capital ? '★ ' : ''}{tier}</b>
-        <span className="muted grow" style={{ fontSize: 12 }}>{yours ? <>{'Rank among your territories'} <b data-notr>{rank} / {mine.length}</b></> : <><span data-notr>{p.name}</span> · {'rank'} <b data-notr>{rank} / {mine.length}</b></>}</span>
+      <div className="cv-head">
+        <b className="cv-tier" data-tip={capital ? 'If the capital falls, the enemy can sack it and seize half your stockpiles. Units also act only within reach of the capital.' : undefined}>{capital ? '★ ' : ''}{tier}</b>
+        <span className="muted">{yours ? <>{'Rank among your territories'} <b data-notr>{rank} / {mine.length}</b></> : <><span data-notr>{p.name}</span> · {'rank'} <b data-notr>{rank} / {mine.length}</b></>}</span>
       </div>
-      <div className="cv-grid">
-        <span className="muted">{'Cities'}</span><b data-notr>{cities}</b>
-        {pop !== null && <><span className="muted">{'Population'}</span><b data-notr>≈ {pop >= 1 ? pop.toFixed(1) : pop.toFixed(2)}M</b></>}
-        <span className="muted">{'Money'}</span><b className="row" style={{ gap: 3 }} data-notr><Icon n="dev" size={13} />+{money(here.dev)}</b>
-        {(here.grain > 0 || here.iron > 0 || here.oil > 0 || here.uranium > 0) && <><span className="muted">{'Resources'}</span>
-          <b className="row" style={{ gap: 8 }} data-notr>
-            {here.grain > 0 && <span className="row" style={{ gap: 2 }}><Icon n="grain" size={13} />+{Math.floor(here.grain)}</span>}
-            {here.iron > 0 && <span className="row" style={{ gap: 2 }}><Icon n="iron" size={13} />+{Math.floor(here.iron)}</span>}
-            {here.oil > 0 && <span className="row" style={{ gap: 2 }}><Icon n="oil" size={13} />+{Math.floor(here.oil)}</span>}
-            {here.uranium > 0 && <span className="row" style={{ gap: 2 }}><Icon n="uranium" size={13} />+{here.uranium}</span>}
-          </b></>}
-        <span className="muted">{'Share of national output'}</span>
-        <span className="cv-bar" data-notr><i style={{ width: `${Math.min(100, share * 100)}%` }} /><b>{Math.round(share * 100)}%</b></span>
-      </div>
-      {holders.length > 1 && <small className="muted">{'Contested: rival cities share this territory, so nobody collects from it.'}</small>}
-      {capital && <small className="muted">{'If the capital falls, the enemy can sack it and seize half your stockpiles. Units also act only within reach of the capital.'}</small>}
+      {holders.length > 1 ? <small className="muted">{'Contested: rival cities share this territory, so nobody collects from it.'}</small> : <>
+        <Yields out={here} pop={pop} />
+        <span className="cv-bar" data-notr><i style={{ width: `${Math.min(100, share * 100)}%` }} /><span>{tr('Share of national output')}</span><b>{Math.round(share * 100)}%</b></span></>}
     </div>
   );
+}
+/** People, money and resources of a territory in one line. */
+function Yields({ out, pop }: { out: Out; pop: number | null }) {
+  const n = (v: number) => (v >= 1 ? Math.floor(v) : Math.round(v * 10) / 10);
+  return (
+    <div className="cv-line">
+      {pop !== null && <span data-tip="Population"><Icon n="people" size={14} /><b data-notr>{pop >= 1 ? pop.toFixed(1) : pop.toFixed(2)}M</b></span>}
+      <span data-tip="Money"><Icon n="dev" size={14} /><b data-notr>+{money(out.dev)}</b></span>
+      {(['grain', 'iron', 'oil', 'uranium'] as const).map((k) => out[k] > 0 && <span key={k}><Icon n={k} size={14} /><b data-notr>+{n(out[k])}</b></span>)}
+    </div>);
+}
+/** The same line for a territory of any nation, without its rank. */
+export function TileYields({ s, tile }: { s: GameState; tile: number }) {
+  const [o, cities] = Object.entries(s.tiles[tile].cities).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0] ?? [], p = s.players.find((x) => x.id === o);
+  if (!p) return null;
+  const all = s.tiles.reduce((a, t) => a + (t.cities[p.id] ?? 0), 0) || 1;
+  return <Yields out={outputOf(s, p, tile, devMultiplier(p) * worldDevFactor(s, p) * priceOf(p) * taxTake(p))} pop={p.soc ? p.soc.pop * (cities! / all) : null} />;
 }
 
 /** Who holds the air and (on water) the sea over a territory, and who is fighting over it when it is contested. */

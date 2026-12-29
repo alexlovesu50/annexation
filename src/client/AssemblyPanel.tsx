@@ -207,7 +207,7 @@ function Relations({ s, p }: { s: GameState; p: Player }) {
   const others = nations(s).filter((x) => x.id !== p.id);
   const cost = embassyCost(p);
   return (
-    <div className="section">
+    <div className="section relations">
       <h3><Icon n="people" size={14} />Relations</h3>
       <Info text="Trade, aid, embassies and voting together warm relations; attacks and denunciations sour them. AI nations trade more generously with friends and are slower to attack them." />
       <table className="mkt rel">

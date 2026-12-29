@@ -66,7 +66,7 @@ export const CHAPTERS: Chapter[] = [
     story: ['Two ambassadors are in the waiting room. One smiles. The other keeps looking at the map on the wall.', '대기실에 대사 두 명이 와 있어요. 한 명은 웃고 있고, 다른 한 명은 벽의 지도만 바라봐요.', 'В приёмной два посла. Один улыбается. Другой не сводит глаз с карты на стене.', '两位大使正在等候室。一位面带微笑，另一位一直盯着墙上的地图。'],
     why: ['Friends attack less, trade more and lend their armies. One quiet border is worth a whole division.', '친한 나라는 덜 공격하고, 더 많이 거래하고, 군대도 빌려줘요. 조용한 국경 하나가 사단 하나만큼 값져요.', 'Друзья реже нападают, больше торгуют и помогают войсками. Одна тихая граница стоит целой дивизии.', '友邦更少进攻、更多贸易，还会出兵相助。一段安宁的边境抵得上一个师。'],
     goals: [
-      { id: 'embassy', text: ['Open an embassy', '대사관 열기', 'Откройте посольство', '开设一座大使馆'], go: { tab: 'assembly' }, done: (_, p) => !!p.embassies?.length },
+      { id: 'embassy', text: ['Open an embassy', '대사관 열기', 'Откройте посольство', '开设一座大使馆'], go: { tab: 'assembly', el: '.section.relations' }, done: (_, p) => !!p.embassies?.length },
       { id: 'treaty', text: ['Draft a treaty with a neighbour', '이웃 나라에 조약 제안하기', 'Предложите договор соседу', '向邻国提议一项条约'], go: { tab: 'assembly', el: '.section.treaties' }, done: (s, p) => (s.treaties ?? []).some((t) => t.parties.includes(p.id) && t.signatures.some((x) => x.by === p.id)) }] },
   { from: 4, title: ['Bread and light', '빵과 불빛', 'Хлеб и свет', '面包与灯火'],
     story: ['People forgive a lost battle sooner than an empty table or a dark street.', '국민은 진 전투보다 빈 식탁과 어두운 거리를 더 용서하지 못해요.', 'Проигранный бой простят скорее, чем пустой стол и тёмную улицу.', '比起一场败仗，人们更难原谅空荡的餐桌和漆黑的街道。'],
