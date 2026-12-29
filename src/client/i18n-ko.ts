@@ -965,7 +965,7 @@ export const KO: Record<string, string> = {
   'Raze one enemy city here.': '이곳의 적 도시 하나를 파괴해요.',
   'Leave to the home screen. The game is saved: continue it any time from "Your games".': '홈 화면으로 나가요. 게임은 저장돼요. "내 게임"에서 언제든 이어할 수 있어요.',
   'Dismiss': '닫기',
-  "Your games are saved to your account.": "내 게임이 계정에 저장돼요.",
+ 
   "Sign out": "로그아웃",
   "Playing as a guest. Sign in to keep your games on any device.": "게스트로 플레이 중이에요. 로그인하면 어느 기기에서든 내 게임을 이어서 할 수 있어요.",
   "Sign in": "로그인",

@@ -44,7 +44,6 @@ export const TRAIT: Record<(typeof TRAITS)[number], { lo: M; hi: M }> = {
 };
 const T = {
   games: ['{n} games', '{n}판', 'Игр: {n}', '{n}局'], wins: ['{n} won', '{n}승', 'побед: {n}', '{n}胜'],
-  mine: ['Your play style', '내 플레이 성향', 'Ваш стиль игры', '我的游戏风格'],
 } satisfies Record<string, M>;
 
 /** A struck medal with the badge's sign. */
@@ -103,13 +102,13 @@ export function TraitBars({ t }: { t: Traits }) {
   );
 }
 
-/** How a person has played so far. `mine`: their own card on the home screen. */
-export function CharacterCard({ card, mine }: { card: PlayerCard; mine?: boolean }) {
+/** How a person has played so far, for the others in a room. */
+export function CharacterCard({ card }: { card: PlayerCard }) {
   const c = CHARACTER[characterOf(card)];
   return (
     <details className="charcard" data-notr>
       <summary>
-        <span className="cc-head">{mine && <small>{say(T.mine)}</small>}<b>{say(c.name)}</b><small className="muted">{say(T.games, { n: card.games })} · {say(T.wins, { n: card.wins })}</small></span>
+        <span className="cc-head"><b>{say(c.name)}</b><small className="muted">{say(T.games, { n: card.games })} · {say(T.wins, { n: card.wins })}</small></span>
         <span className="cc-medals">{card.badges.slice(0, 4).map(([id, n]) => <Medal key={id} id={id} n={n} size={26} />)}</span>
       </summary>
       <p>{say(c.about)}</p>

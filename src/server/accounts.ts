@@ -3,15 +3,17 @@
 // Accounts live in one JSON file next to the rooms (the persistent disk when hosted).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { addGame, cardOf, FOUNDERS, newCareer, type Career, type GameRecord, type PlayerCard } from '../shared/character';
+import { addGame, cardOf, FOUNDERS, newCareer, type BadgeId, type Career, type GameRecord, type PlayerCard } from '../shared/character';
+import { forAccount, type Persona } from '../shared/persona';
 import { skinOf } from '../shared/people';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export interface AccountGame { roomId: string; token: string; playerId: string; at: number; name?: string }
-interface Account { name: string; salt: string; hash: string; created: number; games: AccountGame[]; career?: Career; founder?: number; skin?: number }
+interface Account { name: string; salt: string; hash: string; created: number; games: AccountGame[]; career?: Career; founder?: number; skin?: number; persona?: Persona }
 /** `founders`: how many founding member numbers were given out. A number is never given twice, even when an account goes. */
 interface Store { users: Record<string, Account>; founders?: number; sessions: Record<string, { user: string; at: number }> }
-export interface Me { name: string; games: AccountGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number; honor?: true; skin?: number }
+/** What only the person themself is sent. `badges`: every badge they earned; `persona`: what they asked to keep here about themself. */
+export interface Me { name: string; games: AccountGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number; honor?: true; skin?: number; since?: number; badges?: Partial<Record<BadgeId, number>>; persona?: Persona }
 /** What the operator sees of an account: nothing that would open it. */
 export interface Member { name: string; created: number; played: number; open: number; founder?: number; honor?: true; maker?: true }
 export type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
@@ -77,7 +79,7 @@ export function createAccounts(file: string) {
     fails.set(who, f);
   };
   const honored = (key: string) => (HONORED.has(key) && store.users[key] ? true : undefined);
-  const me = (a: Account): Me => ({ name: a.name, games: a.games, card: cardOf(a.career), last: a.career?.last, founder: a.founder, honor: honored(a.name.toLowerCase()), skin: a.skin });
+  const me = (a: Account): Me => ({ name: a.name, games: a.games, card: cardOf(a.career), last: a.career?.last, founder: a.founder, honor: honored(a.name.toLowerCase()), skin: a.skin, since: a.created, badges: a.career?.badges, persona: a.persona });
   const open = (key: string) => {
     const t = randomBytes(32).toString('hex'), old = Date.now() - SESSION_DAYS * 86_400_000;
     for (const [k, v] of Object.entries(store.sessions)) if (v.at < old) delete store.sessions[k];
@@ -140,6 +142,15 @@ export function createAccounts(file: string) {
       if (!key) return { ok: false, error: 'Signed out' };
       const x = skinOf(skin);
       if (x === undefined) delete store.users[key].skin; else store.users[key].skin = x;
+      save();
+      return { ok: true, me: me(store.users[key]) };
+    },
+    /** What they say of themself, kept only when they asked for it; nothing, or a child's: whatever was kept goes. */
+    setPersona(token: unknown, persona: unknown): AuthResult {
+      const key = userOf(token);
+      if (!key) return { ok: false, error: 'Signed out' };
+      const x = forAccount(persona);
+      if (x === undefined) delete store.users[key].persona; else store.users[key].persona = x;
       save();
       return { ok: true, me: me(store.users[key]) };
     },

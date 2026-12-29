@@ -253,6 +253,7 @@ io.on('connection', (sock) => {
   on('auth:me', 1, (a, ack) => ack(accounts.me(a.token)));
   on('auth:games', 2, (a, ack) => ack(accounts.setGames(a.token, a.games)));
   on('auth:skin', 2, (a, ack) => ack(accounts.setSkin(a.token, a.skin)));
+  on('auth:persona', 2, (a, ack) => ack(accounts.setPersona(a.token, a.persona)));
   on('auth:logout', 2, (a) => accounts.logout(a.token));
   on('auth:delete', 20, (a, ack) => {
     const key = accounts.keyOf(a.token), r = accounts.remove(a.token, a.password, who);

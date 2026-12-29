@@ -109,4 +109,21 @@ describe('accounts', () => {
     expect(a.me(r.token).ok).toBe(false);
     expect(a.setGames(r.token, []).ok).toBe(false);
   });
+
+  it('keeps what people say of themselves only when asked, for their own eyes, and nothing of a child', () => {
+    const f = file(), a = createAccounts(f), r = a.register('Tester_1', 'correct horse', []), t = r.ok ? r.token! : '';
+    expect(r.ok && r.me.persona).toBeUndefined();
+    const k = a.setPersona(t, { age: '30', gender: 'f', ethnicity: 'east_asian', nation: 'KR', extra: 'x' });
+    expect(k.ok && k.me.persona).toEqual({ age: '30', gender: 'f', ethnicity: 'east_asian', nation: 'KR' });
+    expect(a.setPersona('0'.repeat(64), { age: '20' }).ok).toBe(false);
+    const other = a.login('tester_1', 'correct horse', [], 'ip');
+    expect(other.ok && other.me.persona?.nation).toBe('KR');
+    expect(JSON.stringify([a.members(), a.cardOf('tester_1')])).not.toMatch(/east_asian|persona/);
+    a.setPersona(t, { age: '30', ethnicity: 'nonsense', nation: 'zz' });
+    expect(readFileSync(f, 'utf8')).not.toMatch(/nonsense|zz"|east_asian/);
+    a.setPersona(t, null);
+    expect(readFileSync(f, 'utf8')).not.toContain('persona');
+    a.setPersona(t, { age: '20' }); a.setPersona(t, { age: 'u14', nation: 'KR' });
+    expect(readFileSync(f, 'utf8')).not.toContain('persona');
+  });
 });

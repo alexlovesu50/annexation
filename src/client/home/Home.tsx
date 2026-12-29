@@ -1,10 +1,8 @@
 // The home screen: the Earth at daybreak, the rooms you have a seat in, and beside them the way into a new one.
 // Profile, look back and how to play are quieter doors; each opens a panel.
 import { Suspense, lazy, useEffect, useState } from 'react';
-import type { GameRecord } from '../../shared/character';
-import { login, logout, myCard, myFounder, myHonor, myLast, register, useAccount } from '../account';
+import { myLast, useAccount } from '../account';
 import { useBack, useBackTrap } from '../back';
-import { CharacterCard, Medal, OwnBadges } from '../end/badges';
 import type { Flow } from '../guide/Inauguration';
 import { O } from '../guide/office';
 import { ENDING, FINISHED, LOOKBACK, bare, say } from '../guide/say';
@@ -13,13 +11,13 @@ import { why } from '../help';
 import { LangToggle, getLang } from '../i18n';
 import { InstallApp } from '../InstallApp';
 import { Emblem } from '../Intro';
-import { Skeleton, pushToast } from '../motion';
+import { Skeleton } from '../motion';
 import { createRoom, forgetGame, joinRoom, peekGames, resumeGame, savedGames, type GameStatus, type SavedGame } from '../net';
-import { DeleteAccount, PrivacyLink } from '../Safety';
+import { PrivacyLink } from '../Safety';
 import { SettingsButton } from '../SettingsPanel';
 import { Icon, type IconName } from '../ui-icons';
 import { Earth } from './Earth';
-import { SkinPicker } from './SkinPicker';
+import { Profile, Rec } from './Profile';
 import { H, PANELS, type PanelId } from './text';
 
 const Handbook = lazy(() => import('../guide/Handbook').then((m) => ({ default: m.Handbook })));
@@ -61,7 +59,7 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
           <div className="modal homepanel" role="dialog" aria-label={say(PANELS[open])} onClick={(e) => e.stopPropagation()}>
             <div className="row"><h3 className="grow" data-notr>{say(PANELS[open])}</h3><button className="small" onClick={close} aria-label="Close">✕</button></div>
             {(open === 'found' || open === 'join') && <Enter kind={open} fresh={fresh} invited={invited} begin={begin} />}
-            {open === 'me' && <><AccountBox /><SkinPicker /></>}
+            {open === 'me' && <Profile />}
             {open === 'past' && <Past games={games} />}
           </div>
         </div>
@@ -89,44 +87,6 @@ function Enter({ kind, fresh, invited, begin }: { kind: 'found' | 'join'; fresh:
       {kind === 'join' && <input className="code" placeholder="Room code" value={room} onChange={(e) => setRoom(e.target.value.toUpperCase())} autoCapitalize="characters" autoComplete="off" />}
       {ask && <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />}
       <button type="submit" className="primary" disabled={!!missing} data-why={missing}>{kind === 'join' ? 'Join' : 'Create room'}</button>
-    </form>
-  );
-}
-
-/** Sign in (optional): your games then follow you to any device. */
-function AccountBox() {
-  const account = useAccount();
-  const [id, setId] = useState('');
-  const [pw, setPw] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  if (account) return (
-    <div className="col" style={{ gap: 10 }}><div className="row">
-      <span className="grow"><b data-notr="">{account.name}</b> <span className="muted">· <span>Your games are saved to your account.</span></span></span>
-      <button className="small" onClick={logout}>Sign out</button></div>
-      <OwnBadges p={{ founder: myFounder(), honor: myHonor() }} />
-      {myCard() && <CharacterCard card={myCard()!} mine />}
-      <DeleteAccount />
-    </div>
-  );
-  const go = async (fn: typeof login) => {
-    setBusy(true); setErr('');
-    const r = await fn(id.trim(), pw);
-    setBusy(false);
-    if (!r.ok) setErr(r.error); else { setPw(''); pushToast('Signed in', 'info', 2500); }
-  };
-  return (
-    <form className="col" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); go(login); }}>
-      <p className="muted" style={{ margin: 0 }}>Playing as a guest. Sign in to keep your games on any device.</p>
-      <div className="row" style={{ gap: 8 }}>
-        <input placeholder="ID" autoComplete="username" value={id} onChange={(e) => setId(e.target.value)} maxLength={20} style={{ flex: 1 }} />
-        <input placeholder="Password" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} maxLength={200} style={{ flex: 1 }} />
-      </div>
-      {err && <div className="warnv" style={{ fontSize: 13 }}>{err}</div>}
-      <div className="row" style={{ gap: 8 }}>
-        <button type="submit" className="primary" disabled={busy || !id || !pw} data-why={why([busy, 'Working…'], [!id, 'Enter your ID and password'], [!pw, 'Enter your ID and password'])}>Sign in</button>
-        <button type="button" disabled={busy || !id || !pw} data-why={why([busy, 'Working…'], [!id, 'Enter your ID and password'], [!pw, 'Enter your ID and password'])} data-tip="New ID: 3-20 letters, numbers or _. Password: at least 8 characters." onClick={() => go(register)}>Create account</button>
-      </div>
     </form>
   );
 }
@@ -192,9 +152,3 @@ function Past({ games }: { games: Games }) {
     </>
   );
 }
-const Rec = ({ r }: { r: GameRecord }) => (
-  <li className={r.won ? 'won' : ''}>
-    <span className="grow"><b>{r.won ? say(H.won) : say(H.place, { n: r.place, m: r.of })}</b><small className="muted">{new Date(r.at).toLocaleDateString(getLang())} · {say(H.turns, { n: r.turns })}</small></span>
-    <span className="row" style={{ gap: 4 }}>{r.badges.slice(0, 4).map((b) => <Medal key={b} id={b} size={24} />)}</span>
-  </li>
-);

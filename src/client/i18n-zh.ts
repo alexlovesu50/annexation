@@ -1161,7 +1161,7 @@ export const WORDS: Record<string, string> = {
   "Raze one enemy city here.": "在此摧毁一座敌方城市。",
   "Leave to the home screen. The game is saved: continue it any time from \"Your games\".": "返回主页。游戏已保存，可随时在“我的游戏”中继续。",
   "Dismiss": "关闭",
-  "Your games are saved to your account.": "你的游戏已保存到账号。",
+ 
   "Sign out": "退出登录",
   "Playing as a guest. Sign in to keep your games on any device.": "正以访客身份游玩。登录后可在任何设备上继续你的游戏。",
   "Sign in": "登录",
