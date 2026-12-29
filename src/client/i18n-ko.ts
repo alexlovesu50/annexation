@@ -19,7 +19,7 @@ export const KO: Record<string, string> = {
   'Setup · Strategic resources': '준비 · 전략 자원', 'Setup · Capitals': '준비 · 수도', 'Setup · Cities': '준비 · 도시', 'Setup · Units': '준비 · 유닛',
   'Economy · Collection & reconstitution': '경제 · 수입과 재편', 'Economy · Upkeep': '경제 · 유지비', 'Economy · Purchasing & placing': '경제 · 구매와 배치',
   'Military · Movement': '군사 · 이동', 'Military · Combat': '군사 · 전투', 'Military · Further movement': '군사 · 추가 이동', 'Military · Non-combat movement': '군사 · 비전투 이동',
-  'Game over': '게임 종료', 'Lobby': '대기실', 'Turn': '턴', 'Power': '국력', 'Vote to end': '종료 투표', 'Agree': '동의', 'Call negotiation': '협상 요청',
+  'Game over': '게임 종료', 'Lobby': '대기실', 'Turn': '턴', 'Power': '국력', 'Vote to end': '종료 투표', 'Agree': '동의',
   'Ready ✓': '준비 완료 ✓', 'Ready': '준비 완료', 'End turn': '차례 끝내기', 'Done for this phase': '이번 단계 끝', 'Copy rejoin link': '재접속 링크 복사',
   'Leave to the home screen? The game is saved: continue it any time from "Your games".': '홈 화면으로 나갈까요? 게임은 저장돼요. "내 게임"에서 언제든 이어할 수 있어요.',
   'Money': '자금', 'Grain': '곡물', 'Iron': '철', 'Oil': '석유', 'Uranium': '우라늄', 'grain': '곡물', 'iron': '철', 'oil': '석유', 'uranium': '우라늄',
@@ -33,7 +33,7 @@ export const KO: Record<string, string> = {
   '2D map': '2D 지도', '3D globe': '3D 지구본', 'Terrain view': '지형 보기', 'Political view': '정치 보기', '(brighter = richer)': '(밝을수록 풍부)',
   'High altitude': '고고도', 'Low altitude': '저고도', 'the whole territory (battle)': '영토 전체 (전투)', 'Clear': '해제', 'Strike': '타격', 'Attack': '공격',
   ' attack': ' 공격', '⚔ attack': '⚔ 공격', 'Tap a territory to see its resources and forces.': '영토를 누르면 자원과 병력이 보여요.', 'No forces seen': '보이는 병력 없음',
-  'sea': '바다', 'no cities': '도시 없음',
+  'sea': '바다',
 
   // ---- turn guide ----
   'Collect': '수입', 'Buy': '구매', 'Move': '이동', 'Battle': '전투', 'Regroup': '재정비', 'Now': '지금', 'Next': '다음',
@@ -50,7 +50,6 @@ export const KO: Record<string, string> = {
   'Everyone else is ready: the game is waiting for you.': '다른 모두가 준비됐어요. 당신을 기다리는 중이에요.',
   'Press when you are done with this step. The game moves on once every player is ready.': '이 단계를 마치면 누르세요. 모두 준비되면 다음으로 넘어가요.',
   'Hand over to the next nation. Your turn comes round again: movement ends only when every nation passes in a row.': '다음 나라에 차례를 넘겨요. 차례는 다시 돌아와요. 모든 나라가 연달아 넘기면 이동 단계가 끝나요.',
-  'Pause for timed talks and trades with the other players (twice per turn at most).': '다른 플레이어와 대화·무역을 위해 잠시 멈춰요(턴당 최대 2번).',
 
   // ---- banners & phase panel ----
   'Click an adjacent tile to move the nuke': '핵을 옮길 인접 영토를 누르세요',
@@ -867,7 +866,6 @@ export const KO: Record<string, string> = {
   "Already turned this turn": "이번 턴에 이미 방향을 돌렸어요",
   "Out of range right now": "지금은 사거리 밖이에요",
   "Already tested this turn": "이번 턴에 이미 시험했어요",
-  "Two negotiations per turn at most": "협상은 턴당 2번까지예요",
   "You already offered peace": "이미 평화를 제안했어요",
   "Sign first": "먼저 서명하세요",
   "Choose the other nations first": "상대 국가를 먼저 고르세요",
@@ -992,7 +990,6 @@ export const KO: Record<string, string> = {
   "Only the host can remove players": "방장만 내보낼 수 있어요.",
   "Not a player you can remove": "내보낼 수 없는 플레이어예요.",
   "Not your turn to move": "아직 내 이동 차례가 아니에요.",
-  "Only once the game has begun": "게임이 시작된 뒤에 쓸 수 있어요.",
   "Negotiation in progress": "협상이 진행 중이에요.",
   "Watching": "관전 중",
   "Battles under way": "전투 진행 중",

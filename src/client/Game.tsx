@@ -592,9 +592,8 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       {power && <><PowerPanel s={s} me={p.id} onClose={() => setPower(false)} /><Tutorial id="power" /></>}
       <div className="grow" />
       {negLeft !== null && <span className="negchip" data-tip="Negotiation in progress">🕊 {Math.floor(negLeft / 60)}:{String(negLeft % 60).padStart(2, '0')} <button className="small" aria-label="Vote to end" onClick={() => act({ t: 'endNegotiation' })}>⏹<span className="lbl"> Vote to end</span></button></span>}
-      {neg && !neg.endsAt && <span className="negchip" data-tip={`${s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate`}>🕊<span className="nm">{s.players.find((x) => x.id === neg.requestedBy)?.name}</span>?
-        {neg.requestedBy !== p.id && <button className="small primary" aria-label="Agree" onClick={() => act({ t: 'requestNegotiation' })}>✓<span className="lbl"> Agree</span></button>}</span>}
-      {p.alive && s.phase !== 'gameover' && <button className="small" data-tip={HELP.negotiate} disabled={!!neg || s.turn < 1 || s.negotiationsThisTurn >= 2} data-why={neg ? 'Negotiation in progress' : s.turn < 1 ? 'Only once the game has begun' : 'Two negotiations per turn at most'} onClick={() => act({ t: 'requestNegotiation' })}><Icon n="globe" /><span className="lbl"> Call negotiation</span></button>}
+      {neg && !neg.endsAt && neg.requestedBy !== p.id && <span className="negchip" data-tip={`${s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate`}>🕊<span className="nm">{s.players.find((x) => x.id === neg.requestedBy)?.name}</span>?
+        <button className="small primary" aria-label="Agree" onClick={() => act({ t: 'requestNegotiation' })}>✓<span className="lbl"> Agree</span></button></span>}
       <SettingsButton onHelp={replayTutorial} link={rejoinLink()} />
       <HoldButton className="small leave" tip='Leave to the home screen. The game is saved: continue it any time from "Your games".' onConfirm={leaveRoom}><svg className="ico" viewBox="0 0 16 16" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M8 1.8v6" /><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0" /></svg><span className="lbl"> Leave</span></HoldButton>
     </div>
@@ -929,8 +928,8 @@ function MiniTile({ s, tile, hit, onOpen }: { s: GameState; p: Player; tile: num
   return (
     <div className="minitile">
       <div className="row" style={{ gap: 8 }}><b className="grow">{t.name}</b>
-        {!cities.length && <span className="muted">{t.kind === 'sea' ? 'sea' : 'no cities'}</span>}</div>
-      <HoldingsHere s={s} tile={tile} hit={hit?.tile === tile ? hit : null} small />
+        {t.kind === 'sea' && <span className="muted">sea</span>}</div>
+      <HoldingsHere s={s} tile={tile} hit={hit?.tile === tile ? hit : null} />
       <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
         {out.map(([k, n]) => <span key={k} className="row" style={{ gap: 3 }}><Icon n={k} size={14} /><b>+{n}</b></span>)}
         {cities.length > 0 && <span className="row" style={{ gap: 3 }}><Icon n="dev" size={14} /><b>+{2 * cities.reduce((a, [, n]) => a + n, 0)}</b></span>}

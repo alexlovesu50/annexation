@@ -4,7 +4,7 @@ import { buildCity } from '../src/client/globe/cities';
 import { SIGHTS } from '../src/client/globe/cities/sights';
 import { STYLES, hasStyle, styleOf, type StyleId } from '../src/client/globe/cities/styles';
 import { BUY_HALL, HALL_KINDS, HALL_NAME, hallsAt } from '../src/client/culture';
-import { HOLD_KINDS, allHoldings, holdAbout, holdName, holdingsAt, matches } from '../src/client/holdings';
+import { HOLD_KINDS, allHoldings, holdAbout, holdCount, holdName, holdingsAndRoom, holdingsAt, matches } from '../src/client/holdings';
 import { setupTwoPlayer } from './helpers';
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -45,6 +45,17 @@ describe('what is built where', () => {
     ts.cities[q.id] = 1;
     expect(holdingsAt(s, mine).find((h) => h.kind === 'oil')!.owner).toBeNull();
     expect(allHoldings(s).filter((h) => h.kind === 'city').reduce((a, h) => a + h.n, 0)).toBe(s.tiles.reduce((a, t) => a + Object.values(t.cities).reduce((x, y) => x + y, 0), 0));
+  });
+  it('lists the cities and wells a territory has room for before the first one stands', () => {
+    const s = setupTwoPlayer(), free = TILES.find((t) => t.kind === 'land' && t.deposit === 'oil' && (t.richness ?? 1) > 1 && !Object.values(s.tiles[t.id].cities).some((n) => n > 0))!;
+    s.tiles[free.id].sources.oil = 0;
+    const count = () => holdingsAndRoom(s, free.id).map((h) => h.kind + ' ' + holdCount(h));
+    expect(count()).toEqual([`city 0/${free.cap}`, `oil 0/${free.richness}`]);
+    for (const h of holdingsAndRoom(s, free.id)) expect(holdAbout(h)).not.toMatch(/[{}]/);
+    s.tiles[free.id].cities[s.players[0].id] = 1; s.tiles[free.id].sources.oil = 1;
+    expect(count()).toEqual([`city 1/${free.cap}`, `oil 1/${free.richness}`]);
+    expect(holdingsAndRoom(s, TILES.find((t) => t.kind === 'sea')!.id).filter((h) => !h.n)).toEqual([]);
+    expect(allHoldings(s).every((h) => h.n > 0)).toBe(true);   // the nation's list and the map show only what stands
   });
   it('gives the cultural centers of a territory different buildings that never change', () => {
     const first = new Set<string>();

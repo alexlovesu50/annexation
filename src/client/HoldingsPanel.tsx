@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { GameState, Player } from '../shared/types';
 import { TILES } from '../shared/map';
-import { HOLD_KINDS, allHoldings, holdAbout, holdCount, holdName, holdingsAt, matches, type Hit, type HoldKind, type Holding } from './holdings';
+import { HOLD_KINDS, allHoldings, holdAbout, holdCount, holdName, holdingsAndRoom, matches, type Hit, type HoldKind, type Holding } from './holdings';
 import { bare, say, type M } from './guide/say';
 import { placeName, placeParts } from './i18n';
 import { Icon } from './ui-icons';
@@ -10,7 +10,6 @@ import { Icon } from './ui-icons';
 const T: Record<string, M> = {
   title: ['My buildings', '내 건축물', 'Мои постройки', '我的建筑'],
   all: ['All', '전체', 'Все', '全部'],
-  none: ['Nothing is built here yet.', '아직 지어진 것이 없어요.', 'Здесь пока ничего не построено.', '这里还没有建筑。'],
   hint: ['Pick a kind to mark it on the map. Tap a territory to go there.', '종류를 고르면 지도에 표시돼요. 지역을 누르면 그곳으로 가요.', 'Выберите вид — он отметится на карте. Нажмите на территорию, чтобы перейти.', '选择种类即可在地图上标出，点按地区可前往。'],
   sum: ['{n} in {t} territories', '{t}개 지역에 {n}개', '{n} на {t} территориях', '{t} 个地区共 {n} 个'],
   more: ['Show all ({n})', '모두 보기 ({n})', 'Показать все ({n})', '全部显示（{n}）'],
@@ -22,21 +21,21 @@ const T: Record<string, M> = {
 export const HOLD_TITLE = T.title;
 const Mark = ({ k, size = 14 }: { k: HoldKind; size?: number }) => { const h = HOLD_KINDS[k]; return h.ui ? <Icon n={h.ui as 'city'} size={size} /> : <span aria-hidden style={{ fontSize: size - 1 }}>{h.icon}</span>; };
 
-/** Buildings of one territory as chips; the one tapped on the globe comes open with what it does. */
-export function HoldingsHere({ s, tile, hit, small }: { s: GameState; tile: number; hit?: Hit | null; small?: boolean }) {
-  const list = useMemo(() => holdingsAt(s, tile), [s, tile]);
+/** Buildings of one territory as chips, and what it still has room for (0/2); the one tapped on the globe comes open with what it does. */
+export function HoldingsHere({ s, tile, hit }: { s: GameState; tile: number; hit?: Hit | null }) {
+  const list = useMemo(() => holdingsAndRoom(s, tile), [s, tile]);
   const tapped = hit ? list.findIndex((h) => matches(h, hit)) : -1;
   const [open, setOpen] = useState(tapped);
   useEffect(() => setOpen(tapped), [tile, hit]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!list.length) return TILES[tile].kind === 'land' && !small ? <small className="muted" data-notr>{say(T.none)}</small> : null;
+  if (!list.length) return null;
   const who = (o: string | null) => s.players.find((x) => x.id === o), sel = list[open];
   return (
     <div className="holds" data-notr>
       <div className="hold-chips" role="group" aria-label={say(T.here)}>{list.map((h, i) => (
-        <button key={h.kind + h.owner + (h.design ?? '')} className={'hold' + (i === open ? ' on' : '')} aria-expanded={i === open} onClick={(e) => { e.stopPropagation(); setOpen(i === open ? -1 : i); }}>
+        <button key={h.kind + h.owner + (h.design ?? '')} className={'hold' + (i === open ? ' on' : '') + (h.n ? '' : ' none')} aria-expanded={i === open} onClick={(e) => { e.stopPropagation(); setOpen(i === open ? -1 : i); }}>
           <Mark k={h.kind} /><span>{holdName(h)}{h.capital ? ' ★' : ''}</span>{holdCount(h) && <b>{holdCount(h)}</b>}{who(h.owner) && <i style={{ background: who(h.owner)!.color }} />}
         </button>))}</div>
-      {sel && <p className="hold-about"><b>{[who(sel.owner) ? bare(who(sel.owner)!.name) : say(T.shared), ...(sel.capital ? [say(T.capital)] : [])].join(' · ')}</b> {holdAbout(sel)}</p>}
+      {sel && <p className="hold-about">{sel.n > 0 && <b>{[who(sel.owner) ? bare(who(sel.owner)!.name) : say(T.shared), ...(sel.capital ? [say(T.capital)] : [])].join(' · ')}</b>} {holdAbout(sel)}</p>}
     </div>
   );
 }

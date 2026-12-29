@@ -179,6 +179,7 @@ export function killCapital(s: GameState, p: Player, why: string, by?: string) {
   p.capitalGeneral = null;
   if (!p.isIndependent && p.alive) {
     p.alive = false;
+    if (s.negotiation && !s.negotiation.endsAt && s.negotiation.requestedBy === p.id) s.negotiation = null;
     log(s, `${p.name}'s capital has fallen (${why}). ${p.name} is out of the game.`);
     systemChat(s, `☠ ${p.name}'s capital has fallen — ${why}.`);
     news(s, { kind: 'fallen', a: p.id, b: by, tone: -2, tile: at ?? undefined });

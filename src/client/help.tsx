@@ -25,7 +25,6 @@ export const HELP = {
   readyNow: 'Everyone else is ready: the game is waiting for you.',
   doneMoving: 'You will not move again this turn: when the move comes round it skips you. Press again to take it back.',
   endTurn: 'Lets the next nation move. This does not end your turn: the move comes back to you, until every nation in a row has nothing more to move.',
-  negotiate: 'Pause for timed talks and trades with the other players (twice per turn at most).',
   placed: 'Purchases placed in this territory this turn / the most it may place (one per city you own here).',
   sources: 'How many sources of each resource (grain, iron, oil) are spread over the map.',
   independents: 'Neutral AI nations on the map. They defend themselves and can be won over with gifts.',

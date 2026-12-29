@@ -74,6 +74,13 @@ export function allHoldings(s: GameState): Holding[] {
 }
 export const holdingsAt = (s: GameState, tile: number) => allHoldings(s).filter((h) => h.tile === tile);
 
+/** The same for the card of a territory, with the cities and wells it has room for: they are listed even before the first one stands ("Oil well 0/2"). */
+export function holdingsAndRoom(s: GameState, tile: number): Holding[] {
+  const t = TILES[tile], here = holdingsAt(s, tile);
+  const room = (['city', 'oil', 'iron', 'grain'] as const).map((kind): Holding => ({ kind, tile, owner: null, n: 0, max: kind === 'city' ? cityCap(s, tile) : maxWells(t.deposit, t.richness, kind) }));
+  return [...here, ...room.filter((r) => r.max && !here.some((h) => h.kind === r.kind))].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+}
+
 export const holdName = (h: Pick<Holding, 'kind' | 'design' | 'models'>) => (h.design ? tr(LANDMARK_NAME[h.design]) : h.kind === 'museum' && h.models?.length === 1 ? h.models[0] : say(HOLD_KINDS[h.kind].name));
 /** "Oil well 2/3", "City 5/6", "Iron Tower". */
 export const holdCount = (h: Holding) => (h.max ? `${h.n}/${h.max}` : h.n > 1 ? `×${h.n}` : '');

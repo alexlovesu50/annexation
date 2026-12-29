@@ -86,9 +86,17 @@ export function grantPermission(s: GameState, pid: string, to: string, tile: num
   systemChat(s, `${nameOf(s, pid)} ${grant ? 'granted' : 'revoked'} friendly access to ${TILES[tile].name}.`, [to, pid]);
 }
 
+/** Another person is playing who could agree to talks; an AI answers offers and messages at any time instead. */
+export const canCallTalks = (s: GameState, pid: string) => activeHumans(s).some((p) => p.id !== pid && !p.isBot);
+/** A call for talks nobody has agreed to is dropped: at the end of the turn, or when its caller is gone. */
+export function dropTalkCall(s: GameState, by?: string) {
+  if (s.negotiation && !s.negotiation.endsAt && (!by || s.negotiation.requestedBy === by)) s.negotiation = null;
+}
+
 export function requestNegotiation(s: GameState, pid: string, now: number) {
   const n = s.negotiation;
   if (n && n.endsAt && n.endsAt > now) return;
+  check(canCallTalks(s, pid), 'Only AI nations are left to talk to: send them a trade or a message any time');
   if (!n || n.endsAt) {
     check(s.negotiationsThisTurn < 2, 'No more than two negotiation rounds per turn');
     s.negotiation = { requestedBy: pid, seconded: null, endsAt: null, endVotes: [] };
@@ -104,6 +112,11 @@ export function requestNegotiation(s: GameState, pid: string, now: number) {
 
 export function endNegotiation(s: GameState, pid: string) {
   const n = s.negotiation;
+  if (n && !n.endsAt && n.requestedBy === pid) {   // its caller takes the call back
+    s.negotiation = null;
+    systemChat(s, `${nameOf(s, pid)} withdrew the call for negotiation.`);
+    return;
+  }
   check(n && n.endsAt, 'No negotiation in progress');
   if (!n.endVotes.includes(pid)) n.endVotes.push(pid);
   if (activeHumans(s).every((p) => n.endVotes.includes(p.id))) {

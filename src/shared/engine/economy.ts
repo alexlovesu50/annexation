@@ -29,10 +29,11 @@ import { inForce } from './worldrules';
 import { treatyTurn } from './treaties';
 import { chronicle } from './annals';
 import { digIn, placeNew } from './deploy';
+import { dropTalkCall } from './diplomacy';
 
 export function startEconomicPhase(s: GameState, first = false) {
   if (!first) { chronicle(s, s.turn); s.turn++; }
-  s.negotiationsThisTurn = 0;
+  s.negotiationsThisTurn = 0; dropTalkCall(s);
   s.trades = [];
   for (const t of s.tiles) { t.placedThisTurn = 0; t.razedThisTurn = {}; }
   digIn(s);

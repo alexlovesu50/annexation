@@ -1,5 +1,6 @@
 /** Diplomacy tab: the World Assembly (agenda, votes, speeches, resolutions in force), the state of the world
  *  (pollution, epidemics) and relations with each nation (embassies, aid, denunciations). */
+import { Talks } from './Talks';
 import { NumInput } from './NumInput';
 import { useState } from 'react';
 import type { GameState, Player, Proposal, ResolutionKind, Vote } from '../shared/types';
@@ -23,6 +24,7 @@ export function AssemblyPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
       <RelationsWeb s={s} p={p} />
+      <Talks s={s} p={p} />
       <Relations s={s} p={p} />
       <TreatiesSection s={s} p={p} />
       <Session s={s} p={p} />

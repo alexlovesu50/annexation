@@ -13,6 +13,7 @@ Security updates have a date of their own (`securityPatch` in package.json), sho
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
 ## 7.31 — Taxes (2026-12-28)
+- **7.31.3**: A call for negotiation can be taken back by the player who made it, and it lapses at the end of the turn or when that player's nation falls. In a game with only AI nations there is nobody to agree to one, so it can no longer be made there; trades and messages reach them at any time.
 - **7.31.2**: Sales and food taxes follow household loans: each point their growth stands above the usual 1% a quarter brings in 3% more at the next income, and each point below 3% less, up to 15% either way.
 - **7.31.1**: When the economy shrinks, families borrow to get by, so household loans grow in a downturn as well as in a boom. These loans do not push prices up. If the slump lasts more than three quarters, or more than 4% of loans are in arrears, banks hold back and household loans shrink.
 - **7.31.0**: Money now comes from taxes, set one by one in Economy → Taxes: income, company, sales, food, fuel and property. Four ready-made levels (Low, Usual, High, Wartime) set them all at once. New rates count from the next income.
