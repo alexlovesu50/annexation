@@ -158,6 +158,9 @@ export const KO: Record<string, string> = {
   'Offer peace and wait for the answer, or press Fight! to start the battle at once. After about 30 seconds without a deal, the battle begins.': '평화를 제안하고 답을 기다리거나, 전투!를 눌러 바로 시작하세요. 약 30초 안에 합의하지 못하면 전투가 시작돼요.',
   'Land battle': '지상전',
   'Battles are fought on the real terrain, in at most 8 rounds. You have 30 seconds to give orders, then both sides act at the same time.': '실제 지형에서 최대 8라운드 동안 싸워요. 30초 안에 명령을 내리면 양쪽이 동시에 움직여요.',
+  'An escorted raid has met interceptors. The attacker must get a bomber to the target, the defender must stop them all.': '호위받는 폭격대가 요격기를 만났어요. 공격 측은 폭격기를 한 대라도 목표까지 보내야 하고, 방어 측은 모두 막아야 해요.',
+  'Select an aircraft and pick an order, or tap an enemy with a fighter selected. Height matters: shots from above and from behind hit more often.': '기체를 고르고 명령을 내리거나, 전투기를 고른 채 적기를 누르세요. 위나 뒤에서 쏠수록 잘 맞으니 고도도 중요해요.',
+  'You have 30 seconds to give orders, then both sides fly at the same time. Aircraft without a new order carry on with their last one.': '30초 안에 명령을 내리면 양쪽이 동시에 날아요. 새 명령이 없는 기체는 하던 일을 계속해요.',
   'Select a unit, pick an order (Move, Fast, Careful, Assault, Overwatch, Hold, Dig in), then tap the map. Hover an order for details.': '유닛을 고르고 명령(이동·급속·신중·돌격·경계·고수·참호)을 고른 뒤 지도를 누르세요. 명령에 손을 대면 설명이 나와요.',
   'Artillery can fire or lay smoke on a point. You only see what your troops can see.': '포병은 지점에 포격하거나 연막을 칠 수 있어요. 내 병력이 보는 것만 보여요.',
   'Press Ready to play the round early. When the time runs out it starts anyway, and units keep their last orders. Retreat pulls everyone back to your edge.': '준비 완료를 누르면 라운드가 바로 시작돼요. 시간이 다 되면 저절로 시작되고, 유닛은 마지막 명령을 따라요. 후퇴하면 모두 우리 쪽 가장자리로 물러나요.',
@@ -1123,7 +1126,7 @@ Object.assign(KO, {
     '재정: 남은 자금은 턴이 끝나면 사라져요. 금이나 주식으로 가치를 보관하고, 국채를 발행해 빌릴 수 있어요. 부채·전쟁·낮은 안정도·한 번에 많은 발행은 금리를 올려요.',
   'Culture steadies your nation. Stability below 50 cuts income and makes borrowing expensive.': '문화는 나라를 안정시켜요. 안정도가 50 아래면 수입이 줄고 빌리는 비용이 비싸져요.',
   'Research, bonds, gold and shares are traded in the purchasing step. You can look around now.': '연구·국채·금·주식 거래는 구매 단계에 해요. 지금은 둘러볼 수 있어요.',
-  'State of the nation': '국가 현황', 'Stability': '안정도', 'Culture': '문화', 'Economy (GDP)': '경제 (GDP)', 'Currency': '통화 가치',
+  'Stability': '안정도', 'Culture': '문화', 'Economy (GDP)': '경제 (GDP)', 'Currency': '통화 가치',
   'Public order 0-100. Falls when cities are lost, on default, with extreme interest rates or a floating capital; culture and victories raise it. Below 50 it cuts income; it also moves bond yields.':
     '공공질서 0~100. 도시를 잃거나, 부도, 극단적인 금리, 수도 상실 때 떨어지고 문화와 승리로 올라요. 50 아래면 수입이 줄고 국채 금리에도 영향을 줘요.',
   'Culture made each turn: 1 per 8 cities, printing, cultural centers (2 each); broadcasting and the internet raise it by half each. Culture steadies the nation and impresses other nations.':
@@ -1274,7 +1277,6 @@ Object.assign(KO, {
   'This resolution is an insult to our nation. We reject it.': '이 결의안은 우리나라에 대한 모욕입니다. 거부합니다.',
   'We would be honored to host the world.': '세계를 맞이하게 된다면 영광이겠습니다.',
   // arts
-  'Arts': '예술',
   'Commission great works: each adds culture every turn, draws tourists (money, more in peacetime) and raises your influence in the World Assembly. One a turn; each costs 15% more than the last.': '걸작을 의뢰하세요: 하나마다 매 턴 문화가 늘고, 관광객이 와서 자금을 벌어요(평화로울수록 더 많이). 세계 총회에서 영향력도 올라요. 한 턴에 하나, 매번 15%씩 비싸져요.',
   'Great works': '걸작', 'Tourism': '관광', 'Commission': '의뢰', 'Your collection': '소장품',
   'Money a turn from visitors (in starting prices). Sanctions stop it; war halves it.': '관광객이 매 턴 가져오는 자금(시작 물가 기준). 제재받으면 끊기고 전쟁 중이면 줄어요.',

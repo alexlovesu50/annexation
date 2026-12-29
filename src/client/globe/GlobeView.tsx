@@ -116,7 +116,6 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
 
   useEffect(() => { const g = scene.current; g?.setSelected(selected); if (g && g.tagged !== null && g.tagged !== selected) g.setTag(null); }, [selected]);
   // the kind of building looked up in the Nation tab
-  useEffect(() => { const h = (e: Event) => scene.current?.setPins((e as CustomEvent<({ tile: number; text: string } & Hit)[]>).detail); window.addEventListener('annex:pins', h); return () => window.removeEventListener('annex:pins', h); }, []);
   // place names, sharp at any zoom (land only; more show up as you zoom in)
   useEffect(() => {
     scene.current?.setLabels(TILES.filter((t) => t.kind === 'land').map((t) => { const p = placeParts(t.name); return { tile: t.id, text: p.main, sub: p.sub }; }));

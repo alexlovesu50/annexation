@@ -201,13 +201,12 @@ export class GlobeScene {
     el.className = 'gpin' + (tag === undefined ? '' : ' tag'); el.textContent = text; el.style.visibility = 'hidden';
     this.labelHost.appendChild(el); this.pins.push({ el, at, tag });
   }
-  private unpin(tags: boolean) { this.pins = this.pins.filter((p) => { if ((p.tag !== undefined) !== tags) return true; p.el.remove(); return false; }); }
   private spot(tile: number, h: Hit) { const at = this.built.get(`${tile}:${h.kind}:${h.design ?? ''}`) ?? tileVec(tile); return at.clone().multiplyScalar(1.012); }
-  setPins(list: ({ tile: number; text: string } & Hit)[]) { this.unpin(false); for (const x of list) this.pin(x.text, this.spot(x.tile, x)); }
+
   /** Name what was tapped, for a few seconds. */
   setTag(tile: number | null, text = '', hit?: Hit) {
     if (tile !== null && !hit) return;
-    if (tile === null || this.pins.some((p) => p.tag !== undefined)) this.unpin(true);
+    if (tile === null || this.pins.length) { for (const p of this.pins) p.el.remove(); this.pins = []; }
     if (tile === null || !hit) return;
     this.pin(text, this.spot(tile, hit), tile);
     const el = this.pins.at(-1)!.el; el.addEventListener('animationend', () => { this.pins = this.pins.filter((p) => p.el !== el); el.remove(); });

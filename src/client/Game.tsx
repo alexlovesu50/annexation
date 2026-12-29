@@ -45,7 +45,7 @@ import { SpaceSection, SpaceTilePanel } from './SpacePanel';
 import { compact, Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey, why } from './help';
 import { Icon, type IconName } from './ui-icons';
 import { DOMAINS, DomainTag } from './DomainTag';
-import { HOLD_TITLE, HoldingsHere, HoldingsPanel } from './HoldingsPanel';
+import { HoldingsHere } from './HoldingsPanel';
 import type { Hit } from './holdings';
 import { PATHS } from '../shared/paths';
 import { coveredBy } from '../shared/engine/space';
@@ -81,6 +81,13 @@ import { sessionOpen } from '../shared/engine/assembly';
 import { has, unitCost } from '../shared/tech';
 import { CULTURAL_COST, canBuildCultural } from '../shared/engine/finance';
 import { AEGIS_HULLS } from '../shared/engine/airdefense';
+
+/** Aircraft that will be lost unless they land. */
+const DOOMED = {
+  why: ['They are lost at the end of the turn unless they land in friendly territory or on one of your carriers.', '우호 영토나 내 항공모함에 내리지 못하면 이번 턴이 끝날 때 잃어요.', 'Если они не сядут на дружественной территории или на ваш авианосец, в конце хода вы их потеряете.', '若不降落在友方领土或你的航母上，本回合结束时将失去它们。'],
+  whyF: ['They are lost at the end of the turn unless they land in friendly territory or on one of your carriers. The territory they just fought in does not count.', '우호 영토나 내 항공모함에 내리지 못하면 이번 턴이 끝날 때 잃어요. 방금 싸운 영토에는 내릴 수 없어요.', 'Если они не сядут на дружественной территории или на ваш авианосец, в конце хода вы их потеряете. Территория, где они только что сражались, не подходит.', '若不降落在友方领土或你的航母上，本回合结束时将失去它们。刚交战过的地区不能降落。'],
+  left: ['{n} moves left', '이동력 {n} 남음', 'осталось ходов: {n}', '剩余移动力 {n}'],
+} satisfies Record<string, M>;
 
 const PHASE_LABEL: Record<GameState['phase'], string> = {
   lobby: 'Lobby', setup_resources: 'Setup · Strategic resources', setup_capitals: 'Setup · Capitals', setup_cities: 'Setup · Cities',
@@ -481,7 +488,6 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             <button className={'small' + (mode === 'diplomacy' ? ' on' : '')} onClick={(e) => wipe(e, () => setMode(mode === 'diplomacy' ? 'political' : 'diplomacy'))}>{mode === 'diplomacy' ? <>🏳 {'Political view'}</> : <>🕊 {'Diplomatic map'}</>}</button>
             <button className={'small' + (mode === 'air' ? ' on' : '')} data-tip="Who holds the skies: fighters, bombers, air defence and airbases, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'air' ? 'political' : 'air'))}>✈ {'Air control'}</button>
             <button className={'small' + (mode === 'sea' ? ' on' : '')} data-tip="Who holds the seas: warships, submarines and carriers, from the forces you can see." onClick={(e) => wipe(e, () => setMode(mode === 'sea' ? 'political' : 'sea'))}>⚓ {'Sea control'}</button>
-            <button className="small" onClick={() => { setCtlOpen(false); goTo({ tab: 'nation', el: '.section.holdings' }); }} data-notr>🏗 {say(HOLD_TITLE)}</button>
             </div>}
           </div>
           <div className="legend">
@@ -554,6 +560,7 @@ function needsMe(s: GameState, b: GameState['battles'][number], me: string) {
   const actor = (o: string) => b.controller?.[o] ?? o;
   if (b.stage === 'peace') return me === b.attacker || me === b.defender;
   if (b.stage === 'setup') return [b.attacker, b.defender].some((o) => actor(o) === me && !b.setupDone.includes(o));
+  if (b.stage === 'fight' && b.wego) return [b.attacker, b.defender].some((o) => actor(o) === me);   // both sides give orders at once
   if (b.stage === 'fight') return actor(b.turn === 'A' ? b.attacker : b.defender) === me;
   return false;
 }
@@ -682,9 +689,8 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
       && !(u.carriedBy && s.units[u.carriedBy]?.type === 'carrier')
       && !(isLand(u.tile) && isFriendlyTile(s, u.tile, p.id) && !(u.fought && foughtTiles.has(u.tile))));
     if (doomed.length) parts.push(<div key="air" className="section" style={{ borderColor: 'var(--danger)' }}><h3>⚠ Aircraft without a landing spot</h3>
-      <p style={{ margin: 0, fontSize: 13 }}>These will be lost at the end of the turn unless they land on a friendly land tile or one of your carriers
-        {foughtTiles.size ? ' (not the tile they just fought in)' : ''}:</p>
-      {doomed.map((u) => <span key={u.id} style={{ fontSize: 13 }}>{UNITS[u.type].name} in {TILES[u.tile].name} · {movesLeft(u)} mp left</span>)}
+      <p style={{ margin: 0, fontSize: 13 }} data-notr>{say(foughtTiles.size ? DOOMED.whyF : DOOMED.why)}</p>
+      {doomed.map((u) => <span key={u.id} style={{ fontSize: 13 }}><span>{UNITS[u.type].name}</span> · <span>{TILES[u.tile].name}</span> · <span data-notr>{say(DOOMED.left, { n: movesLeft(u) })}</span></span>)}
     </div>);
   }
   if (s.phase === 'econ_upkeep' && mayAct) {
@@ -1070,20 +1076,18 @@ function NationPanel({ s, p }: { s: GameState; p: Player }) {
   const cap = capitalLocation(s, p);
   return (
     <>
-      <div className="section"><h3><span className="swatch" style={{ background: p.color }} /><span className={p.founder ? 'foundername' : ''}>{p.name}</span><NameBadges p={p} size={20} full /></h3>
+      <StatePanel s={s} p={p} head={<><span className="swatch" style={{ background: p.color }} /><span className={p.founder ? 'foundername' : ''}>{p.name}</span><NameBadges p={p} size={20} full /></>}>
         <span className="iconline"><Icon n="flag" /> Capital: {cap !== null ? TILES[cap].name : '—'}{p.capitalGeneral ? ' (floating on a general)' : ''}</span>
         {(() => { const b = upkeepBill(s, p.id); return <span className="iconline" data-tip={HELP.upkeep}><Icon n="upkeep" /> {'Upkeep next turn'}: <b data-notr>{b.dev}</b> <Icon n="dev" size={13} />
           {b.fuel > 0 && <span data-tip="Fuel the units burn each turn, taken from your oil. What you lack is imported at the world oil price and paid in money."> · ⛽ <b data-notr>{b.fuel}</b> <Icon n="oil" size={13} /> {'fuel'}{b.short > 0 && <span className="warnv"> ({'Fuel short'} <span data-notr>{b.short}</span>, {'imported for'} <span data-notr>{b.importDev}</span>)</span>}</span>}</span>; })()}
         {(p.warDebt ?? 0) > 0 && <span className="iconline" style={{ color: '#ffb4a2' }}>{`${p.warDebt} money owed for combat supplies: taken from next turn's income.`}</span>}
         {p.lastWarCost && <span className="iconline muted" style={{ fontSize: 12 }} data-tip="Units that fought (battles, raids, interceptions) use up ammunition, fuel and rations, charged at the end of the turn. Missing resources are paid in money (2 each).">{`Last turn's fighting (${p.lastWarCost.units} units): ${(['grain', 'iron', 'oil'] as const).filter((k) => p.lastWarCost![k]).map((k) => `${p.lastWarCost![k]} ${k}`).join(', ')}${p.lastWarCost.dev ? ` + ${p.lastWarCost.dev} money` : ''}`}</span>}
         {p.pendingDevLoss > 0 && <span className="iconline" style={{ color: '#ff8a80' }}><Icon n="missile" /> Bombing will cost {p.pendingDevLoss} money next turn</span>}
-      </div>
-      <StatePanel s={s} p={p} />
+      </StatePanel>
+      <VictoryPanel s={s} p={p} />
+      <PathPanel s={s} p={p} />
       <SocietyPanel s={s} p={p} />
       <LeaderPanel s={s} p={p} />
-      <PathPanel s={s} p={p} />
-      <VictoryPanel s={s} p={p} />
-      <HoldingsPanel s={s} p={p} />
       <Arts s={s} p={p} buying={s.phase === 'econ_purchase'} />
     </>
   );

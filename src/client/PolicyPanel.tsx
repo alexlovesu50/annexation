@@ -4,7 +4,7 @@ import { EnergyPanel } from './SocietyPanels';
 import { Stepper } from './Amount';
 import { BankLevers, BondDesk, GoldDesk } from './MoneyDesk';
 import { RateSlider } from './RateSlider';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { GameState, Player } from '../shared/types';
 import { TECH, TECH_FIELDS, TECH_BY_ID, canResearch, has, inResearch, researchChance, researchCost, researchSlots, type TechId } from '../shared/tech';
 import {
@@ -54,12 +54,14 @@ export function SciencePanel({ s, p }: { s: GameState; p: Player }) {
 }
 
 /** Nation tab: how the country is doing (stability, prices, culture). */
-export function StatePanel({ s, p }: { s: GameState; p: Player }) {
+/** The nation at a glance: its name, its capital and upkeep, and how it is doing. */
+export function StatePanel({ s, p, head, children }: { s: GameState; p: Player; head: ReactNode; children: ReactNode }) {
   const st = stabilityOf(p);
   const f = finOf(p);
   return (
     <div className="section">
-      <h3><Icon n="nation" size={14} />State of the nation</h3>
+      <h3>{head}</h3>
+      {children}
       <div className="kv">
         <span data-tip="Public order 0-100. Falls when cities are lost, on default, with extreme interest rates or a floating capital; culture and victories raise it. Below 50 it cuts income; it also moves bond yields.">Stability</span>
         <b style={{ color: st >= 60 ? 'var(--ok, #4ade80)' : st >= 40 ? '#facc15' : '#f87171' }}>{st}</b>
@@ -134,8 +136,8 @@ export function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolea
   const design = nextDesign(p, want), site = landmarkSite(s, p, at);
   const sites = s.tiles.map((_, i) => i).filter((i) => landmarkSite(s, p, i) === i);
   return (
-    <div className="section">
-      <h3><Icon n="art" size={14} />Arts</h3>
+    <div className="section culture">
+      <h3><Icon n="art" size={14} />Culture</h3>
       <Info text="Commission great works (landmarks stand on the globe): each adds culture every turn, draws tourists (money, more in peacetime) and raises your influence in the World Assembly. One a turn; each costs 15% more than the last." />
       {works.length > 0 && <div className="kv" style={{ fontSize: 12.5 }}>
         <span>Great works</span><b>{works.length}</b>

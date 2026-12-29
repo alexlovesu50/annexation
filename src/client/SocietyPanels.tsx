@@ -50,6 +50,22 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
   const hist = q.hist ?? [];
   return (
     <>
+      <div className="section people">
+        <h3><Icon n="people" size={14} />{'Population'}</h3>
+        <Info text="People work: income rises and falls with the working-age population. Births fall as the country ages; migrants arrive where incomes are higher and life is calm, and are mostly of working age. Too many newcomers at once (over 10-15% born abroad) strain stability and opinion, more so under a right-wing government. War and hunger drive refugees out." />
+        <div className="kv">
+          <Row k="Population" v={`${q.pop.toFixed(1)} M`} />
+          <Row k="Working age" v={`${labour(q).toFixed(1)} M`} tip="Income follows this against where you started" />
+          <Row k="Aged 65+" v={`${(q.old * 100).toFixed(1)}%`} warn={q.old > 0.2} />
+          <Row k="Births" v={`${q.births.toFixed(1)}‰`} tip="Per 1000 people a year" />
+          <Row k="Born abroad" v={`${(q.foreign * 100).toFixed(1)}%`} warn={q.foreign > 0.15} />
+          <Row k="Migrants last turn" v={`${q.migrants >= 0 ? '+' : ''}${(q.migrants * 1000).toFixed(0)}k`} />
+        </div>
+        <Glide className="seg">{(['open', 'managed', 'closed'] as MigrationPolicy[]).map((m) => (
+          <button key={m} className={q.immigration === m ? 'on' : ''} disabled={!econ(s)} data-why={'Only during the economy phase'} onClick={() => act({ t: 'setImmigration', policy: m })}>
+            {m === 'open' ? '🚪' : m === 'managed' ? '🛂' : '🚫'} {m === 'open' ? 'Open borders' : m === 'managed' ? 'Managed' : 'Closed'}</button>))}</Glide>
+        <Ranks p={p} />
+      </div>
       <div className="section soc">
         <h3><Icon n="vote" size={14} />{'Public opinion'}</h3>
         {s.settings.outTurns ? <span data-notr><Info text={say(VOTE.info, { n: s.settings.outTurns, e: electionEvery(s) })} /></span>
@@ -72,22 +88,6 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
         <div className="fin-row"><span data-tip="High: free debate and culture, but above 85 the press can whip up the public (a media frenzy costs stability). Low (under 40): state media lift approval; under 25 elections are staged. Every cut shakes the country by how big it is, and the shock lingers a few turns.">{'Press freedom'}</span>
           <Stepper label="Press freedom" max={100} step={5} value={press} onChange={setPress} />
           <button className="small" disabled={!econ(s) || press === q.press} data-why={why([!econ(s), 'Only during the economy phase'], [press === q.press, 'Nothing changed yet'])} onClick={() => act({ t: 'setPress', level: press })}>{'Set'}</button></div>
-      </div>
-      <div className="section soc">
-        <h3><Icon n="people" size={14} />{'Population'}</h3>
-        <Info text="People work: income rises and falls with the working-age population. Births fall as the country ages; migrants arrive where incomes are higher and life is calm, and are mostly of working age. Too many newcomers at once (over 10-15% born abroad) strain stability and opinion, more so under a right-wing government. War and hunger drive refugees out." />
-        <div className="kv">
-          <Row k="Population" v={`${q.pop.toFixed(1)} M`} />
-          <Row k="Working age" v={`${labour(q).toFixed(1)} M`} tip="Income follows this against where you started" />
-          <Row k="Aged 65+" v={`${(q.old * 100).toFixed(1)}%`} warn={q.old > 0.2} />
-          <Row k="Births" v={`${q.births.toFixed(1)}‰`} tip="Per 1000 people a year" />
-          <Row k="Born abroad" v={`${(q.foreign * 100).toFixed(1)}%`} warn={q.foreign > 0.15} />
-          <Row k="Migrants last turn" v={`${q.migrants >= 0 ? '+' : ''}${(q.migrants * 1000).toFixed(0)}k`} />
-        </div>
-        <Glide className="seg">{(['open', 'managed', 'closed'] as MigrationPolicy[]).map((m) => (
-          <button key={m} className={q.immigration === m ? 'on' : ''} disabled={!econ(s)} data-why={'Only during the economy phase'} onClick={() => act({ t: 'setImmigration', policy: m })}>
-            {m === 'open' ? '🚪' : m === 'managed' ? '🛂' : '🚫'} {m === 'open' ? 'Open borders' : m === 'managed' ? 'Managed' : 'Closed'}</button>))}</Glide>
-        <Ranks p={p} />
       </div>
     </>
   );
