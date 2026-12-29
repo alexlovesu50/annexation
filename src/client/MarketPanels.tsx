@@ -1,5 +1,6 @@
 // Sector stock markets and the government bond auction (Economy tab).
-import { NumInput } from './NumInput';
+import { Stepper } from './Amount';
+import { say, type M } from './guide/say';
 import { useState } from 'react';
 import type { GameState, Player, Sector } from '../shared/types';
 import { bondAuction, bondHoldings, foreignHeld, holdingValue, yieldParts } from '../shared/engine/finance';
@@ -50,7 +51,7 @@ export function SectorMarkets({ s, p, buying }: { s: GameState; p: Player; buyin
           );
         })}
       </div>
-      {canTrade && <div className="fin-row"><span>{'Invest per click'}</span><NumInput min={0.5} max={1000} step={0.5} value={amt} onChange={setAmt} /></div>}
+      {canTrade && <div className="fin-row"><span>{'Invest per click'}</span><Stepper label="Invest per click" min={0.5} max={1000} decimals={1} value={amt} onChange={setAmt} /></div>}
     </div>
   );
 }
@@ -94,6 +95,7 @@ export function BondAuctionView({ s, p, amount }: { s: GameState; p: Player; amo
 }
 const Frag3 = ({ a, b, c }: { a: React.ReactNode; b: number; c: string }) => <><span>{a}</span><span>{b}</span><span>{c}</span></>;
 
+const BID = { most: ['At most a turn', '턴마다 최대', 'Не больше за ход', '每回合最多'], least: ['Yield at least', '최소 이율', 'Доходность от', '最低收益率'], start: ['Place standing order', '자동 매수 걸기', 'Поставить заявку', '设置自动买入'], change: ['Change order', '주문 바꾸기', 'Изменить заявку', '修改委托'], stop: ['Stop', '그만두기', 'Отменить', '停止'] } satisfies Record<string, M>;
 /** Who holds your debt, your standing order for others' bonds, and the foreign bonds you own. */
 export function BondBook({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
   const f = p.fin!;
@@ -110,14 +112,15 @@ export function BondBook({ s, p, buying }: { s: GameState; p: Player; buying: bo
         <span className="muted">{'Who holds your debt'}: </span>
         {'Home'} {Math.round((total - foreign) * 10) / 10}{Object.entries(abroad).map(([id, a]) => <span key={id}> · <span className="swatch" style={{ background: colorOf(s, id) }} /> {nameOf(s, id)} {Math.round(a * 10) / 10}</span>)}
       </div>}
-      <div className="fin-row" data-tip="A standing order: whenever another nation sells bonds, buy up to this much a turn if they pay at least this yield. Bots bid on their own.">
-        <span>{'Buy others\' bonds'}</span>
-        <NumInput min={0} max={1000} step={1} value={budget} onChange={setBudget} style={{ width: 52 }} />
-        <span className="muted">{'/turn at ≥'}</span>
-        <NumInput min={0} max={30} step={0.25} decimals={2} value={minY} onChange={setMinY} style={{ width: 52 }} />
-        <span className="muted">%</span>
-        <button className="small" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'setBondBid', budget, minYield: minY })}>{f.bondBid ? 'Update' : 'Set'}</button>
-        {f.bondBid && <button className="small" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'setBondBid', budget: 0, minYield: 0 })}>✕</button>}
+      <div className="lever" data-tip="A standing order: whenever another nation sells bonds, buy up to this much a turn if they pay at least this yield. Bots bid on their own."><b>{'Buy others\' bonds'}</b>
+        <div className="levertwo" data-notr>
+          <span><small>{say(BID.most)}</small><Stepper label={say(BID.most)} max={1000} value={budget} onChange={setBudget} /></span>
+          <span><small>{say(BID.least)}</small><Stepper label={say(BID.least)} unit="%" max={30} step={0.25} decimals={2} value={minY} onChange={setMinY} /></span>
+        </div>
+        <div className="leverbtns">
+          {f.bondBid && <button disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'setBondBid', budget: 0, minYield: 0 })} data-notr>{say(BID.stop)}</button>}
+          <button disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'setBondBid', budget, minYield: minY })} data-notr>{say(f.bondBid ? BID.change : BID.start)}</button>
+        </div>
       </div>
       {f.bondBid && <div className="muted" style={{ fontSize: 11.5 }}>{'Standing order'}: {f.bondBid.budget}/{'turn'} · ≥{f.bondBid.minYield}%</div>}
       {mine.length > 0 && <div className="bondlist">

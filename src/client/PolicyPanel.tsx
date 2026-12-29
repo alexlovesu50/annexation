@@ -1,13 +1,14 @@
 /** Nation status, economy (treasury, banks, markets) and science panels. */
 import { Check, Glide } from './motion';
 import { EnergyPanel } from './SocietyPanels';
-import { NumInput } from './NumInput';
+import { Stepper } from './Amount';
+import { BankLevers, BondDesk, GoldDesk } from './MoneyDesk';
 import { RateSlider } from './RateSlider';
 import { useState } from 'react';
 import type { GameState, Player } from '../shared/types';
 import { TECH, TECH_FIELDS, TECH_BY_ID, canResearch, has, inResearch, researchChance, researchCost, researchSlots, type TechId } from '../shared/tech';
 import {
-  BOND_TERM, INFLATION_TARGET, TURNS_PER_YEAR, coupon, culturePerTurn, debtOf, defaulted, finOf, goldPriceFor, holdingValue, inflationDrivers,
+  INFLATION_TARGET, culturePerTurn, debtOf, defaulted, finOf, goldPriceFor, holdingValue, inflationDrivers,
   marketIndex, stabilityOf, yieldQuote,
 } from '../shared/engine/finance';
 import { ART, ART_ORDER, artCost, tourismOf } from '../shared/engine/worldrules';
@@ -20,7 +21,7 @@ import { InRange, missileOfTech } from './MissilePanel';
 import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
-import { BondAuctionView, BondBook, SectorMarkets } from './MarketPanels';
+import { BondBook, SectorMarkets } from './MarketPanels';
 import { BankPanel } from './BankPanel';
 import { TaxPanel } from './TaxPanel';
 import { StepNote } from './Pebbles';
@@ -213,35 +214,18 @@ export function RushNote({ p }: { p: Player }) {
 
 function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
   const f = finOf(p);
-  const [amt, setAmt] = useState(10);
-  const [tonnes, setTonnes] = useState(1);
-  const [sup, setSup] = useState(5);
-  const [qe, setQe] = useState(5);
   if (!has(p, 'banking')) return (
     <div className="section"><h3><Icon n="treasury" size={14} />Treasury</h3>
       <Cash p={p} />
       <span className="muted" style={{ fontSize: 13 }}>Research Banking to issue government bonds and to hold gold, which inflation does not eat.</span></div>
   );
-  const quote = yieldQuote(s, p, amt);
   const debt = debtOf(p);
   const goldPx = goldPriceFor(s, p);
   const others = s.players.filter((x) => !x.isIndependent && x.alive);
   return (<>
     <div className="section"><h3><Icon n="dev" size={14} />Cash</h3><Cash p={p} /></div>
-    <div className="section golddesk">
-      <h3><Icon n="treasury" size={14} />{'Buy & sell gold'}</h3>
-      <div className="kv">
-        <span>{'You hold'}</span><b>{f.gold} t</b>
-        <span>{'Price'}</span><b>{goldPx} <small className="muted">{'per tonne'}</small></b>
-      </div>
-      <div className="fin-row">
-        <span>{'Tonnes'}</span>
-        <NumInput min={0.1} max={1000} step={0.1} value={tonnes} onChange={setTonnes} />
-        <span className="muted">t</span>
-        <button className="small" disabled={!buying || p.res.dev < r1(goldPx * tonnes * 1.01)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < r1(goldPx * tonnes * 1.01), 'Not enough money'])} onClick={() => act({ t: 'tradeGold', tonnes })}>{`Buy (${r1(goldPx * tonnes * 1.01)})`}</button>
-        <button className="small" disabled={!buying || f.gold < tonnes} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [f.gold < tonnes, 'You do not hold that much gold'])} onClick={() => act({ t: 'tradeGold', tonnes: -tonnes })}>{`Sell (${r1(goldPx * tonnes * 0.99)})`}</button>
-      </div>
-    </div>
+    <GoldDesk s={s} p={p} buying={buying} />
+    <BondDesk s={s} p={p} buying={buying} />
     <div className="section">
       <h3><Icon n="treasury" size={14} />Treasury</h3>
       <div className="kv">
@@ -252,18 +236,9 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         <b>{f.gold} t <small className="muted">{`· ${goldPx} per tonne`}</small></b>
       </div>
       {defaulted(s, p) && <div className="landbad">{`In default: no lending until turn ${f.defaultedUntil}.`}</div>}
-
-      <div className="fin-row">
-        <span>Issue bonds</span>
-        <NumInput min={0.5} max={500} step={0.5} value={amt} onChange={setAmt} />
-        <span className="muted">{`at ${quote}%/yr · pays ${coupon(amt, quote)}/turn for ${BOND_TERM / TURNS_PER_YEAR} years`}</span>
-        <button className="small" disabled={!buying || defaulted(s, p)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [defaulted(s, p), 'Your nation is in default'])} onClick={() => act({ t: 'issueBonds', amount: amt })}>Issue</button>
-      </div>
-      {!defaulted(s, p) && <BondAuctionView s={s} p={p} amount={amt} />}
-      <Info text="Borrowed money can build (which heats prices), steady your markets, or be invested abroad." />
       {f.bonds.length > 0 && <div className="bondlist">
         {f.bonds.map((b) => (
-          <div key={b.id} className="row" style={{ gap: 6, fontSize: 12.5 }}>
+          <div key={b.id} className="row" style={{ gap: 6, fontSize: 13 }}>
             <span className="grow">{`${b.amount} at ${b.rate}% · due turn ${b.due}`}{b.held ? <small className="muted"> 🌐</small> : null}</span>
             <button className="small" disabled={!buying || p.res.dev < b.amount} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < b.amount, 'Not enough money'])} onClick={() => act({ t: 'repayBond', bondId: b.id })}>Repay</button>
           </div>))}
@@ -276,19 +251,7 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
         <RateSlider value={f.policyRate} disabled={!buying} onSet={(rate) => act({ t: 'setPolicyRate', rate })}
           tip="Higher rates cool inflation and strengthen the currency but slow income (-1.5% per point above 3%). Lower rates speed income but heat prices and weaken the currency. Rates far from 3% unsettle the public." />
       ) : <div className="muted" style={{ fontSize: 12 }}>Research a Central Bank to set the policy interest rate.</div>}
-      {has(p, 'central_bank') && <>
-        <div className="fin-row" data-tip="Spend money backing the credit market. Bond yields fall while it lasts (it fades by half each turn) and the public is calmer.">
-          <span>Credit support</span>
-          <NumInput min={0.5} max={1000} step={0.5} value={sup} onChange={setSup} />
-          <span className="muted">{(f.creditSupport ?? 0) > 0 ? `active ${f.creditSupport}` : ''}</span>
-          <button className="small" disabled={!buying || p.res.dev < sup} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < sup, 'Not enough money'])} onClick={() => act({ t: 'creditSupport', dev: sup })}>Support</button>
-        </div>
-        <div className="fin-row" data-tip="The central bank buys back government bonds with newly created money. Debt and interest fall at once, but inflation rises and the currency weakens. At most half a turn's output each turn.">
-          <span>Bond buyback (QE)</span>
-          <NumInput min={0.5} max={1000} step={0.5} value={qe} onChange={setQe} />
-          <button className="small" disabled={!buying || debt < qe} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [debt < qe, 'Your debt is smaller than that'])} onClick={() => act({ t: 'quantitativeEasing', amount: qe })}>Buy back</button>
-        </div>
-      </>}
+      {has(p, 'central_bank') && <BankLevers s={s} p={p} buying={buying} />}
 
     </div>
   </>);
@@ -368,7 +331,7 @@ function StockTable({ s, p, buying }: { s: GameState; p: Player; buying: boolean
           </tbody>
         </table>
         {has(p, 'stock_exchange')
-          ? <div className="fin-row"><span>Invest per click</span><NumInput min={0.5} max={1000} step={0.5} value={inv} onChange={setInv} /></div>
+          ? <div className="fin-row"><span>Invest per click</span><Stepper label="Invest per click" min={0.5} max={1000} decimals={1} value={inv} onChange={setInv} /></div>
           : <div className="muted" style={{ fontSize: 12 }}>Research a Stock Exchange to buy shares. Markets rise with growth and stability, and crash with lost cities and default.</div>}
         {has(p, 'stock_exchange') && <Info text={"Big orders move a market: buying lifts it, selling pushes it down. Foreign shares are priced in their currency."} />}
     </div>

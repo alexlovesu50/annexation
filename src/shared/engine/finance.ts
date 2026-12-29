@@ -25,7 +25,7 @@ export const CULTURAL_COST = { dev: 14, iron: 1 };
 /** Everyone wants the reserve currency, so it is dear: cheap loans for its issuer, but exports that cost more abroad. */
 export const RESERVE_STRONG = 0.08;
 const TRADE_FEE = 0.01;
-const feeOf = (p: Player) => (onPath(p, 'trade') ? 0 : TRADE_FEE);
+export const feeOf = (p: Player) => (onPath(p, 'trade') ? 0 : TRADE_FEE);
 
 export function finOf(p: Player): Finance {
   p.fin ??= { gdp: 0, prevGdp: 0, bonds: [], policyRate: NEUTRAL_RATE, currency: 100, gold: 0, stocks: {}, issuedThisTurn: 0 };

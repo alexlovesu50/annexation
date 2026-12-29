@@ -497,6 +497,7 @@ export const KO: Record<string, string> = {
   "Approval of the government": "정부 지지율",
   "Governing party": "집권당",
   "You lost the election: a new government runs the nation for now.": "선거에서 져서 지금은 새 정부가 나라를 운영하고 있어요.",
+  "Add something to the offer first": "먼저 제안에 담을 것을 고르세요",
   "Next election": "다음 선거",
   "Turns until the vote": "선거까지 남은 턴",
   "Last election": "지난 선거",

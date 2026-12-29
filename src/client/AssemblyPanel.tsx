@@ -1,7 +1,7 @@
 /** Diplomacy tab: the World Assembly (agenda, votes, speeches, resolutions in force), the state of the world
  *  (pollution, epidemics) and relations with each nation (embassies, aid, denunciations). */
 import { Talks } from './Talks';
-import { NumInput } from './NumInput';
+import { Stepper } from './Amount';
 import { useState } from 'react';
 import type { GameState, Player, Proposal, ResolutionKind, Vote } from '../shared/types';
 import { accordGain, COUNCIL_FROM, SESSION_EVERY, councilOf, embassyCost, nextSession, sessionOpen, strikesOf, tally } from '../shared/engine/assembly';
@@ -230,7 +230,7 @@ function Relations({ s, p }: { s: GameState; p: Player }) {
           })}
         </tbody>
       </table>
-      <div className="fin-row"><span>Aid per click</span><NumInput min={0.5} max={1000} step={0.5} value={aid} onChange={setAid} /></div>
+      <div className="fin-row"><span>Aid per click</span><Stepper label="Aid per click" min={0.5} max={1000} decimals={1} value={aid} onChange={setAid} /></div>
       {!buying && <div className="muted" style={{ fontSize: 12 }}>Embassies, aid and denunciations happen in the purchasing step.</div>}
     </div>
   );

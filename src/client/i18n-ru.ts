@@ -696,6 +696,7 @@ export const WORDS: Record<string, string> = {
   "Approval of the government": "Одобрение правительства",
   "Governing party": "Правящая партия",
   "You lost the election: a new government runs the nation for now.": "Вы проиграли выборы: страной пока правит новая власть.",
+  "Add something to the offer first": "Сначала добавьте что-нибудь в предложение",
   "Next election": "Следующие выборы",
   "Turns until the vote": "Ходов до голосования",
   "Last election": "Прошлые выборы",

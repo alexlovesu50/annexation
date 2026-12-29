@@ -7,7 +7,7 @@ import type { CrisisKind, GameState, MigrationPolicy, Player, PlantKind, SpyOp }
 import { act } from './net';
 import { Icon, Info } from './ui-icons';
 import { Lines, ShareBar } from './charts';
-import { NumInput } from './NumInput';
+import { Stepper } from './Amount';
 import { has } from '../shared/tech';
 import { SKINS, facesOf, folkOf } from '../shared/people';
 import { activeHumans, priceOf } from '../shared/engine/helpers';
@@ -17,7 +17,6 @@ import { diploMarks, greatPower, hegemony, holdOf, OWN_ROADS, victoryProgress } 
 import { walked } from '../shared/paths';
 import { PathMarks } from './PathPanel';
 import { OPS, OPS_PER_TURN, cyberCost, opBlock, opChance } from '../shared/engine/intel';
-import { MAX_TARIFF, tariffOn } from '../shared/engine/trade';
 import { OIL_BASE, PLANTS, capacityOf, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
 import { CRISES } from '../shared/engine/crises';
 import { finOf } from '../shared/engine/finance';
@@ -68,7 +67,7 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
           { id: 'w', label: 'War weariness', color: '#f87171', pts: hist.map((h) => h.weariness) },
         ]} />}
         <div className="fin-row"><span data-tip="High: free debate and culture, but above 85 the press can whip up the public (a media frenzy costs stability). Low (under 40): state media lift approval; under 25 elections are staged. Every cut shakes the country by how big it is, and the shock lingers a few turns.">{'Press freedom'}</span>
-          <NumInput min={0} max={100} step={5} decimals={0} value={press} onChange={setPress} />
+          <Stepper label="Press freedom" max={100} step={5} value={press} onChange={setPress} />
           <button className="small" disabled={!econ(s) || press === q.press} data-why={why([!econ(s), 'Only during the economy phase'], [press === q.press, 'Nothing changed yet'])} onClick={() => act({ t: 'setPress', level: press })}>{'Set'}</button></div>
       </div>
       <div className="section soc">
@@ -257,10 +256,8 @@ export function Dossier({ s, p, nation }: { s: GameState; p: Player; nation: str
 }
 
 // ---------- Trade tab ----------
-export function TradeBalance({ s, p }: { s: GameState; p: Player }) {
+export function TradeBalance({ p }: { p: Player }) {
   const f = finOf(p), t = f.trade;
-  const others = activeHumans(s).filter((x) => x.id !== p.id);
-  const [rates, setRates] = useState<Record<string, number>>(() => Object.fromEntries(others.map((o) => [o.id, tariffOn(p, o.id)])));
   const hist = f.tradeHist ?? [];
   return (
     <div className="section trade">
@@ -277,20 +274,6 @@ export function TradeBalance({ s, p }: { s: GameState; p: Player }) {
         { id: 'x', label: 'Exports', color: '#4ade80', pts: hist.map((h) => h.x) },
         { id: 'm', label: 'Imports', color: '#f87171', pts: hist.map((h) => h.m) },
       ]} />}
-      <table className="mkt duty">
-        <thead><tr><th /><th>{'Exports'}</th><th>{'Imports'}</th><th data-tip="Your tariff on their goods / theirs on yours">{'Tariff'}</th><th /></tr></thead>
-        <tbody>{others.map((o) => {
-          const pr = t?.partners[o.id];
-          return (
-            <tr key={o.id}>
-              <td><span className="swatch" style={{ background: o.color }} /> {o.name}</td>
-              <td>{pr ? pr.x.toFixed(1) : '—'}</td><td>{pr ? pr.m.toFixed(1) : '—'}</td>
-              <td><NumInput min={0} max={MAX_TARIFF} step={5} decimals={0} value={rates[o.id] ?? 0} onChange={(v) => setRates({ ...rates, [o.id]: v })} style={{ width: 52 }} />
-                <small className={tariffOn(o, p.id) ? 'warnv' : 'muted'}> / {tariffOn(o, p.id)}%</small></td>
-              <td><button className="small" disabled={!econ(s) || (rates[o.id] ?? 0) === tariffOn(p, o.id)} data-why={why([!econ(s), 'Only during the economy phase'], [(rates[o.id] ?? 0) === tariffOn(p, o.id), 'Nothing changed yet'])} onClick={() => act({ t: 'setTariff', nation: o.id, rate: rates[o.id] ?? 0 })}>{'Set'}</button></td>
-            </tr>);
-        })}</tbody>
-      </table>
     </div>
   );
 }
@@ -333,7 +316,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
           {e.plants.renewable > 0 && <Row k="Weather for solar & wind" v={`${Math.round(weatherFactor(s, p) * 100)}%`} />}
         </div>
         <div className="fin-row"><span data-tip="Oil kept back; anything above it is offered on the world market">{'Reserve to keep (turns)'}</span>
-          <NumInput min={0} max={20} step={1} decimals={0} value={reserve} onChange={setReserve} />
+          <Stepper label="Reserve to keep (turns)" max={20} value={reserve} onChange={setReserve} />
           <label className="row" style={{ gap: 4, fontSize: 12 }}><input type="checkbox" checked={e.sell} onChange={(x) => act({ t: 'setEnergy', reserveTurns: reserve, sell: x.target.checked })} />{'Sell surplus'}</label>
           <button className="small" disabled={reserve === e.reserveTurns} data-why={'Nothing changed yet'} onClick={() => act({ t: 'setEnergy', reserveTurns: reserve, sell: e.sell })}>{'Set'}</button></div>
         {hist.length >= 2 && <Lines firstTurn={hist[0].turn} height={110} series={[

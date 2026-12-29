@@ -696,6 +696,7 @@ export const WORDS: Record<string, string> = {
   "Approval of the government": "政府支持率",
   "Governing party": "执政党",
   "You lost the election: a new government runs the nation for now.": "你在选举中落败：国家暂由新政府执掌。",
+  "Add something to the offer first": "请先在提议中加入内容",
   "Next election": "下次选举",
   "Turns until the vote": "距投票的回合数",
   "Last election": "上次选举",

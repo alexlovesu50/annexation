@@ -200,3 +200,6 @@ export function TipLayer() {
   const W = 280, x = Math.max(8 + W / 2, Math.min(window.innerWidth - 8 - W / 2, tip.x));
   return <div className={'tipbubble' + (tip.above ? ' above' : '')} style={{ left: x - W / 2, top: tip.y, width: W }}><span>{tip.text}</span></div>;
 }
+
+/** A stock in as few characters as it needs. */
+export const compact = (v: number) => (Math.abs(v) >= 9999 ? Math.round(v / 1000) + 'k' : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));

@@ -1,4 +1,3 @@
-import { NumInput } from './NumInput';
 import { SettingsButton } from './SettingsPanel';
 import { CityValue, ControlNote } from './CityValue';
 import { loadAllMusic, setScene, type Scene } from './music';
@@ -38,7 +37,7 @@ import { MISSILES, missileVictims } from '../shared/engine/missiles';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
 import { SpaceSection, SpaceTilePanel } from './SpacePanel';
-import { Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey, why } from './help';
+import { compact, Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey, why } from './help';
 import { Icon, type IconName } from './ui-icons';
 import { DOMAINS, DomainTag } from './DomainTag';
 import { HOLD_TITLE, HoldingsHere, HoldingsPanel } from './HoldingsPanel';
@@ -54,12 +53,13 @@ import { recordPower } from './charts';
 import { SeaLanes, SeaTile } from './SeaPanel';
 import { ReferendumInbox, ReferendumTile } from './ReferendumPanel';
 import { StepNote } from './Pebbles';
+import { TradeOffer } from './TradeOffer';
+import { Tariffs } from './Tariffs';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { MoveButtons, Pebbles } from './Pebbles';
 import { t as tr } from './i18n';
 import { markSeen, wasSeen } from './seen';
 import { NameBadges } from './end/badges';
-import { explainTrade } from '../shared/bot/personality';
 import { TUTORIALS, Tutorial, muteTips, playedBefore, replayTutorial, type TutId } from './tutorial';
 import { ElenaCard } from './guide/ElenaCard';
 import { OustedCard } from './guide/Ousted';
@@ -68,7 +68,6 @@ import { keep, useKept } from './guide/state';
 import type { Go } from './guide/brief';
 import { useBack } from './back';
 import { PathPanel } from './PathPanel';
-import { fx } from '../shared/engine/finance';
 import { RushNote } from './PolicyPanel';
 import { Arts, EconomyPanel, SciencePanel, StatePanel, type EconView } from './PolicyPanel';
 import { AssemblyPanel } from './AssemblyPanel';
@@ -103,7 +102,6 @@ function toastRoute(text: string): { tab: Tab; el?: string } | null {
   return null;
 }
 /** Short form for the top bar: 1234 → 1.2k, 156.4 → 156, 24.7 stays. */
-const compact = (v: number) => (Math.abs(v) >= 9999 ? Math.round(v / 1000) + 'k' : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
 /** The panel's tabs: Command is about the place you tapped, the next four run the nation, the last is talk. A tab with
  * several pages shows them in a second row and opens on the page used last. */
 const GROUPS: { id: string; icon: IconName; label: string; pages: { tab: Tab; icon: IconName; label: string }[] }[] = [
@@ -518,7 +516,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab === 'economy' && <EconomyPanel s={still} p={p} view={econView} setView={setEconView} />}
             {tab === 'science' && <SciencePanel s={still} p={p} />}
             {tab === 'assembly' && <><ReferendumInbox s={still} p={p} /><AssemblyPanel s={still} p={p} /></>}
-            {tab === 'trade' && <TradePanel s={still} p={p} sel={sel} selUnits={selUnits} />}
+            {tab === 'trade' && <><TradeOffer s={still} p={p} sel={sel} selUnits={selUnits} /><TradeBalance p={p} /><Tariffs s={still} p={p} /><SeaLanes s={still} p={p} /></>}
             </div>
             {tab === 'chat' && (chatView === 'chat' ? <ChatPanel s={s} me={me} /> : <Newspaper s={shown} me={me} />)}
           </div></>}
@@ -1155,95 +1153,6 @@ function OwnForces({ s, p }: { s: GameState; p: Player }) {
         </div>); })}
       <button className="small ug-open" onClick={() => openUnitGuide()} data-notr><Icon n="book" size={13} /> {say(UG.title)}</button>
     </div>
-  );
-}
-
-const TRADED = ['dev', 'grain', 'iron', 'oil', 'uranium'] as const;
-function TradePanel({ s, p, sel, selUnits }: { s: GameState; p: Player; sel: number | null; selUnits: Set<string> }) {
-  const others = s.players.filter((x) => !x.isIndependent && x.alive && x.id !== p.id);
-  const [to, setTo] = useState(others[0]?.id ?? '');
-  const empty = { dev: 0, grain: 0, iron: 0, oil: 0, uranium: 0 };
-  const [give, setGive] = useState({ ...empty });
-  const [take, setTake] = useState({ ...empty });
-  const [giveCities, setGiveCities] = useState(0);
-  const [withUnits, setWithUnits] = useState(false);
-  const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
-  const open = s.phase.startsWith('econ_');
-  const offers = useExit(s.trades, (x) => x.id);
-  const fmt = (b: GameState['trades'][number]['give']) => {
-    const res = TRADED.filter((k) => b.res[k]);
-    return <span className="tradeitems">
-      {res.map((k) => <span key={k} className="iconline" data-notr><Icon n={k} />{compact(b.res[k]!)}</span>)}
-      {b.units.length > 0 && <span>{`${b.units.length} units`}</span>}
-      {b.cities.map((c) => <span key={c.tile}>{`${c.count} cities in ${TILES[c.tile].name}`}</span>)}
-      {!res.length && !b.units.length && !b.cities.length && <span>nothing</span>}
-    </span>;
-  };
-  const send = async () => {
-    const strip = (o: typeof give) => Object.fromEntries(Object.entries(o).filter(([, v]) => v > 0));
-    const ok = await act({
-      t: 'proposeTrade', to,
-      give: { res: strip(give), units: withUnits ? [...selUnits] : [], cities: giveCities && sel !== null ? [{ tile: sel, count: giveCities }] : [] },
-      take: { res: strip(take), units: [], cities: [] },
-    });
-    if (ok) { setGive({ ...empty }); setTake({ ...empty }); setGiveCities(0); setWithUnits(false); }
-  };
-  return (
-    <>
-      {offers.length > 0 && <div className="section"><h3><Icon n="trade" size={14} />Offers</h3>
-        {offers.map(({ item: t, leaving }) => (
-          <Fold key={t.id} leaving={leaving}><div className="col" style={{ fontSize: 13, gap: 4 }}>
-            <span className="offer"><span data-notr>{name(t.from)}</span>{fmt(t.give)}<i aria-hidden>⇄</i><span data-notr>{name(t.to)}</span>{fmt(t.take)}</span>
-            <div className="row">{t.to === p.id ? <><button className="small primary" onClick={() => act({ t: 'respondTrade', tradeId: t.id, accept: true })}>Accept</button>
-              <button className="small" onClick={() => act({ t: 'respondTrade', tradeId: t.id, accept: false })}>Decline</button></>
-              : <button className="small" onClick={() => act({ t: 'cancelTrade', tradeId: t.id })}>Withdraw</button>}</div>
-          </div></Fold>))}
-      </div>}
-      <div className="section"><h3><Icon n="trade" size={14} />New offer</h3>
-        {!open && <StepNote phase="econ_purchase">Trading opens during the economic phase.</StepNote>}
-        <select value={to} onChange={(e) => setTo(e.target.value)}>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
-        {(() => { const o = s.players.find((x) => x.id === to); return o ? <span className="muted iconline theyhold">They hold: {TRADED.map((k) => <span key={k} className="iconline"><Icon n={k} />{compact(o.res[k])}</span>)}</span> : null; })()}
-        <div className="buildgrid">
-          <b style={{ fontSize: 12 }}>You give</b><span />
-          {TRADED.map((k) => <div key={k} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k === 'dev' ? 'money' : k}</span>
-            <NumInput min={0} decimals={k === 'dev' ? 1 : 0} value={give[k]} onChange={(n) => setGive({ ...give, [k]: n })} /></div>)}
-          {sel !== null && (s.tiles[sel].cities[p.id] ?? 0) > 0 && <><span>cities in {TILES[sel].name}</span>
-            <NumInput min={0} max={s.tiles[sel].cities[p.id]} decimals={0} value={giveCities} onChange={setGiveCities} /></>}
-          {selUnits.size > 0 && <><span>{`${selUnits.size} selected units`}</span><input type="checkbox" checked={withUnits} onChange={(e) => setWithUnits(e.target.checked)} /></>}
-          <b style={{ fontSize: 12 }}>You receive</b><span />
-          {TRADED.map((k) => <div key={k + 't'} style={{ display: 'contents' }}><span className="iconline"><Icon n={k} />{k === 'dev' ? 'money' : k}</span>
-            <NumInput min={0} decimals={k === 'dev' ? 1 : 0} value={take[k]} onChange={(n) => setTake({ ...take, [k]: n })} /></div>)}
-        </div>
-        {(() => {
-          const ai = s.players.find((x) => x.id === to && x.isBot);
-          const strip = (o: typeof give) => Object.fromEntries(Object.entries(o).filter(([, v]) => v > 0));
-          const draft = { id: 'draft', from: p.id, to, give: { res: strip(give), units: withUnits ? [...selUnits] : [], cities: giveCities && sel !== null ? [{ tile: sel, count: giveCities }] : [] }, take: { res: strip(take), units: [], cities: [] } };
-          const empty = !Object.keys(draft.give.res).length && !draft.give.units.length && !draft.give.cities.length && !Object.keys(draft.take.res).length;
-          if (!ai || empty) return null;
-          const v = explainTrade(s, ai, draft);
-          return (
-            <div className={'tradeodds ' + (v.accept ? 'yes' : 'no')}>
-              <b>{v.accept ? '✓ ' + ai.name + ' would likely accept' : '✗ ' + ai.name + ' would likely refuse'}</b>
-              {v.reasons.map((r, i) => <span key={i}>{r}</span>)}
-            </div>
-          );
-        })()}
-        <button className="primary" disabled={!open || !to} data-why={why([!to, 'Choose a destination first'])} onClick={send}>Send offer</button>
-        {(() => { const o = s.players.find((x) => x.id === to); return o && (give.dev > 0 || take.dev > 0) ? <small className="muted">{give.dev > 0 && <span>{`Your ${give.dev} is worth ${Math.round(give.dev * fx(p, o) * 10) / 10} in their money.`} </span>}{take.dev > 0 && <span>{`Their ${take.dev} is worth ${Math.round(take.dev * fx(o, p) * 10) / 10} in your money.`}</span>}</small> : null; })()}
-        <details className="more"><summary>How AI nations judge trades</summary>
-          <ul className="tradehelp">
-            <li>Money counts at the exchange rate, and a little more when their treasury runs dry.</li>
-            <li>Each resource is worth 1 to them, up to 2 when they hold less than 20 of it. Uranium is worth 3, units twice their strength, a city 6.</li>
-            <li>Neutral states accept small losses (up to 25%). Opportunists want an even deal. Merchants want 10% profit, expansionists 30%.</li>
-            <li>Dictatorships swing with their mood: generous when cordial, demanding (50% profit) when hostile.</li>
-            <li>Nobody trades with a nation they are about to attack or that attacked them in the last 3 turns, except neutral states. Making peace in chat lifts this.</li>
-            <li>They must actually own what you ask for.</li>
-          </ul>
-        </details>
-      </div>
-      <TradeBalance s={s} p={p} />
-      <SeaLanes s={s} p={p} />
-    </>
   );
 }
 
