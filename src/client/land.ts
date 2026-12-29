@@ -23,7 +23,8 @@ const CALLS: Partial<Record<Bed, { file: string; gain: number; every: [number, n
 const buffers = new Map<string, AudioBuffer | 'coming'>(), used = new Map<string, number>();
 const beds = new Map<Bed, { src: AudioBufferSourceNode; gain: GainNode; level: number; idle: number }>();
 let air: { far: BiquadFilterNode; gain: GainNode; near: number } | null = null;
-let lately: string[] = [], next: Partial<Record<Bed, number>> = {}, heardAt = 0, clock: number | undefined;
+let lately: string[] = [], next: Partial<Record<Bed, number>> = {}, heardAt = 0, clock: number | undefined, sent = false;
+const greeted = new Set<Bed>();   // where the first call since arriving has been heard
 
 function fetchSound(c: AudioContext, file: string): AudioBuffer | null {
   const b = buffers.get(file);
@@ -35,15 +36,16 @@ function fetchSound(c: AudioContext, file: string): AudioBuffer | null {
   return null;
 }
 
-/** One call from somewhere around: the farther off, the softer and duller. */
-function call(c: AudioContext, bed: Bed, out: AudioNode) {
+/** One call from somewhere around: the farther off, the softer and duller. `first`: the greeting on arrival, near enough to be
+ *  noticed, and at sea always a ship's horn. False while its file is still on the way. */
+function call(c: AudioContext, bed: Bed, out: AudioNode, first: boolean): boolean {
   const k = CALLS[bed]!, b = fetchSound(c, k.file);
-  if (!b) return;
-  const free = k.list.filter((x) => !lately.includes(x[0]) || x[0] === 'steps');
+  if (!b) return false;
+  const free = k.list.filter((x) => (!lately.includes(x[0]) || x[0] === 'steps') && !(first && x[0] === 'gull'));
   let at = Math.random() * free.reduce((s, x) => s + x[3], 0);
   const one = free.find((x) => (at -= x[3]) <= 0) ?? free[0];
   lately = [...lately, one[0]].slice(-3);
-  const src = c.createBufferSource(), gain = c.createGain(), dull = c.createBiquadFilter(), pan = c.createStereoPanner(), close = Math.random() ** 1.5, now = c.currentTime, side = Math.random() * 1.7 - 0.85;
+  const src = c.createBufferSource(), gain = c.createGain(), dull = c.createBiquadFilter(), pan = c.createStereoPanner(), close = first ? 0.6 + 0.4 * Math.random() : Math.random() ** 1.5, now = c.currentTime, side = Math.random() * 1.7 - 0.85;
   src.buffer = b; src.playbackRate.value = 0.95 + Math.random() * 0.1;
   gain.gain.value = k.gain * (0.4 + 0.6 * close);
   dull.type = 'lowpass'; dull.frequency.value = 2600 + 9000 * close; dull.Q.value = 0.3;
@@ -52,6 +54,7 @@ function call(c: AudioContext, bed: Bed, out: AudioNode) {
   src.connect(dull).connect(gain).connect(pan).connect(out);
   src.start(now, one[1], one[2]);
   src.onended = () => { pan.disconnect(); src.buffer = null; };
+  return true;
 }
 
 /** Called a few times a second by the map on screen; null when there is none. */
@@ -59,6 +62,9 @@ export function look(v: Look | null) {
   const s = sound(), on = !!v && !!s && landOn() && atPeace();
   heardAt = performance.now();
   const near = on && v.near > 0.03 ? v.near : 0;
+  // the sea's files come ahead of the first visit, so that its first horn is not kept waiting
+  if (on && !sent) { sent = true; setTimeout(() => { for (const f of ['surf', 'ships']) void fetch(`/assets/audio/land/${f}.m4a`).then((r) => r.arrayBuffer()).catch(() => {}); }, 4000); }
+  if (near && v!.sea > 0 && s) fetchSound(s.ctx, 'ships');
   stepBack(near);
   if (!s || (!air && near < 0.02)) return;
   const c = s.ctx, now = c.currentTime;
@@ -97,9 +103,12 @@ export function look(v: Look | null) {
     else if (!b.idle) b.idle = now + 6;
     else if (now > b.idle) { b.src.stop(); b.gain.disconnect(); b.src.buffer = null; beds.delete(bed); }
     if (CALLS[bed]) {
-      if (w < 0.3 || near < 0.35) next[bed] = undefined;
-      else if (next[bed] === undefined) { fetchSound(c, CALLS[bed]!.file); next[bed] = now + 0.6 + Math.random() * 1.6; }
-      else if (now > next[bed]!) { call(c, bed, b.gain); const [lo, hi] = CALLS[bed]!.every; next[bed] = now + (lo + Math.random() * (hi - lo)) / Math.max(0.5, w); }
+      if (w < 0.3 || near < 0.35) { next[bed] = undefined; greeted.delete(bed); }
+      else if (next[bed] === undefined) { fetchSound(c, CALLS[bed]!.file); next[bed] = now + 0.4 + Math.random() * (bed === 'surf' ? 0.8 : 1.6); }
+      else if (now > next[bed]!) {
+        if (!call(c, bed, b.gain, !greeted.has(bed))) continue;   // still loading: as soon as it is there
+        greeted.add(bed);
+        const [lo, hi] = CALLS[bed]!.every; next[bed] = now + (lo + Math.random() * (hi - lo)) / Math.max(0.5, w); }
     }
   }
   // what has not been heard for two minutes gives its memory back
