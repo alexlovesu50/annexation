@@ -9,6 +9,7 @@ import { Icon, Info } from './ui-icons';
 import { Lines, ShareBar } from './charts';
 import { NumInput } from './NumInput';
 import { has } from '../shared/tech';
+import { SKINS, facesOf, folkOf } from '../shared/people';
 import { activeHumans, priceOf } from '../shared/engine/helpers';
 import { approvalDrivers, labour, societyOf } from '../shared/engine/society';
 import { diploMarks, greatPower, hegemony, holdOf, OWN_ROADS, victoryProgress } from '../shared/engine/victory';
@@ -75,8 +76,18 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
         <Glide className="seg">{(['open', 'managed', 'closed'] as MigrationPolicy[]).map((m) => (
           <button key={m} className={q.immigration === m ? 'on' : ''} disabled={!econ(s)} data-why={'Only during the economy phase'} onClick={() => act({ t: 'setImmigration', policy: m })}>
             {m === 'open' ? '🚪' : m === 'managed' ? '🛂' : '🚫'} {m === 'open' ? 'Open borders' : m === 'managed' ? 'Managed' : 'Closed'}</button>))}</Glide>
+        <Ranks p={p} />
       </div>
     </>
+  );
+}
+
+/** Two dozen soldiers of the army, for the origins of its people. */
+function Ranks({ p }: { p: Player }) {
+  const f = folkOf(p), l = Array.from({ length: 6 }, (_, i) => facesOf(f, String.fromCharCode(i)).slice(0, 4)).flat().sort((a, b) => Number(b === f.own) - Number(a === f.own) || a - b);
+  return (
+    <div className="fin-row ranks"><span data-tip="The border policy shows in the faces of your soldiers after a few turns. Looks do not affect how well they fight.">Your soldiers</span>
+      <i aria-hidden>{l.map((x, i) => <b key={i} style={{ background: SKINS[x] }} />)}</i></div>
   );
 }
 

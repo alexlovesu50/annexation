@@ -2,6 +2,7 @@
 // ships share a palette, a matt finish and the shade that gathers in their corners.
 import * as THREE from 'three';
 import { armour } from './finish';
+import { facesOf, folkOf, SKINS } from '../../shared/people';
 import { lampColor } from './marks';
 import { atOnce } from './steps';
 import { CityKit, cityMats, geometryOf } from './cities/kit';
@@ -47,7 +48,7 @@ export const teamPaint = armour(new THREE.MeshStandardMaterial({ vertexColors: t
 teamPaint.name = 'part:team';
 const owned = new Map<string, THREE.MeshStandardMaterial>(), washed = new Map<string, THREE.MeshStandardMaterial>();
 /** Both sides are drawn: flags, rails and thin plates are single sheets, more so in the lighter models for a distance. */
-const finish = (color: THREE.Color, mark?: THREE.Color, own?: THREE.Color, kin?: number) => { const m = armour(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), mark, own, kin); m.color.copy(color); return m; };
+const finish = (color: THREE.Color, mark?: THREE.Color, own?: THREE.Color, folk?: THREE.Color[]) => { const m = armour(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), mark, own, folk); m.color.copy(color); return m; };
 /** Markings in the owner's colour: dull military paint, not plastic. */
 const livery = (color: string) => new THREE.Color(color).lerp(new THREE.Color(0x5a5650), 0.18).multiplyScalar(0.5);
 export function miniOwn(color: string) {
@@ -55,10 +56,10 @@ export function miniOwn(color: string) {
   if (!m) { m = finish(livery(color)); owned.set(color, m); }
   return m;
 }
-/** The rest of the paint, with a breath of the owner's colour in it. */
-export function miniWash(color: string) {
-  let m = washed.get(color);
-  if (!m) { const c = new THREE.Color(color), l = Math.max(0.2, c.r * 0.3 + c.g * 0.59 + c.b * 0.11); m = finish(new THREE.Color(1, 1, 1).lerp(c.multiplyScalar(0.6 / l), 0.12), lampColor(color), livery(color), parseInt(color.replace(/\W/g, '').slice(0, 6), 16) % 5 || 0); washed.set(color, m); }
+/** The rest of the paint, with a breath of the owner's colour in it, and the skins of its people (people.ts). */
+export function miniWash(color: string, faces?: number[]) {
+  const key = color + (faces ?? ''); let m = washed.get(key);
+  if (!m) { const c = new THREE.Color(color), l = Math.max(0.2, c.r * 0.3 + c.g * 0.59 + c.b * 0.11); m = finish(new THREE.Color(1, 1, 1).lerp(c.multiplyScalar(0.6 / l), 0.12), lampColor(color), livery(color), (faces ?? facesOf(folkOf({ color }), '')).map((i) => new THREE.Color(SKINS[i]).multiplyScalar(0.8))); washed.set(key, m); }
   return m;
 }
 

@@ -2,6 +2,7 @@
 // judges the government every turn and votes it out every two years, and a long war wears everyone down.
 import { rand } from '../rng';
 import { has } from '../tech';
+import { mingle } from '../people';
 import type { GameState, MigrationPolicy, Party, Player, Society } from '../types';
 import { activeHumans, check, cityTotal, getPlayer, log, news } from './helpers';
 import { finOf, stabilityOf, steady } from './finance';
@@ -115,6 +116,7 @@ export function societyTurn(s: GameState) {
     q.pop = Math.max(0.5, q.pop * (1 + (q.births - deaths) / 4000) + net);
     if (net > 0) q.foreign = (q.foreign * before + net) / q.pop;
     q.foreign = clamp(q.foreign * 0.995, 0, 0.6);
+    mingle(q);
     q.old = clamp(q.old + 0.0025 - (q.births - 10) * 0.00025 - Math.max(0, net / q.pop) * 0.6 + (has(p, 'public_health') ? 0.0005 : 0), 0.05, 0.4);
     q.pop = round(q.pop, 3); q.old = round(q.old, 4); q.foreign = round(q.foreign, 4);
 

@@ -2,6 +2,7 @@ import { io } from 'socket.io-client';
 import { farewell } from './music';
 import { useEffect, useState } from 'react';
 import type { Action, GameState } from '../shared/types';
+import { skinOf } from '../shared/people';
 import type { Glance } from '../shared/engine/glance';
 import { share } from './share';
 import { shortFromError } from './help';
@@ -55,7 +56,7 @@ export function peekGames(list: SavedGame[]): Promise<GameStatus[]> {
 }
 /** Re-enters a saved game in this tab. */
 export function resumeGame(g: SavedGame) {
-  socket.emit('resume', { roomId: g.roomId, token: g.token, account: signIn() }, (r: { ok: boolean; error?: string; playerId?: string; roomId?: string; token?: string }) => {
+  socket.emit('resume', { roomId: g.roomId, token: g.token, account: signIn(), skin: mySkin() ?? null }, (r: { ok: boolean; error?: string; playerId?: string; roomId?: string; token?: string }) => {
     if (!r.ok) { forgetGame(g.roomId, g.token); reportError(r.error ?? 'That game no longer exists'); return; }
     me = r.playerId!; saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! }); emit();
   });
@@ -98,7 +99,7 @@ function resumeSeat(): Promise<boolean> {
   const tok = fromUrl.get('token');
   const resume = room && tok ? { roomId: room, token: tok } : sess;
   if (!resume) { seatReady(); return Promise.resolve(false); }
-  return new Promise((done) => socket.emit('resume', { ...resume, account: signIn() }, (r: { ok: boolean; playerId?: string; roomId?: string; token?: string }) => {
+  return new Promise((done) => socket.emit('resume', { ...resume, account: signIn(), skin: mySkin() ?? null }, (r: { ok: boolean; playerId?: string; roomId?: string; token?: string }) => {
     if (r.ok) { me = r.playerId!; saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! }); emit(); }
     else {
       forgetGame(resume.roomId, resume.token); saveSession(null);
@@ -176,9 +177,14 @@ export const reportPerson = (a: { about: string; reason: string; note: string; m
 /** Stop (or start again) seeing what someone writes in this game. */
 export const blockPerson = (id: string, on: boolean) => ask('block', { id, on });
 
+/** The skin you chose for your leader, kept on this device; undefined: left to the game. */
+const SKIN = 'annexation-skin';
+export const mySkin = () => { try { return skinOf(JSON.parse(localStorage.getItem(SKIN) ?? 'null')); } catch { return undefined; } };
+export function keepSkin(x: number | undefined) { try { if (x === undefined) localStorage.removeItem(SKIN); else localStorage.setItem(SKIN, String(x)); } catch { /* private mode */ } }
+
 export function createRoom(name: string) {
   return new Promise<string | null>((resolve) => {
-    socket.emit('create', { name, account: signIn() }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
+    socket.emit('create', { name, account: signIn(), skin: mySkin() ?? null }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
       if (!r.ok) { reportError(r.error ?? 'Failed'); return resolve(null); }
       me = r.playerId!;
       saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! });
@@ -190,7 +196,7 @@ export function createRoom(name: string) {
 
 export function joinRoom(roomId: string, name: string) {
   return new Promise<boolean>((resolve) => {
-    socket.emit('join', { roomId, name, account: signIn() }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
+    socket.emit('join', { roomId, name, account: signIn(), skin: mySkin() ?? null }, (r: { ok: boolean; error?: string; roomId?: string; token?: string; playerId?: string }) => {
       if (!r.ok) { reportError(r.error ?? 'Failed'); return resolve(false); }
       me = r.playerId!;
       saveSession({ roomId: r.roomId!, token: r.token!, playerId: r.playerId! });

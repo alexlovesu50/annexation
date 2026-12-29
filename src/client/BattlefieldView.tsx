@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { COVER_NAME, Cover, type Battlefield, cellOfPos, generateBattlefield } from '../shared/battlefield';
 import { UNITS } from '../shared/data';
 import { TILES } from '../shared/map';
+import { facesOf, folkOf } from '../shared/people';
 const TILES_NAME = (t: number) => TILES[t].name;
 import type { Battle, GameState, Unit } from '../shared/types';
 import { buildUnit } from './globe/models';
@@ -39,9 +40,9 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
     atmoRef.current = { set: fsn.setConditions };
     // same opening positions the WEGO battle uses
     const w = createWego(wegoInput(s, b, 1));
-    const color = (o: string) => s.players.find((p) => p.id === o)?.color ?? '#888';
+    const owner = (o: string) => s.players.find((p) => p.id === o), color = (o: string) => owner(o)?.color ?? '#888';
     for (const u of w.units) {
-      const m = buildUnit(u.type, color(u.owner), gearOf(s.players.find((p) => p.id === u.owner), u.type));
+      const m = buildUnit(u.type, color(u.owner), gearOf(owner(u.owner), u.type), facesOf(folkOf(owner(u.owner)), u.id));
       m.scale.setScalar(0.32);
       m.position.copy(fsn.toWorld(u.x, u.y, 0.02));
       m.rotation.y = Math.PI / 2 - (u.facing * Math.PI) / 180;

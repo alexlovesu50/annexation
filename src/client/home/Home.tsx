@@ -19,6 +19,7 @@ import { DeleteAccount, PrivacyLink } from '../Safety';
 import { SettingsButton } from '../SettingsPanel';
 import { Icon, type IconName } from '../ui-icons';
 import { Earth } from './Earth';
+import { SkinPicker } from './SkinPicker';
 import { H, PANELS, type PanelId } from './text';
 
 const Handbook = lazy(() => import('../guide/Handbook').then((m) => ({ default: m.Handbook })));
@@ -60,7 +61,7 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
           <div className="modal homepanel" role="dialog" aria-label={say(PANELS[open])} onClick={(e) => e.stopPropagation()}>
             <div className="row"><h3 className="grow" data-notr>{say(PANELS[open])}</h3><button className="small" onClick={close} aria-label="Close">✕</button></div>
             {(open === 'found' || open === 'join') && <Enter kind={open} fresh={fresh} invited={invited} begin={begin} />}
-            {open === 'me' && <AccountBox />}
+            {open === 'me' && <><AccountBox /><SkinPicker /></>}
             {open === 'past' && <Past games={games} />}
           </div>
         </div>

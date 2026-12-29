@@ -9,6 +9,7 @@ import { pool, RIM, type Site } from './pools';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MAP, TILES } from '../../shared/map';
 import { UNITS, UNIT_ORDER } from '../../shared/data';
+import { facesOf, folkOf, type Folk } from '../../shared/people';
 import type { AirEvent, Nuke, RadarSite, Satellite, TileState, Unit, UnitType, PlantKind } from '../../shared/types';
 import { groundPoint, satCoverage } from '../../shared/engine/space';
 import { built } from './ready';
@@ -644,11 +645,12 @@ export class GlobeScene {
 
   private unitsKey = '';
   private gear: Record<string, Gear | undefined> = {};
-  /** `alert`: "tile|owner" of aircraft that must stay in the air, and the hostile territory they watch. `gear`: "type|owner" of units that research has refitted. */
-  setUnits(units: Record<string, Unit>, colors: Record<string, string>, alert: Record<string, number> = {}, gear: Record<string, Gear | undefined> = {}) {
-    this.gear = gear; this.lastUnits = units; this.colors = colors; this.alert = alert;
+  private folk: Record<string, Folk> = {};
+  /** `alert`: "tile|owner" of aircraft that must stay in the air, and the hostile territory they watch. `gear`: "type|owner" of units that research has refitted. `folk`: the people of each nation. */
+  setUnits(units: Record<string, Unit>, colors: Record<string, string>, alert: Record<string, number> = {}, gear: Record<string, Gear | undefined> = {}, folk: Record<string, Folk> = {}) {
+    this.gear = gear; this.folk = folk; this.lastUnits = units; this.colors = colors; this.alert = alert;
     // rebuild the 3D stacks only when what they show changed
-    let k = JSON.stringify([colors, alert, gear]);
+    let k = JSON.stringify([colors, alert, gear, folk]);
     for (const u of Object.values(units)) k += `|${u.id},${u.tile},${u.owner},${u.type},${u.carriedBy ?? ''},${u.pos ? Math.round(u.pos.u * 50) + ',' + Math.round(u.pos.v * 50) : ''},${u.facing ?? ''}`;
     if (k !== this.unitsKey) { this.unitsKey = k; this.unitsDirty = true; }
   }
@@ -703,7 +705,7 @@ export class GlobeScene {
         const bow = p.bow ?? (u.bow && { x: u.bow.x * size, y: u.bow.y * size });
         put.push(...discsOf({ x: p.x, y: p.y, r: u.r * size, bow }));
         const pos = g.at(p.x, p.y), { up, east, north } = frameAt(pos), fwd = bow ? east.clone().multiplyScalar(bow.x).addScaledVector(north, bow.y).normalize() : Math.hypot(u.fx, u.fy) > 1e-3 ? east.clone().multiplyScalar(u.fx).addScaledVector(north, u.fy).normalize() : east;
-        const obj = this.makeUnit(u.type, u.owner, u.n, k * size), domain = UNITS[u.type].domain;
+        const obj = this.makeUnit(u.type, u.owner, u.n, k * size, t), domain = UNITS[u.type].domain;
         if (domain === 'air') {
           const big = u.type === 'bomber', span = u.r * size * 0.6, fight = this.battleRings.has(t), foe = this.alert[t + '|' + u.owner], ph = ((t * 7 + i * 3) % 10) / 10;
           const mid = fight ? heart(g.room) : null, way = foe === undefined || foe === t ? undefined : g.flat(tileVec(foe));
@@ -729,9 +731,9 @@ export class GlobeScene {
   /** What the sea mirrors: its ships, rigs and fisheries. */
   private reflect() { this.mirror.set([...this.afloat, ...this.facilities.children.filter((o) => o.userData.hit && TILES[o.userData.tile as number]?.kind === 'sea' && !(o as THREE.Sprite).isSprite)]); }
 
-  private makeUnit(type: UnitType, owner: string, n: number, k: number) {
+  private makeUnit(type: UnitType, owner: string, n: number, k: number, tile: number) {
     const g = new THREE.Group();
-    const m = buildUnit(type, this.colors[owner] ?? '#888', this.gear[type + '|' + owner]);
+    const m = buildUnit(type, this.colors[owner] ?? '#888', this.gear[type + '|' + owner], facesOf(this.folk[owner] ?? folkOf({ color: this.colors[owner] ?? '' }), owner + tile));
     m.scale.setScalar(MODEL * k);
     g.add(m);
     if (UNITS[type].domain === 'land') { const l = poolOfLight(this.colors[owner] ?? '#888', MODEL * k * UNIT_LENGTH[type] * 0.8); l.position.y = MODEL * 0.01; g.add(l); }
@@ -753,7 +755,7 @@ export class GlobeScene {
       const ang = a.angleTo(b);
       const lift = air ? 0.02 + ang * 0.35 : UNITS[mv.type].domain === 'sea' ? 0.0004 : 0.002 + ang * 0.05;
       const dur = Math.min(3.2, 1.1 + ang * 9);
-      const obj = this.makeUnit(mv.type, mv.owner, mv.count, UNITS[mv.type].domain === 'sea' ? AT_SEA : 1);
+      const obj = this.makeUnit(mv.type, mv.owner, mv.count, UNITS[mv.type].domain === 'sea' ? AT_SEA : 1, mv.to);
       this.units.add(obj);
       // glowing trail along the path
       const pts: THREE.Vector3[] = [];

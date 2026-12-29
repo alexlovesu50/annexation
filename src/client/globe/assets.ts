@@ -123,10 +123,10 @@ function cutBase(root: THREE.Object3D, y: number) {
 }
 
 /** Paint a copy's markings in the owner's colour. */
-export function tint(obj: THREE.Object3D, color: string) {
+export function tint(obj: THREE.Object3D, color: string, faces?: number[]) {
   obj.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh && Array.isArray(m.material)) m.material = m.material.map((x) => (x === teamPaint ? miniOwn(color) : x === miniBody() ? miniWash(color) : x));
+    if (m.isMesh && Array.isArray(m.material)) m.material = m.material.map((x) => (x === teamPaint ? miniOwn(color) : x === miniBody() ? miniWash(color, faces) : x));
   });
   return obj;
 }
@@ -159,11 +159,11 @@ function withGear(type: UnitType, gear: Gear, plain: THREE.Object3D[]) {
   return l;
 }
 /** A real model for this unit type, if one was loaded; otherwise null. */
-export function realUnit(type: UnitType, color: string, gear?: Gear): THREE.Object3D | null {
+export function realUnit(type: UnitType, color: string, gear?: Gear, faces?: number[]): THREE.Object3D | null {
   const plain = lodSets.get(type);
   if (!plain) return null;
   const lods = gear ? withGear(type, gear, plain) : plain;
-  const paint = (m: THREE.Object3D) => tint(m, color);
+  const paint = (m: THREE.Object3D) => tint(m, color, type === 'infantry' || type === 'general' ? faces : undefined);
   if (lods.length === 1) return paint(lods[0].clone(true));
   const lod = new THREE.LOD();
   lods.forEach((m, i) => lod.addLevel(paint(m.clone(true)), LOD_DIST[Math.min(i, LOD_DIST.length - 1)] * (i >= LOD_DIST.length ? i : 1)));

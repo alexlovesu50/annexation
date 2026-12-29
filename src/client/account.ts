@@ -2,9 +2,9 @@
 // so it follows you to any device. Without an account everything stays on this device as before.
 import { useEffect, useState } from 'react';
 import type { GameRecord, PlayerCard } from '../shared/character';
-import { onGamesChanged, savedGames, setSavedGames, socket, type SavedGame } from './net';
+import { keepSkin, mySkin, onGamesChanged, savedGames, setSavedGames, socket, type SavedGame } from './net';
 
-interface Me { name: string; games: SavedGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number; honor?: true }
+interface Me { name: string; games: SavedGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number; honor?: true; skin?: number }
 type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
 const KEY = 'annexation-account';
 
@@ -25,9 +25,14 @@ const call = (ev: string, payload: unknown) => new Promise<AuthResult>((resolve)
   const go = () => socket.timeout(8000).emit(ev, payload, (err: unknown, r: AuthResult) => resolve(err ? { ok: false, error: 'The server did not answer. Try again.' } : r));
   if (socket.connected) go(); else socket.once('connect', go);
 });
+/** The account's choice goes with the person to every device; a choice made here before signing in is given to it. */
+function takeSkin(m: Me, token: string) { if (m.skin !== undefined) keepSkin(m.skin); else if (mySkin() !== undefined) socket.emit('auth:skin', { token, skin: mySkin() }, () => {}); }
+/** Chooses a skin (undefined: left to the game), here and in the account. */
+export function chooseSkin(x: number | undefined) { keepSkin(x); if (account) socket.emit('auth:skin', { token: account.token, skin: x ?? null }, () => {}); changed(); }
 function signedIn(r: AuthResult, token: string) {
   if (!r.ok) return r;
   setSavedGames(r.me.games); card = r.me.card; last = r.me.last; founder = r.me.founder; honor = r.me.honor;
+  takeSkin(r.me, token);
   if (!localStorage.getItem('annexation-name')) localStorage.setItem('annexation-name', r.me.name);
   store({ name: r.me.name, token });
   return r;
@@ -53,7 +58,7 @@ export async function deleteAccount(password: string): Promise<{ ok: boolean; er
   if (!account) return { ok: false, error: 'Signed out' };
   const r = await call('auth:delete', { token: account.token, password }) as { ok: boolean; error?: string };
   if (!r.ok) return r;
-  try { localStorage.removeItem('annexation-name'); } catch { /* private mode */ }
+  try { localStorage.removeItem('annexation-name'); keepSkin(undefined); } catch { /* private mode */ }
   setSavedGames([]);
   try { localStorage.removeItem('annexation-session'); sessionStorage.removeItem('annexation-session'); } catch { /* private mode */ }
   store(null);
@@ -66,7 +71,7 @@ onGamesChanged((games) => { if (account) socket.emit('auth:games', { token: acco
 // on start, the account's list is the truth (it may have changed on another device)
 if (account) {
   call('auth:me', { token: account.token }).then((r) => {
-    if (r.ok) { setSavedGames(r.me.games); card = r.me.card; last = r.me.last; founder = r.me.founder; honor = r.me.honor; changed(); }
+    if (r.ok) { setSavedGames(r.me.games); card = r.me.card; last = r.me.last; founder = r.me.founder; honor = r.me.honor; takeSkin(r.me, account!.token); changed(); }
     else if (r.error === 'Signed out') store(null);
   });
 }

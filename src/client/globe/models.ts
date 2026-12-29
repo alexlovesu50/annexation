@@ -29,8 +29,9 @@ function p(g: THREE.Group, geo: THREE.BufferGeometry, mat: THREE.Material, s: [n
  *  self-propelled artillery is a tenth longer than a tank. The models are drawn to these lengths. */
 export const UNIT_LENGTH: Record<UnitType, number> = {infantry: 0.85, general: 0.6, mech: 1, tank: 1, artillery: 1.1, sam: 1.05, aaa: 0.9, fighter: 0.95, bomber: 1.9, submarine: 1, destroyer: 1.2, cruiser: 1.55, transport: 1.75, battleship: 2.2, carrier: 2.8};
 
-export function buildUnit(type: UnitType, color: string, gear?: Gear) {
-  const real = realUnit(type, color, gear);
+/** `faces`: the skins of the people in it (people.ts). */
+export function buildUnit(type: UnitType, color: string, gear?: Gear, faces?: number[]) {
+  const real = realUnit(type, color, gear, faces);
   if (real) return real;
   // the model is still on its way: a plain game piece in the owner's colour stands in
   const g = new THREE.Group(), c = ownerMat(color), k = UNIT_LENGTH[type];

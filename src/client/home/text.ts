@@ -24,5 +24,7 @@ export const H = {
   record: ['Your record', '지난 기록', 'Прошлые игры', '过往战绩'],
   won: ['Victory', '승리', 'Победа', '胜利'],
   place: ['Place {n} of {m}', '{m}개국 중 {n}위', '{n}-е место из {m}', '{m}国中第{n}名'],
+  skin: ['Your skin', '내 피부색', 'Ваш цвет кожи', '你的肤色'], skinAuto: ['Any', '상관없음', 'Любой', '不限'], skinN: ['Skin {n} of {m}', '피부색 {n}/{m}', 'Оттенок {n} из {m}', '肤色 {n}/{m}'],
+  skinText: ['Your generals and soldiers take after you. The more open your borders, the more of them come from elsewhere.', '내 장군과 병사들이 나를 닮아요. 국경을 활짝 열수록 여러 나라 출신이 섞여요.', 'Ваши генералы и солдаты похожи на вас. Чем открытее границы, тем больше среди них выходцев из других стран.', '你的将军和士兵会像你。边境越开放，来自各地的人就越多。'],
   turns: ['{n} turns', '{n}턴', 'ходов: {n}', '{n}回合'],
 } satisfies Record<string, M>;

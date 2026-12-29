@@ -16,6 +16,7 @@ import { botAction, botFallback } from '../shared/bot';
 import type { Action, GameState } from '../shared/types';
 import { TILES } from '../shared/map';
 import { OLD_RED, PLAYER_COLORS } from '../shared/data';
+import { skinOf } from '../shared/people';
 import { createAccounts } from './accounts';
 import { createStore } from './store';
 import { plainParser, sendLatest } from './wire';
@@ -111,9 +112,10 @@ function sendState(roomId: string) {
   }
 }
 /** Links a seat to the account of the person in it, so others can see how they play and the game counts for them. */
-function seat(room: Room, pid: string, accountToken: unknown) {
+function seat(room: Room, pid: string, accountToken: unknown, skin: unknown) {
   const key = accounts.keyOf(accountToken), p = room.state.players.find((x) => x.id === pid);
   if (!p) return;
+  if (skin === null) delete p.skin; else p.skin = skinOf(skin) ?? p.skin;   // an older page sends none: what was chosen stays
   if (key && !room.users?.[pid] && !Object.values(room.users ?? {}).includes(key)) room.users = { ...room.users, [pid]: key };
   showCard(room, p.id);
 }
@@ -243,6 +245,7 @@ io.on('connection', (sock) => {
   on('auth:login', 20, (a, ack) => ack(accounts.login(a.name, a.password, a.games, who)));
   on('auth:me', 1, (a, ack) => ack(accounts.me(a.token)));
   on('auth:games', 2, (a, ack) => ack(accounts.setGames(a.token, a.games)));
+  on('auth:skin', 2, (a, ack) => ack(accounts.setSkin(a.token, a.skin)));
   on('auth:logout', 2, (a) => accounts.logout(a.token));
   on('auth:delete', 20, (a, ack) => {
     const key = accounts.keyOf(a.token), r = accounts.remove(a.token, a.password, who);
@@ -259,7 +262,7 @@ io.on('connection', (sock) => {
     const pid = 'p1';
     const t = token();
     rooms.set(roomId, { state: createGame(roomId, pid, nameOr(a.name, 'Host')), tokens: { [t]: pid } });
-    seat(rooms.get(roomId)!, pid, a.account);
+    seat(rooms.get(roomId)!, pid, a.account, a.skin);
     bind(sock, roomId, pid);
     ack({ ok: true, roomId, token: t, playerId: pid });
     broadcast(roomId, true);
@@ -279,7 +282,7 @@ io.on('connection', (sock) => {
     room.state.version++;
     const t = token();
     room.tokens[t] = pid;
-    seat(room, pid, a.account);
+    seat(room, pid, a.account, a.skin);
     bind(sock, room.state.id, pid);
     ack({ ok: true, roomId: room.state.id, token: t, playerId: pid });
     broadcast(room.state.id, true);
@@ -333,7 +336,7 @@ io.on('connection', (sock) => {
     const room = roomOf(a.roomId);
     const pid = seatOf(room?.tokens, a.token);
     if (!room || !pid) return ack({ ok: false, error: 'Session expired' });
-    seat(room, pid, a.account);
+    seat(room, pid, a.account, a.skin);
     bind(sock, room.state.id, pid);
     ack({ ok: true, roomId: room.state.id, token: a.token, playerId: pid });
     broadcast(room.state.id, true);

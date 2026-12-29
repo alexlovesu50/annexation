@@ -524,6 +524,8 @@ export const KO: Record<string, string> = {
   "Per 1000 people a year": "연간 인구 1000명당",
   "Born abroad": "외국 출생",
   "Migrants last turn": "지난 턴 이민",
+  "Your soldiers": "우리 병사들",
+  "The border policy shows in the faces of your soldiers after a few turns. Looks do not affect how well they fight.": "국경 정책은 몇 턴에 걸쳐 병사들의 얼굴에 나타나요. 겉모습은 전투력과 상관없어요.",
   "Open borders": "국경 개방",
   "Managed": "관리형",
   "Closed": "국경 폐쇄",

@@ -5,7 +5,7 @@
 import type * as THREE from 'three';
 
 type Plane = [number, number, number, number];
-/** `on`: which triangles it may lie on. `tone`: not the nation's paint but one of the skins of its people. */
+/** `on`: which triangles it may lie on. `tone`: not the nation's paint but the skin of a face: the four of a squad, then the general. */
 export interface Band { planes: Plane[]; on?: (u: number, h: number, s: number) => boolean; tone?: number }
 
 const from = (u: number, lean = 0): Plane => [1, lean, 0, -u], to = (u: number, lean = 0): Plane => [-1, -lean, 0, u], over = (h: number): Plane => [0, 1, 0, -h], under = (h: number): Plane => [0, -1, 0, h];
@@ -42,7 +42,7 @@ const BANDS: Record<string, Band[]> = {
   fighter: [...tips(0.86), { planes: [over(0.7), to(0.3)] }],
   bomber: [...tips(0.84), { planes: [over(0.6), to(0.25)] }],
   infantry: heads(),
-  general: [{ planes: [rim(0.9)], on: (_u, h) => h > 0.893 }, { planes: [under(0.92), [0.36, 1, 0, -1.023]], on: (_u, h) => h > 0.8 && h <= 0.893, tone: 2 }],
+  general: [{ planes: [rim(0.9)], on: (_u, h) => h > 0.893 }, { planes: [under(0.92), [0.36, 1, 0, -1.023]], on: (_u, h) => h > 0.8 && h <= 0.893, tone: 4 }],
 };
 /** Where a hull is divided so that no triangle reaches from one of its bands to the next (u). */
 const CUTS: Record<string, number[]> = { cruiser: [0.465], battleship: [0.115, 0.5175] };

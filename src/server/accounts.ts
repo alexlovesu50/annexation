@@ -4,13 +4,14 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { addGame, cardOf, FOUNDERS, newCareer, type Career, type GameRecord, type PlayerCard } from '../shared/character';
+import { skinOf } from '../shared/people';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export interface AccountGame { roomId: string; token: string; playerId: string; at: number; name?: string }
-interface Account { name: string; salt: string; hash: string; created: number; games: AccountGame[]; career?: Career; founder?: number }
+interface Account { name: string; salt: string; hash: string; created: number; games: AccountGame[]; career?: Career; founder?: number; skin?: number }
 /** `founders`: how many founding member numbers were given out. A number is never given twice, even when an account goes. */
 interface Store { users: Record<string, Account>; founders?: number; sessions: Record<string, { user: string; at: number }> }
-export interface Me { name: string; games: AccountGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number; honor?: true }
+export interface Me { name: string; games: AccountGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number; honor?: true; skin?: number }
 /** What the operator sees of an account: nothing that would open it. */
 export interface Member { name: string; created: number; played: number; open: number; founder?: number; honor?: true; maker?: true }
 export type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
@@ -76,7 +77,7 @@ export function createAccounts(file: string) {
     fails.set(who, f);
   };
   const honored = (key: string) => (HONORED.has(key) && store.users[key] ? true : undefined);
-  const me = (a: Account): Me => ({ name: a.name, games: a.games, card: cardOf(a.career), last: a.career?.last, founder: a.founder, honor: honored(a.name.toLowerCase()) });
+  const me = (a: Account): Me => ({ name: a.name, games: a.games, card: cardOf(a.career), last: a.career?.last, founder: a.founder, honor: honored(a.name.toLowerCase()), skin: a.skin });
   const open = (key: string) => {
     const t = randomBytes(32).toString('hex'), old = Date.now() - SESSION_DAYS * 86_400_000;
     for (const [k, v] of Object.entries(store.sessions)) if (v.at < old) delete store.sessions[k];
@@ -130,6 +131,15 @@ export function createAccounts(file: string) {
       const key = userOf(token);
       if (!key) return { ok: false, error: 'Signed out' };
       store.users[key].games = cleanGames(games);
+      save();
+      return { ok: true, me: me(store.users[key]) };
+    },
+    /** The skin they chose for their leader; nothing: left to the game. */
+    setSkin(token: unknown, skin: unknown): AuthResult {
+      const key = userOf(token);
+      if (!key) return { ok: false, error: 'Signed out' };
+      const x = skinOf(skin);
+      if (x === undefined) delete store.users[key].skin; else store.users[key].skin = x;
       save();
       return { ok: true, me: me(store.users[key]) };
     },

@@ -725,6 +725,8 @@ export const WORDS: Record<string, string> = {
   "Per 1000 people a year": "На 1000 человек в год",
   "Born abroad": "Родились за рубежом",
   "Migrants last turn": "Мигранты за ход",
+  "Your soldiers": "Ваши солдаты",
+  "The border policy shows in the faces of your soldiers after a few turns. Looks do not affect how well they fight.": "Пограничная политика через несколько ходов видна по лицам ваших солдат. На боеспособность внешность не влияет.",
   "Open borders": "Открытые границы",
   "Managed": "Контроль",
   "Closed": "Закрыто",

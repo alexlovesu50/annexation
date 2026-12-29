@@ -15,6 +15,7 @@ import { loadEarth, loadStructure, loadUnitModels } from './assets';
 import { had, useWarm } from './warm';
 import { gearOf } from './gear';
 import { UNITS } from '../../shared/data';
+import { folkOf } from '../../shared/people';
 import { relationOf } from '../../shared/engine/worldrules';
 import { TILES } from '../../shared/map';
 import { placeParts } from '../i18n';
@@ -235,7 +236,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
       if (next !== undefined) alert[u.tile + '|' + u.owner] = next;
     }
     const gear = Object.fromEntries(s.players.flatMap((p) => (['sam', 'destroyer', 'cruiser'] as const).map((t) => [t + '|' + p.id, gearOf(p, t)])));
-    g.setUnits(s.units, colors, alert, gear);
+    g.setUnits(s.units, colors, alert, gear, Object.fromEntries(s.players.map((p) => [p.id, folkOf(p)])));
     g.setLandmarks(landmarkMap(s));
     g.setFacilities(s.tiles, colors, [...Object.values(s.nukes ?? {}).map((n) => ({ ...n, nuclear: true })), ...Object.values(s.missiles ?? {}).map((m) => ({ id: m.id, owner: m.owner, tile: m.tile, kind: (m.kind === 'ICBM' ? 'ICBM' : 'MRBM') as 'ICBM' | 'MRBM' }))],
       plantSites(s),

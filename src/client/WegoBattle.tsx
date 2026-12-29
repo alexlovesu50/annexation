@@ -4,6 +4,7 @@ import { KEPT } from './revive';
 import * as THREE from 'three';
 import { generateBattlefield } from '../shared/battlefield';
 import { UNITS } from '../shared/data';
+import { facesOf, folkOf } from '../shared/people';
 import type { Battle, GameState, Unit } from '../shared/types';
 import { MAX_ROUNDS, STEPS, active, bearing, stat, wayOf, type Order, type WBattle, type WEvent, type WSide, type WUnit } from '../shared/wego/sim';
 import { battleConditions, SKY_LABEL } from '../shared/wego/conditions';
@@ -138,7 +139,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
   const ready = !!myOwner && !!b.wegoReady?.includes(myOwner);
   const auto = !!myOwner && !!b.wegoAuto?.includes(myOwner);
   const over = !!w.result || b.stage === 'done';
-  const color = (o: string) => s.players.find((p) => p.id === o)?.color ?? '#888';
+  const owner = (o: string) => s.players.find((p) => p.id === o), color = (o: string) => owner(o)?.color ?? '#888';
   const name = (o: string) => s.players.find((p) => p.id === o)?.name ?? o;
   const cond = battleConditions(s, b.tile);
 
@@ -199,7 +200,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
     const recs = new Map<string, Rec>();
     const ringGeo = new THREE.RingGeometry(0.13, 0.16, 32); ringGeo.rotateX(-Math.PI / 2);
     const modelOf = (u: WUnit) => {
-      const model = buildUnit(u.type, color(u.owner), gearOf(s.players.find((p) => p.id === u.owner), u.type));
+      const model = buildUnit(u.type, color(u.owner), gearOf(owner(u.owner), u.type), facesOf(folkOf(owner(u.owner)), u.id));
       model.scale.setScalar(0.32);
       model.traverse((o) => { o.castShadow = true; o.userData.unitId = u.id; });
       return model;

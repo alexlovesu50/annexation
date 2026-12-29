@@ -194,6 +194,7 @@ export interface Player {
   id: string;
   name: string;
   color: string;
+  skin?: number;                   // the skin the leader chose (people.ts)
   seat: number;
   res: Res;
   capitalTile: number | null;      // fixed capital
@@ -302,6 +303,7 @@ export interface Society {
   births: number;         // per 1000 a year
   migrants: number;       // net arrivals last turn, millions
   foreign: number;        // share born abroad
+  mix?: number;           // share of soldiers of other origins (people.ts): looks only
   immigration: MigrationPolicy;
   approval: number;       // 0-100
   drivers?: Record<string, number>;
