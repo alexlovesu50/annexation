@@ -12,6 +12,11 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.35 — Battles in the sky (2026-12-29)
+- **7.35.0**: Air battles leave the board and are fought in a 3D sky, like battles on land and at sea: both sides give orders at once, then the round plays out, for at most 8 rounds of 30 seconds. Fighters can fly somewhere, attack, escort the bombers, evade missiles or patrol, at low, middle or high altitude. Height gives missiles reach, a shot from behind hits more easily, and flares and hard turns shake missiles off. Each fighter carries a few missiles, then fights with its gun.
+  Bombers fly to their target on their own. The attacker wins when a bomber gets there, and only the bombers that got through drop their bombs on the map; the defender wins by shooting them down or turning them away. Without bombers it is a fight for the sky. Both sides see every aircraft.
+  Air battles already under way are finished on the board.
+
 ## 7.34 — Voted out (2026-12-29)
 - **7.34.2**: Armies find each other. A side on land that knows of no enemy gets a scout report: a ring on the battlefield with the nearest enemy somewhere inside. It shrinks, and units see farther, for every round without contact. Within 350 m nobody stays hidden, and darkness shortens sight to 60% instead of 40% (dusk to 80% instead of 70%). Attacking infantry starts about a kilometre closer, because it walks only a kilometre a round.
 - **7.34.1**: Battles keep moving. Each round allows 30 seconds for orders (it was 90), after about 13 seconds to watch the last round; a commander who leads two or more battles at once has a minute. A battle lasts at most 8 rounds instead of 12. Peace talks, deploying and moves in the air have a clock of 30 seconds too: when it runs out the battle begins, the units are deployed automatically, or the move is passed.

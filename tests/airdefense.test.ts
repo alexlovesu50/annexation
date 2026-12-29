@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame } from '../src/shared/engine';
+import { applyAction, createGame, tick } from '../src/shared/engine';
 import { botAction } from '../src/shared/bot';
 import { STARTER_KITS } from '../src/shared/data';
 import { TILES } from '../src/shared/map';
@@ -148,5 +148,25 @@ describe('facility strikes', () => {
     expect(after.tiles[cap].sources.oil).toBeLessThan(2);
     expect(after.log.some((l) => /destroyed \d oil well/.test(l))).toBe(true);
     expect(after.players.find((p) => p.id === 'ai1')!.attackedBy?.p1).toBe(after.turn);   // a trading neutral may now strike back
+  });
+
+  it('an escorted raid is fought out in the sky, and only bombers that get through bomb', () => {
+    let bombed = 0, beaten = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const { s, cap, planes } = defendedScenario(4, 'hold');
+      s.tiles[cap].sources.oil = 2; s.rngState = seed * 7919;
+      const guns = Object.values(s.units).filter((x) => x.owner === 'ai1' && x.type === 'fighter').sort((a, b) => Number(b.tile === cap) - Number(a.tile === cap));
+      for (const u of guns.slice(1)) delete s.units[u.id];
+      for (let k = 0; k < (seed % 2 ? 4 : 0); k++) addUnit(s, 'fighter', 'ai1', cap);
+      let after = must(s, 'p1', { t: 'move', unitIds: planes.map((u) => u.id), dest: cap, raid: 'oil' }), now = 1_000_000;
+      for (let g = 0; g < 8 && after.phase === 'mil_move'; g++) after = must(after, after.moveCursor!, { t: 'endMoveTurn' });
+      const id = after.battles.find((b) => b.domain === 'air')?.id; if (!id) continue;
+      expect(after.battles.find((b) => b.id === id)!.wego?.sky).toBe(true);
+      let last = after.battles.find((b) => b.id === id)!;
+      for (let k = 0; k < 60 && last.stage !== 'done'; k++) { after = tick(after, (now += 40_000)) ?? after; last = after.battles.find((b) => b.id === id) ?? last; if (!after.battles.some((b) => b.id === id)) break; }
+      const through = last.wego!.units.filter((u) => u.through).length;
+      if (through) { bombed++; expect(after.tiles[cap].sources.oil, 'bombed').toBeLessThan(2); } else { beaten++; expect(after.tiles[cap].sources.oil, 'beaten off').toBe(2); }
+    }
+    expect(bombed).toBeGreaterThan(0); expect(beaten).toBeGreaterThan(0);
   });
 });

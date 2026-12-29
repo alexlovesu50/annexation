@@ -38,7 +38,7 @@ function spot() {
   g.addColorStop(0, '#fff'); g.addColorStop(0.35, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c);
 }
 
-export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Conditions, rebuild: () => void): FieldScene {
+export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Conditions, rebuild: () => void, sky = false): FieldScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = import.meta.env.DEV;   // asking for errors waits for each shader in turn
   renderer.setPixelRatio(Math.min(onTouch() ? 1.6 : 2, devicePixelRatio));
@@ -78,7 +78,7 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   const water = buildWater(field, minH);
   scene.add(water.mesh);
   scene.add(woods);
-  if (field.entry) scene.add(entryStrip(field, size, (x, z) => (isSea(field.tile) ? water.level! + 0.012 : heightAt(x, z) + 0.4)));
+  if (field.entry && !sky) scene.add(entryStrip(field, size, (x, z) => (isSea(field.tile) ? water.level! + 0.012 : heightAt(x, z) + 0.4)));
 
   const eb = ((field.entry?.bearing ?? 180) * Math.PI) / 180; // camera behind the attackers, looking at the defence
   camera.position.set(Math.sin(eb) * 9, 7, -Math.cos(eb) * 9);

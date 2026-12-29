@@ -4,6 +4,7 @@ import { COVER_NAME, COVER_VALUE, Cover, generateBattlefield, type Battlefield }
 import type { Unit, UnitType } from '../types';
 import { isSea } from '../map';
 import { AIR_STRIKE, BLAST_R, BOMB_R, WSTAT, type Weapon, type WStat } from './stats';
+import { joinSky, runSky, skyOrder, startSky, type Level } from './sky';
 
 export const ROUND_S = 900;              // one round = 15 minutes of battle
 export const STEPS = 40;
@@ -13,7 +14,7 @@ export const MAX_ROUNDS = 8;
 export type WSide = 'A' | 'D';
 export type Speed = 'fast' | 'normal' | 'careful';
 export type Order =
-  | { k: 'hold' }
+  | { k: 'hold'; alt?: Level }          // in the air: patrol here
   | { k: 'dig' }
   | { k: 'retreat' }
   | { k: 'move'; to: [number, number]; speed?: Speed }
@@ -21,7 +22,12 @@ export type Order =
   | { k: 'overwatch'; bearing: number; arc?: number; range?: number }
   | { k: 'target'; id: string }
   | { k: 'fire'; at: [number, number] }
-  | { k: 'smoke'; at: [number, number] };
+  | { k: 'smoke'; at: [number, number] }
+  // in the air
+  | { k: 'fly'; to: [number, number]; alt?: Level }
+  | { k: 'escort'; id: string }
+  | { k: 'evade'; alt?: Level }
+  | { k: 'bomb'; alt?: Level };
 
 export type WState = 'ok' | 'pinned' | 'routed' | 'gone' | 'dead';
 
@@ -41,19 +47,29 @@ export interface WUnit {
   reveal: number;                // steps it stays easy to see after firing
   ambush: boolean;               // has not fired yet this battle (first-shot bonus)
   moved: boolean;                // moved during the last round
+  // in the air
+  alt?: number;                  // metres above the ground
+  msl?: number;                  // missiles left
+  lock?: [string, number];       // whom it has in its sights, and for how many steps
+  post?: [number, number];       // the place it patrols
+  through?: boolean;             // a bomber that reached its target
 }
 
 export interface WAir { id: string; owner: string; side: WSide; type: UnitType; alive: boolean; load?: number /* share of its weapons it still carries, 1 when missing */ }
 
 export interface WEvent {
   s: number;                     // step in the round
-  k: 'fire' | 'hit' | 'miss' | 'loss' | 'kill' | 'pinned' | 'rout' | 'gone' | 'impact' | 'blast' | 'smoke' | 'strike' | 'shotdown';
+  k: 'fire' | 'hit' | 'miss' | 'loss' | 'kill' | 'pinned' | 'rout' | 'gone' | 'impact' | 'blast' | 'smoke' | 'strike' | 'shotdown' | 'launch' | 'bombs' | 'flares';
   r?: number;                    // blast radius in metres ('blast', 'strike')
   a?: string; b?: string; x?: number; y?: number;
+  n?: number;                    // strength lost at once, when more than one
+  until?: number;                // step at which a missile arrives ('launch')
 }
 
 export interface WBattle {
   tile: number; from?: number; cities: number;
+  sky?: boolean;                                 // fought in the air (sky.ts)
+  alts?: Record<string, number[]>;               // last round in the air, per unit: height for each step
   seed: number; rng: number;
   round: number;
   vis: number;                                   // visibility factor from time of day and weather (1 = clear day)
@@ -82,12 +98,12 @@ export interface WBattle {
 
 export interface WInput {
   tile: number; from?: number; cities?: number; seed: number; vis?: number;
-  attacker: string; defender: string; flagship?: WSide[];
+  attacker: string; defender: string; flagship?: WSide[]; sky?: boolean;
   units: (Pick<Unit, 'id' | 'owner' | 'type' | 'pos' | 'facing' | 'dig' | 'stance'> & { load?: number })[];
 }
 
 // ---------- deterministic randomness ----------
-function rnd(b: WBattle) {
+export function rnd(b: WBattle) {
   b.rng = (b.rng + 0x6d2b79f5) >>> 0;
   let t = b.rng;
   t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -114,7 +130,9 @@ export function heightAt(f: Battlefield, x: number, y: number) {
   return a + (c - a) * fx + (d - a) * fy + (a - c - d + e) * fx * fy;
 }
 export const coverAt = (f: Battlefield, x: number, y: number) => COVER_VALUE[COVER_NAME[f.cover[cellIdx(f, x, y)]]];
-export const stat = (u: { type: UnitType }) => WSTAT[u.type]!;
+/** Aircraft have no place in the table for ground and sea: what they can do is in sky.ts. */
+const ALOFT: WStat = { speed: [0, 0, 0], armour: [0, 0, 0], spot: 0, size: 1 };
+export const stat = (u: { type: UnitType }): WStat => WSTAT[u.type] ?? ALOFT;
 export const active = (u: WUnit) => u.state === 'ok' || u.state === 'pinned';
 const present = (u: WUnit) => u.state !== 'dead' && u.state !== 'gone';
 
@@ -311,6 +329,7 @@ const placeOn = (f: Battlefield, type: UnitType, x: number, y: number) => (WSTAT
 /** A third nation's unit joins a side mid-battle (realism v2 §6.2): aircraft fly strikes, artillery fires from that side's rear edge. It fights under the side's commander. */
 export function addSupport(b: WBattle, u: { id: string; owner: string; type: UnitType }, side: WSide, load = 1) {
   if (b.units.some((x) => x.id === u.id) || b.air.some((x) => x.id === u.id)) return;
+  if (b.sky) { joinSky(b, u, side, load); return; }
   if (AIR_STRIKE[u.type]) { b.air.push({ id: u.id, owner: u.owner, side, type: u.type, alive: true, ...(load < 1 ? { load } : {}) }); return; }
   if (!WSTAT[u.type]) return;
   const f = fieldOf(b), S = fieldSize(f);
@@ -330,6 +349,7 @@ export function createWego(inp: WInput): WBattle {
     attacker: inp.attacker, defender: inp.defender, units: [], air: [], orders: { A: {}, D: {} }, pending: [], smokes: [],
     visible: { A: [], D: [] }, intel: { A: {}, D: {} }, start: { A: 0, D: 0 }, objective: [6000, 6000], track: {}, events: [], log: [], ...(inp.flagship?.length ? { flagship: inp.flagship } : {}),
   };
+  if (inp.sky) { startSky(b, inp); return b; }
   const f = fieldOf(b), S = fieldSize(f);
   const into = (f.entry?.bearing ?? 180) + 180;
   const naval = isSea(inp.tile);
@@ -376,7 +396,10 @@ export function createWego(inp: WInput): WBattle {
 
 /** Give orders for a side's units. Units without a new order keep their last one. */
 export function setOrders(b: WBattle, side: WSide, orders: Record<string, Order>) {
-  for (const [id, o] of Object.entries(orders)) if (b.units.find((u) => u.id === id && u.side === side)) b.orders[side][id] = o;
+  for (const [id, o] of Object.entries(orders)) {
+    const u = b.units.find((x) => x.id === id && x.side === side), ok = u && (b.sky ? skyOrder(b, u, o) : o);
+    if (ok) b.orders[side][id] = ok;
+  }
 }
 
 // ---------- combat ----------
@@ -567,6 +590,7 @@ function moveStep(b: WBattle, f: Battlefield, u: WUnit) {
 // ---------- the round ----------
 export function runRound(b: WBattle) {
   if (b.result) return;
+  if (b.sky) { runSky(b); return; }
   const f = fieldOf(b);
   if (!b.objective) { // battles saved before M7
     const d = b.units.filter((u) => u.side === 'D');

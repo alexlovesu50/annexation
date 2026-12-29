@@ -2,7 +2,7 @@
 import { rememberAttack } from './paths';
 import { MAX_TACTICAL_PIECES, UNITS } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
-import { pick, rand, shuffle } from '../rng';
+import { rand, shuffle } from '../rng';
 import { addSupport, createWego, runRound, satRecon, setOrders, survivors, type Order } from '../wego/sim';
 import { coveredBy, leoOver } from './space';
 import { planOrders, wegoInput } from '../wego/ai';
@@ -10,7 +10,7 @@ import { payload } from '../wego/stats';
 import { battleConditions, visibility } from '../wego/conditions';
 import type { Battle, GameState, RaidTarget, SourceKey, Side, TMove, Unit } from '../types';
 import {
-  activeHumans, check, domainOf, fail, getPlayer, humans, isFriendlyTile, log, nameOf, newId,
+  check, domainOf, fail, getPlayer, isFriendlyTile, log, nameOf, newId,
   removeUnit, totalMove, unfriendlyOwners, unitsAt, withinCapitalReach,
 } from './helpers';
 import { news } from './helpers';
@@ -63,30 +63,17 @@ function newBattle(s: GameState, tile: number, domain: Battle['domain'], attacke
   };
 }
 
-/** Who plays a side: the owner (independents are run by the AI, except in air battles where an uninvolved human does). */
+/** Who plays a side: the owner. Independents are run by the AI (see independentOrders); in air battles begun on the old board an uninvolved human plays them. */
 export function actorFor(s: GameState, b: Battle, owner: string): string {
   return b.controller?.[owner] ?? owner;
-}
-
-function assignControllers(s: GameState, b: Battle) {
-  b.controller = {};
-  if (b.domain !== 'air') return; // land and sea battles: the AI commands independents (see independentOrders)
-  for (const o of [b.attacker, b.defender]) {
-    if (getPlayer(s, o).isIndependent) {
-      const busy = new Set([b.attacker, b.defender]);
-      const free = activeHumans(s).filter((h) => !busy.has(h.id));
-      const pool = free.length ? free : humans(s).filter((h) => !busy.has(h.id));
-      b.controller[o] = pool.length ? pick(s, pool).id : humans(s)[0].id;
-    }
-  }
 }
 
 export function beginCombatPhase(s: GameState) {
   s.phase = 'mil_combat';
   resolveRaids(s);
   for (const b of s.battles) {
-    if (b.stage === 'done') continue;
-    assignControllers(s, b);
+    if (b.stage !== 'peace') continue;   // raids that met interceptors are being fought already
+    b.controller = {};
     // independents never accept peace
     if ([b.attacker, b.defender].some((o) => getPlayer(s, o).isIndependent)) startSetup(s, b);
   }
@@ -172,7 +159,7 @@ function startSetup(s: GameState, b: Battle) {
     finishBattle(s, b, !aN ? 'D' : 'A', !aN ? 'attacker had no combat units' : 'defender had no combat units');
     return;
   }
-  if (b.domain !== 'air') startWego(s, b); // land and sea battles are fought on the real ground or open water (realism v2)
+  startWego(s, b); // on the real ground, on open water or in the sky above
 }
 
 // ---------- Realism v2: WEGO battle on the real terrain ----------
@@ -187,7 +174,7 @@ function startWego(s: GameState, b: Battle) {
   b.wegoReady = [];
   b.stage = 'fight';
   const hh = String(Math.floor(cond.hour)).padStart(2, '0') + ':' + String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0');
-  b.log.push(`${b.domain === 'sea' ? 'Naval battle off' : 'Battle on the real ground of'} ${TILES[b.tile].name}, ${hh} local time, ${cond.sky}. Both sides give orders, then each round plays out at once.`);
+  b.log.push(`${b.domain === 'sea' ? 'Naval battle off' : b.domain === 'air' ? 'Air battle over' : 'Battle on the real ground of'} ${TILES[b.tile].name}, ${hh} local time, ${cond.sky}. Both sides give orders, then each round plays out at once.`);
   const hasA = b.wego.units.some((u) => u.side === 'A'), hasD = b.wego.units.some((u) => u.side === 'D');
   navalSupport(s, b);
   if (!hasA || !hasD) { finishBattle(s, b, hasA ? 'A' : 'D', b.domain === 'sea' ? 'no warships to contest the sea' : 'no ground forces to contest the territory'); return; }
@@ -257,6 +244,7 @@ export function supportCandidates(s: GameState, b: Battle, pid: string): Unit[] 
   const p = s.players.find((x) => x.id === pid);
   if (!p?.alive || p.isIndependent) return [];
   const onCarrier = (u: Unit) => !!u.carriedBy && s.units[u.carriedBy]?.type === 'carrier';
+  if (b.wego.sky) return Object.values(s.units).filter((u) => u.owner === pid && u.type === 'fighter' && !u.battle && !u.raid && (!u.carriedBy || onCarrier(u)) && hexDistance(u.tile, b.tile) <= UNITS.fighter.move);
   return Object.values(s.units).filter((u) => u.owner === pid && !u.battle && (!u.carriedBy || onCarrier(u)) && (
     (u.type === 'artillery' && isLand(u.tile) && hexDistance(u.tile, b.tile) === 1)
     || (u.type === 'battleship' && isSea(u.tile) && hexDistance(u.tile, b.tile) === 1)   // naval gunfire from offshore
@@ -309,6 +297,7 @@ export function reinforceCandidates(s: GameState, b: Battle, pid: string): Unit[
     if (u.owner !== owner || u.battle || u.raid || u.tile === b.tile || (u.carriedBy && !onCarrier(u))) return false;
     if (!withinCapitalReach(s, p, u.tile)) return false;
     const d = hexDistance(u.tile, b.tile), dom = domainOf(u.type);
+    if (b.wego!.sky) return u.type === 'fighter' && d <= UNITS.fighter.move;   // only fighters join a fight in the air
     if (dom === 'air') return (u.type === 'fighter' || u.type === 'bomber') && d <= UNITS[u.type].move;
     if (d !== 1) return false;
     if (u.type === 'battleship') return isSea(u.tile);           // shore bombardment, or a ship joining a sea fight
@@ -633,7 +622,7 @@ function finishBattle(s: GameState, b: Battle, winnerSide: Side, reason: string)
   for (const o of [winner, loser]) for (const id of b.force[o] ?? []) if (s.units[id]) s.units[id].fought = true;
 
   if (b.domain === 'air') {
-    if (b.raid && winner === b.raid.owner) executeRaid(s, b.tile, b.raid.owner, b.raid.target, b.raid.victim);
+    if (b.raid && winner === b.raid.owner) executeRaid(s, b.tile, b.raid.owner, b.raid.target, b.raid.victim, b.wego && new Set(b.wego.units.filter((u) => u.through).map((u) => u.id)));
   } else {
     const lp = getPlayer(s, loser);
     if (lp.isIndependent && b.tile !== lp.indepHome) lp.indepLostOutside = true;
@@ -661,7 +650,7 @@ function finishBattle(s: GameState, b: Battle, winnerSide: Side, reason: string)
       b.mountain = false;
       b.paratrooper = false;
       b.noAttackerRetreat = false;
-      assignControllers(s, b);
+      b.controller = {};
       if ([b.attacker, b.defender].some((o) => getPlayer(s, o).isIndependent)) startSetup(s, b);
       checkVictory(s);
       return;
@@ -711,8 +700,8 @@ function resolveRaids(s: GameState) {
   }
 }
 
-function executeRaid(s: GameState, tile: number, owner: string, target: RaidTarget, victim: string) {
-  const bombers = unitsAt(s, tile, owner).filter((u) => u.raid && u.type === 'bomber');
+function executeRaid(s: GameState, tile: number, owner: string, target: RaidTarget, victim: string, through?: Set<string>) {
+  const bombers = unitsAt(s, tile, owner).filter((u) => u.raid && u.type === 'bomber' && (!through || through.has(u.id)));   // those that fought their way to the target
   if (!bombers.length) return;
   const ts = s.tiles[tile];
   // the farther they flew, the fewer bombs they brought (at least the chance of one)

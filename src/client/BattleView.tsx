@@ -9,6 +9,7 @@ import type { Battle, GameState, Side, TMove, TPiece } from '../shared/types';
 import { act } from './net';
 import { placeParts } from './i18n';
 import { WegoBattle } from './WegoBattle';
+import { SkyBattle } from './SkyBattle';
 import { Icon } from './ui-icons';
 import { say, type M } from './guide/say';
 import { Tutorial } from './tutorial';
@@ -44,6 +45,8 @@ export function BattleView({ s, me, b, onClose, film, cond }: { s: GameState; me
   const flip = mySide !== 'D'; // my side at the bottom
 
   const count = (side: Side) => {
+    // while a round plays, as many as began it: how it ends is not told before
+    const w = b.wego; if (showing && w?.before) return w.units.filter((u) => u.side === side && (w.before![u.id]?.[1] === 'ok' || w.before![u.id]?.[1] === 'pinned')).length;
     const o = side === 'A' ? b.attacker : b.defender;
     // before the fighting the committed force is not drawn up yet: count who stands there
     if (b.stage === 'peace' && !b.force[o]?.length) return Object.values(s.units).filter((u) => u.owner === o && u.battle === b.id).length;
@@ -86,8 +89,8 @@ export function BattleView({ s, me, b, onClose, film, cond }: { s: GameState; me
         </div>
       </header>
       <RefusedBanner b={b} me={me} name={name} />
-      {mySide && <Tutorial id={b.stage === 'peace' ? 'battle_peace' : b.wego ? 'battle_wego' : 'battle_tactical'} />}
-      {b.wego ? <div className="bbody"><main className="bcenter wide"><WegoBattle s={s} b={b} me={me} film={film} filmed={cond} onPlaying={setShowing} /></main></div> : <div className="bbody">
+      {mySide && <Tutorial id={b.stage === 'peace' ? 'battle_peace' : b.wego?.sky ? 'battle_air' : b.wego ? 'battle_wego' : 'battle_tactical'} />}
+      {b.wego ? <div className="bbody"><main className="bcenter wide">{b.wego.sky ? <SkyBattle s={s} b={b} me={me} film={film} filmed={cond} onPlaying={setShowing} /> : <WegoBattle s={s} b={b} me={me} film={film} filmed={cond} onPlaying={setShowing} />}</main></div> : <div className="bbody">
         <main className="bcenter">{<>
           {(b.stage === 'peace' || (b.stage === 'setup' && (!myOwner || b.setupDone.includes(myOwner)))) && (
             <div className="lineup">

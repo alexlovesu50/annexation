@@ -8,6 +8,7 @@ import {
   type Order, type WBattle, type WInput, type WSide, type WUnit,
 } from './sim';
 import { LOAD, payload } from './stats';
+import { planSky } from './sky';
 
 export interface Tactics {
   agg: number;        // 0..1: how hard it pushes and how soon it closes in
@@ -55,6 +56,7 @@ function clusters(known: Known[]) {
 }
 
 export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral'): Record<string, Order> {
+  if (b.sky) return planSky(b, side, style);
   const T = TACTICS[style], f = fieldOf(b), S = fieldSize(f);
   const mine = b.units.filter((u) => u.side === side && active(u));
   const out: Record<string, Order> = {};
@@ -221,7 +223,7 @@ export function wegoInput(s: GameState, b: Battle, seed: number, vis = 1): WInpu
   const flag = (o: string) => Object.values(s.units).some((u) => u.type === 'carrier' && u.owner === o && !u.battle && TILES[b.tile].neighbors.includes(u.tile));
   return {
     tile: b.tile, from: attackOrigin(s, b), cities: Object.values(s.tiles[b.tile].cities).reduce((a, x) => a + x, 0),
-    seed, vis, attacker: b.attacker, defender: b.defender, flagship: [...(flag(b.attacker) ? ['A' as const] : []), ...(flag(b.defender) ? ['D' as const] : [])],
+    seed, vis, ...(b.domain === 'air' ? { sky: true } : {}), attacker: b.attacker, defender: b.defender, flagship: [...(flag(b.attacker) ? ['A' as const] : []), ...(flag(b.defender) ? ['D' as const] : [])],
     // aircraft that flew in this turn arrive with what their fuel left room for; those based here are fully armed
     units: ids.map((id) => s.units[id]).filter(Boolean).map((u) => (u.owner === b.attacker && LOAD[u.type] ? { ...u, load: payload(u.type, u.moveUsed) } : u)),
   };

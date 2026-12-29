@@ -70,6 +70,10 @@ export const TUTORIALS = {
     'Select a unit, pick an order (Move, Fast, Careful, Assault, Overwatch, Hold, Dig in), then tap the map. Hover an order for details.',
     'Artillery can fire or lay smoke on a point. You only see what your troops can see.',
     'Press Ready to play the round early. When the time runs out it starts anyway, and units keep their last orders. Retreat pulls everyone back to your edge.'] },
+  battle_air: { prio: 3, title: 'Air battle', steps: [
+    'An escorted raid has met interceptors. The attacker must get a bomber to the target, the defender must stop them all.',
+    'Select an aircraft and pick an order, or tap an enemy with a fighter selected. Height matters: shots from above and from behind hit more often.',
+    'You have 30 seconds to give orders, then both sides fly at the same time. Aircraft without a new order carry on with their last one.'] },
   battle_tactical: { prio: 3, title: 'Air battle', steps: [
     'First place your pieces on your rows, then the sides take turns moving.',
     'Legal moves are highlighted when you select a piece. Capture the enemy pieces to win, or retreat.'] },

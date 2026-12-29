@@ -12,7 +12,8 @@ export function knownEnemies(w: WBattle, side: WSide): Set<string> {
 export function wegoView(w: WBattle, side: WSide | null): WBattle {
   if (side === null) return openView(w);
   const enemy: WSide = side === 'A' ? 'D' : 'A';
-  const known = knownEnemies(w, side), now = new Set(w.visible[side]);
+  // nothing hides in the sky: also those shot down this round are shown to the end
+  const all = w.sky ? new Set(w.units.map((x) => x.id)) : null, known = all ?? knownEnemies(w, side), now = all ?? new Set(w.visible[side]);
   const hidden = new Set(w.units.filter((x) => x.side === enemy && !known.has(x.id)).map((x) => x.id));
   const units = w.units.filter((x) => !hidden.has(x.id)).map((x) => {
     if (x.side === side) return { ...x };
@@ -63,7 +64,7 @@ export function redactLog(log: string[], hidden: Set<string>): string[] {
 const u = (w: WBattle, id: string) => w.units.find((x) => x.id === id)!;
 /** An enemy unit as seen from outside: no orders, path, reload or ambush state. */
 function scrub(x: WUnit): WUnit {
-  return { ...x, order: { k: 'hold' }, path: undefined, pathKey: undefined, cd: 0, ambush: false, moving: x.moving, supp: Math.round(x.supp * 2) / 2 };
+  return { ...x, order: { k: 'hold' }, path: undefined, pathKey: undefined, cd: 0, ambush: false, msl: undefined, lock: undefined, post: undefined, moving: x.moving, supp: Math.round(x.supp * 2) / 2 };
 }
 
 /** A unit's strength and state at step `t` of the replayed round (the stored unit is the end-of-round result). */
@@ -73,7 +74,7 @@ export function frameOf(w: WBattle, u: WUnit, t: number, playing: boolean): { st
   let [str, state] = b0;
   for (const e of w.events) {
     if (e.b !== u.id || e.s > t) continue;
-    if (e.k === 'loss') str--;
+    if (e.k === 'loss') str -= e.n ?? 1;
     else if (e.k === 'kill') { str = 0; state = 'dead'; }
     else if (e.k === 'rout') state = 'routed';
     else if (e.k === 'gone') state = 'gone';
