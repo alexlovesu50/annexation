@@ -109,9 +109,9 @@ describe('game flow', () => {
     // planning timer: the server tick starts the clock, and when it runs out the round plays with the orders that are in
     const t0 = 1_000_000;
     s = tick(s, t0)!;
-    expect(s.battles[0].wegoDue).toBe(t0 + 90_000);
+    expect(s.battles[0].wegoDue).toBe(t0 + 43_000);   // 13 s to watch the last round, 30 s to plan
     expect(tick(s, t0 + 1000)).toBeNull();
-    s = tick(s, t0 + 90_000)!;
+    s = tick(s, t0 + 43_000)!;
     expect(s.battles[0].wego!.round).toBe(3);
     expect(s.battles[0].wegoDue).toBeUndefined();
     // each player is sent only their side's picture of the battle

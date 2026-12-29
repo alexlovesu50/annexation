@@ -8,7 +8,7 @@ import { AIR_STRIKE, BLAST_R, BOMB_R, WSTAT, type Weapon, type WStat } from './s
 export const ROUND_S = 900;              // one round = 15 minutes of battle
 export const STEPS = 40;
 export const STEP_S = ROUND_S / STEPS;
-export const MAX_ROUNDS = 12;
+export const MAX_ROUNDS = 8;
 
 export type WSide = 'A' | 'D';
 export type Speed = 'fast' | 'normal' | 'careful';

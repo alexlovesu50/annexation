@@ -2,6 +2,7 @@ import type { Badge, PlayerCard, Traits } from './character';
 import type { PathId } from './paths';
 import type { TechId } from './tech';
 import type { Order, WBattle } from './wego/sim';
+import type { Conditions } from './wego/conditions';
 // Core data model for Annexation 6.4.0 (online edition).
 
 export type ResKey = 'dev' | 'grain' | 'iron' | 'oil' | 'uranium';
@@ -493,7 +494,14 @@ export interface Battle {
   support?: { id: string; by: string; side: Side }[]; // units firing in from outside: third nations' loans and the sides' own fire support
   reinforced?: Partial<Record<Side, number>>;  // units each side has sent in since the battle began
   wegoDue?: number;                     // ms epoch: orders not in by then stand as they are (planning timer)
+  due?: number;                         // ms epoch: the peace talks, the drawing up or the move in the air must be settled by then
+  dueFor?: string;                      // what that clock was started for
 }
+
+/** A battle that can be watched again. */
+export interface FilmCard { id: string; battle: string; turn: number; tile: number; domain: Battle['domain']; attacker: string; defender: string; rounds: number; winner?: string; reason?: string; cond?: Conditions }
+/** One round on the ground or at sea, or one move in the air. */
+export interface FilmFrame { w?: WBattle; pieces?: TPiece[]; turn?: Side }
 
 export interface Trade {
   id: string;
@@ -640,6 +648,7 @@ export interface GameState {
   winner: string | null;
   winReason: string | null;
   chron?: ChronTurn[];      // turn by turn, on the server until the game is over
+  films?: FilmCard[];              // battles that can be watched again, oldest first (the pictures are kept by the server)
   finale?: Finale;
 }
 

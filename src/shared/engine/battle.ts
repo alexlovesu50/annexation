@@ -15,7 +15,8 @@ import {
 } from './helpers';
 import { news } from './helpers';
 import { deed } from './annals';
-import { allLegalMoves, applyTMove, generalCircle, inGeneralCircle, sideRows } from './tactical';
+import { lastShot, shoot } from './film';
+import { allLegalMoves, applyTMove, autoPlacement, generalCircle, inGeneralCircle, sideRows } from './tactical';
 import { afterCombat } from './military';
 import { checkVictory } from './victory';
 import { battleExposure, isShielded, logExposure } from './deploy';
@@ -348,23 +349,75 @@ export function wegoReinforce(s: GameState, pid: string, battleId: string, unitI
   log(s, `${nameOf(s, owner)} sends reinforcements into the battle of ${TILES[b.tile].name}.`);
 }
 
-/** Seconds each side gets to plan a round, counted from the moment the last one was fought (includes watching it). */
-export const WEGO_PLAN_S = 90;
+/** Seconds a commander has for every decision in a battle: the orders of a round, peace or war, drawing up, a move in the air. */
+export const WEGO_PLAN_S = 30;
+/** Seconds to watch a round that was just fought. They come on top of the time to plan the next one. */
+export const WEGO_WATCH_S = 13;
+/** Seconds for the battlefield to open before the first round is planned. */
+const OPEN_S = 4;
 /** Seconds between rounds when the AI gives every side's orders (auto battle), so the replay can be watched. */
-export const WEGO_AUTO_S = 12;
+export const WEGO_AUTO_S = WEGO_WATCH_S;
+
+const commands = (s: GameState, b: Battle, pid: string) => b.stage === 'fight' && !b.result && [b.attacker, b.defender].some((o) => actorFor(s, b, o) === pid && !b.wegoAuto?.includes(o));
+/** Time to plan a round here: twice as long for someone who has to lead two or more battles at once. */
+export function planSeconds(s: GameState, b: Battle): number {
+  const busy = [b.attacker, b.defender].map((o) => actorFor(s, b, o)).some((id) => {
+    const p = s.players.find((x) => x.id === id);
+    return p && !p.isBot && !p.isIndependent && !p.ousted && s.battles.filter((x) => commands(s, x, id)).length > 1;
+  });
+  return WEGO_PLAN_S * (busy ? 2 : 1);
+}
+
+/** What a battle without rounds is waiting for (null: nothing, or something that has no clock). */
+function awaited(s: GameState, b: Battle): string | null {
+  if (b.wego && b.stage === 'fight') return null;
+  // while armies are still moving, more nations may join: talks have a clock only once the fighting step has begun
+  if (b.stage === 'peace') return s.phase === 'mil_combat' ? `peace ${b.attacker} ${b.defender}` : null;
+  if (b.stage === 'setup') return 'setup';
+  return b.stage === 'fight' && !b.result ? `move ${b.log.length} ${b.turn} ${b.movesLeft} ${!!b.generalFollowUp}` : null;
+}
+/** Whether the server's clock has anything to do in these battles. */
+export const battlesDue = (s: GameState, now: number) => s.battles.some((b) => {
+  if (b.wego && b.stage === 'fight') return !b.result && !b.wego.result && (!b.wegoDue || b.wegoDue <= now);
+  const k = awaited(s, b);
+  return k !== null && (b.dueFor !== k || (b.due ?? 0) <= now);
+});
+/** Nobody waits for ever on peace talks, on a force that is not drawn up, or on a move in the air. */
+function stageTick(s: GameState, b: Battle, now: number): boolean {
+  const k = awaited(s, b);
+  if (k === null) return false;
+  if (b.dueFor !== k) { b.dueFor = k; b.due = now + (WEGO_PLAN_S + (b.stage === 'fight' ? 0 : OPEN_S)) * 1000; return true; }
+  if (now < b.due!) return false;
+  b.due = b.dueFor = undefined;
+  if (b.stage === 'peace') {
+    log(s, `No agreement in time in ${TILES[b.tile].name}. The battle begins.`);
+    startSetup(s, b);
+  } else if (b.stage === 'setup') {
+    for (const o of [b.attacker, b.defender]) {
+      if (b.stage !== 'setup' || b.setupDone.includes(o)) continue;
+      const force = b.force[o].map((id) => s.units[id]).filter(Boolean).map((u) => ({ id: u.id, type: u.type }));
+      battleSetup(s, actorFor(s, b, o), b.id, autoPlacement(force, o === b.attacker ? 'A' : 'D'));
+    }
+  } else {
+    const who = actorFor(s, b, sideOwner(b, b.turn));
+    if (b.generalFollowUp?.side === b.turn) battleSkipFollowUp(s, who, b.id); else battlePass(s, who, b.id);
+  }
+  return true;
+}
 
 /** Planning timer, from the server tick: starts the clock on a new round, and when it runs out plays the round with the orders that are in. */
 export function wegoTick(s: GameState, now: number): boolean {
   let changed = false;
-  for (const b of s.battles) {
-    if (!b.wego || b.stage !== 'fight' || b.result || b.wego.result) continue;
+  for (const b of [...s.battles]) {
+    if (!b.wego || b.stage !== 'fight') { changed = stageTick(s, b, now) || changed; continue; }
+    if (b.result || b.wego.result) continue;
     // every side's orders are in from the AI: play after a pause long enough to watch the last round
     if (b.wegoReady?.includes(b.attacker) && b.wegoReady.includes(b.defender)) {
       if (!b.wegoAutoAt) { b.wegoAutoAt = now + WEGO_AUTO_S * 1000; changed = true; }
       else if (now >= b.wegoAutoAt) { playWegoRound(s, b); changed = true; }
       continue;
     }
-    if (!b.wegoDue) { b.wegoDue = now + WEGO_PLAN_S * 1000; changed = true; continue; }
+    if (!b.wegoDue) { b.wegoDue = now + ((b.wego.round > 1 ? WEGO_WATCH_S : OPEN_S) + planSeconds(s, b)) * 1000; changed = true; continue; }
     if (now < b.wegoDue) continue;
     for (const o of [b.attacker, b.defender]) if (!b.wegoReady!.includes(o)) b.log.push(`${s.players.find((p) => p.id === o)?.name ?? o} ran out of time: standing orders carry on.`);
     playWegoRound(s, b);
@@ -381,6 +434,7 @@ function playWegoRound(s: GameState, b: Battle) {
   const before = w.log.length;
   runRound(w);
   for (const l of w.log.slice(before)) b.log.push(l);
+  shoot(s, b);
   if (!w.result) { independentOrders(s, b); return; }
   const left = survivors(w);
   let lost = 0;
@@ -436,6 +490,7 @@ function beginFight(s: GameState, b: Battle) {
   b.log.push(b.mountain ? 'Mountain battle: defender moves first.' : 'Attacker moves first.');
   if (ex.kind !== 'front') b.log.push(ex.kind === 'rear' ? 'Rear attack! The attacker gets 2 extra moves on its first turn.' : 'Flank attack! The attacker gets 1 extra move on its first turn.');
   const dug = b.pieces.filter((p) => p.shield).length;
+  shoot(s, b);
   if (dug) b.log.push(`${dug} defending unit${dug > 1 ? 's are' : ' is'} dug in and will survive the first hit.`);
 }
 
@@ -475,6 +530,7 @@ export function battleMove(s: GameState, pid: string, battleId: string, mv: TMov
   b.pieces = b.pieces.filter((p) => s.units[p.id]);
   for (const o of Object.keys(b.reserves)) b.reserves[o] = b.reserves[o].filter((id) => s.units[id]);
   b.consecutivePasses = 0;
+  shoot(s, b);
   if (checkBoardEnd(s, b)) return;
   if (followUp) { b.generalFollowUp = undefined; consumeMove(s, b); return; }
   if (circle.length && b.pieces.some((p) => p.side === side && p.type === 'general')) {
@@ -563,6 +619,7 @@ function finishBattle(s: GameState, b: Battle, winnerSide: Side, reason: string)
   const winner = sideOwner(b, winnerSide);
   const loser = sideOwner(b, other(winnerSide));
   b.result = { winner, loser, reason };
+  lastShot(s, b, winner, reason);
   // the war record counts battles between nations (not against independent states)
   const ps = [winner, loser].map((id) => s.players.find((x) => x.id === id));
   if (ps.every((q) => q && !q.isIndependent)) ps.forEach((q, i) => { q!.record ??= { won: 0, lost: 0 }; q!.record[i ? 'lost' : 'won']++; });

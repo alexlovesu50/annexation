@@ -20,6 +20,9 @@ import { OLD_RED, PLAYER_COLORS } from '../shared/data';
 import { skinOf } from '../shared/people';
 import { createAccounts } from './accounts';
 import { createStore } from './store';
+import { createFilms } from './films';
+import { camera } from '../shared/engine/film';
+import { openView, wegoView } from '../shared/wego/view';
 import { plainParser, sendLatest } from './wire';
 import { createReports, isOperator, keyTrouble, reportFrom } from './reports';
 import { erasePerson, hideBlocked } from '../shared/engine/people';
@@ -56,6 +59,8 @@ const store = createStore(DATA_FILE, rooms);
 // a new version going up stops this one: nothing played in the last seconds is lost
 for (const sig of ['SIGTERM', 'SIGINT'] as const) process.once(sig, () => { try { store.flushNow(); } catch (e) { console.error('Could not save the rooms', e); } process.exit(0); });
 const accounts = createAccounts(join(DATA_DIR, 'accounts.json'));
+const films = createFilms(join(DATA_DIR, 'films'), rooms);
+camera.shoot = films.shoot; camera.drop = films.drop;
 const reports = createReports(join(DATA_DIR, 'reports.json'));
 
 const app = express();
@@ -212,7 +217,7 @@ const keptOut = new Map<string, Set<string>>();
 const reportsPer = createLimiter(10, 60 * 60_000);
 
 function dropRoom(id: string) {
-  rooms.delete(id); keptOut.delete(id); store.touch(id);
+  rooms.delete(id); keptOut.delete(id); store.touch(id); films.dropRoom(id);
   clearTimeout(botTimers.get(id)); botTimers.delete(id);
   clearTimeout(pendingSend.get(id)); pendingSend.delete(id); lastSent.delete(id);
 }
@@ -352,6 +357,18 @@ io.on('connection', (sock) => {
       if (!room || !pid) return { roomId, exists: false };
       return { roomId, exists: true, ...glance(room.state, pid) };
     }));
+  });
+
+  // a battle to watch again. Once it is over the whole field is shown; while it lasts, only what this player may see of it
+  on('film', 8, (a, ack) => {
+    const { roomId, playerId } = sock.data as { roomId?: string; playerId?: string };
+    const room = roomId ? rooms.get(roomId) : undefined;
+    if (!room || !playerId) return ack({ ok: false, error: 'Not in a room' });
+    const f = room.state.films?.find((x) => x.id === a.id), b = f && room.state.battles.find((x) => x.id === f.battle);
+    const lent = b?.support?.find((x) => x.by === playerId)?.side;
+    const side = f?.attacker === playerId || lent === 'A' ? 'A' : f?.defender === playerId || lent === 'D' ? 'D' : null;
+    const frames = f ? films.read(room.state.id, f.id).map((x) => (x.w ? { ...x, w: f.winner ? openView(x.w) : wegoView(x.w, side) } : x)) : [];
+    ack(frames.length ? { ok: true, frames } : { ok: false, error: 'This battle was not recorded.' });
   });
 
   on('action', 1, (action, ack) => {

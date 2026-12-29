@@ -1,7 +1,7 @@
 import { io } from 'socket.io-client';
 import { farewell } from './music';
 import { useEffect, useState } from 'react';
-import type { Action, GameState } from '../shared/types';
+import type { Action, FilmFrame, GameState } from '../shared/types';
 import { skinOf } from '../shared/people';
 import type { Glance } from '../shared/engine/glance';
 import { share } from './share';
@@ -176,6 +176,15 @@ const ask = (ev: string, a: unknown) => new Promise<boolean>((done) => {
 export const reportPerson = (a: { about: string; reason: string; note: string; messageId?: number }) => ask('report', a);
 /** Stop (or start again) seeing what someone writes in this game. */
 export const blockPerson = (id: string, on: boolean) => ask('block', { id, on });
+
+/** The rounds of a battle that was filmed (null: there is no such film any more). */
+export async function getFilm(id: string): Promise<FilmFrame[] | null> {
+  await waitSeat();
+  return new Promise((done) => socket.timeout(15000).emit('film', { id }, (err: unknown, r: { ok: boolean; error?: string; frames?: FilmFrame[] }) => {
+    if (err || !r.ok) reportError(err ? 'The server did not answer. Try again.' : r.error ?? 'Failed');
+    done(!err && r.ok ? r.frames! : null);
+  }));
+}
 
 /** The skin you chose for your leader, kept on this device; undefined: left to the game. */
 const SKIN = 'annexation-skin';

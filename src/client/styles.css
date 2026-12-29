@@ -141,7 +141,7 @@ h1, h2, h3 { margin: 0; }
 .tilt .sq.kill::after { box-shadow: 0 0 14px 2px rgba(239,68,68,.8); animation: pulse .8s ease-in-out infinite alternate; }
 @keyframes pulse { to { transform: scale(.85); opacity: .7; } }
 
-.cine { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,.35), rgba(0,0,0,.85)); animation: cineFade 2.3s ease forwards; display: grid; place-items: center; }
+.cine { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: rgba(4, 7, 13, .93); animation: cineFade 2.3s ease forwards; display: grid; place-items: center; }
 .cine .bar { position: absolute; left: 0; right: 0; height: 16%; background: #000; animation: bars 2.3s ease forwards; }
 .cine .bar.top { top: 0; } .cine .bar.bot { bottom: 0; }
 .cine-title { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; color: #fff; animation: titleIn 2.3s cubic-bezier(.2,.8,.2,1) forwards; }
@@ -2118,3 +2118,30 @@ button.tobuy { color: var(--buy-ink); border-color: color-mix(in srgb, var(--buy
   .bhead { grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); } .bhead .bplace { min-width: 0; text-align: center; } .bhead > .col { justify-self: start; }
   .bhead .bsides { width: 0; min-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; } .bhead .bside-card { min-width: 0; } .bside-card b { overflow-wrap: anywhere; line-height: 1.2; }
 }
+/* wars on the map: the battles being fought, and those that can be watched again */
+.warbar { position: absolute; z-index: 5; top: calc(var(--top-h) + 10px); left: calc(50% - var(--side-w) / 2); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: min(400px, calc(100% - var(--side-w) - 150px)); pointer-events: none; transition: top .3s ease; }
+.warbar > * { pointer-events: auto; } .banner:not(.gone) ~ .warbar { top: calc(var(--top-h) + 58px); }
+.war-pills { display: flex; gap: 6px; max-width: 100%; }
+.war-pill { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 38px; padding: 5px 13px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .22); background: rgba(16, 21, 31, .86); color: #eef2f8; font-size: 13px; line-height: 1.2; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); white-space: nowrap; }
+.war-pill > .ico { flex: none; color: #ef6a5e; } .war-pill b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; } .war-pill small { flex: none; font-size: 12px; color: #c3cbd8; } .war-pill .arrow { flex: none; color: #c3cbd8; }
+.war-pill.mine { border-color: var(--accent); } .war-pill.mine small { color: var(--accent); font-weight: 700; }
+.war-pill.past { flex: none; } .war-pill:hover { background: rgba(30, 37, 51, .94); }
+.war-dots { flex: none; display: inline-flex; } .war-dots i, .war-sides i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .5); box-sizing: border-box; flex: none; } .war-dots i + i { margin-left: -3px; }
+.war-list { width: min(330px, calc(100vw - 24px)); max-height: clamp(150px, calc(100dvh - var(--game-top-h, 60px) - var(--side-h) - 62px), 420px); overscroll-behavior: contain; overflow: auto; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 4px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(16, 21, 31, .95); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+.war-list h4 { margin: 4px 6px 2px; font-size: 12px; font-weight: 600; color: #aab4c4; }
+.war-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 10px; text-align: left; border-radius: 10px; border: 1px solid transparent; background: rgba(255, 255, 255, .05); box-shadow: none; }
+.war-row.mine { border-color: var(--accent); } .war-row:hover { background: rgba(255, 255, 255, .1); }
+.war-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(239, 106, 94, .16); color: #f0897f; } .war-ic.past { background: rgba(255, 255, 255, .08); color: #c3cbd8; }
+.war-txt { min-width: 0; display: grid; gap: 2px; } .war-txt small { font-size: 12px; color: #aab4c4; font-weight: 400; overflow-wrap: anywhere; }
+.war-sides { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 13.5px; line-height: 1.25; } .war-sides em { font-style: normal; font-size: 11.5px; color: #aab4c4; } .war-sides b { overflow-wrap: anywhere; }
+.warrecord .war-row { margin-top: 5px; } .war-here { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; } .war-here .ico { color: #ef6a5e; }
+@media (max-width: 600px) { .warbar { left: 62px; right: 10px; transform: none; align-items: flex-end; max-width: none; } .war-pill { min-height: 36px; padding: 4px 11px; font-size: 12.5px; gap: 6px; } }
+/* watching a battle again */
+.filmtag { display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: #1b1406; background: #e8c987; } .wego-clock.due { font-size: 12.5px; }
+.filmbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .filmbar input[type=range] { flex: 1 1 120px; min-width: 0; accent-color: #3b82f6; } .film-rounds { display: flex; flex-wrap: wrap; gap: 5px; } .film-rounds button { min-width: 36px; min-height: 34px; justify-content: center; }
+.film-wait { display: grid; place-content: center; justify-items: center; gap: 12px; } .wego-fog { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; }
+.wego-over { width: max-content; max-width: calc(100% - 40px); box-sizing: border-box; text-align: center; } .wego-over b { text-wrap: balance; overflow-wrap: anywhere; }
+.bcenter:not(.wide) > .col { max-width: 100%; box-sizing: border-box; } .bcenter:not(.wide) > .col > .row { flex-wrap: wrap; justify-content: center; text-align: center; max-width: 100%; }
+.bcenter .filmbar { justify-content: center; width: min(100%, 460px); } .bcenter .filmbar input[type=range] { min-height: 34px; }
+@media (max-width: 900px) and (orientation: portrait) { .bcenter.wide { justify-content: flex-start; } }
+@media (max-width: 1100px), (pointer: coarse) { .bscreen button.small { min-height: 34px; min-width: 38px; } }

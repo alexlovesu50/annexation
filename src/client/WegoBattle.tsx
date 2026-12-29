@@ -1,5 +1,5 @@
 // Realism v2 M6: WEGO battle screen. Plan orders on the real terrain, press Ready, then watch the round play out.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { KEPT } from './revive';
 import * as THREE from 'three';
 import { generateBattlefield } from '../shared/battlefield';
@@ -7,7 +7,7 @@ import { UNITS } from '../shared/data';
 import { facesOf, folkOf } from '../shared/people';
 import type { Battle, GameState, Unit } from '../shared/types';
 import { MAX_ROUNDS, STEPS, active, bearing, stat, wayOf, type Order, type WBattle, type WEvent, type WSide, type WUnit } from '../shared/wego/sim';
-import { battleConditions, SKY_LABEL } from '../shared/wego/conditions';
+import { battleConditions, SKY_LABEL, type Conditions } from '../shared/wego/conditions';
 import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
 import { TERRAIN, TERRAIN_TIP, TerrainKey } from './TerrainKey';
@@ -20,17 +20,18 @@ import { missile } from './globe/missiles';
 import { PALE, Vapour } from './globe/vapour';
 import { act } from './net';
 import { HELP } from './help';
-import { REINFORCE_MAX, SUPPORT_MAX, commandSide, loadTo, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
+import { REINFORCE_MAX, SUPPORT_MAX, WEGO_WATCH_S, commandSide, planSeconds, loadTo, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
 import { TILES } from '../shared/map';
 import { Icon } from './ui-icons';
 import { UnitIcon } from './icons';
-import { t } from './i18n';
+import { t, t as translate } from './i18n';
 import { say, type M } from './guide/say';
 import { T as UG } from './UnitGuide';
 import { BLAST_R } from '../shared/wego/stats';
+import { FilmBar, type FilmCtl } from './FilmView';
 
 type Mode = null | 'move' | 'fast' | 'careful' | 'assault' | 'overwatch' | 'fire' | 'smoke';
-const PLAY_S = 20;                     // seconds of playback for one 15-minute round
+const PLAY_S = WEGO_WATCH_S - 1;       // seconds of playback for one 15-minute round
 const MODE_HELP: Record<Exclude<Mode, null>, string> = {
   move: 'Click the ground to move there', fast: 'Click the ground: fast move (no firing on the way)', careful: 'Click the ground: careful move (harder to spot, fires on the way)',
   assault: 'Click the ground: advance and stop to fight on contact', overwatch: 'Click the ground: watch that direction and fire first at anything entering it',
@@ -50,9 +51,15 @@ export function orderLabel(o: Order, w: WBattle) {
     default: return 'Hold';
   }
 }
+const FOE: M = ['ENEMY', '적', 'ВРАГ', '敌军'];
 const STATE_ICON: Record<WUnit['state'], string> = { ok: '', pinned: 'PINNED', routed: 'ROUTED', gone: 'LEFT', dead: 'DESTROYED' };
 
 /** Lend artillery next door or aircraft in range to one side of a battle you are not fighting. */
+const SUPPORT = {
+  why: ["Artillery next door, or fighters and bombers within range, can join one side. They follow that side's orders until the battle ends, and losses are yours. Up to {n} units.", '이웃 영토의 포병이나 사거리 안의 전투기·폭격기를 한쪽에 보낼 수 있어요. 전투가 끝날 때까지 그쪽 명령을 따르고, 손실은 내 몫이에요. 최대 {n}기까지.', 'Одной из сторон можно помочь артиллерией с соседней территории или самолётами, которым хватает дальности. До конца боя они подчиняются её приказам, а потери несёте вы. Не больше {n}.', '相邻领土的炮兵，或航程内的战斗机和轰炸机，可以支援其中一方。它们在战斗结束前听从该方指挥，损失由你承担。最多 {n} 支。'],
+  att: ['Support {a} (attacker)', '{a} 지원 (공격 측)', 'Поддержать: {a} (атакует)', '支援{a}（进攻方）'], def: ['Support {a} (defender)', '{a} 지원 (방어 측)', 'Поддержать: {a} (обороняется)', '支援{a}（防守方）'],
+  lent: ['Lent to {a}:', '{a}에 보낸 지원:', 'Помощь для {a}:', '已支援{a}：'],
+} satisfies Record<string, M>;
 function SupportPanel({ s, b, me, name }: { s: GameState; b: Battle; me: string; name: (o: string) => string }) {
   const cands = supportCandidates(s, b, me);
   const mine = b.support?.filter((x) => x.by === me) ?? [];
@@ -63,8 +70,8 @@ function SupportPanel({ s, b, me, name }: { s: GameState; b: Battle; me: string;
   return (
     <div className="wego-support">
       <b>Send support</b>
-      <small className="muted">Artillery in a neighbouring territory, or fighters and bombers within flying range, can join one side. They fight under that side's orders until the battle ends; losses are yours. Up to {SUPPORT_MAX} units.</small>
-      {mine.length > 0 && <small>Lent: {mine.map((x) => UNITS[s.units[x.id]?.type ?? 'artillery'].name).join(', ')} → {name(mine[0].side === 'A' ? b.attacker : b.defender)}</small>}
+      <small className="muted" data-notr>{say(SUPPORT.why, { n: SUPPORT_MAX })}</small>
+      {mine.length > 0 && <small><span data-notr>{say(SUPPORT.lent, { a: name(mine[0].side === 'A' ? b.attacker : b.defender) })}</span> {mine.map((x, i) => <Fragment key={x.id}>{i > 0 && ' · '}<span>{UNITS[s.units[x.id]?.type ?? 'artillery'].name}</span></Fragment>)}</small>}
       {left > 0 && cands.map((u) => (
         <label key={u.id} className="wego-support-unit">
           <input type="checkbox" checked={pick.includes(u.id)} disabled={!pick.includes(u.id) && pick.length >= left}
@@ -74,7 +81,7 @@ function SupportPanel({ s, b, me, name }: { s: GameState; b: Battle; me: string;
       ))}
       {left > 0 && cands.length > 0 && <div className="row" style={{ gap: 6 }}>
         {(['A', 'D'] as WSide[]).filter((sd) => !mine.length || mine[0].side === sd).map((sd) => (
-          <button key={sd} className="small" disabled={!pick.length} data-why={'Pick units first'} onClick={() => send(sd)}>Support {name(sd === 'A' ? b.attacker : b.defender)} ({sd === 'A' ? 'attacker' : 'defender'})</button>
+          <button key={sd} className="small" disabled={!pick.length} data-why={'Pick units first'} onClick={() => send(sd)}><span data-notr>{say(sd === 'A' ? SUPPORT.att : SUPPORT.def, { a: name(sd === 'A' ? b.attacker : b.defender) })}</span></button>
         ))}
       </div>}
     </div>
@@ -130,11 +137,12 @@ const FLAG = {
 } satisfies Record<string, M>;
 
 const WATCH = {
+  fog: ['You see both armies in full. The commanders see only what they have spotted.', '양쪽 부대가 모두 보여요. 지휘관들은 자기가 발견한 적만 볼 수 있어요.', 'Вам видны обе армии целиком. Командиры видят только то, что обнаружили сами.', '你能看到双方全部部队，指挥官只能看到各自发现的敌军。'],
   on: ['Watching.', '관전 중이에요.', 'Вы наблюдаете.', '观战中。'], wait: ['Waiting for {a}…', '{a} 기다리는 중…', 'Ждём: {a}…', '正在等待 {a}…'],
   lent: ['Your units fight for {a}, who gives their orders.', '내 유닛이 {a} 편에서 싸우고, 명령은 {a} 쪽에서 내려요.', 'Ваши войска сражаются за {a}; приказы отдаёт эта страна.', '你的部队为 {a} 作战，由其下达命令。'],
 } satisfies Record<string, M>;
 
-export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }) {
+export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState; b: Battle; me: string; film?: FilmCtl; filmed?: Conditions; onPlaying?: (on: boolean) => void }) {
   const w = b.wego!;
   const actor = (o: string) => b.controller?.[o] ?? o;
   const command: WSide | null = actor(b.attacker) === me ? 'A' : actor(b.defender) === me ? 'D' : null;
@@ -146,7 +154,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
   const over = !!w.result || b.stage === 'done';
   const owner = (o: string) => s.players.find((p) => p.id === o), color = (o: string) => owner(o)?.color ?? '#888';
   const name = (o: string) => s.players.find((p) => p.id === o)?.name ?? o;
-  const cond = battleConditions(s, b.tile);
+  const cond = filmed ?? battleConditions(s, b.tile);
 
   const [draft, setDraft] = useState<Record<string, Order>>({});
   const [sel, setSel] = useState<string[]>([]);
@@ -154,6 +162,8 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
   const [gen, setGen] = useState(0);   // the battlefield is built again if the 3D context is lost for good
   const [speed, setSpeed] = useState(1);
   const [pbUi, setPbUi] = useState<{ playing: boolean; step: number }>({ playing: false, step: STEPS });
+  const shown = useRef(false);
+  useEffect(() => { onPlaying?.(pbUi.playing); if (shown.current && !pbUi.playing) film?.ended(); shown.current = pbUi.playing; }, [pbUi.playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const host = useRef<HTMLDivElement>(null);
   const field = useMemo(() => generateBattlefield(b.tile, { from: w.from, cities: w.cities }), [b.id, b.tile]); // eslint-disable-line react-hooks/exhaustive-deps
   const [plan, setPlan] = useState(() => localStorage.getItem('annex.terrain') === 'on');   // the planning map over the ground
@@ -239,9 +249,9 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
       x.fillStyle = hc; x.beginPath(); x.roundRect(14, 18, Math.max(4, 74 * hp / 100), 12, 4); x.fill();
       x.fillStyle = '#e8eef7'; x.font = 'bold 15px system-ui'; x.textBaseline = 'middle'; x.fillText(`HP ${hp}`, 14, 44);
       x.fillStyle = '#fff'; x.font = 'bold 22px system-ui'; x.textBaseline = 'middle';
-      const tag = STATE_ICON[u.state] || (u.dug ? '⛏'.repeat(Math.min(3, u.dug)) : mine ? '' : 'ENEMY');
+      const tag = (STATE_ICON[u.state] && translate(STATE_ICON[u.state])) || (u.dug ? '⛏'.repeat(Math.min(3, u.dug)) : mine || !live.current.mySide ? '' : say(FOE));
       x.fillStyle = u.state === 'routed' || u.state === 'pinned' ? '#ff8a65' : '#e8eef7';
-      x.fillText(tag, 100, 33);
+      x.fillText(tag, 100, 33, 148);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
       return t;
     };
@@ -572,9 +582,10 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
   const strength = (side: WSide) => w.units.filter((u) => u.side === side).map(fr).filter((f) => f.state === 'ok' || f.state === 'pinned').reduce((a, f) => a + f.str, 0);
   const shownOver = over && !pbUi.playing;
   const logShown = pbUi.playing ? w.log.filter((l) => !l.startsWith(`R${w.round - 1}:`) && !l.startsWith('Battle over')) : w.log;
-  const left = b.wegoDue ? Math.max(0, Math.ceil((b.wegoDue - now) / 1000)) : null;
+  // the clock covers the planning; the time to watch the last round comes on top and is not counted down
+  const left = b.wegoDue ? Math.max(0, Math.min(planSeconds(s, b), Math.ceil((b.wegoDue - now) / 1000))) : null;
   const waitingFor = [b.attacker, b.defender].filter((o) => !b.wegoReady?.includes(o)).map(name);
-  const roundShown = over ? w.round - 1 : Math.min(w.round, MAX_ROUNDS);
+  const roundShown = over || film ? w.round - 1 : Math.min(w.round, MAX_ROUNDS);
   const sendReady = () => { act({ t: 'wegoOrders', battleId: b.id, orders: draft, ready: true }).then((ok) => { if (ok) { setDraft({}); setMode(null); } }); };
   const hh = `${String(Math.floor(cond.hour)).padStart(2, '0')}:${String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0')}`;
 
@@ -584,7 +595,7 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         <div ref={host} className="bfield-gl" />
         <div className="wego-top">
           <b data-tip={HELP.round}>{shownOver ? `Ended after round ${roundShown}` : `Round ${roundShown} / ${MAX_ROUNDS}`}</b>
-          {!over && left !== null && <span className={'wego-clock' + (left <= 15 ? ' warn' : '')} data-tip={HELP.clock}>⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
+          {!over && left !== null && <span className={'wego-clock' + (left <= 10 ? ' warn' : '')} data-tip={HELP.clock}>⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
           <span className="muted">{hh} · {SKY_LABEL[cond.sky]} · <span data-tip={HELP.sight}>sight {Math.round((mySide ? w.visBy?.[mySide] ?? w.vis : w.vis) * 100)}%</span></span>
           {mySide && w.visBy && (w.visBy[mySide] ?? w.vis) > w.vis && <span className="wego-sat" data-tip="Your satellite's weather data halves the weather's effect on your troops' sight here."><Icon n="satellite" size={12} /> weather data</span>}
           {mySide && (w.flagship?.includes(mySide) || w.units.some((u) => u.side === mySide && u.type === 'carrier' && active(u))) && <span className="wego-sat" data-notr data-tip={say(FLAG.tip)}><Icon n="flag" size={12} /> {say(FLAG.name)}</span>}
@@ -604,20 +615,21 @@ export function WegoBattle({ s, b, me }: { s: GameState; b: Battle; me: string }
         {shownOver && <div className="wego-over"><b>{w.result ? (w.result.winner === 'A' ? name(b.attacker) : name(b.defender)) : b.result ? name(b.result.winner) : ''} wins</b><span>{w.result?.reason ?? b.result?.reason}</span></div>}
       </div>
       <aside className="wego-side col">
+        {film && <FilmBar f={film} again={() => ctl.current?.replay()} />}
         {command && !over && (
           <div className="wego-ready">
             {ready ? <span className="muted">Orders sent. Waiting for {waitingFor.join(', ')}…</span>
-              : <button className={'primary magnet' + (pbUi.playing ? '' : ' pulse' + (waitingFor.length === 1 || (left !== null && left <= 15) ? ' urgent' : ''))} data-tip={HELP.clock} disabled={pbUi.playing} onClick={sendReady}>{pbUi.playing ? 'Watching the last round…' : <>Ready — play round {w.round} ▶</>}</button>}
+              : <button className={'primary magnet' + (pbUi.playing ? '' : ' pulse' + (waitingFor.length === 1 || (left !== null && left <= 10) ? ' urgent' : ''))} data-tip={HELP.clock} disabled={pbUi.playing} onClick={sendReady}>{pbUi.playing ? 'Watching the last round…' : <>Ready — play round {w.round} ▶</>}</button>}
             {!ready && !auto && <small className="muted">{matchMedia('(pointer: coarse)').matches ? 'Tap a unit, pick an order, then tap the ground.' : 'Click a unit, pick an order, click the ground. Right-click: move / target. Shift-click: select more.'}</small>}
             <label className="auto-battle" data-tip="The AI gives your orders every round. Switch off to take command again from the next round.">
               <input type="checkbox" className="switch" checked={auto} onChange={(e) => { void act({ t: 'wegoAuto', battleId: b.id, on: e.target.checked }); }} /> Auto battle</label>
             {auto && b.wegoAutoAt && <small className="muted">Next round in {Math.max(0, Math.ceil((b.wegoAutoAt - now) / 1000))}s</small>}
           </div>
         )}
-        {!command && !over && <span className="muted" data-notr>{lent ? say(WATCH.lent, { a: name(lent === 'A' ? b.attacker : b.defender) }) : say(WATCH.on)} {say(WATCH.wait, { a: waitingFor.join(', ') })}</span>}
-        {!command && !over && <SupportPanel s={s} b={b} me={me} name={name} />}
+        {!command && !over && !film && <span className="muted" data-notr>{lent ? say(WATCH.lent, { a: name(lent === 'A' ? b.attacker : b.defender) }) : say(WATCH.on)} {waitingFor.length > 0 && say(WATCH.wait, { a: waitingFor.join(', ') })}{!lent && <small className="wego-fog">{say(WATCH.fog)}</small>}</span>}
+        {!command && !over && !film && <SupportPanel s={s} b={b} me={me} name={name} />}
         {command && !over && <ReinforcePanel s={s} b={b} me={me} />}
-        {w.round > 1 && !pbUi.playing && <button className="small" onClick={() => ctl.current?.replay()}>⟲ Replay round {w.round - 1}</button>}
+        {w.round > 1 && !pbUi.playing && !film && <button className="small" onClick={() => ctl.current?.replay()}>⟲ Replay round {w.round - 1}</button>}
         {canOrder && selUnits.length > 0 && (
           <div className="wego-orders">
             <div className="muted" style={{ fontSize: 12 }}>{selUnits.length} selected</div>

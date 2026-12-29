@@ -8,22 +8,9 @@ export function knownEnemies(w: WBattle, side: WSide): Set<string> {
   return new Set([...w.visible[side], ...Object.keys(w.seen?.[side] ?? {})]);
 }
 
-/** A copy of the battle as `side` may see it. `null` (a spectator) sees only what both sides see of each other. */
+/** A copy of the battle as `side` may see it. `null` is somebody watching: the whole field, but no orders. */
 export function wegoView(w: WBattle, side: WSide | null): WBattle {
-  if (side === null) {
-    // spectator: each side's units as their enemy knows them, no orders or plans at all
-    const a = wegoView(w, 'A'), d = wegoView(w, 'D');
-    const units = w.units.map((u) => (u.side === 'A' ? d : a).units.find((x) => x.id === u.id)).filter((u): u is WUnit => !!u)
-      .map((u) => scrub(u));
-    const ids = new Set(units.map((u) => u.id));
-    return {
-      ...a, units,
-      track: Object.fromEntries(Object.entries(w.track).filter(([id]) => ids.has(id)).map(([id, tr]) => [id, (u(w, id).side === 'A' ? d : a).track[id] ?? tr])),
-      events: w.events.filter((e) => (!e.a || ids.has(e.a) || w.air.some((x) => x.id === e.a)) && (!e.b || ids.has(e.b) || w.air.some((x) => x.id === e.b))),
-      orders: { A: {}, D: {} }, pending: [], intel: { A: {}, D: {} }, flagship: undefined,
-      log: a.log.filter((l) => d.log.includes(l)),
-    };
-  }
+  if (side === null) return openView(w);
   const enemy: WSide = side === 'A' ? 'D' : 'A';
   const known = knownEnemies(w, side), now = new Set(w.visible[side]);
   const hidden = new Set(w.units.filter((x) => x.side === enemy && !known.has(x.id)).map((x) => x.id));
@@ -58,6 +45,12 @@ export function wegoView(w: WBattle, side: WSide | null): WBattle {
     before: w.before ? Object.fromEntries(Object.entries(w.before).filter(([id]) => !hidden.has(id))) : undefined,
     log: redactLog(w.log, hidden),
   };
+}
+
+/** The whole field, for those who watch and for films: every unit, but nothing of what is planned. */
+export function openView(w: WBattle): WBattle {
+  const ids = (side: WSide) => w.units.filter((x) => x.side === side).map((x) => x.id);
+  return { ...w, rng: 0, seed: 0, flagship: undefined, units: w.units.map(scrub), orders: { A: {}, D: {} }, pending: [], intel: { A: {}, D: {} }, seen: undefined, visible: { A: ids('D'), D: ids('A') } };
 }
 
 /** Drop log lines that name a unit the reader has not seen. */

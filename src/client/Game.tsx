@@ -28,6 +28,8 @@ import { warmUp } from './globe/warm';
 import { useStaged } from './strikes';
 import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
+import { FilmView } from './FilmView';
+import { WAR, WarBar, WarRecord, openFilm } from './WarBar';
 import { TerrainPreview } from './BattlefieldView';
 import { AirDefensePanel, SAM_LABEL, SamAsat, TileAirPanel } from './AirPanel';
 import { NationCard } from './NationCard';
@@ -223,6 +225,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { const h = (e: Event) => setUnitGuide({ start: (e as CustomEvent<UnitType | null>).detail }); window.addEventListener('annex:unitguide', h); return () => window.removeEventListener('annex:unitguide', h); }, []);
   const [icbmTargets, setIcbmTargets] = useState<Record<string, number>>({});
   const [openBattle, setOpenBattle] = useState<string | null>(null);
+  const [film, setFilm] = useState<string | null>(null);
+  useEffect(() => { const h = (e: Event) => setOpenBattle((e as CustomEvent<string>).detail); window.addEventListener('annex:battle', h); return () => window.removeEventListener('annex:battle', h); }, []);
+  useEffect(() => { const h = (e: Event) => { setOpenBattle(null); setFilm((e as CustomEvent<string>).detail); }; window.addEventListener('annex:film', h); return () => window.removeEventListener('annex:film', h); }, []);
   const [terrainTile, setTerrainTile] = useState<number | null>(null);
   useEffect(() => { const h = (e: Event) => setSel((e as CustomEvent<number>).detail); window.addEventListener('annex:select', h); return () => window.removeEventListener('annex:select', h); }, []);
   useEffect(() => { const h = (e: Event) => setTerrainTile((e as CustomEvent<number>).detail); window.addEventListener('annex:terrain', h); return () => window.removeEventListener('annex:terrain', h); }, []);
@@ -237,7 +242,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   // auto-open my active battle
   const myBattle = s.battles.find((b) => b.stage !== 'done' && [b.attacker, b.defender].some((o) => (b.controller?.[o] ?? o) === me)
     && needsMe(s, b, me));
-  useEffect(() => { if (myBattle && openBattle === null) setOpenBattle(myBattle.id); }, [myBattle?.id, myBattle?.stage, myBattle?.turn]); // eslint-disable-line
+  useEffect(() => { if (myBattle && openBattle === null) { setFilm(null); setOpenBattle(myBattle.id); } }, [myBattle?.id, myBattle?.stage, myBattle?.turn]); // eslint-disable-line
 
   const canMoveNow = !p.ousted && ((s.phase === 'mil_move' && s.moveCursor === me && !s.icbm) || (s.phase === 'mil_noncombat' && p.alive));
   const movers = [...selUnits].map((id) => s.units[id]).filter(Boolean) as Unit[];
@@ -321,6 +326,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useBack(pendingDest !== null, () => setPendingDest(null));
   useBack(terrainTile !== null, () => setTerrainTile(null));
   useBack(openBattle !== null, () => setOpenBattle(null));
+  useBack(film !== null, () => setFilm(null));
   useEffect(() => { setPendingDest(null); }, [selUnits, s.phase, s.moveCursor]);
   const oilFor = (t: number) => {
     let oil = s.phase === 'mil_move' && s.movesThisTurn > 0 ? 1 : 0;
@@ -398,7 +404,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const still: GameState = p.ousted ? { ...s, phase: 'mil_combat' } : s;
   const battleToShow = openBattle ? s.battles.find((b) => b.id === openBattle) : undefined;
   // music follows the scene: war, the negotiating table, the end (won or lost), or running the nation
-  const scene: Scene = s.phase === 'gameover' ? (s.winner && s.winner !== me ? 'defeat' : 'ending') : battleToShow || (s.phase === 'mil_combat' && s.battles.some((b) => b.stage !== 'done' && (b.attacker === me || b.defender === me))) ? 'battle'
+  const scene: Scene = s.phase === 'gameover' ? (s.winner && s.winner !== me ? 'defeat' : 'ending') : battleToShow || film || (s.phase === 'mil_combat' && s.battles.some((b) => b.stage !== 'done' && (b.attacker === me || b.defender === me))) ? 'battle'
     : tab === 'assembly' || s.negotiation?.endsAt ? 'diplomacy' : 'nation';
   useEffect(() => { setScene(scene); }, [scene]);
   useEffect(() => { loadAllMusic(); }, []);
@@ -425,6 +431,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           {(() => { const MapC = view === 'globe' ? GlobeView : MapView; return <MapC key={view} s={shown} me={me} selected={sel} mode={mode}
             highlight={aim ? aimSet : reach.ok} attackable={aim ? new Set() : reach.atk} boosted={aim ? new Set() : reach.boosted} onTile={onTile} onHover={setHover} />; })()}
           <Banner s={s} me={me} placing={placing} aim={aim} />
+          <WarBar s={s} me={me} onOpen={setOpenBattle} />
           {nationCard && <NationCard s={s} me={me} id={nationCard} onClose={() => setNationCard(null)} />}
           {strike && <StrikeCard s={s} p={p} missileId={strike.missileId} target={strike.target} onClose={() => setStrike(null)} />}
           {settling > 0 && sel !== null && (() => { const x = siteOf(s, sel), t = TILES[sel], lv = infraFor(settling, t.cap, t.desolate); return x && (
@@ -530,8 +537,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       {s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}
       {s.negotiation?.endsAt && <Tutorial id="negotiation" />}
       {(tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'military' || tab === 'intel' || tab === 'economy' || tab === 'science' || tab === 'assembly') && <Tutorial id={tab} />}
-      {terrainTile !== null && !battleToShow && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
+      {terrainTile !== null && !battleToShow && !film && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
       {battleToShow && <BattleView s={s} me={p.ousted ? '' : me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
+      {film && !battleToShow && <FilmView key={film} s={s} id={film} onClose={() => setFilm(null)} />}
     </div>
   );
 }
@@ -620,7 +628,6 @@ function Banner({ s, me, placing, aim }: { s: GameState; me: string; placing: Un
     text = cur === me ? `Place your next ${s.stacksToPlace[me][0]} cities on any free territory.` : '';
   } else if (s.phase === 'setup_units') text = placing ? `Click your city tile (sea units: adjacent sea) to place ${UNITS[placing].name}.` : 'Choose a unit type in the Command panel, or auto-place.';
   else if (s.phase === 'mil_move') text = s.moveCursor === me && !s.players.find((x) => x.id === me)?.ousted ? 'Your move: select units, click a destination. Extra destinations cost 1 oil.' : '';
-  else if (s.phase === 'mil_combat') text = 'Battles are being fought. Check the Command panel.';
   // a hint about the step fades after a few seconds that could really be read, and the ones that come back every turn
   // are shown once; what still needs an answer stays
   const stays = !!aim || !!s.icbm || s.phase === 'gameover';
@@ -698,7 +705,8 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
       {s.battles.map((b) => (
         <div key={b.id} className="row" style={{ fontSize: 13 }}>
           <span className="grow">⚔ {TILES[b.tile].name} <span className="muted" data-notr><Icon n={b.domain} size={12} /> {b.result ? say(FOUGHT.won, { a: s.players.find((x) => x.id === b.result!.winner)?.name ?? '' }) : say(FOUGHT[b.stage])}</span></span>
-          <button className="small" onClick={() => setOpenBattle(b.id)} title={supportCandidates(s, b, p.id).length ? 'You have artillery or aircraft that can join this battle' : undefined}>{needsMe(s, b, p.id) ? 'Your move' : supportCandidates(s, b, p.id).length ? 'Support?' : 'View'}</button>
+          {b.stage === 'done' ? s.films?.filter((f) => f.battle === b.id).slice(-1).map((f) => <button key={f.id} className="small" onClick={() => openFilm(f.id)} data-notr>⟲ {say(WAR.past)}</button>)
+          : <button className="small" onClick={() => setOpenBattle(b.id)} title={supportCandidates(s, b, p.id).length ? 'You have artillery or aircraft that can join this battle' : undefined}>{needsMe(s, b, p.id) ? 'Your move' : supportCandidates(s, b, p.id).length ? 'Support?' : 'View'}</button>}
         </div>))}
     </div>);
   }
@@ -836,6 +844,7 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
           <span className="muted" style={{ fontSize: 12 }}>{t.kind === 'sea' ? 'sea' : `${SIZE_LABEL[t.size]} · ${Math.max(cityCap(s, tile), total)} ${Math.max(cityCap(s, tile), total) === 1 ? 'city' : 'cities'} max`}{t.desolate ? ' · desolate' : ''}{t.kind === 'land' && <button className="small" style={{ marginLeft: 6 }} onClick={() => window.dispatchEvent(new CustomEvent('annex:terrain', { detail: tile }))}>🗺 Terrain</button>}{t.mountains.length ? <> · <span>{`${t.mountains.length} mountain border${t.mountains.length > 1 ? 's' : ''}`}</span></> : null}</span></div>
         {capHere && <span style={{ fontSize: 13 }}>★ {`Capital of ${capHere.name}`}</span>}
         {forecast && <span style={{ fontSize: 13 }} data-notr>{{ haze: '🌫', overcast: '☁', rain: '🌧', storm: '⛈', fog: '🌫', snow: '🌨' }[forecast]} {say(s.phase.startsWith('econ') ? FORECAST.now : FORECAST.next, { sky: say(FORECAST.sky[forecast]) })}</span>}
+        {s.battles.filter((b) => b.tile === tile && b.stage !== 'done').map((b) => <button key={b.id} className="small war-here" onClick={() => window.dispatchEvent(new CustomEvent('annex:battle', { detail: b.id }))} data-notr><Icon n="battle" size={14} /> {say(WAR.watch)}</button>)}
         <HoldingsHere s={s} tile={tile} hit={hit} />
         {!factsBelow && <TileInfo s={s} p={p} tile={tile} />}
         {others.length > 0 && <div style={{ fontSize: 13 }}>{summary(others).map(([k, n]) => {
@@ -1139,6 +1148,7 @@ function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
       <AirDefensePanel s={s} p={p} />
       <MissileArsenal s={s} p={p} />
       <SpaceSection s={s} p={p} />
+      <WarRecord s={s} />
     </>
   );
 }

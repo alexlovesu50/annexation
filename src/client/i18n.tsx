@@ -241,6 +241,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^(\d+)\/(\d+) ready$/, (_, a, b) => `${a}/${b} 준비`],
   [/^Disband (\d+) units\.$/, (_, n) => `유닛 ${n}개를 해산해요.`],
   [/^Waiting for (.+) to answer…$/, (_, n) => `${n}의 답을 기다리는 중…`],
+  [/^No agreement in time in (.+)\. The battle begins\.$/, (_, b) => `${tr(b)}에서 제때 합의하지 못했어요. 전투가 시작됩니다.`],
   [/^(.+) refuses peace in (.+)\. The battle begins\.$/, (_, a, b) => `${a}이(가) ${tr(b)}에서 평화를 거절했어요. 전투가 시작됩니다.`],
   [/^(\d+) units? selected$/, (_, n) => `유닛 ${n}개 선택됨`], [/^(\d+) selected units$/, (_, n) => `선택한 유닛 ${n}개`],
   [/^Your units \((\d+)\)$/, (_, n) => `내 유닛 (${n})`],

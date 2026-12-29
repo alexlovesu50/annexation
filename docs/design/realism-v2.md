@@ -154,8 +154,8 @@ When a battle starts, a battlefield is built **deterministically** from the terr
 [Planning 60 s] both sides give orders secretly (timer; with no orders → keep previous orders / hold)
    ↓
 [Execution 20 s simulated] both sides' orders resolve at once at 0.5 s steps → played back as a cinematic
-   ↓  (repeat; up to 12 rounds)
-[End] one side destroyed or routed / attacker withdraws / 12 rounds pass → defender holds
+   ↓  (repeat; up to 8 rounds)
+[End] one side destroyed or routed / attacker withdraws / 8 rounds pass → defender holds
 ```
 
 **Order types**

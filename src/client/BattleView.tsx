@@ -4,7 +4,7 @@ import { UNITS, UNIT_ABBR } from '../shared/data';
 import { UnitIcon } from './icons';
 import { TILES } from '../shared/map';
 import { allLegalMoves, autoPlacement, sideRows } from '../shared/engine/tactical';
-import { requiredPlacements } from '../shared/engine/battle';
+import { WEGO_PLAN_S, requiredPlacements } from '../shared/engine/battle';
 import type { Battle, GameState, Side, TMove, TPiece } from '../shared/types';
 import { act } from './net';
 import { placeParts } from './i18n';
@@ -12,6 +12,8 @@ import { WegoBattle } from './WegoBattle';
 import { Icon } from './ui-icons';
 import { say, type M } from './guide/say';
 import { Tutorial } from './tutorial';
+import { FilmBar, filmTag, type FilmCtl } from './FilmView';
+import type { Conditions } from '../shared/wego/conditions';
 
 const KIND_LABEL: Record<TMove['kind'], string> = {
   move: 'Move', capture: 'Capture', blitz: 'Blitz', jump: 'Supported jump', flyby: 'Flyby', ranged: 'Fire & stay', bomb: 'Bomb run',
@@ -19,7 +21,21 @@ const KIND_LABEL: Record<TMove['kind'], string> = {
 
 const FIGHT: Record<'land' | 'sea' | 'air', M> = { land: ['Land battle', '지상 전투', 'Наземный бой', '陆战'], sea: ['Sea battle', '해전', 'Морской бой', '海战'], air: ['Air battle', '공중전', 'Воздушный бой', '空战'] };
 
-export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b: Battle; onClose: () => void }) {
+const AIR = {
+  offered: ['{a} offered peace.', '{a} 쪽에서 평화를 제안했어요.', '{a} предлагает мир.', '{a}提出和平。'],
+  answer: ['Waiting for {a} to answer…', '{a}의 답을 기다리는 중…', 'Ждём ответа: {a}…', '等待{a}答复…'],
+  place: ['Place {n} units on your half. The enemy cannot see them yet.', '내 쪽 절반에 유닛 {n}기를 놓으세요. 상대에게는 아직 안 보여요.', 'Расставьте отряды на своей половине: {n}. Противник их пока не видит.', '在己方半场部署 {n} 支部队，敌方暂时看不到。'],
+  reserve: ['{n} will stay in reserve.', '나머지 {n}기는 예비대로 남아요.', 'В резерве останется: {n}.', '其余 {n} 支留作预备队。'],
+  confirm: ['Confirm deployment', '배치 확정', 'Подтвердить расстановку', '确认部署'],
+  moves: ['{n} moves left', '{n}번 더 움직일 수 있어요', 'осталось ходов: {n}', '还可行动 {n} 次'],
+  back: ['{a} is retreating', '{a} 후퇴 중', '{a} отступает', '{a}正在撤退'],
+  watch: ['Watching.', '관전 중이에요.', 'Вы наблюдаете за боем.', '观战中。'],
+  spare: ['Reserves of {a}', '{a} 예비대', 'Резерв: {a}', '{a}的预备队'],
+} satisfies Record<string, M>;
+const TAKES: M = ['{a} wins', '{a} 승리', 'Победа: {a}', '{a}获胜'];
+
+export function BattleView({ s, me, b, onClose, film, cond }: { s: GameState; me: string; b: Battle; onClose: () => void; film?: FilmCtl; cond?: Conditions }) {
+  const [showing, setShowing] = useState(false);   // the last round is being played: how it ends is not told before
   const actor = (o: string) => b.controller?.[o] ?? o;
   const mySide: Side | null = actor(b.attacker) === me ? 'A' : actor(b.defender) === me ? 'D' : null;
   const myOwner = mySide === 'A' ? b.attacker : mySide === 'D' ? b.defender : null;
@@ -31,6 +47,7 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
     const o = side === 'A' ? b.attacker : b.defender;
     // before the fighting the committed force is not drawn up yet: count who stands there
     if (b.stage === 'peace' && !b.force[o]?.length) return Object.values(s.units).filter((u) => u.owner === o && u.battle === b.id).length;
+    if (b.wego && film) return b.wego.units.filter((u) => u.side === side).length + b.wego.air.filter((a) => a.side === side).length;   // all who took part
     if (b.wego && side !== mySide) return b.force[o]?.length ?? 0; // fog of war: only the committed force is known, not what is left of it
     if (b.wego) return b.wego.units.filter((u) => u.side === side && (u.state === 'ok' || u.state === 'pinned')).length + b.wego.air.filter((a) => a.side === side && a.alive).length;
     return b.stage === 'peace' || b.stage === 'setup' ? b.force[o]?.length ?? 0 : b.pieces.filter((p) => p.side === side).length + (b.reserves[o]?.length ?? 0);
@@ -46,7 +63,7 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
   return (
     <div className={`bscreen dom-${b.domain}`}>
       <div className="bscenery" />
-      <Cinematic b={b} me={me} name={name} color={color} />
+      <Cinematic b={b} me={me} name={name} color={color} hold={showing} />
       <header className="bhead">
         <div className="col" style={{ gap: 4 }}>
           <button className="small" onClick={onClose}>← Back to map</button>
@@ -63,13 +80,14 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
         <div className="bplace">
           <b>⚔ {TILES[b.tile].name}</b>
           <small><Icon n={b.domain} size={12} /> <span data-notr>{say(FIGHT[b.domain])}</span>{b.mountain ? ' · mountains' : ''}{b.paratrooper ? ' · paratroopers' : ''}</small>
+          {film ? <span className="filmtag" data-notr>⟲ {filmTag()}</span> : b.stage !== 'done' && b.due ? <Due at={b.due} /> : null}
           {b.exposure && b.exposure !== 'front' && <span className={`exposure ${b.exposure}`}>{b.exposure === 'rear' ? 'REAR ATTACK' : 'FLANK ATTACK'}</span>}
           {b.controller && Object.entries(b.controller).map(([o, h]) => <small key={o}>({name(o)} played by {name(h)})</small>)}
         </div>
       </header>
       <RefusedBanner b={b} me={me} name={name} />
       {mySide && <Tutorial id={b.stage === 'peace' ? 'battle_peace' : b.wego ? 'battle_wego' : 'battle_tactical'} />}
-      {b.wego ? <div className="bbody"><main className="bcenter wide"><WegoBattle s={s} b={b} me={me} /></main></div> : <div className="bbody">
+      {b.wego ? <div className="bbody"><main className="bcenter wide"><WegoBattle s={s} b={b} me={me} film={film} filmed={cond} onPlaying={setShowing} /></main></div> : <div className="bbody">
         <main className="bcenter">{<>
           {(b.stage === 'peace' || (b.stage === 'setup' && (!myOwner || b.setupDone.includes(myOwner)))) && (
             <div className="lineup">
@@ -82,13 +100,14 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
           )}
           {b.stage === 'peace' && <Peace b={b} me={me} name={name} />}
           {b.stage === 'setup' && <Setup s={s} b={b} me={me} myOwner={myOwner} mySide={mySide} flip={flip} color={color} />}
-          {(b.stage === 'fight' || b.stage === 'done') && <Fight s={s} b={b} mySide={mySide} flip={flip} color={color} name={name} />}
+          {(b.stage === 'fight' || b.stage === 'done') && <Fight s={s} b={b} mySide={mySide} flip={flip} color={color} name={name} film={!!film} />}
+          {film && <FilmBar f={film} />}
         </>}</main>
         <aside className="bpanel col">
-          <h3><Icon n="log" size={14} />Battle log</h3>
+          {!film && <h3><Icon n="log" size={14} />Battle log</h3>}
           <div className="blog" ref={logRef}>{b.log.map((l, i) => <div key={i}>{l}</div>)}</div>
           {b.stage !== 'setup' && Object.entries(b.reserves).map(([o, ids]) => ids.length > 0 && (
-            <div key={o} className="col" style={{ gap: 4 }}><span className="muted" style={{ fontSize: 12 }}>{name(o)} reserves</span>
+            <div key={o} className="col" style={{ gap: 4 }}><span className="muted" style={{ fontSize: 12 }} data-notr>{say(AIR.spare, { a: name(o) })}</span>
               <div className="reserve">{ids.map((id) => <span key={id} className="chip">{UNITS[s.units[id]?.type ?? 'infantry'].name}</span>)}</div></div>
           ))}
           <RulesHint />
@@ -96,6 +115,14 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
       </div>}
     </div>
   );
+}
+
+/** Time left to settle what the battle is waiting for. */
+function Due({ at }: { at: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(i); }, []);
+  const left = Math.max(0, Math.min(WEGO_PLAN_S, Math.ceil((at - now) / 1000)));
+  return <span className={'wego-clock due' + (left <= 10 ? ' warn' : '')} data-notr>⏱ 0:{String(left).padStart(2, '0')}</span>;
 }
 
 /** Says plainly that the other side turned down peace (shown for a few seconds once the fight starts). */
@@ -113,8 +140,8 @@ function Peace({ b, me, name }: { b: Battle; me: string; name: (o: string) => st
     <div className="section">
       <h3><Icon n="battle" size={14} />Fight or coexist?</h3>
       <p style={{ margin: 0, fontSize: 14 }}>If both commanders agree, the armies share the tile peacefully.</p>
-      {b.peaceVotes.length > 0 && <p className="muted" style={{ margin: 0 }}>{b.peaceVotes.map(name).join(', ')} offered peace.</p>}
-      {involved && b.peaceVotes.includes(me) && <p className="waiting" style={{ margin: 0 }}>⏳ Waiting for {name(me === b.attacker ? b.defender : b.attacker)} to answer…</p>}
+      {b.peaceVotes.length > 0 && <p className="muted" style={{ margin: 0 }} data-notr>{say(AIR.offered, { a: b.peaceVotes.map(name).join(', ') })}</p>}
+      {involved && b.peaceVotes.includes(me) && <p className="waiting" style={{ margin: 0 }} data-notr>⏳ {say(AIR.answer, { a: name(me === b.attacker ? b.defender : b.attacker) })}</p>}
       {involved && (
         <div className="row">
           <button className="danger" onClick={() => act({ t: 'battlePeace', battleId: b.id, agree: false })}>Fight!</button>
@@ -151,7 +178,7 @@ function Setup({ s, b, me, myOwner, mySide, flip, color }: {
   const auto = () => setPlace(autoPlacement(force.map((id) => ({ id, type: s.units[id].type })), mySide));
   return (
     <div className="col">
-      <p style={{ margin: 0, fontSize: 14 }}>Place {need} units on your half (hidden from the enemy). {force.length > need && `${force.length - need} will stay in reserve.`}</p>
+      <p style={{ margin: 0, fontSize: 14 }} data-notr>{say(AIR.place, { n: need })} {force.length > need && say(AIR.reserve, { n: force.length - need })}</p>
       <div className="reserve">
         {unplaced.map((id) => <span key={id} className={'chip' + (pick === id ? ' on' : '')} onClick={() => setPick(id)}><UnitIcon type={s.units[id].type} size={16} color={color(myOwner)} /> {UNITS[s.units[id].type].name}</span>)}
       </div>
@@ -164,14 +191,14 @@ function Setup({ s, b, me, myOwner, mySide, flip, color }: {
         <button onClick={auto}>Auto-deploy</button>
         <button onClick={() => setPlace({})}>Clear</button>
         <button className="primary" disabled={Object.keys(place).length !== need} data-why={'Place all the units first'}
-          onClick={() => act({ t: 'battleSetup', battleId: b.id, placement: place })}>Confirm deployment ({Object.keys(place).length}/{need})</button>
+          onClick={() => act({ t: 'battleSetup', battleId: b.id, placement: place })}><span data-notr>{say(AIR.confirm)} ({Object.keys(place).length}/{need})</span></button>
       </div>
     </div>
   );
 }
 
-function Fight({ s, b, mySide, flip, color, name }: {
-  s: GameState; b: Battle; mySide: Side | null; flip: boolean; color: (o: string) => string; name: (o: string) => string;
+function Fight({ s, b, mySide, flip, color, name, film }: {
+  film?: boolean; s: GameState; b: Battle; mySide: Side | null; flip: boolean; color: (o: string) => string; name: (o: string) => string;
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const [choice, setChoice] = useState<TMove[] | null>(null);
@@ -192,12 +219,12 @@ function Fight({ s, b, mySide, flip, color, name }: {
   return (
     <div className="col">
       <div className="row" style={{ fontSize: 14 }}>
-        {b.stage === 'done' ? <b>{b.result ? `${name(b.result.winner)} won — ${b.result.reason}` : 'Battle over'}</b> : (
+        {b.stage === 'done' ? <b>{b.result ? <><span data-notr>{say(TAKES, { a: name(b.result.winner) })}</span> · <span>{b.result.reason}</span></> : 'Battle over'}</b> : (
           <>
             <span>Turn: <b style={{ color: color(turnOwner) }}>{name(turnOwner)}</b></span>
-            {b.movesLeft > 1 && <span className="muted">· {b.movesLeft} moves left</span>}
-            {b.bonusReason && <span className="muted">· {b.bonusReason}</span>}
-            {b.retreating && <span className="muted">· {name(b.retreating === 'A' ? b.attacker : b.defender)} is retreating</span>}
+            {b.movesLeft > 1 && <span className="muted" data-notr>· {say(AIR.moves, { n: b.movesLeft })}</span>}
+            {b.bonusReason && <span className="muted">· <span>{b.bonusReason}</span></span>}
+            {b.retreating && <span className="muted" data-notr>· {say(AIR.back, { a: name(b.retreating === 'A' ? b.attacker : b.defender) })}</span>}
             {b.generalFollowUp && <span className="muted">· general: move a second unit nearby</span>}
           </>
         )}
@@ -212,7 +239,7 @@ function Fight({ s, b, mySide, flip, color, name }: {
         };
       }} />
       {choice && (
-        <div className="row">{choice.map((m, i) => <button key={i} onClick={() => send(m)}>{KIND_LABEL[m.kind]}{m.kills.length > 1 ? ` (${m.kills.length} kills)` : ''}</button>)}
+        <div className="row">{choice.map((m, i) => <button key={i} onClick={() => send(m)}>{KIND_LABEL[m.kind]}{m.kills.length > 1 && <span data-notr> ×{m.kills.length}</span>}</button>)}
           <button onClick={() => setChoice(null)}>Cancel</button></div>
       )}
       {myTurn && (
@@ -223,7 +250,7 @@ function Fight({ s, b, mySide, flip, color, name }: {
           {moves.length === 0 && <span className="muted">No legal moves — pass.</span>}
         </div>
       )}
-      {!myTurn && b.stage === 'fight' && <p className="muted" style={{ margin: 0 }}>{mySide ? 'Waiting for the opponent…' : 'Spectating.'}</p>}
+      {!myTurn && b.stage === 'fight' && !film && <p className="muted" style={{ margin: 0 }}>{mySide ? 'Waiting for the opponent…' : <span data-notr>{say(AIR.watch)}</span>}</p>}
       {void s}
     </div>
   );
@@ -304,7 +331,7 @@ function Board({ flip, domain, render, pieces, color, selected }: {
 }
 
 /** Letterbox intro when the battle opens, a flash when fighting starts, and a banner when it ends. */
-function Cinematic({ b, me, name, color }: { b: Battle; me: string; name: (o: string) => string; color: (o: string) => string }) {
+function Cinematic({ b, me, name, color, hold }: { b: Battle; hold?: boolean; me: string; name: (o: string) => string; color: (o: string) => string }) {
   const [intro, setIntro] = useState(true);
   useEffect(() => { const t = setTimeout(() => setIntro(false), 2300); return () => clearTimeout(t); }, []);
   const [engage, setEngage] = useState(false);
@@ -337,8 +364,8 @@ function Cinematic({ b, me, name, color }: { b: Battle; me: string; name: (o: st
         </div>
       )}
       {engage && <div className="cine-flash">ENGAGE!</div>}
-      {b.stage === 'done' && b.result && (
-        <div className={`cine-result ${involved ? (won ? 'win' : 'lose') : ''}`}>{involved ? (won ? 'VICTORY' : 'DEFEAT') : `${name(b.result.winner).toUpperCase()} WINS`}</div>
+      {b.stage === 'done' && b.result && !hold && (involved || !b.wego) && (
+        <div className={`cine-result ${involved ? (won ? 'win' : 'lose') : ''}`}>{involved ? (won ? 'VICTORY' : 'DEFEAT') : <span data-notr>{say(TAKES, { a: name(b.result.winner) })}</span>}</div>
       )}
     </>
   );
@@ -355,7 +382,7 @@ function RulesHint() {
       <summary className="muted">Unit rules</summary>
       <ul style={{ paddingLeft: 16, margin: '6px 0' }}>
         {(Object.keys(UNITS) as (keyof typeof UNITS)[]).filter((u) => u !== 'transport').map((u) => <li key={u}><b>{UNITS[u].name}</b>: {UNITS[u].tactical}</li>)}
-        <li><b>Armor</b>: needs a supporting attacker (another of your pieces also threatening the square).</li>
+        <li><b>Armor</b>: <span>To take it, another of your units must threaten the same square.</span></li>
         <li>Retreat: opponent gets three moves first. Four passes in a row: attacker withdraws.</li>
       </ul>
     </details>

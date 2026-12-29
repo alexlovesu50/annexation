@@ -20,7 +20,7 @@ import { creditSupport, quantitativeEasing, divest, invest, issueBonds, setBondB
 import { deploy } from './deploy';
 import { buy, buyEnrichTech, disband, fixCapital, raze, buildWell, setSubphase, startEconomicPhase } from './economy';
 import { capitalToGeneral, endMoveTurn, setDoneMoving, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
-import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoAuto, wegoOrders, wegoReinforce, wegoSupport, wegoTick } from './battle';
+import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoAuto, wegoOrders, wegoReinforce, wegoSupport, wegoTick, battlesDue } from './battle';
 import { redactLog, wegoView } from '../wego/view';
 import { aimSatellite, coveredBy, launchAsat, buildLaunchPad, launchSatellite, testLaunch, observedTiles, researchSpace } from './space';
 import { testNuke } from './warhead';
@@ -225,10 +225,10 @@ export function tryAdvance(s: GameState, now = Date.now()) {
   }
 }
 
-/** Timer tick from the server: ends expired negotiation time and runs WEGO planning clocks. Returns the new state if anything changed. */
+/** Timer tick from the server: ends expired negotiation time and runs the clocks of battles. Returns the new state if anything changed. */
 export function tick(state: GameState, now: number): GameState | null {
   const talk = !!state.negotiation?.endsAt && state.negotiation.endsAt <= now;
-  const wego = state.battles.some((b) => b.wego && b.stage === 'fight' && !b.result && !b.wego.result && (!b.wegoDue || b.wegoDue <= now));
+  const wego = battlesDue(state, now);
   if (!talk && !wego) return null;
   const s = structuredClone(state);
   if (talk) {
@@ -278,7 +278,7 @@ export function redactFor(state: GameState, pid: string): GameState {
   }
   s.battles = state.battles.map((b) => {
     if (b.wego) {
-      // fog of war: each side gets only what its units have seen; outsiders see what both sides see of each other
+      // fog of war: each side gets only what its units have seen; those who watch see both armies, but no orders
       const actor = (o: string) => b.controller?.[o] ?? o;
       const lent = b.support?.find((x) => x.by === pid)?.side; // a supporter sees the side it fights for
       const a = actor(b.attacker) === pid || lent === 'A', d = actor(b.defender) === pid || lent === 'D';
