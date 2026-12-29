@@ -8,7 +8,7 @@ import {
 import { say, type M } from './guide/say';
 import { act } from './net';
 import { RateSlider } from './RateSlider';
-import { Icon } from './ui-icons';
+import { Icon, Info } from './ui-icons';
 
 const T = {
   title: ['Taxes', '세금', 'Налоги', '税收'],
@@ -53,16 +53,17 @@ export function TaxPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <div className="section taxes" data-notr>
       <h3><Icon n="collect" size={14} />{say(T.title)}</h3>
+      <Info text={say(T.about)} />
       <div className="taxsum"><span>{say(T.next)}</span><b><Icon n="dev" size={17} />{`+${next.toFixed(1)}`}</b>{last !== null && <small className="muted">{say(T.last, { n: last.toFixed(1) })}</small>}</div>
       <div className="taxbar" aria-hidden>{TAX_IDS.filter((id) => part[id] > 0).map((id) => <i key={id} style={{ flexGrow: part[id] / sum, background: LOOK[id].color }} />)}</div>
-      <small className="muted">{say(open ? T.about : T.when)}</small>
+      {!open && <small className="muted">{say(T.when)}</small>}
       <div className="taxplans">
         {(Object.keys(PLANS) as TaxPlan[]).map((k) => (
           <button key={k} className={'small' + (plan === k ? ' primary' : '')} aria-pressed={plan === k} disabled={!open} onClick={() => act({ t: 'setTaxes', rates: PLANS[k] })}>{say(PLAN[k])}</button>))}
       </div>
       {TAX_IDS.map((id) => (
         <div key={id} className="taxrow" style={{ '--tax': LOOK[id].color } as React.CSSProperties}>
-          <RateSlider value={t[id]} disabled={!open} onSet={(r) => act({ t: 'setTaxes', rates: { [id]: r } })}
+          <RateSlider value={t[id]} disabled={!open} tip={say(LOOK[id].tip)} onSet={(r) => act({ t: 'setTaxes', rates: { [id]: r } })}
             spec={{ min: 0, max: TAX[id].max, step: TAX[id].step, name: say(LOOK[id].name), less: say(T.less), more: say(T.more), show: (v) => `${v}%`,
               note: (v) => `+${(out * taxShares(p, { ...t, [id]: v })[id]).toFixed(1)}` }} />
           <small className="muted">{say(LOOK[id].tip)}</small>

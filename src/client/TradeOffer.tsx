@@ -13,6 +13,9 @@ import { act } from './net';
 import { StepNote } from './Pebbles';
 import { Icon, type IconName } from './ui-icons';
 import { bare, say, type M } from './guide/say';
+import { placeParts } from './i18n';
+
+const placeOf = (tile: number) => { const n = placeParts(TILES[tile].name); return n.sub ?? n.main; };
 
 const GOODS = ['dev', 'grain', 'iron', 'oil', 'uranium'] as const;
 type Good = (typeof GOODS)[number];
@@ -36,7 +39,7 @@ function Bundle({ b }: { b: GameState['trades'][number]['give'] }) {
   return <span className="tradeitems">
     {res.map((k) => <span key={k} className="iconline"><Icon n={k} />{compact(b.res[k]!)}</span>)}
     {b.units.length > 0 && <span>{say(T.units2, { n: b.units.length })}</span>}
-    {b.cities.map((c) => <span key={c.tile}>{say(T.cities2, { n: c.count, p: TILES[c.tile].name })}</span>)}
+    {b.cities.map((c) => <span key={c.tile}>{say(T.cities2, { n: c.count, p: placeOf(c.tile) })}</span>)}
     {!res.length && !b.units.length && !b.cities.length && <span>{say(T.nothing)}</span>}
   </span>;
 }
@@ -108,12 +111,12 @@ export function TradeOffer({ s, p, sel, selUnits }: { s: GameState; p: Player; s
   const out = (a: string, on: () => void) => <button className="tout" aria-label={say(T.out, { a })} onClick={on}>✕</button>;
   const gm = deal.give.res.dev ?? 0, tm = deal.take.res.dev ?? 0;
   const items = [
-    land > 0 && <div key="c" className="titem"><span className="tname"><Icon n="city" size={18} /><span>{say(T.cities, { p: TILES[sel!].name })}<small>{say(T.has, { n: own })}</small></span></span>
-      <Stepper label={say(T.cities, { p: TILES[sel!].name })} min={1} max={own} value={land} onChange={setCities} />{out(say(T.cities, { p: TILES[sel!].name }), () => setCities(0))}</div>,
+    land > 0 && <div key="c" className="titem"><span className="tname"><Icon n="city" size={18} /><span>{say(T.cities, { p: placeOf(sel!) })}<small>{say(T.has, { n: own })}</small></span></span>
+      <Stepper label={say(T.cities, { p: placeOf(sel!) })} min={1} max={own} value={land} onChange={setCities} />{out(say(T.cities, { p: placeOf(sel!) }), () => setCities(0))}</div>,
     troops.length > 0 && <div key="u" className="titem"><span className="tname"><Icon n="land" size={18} /><span>{say(T.units, { n: troops.length })}</span></span>{out(say(T.units, { n: troops.length }), () => setWithUnits(false))}</div>,
   ].filter(Boolean);
   const chips = [
-    own > 0 && !land && <button key="c" onClick={() => setCities(1)}><Icon n="city" size={15} />{say(T.cities, { p: TILES[sel!].name })}<small>{own}</small></button>,
+    own > 0 && !land && <button key="c" onClick={() => setCities(1)}><Icon n="city" size={15} />{say(T.cities, { p: placeOf(sel!) })}<small>{own}</small></button>,
     selUnits.size > 0 && !withUnits && <button key="u" onClick={() => setWithUnits(true)}><Icon n="land" size={15} />{say(T.units, { n: selUnits.size })}</button>,
   ].filter(Boolean);
   return (

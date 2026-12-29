@@ -29,7 +29,8 @@ import { useStaged } from './strikes';
 import { UnitIcon } from './icons';
 import { BattleView } from './BattleView';
 import { FilmView } from './FilmView';
-import { WAR, WarBar, WarRecord, openFilm } from './WarBar';
+import { WAR, WarBar, openFilm } from './WarBar';
+import { BattlePins, recentFilms } from './BattlePins';
 import { TerrainPreview } from './BattlefieldView';
 import { AirDefensePanel, SAM_LABEL, SamAsat, TileAirPanel } from './AirPanel';
 import { NationCard } from './NationCard';
@@ -145,6 +146,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { localStorage.setItem('annex.fold', folded ? '1' : '0'); }, [folded]);
   // on phones (held upright) and upright tablets the panel is a bottom sheet with three heights: lowered, open, and tall (covers most of the map)
   const sheetQuery = '(max-width: 620px), (max-width: 900px) and (min-height: 521px), (orientation: portrait) and (min-width: 601px) and (max-width: 1100px)';
+  const low = useMedia('(max-width: 600px), (max-height: 520px)');   // a phone: height is dear
   const [sheet, setSheet] = useState(() => typeof matchMedia === 'function' && matchMedia(sheetQuery).matches);
   useEffect(() => { const m = matchMedia(sheetQuery); const h = () => setSheet(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, []);
   const [tall, setTall] = useState(false);
@@ -423,6 +425,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     return () => { ro.disconnect(); document.documentElement.style.removeProperty('--game-top-h'); };
   }, []);
 
+  const pageRow = <>{group.pages.length > 1 && <TabRow key={group.id} className="subtabs pages" on={tab} onPick={(id) => setTab(id as Tab)}
+            items={group.pages.map((x) => ({ id: x.tab, label: <><Icon n={x.icon} size={14} />{x.label}{tab !== x.tab && waitingIn[x.tab] ? <i className="tabdot">{waitingIn[x.tab]}</i> : ''}</> }))} />}
+          {tab === 'chat' && <TabRow className="subtabs pages" on={chatView} onPick={(id) => setChatView(id as 'chat' | 'news')} items={[{ id: 'chat', label: <><Icon n="chat" size={14} />{'Chat'}</> }, { id: 'news', label: <><Icon n="news" size={14} />{'Newspaper'}</> }]} />}</>;
   return (
     <div className="game" ref={gameRef}>
       <TopBar s={s} p={p} />
@@ -431,6 +436,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           {(() => { const MapC = view === 'globe' ? GlobeView : MapView; return <MapC key={view} s={shown} me={me} selected={sel} mode={mode}
             highlight={aim ? aimSet : reach.ok} attackable={aim ? new Set() : reach.atk} boosted={aim ? new Set() : reach.boosted} onTile={onTile} onHover={setHover} />; })()}
           <Banner s={s} me={me} placing={placing} aim={aim} />
+          <BattlePins s={s} />
           <WarBar s={s} me={me} onOpen={setOpenBattle} />
           {nationCard && <NationCard s={s} me={me} id={nationCard} onClose={() => setNationCard(null)} />}
           {strike && <StrikeCard s={s} p={p} missileId={strike.missileId} target={strike.target} onClose={() => setStrike(null)} />}
@@ -496,12 +502,11 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           {/* kept (unseen) while a drag that began on it lasts: a finger's events end when what it touched is taken away */}
           {(folded || pulling) && <div style={{ display: folded ? 'contents' : 'none' }}><MiniTile s={s} p={p} tile={sel} hit={hit} onOpen={() => setFolded(false)} /></div>}
           {!folded && <>
-          <TabRow className="tabs" on={group.id} onPick={(id) => { const g = GROUPS.find((x) => x.id === id)!; if (g !== group) setTab(lastPage.current[g.id] ?? g.pages[0].tab); }}
+          <TabRow className="tabs" on={group.id} onPick={(id) => { const g = GROUPS.find((x) => x.id === id)!; if (g === group) bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); else setTab(lastPage.current[g.id] ?? g.pages[0].tab); }}
             items={GROUPS.map((g) => ({ id: g.id, label: <><span className="tabico" aria-hidden><Icon n={g.icon} size={18} /></span>{g.label}{g !== group && dots(g) > 0 ? <i className="tabdot">{dots(g) > 99 ? '99+' : dots(g)}</i> : ''}</> }))} />
-          {group.pages.length > 1 && <TabRow key={group.id} className="subtabs pages" on={tab} onPick={(id) => setTab(id as Tab)}
-            items={group.pages.map((x) => ({ id: x.tab, label: <><Icon n={x.icon} size={14} />{x.label}{tab !== x.tab && waitingIn[x.tab] ? <i className="tabdot">{waitingIn[x.tab]}</i> : ''}</> }))} />}
-          {tab === 'chat' && <TabRow className="subtabs pages" on={chatView} onPick={(id) => setChatView(id as 'chat' | 'news')} items={[{ id: 'chat', label: <><Icon n="chat" size={14} />{'Chat'}</> }, { id: 'news', label: <><Icon n="news" size={14} />{'Newspaper'}</> }]} />}
+          {!low && pageRow}
           <div className="sidebody" ref={bodyRef} onScroll={keepScroll}>
+            {low && pageRow}
             {tab !== 'command' && tab !== 'chat' && <SectionNav key={tab} id={tab} box={bodyRef} />}
             {tab === 'command' && (
               <>
@@ -542,6 +547,12 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       {film && !battleToShow && <FilmView key={film} s={s} id={film} onClose={() => setFilm(null)} />}
     </div>
   );
+}
+
+function useMedia(query: string) {
+  const [on, setOn] = useState(() => matchMedia(query).matches);
+  useEffect(() => { const m = matchMedia(query), h = () => setOn(m.matches); h(); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, [query]);
+  return on;
 }
 
 function needsMe(s: GameState, b: GameState['battles'][number], me: string) {
@@ -845,6 +856,7 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
         {capHere && <span style={{ fontSize: 13 }}>★ {`Capital of ${capHere.name}`}</span>}
         {forecast && <span style={{ fontSize: 13 }} data-notr>{{ haze: '🌫', overcast: '☁', rain: '🌧', storm: '⛈', fog: '🌫', snow: '🌨' }[forecast]} {say(s.phase.startsWith('econ') ? FORECAST.now : FORECAST.next, { sky: say(FORECAST.sky[forecast]) })}</span>}
         {s.battles.filter((b) => b.tile === tile && b.stage !== 'done').map((b) => <button key={b.id} className="small war-here" onClick={() => window.dispatchEvent(new CustomEvent('annex:battle', { detail: b.id }))} data-notr><Icon n="battle" size={14} /> {say(WAR.watch)}</button>)}
+        {recentFilms(s).filter((f) => f.tile === tile).map((f) => <button key={f.id} className="small war-here" onClick={() => openFilm(f.id)} data-notr>⟲ {say(WAR.past)}</button>)}
         <HoldingsHere s={s} tile={tile} hit={hit} />
         {!factsBelow && <TileInfo s={s} p={p} tile={tile} />}
         {others.length > 0 && <div style={{ fontSize: 13 }}>{summary(others).map(([k, n]) => {
@@ -1148,7 +1160,6 @@ function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
       <AirDefensePanel s={s} p={p} />
       <MissileArsenal s={s} p={p} />
       <SpaceSection s={s} p={p} />
-      <WarRecord s={s} />
     </>
   );
 }

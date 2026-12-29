@@ -71,10 +71,10 @@ export function BankLevers({ s, p, buying }: { s: GameState; p: Player; buying: 
   const [qe, setQe] = useState(5);
   void s;
   return (<>
-    <div className="lever"><b>Credit support</b>{(f.creditSupport ?? 0) > 0 && <em data-notr>{say(T.active, { n: f.creditSupport! })}</em>}<small data-notr>{say(T.support)}</small>
+    <div className="lever one"><b data-tip={say(T.support)}>Credit support</b>{(f.creditSupport ?? 0) > 0 && <em data-notr>{say(T.active, { n: f.creditSupport! })}</em>}<small data-notr>{say(T.support)}</small>
       <div className="leverline"><Stepper label="Credit support" icon="dev" min={0.5} max={1000} decimals={1} value={sup} onChange={setSup} />
         <button disabled={!buying || p.res.dev < sup} data-why={why([!buying, STEP], [p.res.dev < sup, 'Not enough money'])} onClick={() => act({ t: 'creditSupport', dev: sup })}>Support</button></div></div>
-    <div className="lever"><b>Bond buyback (QE)</b><small data-notr>{say(T.qe)}</small>
+    <div className="lever one"><b data-tip={say(T.qe)}>Bond buyback (QE)</b><small data-notr>{say(T.qe)}</small>
       <div className="leverline"><Stepper label="Bond buyback (QE)" icon="dev" min={0.5} max={1000} decimals={1} value={qe} onChange={setQe} />
         <button disabled={!buying || debt < qe} data-why={why([!buying, STEP], [debt < qe, 'Your debt is smaller than that'])} onClick={() => act({ t: 'quantitativeEasing', amount: qe })}>Buy back</button></div></div>
   </>);

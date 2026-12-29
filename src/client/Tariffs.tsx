@@ -6,12 +6,12 @@ import { activeHumans } from '../shared/engine/helpers';
 import { MAX_TARIFF, tariffOn } from '../shared/engine/trade';
 import { Stepper } from './Amount';
 import { act } from './net';
-import { Icon } from './ui-icons';
+import { Icon, Info } from './ui-icons';
 import { bare, say, type M } from './guide/say';
 
 const T = {
   title: ['Tariffs', '관세', 'Пошлины', '关税'], about: ['A tariff earns money and keeps their goods out, but prices rise at home and relations sour every turn.', '관세를 매기면 수입이 줄고 돈이 들어오지만, 국내 물가가 오르고 관계가 턴마다 나빠져요.', 'Пошлина приносит деньги и сдерживает импорт, но цены дома растут, а отношения портятся каждый ход.', '关税带来收入并抑制进口，但国内物价上涨，关系每回合恶化。'],
-  flows: ['Exports {x} · Imports {m}', '수출 {x} · 수입 {m}', 'Экспорт {x} · Импорт {m}', '出口 {x} · 进口 {m}'], mine: ['Mine', '내 관세', 'Моя', '我方'], theirs: ['Theirs', '상대 관세', 'Их', '对方'],
+  flows: ['Exports {x} · Imports {m}', '수출 {x} · 수입 {m}', 'Экспорт {x} · Импорт {m}', '出口 {x} · 进口 {m}'], mine: ['Mine', '우리', 'Моя', '我方'], theirs: ['Theirs', '상대', 'Их', '对方'],
   effect: ['Relations {n}', '관계 {n}', 'Отношения {n}', '关系 {n}'], undo: ['Cancel', '취소', 'Отмена', '取消'], apply: ['Apply', '적용', 'Применить', '应用'], label: ['Your tariff on {a}', '{a}에 매기는 관세', 'Ваша пошлина для {a}', '你对 {a} 的关税'],
 } satisfies Record<string, M>;
 
@@ -23,7 +23,7 @@ export function Tariffs({ s, p }: { s: GameState; p: Player }) {
   return (
     <div className="section duties">
       <h3><Icon n="trade" size={14} /><span data-notr>{say(T.title)}</span></h3>
-      <small className="muted" data-notr>{say(T.about)}</small>
+      <span data-notr><Info text={say(T.about)} /></span>
       {others.map((o) => {
         const now = tariffOn(p, o.id), v = draft[o.id] ?? now, back = tariffOn(o, p.id), pr = p.fin?.trade?.partners[o.id];
         const rel = v > now ? -Math.round((v - now) / 2) : Math.round((now - v) / 4);

@@ -182,7 +182,7 @@ function RivalsNear({ s, p }: { s: GameState; p: Player }) {
 export function MobilisePanel({ s, p }: { s: GameState; p: Player }) {
   const q = societyOf(p);
   return (
-    <div className="section">
+    <div className="section mob">
       <h3><Icon n="horn" size={14} />{'Mobilisation'}</h3>
       <Info text="General mobilisation: land units cost 1 money less, but factories lose workers (income −10%), energy demand rises 10%, approval drops 3 and war weariness grows every turn. War weariness builds with every battle and lost city and fades in peace; above 30 it erodes stability." />
       <div className="kv">

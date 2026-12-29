@@ -112,7 +112,7 @@ export function BondBook({ s, p, buying }: { s: GameState; p: Player; buying: bo
         <span className="muted">{'Who holds your debt'}: </span>
         {'Home'} {Math.round((total - foreign) * 10) / 10}{Object.entries(abroad).map(([id, a]) => <span key={id}> · <span className="swatch" style={{ background: colorOf(s, id) }} /> {nameOf(s, id)} {Math.round(a * 10) / 10}</span>)}
       </div>}
-      <div className="lever" data-tip="A standing order: whenever another nation sells bonds, buy up to this much a turn if they pay at least this yield. Bots bid on their own."><b>{'Buy others\' bonds'}</b>
+      <div className="lever bid" data-tip="A standing order: whenever another nation sells bonds, buy up to this much a turn if they pay at least this yield. Bots bid on their own."><b>{'Buy others\' bonds'}</b>
         <div className="levertwo" data-notr>
           <span><small>{say(BID.most)}</small><Stepper label={say(BID.most)} max={1000} value={budget} onChange={setBudget} /></span>
           <span><small>{say(BID.least)}</small><Stepper label={say(BID.least)} unit="%" max={30} step={0.25} decimals={2} value={minY} onChange={setMinY} /></span>

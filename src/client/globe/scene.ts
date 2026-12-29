@@ -28,6 +28,7 @@ import { missile } from './missiles';
 import type { Strike } from '../strikes';
 import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
+import { followed, mapGone, mapMoved } from '../mapSpots';
 import { SeaMirror } from './seaMirror';
 import { breath, Glow, shine } from './glow';
 import { poolOfLight } from './marks';
@@ -225,6 +226,11 @@ export class GlobeScene {
   private placeLabels() {
     const v = this.view, w = this.host.clientWidth, h = this.host.clientHeight;
     this.placePins();
+    if (followed()) mapMoved((t) => {
+      const at = tileVec(t, 1.004), p = at.clone();
+      if (at.dot(p.copy(v.position).sub(at)) <= 0.03 || p.copy(at).project(v).z >= 1) return null;
+      return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h];
+    });
     const key = v.matrixWorld.elements.map((x) => x.toFixed(4)).join() + w + 'x' + h + this.labels.length + '/' + v.projectionMatrix.elements[0].toFixed(3) + v.projectionMatrix.elements[5].toFixed(3);   // the lens changes when the screen is turned or resized
     if (key === this.labelKey) return;
     this.labelKey = key;
@@ -1067,7 +1073,7 @@ export class GlobeScene {
   };
 
   dispose() {
-    this.gone = true; look(null);
+    this.gone = true; look(null); mapGone();
     cancelAnimationFrame(this.raf);
     this.unwatch();
     this.unwatchContext();

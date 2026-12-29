@@ -81,22 +81,29 @@ export function MissileArsenal({ s, p }: { s: GameState; p: Player }) {
         {!mine.length && !nukes.length && <small className="muted">{MISSILE_KINDS.some((k) => has(p, MISSILES[k].tech))
           ? 'Build missiles on one of your city territories in the purchasing step (tap the territory → Build).'
           : 'Research Short-Range Ballistic Missiles under Nation → Science (Weapons) to start.'}</small>}
-        {mine.map((m) => <Row key={m.id} s={s} p={p} id={m.id} kind={m.kind} tile={m.tile} />)}
-        {nukes.map((n) => <Row key={n.id} s={s} p={p} id={n.id} kind={n.kind} tile={n.tile} nuclear sub={!!n.onSub} />)}
+        {alike(mine, (m) => `${m.kind} ${m.tile}`).map(([m, n]) => <Row key={`${m.kind} ${m.tile}`} s={s} p={p} id={m.id} n={n} kind={m.kind} tile={m.tile} />)}
+        {alike(nukes, (m) => `${m.kind} ${m.tile} ${!!m.onSub}`).map(([m, n]) => <Row key={`${m.kind} ${m.tile} ${!!m.onSub}`} s={s} p={p} id={m.id} n={n} kind={m.kind} tile={m.tile} nuclear sub={!!m.onSub} />)}
       </div>
       <NuclearTests s={s} p={p} />
     </div>
   );
 }
 
-/** One missile: change its warhead in the purchasing step, fire it in the military turn (a nuclear ICBM is launched first and steered afterwards). */
-function Row({ s, p, id, kind, tile, nuclear, sub }: { s: GameState; p: Player; id: string; kind: MissileKind; tile: number; nuclear?: boolean; sub?: boolean }) {
+/** The first of each kind with how many there are. */
+function alike<T>(list: T[], key: (x: T) => string): [T, number][] {
+  const m = new Map<string, [T, number]>();
+  for (const x of list) { const e = m.get(key(x)); if (e) e[1]++; else m.set(key(x), [x, 1]); }
+  return [...m.values()];
+}
+
+/** One missile (or several alike; the buttons take one at a time): change its warhead in the purchasing step, fire it in the military turn (a nuclear ICBM is launched first and steered afterwards). */
+function Row({ s, p, id, n = 1, kind, tile, nuclear, sub }: { s: GameState; p: Player; id: string; n?: number; kind: MissileKind; tile: number; nuclear?: boolean; sub?: boolean }) {
   const dead = !sub && jammed(s, tile), fire = canFireNow(s, p.id) && !dead;
   const wait = dead ? 'The pulse has knocked out the launchers here' : 'Fire during your military turn (movement or regroup)';
   const no = nuclear ? (sub ? 'Bring the missile ashore first' : null) : noWarhead(s, p, kind);
   return (
     <div className="row msl-row">
-      <span className="grow">{nuclear ? '☢' : '🚀'} <b data-notr>{kind}</b> <span className="muted">· <span>{TILES[tile].name}</span></span></span>
+      <span className="grow">{nuclear ? '☢' : '🚀'} <b data-notr>{kind}{n > 1 && ` ×${n}`}</b> <span className="muted">· <span>{TILES[tile].name}</span></span></span>
       {s.phase === 'econ_purchase'
         ? <button className={'small' + (!nuclear && !no && !canAfford(WARHEAD_COST, p.res) ? ' cantpay' : '')} disabled={!!no} data-why={no ?? undefined}
           data-tip={nuclear ? 'Take the nuclear warhead off. Its uranium comes back.' : 'Fit a nuclear warhead: 8 money and 6 uranium.'}

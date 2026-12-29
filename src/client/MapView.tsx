@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MAP, TILES } from '../shared/map';
 import { FlatStrikes } from './FlatStrikes';
 import { clearPart } from './clear';
@@ -12,6 +12,7 @@ import { siteOf, siteTime } from './sites';
 import { controlMap } from '../shared/engine/control';
 import { look as listen } from './land';
 import { overMap } from './globe/hearing';
+import { mapGone, mapMoved } from './mapSpots';
 
 // terrain colours by natural deposit; richness makes the colour more vivid
 const DEPOSIT_FILL: Record<string, string[]> = {
@@ -161,6 +162,18 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
   const founders = useMemo(() => new Set(s.players.filter((p) => p.founder).map((p) => p.id)), [s.players]);
 
   const zoomed = vb.w < MAP.width * 0.4;
+  useLayoutEffect(() => {
+    const tell = () => {
+      const r = svgRef.current?.getBoundingClientRect();
+      if (!r?.width) return;
+      const k = Math.max(vb.w / r.width, vb.h / r.height), x0 = vb.x - (r.width * k - vb.w) / 2, y0 = vb.y - (r.height * k - vb.h) / 2;
+      mapMoved((t) => [(TILES[t].x - x0) / k, (TILES[t].y - y0) / k]);
+    };
+    tell();
+    window.addEventListener('resize', tell);
+    return () => window.removeEventListener('resize', tell);
+  }, [vb]);
+  useEffect(() => mapGone, []);
 
   // the place in the middle is heard when zoomed in
   const seen = useRef({ vb, tiles: s.tiles }); seen.current = { vb, tiles: s.tiles };
