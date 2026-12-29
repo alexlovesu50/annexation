@@ -26,7 +26,7 @@ export const KO: Record<string, string> = {
   'Cities': '도시', 'Upkeep': '유지비', 'Language / 언어': '언어 / Language',
 
   // ---- tabs & map controls ----
-  'Command': '명령', 'Nation': '국가', 'Trade': '무역', 'Chat': '채팅', 'Log': '기록',
+  'Command': '명령', 'Nation': '국가', 'Trade': '통상', 'Chat': '채팅', 'Log': '기록',
   'Open the command panel': '명령 창 열기', 'Lower the command panel': '명령 창 내리기',
   'Tap a tile to inspect it. Pinch to zoom, drag to rotate.': '영토를 누르면 정보가 나와요. 두 손가락으로 확대, 드래그로 회전.',
   'Click a tile to inspect it. Scroll to zoom, drag to rotate.': '영토를 클릭하면 정보가 나와요. 스크롤로 확대, 드래그로 회전.',
@@ -138,7 +138,7 @@ export const KO: Record<string, string> = {
   'Press Ready when done.': '끝나면 준비 완료를 누르세요.',
   'Tap one of your city territories to buy units there (one purchase per city per turn). Pulsing buttons are things you can afford now.': '내 도시 영토를 눌러 유닛을 사세요(도시 하나당 턴마다 1개). 깜빡이는 버튼은 지금 살 수 있는 거예요.',
   'On resource-rich land you can build oil wells, iron mines or farmland to raise production.': '자원이 풍부한 땅에는 유정·철광산·농지를 지어 생산량을 늘릴 수 있어요.',
-  'Trade resources with other nations under Foreign Affairs → Trade. Press Ready when done.': '외교통상 → 무역에서 다른 나라와 자원을 거래하세요. 끝나면 준비 완료를 누르세요.',
+  'Trade resources with other nations under Foreign Affairs → Trade. Press Ready when done.': '외교통상 → 통상에서 다른 나라와 자원을 거래하세요. 끝나면 준비 완료를 누르세요.',
   'Military movement': '군사 이동',
   'Players move in turns. On your turn, select units on a territory, then tap a green tile to move or a red tile to attack.': '차례대로 움직여요. 내 차례에 영토의 유닛을 고르고 초록 영토는 이동, 빨간 영토는 공격이에요.',
   'Each extra destination costs 1 oil. Press End turn (or Pass) to hand over.': '추가 목적지마다 석유 1이 들어요. 차례 끝내기(또는 패스)로 넘기세요.',
@@ -166,7 +166,7 @@ export const KO: Record<string, string> = {
   'Legal moves are highlighted when you select a piece. Capture the enemy pieces to win, or retreat.': '말을 고르면 갈 수 있는 곳이 표시돼요. 적 말을 잡으면 이기고, 후퇴할 수도 있어요.',
 
   // ---- battles ----
-  '← Back to map': '← 지도로', 'Battle log': '전투 기록', 'If both commanders agree, the armies share the tile peacefully.': '양쪽이 동의하면 군대가 영토를 평화롭게 나눠요.',
+  '← Back to map': '← 지도로', 'Battle log': '전투 기록', 'If both commanders agree, the armies share the tile peacefully.': '양쪽이 동의하면 싸우지 않고 한 영토에 함께 머물러요.',
   'Fight!': '전투!', 'Offer peace': '평화 제안', 'Commanders are deploying their forces in secret…': '지휘관들이 몰래 병력을 배치하는 중…',
   'Deployment locked in. Waiting for the opponent…': '배치 확정. 상대를 기다리는 중…', 'Auto-deploy': '자동 배치', 'Turn:': '차례:',
   '· general: move a second unit nearby': '· 장군: 근처 유닛 하나 더 이동', 'Cancel': '취소', 'Pass': '패스', 'Skip second move': '두 번째 이동 건너뛰기',
@@ -669,7 +669,7 @@ export const KO: Record<string, string> = {
   "Highest stock index in the world": "세계에서 가장 높은 주가지수",
   "Two thirds of the other nations hold your bonds": "다른 나라의 3분의 2가 우리 국채 보유",
   "Reserve currency (half of the world's money)": "기축통화 (세계 돈의 절반)",
-  "Currency Accord": "통화 협정",
+  "Currency Accord": "통화 협정", "Reserve Currency Accord": "기축통화 협정",
   "Needs two thirds of the votes, and nobody can veto it. Its members settle their trade in the host's money, so its share of the world's money grows faster: the more members, the faster. Nations that vote for it borrow half a point cheaper and share what the host promised to pay; if the host attacks one of them, the accord is over. Replaces any earlier accord.": "3분의 2 찬성이 필요하고, 거부권은 없어요. 회원국이 대상국의 돈으로 거래해서 그 돈의 세계 점유율이 더 빨리 늘어요. 회원이 많을수록 빨라요. 찬성한 나라는 국채 금리가 0.5%p 낮아지고 대상국이 약속한 몫을 나눠 받아요. 대상국이 회원을 공격하면 협정이 끝나요. 이전 협정을 대체해요.",
   "The world's money": "기축통화",
   "A trusted money everyone holds makes trade cheaper for all of us.": "모두가 믿고 보유하는 통화가 있으면 모두의 교역 비용이 줄어듭니다.",
@@ -987,6 +987,7 @@ export const KO: Record<string, string> = {
   "This device rejoins by itself. To continue on another phone or computer, open this link there.": "이 기기는 자동으로 다시 들어와요. 다른 폰이나 컴퓨터에서 이어 하려면 거기서 이 링크를 여세요.",
   "Copy": "복사",
   "Copied ✓": "복사됨 ✓",
+  "Rejoin link": "이어하기 링크",
   "Keep this link to yourself: whoever opens it plays as you.": "이 링크는 다른 사람에게 주지 마세요. 연 사람이 내 자리로 들어와요.",
   "Send out": "내보내기",
   "Tap again to remove": "한 번 더 누르면 내보내요",
@@ -1045,7 +1046,6 @@ export const KO: Record<string, string> = {
   "moved": "이동함",
   "Show units one by one": "유닛 하나씩 보기",
   "Armed forces": "전력",
-  "International": "국제",
   "News": "소식",
   "Capital:": "수도:",
   "Lets the next nation move. This does not end your turn: the move comes back to you, until every nation in a row has nothing more to move.": "다음 나라가 움직이게 해요. 내 턴이 끝나는 게 아니에요. 한 바퀴 돌면 순서가 다시 오고, 모든 나라가 연달아 움직이지 않으면 이동 단계가 끝나요.",

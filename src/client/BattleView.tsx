@@ -7,6 +7,7 @@ import { allLegalMoves, autoPlacement, sideRows } from '../shared/engine/tactica
 import { requiredPlacements } from '../shared/engine/battle';
 import type { Battle, GameState, Side, TMove, TPiece } from '../shared/types';
 import { act } from './net';
+import { placeParts } from './i18n';
 import { WegoBattle } from './WegoBattle';
 import { Icon } from './ui-icons';
 import { say, type M } from './guide/say';
@@ -28,6 +29,8 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
 
   const count = (side: Side) => {
     const o = side === 'A' ? b.attacker : b.defender;
+    // before the fighting the committed force is not drawn up yet: count who stands there
+    if (b.stage === 'peace' && !b.force[o]?.length) return Object.values(s.units).filter((u) => u.owner === o && u.battle === b.id).length;
     if (b.wego && side !== mySide) return b.force[o]?.length ?? 0; // fog of war: only the committed force is known, not what is left of it
     if (b.wego) return b.wego.units.filter((u) => u.side === side && (u.state === 'ok' || u.state === 'pinned')).length + b.wego.air.filter((a) => a.side === side && a.alive).length;
     return b.stage === 'peace' || b.stage === 'setup' ? b.force[o]?.length ?? 0 : b.pieces.filter((p) => p.side === side).length + (b.reserves[o]?.length ?? 0);
@@ -43,7 +46,7 @@ export function BattleView({ s, me, b, onClose }: { s: GameState; me: string; b:
   return (
     <div className={`bscreen dom-${b.domain}`}>
       <div className="bscenery" />
-      <Cinematic b={b} me={me} name={name} />
+      <Cinematic b={b} me={me} name={name} color={color} />
       <header className="bhead">
         <div className="col" style={{ gap: 4 }}>
           <button className="small" onClick={onClose}>← Back to map</button>
@@ -301,7 +304,7 @@ function Board({ flip, domain, render, pieces, color, selected }: {
 }
 
 /** Letterbox intro when the battle opens, a flash when fighting starts, and a banner when it ends. */
-function Cinematic({ b, me, name }: { b: Battle; me: string; name: (o: string) => string }) {
+function Cinematic({ b, me, name, color }: { b: Battle; me: string; name: (o: string) => string; color: (o: string) => string }) {
   const [intro, setIntro] = useState(true);
   useEffect(() => { const t = setTimeout(() => setIntro(false), 2300); return () => clearTimeout(t); }, []);
   const [engage, setEngage] = useState(false);
@@ -317,15 +320,19 @@ function Cinematic({ b, me, name }: { b: Battle; me: string; name: (o: string) =
   }, [b.stage]);
   const involved = me === b.attacker || me === b.defender;
   const won = b.result?.winner === me;
+  const at = placeParts(TILES[b.tile].name);
   return (
     <>
       {intro && (
         <div className="cine">
           <div className="bar top" /><div className="bar bot" />
           <div className="cine-title">
-            <small>{b.domain === 'sea' ? 'NAVAL ENGAGEMENT' : b.domain === 'air' ? 'AIR BATTLE' : 'GROUND ASSAULT'}</small>
-            <b>BATTLE OF {TILES[b.tile].name.toUpperCase()}</b>
-            <span>{name(b.attacker)} <i>vs</i> {name(b.defender)}</span>
+            <small data-notr>{say(FIGHT[b.domain])}</small>
+            <b data-notr>{at.sub ?? at.main}</b>
+            {at.sub && <em data-notr>{at.main}</em>}
+            <div className="cine-vs" data-notr>
+              <span style={{ ['--c' as string]: color(b.attacker) }}>{name(b.attacker)}</span><i>VS</i><span style={{ ['--c' as string]: color(b.defender) }}>{name(b.defender)}</span>
+            </div>
           </div>
         </div>
       )}

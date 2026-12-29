@@ -35,7 +35,7 @@ export function SectionNav({ box, id }: { box: RefObject<HTMLDivElement>; id: st
     const el = box.current;
     if (!el) return;
     const on = () => {
-      const top = el.getBoundingClientRect().top + 64;
+      const top = el.getBoundingClientRect().top + (row.current?.offsetHeight ?? 44) + 30;   // a heading sits a little under the bar once it is tapped
       let k = 0;
       heads().forEach((h, i) => { if (h.getBoundingClientRect().top <= top) k = i; });
       if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2 && el.scrollTop > 0) k = heads().length - 1;
