@@ -19,6 +19,8 @@ const HEAD = `#include <common>
     vec3 a = abs(vWay); vec2 q = a.y > 0.62 ? vAt.xz : a.x > a.z ? vec2(vAt.z, vAt.y * stretch) : vec2(vAt.x, vAt.y * stretch);
     return texture2D(grain, q * k).xyz;
   }`;
+/** Where the surface bends within one point of the screen its shine is spread, or it would flicker. */
+const CALM = '\n{ vec3 bx = dFdx(normal), by = dFdy(normal); float r2 = roughnessFactor * roughnessFactor; roughnessFactor = sqrt(sqrt(min(1.0, r2 * r2 + min(0.18, 0.5 * (dot(bx, bx) + dot(by, by)))))); }';
 const vertex = (s: string, more = '') => s.replace('#include <common>', `#include <common>\nattribute vec4 skin; varying vec3 vSkin; varying vec3 vAt; varying vec3 vWay;${more ? '\nattribute vec2 surf; varying vec2 vSurf2; attribute vec4 band; varying vec4 vBand;' : ''}`)
   .replace('#include <begin_vertex>', `#include <begin_vertex>\nvAt = position; vWay = normal; vSkin = vec3(skin.xy, mod(skin.z, 32.0));${more}`);
 
@@ -36,7 +38,7 @@ export function masonry(m: THREE.MeshStandardMaterial, own = false) {
         float soil = 0.5 + 0.5 * n1.z + 0.1 + 0.3 * (n2.z - 0.5) * step(abs(vWay.y), 0.6);
         diffuseColor.rgb *= mix(${own ? '0.72' : '0.7'} * mix(0.62, 1.22, clamp(soil, 0.0, 1.0)) * (1.0 + (sk.z - 0.502) * 1.5), 0.5, pane);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(0.76 + 0.3 * (n1.z - 0.4) + (sk.w - 0.502) * 0.8, 0.2, 1.0), 0.14, pane);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.0 * (1.0 - pane));')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.0 * (1.0 - pane));' + CALM)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.55, pane);');
     lit(m, s);
   };
@@ -47,7 +49,8 @@ export function masonry(m: THREE.MeshStandardMaterial, own = false) {
 /** Vehicles, ships, aircraft and soldiers: `surf` on every corner says how rough and how metallic its part is.
  *  `mark`: the colour of its identification lamps. `band` on every corner says how far it lies inside the markings of
  *  its nation (livery.ts), so that their edges are drawn as straight lines whatever triangles lie below; they are painted in `own`.
- *  From 8 up it is a face, of the skin that `folk` gives it. */
+ *  From 8 up it is bare skin, of the tone that `folk` gives it. Light sinks into skin and comes out again a little way
+ *  off, red furthest: shade begins softly and with a blush, and the shine is faint and white (GPU Gems 1/16 and 3/14). */
 export function armour(m: THREE.MeshStandardMaterial, mark = new THREE.Color(0), own = new THREE.Color(1, 1, 1), folk = Array.from({ length: 5 }, () => own)) {
   m.onBeforeCompile = (s) => {
     s.uniforms.grain = { value: grainMap() }; s.uniforms.skins = { value: skins() }; s.uniforms.mark = { value: mark }; s.uniforms.own = { value: own }; s.uniforms.folk = { value: folk };
@@ -57,15 +60,29 @@ export function armour(m: THREE.MeshStandardMaterial, mark = new THREE.Color(0),
         vec3 inBand = clamp(vBand.xyz / max(fwidth(vBand.xyz), vec3(1e-6)), 0.0, 1.0);
         float band = min(inBand.x, min(inBand.y, inBand.z)); vec2 rim = clamp((0.01 - vBand.xy) / max(fwidth(vBand.xy), vec2(1e-6)) + 0.5, 0.0, 1.0);
         float face = step(8.0, vBand.w) * band, trim = (band - face) * max(rim.x, rim.y);   // a thin line of light along its edges
-        diffuseColor.rgb = mix(diffuseColor.rgb, (vBand.w < 8.0 ? own : folk[clamp(int(vBand.w / 8.0) - 1, 0, 4)]) * fract(vBand.w) * 2.0, band);
-        vec3 n1 = worn(2.3, 1.0); vec4 sk = mix(texture(skins, vec3(vSkin.xy, floor(vSkin.z + 0.5))), vec4(0.502), face);
+        float shade = fract(vBand.w) * 2.0, blood = face * vSurf2.y; vec3 bare0 = folk[clamp(int(vBand.w / 8.0) - 1, 0, 4)]; bare0 = mix(vec3(dot(bare0, vec3(0.3, 0.59, 0.11))), bare0, 0.86);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vBand.w < 8.0 ? own * shade : bare0 * pow(vec3(shade), vec3(0.72, 1.0, 1.12)), band);
+        vec3 n1 = worn(2.3, 1.0), pore = face > 0.0 ? worn(46.0, 1.0) : vec3(0.5); vec4 sk = mix(texture(skins, vec3(vSkin.xy, floor(vSkin.z + 0.5))), vec4(0.502), face);
         float dust = smoothstep(0.35, 0.75, n1.z), bare = smoothstep(0.08, 0.3, sk.z + 0.5 * (0.5 - sk.w) - 0.5) * smoothstep(0.42, 0.6, n1.z) * step(0.2, vSurf2.y);
-        diffuseColor.rgb *= (0.78 + 0.44 * n1.z) * (1.0 + (sk.z - 0.502) * 1.7);
+        dust *= 1.0 - face; bare *= 1.0 - face;
+        diffuseColor.rgb *= mix(vec3((0.78 + 0.44 * n1.z) * (1.0 + (sk.z - 0.502) * 1.7)), (0.86 + 0.28 * pore.z) * mix(vec3(1.0), blood > 0.0 ? vec3(1.1, 0.8, 0.8) : vec3(0.8, 0.84, 0.9), min(1.0, abs(blood) + 0.12 * n1.z)), face);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.82 + vec3(0.03, 0.026, 0.02), dust * 0.6);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.43, 0.44), bare * 0.45);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(vSurf2.x + 0.22 * (n1.z - 0.45) + 0.12 * dust - 0.16 * bare + (sk.w - 0.502) * 0.7, 0.08, 1.0);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(vSurf2.y + 0.35 * bare, 0.0, 1.0);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.2);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(vSurf2.x + 0.22 * (n1.z - 0.45) + 0.12 * dust - 0.16 * bare + (sk.w - 0.502) * 0.7, 0.08, 1.0);\nroughnessFactor = mix(roughnessFactor, clamp(vSurf2.x + 0.2 * (pore.z - 0.5) - 0.14 * max(blood, 0.0), 0.2, 1.0), face);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(vSurf2.y + 0.35 * bare, 0.0, 1.0) * (1.0 - face);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.2);' + CALM)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, vec3(0.028), face);')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        if (face > 0.0) {
+          float nl = dot(normal, directionalLights[0].direction); const vec3 sunk = vec3(0.55, 0.24, 0.15);
+          reflectedLight.directDiffuse += (max(vec3(0.0), (nl + sunk) / (1.0 + sunk)) - max(nl, 0.0)) * directionalLights[0].color * BRDF_Lambert(diffuseColor.rgb) * 0.7 * face;
+        }
+        #endif
+        reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(1.16, 1.02, 0.96), face);
+        // the nap of cloth catches the light at its edges
+        float nap = smoothstep(0.88, 0.94, vSurf2.x) * step(vSurf2.x, 1.0) * (1.0 - face), edge = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0);
+        reflectedLight.indirectDiffuse *= 1.0 + nap * 0.7 * edge * edge * edge;`)
       // lamps, lit panes and hot exhausts (lamps.ts); where less light spills over, too strong a lamp would only turn white
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += mark * trim * marks * ${onTouch() ? '0.4' : '0.8'};

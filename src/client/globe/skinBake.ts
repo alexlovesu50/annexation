@@ -77,7 +77,7 @@ airframe: (u, v) => {
     return [bar * 0.02 + n * 0.006, bar * 0.3 - 0.2 + (n - 0.5) * 0.45, (n - 0.5) * 0.3 - bar * 0.25];
   },
   // uniform cloth: a weave, creases, blotches of camouflage
-  cloth: (u, v) => { const w = Math.sin(u * Math.PI * 2 * 64) * Math.sin(v * Math.PI * 2 * 64), c = Math.abs(fbm(u, v, 5, 3, 51) - 0.5) * 2, b = step(0.5, 0.56, fbm(u, v, 5, 3, 53)), d = step(0.6, 0.65, fbm(u, v, 6, 3, 57)); return [w * 0.0007 + c * 0.014, w * 0.03 - 0.05 + b * 0.24 - d * 0.42 - (1 - step(0, 0.2, c)) * 0.12, 0.05]; },
+  cloth: (u, v) => { const w = Math.sin(u * Math.PI * 2 * 64) * Math.sin(v * Math.PI * 2 * 64), c = Math.abs(fbm(u, v, 5, 3, 51) - 0.5) * 2, b = step(0.5, 0.56, fbm(u, v, 5, 3, 53)), d = step(0.6, 0.65, fbm(u, v, 6, 3, 57)); return [w * 0.00028 + c * 0.014, w * 0.012 - 0.05 + b * 0.24 - d * 0.42 - (1 - step(0, 0.2, c)) * 0.12, 0.05]; },
   // a ship's deck: rough coat laid in long strips, tie-down points, tyre marks
   deck: (u, v) => { const [e, id] = courses(u, v, 1, 6, 0.5, 61), g = fbm(u, v, 60, 2, 62), n = fbm(u, v, 5, 4, 63), p = dot(u, v, 6, 6, 0.1), seam = 1 - step(0.012, 0.04, e), m = step(0.6, 0.8, fbm(u, v, 4, 3, 66, 5)); return [g * 0.0035 - seam * 0.003 - p * 0.006, (id - 0.5) * 0.12 + (g - 0.5) * 0.3 + (n - 0.5) * 0.3 - seam * 0.3 - p * 0.55 - m * 0.2, (g - 0.5) * 0.3]; },
   // poured concrete: the marks of the boards and the tie holes, water stains running down

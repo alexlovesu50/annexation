@@ -1,7 +1,7 @@
 // The lights a vehicle, ship or aircraft carries: head and tail lamps, lit portholes and bridge windows, red to port and
 // green to starboard, and identification lamps in the colour of its nation. They are small panes set on the skin of the model, wherever a line from outside first meets it.
 
-import { HEADS } from './livery';
+import { HEADS } from './figures';
 
 type V3 = [number, number, number];
 /** What a pane shines with: its number goes into the roughness of its corners (finish.ts). */
