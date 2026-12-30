@@ -6,7 +6,7 @@
 // up. Every nation offers the oil it holds above its reserve, so a market forms whatever its politics.
 import { has } from '../tech';
 import type { Energy, GameState, Player, PlantKind } from '../types';
-import { activeHumans, check, getPlayer, log, money, news, pay, priceOf } from './helpers';
+import { activeHumans, check, getPlayer, log, money, news, pay, priceOf, systemChat } from './helpers';
 import { fuelThrift } from './taxes';
 import { finOf, nominalGdp, stabilityOf, steady } from './finance';
 
@@ -105,7 +105,7 @@ export function energyTurn(s: GameState) {
       uranium: x.uranium, bought: r2(bought), cost, sold: r2(sold), revenue, short: shortFrac, price };
     if (shortFrac > 0) {
       steady(p, Math.round(stabilityOf(p) - shortFrac * 10) - stabilityOf(p), 'power');
-      if (shortFrac >= 0.15) { log(s, `🔌 ${p.name} ran out of energy: ${Math.round(shortFrac * 100)}% of demand unmet${x.unserved > 0 ? ' (too few power plants)' : ''}. Factories stand still.`); news(s, { kind: 'blackout', a: p.id, n: Math.round(shortFrac * 100), tone: -2 }); }
+      if (shortFrac >= 0.15) { log(s, `🔌 ${p.name} ran out of energy: ${Math.round(shortFrac * 100)}% of demand unmet${x.unserved > 0 ? ' (too few power plants)' : ''}. Factories stand still.`); news(s, { kind: 'blackout', a: p.id, n: Math.round(shortFrac * 100), tone: -2 }); systemChat(s, `🔌 Energy shortage: ${Math.round(shortFrac * 100)}% of demand went unmet and factories stand still.`, [p.id]); }
     }
     (e.hist ??= []).push({ turn: s.turn, demand: x.demand, supply: r2(x.demand - missing), stock: p.res.oil, price });
     if (e.hist.length > 40) e.hist.splice(0, e.hist.length - 40);

@@ -2,7 +2,7 @@
 // more per city, so a dense, farmland-poor nation must import grain through trade. A strategic reserve
 // of a few turns' food keeps people calm; running out means hunger, unrest and lost output.
 import type { GameState, Player } from '../types';
-import { log, money } from './helpers';
+import { log, money, systemChat } from './helpers';
 import { nominalGdp, steady } from './finance';
 
 /** Grain a nation's people eat a turn: per territory, n cities eat n·(0.16 + 0.04·n). */
@@ -45,5 +45,6 @@ export function feedNations(s: GameState) {
     p.res.dev = money(p.res.dev - lost);
     steady(p, -Math.round(3 + 12 * frac), 'hunger');
     log(s, `🌾 Food shortage in ${p.name}: ${short} grain short of ${need}. Output fell by ${lost} and unrest grew. Import grain or farm more.`);
+    systemChat(s, `🌾 Food shortage: ${short} grain short of the ${need} your people eat.`, [p.id]);
   }
 }

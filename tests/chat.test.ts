@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction } from '../src/shared/engine';
 import { botAction } from '../src/shared/bot';
 import { intentOf } from '../src/shared/bot/chat';
+import { readOffer } from '../src/shared/bot/haggle';
 import { TILES } from '../src/shared/map';
 import type { Action, GameState } from '../src/shared/types';
 import { setupTwoPlayer } from './helpers';
@@ -138,5 +139,44 @@ describe('AI conversation', () => {
     const mem = s.players[1].botMemory!;
     expect(said(s)).toMatch(/Zed/);
     if (mem.focus) expect(mem.focus.id).toBe('p3');
+  });
+
+  it('understands everyday wording it has no keyword for', () => {
+    expect(['이제 그만 화해하는 게 어때', '국경에서 병력 좀 물려줄래', '너 로봇이지?', "who's ahead", 'make me laugh', 'кто лидирует', '점심 뭐 먹지', '안녕 잘 지내?', '안녕하세요! 석유 좀 파실래요?'].map(intentOf))
+      .toEqual(['peace', 'withdraw', 'who', 'leader', 'joke', 'leader', 'smalltalk', 'status', 'trade']);
+  });
+
+  it('reads amounts out of an offer', () => {
+    const deal = { give: { r: 'oil', n: 5 }, want: { r: 'iron', n: 3 } };
+    for (const x of ['석유 5개 줄게 철 3개 줘', '철 3개 주면 석유 5개 줄게', 'give me 3 iron and I will give you 5 oil', '5 oil for 3 iron', 'дам 5 нефти за 3 железа', '我用5石油换3铁']) expect([x, readOffer(x)]).toEqual([x, deal]);
+    expect(readOffer('석유 좀 팔래?')).toEqual({ want: { r: 'oil', n: undefined } });
+  });
+
+  it('bargains: takes a good price, asks for more on a bad one, and never offers more than it has', () => {
+    const rich = () => { const s = bot('merchant'); s.players[1].res = { ...s.players[1].res, oil: 10, iron: 25, grain: 40, dev: 60 }; return s; };
+    const last = (s: GameState) => s.trades.filter((t) => t.from === 'p2').at(-1)!;
+    let s = talk(rich(), 'I give you 8 oil for 3 iron');
+    expect([last(s).give.res.iron, last(s).take.res.oil]).toEqual([3, 8]);
+    s = talk(rich(), 'I give you 1 oil for 8 iron');
+    expect(last(s).give.res.iron).toBe(8);
+    expect(last(s).take.res.oil).toBeGreaterThan(1);
+    s = talk(rich(), 'I give you 90 oil for 90 iron');
+    expect(last(s).give.res.iron).toBeLessThanOrEqual(25);
+  });
+
+  it('answers every topic in the language it was asked, without a hole in the text', () => {
+    const ask: Record<string, string[]> = {
+      ko: ['요즘 어때?', '계획이 뭐야?', '나 어떻게 생각해?', '누가 이기고 있어?', '경제는 어때?', '핵무기 있어?', '농담 해줘', '너 AI야?', '도와줘', '조언 좀 해줘', '누가 적이야?', '왜 공격했어?', '군대 빼', '못 믿겠어', 'ㅋㅋㅋㅋ', '잘 있어', '뿌뿌뿡'],
+      en: ['how are you?', 'what are your plans?', 'who is winning?', 'how is your economy?', 'do you have nukes?', 'tell me a joke', 'are you an AI?', 'help me', 'any advice?', 'who is your enemy?', 'why did you attack me?', 'withdraw your troops', 'haha', 'goodbye', 'zxcv qwer'],
+    };
+    for (const style of ['neutral', 'merchant', 'opportunist', 'expansionist', 'dictator'] as const) for (const [k, list] of Object.entries(ask)) {
+      let s = bot(style); s.players[1].name = 'Boreas';
+      for (const text of list) {
+        const n = s.chat.length; s = talk(s, text);
+        const a = s.chat.slice(n).filter((m) => m.from === 'p2' && m.to).map((m) => m.text).join(' ');
+        expect([style, text, a]).toEqual([style, text, expect.stringMatching(k === 'ko' ? /[가-힣]/ : /^[^가-힣]+$/)]);
+        expect(a).not.toMatch(/[{}]|undefined|NaN|\((을|를|은|는|이|가|와|과|으)\)/);
+      }
+    }
   });
 });

@@ -13,7 +13,7 @@ import {
   check, domainOf, fail, getPlayer, isFriendlyTile, log, nameOf, newId,
   removeUnit, totalMove, unfriendlyOwners, unitsAt, withinCapitalReach,
 } from './helpers';
-import { news } from './helpers';
+import { news, systemChat } from './helpers';
 import { deed } from './annals';
 import { lastShot, shoot } from './film';
 import { allLegalMoves, applyTMove, autoPlacement, generalCircle, inGeneralCircle, sideRows } from './tactical';
@@ -40,6 +40,7 @@ export function createOrJoinBattle(
     b.noAttackerRetreat = opts.paratrooper;
     s.battles.push(b);
     log(s, `${nameOf(s, pid)} attacks ${enemies.map((e) => nameOf(s, e)).join(', ')} in ${TILES[tile].name}${opts.mountain ? ' across the mountains' : ''}.`);
+    for (const e of enemies) if (!getPlayer(s, e).isIndependent) systemChat(s, `⚔ ${nameOf(s, pid)} attacked you in ${TILES[tile].name}.`, [e], tile);
   }
   for (const e of enemies) {
     const ep = getPlayer(s, e);

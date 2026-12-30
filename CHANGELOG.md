@@ -12,6 +12,11 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.37 — Leaders who talk (2026-12-30)
+- **7.37.0**: AI leaders understand far more of what people write, in English, Korean, Russian and Chinese. They used to look for fixed keywords; now the server learns what a sentence is about from about two thousand examples, without any outside service. They can talk about how things are going, their plans, what they think of you, who is winning, their economy, nuclear weapons, friends and enemies, old attacks, troops at the border and what you should do next, and they answer from the real state of the game.
+  They bargain: name amounts ("5 oil for 3 iron") and they accept, ask for more or say how much they can spare, and the offer arrives in the Trade tab. A better price can be asked for once.
+  Each kind of leader has its own voice and jokes, avoids repeating itself, asks back when it does not understand, and says honestly that it is an AI when asked.
+
 ## 7.36 — One tree of science (2026-12-30)
 - **7.36.0**: All research happens in one place. Radar, air-defence missiles, fighter electronics, jamming, stealth and uranium enrichment used to be bought in the Military tab and were ready at once; now they are technologies like any other: they need a laboratory, take a few turns and have prerequisites (search radar needs electromagnetism, Patriots need rocketry, stealth needs metallurgy and better radar, and so on). The old Radar Theory and Phased-Array Radar are now steps 2 and 3 of radar.
   The tree has 54 technologies in five fields. Technologies that replace one another are steps on one card. Each nation starts with three laboratories instead of two (four with the Scientific Method), and research costs a little less. The scientific victory takes 38 technologies instead of 30 of 39.

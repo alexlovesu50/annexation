@@ -9,7 +9,7 @@ export type IconName =
   | 'land' | 'sea' | 'air' | 'airdef' | 'missile' | 'satellite' | 'power' | 'eye'
   | 'build' | 'trade' | 'battle' | 'log' | 'flag'
   // the tabs, their pages and the steps of a turn: one sign each, the same wherever it is meant
-  | 'order' | 'nation' | 'globe' | 'chat' | 'news' | 'treasury' | 'bank' | 'chart' | 'collect' | 'move' | 'regroup' | 'capital'
+  | 'order' | 'nation' | 'globe' | 'chat' | 'bell' | 'news' | 'treasury' | 'bank' | 'chart' | 'collect' | 'move' | 'regroup' | 'capital'
   | 'rank' | 'home' | 'court' | 'vote' | 'mic' | 'compass' | 'trophy' | 'plant' | 'art' | 'horn' | 'book' | 'infra' | 'budget';
 
 const C: Record<IconName, string> = {
@@ -18,7 +18,7 @@ const C: Record<IconName, string> = {
   land: '#a5d6a7', sea: '#64b5f6', air: '#b3e5fc', airdef: '#ffcc80', missile: '#ef9a9a', satellite: '#80deea',
   power: '#ffd54f', eye: '#cfd8dc',
   build: '#ffb74d', trade: '#81c784', battle: '#ef9a9a', log: '#bcaaa4', flag: '#fff176',
-  order: '#ff9e7a', nation: '#9fb8ff', globe: '#5fb4f0', chat: '#f29cc0', news: '#d8cfc0', treasury: '#f5c542', bank: '#ffcf87', chart: '#7ddc9a',
+  order: '#ff9e7a', nation: '#9fb8ff', globe: '#5fb4f0', chat: '#f29cc0', bell: '#f5c542', news: '#d8cfc0', treasury: '#f5c542', bank: '#ffcf87', chart: '#7ddc9a',
   collect: '#e8c06a', move: '#7cc4ff', regroup: '#8fd3c1', capital: '#f0cf7c', rank: '#ffd54f', home: '#ffb38a', court: '#e2c48d', vote: '#f29cc0',
   mic: '#f2a6a6', compass: '#9ad0c2', trophy: '#f0cf7c', plant: '#ffd54f', art: '#d7a6f0', horn: '#ffb74d', book: '#d8b48a', infra: '#8fc9d9', budget: '#f5c542',
 };
@@ -69,6 +69,7 @@ const P: Record<IconName, JSX.Element> = {
   // a government house: pediment and columns
   nation: <path d="M8 1.2l6.6 3.6v1.5H1.4V4.8zM2.6 7.4h2v4.6h-2zM7 7.4h2v4.6H7zM11.4 7.4h2v4.6h-2zM1.2 13h13.6v1.8H1.2z" />,
   globe: <><circle cx="8" cy="8" r="6.4" fill="currentColor" fillOpacity=".22" stroke="currentColor" strokeWidth="1.4" /><path d="M1.6 8h12.8M8 1.6c-4 3.6-4 9.2 0 12.8M8 1.6c4 3.6 4 9.2 0 12.8" fill="none" stroke="currentColor" strokeWidth="1.2" /></>,
+  bell: <><path d="M8 1.4a4.4 4.4 0 0 0-4.4 4.4v3L2.2 11.2a.7.7 0 0 0 .6 1.1h10.4a.7.7 0 0 0 .6-1.1l-1.4-2.4v-3A4.4 4.4 0 0 0 8 1.4z" /><path d="M6.2 13.2a1.9 1.9 0 0 0 3.6 0z" /></>,
   chat: <><path d="M3 2h10a1.8 1.8 0 0 1 1.8 1.8v5.4A1.8 1.8 0 0 1 13 11H7.6L4 14.4V11H3a1.8 1.8 0 0 1-1.8-1.8V3.8A1.8 1.8 0 0 1 3 2z" /><path d="M4.4 5.2h7.2M4.4 7.8h4.8" stroke="#2a1420" strokeOpacity=".7" strokeWidth="1.1" strokeLinecap="round" /></>,
   news: <><path d="M1.4 2.4h10.8v10.2c0 .5.3 1 .8 1H3a1.6 1.6 0 0 1-1.6-1.6z" /><path d="M13 5h1.6v7.4a1.1 1.1 0 0 1-1.6 1z" opacity=".75" /><path d="M3.3 4.9h7M3.3 7.6h2.8M3.3 9.6h2.8M3.3 11.6h2.8" stroke="#2b2620" strokeWidth="1.1" /><rect x="7.2" y="7" width="3.2" height="4.8" fill="#2b2620" opacity=".75" /></>,
   // gold bars

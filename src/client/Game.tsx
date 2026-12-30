@@ -63,6 +63,8 @@ import { TradeOffer } from './TradeOffer';
 import { Tariffs } from './Tariffs';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { MoveButtons, Pebbles } from './Pebbles';
+import { NOTICES, NoticeCenter } from './NoticeCenter';
+import { loadRead, noticesOf, saveRead, waitingNotices, type Notice, type Read } from './notices';
 import { t as tr } from './i18n';
 import { markSeen, wasSeen } from './seen';
 import { NameBadges } from './end/badges';
@@ -103,18 +105,6 @@ const PHASE_LABEL: Record<GameState['phase'], string> = {
 /** How far a battle on the list has come. */
 const FOUGHT: Record<'peace' | 'setup' | 'fight' | 'done' | 'won', M> = { peace: ['Peace talks', '평화 협상 중', 'Переговоры о мире', '和谈中'], setup: ['Deploying', '배치 중', 'Расстановка', '部署中'], fight: ['Fighting', '교전 중', 'Идёт бой', '交战中'], done: ['Over', '끝남', 'Окончен', '已结束'], won: ['{a} won', '{a} 승리', 'Победа: {a}', '{a} 获胜'] };
 type Tab = 'command' | 'nation' | 'military' | 'intel' | 'economy' | 'science' | 'assembly' | 'trade' | 'chat';
-/** Where a system notice's action is taken, if it asks for one. */
-function toastRoute(text: string): { tab: Tab; el?: string } | null {
-  if (text.startsWith('⚖')) return { tab: 'assembly', el: '.section.court' };
-  if (text.startsWith('🗳') && text.includes('asks you to allow')) return { tab: 'assembly', el: '.section.referendum' };
-  if (text.startsWith('📜') && /proposes|expired/.test(text)) return { tab: 'assembly', el: '.section.treaties' };
-  if (/sent you a trade offer|declined your trade|Trade accepted/.test(text)) return { tab: 'trade' };
-  if (text.startsWith('🔬')) return { tab: 'science' };
-  if (/^Upkeep due/.test(text)) return { tab: 'command', el: '.section.upkeepdue' };
-  if (/^💸|bond/i.test(text)) return { tab: 'economy' };
-  if (/calls for negotiation/.test(text)) return { tab: 'command' };
-  return null;
-}
 /** Short form for the top bar: 1234 → 1.2k, 156.4 → 156, 24.7 stays. */
 /** The panel's tabs: Command is about the place you tapped, the next four run the nation, the last is talk. A tab with
  * several pages shows them in a second row and opens on the page used last. */
@@ -151,7 +141,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const [selUnits, setSelUnits] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState<Tab>('command');
   const [econView, setEconView] = useState<EconView>('treasury');
-  const [chatView, setChatView] = useState<'chat' | 'news'>('chat');
+  const [chatView, setChatView] = useState<'chat' | 'notes' | 'news'>('chat');
   // the command panel can be lowered out of the way; it then shows only the chosen tile's essentials
   const [folded, setFolded] = useState(() => localStorage.getItem('annex.fold') === '1');
   useEffect(() => { localStorage.setItem('annex.fold', folded ? '1' : '0'); }, [folded]);
@@ -245,7 +235,6 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { const h = (e: Event) => setSel((e as CustomEvent<number>).detail); window.addEventListener('annex:select', h); return () => window.removeEventListener('annex:select', h); }, []);
   useEffect(() => { const h = (e: Event) => setTerrainTile((e as CustomEvent<number>).detail); window.addEventListener('annex:terrain', h); return () => window.removeEventListener('annex:terrain', h); }, []);
   const [hover, setHover] = useState<number | null>(null);
-  const [seenChat, setSeenChat] = useState(0);
 
   // drop selections of units that vanished
   useEffect(() => {
@@ -375,6 +364,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     setTab(r.tab); setFolded(false);
     if (r.el) setTimeout(() => { const el = document.querySelector(r.el!); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('flash'); setTimeout(() => el?.classList.remove('flash'), 1600); }, 120);
   };
+  const goNote = (n: Notice) => { if (n.tile !== undefined) { setTab('command'); setSel(n.tile); window.dispatchEvent(new CustomEvent('annex:flyto', { detail: n.tile })); } else if (n.tab) goTo({ tab: n.tab, el: n.el }); };
   // the chief of staff's card and the handbook lead to the place where a thing is done
   // every nation's name in that nation's colour
   const who = s.players.map((x) => `${x.name}|${x.color}|${x.isIndependent ? 1 : ''}`).join('\n');
@@ -395,14 +385,18 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { const h = () => setEnding(true); window.addEventListener('annex:finale', h); return () => window.removeEventListener('annex:finale', h); }, []);
   useEffect(() => { const h = () => setBook(true); window.addEventListener('annex:handbook', h); return () => window.removeEventListener('annex:handbook', h); }, []);
   const kept = useKept(), opening = !kept.story && (s.phase.startsWith('setup') || s.turn <= 1) && s.phase !== 'gameover';
-  const toastFrom = useRef<number | null>(null), shown = useStaged(s, me);   // what a missile does is seen, and told, when it gets there
+  const toastFrom = useRef<number | null>(null), shown = useStaged(s, me), notes = useMemo(() => noticesOf(shown.chat, { id: me, name: p.name }), [shown.chat, me, p.name]);   // what a missile does is seen, and told, when it gets there
   useEffect(() => {
     const lastId = shown.chat.at(-1)?.id ?? 0;
     if (toastFrom.current === null) { toastFrom.current = lastId; return; }
-    shown.chat.filter((m) => m.id > toastFrom.current! && m.from === 'system' && (!m.to || m.to.includes(me))).forEach((m) => { const r = toastRoute(m.text); pushToast(m.text, 'event', r ? 9000 : 6500, r ? () => goTo(r) : undefined); });
+    notes.filter((n) => n.id > toastFrom.current! && n.urgent).forEach((n) => pushToast(n.text, 'event', 9000, n.tab || n.tile !== undefined ? () => goNote(n) : undefined));
     toastFrom.current = lastId;
-  }, [shown.chat, me]);
-  const unreadChat = s.chat.filter((m) => m.id > seenChat && m.from !== me).length;
+  }, [notes]); // eslint-disable-line
+  // what has been read, on this device: people's words, the notices, and the notices waiting on each tab
+  const lastSaid = s.chat.at(-1)?.id ?? 0, lastNote = notes.at(-1)?.id ?? 0;
+  const [read, setRead] = useState<Read>(() => loadRead(s.id) ?? { chat: lastSaid, note: lastNote, tabs: {} });
+  const unreadChat = s.chat.filter((m) => m.id > read.chat && m.from !== me && m.from !== 'system').length, unreadNotes = notes.filter((n) => n.id > read.note).length;
+  const noted = waitingNotices(notes, read);
   const offersForMe = s.trades.filter((t) => t.to === me).length;
   const agendaForMe = (sessionOpen(s) ? (s.assembly?.proposals ?? []).filter((x) => !x.votes[me]).length : 0)
     + (s.treaties ?? []).filter((t) => t.status === 'draft' && t.parties.includes(me) && !t.signatures.some((x) => x.by === me)).length
@@ -410,12 +404,19 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   // the right tab for what has to be done: a new step or a tapped territory brings Command forward
   useEffect(() => { setTab((t) => (t === 'chat' || t === 'trade' ? t : 'command')); }, [s.phase, s.turn]);
   useEffect(() => { if (sel !== null) setTab((t) => (t === 'trade' ? t : 'command')); }, [sel]);
-  useEffect(() => { if (tab === 'chat') setSeenChat(s.chat.at(-1)?.id ?? 0); }, [tab, s.chat]);
+  useEffect(() => {
+    const place = tab === 'chat' || tab === 'intel' ? null : tab;
+    setRead((r) => {
+      const n: Read = tab !== 'chat' ? { ...r, tabs: { ...r.tabs, [place ?? 'military']: lastNote } } : chatView === 'chat' ? { ...r, chat: lastSaid } : chatView === 'notes' ? { ...r, note: lastNote } : r;
+      return JSON.stringify(n) === JSON.stringify(r) ? r : n;
+    });
+  }, [tab, chatView, lastSaid, lastNote]);
+  useEffect(() => saveRead(s.id, read), [s.id, read]);
 
   const group = GROUPS.find((g) => g.pages.some((x) => x.tab === tab)) ?? GROUPS[0];
   const lastPage = useRef<Record<string, Tab>>({});
   useEffect(() => { lastPage.current[group.id] = tab; }, [group, tab]);
-  const waitingIn: Partial<Record<Tab, number>> = { assembly: agendaForMe, trade: offersForMe, chat: unreadChat };
+  const waitingIn: Partial<Record<Tab, number>> = { ...noted, assembly: agendaForMe + (noted.assembly ?? 0), trade: offersForMe + (noted.trade ?? 0), chat: unreadChat };
   const dots = (g: (typeof GROUPS)[number]) => g.pages.reduce((n, x) => n + (waitingIn[x.tab] ?? 0), 0);
   const bodyRef = useRef<HTMLDivElement>(null);
   const keepScroll = useScrollMemory(bodyRef, tab === 'command' ? `command:${sel}` : tab === 'chat' ? `chat:${chatView}` : tab, `${s.phase}:${s.turn}:${folded}`);
@@ -444,7 +445,8 @@ export function Game({ s, me }: { s: GameState; me: string }) {
 
   const pageRow = <>{group.pages.length > 1 && <TabRow key={group.id} className="subtabs pages" on={tab} onPick={(id) => setTab(id as Tab)}
             items={group.pages.map((x) => ({ id: x.tab, label: <><Icon n={x.icon} size={14} />{x.label}{tab !== x.tab && waitingIn[x.tab] ? <i className="tabdot">{waitingIn[x.tab]}</i> : ''}</> }))} />}
-          {tab === 'chat' && <TabRow className="subtabs pages" on={chatView} onPick={(id) => setChatView(id as 'chat' | 'news')} items={[{ id: 'chat', label: <><Icon n="chat" size={14} />{'Chat'}</> }, { id: 'news', label: <><Icon n="news" size={14} />{'Newspaper'}</> }]} />}</>;
+          {tab === 'chat' && <TabRow className="subtabs pages" on={chatView} onPick={(id) => setChatView(id as 'chat' | 'notes' | 'news')} items={[{ id: 'chat', label: <><Icon n="chat" size={14} />{'Chat'}{chatView !== 'chat' && unreadChat > 0 ? <i className="tabdot">{unreadChat}</i> : ''}</> },
+            { id: 'notes', label: <><Icon n="bell" size={14} /><span data-notr>{say(NOTICES)}</span>{chatView !== 'notes' && unreadNotes > 0 ? <i className="tabdot">{unreadNotes > 99 ? '99+' : unreadNotes}</i> : ''}</> }, { id: 'news', label: <><Icon n="news" size={14} />{'Newspaper'}</> }]} />}</>;
   return (
     <div className="game" ref={gameRef}>
       <TopBar s={s} p={p} />
@@ -546,7 +548,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab === 'assembly' && <><ReferendumInbox s={still} p={p} /><AssemblyPanel s={still} p={p} /></>}
             {tab === 'trade' && <><TradeOffer s={still} p={p} sel={sel} selUnits={selUnits} /><TradeBalance p={p} /><Tariffs s={still} p={p} /><SeaLanes s={still} p={p} /></>}
             </div>
-            {tab === 'chat' && (chatView === 'chat' ? <ChatPanel s={s} me={me} /> : <Newspaper s={shown} me={me} />)}
+            {tab === 'chat' && (chatView === 'chat' ? <ChatPanel s={s} me={me} /> : chatView === 'notes' ? <NoticeCenter list={notes} readTo={read.note} go={goNote} /> : <Newspaper s={shown} me={me} />)}
           </div></>}
         </div>
       </div>
@@ -1138,19 +1140,26 @@ function MilitaryPanel({ s, p }: { s: GameState; p: Player }) {
   );
 }
 
+const NO_TALK: M = ['No one has said anything yet. Write to a nation, AI leaders answer too.', '아직 나눈 대화가 없어요. 먼저 말을 걸어 보세요. AI 지도자도 대답해요.', 'Пока никто ничего не сказал. Напишите кому-нибудь: лидеры ИИ тоже отвечают.', '还没有人说话。先开口吧，AI 领袖也会回应。'];
 function ChatPanel({ s, me }: { s: GameState; me: string }) {
   const [text, setText] = useState('');
   const [to, setTo] = useState<string>('all');
-  const name = (id: string) => (id === 'system' ? '' : s.players.find((x) => x.id === id)?.name ?? id);
+  const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
+  const said = s.chat.filter((m) => m.from !== 'system');   // what happened is told in Notices
+  const list = useRef<HTMLDivElement>(null), last = said.at(-1);
+  // the newest words stay in view, unless someone is reading further up
+  const low = useRef(true);
+  useLayoutEffect(() => { const e = list.current; if (e && (low.current || last?.from === me)) e.scrollTop = e.scrollHeight; }, [last?.id]);
   const color = (id: string) => s.players.find((x) => x.id === id)?.color ?? 'var(--muted)';
   const send = () => { if (!text.trim()) return; act({ t: 'chat', text, to: to === 'all' ? null : [to] }); setText(''); };
   return (
     <div className="chat">
-      <div className="msgs">
-        {s.chat.map((m) => (
-          <div key={m.id} className={'msg' + (m.from === 'system' ? ' sys' : '') + (m.to ? ' priv' : '')}>
-            {m.from !== 'system' && <b style={{ color: `color-mix(in srgb, ${color(m.from)} 42%, #fff)` }}>{name(m.from)}{m.to ? ` → ${m.to.filter((x) => x !== m.from).map(name).join(', ')}` : ''}: </b>}{m.text}
-            {m.from !== 'system' && <PersonButton s={s} me={me} id={m.from} messageId={m.id} />}
+      <div className="msgs" ref={list} onScroll={(e) => { const x = e.currentTarget; low.current = x.scrollHeight - x.scrollTop - x.clientHeight < 40; }}>
+        {!said.length && <p className="muted" data-notr>{say(NO_TALK)}</p>}
+        {said.map((m) => (
+          <div key={m.id} className={'msg' + (m.to ? ' priv' : '')}>
+            <b style={{ color: `color-mix(in srgb, ${color(m.from)} 42%, #fff)` }}>{name(m.from)}{m.to ? ` → ${m.to.filter((x) => x !== m.from).map(name).join(', ')}` : ''}: </b>{m.text}
+            <PersonButton s={s} me={me} id={m.from} messageId={m.id} />
           </div>))}
       </div>
       <BlockedList s={s} />

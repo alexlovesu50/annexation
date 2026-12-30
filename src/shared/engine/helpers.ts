@@ -15,9 +15,9 @@ export function log(s: GameState, msg: string) {
   if (s.log.length > 400) s.log.splice(0, s.log.length - 400);
 }
 
-export function systemChat(s: GameState, text: string, to: string[] | null = null) {
+export function systemChat(s: GameState, text: string, to: string[] | null = null, tile?: number) {
   const id = (s.chat.at(-1)?.id ?? 0) + 1;
-  s.chat.push({ id, from: 'system', to, text, at: Date.now() });
+  s.chat.push({ id, from: 'system', to, text, at: Date.now(), turn: s.turn, ...(tile !== undefined && { tile }) });
   if (s.chat.length > 300) s.chat.splice(0, s.chat.length - 300);
 }
 

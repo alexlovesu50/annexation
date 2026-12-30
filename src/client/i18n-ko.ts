@@ -707,6 +707,7 @@ export const KO: Record<string, string> = {
   "Let towns cope": "지역에 맡기기",
   "Approval −4.": "지지율 −4.",
   "Send relief": "구호 보내기",
+  "Message…": "메시지…",
   "Spend 3 money: approval +3, stability +1.": "자금 3 사용: 지지율 +3, 안정도 +1.",
   "Government scandal": "정부 스캔들",
   "A bribery scandal has reached the cabinet. Approval −4.": "뇌물 스캔들이 내각까지 번졌어요. 지지율 −4.",

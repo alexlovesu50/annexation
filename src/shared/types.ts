@@ -188,7 +188,8 @@ export interface BotMemory {
   chatSeen?: number;                 // last chat message id read
   pacts?: Record<string, number>;    // player -> turn we promised peace (chat or battle)
   focus?: { id: string; until: number }; // a war we agreed to wage together
-  talk?: Record<string, { ask?: 'trade' | 'join' | 'peace'; about?: string; sit?: string; n: number }>; // conversation thread per person
+  talk?: Record<string, { ask?: 'trade' | 'join' | 'peace' | 'how'; about?: string; sit?: string; n: number;
+    last?: string; said?: number[]; deal?: { give: ResKey; take: ResKey; g: number; t: number; cut?: boolean } }>; // conversation thread per person: what it was about, lines already used, the last price named
 }
 
 export interface Player {
@@ -561,6 +562,8 @@ export interface ChatMsg {
   to: string[] | null; // null = everyone
   text: string;
   at: number;
+  turn?: number;    // system messages: the turn it happened in, and the territory it is about
+  tile?: number;
 }
 
 export interface IcbmState {

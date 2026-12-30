@@ -1,0 +1,64 @@
+/** The notices of the game (system messages), sorted by how much they matter. Few are worth stopping play for: those pop
+ *  up. The rest wait as a red count on the tab they belong to, and all of them can be read again in Notices. */
+import type { ChatMsg } from '../shared/types';
+
+export type Place = 'command' | 'nation' | 'military' | 'economy' | 'science' | 'assembly' | 'trade';
+export interface Notice {
+  id: number; text: string; at: number; turn?: number; tile?: number;
+  /** said to this player alone, or about their nation */
+  mine: boolean;
+  /** pops up: shortages, an attack on us, a rival about to win, nuclear weapons */
+  urgent: boolean;
+  /** where it is dealt with */
+  tab?: Place; el?: string;
+}
+
+const SHORT = /^(🔌|🌾|💸|Upkeep due)|to cover what was missing/;
+const NUKE = /^☢/;
+// these follow a blast or a test that has already been announced, or are not weapons yet
+const NUKE_AFTER = /^☢ (Detonation in|Radiation covers)|now has a nuclear warhead that fits|acquired Enrichment Technology/;
+
+function placeOf(t: string): { tab: Place; el?: string } | null {
+  if (t.startsWith('⚖')) return { tab: 'assembly', el: '.section.court' };
+  if (t.startsWith('🗳')) return { tab: 'assembly', el: '.section.referendum' };
+  if (t.startsWith('📜')) return { tab: 'assembly', el: '.section.treaties' };
+  if (t.startsWith('🏛')) return { tab: 'assembly' };
+  if (/trade offer|declined your trade|Trade accepted|the trade lapsed/.test(t) || t.startsWith('🌾')) return { tab: 'trade' };
+  if (t.startsWith('🔬')) return { tab: 'science' };
+  if (/^Upkeep due/.test(t)) return { tab: 'command', el: '.section.upkeepdue' };
+  if (/^(💸|🔌|🏦)|^A bond of/.test(t)) return { tab: 'economy' };
+  if (/^Combat supplies|^🛡 Your ally|friendly access/.test(t)) return { tab: 'military' };
+  if (t.startsWith('🧭')) return { tab: 'nation' };
+  if (/calls for negotiation/.test(t)) return { tab: 'command' };
+  return null;
+}
+/** Written to one nation, but already counted on the tab as something to answer. */
+export const ASKS = /sent you a trade offer|^📜 .* proposes|asks you to allow a referendum/;
+
+export function readNotice(m: ChatMsg, me: { id: string; name: string }): Notice {
+  const t = m.text, named = !!me.name && t.includes(me.name), own = !!me.name && new RegExp('^\\S+ ' + me.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\W|$)').test(t);
+  const urgent = t.startsWith('⚔') || SHORT.test(t)
+    || (t.startsWith('⚠') && !own)                                      // a rival about to win
+    || (t.startsWith('🚀') && t.endsWith(`(${me.name}).`))              // a missile at us
+    || (NUKE.test(t) && !NUKE_AFTER.test(t) && !own);
+  const p = placeOf(t);
+  return { id: m.id, text: t, at: m.at, turn: m.turn, tile: m.tile, mine: !!m.to || named, urgent, ...(p ?? {}) };
+}
+export const noticesOf = (chat: ChatMsg[], me: { id: string; name: string }) =>
+  chat.filter((m) => m.from === 'system' && (!m.to || m.to.includes(me.id))).map((m) => readNotice(m, me));
+
+/** What has been read, kept on this device for each game. `tabs`: the last notice seen on each tab. */
+export interface Read { chat: number; note: number; tabs: Partial<Record<Place, number>> }
+const KEY = 'annex.read';
+const all = (): Record<string, Read> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, Read>; } catch { return {}; } };
+export const loadRead = (game: string): Read | null => all()[game] ?? null;
+export function saveRead(game: string, r: Read) {
+  const { [game]: _, ...rest } = all();
+  try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...Object.entries(rest).slice(-11), [game, r]]))); } catch { /* private mode */ }
+}
+/** How many notices wait on each tab: only those meant for this nation. The world's news is counted in Notices alone. */
+export function waitingNotices(list: Notice[], r: Read): Partial<Record<Place, number>> {
+  const n: Partial<Record<Place, number>> = {};
+  for (const x of list) if (x.mine && x.tab && x.tab !== 'command' && !ASKS.test(x.text) && x.id > Math.max(r.note, r.tabs[x.tab] ?? 0)) n[x.tab] = (n[x.tab] ?? 0) + 1;
+  return n;
+}
