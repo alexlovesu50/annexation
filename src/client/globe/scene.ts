@@ -34,6 +34,7 @@ import { breath, Glow, shine, shining } from './glow';
 import { poolOfLight } from './marks';
 import { GLOBE, gradeTo } from './grade';
 import { Air } from './air';
+import { farthest, Space } from './space';
 import { loadRelief, rise, Terrain } from './terrain';
 import { ease, rolled, Steer } from '../steer';
 import { C, piece, plot, roomUnder, groundUnder } from './look';
@@ -119,6 +120,7 @@ export class GlobeScene {
   private mirror = new SeaMirror();
   private glow = new Glow();
   private haze = new Air();
+  private space = new Space();
   private sunward = new THREE.Vector3(0, 0, 1);
   private afloat: THREE.Object3D[] = [];   // ships on the sea
   private key = new THREE.DirectionalLight(0xfff1dc, 2.5);
@@ -341,7 +343,7 @@ export class GlobeScene {
     const ground = canvasTex(false), over = canvasTex(true);
     this.baseCanvas = ground.cv; this.baseTex = ground.t;
     this.canvas = over.cv; this.tex = over.t;
-    this.unwatchContext = watchContext(this.renderer, [this.baseCanvas, this.canvas], () => { this.drawn = 0; this.light(); this.onRepaint?.(); }, () => this.onDead?.());
+    this.unwatchContext = watchContext(this.renderer, [this.baseCanvas, this.canvas], () => { this.drawn = 0; this.light(); this.space.paint(this.renderer); this.onRepaint?.(); }, () => this.onDead?.());
     const sphere = onTouch() ? new THREE.SphereGeometry(1, 128, 88) : new THREE.SphereGeometry(1, 192, 128);
     this.ground = groundMaterial(this.baseTex, this.tex, onTouch(), this.mirror);
     this.globe = new THREE.Mesh(sphere, this.ground.m);
@@ -352,7 +354,7 @@ export class GlobeScene {
     this.scene.add(this.haze.mesh);
     this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshLambertMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
     this.scene.add(this.clouds);
-    this.scene.add(stars());
+    this.scene.add(this.space.group);
     this.scene.add(this.units, this.facilities, this.overhead, this.fx.group);
 
     this.ro = new ResizeObserver(() => this.resize());
@@ -412,6 +414,7 @@ export class GlobeScene {
     this.drawn = 0;   // resizing cleared the canvas: draw at once
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.controls.maxDistance = farthest(this.camera);
   }
 
   private bindPointer() {
@@ -844,7 +847,7 @@ export class GlobeScene {
   /** Flies to where all these points are seen in the part of the map that no panel covers, looking from about `dir`. */
   private frame(dir: THREE.Vector3, points: THREE.Vector3[]) {
     const { box, clear, pad } = clearPart(this.host);
-    const cam = this.camera.clone(), most = this.controls.maxDistance - 0.1, v = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+    const cam = this.camera.clone(), most = 4.4, v = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
     let to = dir.clone(), dist = 1.7;
     for (; dist <= most; dist += 0.12) {
       to = dir.clone(); let fits = false;
@@ -928,6 +931,7 @@ export class GlobeScene {
 
 /** Satellites in orbit (§8): geostationary high above their territory with a beam down, low-orbit close in with the path ahead bright and the path behind faint. */
   setSatellites(sats: Satellite[], colors: Record<string, string>, clock: number, phase: { turn: number; phase: string }) {
+    this.space.turn = phase.turn;
     if (!this.sats.parent) this.scene.add(this.sats);
     for (const c of [...this.sats.children]) { this.sats.remove(c); c.traverse((o) => { if (o.userData.shared) return; const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); }
     this.satSpin = [];
@@ -1004,6 +1008,7 @@ export class GlobeScene {
     this.rebuildUnits(); await breathe(); if (stop()) return;
     const r = this.renderer, dist = this.camera.position.length();
     this.updateView(dist); this.follow(dist);
+    this.space.ready(r); await breathe(); if (stop()) return;
     await built(r, this.scene, this.view, false, stop);
     // what is needed later on, too: the light alone (glow), ships in the sea's mirror. Made at the moment they first show, they would hold up the picture
     if (!stop()) await built(r, shining(this.scene), this.view, true, stop, this.scene);
@@ -1134,6 +1139,7 @@ export class GlobeScene {
     this.mirror.draw(this.renderer, this.view, dist, { key: this.key, sky: this.sky, scene: this.scene });
     shine.lamps.value = 0.7; shine.marks.value = 0.85 * breath(time); gradeTo(GLOBE);
     this.haze.light(this.view.position, this.sunward);
+    this.space.draw(this.view, this.host, (dist - 2.2) / 1.5, dt, this.renderer.getPixelRatio());
     this.renderer.render(this.scene, this.view);
     this.glow.draw(this.renderer, this.scene, this.view, 0.55);
     this.frost.draw(this.renderer, now);
@@ -1148,7 +1154,7 @@ export class GlobeScene {
     this.ro.disconnect();
     this.controls.dispose(); this.steer.dispose();
     this.volley.dispose();
-    this.mirror.dispose(); this.glow.dispose(); this.frost.dispose(); this.fx.dispose();
+    this.mirror.dispose(); this.glow.dispose(); this.space.dispose(); this.frost.dispose(); this.fx.dispose();
     this.renderer.dispose();
     // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever
     this.renderer.forceContextLoss();
@@ -1194,20 +1200,6 @@ function glowTexture() {
   c.fillStyle = g; c.fillRect(0, 0, 32, 32);
   glow = new THREE.CanvasTexture(cv);
   return glow;
-}
-
-function stars() {
-  const n = 4000, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const v = new THREE.Vector3().randomDirection().multiplyScalar(60 + Math.random() * 40);
-    pos.set([v.x, v.y, v.z], i * 3);
-    const c = new THREE.Color().setHSL(0.55 + Math.random() * 0.15, 0.4, 0.6 + Math.random() * 0.4);
-    col.set([c.r, c.g, c.b], i * 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return new THREE.Points(g, new THREE.PointsMaterial({ size: 0.25, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: 0.9 }));
 }
 
 function cloudTexture() {
