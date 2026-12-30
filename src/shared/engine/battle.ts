@@ -18,7 +18,7 @@ import { deed } from './annals';
 import { lastShot, shoot } from './film';
 import { allLegalMoves, applyTMove, autoPlacement, generalCircle, inGeneralCircle, sideRows } from './tactical';
 import { afterCombat } from './military';
-import { checkVictory } from './victory';
+import { MIL_BATTLES, checkVictory } from './victory';
 import { battleExposure, isShielded, logExposure } from './deploy';
 
 const other = (x: Side): Side => (x === 'A' ? 'D' : 'A');
@@ -612,7 +612,7 @@ function finishBattle(s: GameState, b: Battle, winnerSide: Side, reason: string)
   lastShot(s, b, winner, reason);
   // the war record counts battles between nations (not against independent states)
   const ps = [winner, loser].map((id) => s.players.find((x) => x.id === id));
-  if (ps.every((q) => q && !q.isIndependent)) ps.forEach((q, i) => { q!.record ??= { won: 0, lost: 0 }; q!.record[i ? 'lost' : 'won']++; });
+  if (ps.every((q) => q && !q.isIndependent)) ps.forEach((q, i) => { q!.record ??= { won: 0, lost: 0 }; q!.record[i ? 'lost' : 'won']++; q!.record.last = [...(q!.record.last ?? []), i ? 0 : 1].slice(-MIL_BATTLES); });
   // lent units go home with the result (their losses were applied when the battle ended)
   for (const x of b.support ?? []) if (s.units[x.id]) { s.units[x.id].battle = undefined; s.units[x.id].fought = true; }
   b.support = undefined;
@@ -721,6 +721,9 @@ function executeRaid(s: GameState, tile: number, owner: string, target: RaidTarg
     let k = 0;
     ts.radars = ts.radars!.filter((r) => { if (r.owner === victim && k < n) { k++; return false; } return true; });
     hit(`of ${nameOf(s, victim)}'s radar(s)`, k);
+  } else if (target === 'pad' && getPlayer(s, victim).space?.pad === tile) {
+    delete getPlayer(s, victim).space!.pad;
+    log(s, `${who}'s bombers destroyed the launch pad of ${nameOf(s, victim)} in ${where}.`);
   } else if (target === 'bunker' && (ts.bunkers[victim] ?? 0) > 0) {
     const k = Math.min(n, ts.bunkers[victim]); ts.bunkers[victim] -= k; hit(`of ${nameOf(s, victim)}'s bunker(s)`, k);
   } else {

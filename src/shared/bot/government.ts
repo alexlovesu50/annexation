@@ -61,6 +61,9 @@ export function governmentFirst(s: GameState, p: Player, threatened: boolean): A
     if (air && pays(air, threatened ? 8 : 6)) return { t: 'research', tech: air };
     const next = [...PRIORITY[styleOf(p)], ...TECH.map((t) => t.id)].find((id) => id !== air && canResearch(p, id) && (id !== 'enrichment' || wantsAtom(s, p)));
     if (next && pays(next, threatened ? 14 : 4)) return { t: 'research', tech: next };
+    // what it wants most may lack iron or oil for a long time: with money to spare, another line goes on meanwhile
+    const other = TECH.find((t) => t.id !== next && t.id !== 'enrichment' && canResearch(p, t.id) && pays(t.id, 25));
+    if (other) return { t: 'research', tech: other.id };
   }
   return null;
 }

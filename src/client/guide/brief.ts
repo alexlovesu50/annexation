@@ -156,7 +156,7 @@ export const T = {
   referendum: ['{a} asks for a referendum in {p}.', '{a} 쪽에서 {p} 주민투표를 요구해요.', '{a} требует референдума: {p}.', '{a} 要求在 {p} 举行公投。'],
   rival: ['{a} is {n}% of the way to: {v}.', '{a}: {v}까지 {n}% 왔어요.', '{a}: {v}, пройдено {n}%.', '{a} 距离{v}已完成 {n}%。'],
   rivalHold: ['{a} has reached: {v}. {n} turns left to stop it.', '{a}: {v} 조건을 채웠어요. 막을 시간은 {n}턴이에요.', '{a} достигает цели: {v}. Осталось ходов: {n}.', '{a} 已达成{v}条件，仅剩 {n} 回合可以阻止。'],
-  rivalTip: ['Look at its weak point under Roads to victory.', '"승리로 가는 길"에서 어디가 약한지 살펴보세요.', 'Найдите слабое место в разделе «Пути к победе».', '在“胜利之路”中查看其弱点。'],
+  rivalTip: ['Roads to victory lists how to stop it.', '"승리로 가는 길"에 막을 방법이 나와 있어요.', 'В разделе «Пути к победе» показано, как помешать.', '“胜利之路”中列有阻止办法。'],
   rivalPath: ['{a} chose its national path: {v}.', '{a}: 국가 노선으로 {v}을(를) 골랐어요.', '{a} выбирает путь страны: {v}.', '{a} 选择了国家道路：{v}。'],
   nuked: ['{a} used a nuclear weapon against us.', '{a}의 핵 공격을 받았어요.', '{a} применяет против нас ядерное оружие.', '{a} 对我国使用了核武器。'],
   path: ['You can now choose what kind of country to become.', '이제 어떤 나라가 될지 고를 수 있어요.', 'Теперь можно выбрать путь страны.', '现在可以选择国家道路了。'],

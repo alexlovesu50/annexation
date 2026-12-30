@@ -152,7 +152,7 @@ export interface TileState {
 }
 
 /** What a strategic raid aims at: the cities (money) or one kind of facility. */
-export type RaidTarget = 'dev' | 'enrichment' | 'oil' | 'iron' | 'grain' | 'airbase' | 'radar' | 'bunker';
+export type RaidTarget = 'dev' | 'enrichment' | 'oil' | 'iron' | 'grain' | 'airbase' | 'radar' | 'bunker' | 'pad';
 
 /** A radar either holds its beam on one bearing (track: full strength there) or turns it all the way round (search: every direction, weaker). */
 export type RadarMode = 'track' | 'search';
@@ -231,13 +231,14 @@ export interface Player {
   lastWarCost?: { units: number; grain: number; iron: number; oil: number; dev: number };
   /** science tree: researched technologies, and how many were researched this turn */
   research?: TechId[];
-  projects?: { tech: TechId; started: number }[];   // research under way: each turn it may succeed, likelier the longer it runs
+  projects?: { tech: TechId; started: number; rush?: boolean }[];   // research under way: each turn it may succeed, likelier the longer it runs
   researchedThisTurn?: number;
   /** treasury, central bank and markets */
   fin?: Finance;
   /** accumulated culture (soft power) and what was made last turn */
   culture?: number;
-  record?: { won: number; lost: number };   // battles fought to a result
+  record?: { won: number; lost: number; last?: number[] };   // battles fought to a result; last: the latest ones, 1 won, 0 lost
+  festivals?: { turn: number; n: number };                     // culture festivals held this turn
   culturePerTurn?: number;
   /** public order 0-100: falls with defeats, default, extreme rates; rises with culture and victories */
   stability?: number;
@@ -344,7 +345,7 @@ export interface Leader {
   boast?: number;                      // turn of the last promise of better days
   boastMild?: boolean;
 }
-export type SpyOp = 'network' | 'watch' | 'steal_tech' | 'sabotage' | 'meddle' | 'cyber_bank' | 'cyber_grid' | 'cyber_air';
+export type SpyOp = 'network' | 'watch' | 'steal_tech' | 'hinder' | 'sabotage' | 'meddle' | 'cyber_bank' | 'cyber_grid' | 'cyber_air';
 /** What an operation brought home, kept for the intelligence tab. */
 export interface SpyFinding { tech?: string; tile?: number; src?: 'oil' | 'iron'; n?: number; units?: Partial<Record<UnitType, number>>; where?: [tile: number, units: number][] }
 export interface Intel {
@@ -354,6 +355,7 @@ export interface Intel {
   opsTurn?: number; opsCount?: number;
   watch?: Record<string, number>;     // nation -> last turn we see its forces
   gridDown?: boolean;                 // power grid hit: next income is lower
+  sabotaged?: number;                 // last turn its rockets are less likely to work
   airDown?: number;                   // turn its radars are blinded
 }
 export type CrisisKind = 'oil_shock' | 'financial_crisis' | 'earthquake' | 'breakthrough' | 'refugees' | 'drought'
@@ -399,6 +401,7 @@ export interface Finance {
   creditSupport?: number; // money put into backing the credit market (fades by half each turn)
   qeThisTurn?: number;    // bonds the central bank bought back with new money this turn
   supportThisTurn?: number;
+  shun?: Record<string, number>;    // nation -> last turn we buy none of its bonds, after selling them off
   bondBid?: { budget: number; minYield: number }; // standing order for other nations' new bonds
   fxFlow?: number;        // money sent abroad (−) or brought home (+) this turn
   household?: number;     // household loans outstanding (nominal)
@@ -527,7 +530,7 @@ export type ResolutionKind =
   | 'climate_accord' | 'reforestation'
   | 'free_trade' | 'sanctions' | 'development_fund'
   | 'pandemic_preparedness' | 'global_vaccination'
-  | 'condemn_aggression' | 'arms_limitation' | 'nuclear_test_ban'
+  | 'condemn_aggression' | 'tech_controls' | 'arms_limitation' | 'nuclear_test_ban'
   | 'reserve_currency' | 'council_seat' | 'nuclear_censure';
 export type Vote = 'yes' | 'no' | 'abstain';
 export interface Speech { by: string; stance: Vote; text: string }
@@ -685,6 +688,9 @@ export type Action =
   | { t: 'researchSpace' }
   | { t: 'research'; tech: TechId }
   | { t: 'cancelResearch'; tech: TechId }
+  | { t: 'rushResearch'; tech: TechId }
+  | { t: 'holdFestival' }
+  | { t: 'dumpBonds'; nation: string }
   | { t: 'issueBonds'; amount: number }
   | { t: 'setBondBid'; budget: number; minYield: number }
   | { t: 'repayBond'; bondId: string }

@@ -243,12 +243,13 @@ export function raidTargetsAt(s: GameState, tile: number, pid: string): RaidTarg
   if (victims.some((o) => (ts.airbases?.[o] ?? 0) > 0)) out.push('airbase');
   if ((ts.radars ?? []).some((r) => victims.includes(r.owner))) out.push('radar');
   if (victims.some((o) => (ts.bunkers[o] ?? 0) > 0)) out.push('bunker');
+  if (victims.some((o) => s.players.find((x) => x.id === o)?.space?.pad === tile)) out.push('pad');
   return out;
 }
 
 export const RAID_LABEL: Record<RaidTarget, string> = {
   dev: 'the cities (money)', oil: 'oil wells', iron: 'iron mines', grain: 'farmland', enrichment: 'enrichment centers',
-  airbase: 'the airbase', radar: 'the radar', bunker: 'bunkers',
+  airbase: 'the airbase', radar: 'the radar', bunker: 'bunkers', pad: 'the launch pad',
 };
 
 /** A story for the newspapers (the client writes the headlines, each paper with its own slant). */

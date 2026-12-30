@@ -5,6 +5,7 @@ import { say, type M } from './guide/say';
 import { useState } from 'react';
 import type { GameState, Player, Sector } from '../shared/types';
 import { bondAuction, bondHoldings, holdingValue, offerParts } from '../shared/engine/finance';
+import { DUMP_SHUN, dumpOf } from '../shared/engine/comeback';
 import { SECTORS, SECTOR_ICON, SECTOR_NAME, techGap } from '../shared/engine/sectors';
 import { has } from '../shared/tech';
 import { act } from './net';
@@ -98,6 +99,8 @@ const Frag3 = ({ a, b, c }: { a: React.ReactNode; b: number; c: string }) => <><
 
 const BID = { title: ["Other nations' bonds", '다른 나라 국채', 'Облигации других стран', '他国国债'], about: ['Lend your money to other nations and earn interest.', '다른 나라에 돈을 빌려주고 이자를 받아요.', 'Давайте деньги в долг другим странам и получайте проценты.', '把钱借给其他国家，赚取利息。'],
   back: ['Money to come back', '돌려받을 돈', 'Вам вернут', '待收回'], gets: ['{r}% a year', '연 {r}%', '{r}% в год', '年 {r}%'], dueIn: ['in {n} turns', '{n}턴 뒤', 'ход {t}', '{n} 回合后'], dueNext: ['next turn', '다음 턴', 'след. ход', '下回合'],
+  dump: ['Sell all of {n}', '{n} 국채 모두 팔기', 'Продать все: {n}', '全部抛售：{n}'], dumpTip: ['Sold at nine tenths of their worth.', '제값의 90%에 팔려요.', 'Продажа за 90% стоимости.', '按价值的九成售出。'],
+  dumpAbout: ['Selling them all weakens that nation: its currency and shares fall, and you no longer count as a holder. Relations −10, and you buy none of its bonds for {n} turns.', '모두 팔면 그 나라의 통화와 주가가 떨어지고, 우리는 보유국에서 빠져요. 관계 −10, {n}턴 동안 그 나라 국채를 사지 않아요.', 'Распродажа бьёт по этой стране: её валюта и акции падают, а вы больше не держатель. Отношения −10, и {n} ходов вы не покупаете её облигаций.', '全部抛售会打击该国：其货币与股价下跌，我方不再算作持有国。关系 −10，且 {n} 回合内不再购买其国债。'],
   auto: ['Buy automatically', '자동으로 사기', 'Покупать автоматически', '自动买入'], on: ['On: up to {n} a turn at {r}% or more', '켜짐: 턴마다 {n}까지, 금리 {r}% 이상', 'Включено: до {n} за ход, от {r}%', '已开启：每回合最多 {n}，利率不低于 {r}%'],
   most: ['At most a turn', '턴마다 최대', 'Не больше за ход', '每回合最多'], least: ['Yield at least', '최소 금리', 'Доходность от', '最低利率'], start: ['Turn on', '켜기', 'Включить', '开启'], change: ['Change', '바꾸기', 'Изменить', '修改'], stop: ['Turn off', '끄기', 'Выключить', '关闭'] } satisfies Record<string, M>;
 /** Lending to other nations: what comes back to you, and the standing order that buys their new bonds. */
@@ -107,13 +110,15 @@ export function BondBook({ s, p, buying }: { s: GameState; p: Player; buying: bo
   const [minY, setMinY] = useState(f.bondBid?.minYield ?? 4);
   const STEP = 'Only in the purchasing step of the economy phase';
   return (
-    <div className="section">
+    <div className="section lending">
       <h3><Icon n="globe" size={14} /><span data-notr>{say(BID.title)}</span></h3>
       <small className="muted" data-notr>{say(BID.about)}</small>
       {mine.length > 0 && <>
         <h4 data-notr>{say(BID.back)}</h4>
         <ul className="debts lent" data-notr>{mine.map((h) => { const n = h.bond.due - s.turn; return (
           <li key={h.bond.id}><b><Amt of="dev" n={h.amount} /></b><span style={{ color: `color-mix(in srgb, ${colorOf(s, h.issuer)} 55%, #fff)` }}>{nameOf(s, h.issuer)}</span><small>{say(BID.gets, { r: h.bond.rate })} · {n <= 1 ? say(BID.dueNext) : say(BID.dueIn, { n, t: h.bond.due })}</small></li>); })}</ul>
+        <div className="dumps" data-notr>{[...new Set(mine.map((h) => h.issuer))].map((id) => <button key={id} className="small" disabled={!buying} data-why={STEP} data-tip={say(BID.dumpTip, { n: DUMP_SHUN })} onClick={() => act({ t: 'dumpBonds', nation: id })}><span>{say(BID.dump, { n: nameOf(s, id) })}</span><Amt of="dev" n={dumpOf(s, p, id).worth} /></button>)}</div>
+        <small className="muted" data-notr>{say(BID.dumpAbout, { n: DUMP_SHUN })}</small>
       </>}
       <div className="lever bid" data-tip="A standing order: whenever another nation sells bonds, buy up to this much a turn if they pay at least this yield. Bots bid on their own."><b data-notr>{say(BID.auto)}</b>
         {f.bondBid && <small data-notr>{say(BID.on, { n: f.bondBid.budget, r: f.bondBid.minYield })}</small>}

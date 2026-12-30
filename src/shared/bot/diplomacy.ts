@@ -3,9 +3,10 @@
  *  and commission great works. */
 import { worksLeft } from '../paths';
 import { accordGain, onCouncil, strikesOf, struckFirst } from '../engine/assembly';
-import { hegemony } from '../engine/victory';
+import { TECH_WIN, hegemony } from '../engine/victory';
+import { nearWin } from './comeback';
 import type { Action, ArtKind, BotStyle, GameState, Player, Proposal, ResolutionKind, Vote } from '../types';
-import { has } from '../tech';
+import { has, techCount } from '../tech';
 import { canPay, priceOf } from '../engine/helpers';
 import { debtOf, finOf, nominalGdp, stabilityOf } from '../engine/finance';
 import { sessionOpen, embassyCost, worldOf, assemblyOf } from '../engine/assembly';
@@ -48,6 +49,13 @@ export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind
       if (r.kind === 'sanctions') v += pick({ merchant: -0.6, dictator: 0.3 });
       if (r.kind === 'condemn_aggression') v += pick({ dictator: -0.8, expansionist: -0.4 });
       break;
+    case 'tech_controls': {
+      if (t === me) return -5;
+      // a nation racing ahead worries everyone, those far behind the most
+      const q = s.players.find((x) => x.id === t)!, ahead = techCount(q) - techCount(p);
+      v = (enemy ? 1.5 : 0) - relationOf(s, me, t!) / 40 + (ahead > 0 ? Math.min(1.5, ahead / 8) : -1) + (techCount(q) >= TECH_WIN - 3 ? 1.5 : 0) + pick({ merchant: -0.4 });
+      break;
+    }
     case 'maritime_task_force': v = pick({ merchant: 2, neutral: 1.4, opportunist: 0.8, expansionist: 0.2, dictator: -0.5 }) + (p.lanes?.length ?? 0) * 0.5; break;
     case 'law_of_the_sea': v = pick({ neutral: 1.6, merchant: 1.2, opportunist: 0.4, expansionist: -0.8, dictator: -1 }); break;
     case 'arms_limitation': v = (strongest ? -2 : 1) + pick({ neutral: 1.5, merchant: 0.8, expansionist: -2, dictator: -2.5 }); break;
@@ -81,7 +89,7 @@ export function judgeResolution(s: GameState, p: Player, r: Pick<Proposal, 'kind
     case 'nuclear_test_ban': v = (hasNukes(s, me) ? -2 : 0.8) + pick({ neutral: 1.8, merchant: 0.8, dictator: -2, expansionist: -0.6 }); break;
   }
   if (r.by !== me && r.by !== t) v += relationOf(s, me, r.by) / 60 + (allied(s, me, r.by) ? 1.5 : 0);
-  if (t && t !== me && allied(s, me, t) && (r.kind === 'sanctions' || r.kind === 'condemn_aggression')) v -= 4;
+  if (t && t !== me && allied(s, me, t) && (r.kind === 'sanctions' || r.kind === 'condemn_aggression' || r.kind === 'tech_controls')) v -= 4;
   return v;
 }
 
@@ -102,6 +110,7 @@ const SPEECH: Record<ResolutionKind, [string, string]> = {
   pandemic_preparedness: ['Disease does not wait. Preparation saves lives.', 'This is a needless expense in a healthy world.'],
   global_vaccination: ['Vaccinate everyone, everywhere, or no one is safe.', 'We will manage our own health.'],
   condemn_aggression: ['The world must name aggression for what it is.', 'We will not take sides in other nations’ quarrels.'],
+  tech_controls: ['One nation must not own the future. We will keep our best instruments at home.', 'Knowledge has never stopped at a border, and it should not.'],
   arms_limitation: ['Fewer weapons, fewer wars.', 'Disarmament is surrender by another name.'],
   nuclear_test_ban: ['Nuclear weapons threaten every nation on earth. Ban them.', 'Our deterrent keeps the peace. We will not give it up.'],
 };
@@ -155,6 +164,8 @@ function proposalFor(s: GameState, p: Player): { kind: ResolutionKind; target?: 
   if (s.assembly?.council && !onCouncil(s, p.id) && !inForce(s, 'nuclear_censure', p.id)) ideas.unshift({ kind: 'council_seat', target: p.id });
   // a nation with most of the marks of financial hegemony asks the world to adopt its money
   { const h = hegemony(s, p); if ([h.lowestYield, h.topIndex, h.held].filter(Boolean).length >= 2 && !inForce(s, 'reserve_currency', p.id)) ideas.unshift({ kind: 'reserve_currency', target: p.id, share: st === 'merchant' || st === 'neutral' ? 0.04 : st === 'dictator' ? 0 : 0.02 }); }
+  // a rival about to win by science: the world can slow it down
+  { const near = nearWin(s, p.id); if (near?.road === 'science') ideas.unshift({ kind: 'tech_controls', target: near.id }); }
   const a = assemblyOf(s);
   return ideas.find((i) => !inForce(s, i.kind, i.target) && !a.proposals.some((x) => x.kind === i.kind && x.target === i.target)
     && (i.kind !== 'global_vaccination' || !!w.epidemic) && judgeResolution(s, p, { ...i, by: p.id }) > 0.5) ?? null;

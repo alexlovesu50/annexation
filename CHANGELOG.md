@@ -12,6 +12,15 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.40 — Nobody has won yet (2026-12-31)
+- **7.40.0**: Every victory that has to be held can be taken away by nations that are behind, and the world is told when a count is broken.
+  - **Science**: still 38 of 54 technologies, but the condition is lost while any other nation knows more. It also needs a working launch pad and an own geostationary satellite; the pad can be captured, bombed or hit by a missile. Research can be sped up by paying its price a second time (counts as three more turns, once a project).
+  - **Hindering a leader**: a new spy operation sets every project back two turns and makes launches 25 points less likely to work, and a new Assembly resolution, Technology Export Controls, halves a nation's chance of research for six turns.
+  - **Culture**: nations behind the first can hold up to three culture festivals a turn, each worth 4% of the leader's culture.
+  - **Economy**: all bonds of a nation can be sold off at once. The seller no longer counts as a holder, and the issuer's currency and shares fall.
+  - **Arms**: only the latest twelve battles count for the win rate, and the strongest nation must also outweigh any rival together with its allies.
+  - AI nations use all of this, on borrowed money if need be, when a rival is about to win.
+
 ## 7.39 — Real borders (2026-12-30)
 - **7.39.0**: The territories of the United States, Canada, Russia, Brazil, India, Australia and China follow real state, province and federal-subject borders instead of straight cuts. Each territory is a group of whole states; only Alaska, Krasnoyarsk Krai and the Sakha Republic, which are too large for one, are divided inside. The number of territories, their names and deposits stay the same, and running games go on.
   Some territories touch different neighbours now, so some land and sea routes changed. Six have a new city limit to match their area: Quebec and Beijing 8 (were 6), Manitoba, Amur and New South Wales 6 (were 8), and Labrador 4 (was 6). Battlefields there use the terrain of the new place.

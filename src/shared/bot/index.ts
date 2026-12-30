@@ -24,6 +24,7 @@ import { airDefensePurchase, policyAction } from './air';
 import { autoDeployPlan } from '../engine/deploy';
 import { redactFor } from '../engine';
 import { spaceAction, spaceGoal, supportAction } from './space';
+import { comebackAction } from './comeback';
 import { missileBuyAction, missileFireAction } from './missiles';
 import { chatAction } from './chat';
 import { governmentFirst, governmentLast } from './government';
@@ -252,6 +253,7 @@ function purchaseAction(s: GameState, p: Player): Action {
   const land = Object.values(s.units).filter((u) => u.owner === p.id && domainOf(u.type) !== 'sea');
   const threatened = Math.min(...vias.map((v) => threat.get(v) ?? 99)) <= 2;
   const wantUnits = land.length < Math.max(4, cityTotal(s, p.id) * (threatened ? Math.max(0.8, prm.unitShare) : prm.unitShare));
+  { const back = comebackAction(s, p); if (back) return back; }
   const gov = governmentFirst(s, p, threatened);
   if (gov) return gov;
   const dip = diplomacyAction(s, p, threatened, 'early');

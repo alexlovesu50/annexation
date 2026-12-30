@@ -69,7 +69,7 @@ const pick = (c: Ctx, en: H, ko: H): H => (c.lang === 'ko' ? ko : c.lang === 'en
 const sgn = (x: number) => (x >= 0 ? '+' : '') + x;
 const OPNAME: Record<string, [string, string]> = {
   network: ['planting agents', '요원 침투'], watch: ['spying on troops', '군사 동향 염탐'], steal_tech: ['stealing technology', '기술 탈취'],
-  sabotage: ['sabotage', '파괴 공작'], meddle: ['election meddling', '선거 개입'], cyber_bank: ['a bank hack', '은행 해킹'],
+  hinder: ['laboratory sabotage', '연구 방해 공작'], sabotage: ['sabotage', '파괴 공작'], meddle: ['election meddling', '선거 개입'], cyber_bank: ['a bank hack', '은행 해킹'],
   cyber_grid: ['a grid blackout', '전력망 공격'], cyber_air: ['blinding radars', '레이더 무력화'],
 };
 const CRISIS: Record<string, [string, string]> = {
@@ -243,6 +243,10 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
     case 'bonds':
       if (us) return ang === 'down' ? pick(c, { h: `Government borrows ${n} more at ${it.m}%`, d: 'Who will pay it back?' }, { h: `정부, ${it.m}% 금리로 ${n} 추가 차입`, d: '누가 갚을 것인가?' }) : pick(c, { h: `Bond sale raises ${n} for the nation` }, { h: `국채 발행으로 ${n} 조달` });
       return pick(c, { h: `${A} borrows ${n} at ${it.m}%` }, { h: `${A}, ${it.m}%에 ${n} 국채 발행` });
+    case 'bond_dump':
+      if (them) return pick(c, { h: `${A} dumps our bonds`, d: 'Shares and currency slip.' }, { h: `${A}, 우리 국채 대량 매도`, d: '주가와 통화 가치 하락.' });
+      if (us) return pick(c, { h: `We sell off the bonds of ${B}` }, { h: `우리 정부, ${B} 국채 전량 매도` });
+      return pick(c, { h: `${A} dumps bonds of ${B}` }, { h: `${A}, ${B} 국채 대량 매도` });
     case 'launch':
       return us ? pick(c, { h: 'Liftoff! Our satellite reaches orbit' }, { h: '발사 성공! 우리 위성 궤도 진입' }) : pick(c, { h: `${A} puts a satellite in orbit` }, { h: `${A}, 위성 궤도 안착` });
     case 'launch_fail':
@@ -290,7 +294,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
   return pick(c, { h: `${A}: ${it.kind}` }, { h: `${A}: ${it.kind}` });
 }
 
-const WEIGHT: Record<string, number> = { exile_home: 9, uprising: 7, interim: 7, liberated: 7, exile_voice: 4, path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, comeback: 5, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
+const WEIGHT: Record<string, number> = { bond_dump: 5, exile_home: 9, uprising: 7, interim: 7, liberated: 7, exile_voice: 4, path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, comeback: 5, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
   speech: 3, visit: 3, pledge: 4, treaty: 4, tariff: 4, taxes: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, fallen: 11, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5, reserve: 8 };
 
 /** A story as nobody's paper would tell it: the recap at the end of a game. */

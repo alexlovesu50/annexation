@@ -17,7 +17,7 @@ export function shoot(s: GameState, b: Battle) {
     const n = s.films?.filter((x) => x.battle === b.id).length ?? 0;   // several nations in turn may fight over the same place
     f = { id: `${s.turn}-${b.id}-${n}`, battle: b.id, turn: s.turn, tile: b.tile, domain: b.domain, attacker: b.attacker, defender: b.defender, rounds: 0, cond: battleConditions(s, b.tile) };
     s.films = [...(s.films ?? []), f];
-    while (s.films.length > FILMS_KEPT) camera.drop?.(s.id, s.films.shift()!.id);
+    while (s.films.length > FILMS_KEPT) { const old = s.films.shift()!; camera.drop?.(s.id, old.id); }   // taken off the list even without a camera
   }
   f.rounds++;
   camera.shoot?.(s.id, f, b.wego ? { w: b.wego } : { pieces: b.pieces, turn: b.turn });

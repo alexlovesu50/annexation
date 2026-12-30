@@ -117,7 +117,7 @@ export function bondBids(s: GameState, p: Player): AuctionFill[] {
     if (q.id === p.id || !q.alive || q.isIndependent || !has(q, 'banking')) continue;
     if (inForce(s, 'sanctions', p.id) || inForce(s, 'sanctions', q.id)) continue;
     const rel = relationOf(s, q.id, p.id);
-    if (rel <= -30) continue;
+    if (rel <= -30 || (q.fin?.shun?.[p.id] ?? -1) >= s.turn) continue;
     const bought = finOf(q).bondBoughtThisTurn ?? 0;
     let budget: number, ask: number;
     if (q.isBot) {
@@ -178,6 +178,20 @@ export function research(s: GameState, pid: string, tech: TechId) {
   (p.projects ??= []).push({ tech, started: s.turn });
   log(s, `🔬 ${p.name} began researching ${TECH_BY_ID[tech].name}.`);
 }
+/** A second payment buys more people and night shifts: the project goes on as if it had run this many turns longer. */
+export const RUSH_TURNS = 3;
+export function rushResearch(s: GameState, pid: string, tech: TechId) {
+  inPurchase(s);
+  const p = getPlayer(s, pid), x = p.projects?.find((y) => y.tech === tech);
+  check(x, 'Not under way');
+  check(!x!.rush, 'Already hurried');
+  pay(p, { dev: researchCost(s, p, tech).dev }, TECH_BY_ID[tech].name);
+  x!.rush = true;
+  log(s, `🔬 ${p.name} put more money into ${TECH_BY_ID[tech].name}.`);
+}
+/** Chance a project succeeds after `turns` turns: hurried work counts for more, export controls halve it. */
+export const labChance = (s: GameState, p: Player, x: NonNullable<Player['projects']>[number], turns: number) =>
+  Math.round(100 * researchChance(p, x.tech, turns + (x.rush ? RUSH_TURNS : 0)) * (inForce(s, 'tech_controls', p.id) ? 0.5 : 1)) / 100;
 /** Stop a project to free its laboratory (the money spent is lost). */
 export function cancelResearch(s: GameState, pid: string, tech: TechId) {
   inPurchase(s);
@@ -193,7 +207,7 @@ export function researchTurn(s: GameState) {
       if (has(p, x.tech)) { p.projects = p.projects.filter((y) => y !== x); continue; }   // got it another way (spies, a crisis)
       const turns = s.turn - x.started;
       if (x.tech === 'enrichment' && inForce(s, 'nuclear_test_ban')) continue;   // the treaty stops the work
-      if (turns < 1 || (x.started >= 0 && rand(s) >= researchChance(p, x.tech, turns))) continue;
+      if (turns < 1 || (x.started >= 0 && rand(s) >= labChance(s, p, x, turns))) continue;
       p.projects = p.projects.filter((y) => y !== x);
       learn(p, x.tech);
       if (x.tech === 'enrichment') { s.enrichTechBuyers.push(p.id); systemChat(s, `☢ ${p.name} acquired Enrichment Technology.`); }
@@ -203,6 +217,8 @@ export function researchTurn(s: GameState) {
   }
 }
 
+/** May this nation sell bonds at all? */
+export const issuable = (s: GameState, p: Player) => has(p, 'banking') && !defaulted(s, p) && !onPath(p, 'self');
 export function issueBonds(s: GameState, pid: string, amount: number) {
   inPurchase(s);
   const p = getPlayer(s, pid);

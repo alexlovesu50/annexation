@@ -47,6 +47,7 @@ export const RESOLUTIONS: Record<ResolutionKind, ResolutionSpec> = {
   pandemic_preparedness: { name: 'Pandemic Preparedness', field: 'health', turns: 8, text: 'Every nation pays 1 money a turn; epidemics break out and spread half as often.' },
   global_vaccination: { name: 'Global Vaccination Campaign', field: 'health', turns: 1, text: 'Every nation pays up to 3 money; the epidemic ends at once and stability rises by 3.' },
   condemn_aggression: { name: 'Condemn Aggression', field: 'military', target: 'nation', turns: 4, text: 'The target loses 10 stability and the goodwill of those who voted for it, and pays 1.5 points more on its bonds.' },
+  tech_controls: { name: 'Technology Export Controls', field: 'economy', target: 'nation', turns: 6, text: 'Nobody sells the target advanced parts or instruments: its research succeeds half as often.' },
   arms_limitation: { name: 'Arms Limitation Treaty', field: 'military', turns: 8, text: 'No nation may build more than 3 new units a turn.' },
   maritime_task_force: { name: 'Combined Maritime Task Force', field: 'military', turns: 8, text: 'Every navy escorts every nation\'s merchant shipping, and patrols drive pirates out faster.' },
   law_of_the_sea: { name: 'Law of the Sea Convention', field: 'economy', turns: 10, text: 'Disputed EEZs are shared in peace: working them no longer sours relations, and only a hostile navy can blockade sea facilities.' },

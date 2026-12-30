@@ -44,6 +44,8 @@ export const EFFECTS: Record<ResolutionKind, readonly Effect[]> = {
     ['people', ['{n}: stability −10', '{n}: 안정도 −10', '{n}: стабильность −10', '{n}：稳定度 −10']],
     ['flag', ['{n}: loses the goodwill of those who vote for it', '{n}: 찬성한 나라들과 관계 악화', '{n}: теряет расположение голосовавших «за»', '{n}：失去赞成国的好感']],
     ['bank', ['{n}: bond yield +1.5 points', '{n}: 국채 금리 +1.5%p', '{n}: ставка облигаций +1,5 пункта', '{n}：国债利率 +1.5 个百分点']]],
+  tech_controls: [
+    ['science', ['{n}: research succeeds half as often', '{n}: 연구 성공 확률이 절반으로 줄어듦', '{n}: исследования удаются вдвое реже', '{n}：研究成功率减半']]],
   arms_limitation: [
     ['build', ['Every nation: at most 3 new units a turn', '모든 나라: 새 유닛은 한 턴에 3개까지', 'Все страны: не более 3 новых частей за ход', '所有国家：每回合最多新建 3 个单位']]],
   maritime_task_force: [

@@ -1,7 +1,7 @@
 // Space (§8): research, launch and aim satellites, fire anti-satellite missiles.
 import { ASAT_COST, ASAT_PK, ASAT_RANGE, LAUNCH_PAD_COST, MAX_SATELLITES, SAT_COST, TESTS_TO_MASTER, TEST_LAUNCH_COST } from '../shared/data';
 import { TILES, hexDistance } from '../shared/map';
-import { ORBITS, ORBIT_NAME, REPEAT_TURNS, nextPass, planOrbit, launchChance, launchConditions, groundPoint, leoGround, mastered, nearestTile, nextOrbit, orbitClock, padOf, programOf, reliability, satCoverage } from '../shared/engine/space';
+import { ORBITS, ORBIT_NAME, REPEAT_TURNS, nextPass, sabotaged, planOrbit, launchChance, launchConditions, groundPoint, leoGround, mastered, nearestTile, nextOrbit, orbitClock, padOf, programOf, reliability, satCoverage } from '../shared/engine/space';
 import { has } from '../shared/tech';
 import type { Orbit } from '../shared/types';
 import type { GameState, Player, Satellite } from '../shared/types';
@@ -136,7 +136,7 @@ const pctOf = (x: number) => `${Math.round(x * 100)}%`;
 function Odds({ s, p, o, bold }: { s: GameState; p: Player; o: Orbit; bold?: boolean }) {
   const pad = padOf(s, p), wx = pad === null ? null : launchConditions(s, pad).weather;
   const cut = wx === 'storm' ? 40 : wx === 'cloudy' ? 10 : 0;
-  return <span className={bold ? '' : 'muted'}>{bold ? <b>{pctOf(launchChance(s, p, o))}</b> : pctOf(launchChance(s, p, o))}{cut ? <span className="warnv" data-tip="Weather at the launch pad lowers today's chance"> {wx === 'storm' ? '⛈' : '☁'} −{cut}%</span> : null}</span>;
+  return <span className={bold ? '' : 'muted'}>{bold ? <b>{pctOf(launchChance(s, p, o))}</b> : pctOf(launchChance(s, p, o))}{cut ? <span className="warnv" data-tip="Weather at the launch pad lowers today's chance"> {wx === 'storm' ? '⛈' : '☁'} −{cut}%</span> : null}{sabotaged(s, p) ? <span className="warnv" data-tip="Foreign agents damaged your rockets: launches are less likely to work until next turn"> 🕵 −25%</span> : null}</span>;
 }
 const WX: Record<string, string> = { clear: '☀ Clear', cloudy: '☁ Cloudy', storm: '⛈ Storm' };
 

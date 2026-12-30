@@ -15,6 +15,7 @@ export const OPS: Record<SpyOp, { name: string; dev: number; base: number; net: 
   network:    { name: 'Plant agents', dev: 5, base: 0.65, net: 0, text: 'Build up an agent network (up to 3). Every other spy operation needs one.' },
   watch:      { name: 'Watch their forces', dev: 3, base: 0.75, net: 1, text: 'See their units and cities through the fog of war for two turns.' },
   steal_tech: { name: 'Steal a technology', dev: 8, base: 0.4, net: 1, text: 'Take one technology they have that you could research next.' },
+  hinder:     { name: 'Hinder research and launches', dev: 8, base: 0.45, net: 1, text: 'Every project in their laboratories falls back two turns, and their rockets are 25 points less likely to work until the end of next turn.' },
   sabotage:   { name: 'Sabotage', dev: 6, base: 0.5, net: 1, text: 'Wreck one of their oil wells or mines (or cost them 2 money).' },
   meddle:     { name: 'Meddle in politics', dev: 6, base: 0.45, net: 2, text: 'Approval of their government falls by 10 (twice that just before an election).' },
   cyber_bank: { name: 'Hack their banks', dev: 7, base: 0.5, net: 0, cyber: true, text: 'Their stock market falls 8%, their currency 3%, and more households fall behind.' },
@@ -106,6 +107,14 @@ function apply(s: GameState, p: Player, t: Player, op: SpyOp, got: SpyFinding) {
       learn(p, id);
       got.tech = id;
       news(s, { kind: 'tech_theft', a: t.id, tone: -1, tag: id });
+      break;
+    }
+    case 'hinder': {
+      const at = (t.projects ?? []).filter((x) => x.started >= 0);
+      for (const x of at) x.started = Math.min(s.turn, x.started + 2);
+      intelOf(t).sabotaged = s.turn + 1;
+      got.n = at.length;
+      log(s, `💥 Broken instruments and lost data set back the laboratories and rockets of ${t.name}.`);
       break;
     }
     case 'sabotage': {

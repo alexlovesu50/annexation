@@ -7,7 +7,9 @@ import type { Action, BotStyle, GameState, Player, Res } from '../types';
 import { canPay, upkeepOf } from '../engine/helpers';
 import { SUPPORT_MAX, supportCandidates } from '../engine/battle';
 import { launchChance, leoGround, mastered, nearestTile, nextOrbit, orbitClock, padOf } from '../engine/space';
-import { has } from '../tech';
+import { has, techCount } from '../tech';
+import { TECH_WIN } from '../engine/victory';
+import { PATHS } from '../paths';
 import { isTarget, styleOf } from './personality';
 
 /** How keen each personality is on space, and the first turn it looks up. */
@@ -18,6 +20,9 @@ const SPACE: Record<BotStyle, { from: number; leo: number; geo: number }> = {
   expansionist: { from: 6, leo: 1, geo: 1 },  // guns first
   dictator: { from: 5, leo: 1, geo: 1 },
 };
+
+/** A nation far ahead in science needs its own satellite up there to win by it. */
+const wants = (p: Player) => { const w = SPACE[styleOf(p)]; return techCount(p) >= TECH_WIN - 8 && (!p.path || PATHS[p.path].roads.includes('science')) ? { ...w, geo: Math.max(1, w.geo) } : w; };
 
 /** Spend only with a small reserve left. */
 const spare = (s: GameState, p: Player, cost: Partial<Res>) =>
@@ -36,7 +41,7 @@ function rivalCapital(s: GameState, p: Player): number | null {
 
 /** What the bot is saving for in space, if anything (it then holds back iron and oil from units). */
 export function spaceGoal(s: GameState, p: Player): Partial<Res> | null {
-  const want = SPACE[styleOf(p)];
+  const want = wants(p);
   if (s.turn < want.from) return null;
   if (!has(p, 'rocketry')) return null;
   if (padOf(s, p) === null) return LAUNCH_PAD_COST;
@@ -51,7 +56,7 @@ export function spaceGoal(s: GameState, p: Player): Partial<Res> | null {
 
 /** Purchase-phase space step, or null if nothing is worth doing now. */
 export function spaceAction(s: GameState, p: Player): Action | null {
-  const want = SPACE[styleOf(p)];
+  const want = wants(p);
   if (s.turn < want.from) return null;
   if (!has(p, 'rocketry')) return null;
   const pad = padOf(s, p);

@@ -23,6 +23,7 @@ import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
 import { BondBook, SectorMarkets } from './MarketPanels';
+import { Festival } from './Festival';
 import { BankPanel } from './BankPanel';
 import { TaxPanel } from './TaxPanel';
 import { StepNote } from './Pebbles';
@@ -138,6 +139,7 @@ export function Arts({ s, p, buying }: { s: GameState; p: Player; buying: boolea
         <span>Great works</span><b>{works.length}</b>
         <span data-tip="Money a turn from visitors (in starting prices). Sanctions stop it; war halves it.">Tourism</span><b>{`+${t}/turn`}</b>
       </div>}
+      <Festival s={s} p={p} buying={buying} />
       <div className="techlist artlist">
         {ART_ORDER.map((k) => {
           const a = ART[k], ok = has(p, a.needs), cost = artCost(p, k);

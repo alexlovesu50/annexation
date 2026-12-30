@@ -155,6 +155,11 @@ export function padOf(s: GameState, p: Player): number | null {
   const pad = programOf(p).pad ?? (p.hasSpace && !p.space ? p.capitalTile ?? undefined : undefined);
   return pad !== undefined && (s.tiles[pad]?.cities[p.id] ?? 0) > 0 ? pad : null;
 }
+/** A pad it holds and can launch from: no fallout, no pulse. */
+export const padWorks = (s: GameState, p: Player) => { const t = padOf(s, p); return t !== null && !irradiated(s, t) && !jammed(s, t); };
+/** Spies at the pad: how much less likely a launch is to work. */
+export const SABOTAGE_CUT = 0.25;
+export const sabotaged = (s: GameState, p: Player) => (p.intel?.sabotaged ?? -1) >= s.turn;
 const latOf = (t: number) => Math.abs(78 - TILES[t].y / 6);
 
 /** How the weather and the pad's latitude change a launch today (an equatorial pad helps a little). */
@@ -182,7 +187,7 @@ export function launchChance(s: GameState, p: Player, o: Orbit) {
   const pad = padOf(s, p);
   if (pad === null) return 0;
   const c = launchConditions(s, pad);
-  return Math.min(0.98, (reliability(p, o) + c.equator) * c.k);
+  return Math.max(0.03, Math.min(0.98, (reliability(p, o) + c.equator) * c.k) - (sabotaged(s, p) ? SABOTAGE_CUT : 0));
 }
 
 export function buildLaunchPad(s: GameState, pid: string, tile: number) {

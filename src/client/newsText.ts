@@ -13,7 +13,7 @@ const KIND: Record<string, Section> = {
   battle: 'war', mobilise: 'war', spy_caught: 'war', cyber_caught: 'war', cyber: 'war', sabotage: 'war', tech_theft: 'war',
   election: 'politics', comeback: 'politics', censorship: 'politics', frenzy: 'politics', council: 'politics', speech: 'politics', visit: 'politics', pledge: 'politics', censure: 'politics', treaty: 'politics', referendum: 'politics',
   court_filed: 'politics', court_ruling: 'politics', court_complied: 'politics', court_defied: 'politics', path: 'politics',
-  gdp: 'economy', taxes: 'economy', inflation: 'economy', tariff: 'economy', trade: 'economy', bonds: 'economy', default: 'economy', oil_price: 'economy', blackout: 'economy',
+  bond_dump: 'economy', gdp: 'economy', taxes: 'economy', inflation: 'economy', tariff: 'economy', trade: 'economy', bonds: 'economy', default: 'economy', oil_price: 'economy', blackout: 'economy',
 };
 const ECO_CRISIS = new Set(['oil_shock', 'financial_crisis', 'investment', 'tech_boom', 'strike', 'discovery']);
 export function sectionOf(it: NewsItem): Section {
@@ -105,6 +105,7 @@ export function factOf(it: NewsItem, c: FactCtx): string {
     case 'court_defied': return say(`${A} says it will not carry out the verdict. ${B} is weighing its next step.`, `${A} 정부는 판결을 따르지 않겠다고 밝혔다. ${J(B, '은', '는')} 다음 대응을 저울질하고 있다.`);
     case 'spy_caught': case 'cyber_caught': return say(`Investigators in ${B} traced ${c.op} to ${A}. Relations have cooled sharply.`, `${B} 방첩 당국은 ${c.op} 사건의 배후로 ${J(A, '을', '를')} 지목했다. 두 나라 관계는 빠르게 얼어붙었다.`);
     case 'cyber': return say(`Systems in ${A} failed one after another. Investigators are looking for the source.`, `${A}의 전산망이 잇따라 멈췄다. 수사 당국이 공격의 출처를 쫓고 있다.`);
+    case 'bond_dump': return say(`${A} has thrown its bonds of ${B} on the market. Traders expect ${B} to pay more for its next loan.`, `${J(A, '이', '가')} 갖고 있던 ${B} 국채를 시장에 모두 내놓았다. 다음 국채는 금리가 더 오를 것이라는 전망이 나온다.`);
     case 'tech_theft': return say(`${A} discovered too late that research files had left the building.`, `${A} 연구소의 기밀 문서가 밖으로 나간 사실이 뒤늦게 드러났다.`);
     case 'sabotage': return say(`The blast shut down ${tag === 'oil' ? 'an oil well' : 'a mine'} at ${P}. The police do not rule out sabotage.`, `폭발로 ${P}의 ${tag === 'oil' ? '유정' : '광산'} 가동이 멈췄다. 수사 당국은 고의 파괴 가능성도 열어 두고 있다.`);
     case 'crisis': { const f = CRISIS_FACT[tag]; return f ? L(...f) : ''; }

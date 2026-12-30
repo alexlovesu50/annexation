@@ -1,6 +1,6 @@
 import { TECH, techCount } from '../tech';
 import type { GameState, Player } from '../types';
-import { mastered } from './space';
+import { mastered, padOf, padWorks } from './space';
 import { alliesOf, relationOf } from './worldrules';
 import { UNITS } from '../data';
 import { TURNS_PER_YEAR, bondHoldings, foreignHeld, marketIndex, nominalGdp, reservesOf } from './finance';
@@ -132,11 +132,42 @@ export function standing(s: GameState, p: Player, road: string) {
   if (road === 'culture' || road === 'econ') return gp.econOk && (gp.milRank <= MIL_RANK || gp.allied); // arms in the front rank, not the very first
   return gp.ok;
 }
+/** Scientific victory: enough technologies, nobody who knows more, and a working foothold in space: the pad and a satellite
+ *  of its own in geostationary orbit. Any of them can be taken away while the count runs. */
+export function scienceMarks(s: GameState, p: Player) {
+  const n = techCount(p), ahead = rivals(s).filter((x) => x.id !== p.id).sort((a, b) => techCount(b) - techCount(a))[0], most = ahead ? techCount(ahead) : 0, pad = padOf(s, p);
+  const list = [
+    { id: 'techs', ok: n >= TECH_WIN, v: `${n}/${TECH_WIN}` },
+    { id: 'lead', ok: n >= most, v: ahead ? `${n} : ${most}` : '' },
+    { id: 'geo', ok: mastered(p, 'geo'), v: '' },
+    { id: 'pad', ok: padWorks(s, p), v: '' },
+    { id: 'sat', ok: (s.satellites ?? []).some((x) => x.owner === p.id && x.kind === 'geo'), v: '' },
+  ];
+  const lacking = list.slice(1).filter((x) => !x.ok).length;
+  return { list, n, most, ahead: most > n ? ahead : undefined, pad, all: list.every((x) => x.ok), value: Math.min(1, n / TECH_WIN) * (1 - 0.08 * lacking) };
+}
 /** Military supremacy: the strongest armed forces, proven in battle. */
-export const MIL_BATTLES = 12;   // battles against other nations
+export const MIL_BATTLES = 12;   // battles against other nations; the latest ones count, so a run of defeats undoes it
 export const MIL_WINRATE = 0.8;
 export const TECH_WIN = 38;
 const rivals = (s: GameState) => activeHumans(s);
+/** How the latest battles went: how many count, and the part won. Games begun before they were kept use the whole record for the rest. */
+export function fightRecord(p: Player) {
+  const r = p.record ?? { won: 0, lost: 0 }, fought = r.won + r.lost, n = Math.min(fought, MIL_BATTLES), last = (r.last ?? []).slice(-n || undefined);
+  if (!n) return { fought: 0, rate: 0 };
+  return { fought: n, rate: (last.reduce((a, x) => a + x, 0) + (n - last.length) * (r.won / fought)) / n };
+}
+/** The strongest group standing against a nation: a rival with its allies, leaving out this nation's own. */
+export function blocAgainst(s: GameState, p: Player) {
+  const mine = new Set([p.id, ...alliesOf(s, p.id)]);
+  let power = 0, names: Player[] = [];
+  for (const q of rivals(s)) {
+    if (mine.has(q.id)) continue;
+    const ids = [q.id, ...alliesOf(s, q.id)].filter((id) => !mine.has(id)), v = ids.reduce((a, id) => a + milPower(s, id), 0);
+    if (v > power) { power = v; names = rivals(s).filter((x) => ids.includes(x.id)); }
+  }
+  return { power, names, beaten: milPower(s, p.id) > power };
+}
 /** Financial hegemony is not just a big economy: the world must trust and hold your money.
  *  A bond yield within a point of the lowest, the highest stock index, your bonds in the reserves of two thirds of the other nations, and
  *  your money the reserve currency, with half of what the world keeps (engine/reserve). */
@@ -156,14 +187,18 @@ export function hegemony(s: GameState, p: Player) {
 /** Each turn: who holds the economic lead (called at the start of the economic phase). */
 export function trackVictory(s: GameState) {
   const t = (s.victoryTrack ??= { econ: {} });
-  for (const p of rivals(s)) t.econ[p.id] = rivals(s).length >= 3 && hegemony(s, p).all ? (t.econ[p.id] ?? 0) + 1 : 0;
+  const tell = (p: Player, label: string, was: number, now: number, turns: number) => {
+    if (now === 1) { log(s, `⚠ ${p.name} has reached a ${label}: it wins if it keeps it for ${turns} turns.`); systemChat(s, `⚠ ${p.name}: ${label} — ${turns} turns to stop it.`); }
+    else if (was > 0 && !now) { log(s, `🛑 ${p.name} no longer meets the ${label}: its count starts again.`); systemChat(s, `🛑 ${p.name} no longer meets the ${label}: its count starts again.`); }
+  };
+  for (const p of rivals(s)) { const was = t.econ[p.id] ?? 0; t.econ[p.id] = rivals(s).length >= 3 && hegemony(s, p).all ? was + 1 : 0; if (!PATHS[p.path!] || PATHS[p.path!].roads.includes('econ')) tell(p, 'Economic hegemony', was, t.econ[p.id], ECON_TURNS); }
   const hold = (t.hold ??= {});
   for (const p of rivals(s)) for (const v of rawProgress(s, p)) {
     const k = p.id + ':' + v.id;
     if (v.id === 'econ') continue;                       // the economy already counts its own streak
     const was = hold[k] ?? 0;
     hold[k] = v.value >= 1 && standing(s, p, v.id) ? was + 1 : 0;
-    if (hold[k] === 1) { log(s, `⚠ ${p.name} has reached a ${v.label}: it wins if it keeps it for ${holdOf(v.id)} turns.`); systemChat(s, `⚠ ${p.name}: ${v.label} — ${holdOf(v.id)} turns to stop it.`); }
+    tell(p, v.label, was, hold[k], holdOf(v.id));
   }
 }
 
@@ -199,7 +234,7 @@ export function victoryProgress(s: GameState, p: Player) {
     const reached = v.value >= 1 && ok;
     const value = v.id === 'econ' ? (ok ? v.value : Math.min(v.value, 0.95))
       : reached ? Math.min(1, 0.95 + 0.05 * held / holdOf(v.id)) : Math.min(v.value, 0.95);
-    return { ...v, value, blocked: v.value >= 1 && !ok, holding: v.id !== 'econ' && reached ? held : undefined };
+    return { ...v, value, blocked: v.value >= 1 && !ok, holding: v.id === 'econ' ? (ok && s.victoryTrack?.econ[p.id]) || undefined : reached ? held : undefined };
   });
 }
 function rawProgress(s: GameState, p: Player) {
@@ -213,8 +248,7 @@ function rawProgress(s: GameState, p: Player) {
   const h = hegemony(s, p);
   const marks = [h.lowestYield, h.topIndex, h.held, h.reserve].filter(Boolean).length;
   const min = (...xs: number[]) => Math.max(0, Math.min(1, ...xs));
-  const rec = p.record ?? { won: 0, lost: 0 }, fought = rec.won + rec.lost, rate = fought ? rec.won / fought : 0;
-  const gp = greatPower(s, p);
+  const { fought, rate } = fightRecord(p), sm = scienceMarks(s, p), strongest = blocAgainst(s, p).beaten;
   const own = pathMarks(s, p), met = own.filter((x) => x.ok).length;
   const ownRoad = p.path && p.path !== 'culture' ? [{
     power: { id: 'sphere', label: 'Sphere of influence', reason: 'brought half the world under its shadow' },
@@ -223,8 +257,8 @@ function rawProgress(s: GameState, p: Player) {
   }[p.path]].map((r) => ({ ...r, detail: `${met}/${own.length} conditions`, value: many ? min(met === own.length ? 1 : Math.min(0.99, own.reduce((a, x) => a + x.part, 0) / own.length)) : 0 })) : [];
   const list = ([
     { id: 'military', label: 'Military supremacy', reason: 'proved the strongest armed forces in the world',
-      detail: `Battles ${fought}/${MIL_BATTLES} · won ${Math.round(rate * 100)}% (needs ${Math.round(MIL_WINRATE * 100)}%) · strongest military ${gp.milRank === 1 ? '✓' : '✗'}`,
-      value: many ? min(fought / MIL_BATTLES, rate / MIL_WINRATE, gp.milRank === 1 ? 1 : 0.9) : 0 },
+      detail: `Battles ${fought}/${MIL_BATTLES} · won ${Math.round(rate * 100)}% (needs ${Math.round(MIL_WINRATE * 100)}%) · strongest military ${strongest ? '✓' : '✗'}`,
+      value: many ? min(fought / MIL_BATTLES, rate / MIL_WINRATE, strongest ? 1 : 0.9) : 0 },
     { id: 'econ', label: 'Economic hegemony', reason: 'became the centre of world finance',
       detail: `${marks}/4 marks of financial hegemony, kept ${streak}/${ECON_TURNS} turns`,
       value: many ? min(streak >= 1 ? 0.8 + 0.2 * streak / ECON_TURNS : marks * 0.2) : 0 },
@@ -236,7 +270,7 @@ function rawProgress(s: GameState, p: Player) {
       value: many ? min(passed / RESOLUTIONS_WIN, dm.met / dm.list.length) : 0 },
     { id: 'science', label: 'Scientific victory', reason: 'mastered science and geostationary orbit',
       detail: `${techs}/${TECH_WIN} of ${TECH.length} technologies · geostationary orbit ${mastered(p, 'geo') ? '✓' : '✗'}`,
-      value: min(techs / TECH_WIN, mastered(p, 'geo') ? 1 : 0.99) },
+      value: sm.all ? 1 : min(0.99, sm.value) },
   ]);
   // a chosen path closes the roads that are not its own
   return p.path ? [...ownRoad, ...list.filter((v) => PATHS[p.path!].roads.includes(v.id))] : list;

@@ -82,7 +82,7 @@ export function isTarget(s: GameState, p: Player, o: string): boolean {
   // a promise made in talks holds for a couple of turns (a new attack voids it via the grudge above)
   if ((mem?.pacts?.[o] ?? -99) >= s.turn - 2) return false;
   // preventive war: a nation about to win the world is everyone's problem (peaceful styles join once it is close)
-  const held = Math.max(0, ...Object.entries(s.victoryTrack?.hold ?? {}).filter(([k]) => k.startsWith(o + ':')).map(([, v]) => v));
+  const held = Math.max(0, s.victoryTrack?.econ[o] ?? 0, ...Object.entries(s.victoryTrack?.hold ?? {}).filter(([k]) => k.startsWith(o + ':')).map(([, v]) => v));
   if (held >= (['neutral', 'merchant'].includes(styleOf(p)) ? 3 : 1)) return true;
   switch (styleOf(p)) {
     case 'neutral': case 'merchant': return false;

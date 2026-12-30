@@ -16,6 +16,7 @@ import { approvalDrivers, electionEvery, labour, societyOf } from '../shared/eng
 import { diploMarks, greatPower, hegemony, holdOf, OWN_ROADS, victoryProgress } from '../shared/engine/victory';
 import { walked } from '../shared/paths';
 import { PathMarks } from './PathPanel';
+import { RivalsNear, ScienceMarks } from './RivalRoads';
 import { OPS, OPS_PER_TURN, cyberCost, opBlock, opChance } from '../shared/engine/intel';
 import { OIL_BASE, PLANTS, capacityOf, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
 import { CRISES } from '../shared/engine/crises';
@@ -121,6 +122,7 @@ export function VictoryPanel({ s, p }: { s: GameState; p: Player }) {
             wide={<><div className="row"><span className="grow">{x.label}</span><b>{Math.round(x.value * 100)}%</b></div><Meter v={x.value * 100} color={x.value >= 0.75 ? '#fbbf24' : '#7c5cff'} /></>}>
           <small className="muted">{x.detail}</small>
           {OWN_ROADS.includes(x.id) && <PathMarks s={s} p={p} />}
+          {x.id === 'science' && <ScienceMarks s={s} p={p} />}
           {x.id === 'econ' && <EconMarks s={s} p={p} />}
           {x.id === 'diplo' && <DiploMarks s={s} p={p} />}
           </Drop>
@@ -181,12 +183,6 @@ function GreatPower({ s, p }: { s: GameState; p: Player }) {
     </div>
   );
 }
-function RivalsNear({ s, p }: { s: GameState; p: Player }) {
-  const near = activeHumans(s).filter((x) => x.id !== p.id).flatMap((x) => victoryProgress(s, x).filter((v) => v.value >= 0.6).map((v) => ({ x, v })));
-  // a nation holding a reached victory: the world has a few turns left to stop it
-  if (!near.length) return null;
-  return <div className="warnbox">{near.map(({ x, v }) => <div key={x.id + v.id}>⚠ <b>{x.name}</b> · {v.label} {Math.round(v.value * 100)}%{v.holding !== undefined && <> · ⏳ {v.holding}/{holdOf(v.id)}</>}</div>)}</div>;
-}
 
 // ---------- Military tab ----------
 export function MobilisePanel({ s, p }: { s: GameState; p: Player }) {
@@ -205,7 +201,7 @@ export function MobilisePanel({ s, p }: { s: GameState; p: Player }) {
   );
 }
 
-const OP_ORDER: SpyOp[] = ['network', 'watch', 'steal_tech', 'sabotage', 'meddle', 'cyber_bank', 'cyber_grid', 'cyber_air'];
+const OP_ORDER: SpyOp[] = ['network', 'watch', 'steal_tech', 'hinder', 'sabotage', 'meddle', 'cyber_bank', 'cyber_grid', 'cyber_air'];
 /** The operations that can be ordered against one nation (shown in the intelligence tab). */
 export function OpsPanel({ s, p, t }: { s: GameState; p: Player; t: Player }) {
   const i = p.intel;
@@ -251,6 +247,7 @@ export function Dossier({ s, p, nation }: { s: GameState; p: Player; nation: str
     watch: [[`Troop positions and cities of ${n} mapped.`, `${n}의 병력 배치와 도시 위치 확보.`], ['Their forces stay visible to us for two turns.', '2턴 동안 적 병력이 지도에 드러남.']],
     steal_tech: [[`Research files copied from the laboratories of ${n}.`, `${n} 연구소의 기술 문서 복사 완료.`], ['Our scientists now hold the technology.', '해당 기술은 이제 우리 것.']],
     sabotage: [[`Charges set at an industrial site in ${n}.`, `${n}의 산업 시설에 폭약 설치.`], ['Production there is down.', '해당 시설 생산 중단.']],
+    hinder: [[`Instruments and records damaged in the laboratories of ${n}.`, `${n} 연구소의 장비와 기록 훼손.`], ['Their research falls back two turns and their rockets are less reliable.', '연구가 2턴 늦어지고 로켓 성공률이 떨어짐.']],
     meddle: [[`Rumours planted in the press of ${n}.`, `${n} 언론에 소문 유포.`], ['Their government is losing approval.', '정부 지지율 하락 중.']],
   };
   const lines = body[op.op] ?? [[OPS[op.op].name, OPS[op.op].name]];

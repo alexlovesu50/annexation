@@ -1,8 +1,9 @@
 // The science tab: every technology, civil and military. The laboratories are on top, then one field at a time, and in it
 // a card for each line of technology: what we have now and the next step. Tapping a card shows all its steps.
 import { useEffect, useRef, useState } from 'react';
-import { TECH, TECH_BY_ID, TECH_FIELDS, canResearch, fieldOf, has, inResearch, researchChance, researchCost, researchSlots, techCount, type TechField, type TechId, type TechLine } from '../shared/tech';
+import { TECH, TECH_BY_ID, TECH_FIELDS, canResearch, fieldOf, has, inResearch, researchCost, researchSlots, techCount, type TechField, type TechId, type TechLine } from '../shared/tech';
 import { inForce } from '../shared/engine/worldrules';
+import { RUSH_TURNS, labChance } from '../shared/engine/finance';
 import type { GameState, Player } from '../shared/types';
 import { say, type M } from './guide/say';
 import { Cost, canAfford, why } from './help';
@@ -21,6 +22,11 @@ const T = {
   chance: ['Chance it is ready at the start of next turn', '다음 턴에 완성될 확률', 'Вероятность завершения к началу следующего хода', '下回合开始时完成的概率'],
   stop: ['Stop to free the laboratory. The money spent is lost.', '그만두면 연구실이 비지만 쓴 돈은 돌아오지 않아요.', 'Прекратить и освободить лабораторию. Потраченные деньги пропадут.', '停止研究以腾出实验室，已投入的资金不予退还。'],
   start: ['Start research', '연구 시작', 'Начать', '开始研究'],
+  rush: ['Speed up', '서두르기', 'Ускорить', '加速'],
+  borrow: ['Short of money? Borrow by selling bonds', '돈이 모자라면 국채로 빌리기', 'Не хватает денег? Займите, выпустив облигации', '资金不足？发行国债借款'],
+  rushed: ['sped up', '서두르는 중', 'ускорено', '已加速'],
+  rushTip: ['Pay the research money once more: the work counts as {n} turns further along. Once a project.', '연구비를 한 번 더 내면 {n}턴 더 연구한 것으로 쳐요. 연구마다 한 번이에요.', 'Заплатите ещё раз: работа продвинется на {n} хода. Один раз на проект.', '再付一次经费，进度相当于多研究 {n} 回合。每个项目限一次。'],
+  controls: ['Technology export controls: research succeeds half as often.', '첨단기술 수출 통제 중: 연구 성공 확률이 절반이에요.', 'Действует экспортный контроль: исследования удаются вдвое реже.', '技术出口管制生效：研究成功率减半。'],
   under: ['Under way', '연구 중', 'Идёт работа', '研究中'],
   done: ['Complete', '완료', 'Изучено', '已完成'],
   step: ['Step {n}', '{n}단계', 'Ступень {n}', '第{n}级'],
@@ -72,16 +78,20 @@ function Labs({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
       <h3><Icon n="science" size={14} />{say(T.labs)} <small className="muted">{at.length}/{slots}</small></h3>
       <div className="lab-row">
         {at.map((x) => {
-          const n = s.turn - x.started + 1, ch = Math.round(researchChance(p, x.tech, n) * 100);
+          const n = s.turn - x.started + 1, ch = Math.round(labChance(s, p, x, n) * 100), cost = { dev: researchCost(s, p, x.tech).dev }, poor = !canAfford(cost, p.res);
           return (
             <div key={x.tech} className="lab busy">
               <button className="lab-in" onClick={() => goResearch(x.tech)}><b>{tr(TECH_BY_ID[x.tech].name)}</b><small className="muted">{say(T.turn, { n })}</small></button>
+              {x.rush ? <small className="lab-rushed">{say(T.rushed)}</small>
+                : <button className={'small lab-rush' + (poor ? ' cantpay' : '')} disabled={!buying || poor} data-why={!buying ? tr('Only in the purchasing step of the economy phase') : tr('Not enough money')} data-tip={say(T.rushTip, { n: RUSH_TURNS })} onClick={() => act({ t: 'rushResearch', tech: x.tech })}><span>{say(T.rush)}</span><Cost c={cost} have={p.res} /></button>}
               <span className="lab-ch" data-tip={say(T.chance)}><i style={{ width: `${ch}%` }} /><b>{ch}%</b></span>
               <button className="small lab-x" disabled={!buying} aria-label={say(T.stop)} data-why={tr('Only in the purchasing step of the economy phase')} data-tip={say(T.stop)} onClick={() => act({ t: 'cancelResearch', tech: x.tech })}>✕</button>
             </div>);
         })}
         {slots > at.length && <div className="lab">{say(T.idle, { n: slots - at.length })}</div>}
       </div>
+      {at.some((x) => !x.rush && !canAfford({ dev: researchCost(s, p, x.tech).dev }, p.res)) && <button className="small linkish" onClick={() => window.dispatchEvent(new CustomEvent('annex:gofor', { detail: { tab: 'economy', econ: 'treasury', el: '.section.bonddesk' } }))}>{say(T.borrow)} ›</button>}
+      {inForce(s, 'tech_controls', p.id) && <small className="bad">{say(T.controls)}</small>}
       <small className="muted">{say(T.about)}</small>
     </div>
   );

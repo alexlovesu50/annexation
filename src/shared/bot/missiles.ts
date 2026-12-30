@@ -31,6 +31,8 @@ export function missileFireAction(s: GameState, p: Player): Action | null {
       if (TILES[t].kind === 'sea' && m.kind === 'SRBM') continue;
       for (const o of missileVictims(s, p.id, t)) {
         if (!isTarget(s, p, o) || bound(s, p.id, o)) continue;
+        // the pad of a nation whose scientific victory is being counted: nothing is worth more
+        if ((s.victoryTrack?.hold?.[o + ':science'] ?? 0) > 0 && s.players.find((x) => x.id === o)?.space?.pad === t) return { t: 'fireMissile', missileId: m.id, target: t, aim: 'pad', victim: o };
         const v = unitsAt(s, t, o).filter((u) => u.type !== 'submarine').map((u) => VALUE[u.type]).sort((a, b) => b - a).slice(0, MISSILES[m.kind].kills).reduce((a, x) => a + x, 0);
         if (v >= 3 && (!best || v > best.v)) best = { a: { t: 'fireMissile', missileId: m.id, target: t, aim: 'units', victim: o }, v };
       }

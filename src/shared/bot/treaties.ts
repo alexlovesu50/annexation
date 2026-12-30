@@ -3,6 +3,7 @@
 import type { Action, GameState, Player, SignatureInput, Treaty, TreatyKind } from '../types';
 import { alliesOf, bound, relationOf } from '../engine/worldrules';
 import { memoryOf, strength, styleOf } from './personality';
+import { nearWin } from './comeback';
 
 const alive = (s: GameState) => s.players.filter((x) => x.alive && !x.isIndependent);
 const atWar = (s: GameState, a: string, b: string) =>
@@ -83,13 +84,15 @@ export function judgeTreaty(s: GameState, p: Player, t: Treaty): boolean {
       return rel >= (st === 'merchant' ? -10 : st === 'dictator' ? 25 : 5);
     case 'alliance': {
       if (alliesOf(s, me).length >= 3) return false;
-      const common = others.some((o) => commonEnemy(s, me, o));
+      const common = others.some((o) => commonEnemy(s, me, o)) || others.every((o) => against(s, me, o));
       if (st === 'dictator') return common && rel >= 0;
       return rel >= 35 || (rel >= 10 && common);
     }
   }
 }
 
+/** Two nations that could together outweigh one whose armed forces are about to win it the world. */
+const against = (s: GameState, me: string, o: string) => { const n = nearWin(s, me); return !!n && (n.road === 'military' || n.road === 'sphere') && n.id !== o; };
 const recently = (s: GameState, me: string, o: string, kind: TreatyKind) => (s.treaties ?? []).some((t) => t.kind === kind
   && t.parties.includes(me) && t.parties.includes(o) && (t.status !== 'ended' || s.turn - (t.ended?.turn ?? 0) <= 4));
 
@@ -122,7 +125,7 @@ export function treatyAction(s: GameState, p: Player): Action | null {
   // 2. alliances with friends, or against a common enemy
   if (alliesOf(s, me).length < 2) {
     const ally = others.filter((o) => !alliesOf(s, me).includes(o.id) && !recently(s, me, o.id, 'alliance'))
-        .find((o) => { const r = relationOf(s, me, o.id), c = commonEnemy(s, me, o.id); return st === 'dictator' ? c && r >= 0 : r >= 40 || (r >= 15 && c); });
+        .find((o) => { const r = relationOf(s, me, o.id), c = commonEnemy(s, me, o.id) || against(s, me, o.id); return st === 'dictator' ? c && r >= 0 : r >= 40 || (r >= 15 && c); });
     if (ally) return offer('alliance', ally.id);
   }
   // 3. cooperation among friends

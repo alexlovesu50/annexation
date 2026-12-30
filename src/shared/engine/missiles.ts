@@ -196,6 +196,7 @@ function strikeFacility(s: GameState, tile: number, victim: string, target: Raid
   if ((target === 'oil' || target === 'iron' || target === 'grain') && ts.sources[target] > 0) { ts.sources[target]--; return `${target === 'oil' ? 'an oil well' : target === 'iron' ? 'an iron mine' : 'farmland'} destroyed`; }
   if (target === 'airbase' && (ts.airbases?.[victim] ?? 0) > 0) { ts.airbases![victim]--; return `${them}'s airbase destroyed`; }
   if (target === 'radar' && (ts.radars ?? []).some((r) => r.owner === victim)) { const i = ts.radars!.findIndex((r) => r.owner === victim); ts.radars!.splice(i, 1); return `${them}'s radar destroyed`; }
+  if (target === 'pad' && getPlayer(s, victim).space?.pad === tile) { delete getPlayer(s, victim).space!.pad; return `${them}'s launch pad destroyed`; }
   if (target === 'bunker' && (ts.bunkers[victim] ?? 0) > 0) { ts.bunkers[victim]--; return `${them}'s bunker destroyed`; }
   const loss = Math.min(2 * (ts.cities[victim] ?? 0), devHit);
   getPlayer(s, victim).pendingDevLoss += loss;
