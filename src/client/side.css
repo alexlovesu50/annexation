@@ -2,11 +2,12 @@
    pressed has a ground of its own, and it has no outline. So the levels are
      the sheet     one dark ground under everything (the satin still shows round it)
      a part        its name in large letters, a hair line above it
+     its body      set in, so that it begins where the letters of the name begin
      inside it     rows with a hair line between them
      to press      a soft fill; one main button in bronze; what is chosen in gold; − and + are round
      a number      the bare number, underlined, because one can type it
    Loaded after styles.css, whose sizes and columns stay as they are. */
-.side { --hair: rgba(255, 255, 255, .11); --press: rgba(255, 255, 255, .085); --press-on: rgba(255, 255, 255, .15); --ground: rgba(22, 31, 52, .62); --bar: #151d30; }
+.side, .modal.settings, .bscreen { --hair: rgba(255, 255, 255, .11); --press: rgba(255, 255, 255, .085); --press-on: rgba(255, 255, 255, .15); --ground: rgba(22, 31, 52, .62); --bar: #151d30; --in: 20px; }
 html.calm .side { --ground: rgba(25, 30, 40, .62); --bar: #1b1f28; }
 html.solid .side { --ground: transparent; --bar: var(--scrim-nav); }
 html:root .main > .side > .sidebody { background: var(--ground); }
@@ -21,8 +22,13 @@ html:root .main > .side .sidebody .section:has(> .infomark, > [data-notr] > .inf
 html:root .main > .side .sidebody .section > .ug-open.small { top: 12px; right: 2px; } html:root .main > .side .sidebody .section.talks.brief > .ug-open { right: 38px; }
 html:root .main > .side .sidebody .section:has(> .ug-open) > h3 { padding-right: 130px; } html:root:lang(ru) .main > .side .sidebody .section:has(> .ug-open) > h3 { padding-right: 160px; }
 html:root .main > .side .sidebody .section.talks.brief { padding-bottom: 13px; }
-html:root .main > .side .sidebody .desk > h3 { flex-basis: 100%; }
+html:root .main > .side .sidebody .desk > h3 { flex-basis: calc(100% + var(--in)); }
 html:root .main > .side .sidebody { gap: 0; }
+/* the body begins under the first letter of the name; the name and its icon stand out to the left */
+html:root .main > .side .sidebody .section:has(> h3, > .row:first-child > h3) { padding-left: calc(4px + var(--in)); }
+html:root .main > .side .sidebody .section > h3, html:root .main > .side .sidebody .section > .row:first-child:has(> h3) { margin-left: calc(-1 * var(--in)); }
+html:root .main > .side .sidebody .section > h3 { gap: 6px; } html:root .main > .side .sidebody .section > h3 > .ico:first-child { width: 14px; } html:root .main > .side .sidebody .section > h3 > .swatch:first-child { width: 12px; height: 12px; margin-right: 2px; }
+html:root .main > .side .sidebody .section > .row:first-child > h3 { font-size: 16.5px !important; color: #f1f4f9; text-transform: none; letter-spacing: 0; }
 /* a name inside a part: no line drawn after it */
 html:root .main > .side .section :is(h4, .subhead) { margin: 13px 0 1px; font-size: 13.5px; color: #c9d1de; } html:root .main > .side .section :is(h4, .subhead)::after { display: none; }
 html:root .main > .side .section > h3 + :is(h4, .subhead) { margin-top: 0; }
@@ -72,7 +78,7 @@ html:root .main > .side :is(.warnbox, .landbad, .tradeodds.no) { padding: 2px 0 
 html:root .main > .side .gp { padding-block: 3px; } html:root .main > .side .gp:not(.ok) .drophead { color: #fca5a5; }
 html:root .main > .side .drophead { padding-inline: 0; }
 html:root .main > .side .kpis { gap: 2px 26px; } html:root .main > .side .wm-pull { gap: 2px 26px; } html:root .main > .side .kpi b { font-size: 16px; } html:root .main > .side .mkt :is(td, th):first-child { padding-left: 0; } html:root .main > .side .kpi { padding-block: 5px; }
-html:root .main > .side .budgetline { background: none; padding: 6px 0; margin: 0; border: 0; } html:root .main > .side .sidebody .section > button.budgetline { background: none; padding-inline: 0; }
+html:root .main > .side .sidebody .section > button.budgetline { background: var(--press); padding: 8px 12px; margin: 2px 0; border: 0; }
 html:root .main > .side details.more { padding-block: 3px 0; } html:root .main > .side details.more > summary { color: #b9c2d0; font-size: 13px; }
 /* what moves the people's opinion: words in their colour */
 html:root .main > .side .chips { gap: 3px 13px; } html:root .main > .side .chips .chip { padding: 0; border: 0; border-radius: 0; background: none; font-size: 12.5px; } html:root .main > .side .chip:not(.chips *) { border-color: transparent; }
@@ -96,8 +102,8 @@ html:root .main > .side .treaty.shut .tstatus { padding: 0; background: none; co
 html:root .main > .side .unitacts { margin: 0 -4px; padding: 9px 4px; border-radius: 0; border-top: 1px solid var(--hair); }
 
 @media (max-width: 600px), (max-height: 520px) and (min-width: 621px) {
-  html:root .main > .side .sidebody { padding-inline: 12px; --pad: 12px; }
-  html:root .main > .side .sidebody .section { padding: 12px 2px 17px; gap: 8px; }
+  html:root .main > .side .sidebody { padding-inline: 10px; --pad: 10px; }
+  html:root .main > .side .sidebody .section { padding: 12px 2px 17px; gap: 8px; } html:root .main > .side .sidebody .section:has(> h3, > .row:first-child > h3) { padding-left: calc(2px + var(--in)); }
   html:root .main > .side .sidebody .section > h3 { margin-bottom: 2px; padding-block: 0; font-size: 16.5px; }
   html:root .main > .side .sidebody .section > .infomark, html:root .main > .side .sidebody .section > :is([data-notr], .cash) > .infomark { top: 12px; right: 1px; }
   html:root .main > .side .sidebody .section > .ug-open.small { top: 9px; right: 0; } html:root .main > .side .sidebody .section.talks.brief > .ug-open { right: 34px; }
@@ -106,7 +112,49 @@ html:root .main > .side .unitacts { margin: 0 -4px; padding: 9px 4px; border-rad
   html:root .main > .side .stepper { height: 34px; } html:root .main > .side .stepper button { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
   html:root .main > .side :is(.dutyline, .levertwo) .stepper button { width: 29px; height: 29px; min-width: 29px; min-height: 29px; } html:root .main > .side :is(.dutyline, .levertwo) .stepper label { margin-inline: 4px; } html:root .main > .side .dutyline .stepper { width: 112px; }
   html:root .main > .side .sidebody > .elenacard { padding: 2px 2px 12px; }
-  html:root .main > .side .sidebody .subtabs { margin-inline: -4px; } html:root .main > .side .sidebody > .subtabs.pages { margin-bottom: 7px; } html:root .main > .side .mkt.rel tr { column-gap: 4px; } html:root .main > .side .mkt.rel td:last-child button { padding-inline: 7px; }
+  html:root .main > .side .sidebody .subtabs { margin-inline: -2px; } html:root .main > .side .sidebody > .subtabs.pages { margin-bottom: 7px; } html:root .main > .side .mkt.rel tr { column-gap: 4px; } html:root .main > .side .mkt.rel td:last-child button { padding-inline: 7px; }
   /* without an embassy there is a third thing to do: the buttons take a line of their own, so that the name keeps its room */
-  html:root .main > .side .mkt.rel:has(td:last-child button:nth-of-type(3)) :is(thead, tbody) tr { grid-template-columns: minmax(0, 1fr) 76px 58px; } html:root .main > .side .mkt.rel:has(td:last-child button:nth-of-type(3)) td:last-child { grid-column: 1 / -1; padding-top: 3px; } html:root .main > .side .mkt.rel:has(td:last-child button:nth-of-type(3)) tbody tr { padding-block: 6px; }
+  html:root .main > .side .mkt.rel:is(:has(td:last-child button:nth-of-type(3)), :lang(ru)) :is(thead, tbody) tr { grid-template-columns: minmax(0, 1fr) 76px 58px; } html:root .main > .side .mkt.rel:is(:has(td:last-child button:nth-of-type(3)), :lang(ru)) td:last-child { grid-column: 1 / -1; padding-top: 3px; } html:root .main > .side .mkt.rel:is(:has(td:last-child button:nth-of-type(3)), :lang(ru)) tbody tr { padding-block: 6px; }
 }
+
+/* ---- the settings: the same sheet ---- */
+html:root .modal.settings { gap: 0; padding: 16px 18px 18px; --in: 27px; }
+html:root .modal.settings > .row:first-child { padding-bottom: 12px; } html:root .modal.settings > .row:first-child h3 { font-size: 19px; }
+html:root .modal.settings section { gap: 11px; padding: 15px 0 19px var(--in); border-top: 1px solid var(--hair); }
+html:root .modal.settings h4 { display: flex; align-items: center; margin: 0 0 1px calc(-1 * var(--in)); font-size: 16px; font-weight: 700; line-height: 1.3; color: #f1f4f9; text-transform: none; letter-spacing: 0; white-space: pre-wrap; } html:root .modal.settings h4 > i { flex: none; width: var(--in); font-style: normal; font-size: 15px; }
+html:root .modal.settings .setrow { min-height: 30px; font-size: 14.5px; } html:root .modal.settings .setrow small { font-size: 12.5px; line-height: 1.45; }
+html:root .modal.settings .seg { margin: 0; border-color: transparent; background: rgba(255, 255, 255, .055); }
+html:root .modal.settings button:not(.linkish, .danger, .primary, [role=radio], .seg *) { border-color: transparent; border-radius: 10px; background: var(--press); box-shadow: none; } html:root .modal.settings button:not(.linkish, .danger, .primary, [role=radio], .seg *, :disabled):hover { background: var(--press-on); }
+html:root .modal.settings section > button { min-height: 38px; font-size: 14px; }
+html:root .modal.settings > .row:first-child > button { width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 14px; }
+html:root .modal.settings .aides .aide { border: 0; border-radius: 12px; background: none; box-shadow: none; color: var(--muted); } html:root .modal.settings .aides .aide.on { background: rgba(217, 180, 91, .2); color: #fff; }
+html:root .modal.settings input.mono { border-color: transparent; background: rgba(4, 8, 16, .5); min-height: 34px; box-sizing: border-box; border-radius: 10px; }
+html:root .modal.settings .skinpick { margin: 0; padding: 0; border: 0; background: none; }
+html:root .modal.settings > .linkish { align-self: flex-start; margin: 14px 0 5px; }
+@media (max-width: 380px) { html:root .modal.settings { padding-inline: 14px; --in: 25px; } }
+
+/* ---- battles: the field, and beside it (on a phone under it) the same sheet ---- */
+html:root .bscreen button:not(.primary, .danger, .linkish, .stone) { border-color: transparent; box-shadow: none; border-radius: 10px; } html:root .bscreen :is(.wego-side, .wego-play, .bhead, .bcenter:not(.wide)) button:not(.primary, .danger, .linkish, .stone, .on) { background: var(--press); } html:root .bscreen :is(.wego-side, .wego-play, .bhead, .bcenter:not(.wide)) button:not(.primary, .danger, .linkish, .stone, .on, :disabled):hover { background: var(--press-on); }
+html:root .bscreen button.danger { border-color: transparent; border-radius: 10px; background: rgba(214, 74, 62, .24); color: #ffb5aa; box-shadow: none; } html:root .bscreen button.danger:hover:not(:disabled) { background: rgba(214, 74, 62, .38); }
+html:root .bscreen :is(.wego-btns, .sky-level, .film-rounds) button.on { outline: 0; background: rgba(217, 180, 91, .28); color: #ffe3ab; } html:root .bscreen .wego-btns { gap: 6px; } html:root .bscreen .wego-btns button { min-height: 38px; font-size: 13px; }
+/* what lies over the field keeps a ground, for it is read against sand, sea and sky, but no frame */
+html:root .bscreen :is(.wego-top, .wego-play, .bfield-info, .bfield-sky, .terrkey, .wego-terrain, .wego-over) { border-color: transparent; box-shadow: 0 2px 10px rgba(2, 6, 16, .35); border-radius: 12px; }
+html:root .bscreen .wego-top .wego-clock, html:root .bscreen .wego-sat { padding: 0; border-radius: 0; background: none; } html:root .bscreen .wego-top .wego-clock { font-weight: 700; }
+/* the side: parts with a hair line between them */
+html:root .bscreen .wego-side { gap: 0; padding-inline: 2px; } html:root .bscreen .wego-side > * { flex: none; margin: 0; } html:root .bscreen .wego-side > :is(.muted, button) { margin: 10px 0; }
+html:root .bscreen .wego-side > .wego-ready { padding-bottom: 13px; } html:root .bscreen .wego-ready button.primary { border-radius: 12px; }
+html:root .bscreen .wego-side > .filmbar { padding: 4px 0 13px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root .bscreen .wego-side > :is(.wego-support, .wego-orders, .wego-units, .wego-events) { padding: 13px 0; border: 0; border-top: 1px solid var(--hair); border-radius: 0; background: none; }
+html:root .bscreen .wego-support { padding-left: 25px !important; gap: 8px; } html:root .bscreen .wego-support > :first-child { margin-left: -25px; font-size: 15px; color: #f1f4f9; } html:root .bscreen .wego-support > .row:first-child b { font-size: 15px; }
+html:root .bscreen .rf-kind { padding: 0; background: none; font-size: 12px; }
+html:root .bscreen :is(.wego-scout, .sky-goal) { margin: 0 0 13px; padding: 1px 0 1px 12px; border: 0; border-left: 2px solid #ffb74d; border-radius: 0; background: none; }
+html:root .bscreen .wego-units { gap: 0; padding-block: 5px !important; } html:root .bscreen .wego-unit { padding: 7px 2px; border-radius: 0; background: none; } html:root .bscreen .wego-unit + .wego-unit { border-top: 1px solid var(--hair); }
+html:root .bscreen .wego-unit.sel { outline: 0; background: rgba(217, 180, 91, .18); box-shadow: -2px 0 #d9b45b; }
+html:root .bscreen .wego-events { font-size: 12px; gap: 4px; } html:root .bscreen .wego-events:empty { display: none; }
+/* talks before a battle, and the old board */
+html:root .bscreen .bcenter .section { border: 0; box-shadow: none; background: none; align-items: center; text-align: center; gap: 12px; } html:root .bscreen .bcenter .section h3 { justify-content: center; font-size: 19px; color: #f1f4f9; text-transform: none; letter-spacing: 0; } html:root .bscreen .bcenter .section .row { justify-content: center; } html:root .bscreen .bcenter .section .row button { min-width: 116px; min-height: 42px; }
+html:root .bscreen .bpanel { border-color: var(--hair); } html:root .bscreen .bpanel h3 { font-size: 15px; color: #f1f4f9; } html:root .bscreen .chip { border-color: transparent; background: var(--press); }
+html:root .modal.settings .setrow input[type=range] { flex: 0 1 150px; min-width: 60px; }
+@media (max-width: 380px) { html:root .main > .side .mkt.rel:lang(en) :is(thead, tbody) tr { grid-template-columns: minmax(0, 1fr) 76px 58px; } html:root .main > .side .mkt.rel:lang(en) td:last-child { grid-column: 1 / -1; padding-top: 3px; } html:root .main > .side .mkt.rel:lang(en) tbody tr { padding-block: 6px; } }
+@media (max-height: 480px) and (orientation: landscape) { html:root .bscreen .wego-top { top: 6px; left: 6px; right: auto; max-width: calc(100% - 12px); box-sizing: border-box; padding: 4px 10px; gap: 1px 9px; font-size: 11px; } html:root .bscreen .wego-top * { font-size: 11px; } }
+html:root .bscreen .wego-terrain.up { bottom: 72px; }

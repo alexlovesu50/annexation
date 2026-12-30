@@ -46,7 +46,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
         <div className="row"><h3 className="grow">⚙ {'Game settings'}</h3><button className="small" onClick={onClose} aria-label="Close">✕</button></div>
 
         <section>
-          <h4>🎵 {'Music'}</h4>
+          <h4><i>🎵</i>{'Music'}</h4>
           <label className="setrow">
             <span className="grow">{'Background music'}</span>
             <input type="checkbox" className="switch" checked={p.on} onChange={(e) => setMusic({ on: e.target.checked })} />
@@ -63,14 +63,15 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
         </section>
 
         <section data-notr>
-          <label className={'setrow' + (canFeel() ? '' : ' off')}>
-            <span className="grow"><b>📳 {say(SETTING_TOUCH)}</b><small className="muted">{say(canFeel() ? SETTING_TOUCH_TEXT : SETTING_TOUCH_NONE)}</small></span>
+          <h4><i>📳</i>{say(SETTING_TOUCH)}</h4>
+          <label className={'setrow' + (canFeel() ? '' : ' off')} aria-label={say(SETTING_TOUCH)}>
+            <span className="grow"><small className="muted">{say(canFeel() ? SETTING_TOUCH_TEXT : SETTING_TOUCH_NONE)}</small></span>
             <input type="checkbox" className="switch" checked={touch && canFeel()} disabled={!canFeel()} onChange={(e) => setHaptics(e.target.checked)} />
           </label>
         </section>
 
         <section>
-          <h4>🎨 {'Look'}</h4>
+          <h4><i>🎨</i>{'Look'}</h4>
           <GameColor />
           <Glide className="seg">
             <button className={theme === 'calm' ? 'on' : ''} onClick={() => setTheme('calm')}>{'Calm'}</button>
@@ -84,7 +85,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
         </section>
 
         <section>
-          <h4>🌐 {'Language'}</h4>
+          <h4><i>🌐</i>{'Language'}</h4>
           <Glide className="seg langs">
             {LANGS.map(([l, name]) => <button key={l} lang={l} className={lang === l ? 'on' : ''} onClick={() => lang !== l && setLang(l)} data-notr>{name}</button>)}
           </Glide>
@@ -92,7 +93,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
 
         {onHelp && (
           <section>
-            <h4>❓ {'Help'}</h4>
+            <h4><i>❓</i>{'Help'}</h4>
             <div className="setaide" data-notr><span>{say(O.who)}</span><Aides /></div>
             <label className="setrow" data-notr>
               <span className="grow">{say(SETTING)}<small className="muted">{say(SETTING_TEXT)}</small></span>
@@ -105,14 +106,14 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
 
         {link && (
           <section>
-            <h4>🔗 {'Play on another device'}</h4>
+            <h4><i>🔗</i>{'Play on another device'}</h4>
             <RejoinLink link={link} />
           </section>
         )}
 
         {account && (
           <section>
-            <h4>👤 {'Account'} · <span data-notr>{account.name}</span></h4>
+            <h4><i>👤</i>{'Account'} · <span data-notr>{account.name}</span></h4>
             <OwnBadges p={{ founder: myFounder(), honor: myHonor() }} />
             <DeleteAccount onDone={() => { location.href = location.pathname; }} />
           </section>

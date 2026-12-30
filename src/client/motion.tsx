@@ -234,12 +234,12 @@ export function useGlide<T extends HTMLElement>() {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    el.classList.add('glide');   // before measuring: it makes the row the origin of its buttons' places
     placeGlide(el);
     if (!glideObs.has(el)) {
       const ro = new ResizeObserver(() => placeGlide(el));
       ro.observe(el);
       glideObs.set(el, ro);
-      el.classList.add('glide');
       requestAnimationFrame(() => el.classList.add('glide-ready'));   // no slide on first paint
     }
   });
