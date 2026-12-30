@@ -1,7 +1,7 @@
 // Background music: the game's own songs, and nothing else. "Triumph of Civilization" is the game's theme: one version on the
 // home screen and in the waiting room, the other at a victory. "Quietly, the World Unfolds" lies under the game itself, and
 // "Ah ah ah" under its battles. Each scene may get a song of its own here; scenes that share one play it on without a break.
-// Sound starts only after the player's first click (browsers block autoplay).
+// It is tried as soon as the app opens. A browser that wants a tap first gets one on the opening title (Intro.tsx).
 import { SEAM, reel, type Piece, type Reel } from './song';
 export type Scene = 'home' | 'nation' | 'battle' | 'diplomacy' | 'ending' | 'defeat';
 /** `length`: when the song starts over, in seconds (its last ring and a breath included). `gain`: brings songs to one loudness;
@@ -49,6 +49,7 @@ const listeners = new Set<() => void>();
 function ensure() {
   if (ctx) return;
   ctx = new AudioContext();
+  ctx.addEventListener('statechange', () => listeners.forEach((f) => f()));
   master = ctx.createGain();
   master.gain.value = level();
   master.connect(ctx.destination);
@@ -189,11 +190,9 @@ export function farewell(): Promise<void> {
   if (ctx?.state !== 'running') return Promise.resolve();
   if (master) master.gain.setTargetAtTime(0, ctx.currentTime + 0.35, 0.16);   // the sounds of the land with it
   if (!voice) return Promise.resolve();
-  try { sessionStorage.setItem(CARRY, '1'); } catch { /* the next page waits for a tap */ }
   leave({ out: 0.9, gap: 0, come: 0 });
   return new Promise((done) => setTimeout(done, 850));
 }
-const CARRY = 'annex.sound';
 /** Load the song if needed and switch to it, unless another is wanted by then. */
 async function play(song: Song) {
   if (voice?.song === song) return;
@@ -234,9 +233,11 @@ export function armMusic() {
   window.addEventListener('pagehide', still);
   window.addEventListener('pageshow', back);
   document.addEventListener('freeze', still);
-  // back from a game: most browsers let the sound go on without another tap
-  try { if (!sessionStorage.getItem(CARRY)) return; sessionStorage.removeItem(CARRY); } catch { return; }
-  if (prefs.on) { ensure(); setTimeout(() => { if (ctx?.state === 'running' && !voice) void begin(); }, 400); }
 }
+/** The app opens: play at once where the browser allows it (installed, often visited, or back from a game). Where it does
+ *  not, the song lies ready and rises out of silence with the first tap. */
+export function openMusic() { if (prefs.on) void begin().catch(() => { /* no sound on this device */ }); }
+/** The song is ready to be heard and only a tap is missing. */
+export const awaitsTap = () => prefs.on && !!ctx && ctx.state !== 'running';
 /** For checking from the console: what is playing and queued. */
 (window as unknown as { __music: () => unknown }).__music = () => ({ song: voice?.song.file, wanted: wanted.file, state: ctx?.state, loaded: [...reels.keys()], at: voice && +((ctx?.currentTime ?? 0) - ([...voice.rounds].reverse().find((x) => x <= ctx!.currentTime) ?? 0)).toFixed(1), ahead: voice && +(voice.end - ctx!.currentTime).toFixed(1), pieces: voice?.playing.size ?? 0, on: prefs.on, vol: prefs.vol });

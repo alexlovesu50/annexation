@@ -649,6 +649,7 @@ button.danger { background: #b91c1c; color: #fff; }
 .intro { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden; cursor: pointer;
   background: radial-gradient(90% 30% at 50% 22%, #0e1424 0%, #05070d 100%) #05070d; transition: opacity .45s ease; }
 .intro.leaving { opacity: 0; }
+.intro.waits { transition-duration: 1.1s; }
 .intro:not(.go), .intro:not(.go) * { animation-play-state: paused !important; }
 .intro-earth { position: absolute; left: 50%; bottom: 0; width: max(100vw, 150vh); aspect-ratio: 1600 / 460; pointer-events: none;
   background: #05070d url(/assets/earth/horizon.jpg) center top / 100% 100% no-repeat;
@@ -661,10 +662,15 @@ button.danger { background: #b91c1c; color: #fff; }
   color: #e9edf5; will-change: transform, opacity; animation: introRise .9s ease-out .45s both; }
 .intro-tag { margin: 0; color: #8d9ab0; font: 600 clamp(11px, 2.8vw, 13px)/1 Inter, sans-serif; letter-spacing: .2em;
   animation: introFade .8s ease-out .9s both; }
+.intro-begin { position: absolute; top: calc(100% + clamp(22px, 6vh, 52px)); left: 50%; translate: -50% 0; min-height: 44px; padding: 0 20px; white-space: nowrap;
+  background: none !important; border: 0; box-shadow: none; color: #f2f5fb; font: 600 clamp(15px, 4vw, 18px)/1 Inter, sans-serif; letter-spacing: .06em;
+  animation: introFade .9s ease-out both, introBreath 3.6s ease-in-out .9s infinite; }
+@keyframes introBreath { 0%, 100% { opacity: .9; } 50% { opacity: .5; } }
 @keyframes introEarth { from { opacity: 0; transform: translate(-50%, 6%); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes introRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes introFade { from { opacity: 0; } to { opacity: .9; } }
 .intro.reduced *, .intro.reduced .intro-earth { animation-duration: .01s !important; animation-delay: 0s !important; }
+.intro.reduced .intro-begin { animation: none !important; }
 .title-emblem { vertical-align: -8px; margin-right: 10px; filter: drop-shadow(0 0 6px rgba(167,139,250,.7)); }
 
 /* ---------- charts (charts.tsx) ---------- */

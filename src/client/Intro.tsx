@@ -1,32 +1,49 @@
 // Opening title: the emblem and the name over the night side of the Earth, seen from orbit
 // (a pre-baked picture, public/assets/earth/horizon.jpg). Little motion: a few fades and slow drifts,
-// transforms and opacity only, so phones stay smooth. A tap skips it; reduced-motion shortens it.
-import { useEffect, useState } from 'react';
+// transforms and opacity only, so phones stay smooth. A tap skips it; reduced-motion shortens it. Where the browser keeps
+// the music silent until someone touches the page, the title waits for that touch, and the theme rises as it opens.
+import { useEffect, useRef, useState } from 'react';
+import { say, type M } from './guide/say';
+import { awaitsTap, onMusic, openMusic } from './music';
 
-export function Intro({ onDone }: { onDone: () => void }) {
+const TAP: M = ['Tap to begin', '화면을 눌러 시작', 'Коснитесь, чтобы начать', '轻触屏幕开始'], CLICK: M = ['Click to begin', '화면을 눌러 시작', 'Нажмите, чтобы начать', '点击屏幕开始'];
+const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/** `playing`: the page was opened straight into a running game, which is not kept waiting. */
+export function Intro({ onDone, playing }: { onDone: () => void; playing: boolean }) {
+  const busy = useRef(playing); busy.current = playing;
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const total = reduced ? 1000 : 2800;
   const [leaving, setLeaving] = useState(false);
   const [go, setGo] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const gone = useRef(false);
+  const leave = (ms: number) => { if (gone.current) return; gone.current = true; setLeaving(true); setTimeout(onDone, ms); };
   useEffect(() => {
     // start once the first frame is on screen, so the app's start-up work does not eat the opening frames
-    let a: ReturnType<typeof setTimeout> | undefined, b: ReturnType<typeof setTimeout> | undefined;
+    let a: ReturnType<typeof setTimeout> | undefined;
     let r2 = 0;
     const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => {
-      setGo(true);
-      a = setTimeout(() => setLeaving(true), total - 450);
-      b = setTimeout(onDone, total);
+      setGo(true); openMusic();
+      a = setTimeout(() => { if (awaitsTap() && !busy.current) setWaiting(true); else leave(450); }, total - 450);
     }); });
-    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(a); clearTimeout(b); };
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(a); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const skip = () => { if (!leaving) { setLeaving(true); setTimeout(onDone, 380); } };
+  const skip = () => leave(waiting ? 1100 : 380);
+  useEffect(() => {
+    if (!waiting) return;
+    const off = onMusic(() => { if (!awaitsTap()) leave(1100); });   // the sound came by itself after all
+    window.addEventListener('keydown', skip);
+    return () => { off(); window.removeEventListener('keydown', skip); };
+  }, [waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={'intro' + (go ? ' go' : '') + (leaving ? ' leaving' : '') + (reduced ? ' reduced' : '')} onClick={skip} role="presentation">
+    <div className={'intro' + (go ? ' go' : '') + (leaving ? ' leaving' : '') + (waiting ? ' waits' : '') + (reduced ? ' reduced' : '')} onClick={skip} role="presentation">
       <div className="intro-earth" />
       <div className="intro-stage">
         <Emblem className="intro-emblem" />
         <h1 className="intro-title">ANNEXATION</h1>
         <p className="intro-tag" data-notr>v{__APP_VERSION__}</p>
+        {waiting && <button type="button" className="intro-begin" data-notr>{say(touch ? TAP : CLICK)}</button>}
       </div>
     </div>
   );

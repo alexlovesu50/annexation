@@ -56,7 +56,7 @@ export function App() {
       <ToastStack />
       <TipLayer />
       <WhyDisabled />
-      {intro && <Intro onDone={() => setIntro(false)} />}
+      {intro && <Intro playing={playing} onDone={() => setIntro(false)} />}
     </>
   );
 }
