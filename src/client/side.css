@@ -232,3 +232,16 @@ html .side .sidebody button.small.rn-go, html.calm .side button.small.rn-go { di
 .fest { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 8px 0; } .fest > b { font-size: 14px; color: #f1f4f9; } .fest > small { grid-column: 1 / 3; font-size: 12.5px; line-height: 1.45; }
 .dumps { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; } .dumps button { display: inline-flex; align-items: center; gap: 7px; }
 .lab-rushed { color: #e7c879; font-size: 12px; } .side .sidebody button.small.lab-rush { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; flex: none; }
+
+/* the spies' desk: ideas, what is being prepared, the operations as rows that open, and our own guards */
+:is(.ideas, .plans) ul { list-style: none; margin: 2px 0 0; padding: 0; } :is(.ideas, .plans) li + li { border-top: 1px solid var(--hair); }
+.rn-go small, .plans small, .ophead small, .guards small, .cyberrow small { display: block; font-size: 12.5px; font-weight: 400; line-height: 1.45; color: #aab5c5; } .ideas .rn-go b { font-size: 14px; }
+.plans li { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 9px 0; } .plans li b { font-size: 14px; } .plans .grow { flex: 1 1 190px; min-width: 0; } .plans li button { flex: none; }
+.oprow { border-top: 1px solid var(--hair); } .oprow:first-child { border-top: 0; }
+html .side .sidebody .oprow button.ophead { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 7px 0; border: 0; border-radius: 0; background: none !important; box-shadow: none !important; text-align: left; color: inherit; font-weight: 400; } .ophead b { font-size: 14px; color: #eef2f8; } .ophead i { font-style: normal; font-size: 11px; color: var(--muted); } .opch { font-variant-numeric: tabular-nums; }
+.oprow.shut .ophead :is(b, .opch) { color: #97a3b4; } .oprow.shut .opch { visibility: hidden; }
+.opbody { padding: 0 0 12px; } .opbody p { margin: 7px 0 0; font-size: 13px; line-height: 1.45; } .opbody .seg { margin-top: 2px; }
+.opbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 7px; margin-top: 10px; } .opbtns button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 8px; min-height: 48px; padding: 7px 8px; } .opbtns small { flex-basis: 100%; order: 3; font-size: 12px; font-weight: 400; color: #c3ccd9; }
+.guard > p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; } .guards { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 8px 0; } .guards button { display: block; text-align: left; padding: 8px 10px; min-height: 52px; } .guards b { font-size: 13.5px; } .guards small { font-size: 12px; white-space: normal; }
+.cyberrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; } .cyberrow b { font-size: 14px; }
+.guard > p.eyed { color: #f0c069; font-weight: 600; }

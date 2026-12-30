@@ -28,7 +28,7 @@ export const TECH: TechNode[] = [
   { id: 'scientific_method', name: 'Scientific Method', requires: [], cost: { dev: 12 }, effect: 'One more laboratory, and research succeeds more often.' },
   { id: 'electromagnetism', name: 'Electromagnetism', requires: [], cost: { dev: 10, iron: 1 }, effect: 'Foundation of electronics: leads to radio and computing.' },
   { id: 'radio', name: 'Radio', requires: ['electromagnetism'], cost: { dev: 12, iron: 2 }, effect: 'Radar sites detect 10% better. Leads to better radars, jamming and broadcasting.' },
-  { id: 'computing', name: 'Computing', requires: ['electromagnetism'], cost: { dev: 18, iron: 2 }, effect: 'All research costs 10% less money.' },
+  { id: 'computing', name: 'Computing', requires: ['electromagnetism'], cost: { dev: 18, iron: 2 }, effect: 'All research costs 10% less money. One more spy operation a turn, and cyber attacks.' },
   { id: 'power_grid', name: 'Power Grid', requires: ['electromagnetism', 'industrialization'], cost: { dev: 14, iron: 3 }, effect: 'Thermal power plants get 3 energy from each oil instead of 2.5.' },
   { id: 'renewable_energy', name: 'Renewable Energy', requires: ['power_grid'], cost: { dev: 20, iron: 3 }, effect: 'Build solar and wind farms (energy without fuel, less in bad weather). Your nation pollutes 60% less; money income +5%.' },
   { id: 'enrichment', name: 'Uranium Enrichment', requires: ['electromagnetism', 'metallurgy'], cost: ENRICH_TECH_COSTS[0], effect: 'Build enrichment centers: uranium for power plants, nuclear tests and warheads. Cheaper once other nations know how.' },

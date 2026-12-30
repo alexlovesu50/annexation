@@ -275,3 +275,17 @@ function rawProgress(s: GameState, p: Player) {
   // a chosen path closes the roads that are not its own
   return p.path ? [...ownRoad, ...list.filter((v) => PATHS[p.path!].roads.includes(v.id))] : list;
 }
+
+export type Road = 'military' | 'econ' | 'culture' | 'diplo' | 'science' | 'sphere' | 'hub' | 'endure';
+/** The rival whose victory is being counted down, furthest first (or one about to reach the scientific one). */
+export function nearWin(s: GameState, me: string): { id: string; road: Road; held: number } | null {
+  const t = s.victoryTrack, found: { id: string; road: Road; held: number }[] = [];
+  for (const [k, n] of Object.entries(t?.hold ?? {})) if (n > 0) { const i = k.lastIndexOf(':'); found.push({ id: k.slice(0, i), road: k.slice(i + 1) as Road, held: n }); }
+  for (const [id, n] of Object.entries(t?.econ ?? {})) if (n > 0) found.push({ id, road: 'econ', held: n });
+  const live = (id: string) => id !== me && s.players.some((x) => x.id === id && x.alive && !x.isIndependent);
+  const best = found.filter((x) => live(x.id)).sort((a, b) => b.held - a.held)[0];
+  if (best) return best;
+  const wise = s.players.filter((x) => live(x.id) && techCount(x) >= TECH_WIN - 3 && (!x.path || PATHS[x.path].roads.includes('science'))).sort((a, b) => techCount(b) - techCount(a))[0];
+  return wise ? { id: wise.id, road: 'science', held: 0 } : null;
+}
+

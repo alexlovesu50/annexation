@@ -48,7 +48,7 @@ describe('losing an election', () => {
       let moved = false;
       for (const p of s.players) {
         const a = botAction(s, p.id); if (!a) continue;
-        if (p.id === 'p1') expect(['fireMissile', 'launchAsat', 'spyOp', 'signTreaty', 'proposeTreaty', 'renounceTreaty', 'choosePath', 'speech', 'pledge', 'fileCase', 'propose']).not.toContain(a.t);
+        if (p.id === 'p1') expect(['fireMissile', 'launchAsat', 'spyOp', 'prepareOp', 'runOp', 'signTreaty', 'proposeTreaty', 'renounceTreaty', 'choosePath', 'speech', 'pledge', 'fileCase', 'propose']).not.toContain(a.t);
         let r = applyAction(s, p.id, a);
         if (!r.ok) { const f = botFallback(s, p.id); if (f) r = applyAction(s, p.id, f); }
         if (r.ok) { s = r.state; moved = true; break; }

@@ -3,7 +3,7 @@
 import type { ChatMsg } from '../shared/types';
 import type { IconName } from './ui-icons';
 
-export type Place = 'command' | 'nation' | 'military' | 'economy' | 'science' | 'assembly' | 'trade';
+export type Place = 'command' | 'nation' | 'military' | 'intel' | 'economy' | 'science' | 'assembly' | 'trade';
 /** What a notice is about: it gives its card a sign, a word and a colour (NoticeCenter.tsx). */
 export type Kind = 'war' | 'nuclear' | 'trade' | 'economy' | 'science' | 'assembly' | 'diplomacy' | 'victory' | 'nation';
 export interface Notice {
@@ -33,6 +33,8 @@ function placeOf(t: string): { tab: Place; el?: string } | null {
   if (/^Upkeep due/.test(t)) return { tab: 'command', el: '.section.upkeepdue' };
   if (/^(💸|🔌|🏦)|^A bond of/.test(t)) return { tab: 'economy' };
   if (/^Combat supplies|^🛡 Your ally|friendly access/.test(t)) return { tab: 'military' };
+  if (/^🕵 .+ uncovered our/.test(t)) return { tab: 'intel' };
+  if (t.startsWith('🕵')) return { tab: 'intel', el: '.section.guard' };
   if (/^(⚠|🛑)/.test(t)) return { tab: 'nation', el: '.section.roads' };
   if (t.startsWith('🧭')) return { tab: 'nation' };
   if (/^📣/.test(t)) return { tab: 'assembly' };
@@ -49,7 +51,7 @@ const KINDS: [RegExp, Kind, IconName][] = [
   [/^🌾/, 'economy', 'grain'], [/^🔌/, 'economy', 'power'], [/^Upkeep due/, 'economy', 'upkeep'], [/^(💸|🏦)|^A bond of/, 'economy', 'bank'],
   [/^⚖/, 'assembly', 'court'], [/^🗳/, 'assembly', 'vote'], [/^🏛/, 'assembly', 'globe'],
   [/^📜/, 'diplomacy', 'log'], [/^(📣|📡)/, 'diplomacy', 'mic'], [/^🏳/, 'diplomacy', 'flag'], [/^(🤝|🕊)|[Nn]egotiation/, 'diplomacy', 'chat'],
-  [/^(🏆|⚠|🛑)/, 'victory', 'trophy'], [/^🧭/, 'nation', 'compass'],
+  [/^🕵/, 'war', 'eye'], [/^(🏆|⚠|🛑)/, 'victory', 'trophy'], [/^🧭/, 'nation', 'compass'],
 ];
 const kindOf = (t: string): { kind: Kind; icon: IconName } => { const k = KINDS.find(([re]) => re.test(t)); return k ? { kind: k[1], icon: k[2] } : { kind: 'nation', icon: 'nation' }; };
 /** Written to one nation, but already counted on the tab as something to answer. */

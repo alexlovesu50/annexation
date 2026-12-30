@@ -347,15 +347,25 @@ export interface Leader {
 }
 export type SpyOp = 'network' | 'watch' | 'steal_tech' | 'hinder' | 'sabotage' | 'meddle' | 'cyber_bank' | 'cyber_grid' | 'cyber_air';
 /** What an operation brought home, kept for the intelligence tab. */
-export interface SpyFinding { tech?: string; tile?: number; src?: 'oil' | 'iron'; n?: number; units?: Partial<Record<UnitType, number>>; where?: [tile: number, units: number][] }
+export interface SpyFinding { tech?: string; tile?: number; src?: 'oil' | 'iron'; n?: number; k?: number; units?: Partial<Record<UnitType, number>>; where?: [tile: number, units: number][] }
+/** How an operation is carried out: how much it does against how easily it is traced. */
+export type SpyStyle = 'quiet' | 'normal' | 'bold';
+/** What a nation's guards can stand watch over, one at a time. */
+export type GuardPlace = 'labs' | 'industry' | 'banks' | 'state';
+/** An operation being prepared: every turn it waits it is likelier to work, and may be noticed. */
+export interface SpyPlan { id: string; op: SpyOp; target: string; since: number; style: SpyStyle }
 export interface Intel {
   nets: Record<string, number>;      // agent network in each nation, 0-3
   cyber: number;                      // cyber defence level 0-3
-  ops?: { turn: number; op: SpyOp; target: string; ok: boolean; caught: boolean; by?: string; got?: SpyFinding }[];
+  ops?: { turn: number; op: SpyOp; target: string; ok: boolean; caught: boolean; by?: string; got?: SpyFinding; style?: SpyStyle; foiled?: boolean }[]; // foiled: uncovered while it was prepared
   opsTurn?: number; opsCount?: number;
   watch?: Record<string, number>;     // nation -> last turn we see its forces
-  gridDown?: boolean;                 // power grid hit: next income is lower
+  plans?: SpyPlan[];
+  guard?: { place: GuardPlace; turn: number };
+  hints?: { turn: number; place: GuardPlace }[];   // signs that somebody prepares something against us
+  gridDown?: boolean | number;                 // power grid hit: next income is lower
   sabotaged?: number;                 // last turn its rockets are less likely to work
+  sabCut?: number;                    // how much less likely
   airDown?: number;                   // turn its radars are blinded
 }
 export type CrisisKind = 'oil_shock' | 'financial_crisis' | 'earthquake' | 'breakthrough' | 'refugees' | 'drought'
@@ -776,7 +786,11 @@ export type Action =
   | { t: 'stateVisit'; nation: string }
   | { t: 'pledge'; kind: PledgeKind }
   | { t: 'setTariff'; nation: string; rate: number }
-  | { t: 'spyOp'; nation: string; op: SpyOp }
+  | { t: 'spyOp'; nation: string; op: SpyOp; style?: SpyStyle }
+  | { t: 'prepareOp'; nation: string; op: SpyOp; style?: SpyStyle }
+  | { t: 'runOp'; id: string }
+  | { t: 'dropOp'; id: string }
+  | { t: 'guard'; place: GuardPlace }
   | { t: 'cyberDefense' }
   | { t: 'buildPlant'; kind: PlantKind }
   | { t: 'setEnergy'; reserveTurns: number; sell: boolean }

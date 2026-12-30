@@ -13,11 +13,12 @@ import { foodNeed, foodReserveTarget } from '../../shared/engine/food';
 import { oilPlan } from '../../shared/engine/energy';
 import { activeHumans } from '../../shared/engine/helpers';
 import { holdOf, victoryProgress } from '../../shared/engine/victory';
+import { OPS } from '../../shared/engine/intel';
 import { alliesOf, relationOf } from '../../shared/engine/worldrules';
 import { placeName, t as tr } from '../i18n';
 import { bare, say, type M, type Vars } from './say';
 
-export interface Go { tab: 'command' | 'nation' | 'military' | 'economy' | 'science' | 'assembly' | 'trade' | 'chat'; el?: string; econ?: 'treasury' | 'taxes' | 'bank' | 'markets' | 'energy'; tile?: number }
+export interface Go { tab: 'command' | 'nation' | 'military' | 'intel' | 'economy' | 'science' | 'assembly' | 'trade' | 'chat'; el?: string; econ?: 'treasury' | 'taxes' | 'bank' | 'markets' | 'energy'; tile?: number }
 /** `key`: what a standing item is about. Said again unchanged, it steps back (see `quieten`). */
 export interface Item { id: string; key?: string; icon: string; tone: 'bad' | 'warn' | 'good' | 'info'; w: number; text: string; why?: string; tip?: string; go?: Go }
 
@@ -156,6 +157,9 @@ export const T = {
   referendum: ['{a} asks for a referendum in {p}.', '{a} 쪽에서 {p} 주민투표를 요구해요.', '{a} требует референдума: {p}.', '{a} 要求在 {p} 举行公投。'],
   rival: ['{a} is {n}% of the way to: {v}.', '{a}: {v}까지 {n}% 왔어요.', '{a}: {v}, пройдено {n}%.', '{a} 距离{v}已完成 {n}%。'],
   rivalHold: ['{a} has reached: {v}. {n} turns left to stop it.', '{a}: {v} 조건을 채웠어요. 막을 시간은 {n}턴이에요.', '{a} достигает цели: {v}. Осталось ходов: {n}.', '{a} 已达成{v}条件，仅剩 {n} 回合可以阻止。'],
+  spied: ['Somebody has an eye on us.', '누군가 우리를 노리고 있어요.', 'Кто-то к нам присматривается.', '有人盯上了我们。'],
+  spiedTip: ['Put guards on that place.', '노리는 곳에 방첩 요원을 세우세요.', 'Поставьте туда охрану.', '在该处部署守卫。'],
+  opReady: ['A prepared operation is ready: {n}.', '준비한 작전을 실행할 수 있어요: {n}', 'Операция подготовлена: {n}.', '准备的行动已就绪：{n}。'],
   rivalTip: ['Roads to victory lists how to stop it.', '"승리로 가는 길"에 막을 방법이 나와 있어요.', 'В разделе «Пути к победе» показано, как помешать.', '“胜利之路”中列有阻止办法。'],
   rivalPath: ['{a} chose its national path: {v}.', '{a}: 국가 노선으로 {v}을(를) 골랐어요.', '{a} выбирает путь страны: {v}.', '{a} 选择了国家道路：{v}。'],
   nuked: ['{a} used a nuclear weapon against us.', '{a}의 핵 공격을 받았어요.', '{a} применяет против нас ядерное оружие.', '{a} 对我国使用了核武器。'],
@@ -231,6 +235,11 @@ export function briefing(s: GameState, p: Player): Item[] {
   const due = (p.fin?.bonds ?? []).filter((x) => x.due <= s.turn + 1).reduce((a, x) => a + x.amount, 0);
   if (due > p.res.dev) add('bonds', '💸', 'bad', 82, T.bondDue, { n: Math.round(due * 10) / 10, m: Math.round(p.res.dev * 10) / 10 }, { tip: FIX.debt.tip, go: FIX.debt.go });
   else if (s.turn > 3 && p.fin && p.fin.gdp > 0 && p.res.dev > 2 * nominalGdp(p) && p.path !== 'trade') add('idle', '💰', 'info', 32, T.idle, undefined, { tip: T.idleTip, go: { tab: 'economy', econ: 'treasury' }, key: 'idle' });
+
+  // ---- spies
+  if (p.intel?.hints?.some((h) => h.turn === s.turn)) add('spied', '🕵', 'warn', 72, T.spied, undefined, { tip: T.spiedTip, go: { tab: 'intel', el: '.section.guard' }, key: String(s.turn) });
+  const ripe = p.intel?.plans?.find((x) => s.turn - x.since >= 1);
+  if (ripe) add('opready', '🕵', 'info', 57, T.opReady, { n: tr(OPS[ripe.op].name) }, { go: { tab: 'intel', el: '.section.plans' }, key: ripe.id + (s.turn - ripe.since) });
 
   // ---- the world
   for (const o of others) for (const v of victoryProgress(s, o)) {

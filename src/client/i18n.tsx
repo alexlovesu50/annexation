@@ -158,6 +158,8 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^(.+) stood down its mobilisation\.$/, (_, a) => `${a}이(가) 동원령을 해제했어요.`],
   [/^(.+) set its borders to (\w+) immigration\.$/, (_, a, p) => `${a}이(가) 이민 정책을 '${p === 'open' ? '개방' : p === 'closed' ? '폐쇄' : '관리'}'로 바꿨어요.`],
   [/^🚢 (.+) (raised|cut) its tariff on (.+) to (\d+)%\.$/, (_, a, d, b, n) => `🚢 ${a}이(가) ${b}에 대한 관세를 ${n}%로 ${d === 'raised' ? '올렸어요' : '내렸어요'}.`],
+  [/^🕵 (.+) uncovered our operation while it was being prepared \((.+)\)\.$/, (_, a, o) => `🕵 ${a}이(가) 우리가 준비하던 작전을 알아냈어요(${tr(o.charAt(0).toUpperCase() + o.slice(1))}).`],
+  [/^🕵 We uncovered an operation of (.+) before it began \((.+)\)\.$/, (_, a, o) => `🕵 ${a}의 작전을 시작 전에 알아냈어요(${tr(o.charAt(0).toUpperCase() + o.slice(1))}).`],
   [/^🕵 (.+) caught (.+) (spying|behind a cyber attack) \((.+)\)\.$/, (_, a, b, k, o) => `🕵 ${a}이(가) ${b}의 ${k === 'spying' ? '첩보 활동' : '사이버 공격'}을 적발했어요(${tr(o.charAt(0).toUpperCase() + o.slice(1))}).`],
   [/^💻 (.+) was hit by a cyber attack \((.+)\)\. Nobody claimed it\.$/, (_, a, o) => `💻 ${a}이(가) 사이버 공격을 받았어요(${tr(o.charAt(0).toUpperCase() + o.slice(1))}). 배후는 밝혀지지 않았어요.`],
   [/^🛡 (.+) strengthened its cyber defence \(level (\d)\)\.$/, (_, a, n) => `🛡 ${a}이(가) 사이버 방어를 강화했어요(${n}단계).`],

@@ -2,25 +2,13 @@
 import { cultureLeader, dumpOf, festivalOf } from '../engine/comeback';
 import { debtOf, finOf, issuable, nominalGdp, yieldQuote } from '../engine/finance';
 import { canPay, money, priceOf } from '../engine/helpers';
-import { OPS, opBlock } from '../engine/intel';
-import { CULTURE_LEAD, TECH_WIN } from '../engine/victory';
+import { OPS, canPrepare, opBlock } from '../engine/intel';
+import { CULTURE_LEAD, holdOf, nearWin } from '../engine/victory';
 import { alliesOf } from '../engine/worldrules';
 import { TECH, canResearch, researchCost, researchSlots, techCount } from '../tech';
-import { PATHS } from '../paths';
 import type { Action, GameState, Player, SpyOp } from '../types';
 
-export type Road = 'military' | 'econ' | 'culture' | 'diplo' | 'science' | 'sphere' | 'hub' | 'endure';
-/** The rival whose victory is being counted down, furthest first (or one about to reach the scientific one). */
-export function nearWin(s: GameState, me: string): { id: string; road: Road; held: number } | null {
-  const t = s.victoryTrack, found: { id: string; road: Road; held: number }[] = [];
-  for (const [k, n] of Object.entries(t?.hold ?? {})) if (n > 0) { const i = k.lastIndexOf(':'); found.push({ id: k.slice(0, i), road: k.slice(i + 1) as Road, held: n }); }
-  for (const [id, n] of Object.entries(t?.econ ?? {})) if (n > 0) found.push({ id, road: 'econ', held: n });
-  const live = (id: string) => id !== me && s.players.some((x) => x.id === id && x.alive && !x.isIndependent);
-  const best = found.filter((x) => live(x.id)).sort((a, b) => b.held - a.held)[0];
-  if (best) return best;
-  const wise = s.players.filter((x) => live(x.id) && techCount(x) >= TECH_WIN - 3 && (!x.path || PATHS[x.path].roads.includes('science'))).sort((a, b) => techCount(b) - techCount(a))[0];
-  return wise ? { id: wise.id, road: 'science', held: 0 } : null;
-}
+export { nearWin, type Road } from '../engine/victory';
 
 /** Money for the race: new debt once a turn, as long as lenders are not asking the earth. */
 function borrow(s: GameState, p: Player, need: number): Action | null {
@@ -39,11 +27,15 @@ export function comebackAction(s: GameState, p: Player): Action | null {
   const near = nearWin(s, p.id);
   if (!near) return null;
   const o = s.players.find((x) => x.id === near.id)!, px = priceOf(p), friend = alliesOf(s, p.id).includes(o.id);
+  // time to prepare while the count is young; in its last turns everything is thrown in, boldly
+  const last = holdOf(near.road) - near.held <= 2;
   const spy = (ops: SpyOp[]): Action | null => {
     if (friend) return null;
     for (const op of ops) {
-      if (op === 'network' && (p.intel?.nets[o.id] ?? 0) >= 1) continue;
-      if (!opBlock(s, p, o, op) && p.res.dev >= OPS[op].dev * px + 5) return { t: 'spyOp', nation: o.id, op };
+      if (op === 'network' && (p.intel?.nets[o.id] ?? 0) >= 2) continue;
+      if (p.intel?.plans?.some((x) => x.op === op && x.target === o.id)) continue;
+      const later = !last && canPrepare(op);
+      if (!opBlock(s, p, o, op, later ? 'prepare' : null) && p.res.dev >= OPS[op].dev * px + 5) return later ? { t: 'prepareOp', nation: o.id, op, style: near.held ? 'bold' : 'normal' } : { t: 'spyOp', nation: o.id, op, style: last ? 'bold' : 'normal' };
     }
     return null;
   };

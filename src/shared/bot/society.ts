@@ -1,15 +1,16 @@
 // Bots and society: borders, the press, mobilisation, tariffs (tit for tat), and spies against their rivals.
-import { DIPLO, diploMarks } from '../engine/victory';
+import { DIPLO, diploMarks, nearWin } from '../engine/victory';
 import { irradiated } from '../engine/blast';
 import { has } from '../tech';
 import type { Action, GameState, MigrationPolicy, Player, PlantKind, PledgeKind, SpeechTheme } from '../types';
 import { PLANTS, capacityOf, oilPlan, energyDemand, energyOf } from '../engine/energy';
 import { activeHumans, priceOf } from '../engine/helpers';
-import { inForce, relationOf } from '../engine/worldrules';
+import { alliesOf, inForce, relationOf } from '../engine/worldrules';
 import { ownedEnrichment } from '../engine/economy';
 import { canPay, contested, ownCities, unfriendlyOwners, withinCapitalReach } from '../engine/helpers';
 import { ENRICHMENT_COST } from '../data';
-import { OPS, cyberCost, opBlock } from '../engine/intel';
+import { OPS, cyberCost, opBlock, prepOf } from '../engine/intel';
+import { affordable, fighting, spyIdeas } from '../spyideas';
 import { tariffOn } from '../engine/trade';
 import { VISIT_COST, moods, pledgeBlock, speechBlock, visitBlock, wanted } from '../engine/leader';
 
@@ -82,15 +83,30 @@ export function societyAction(s: GameState, p: Player): Action | null {
   const i = p.intel;
   if (has(p, 'computing') && (i?.cyber ?? 0) < (i?.ops?.some((x) => x.by) ? 2 : 1) && dev >= cyberCost(i?.cyber ?? 0).dev * k + 20 && p.res.iron >= 3)
     return { t: 'cyberDefense' };
-  if ((i?.opsTurn === s.turn ? i.opsCount ?? 0 : 0) >= 1 || dev < 25 * k || p.ousted) return null;
+  if (p.ousted) return null;
+  const spies = spyAction(s, p);
+  if (spies) return spies;
+  if ((i?.opsTurn === s.turn ? i.opsCount ?? 0 : 0) + (i?.plans?.filter((x) => x.since === s.turn).length ?? 0) >= 1 || dev < 25 * k) return null;
   const rival = [...others].sort((a, b) => relationOf(s, p.id, a.id) - relationOf(s, p.id, b.id))[0];
   if (!rival || relationOf(s, p.id, rival.id) > -10) return null;
-  const atWar = s.battles.some((b) => (b.attacker === p.id && b.defender === rival.id) || (b.attacker === rival.id && b.defender === p.id));
-  const plan = atWar ? ['cyber_grid', 'watch', 'network'] as const
-    : (rival.research?.length ?? 0) > (p.research?.length ?? 0) ? ['network', 'steal_tech'] as const : ['network'] as const;
-  for (const op of plan) {
-    if (op === 'network' && (i?.nets[rival.id] ?? 0) >= 1 && plan.length > 1 && !atWar) continue;
-    if (!opBlock(s, p, rival, op) && dev >= OPS[op].dev * k + 15) return { t: 'spyOp', nation: rival.id, op };
+  // against the nation it likes least: at once in war, well prepared in peace; the bold temperaments work boldly
+  const war = fighting(s, p.id, rival.id), idea = affordable(s, p, spyIdeas(s, p).filter((x) => x.nation === rival.id && (x.why !== 'more' || war)), 15, !war);
+  if (!idea) return null;
+  const how = idea.op === 'network' ? undefined : p.botStyle === 'dictator' || p.botStyle === 'expansionist' ? 'bold' as const : p.botStyle === 'neutral' || p.botStyle === 'merchant' ? 'quiet' as const : 'normal' as const;
+  return idea.op === 'network' || war ? { t: 'spyOp', nation: idea.nation, op: idea.op, style: how } : { t: 'prepareOp', nation: idea.nation, op: idea.op, style: how };
+}
+/** What is prepared is carried out when it is as good as it gets, or sooner when a rival is about to win; and the guards go
+ *  where somebody was noticed, else to what this nation has most to lose. */
+function spyAction(s: GameState, p: Player): Action | null {
+  const i = p.intel, near = nearWin(s, p.id);
+  for (const x of i?.plans ?? []) {
+    const t = s.players.find((q) => q.id === x.target);
+    if (!t?.alive || alliesOf(s, p.id).includes(x.target)) return { t: 'dropOp', id: x.id };
+    if ((i!.nets[t.id] ?? 0) < OPS[x.op].net) return { t: 'dropOp', id: x.id };   // its agents are gone
+    const n = prepOf(s, x), hurry = near?.id === x.target && near.held >= 3;
+    if (n >= 1 && (n >= 2 || hurry) && !opBlock(s, p, t, x.op)) return { t: 'runOp', id: x.id };
   }
-  return null;
+  const seen = i?.hints?.filter((h) => h.turn >= s.turn - 1).at(-1)?.place, hold = Object.entries(s.victoryTrack?.hold ?? {}).some(([k, n]) => n > 0 && k === p.id + ':science');
+  const place = seen ?? (hold ? 'labs' : (s.victoryTrack?.econ[p.id] ?? 0) > 0 ? 'banks' : null);
+  return place && i?.guard?.place !== place && (i?.guard?.turn ?? -1) < s.turn ? { t: 'guard', place } : null;
 }

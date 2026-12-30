@@ -1,5 +1,6 @@
 // Economic phase, Manual 6.4.0 §II A / §III.
 import { energyTurn } from './energy';
+import { spyTurn } from './intel';
 import { societyTurn } from './society';
 import { TAX_IDS, taxShares } from './taxes';
 import { tradeTurn } from './trade';
@@ -50,7 +51,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   if (!first) feedNations(s);
   referendumTurn(s);
   if (!first) courtTurn(s);
-  if (!first) { researchTurn(s); societyTurn(s); energyTurn(s); tradeTurn(s); missileAlarm(s); }
+  if (!first) { spyTurn(s); researchTurn(s); societyTurn(s); energyTurn(s); tradeTurn(s); missileAlarm(s); }
   financeTurn(s);
   worldTurn(s);
   reserveTurn(s);

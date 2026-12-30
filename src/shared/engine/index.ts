@@ -5,7 +5,7 @@ import { setTaxes } from './taxes';
 import { setImmigration, setMobilisation, setPress } from './society';
 import { pledge, speech, statement, stateVisit } from './leader';
 import { setTariff } from './trade';
-import { cyberDefense, spyOp } from './intel';
+import { cyberDefense, dropOp, prepareOp, runOp, setGuard, spyOp } from './intel';
 import { respondCrisis } from './crises';
 import { RuleError, activeHumans, check, getPlayer, money, payUpkeep, upkeepOf } from './helpers';
 import {
@@ -87,7 +87,11 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'stateVisit': requireAlive(s, pid); return stateVisit(s, pid, a.nation);
     case 'pledge': requireAlive(s, pid); return pledge(s, pid, a.kind);
     case 'setTariff': requireAlive(s, pid); return setTariff(s, pid, a.nation, a.rate);
-    case 'spyOp': requireAlive(s, pid); spyOp(s, pid, a.nation, a.op); return;
+    case 'spyOp': requireAlive(s, pid); spyOp(s, pid, a.nation, a.op, a.style); return;
+    case 'prepareOp': requireAlive(s, pid); return prepareOp(s, pid, a.nation, a.op, a.style);
+    case 'runOp': requireAlive(s, pid); return runOp(s, pid, a.id);
+    case 'dropOp': requireAlive(s, pid); return dropOp(s, pid, a.id);
+    case 'guard': requireAlive(s, pid); return setGuard(s, pid, a.place);
     case 'cyberDefense': requireAlive(s, pid); return cyberDefense(s, pid);
     case 'buildPlant': requireAlive(s, pid); return buildPlant(s, pid, a.kind);
     case 'setEnergy': requireAlive(s, pid); return setEnergy(s, pid, a.reserveTurns, a.sell);

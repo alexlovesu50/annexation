@@ -17,7 +17,7 @@ import { diploMarks, greatPower, hegemony, holdOf, OWN_ROADS, victoryProgress } 
 import { walked } from '../shared/paths';
 import { PathMarks } from './PathPanel';
 import { RivalsNear, ScienceMarks } from './RivalRoads';
-import { OPS, OPS_PER_TURN, cyberCost, opBlock, opChance } from '../shared/engine/intel';
+import { OPS } from '../shared/engine/intel';
 import { OIL_BASE, PLANTS, capacityOf, energyDemand, energyOf, oilPlan, reserveCover, weatherFactor } from '../shared/engine/energy';
 import { CRISES } from '../shared/engine/crises';
 import { finOf } from '../shared/engine/finance';
@@ -201,41 +201,6 @@ export function MobilisePanel({ s, p }: { s: GameState; p: Player }) {
   );
 }
 
-const OP_ORDER: SpyOp[] = ['network', 'watch', 'steal_tech', 'hinder', 'sabotage', 'meddle', 'cyber_bank', 'cyber_grid', 'cyber_air'];
-/** The operations that can be ordered against one nation (shown in the intelligence tab). */
-export function OpsPanel({ s, p, t }: { s: GameState; p: Player; t: Player }) {
-  const i = p.intel;
-  const used = i?.opsTurn === s.turn ? i.opsCount ?? 0 : 0;
-  const buying = s.phase === 'econ_purchase';
-  return (
-    <div className="section intel">
-      <h3><Icon n="eye" size={14} />{'Order an operation'}</h3>
-      <Info text="Plant agents in a nation first (a network of up to 3); then you can watch its forces, steal technology, sabotage, or meddle in its politics. With Computing you can launch cyber attacks. Every operation may be caught: relations fall 20-30 and the target rallies. A failed operation burns agents." />
-      <div className="muted" style={{ fontSize: 12 }}>{'Operations this turn'} {used}/{OPS_PER_TURN}</div>
-      <div className="ops">{OP_ORDER.map((op) => {
-        const spec = OPS[op], block = opBlock(s, p, t, op);
-        const ch = opChance(p, t, op);
-        return (
-          <div key={op} className={'op' + (block ? ' off' : '')} data-tip={spec.text}>
-            <span className="grow">{spec.cyber ? '💻' : '🕵'} {spec.name}</span>
-            <small className="muted">{block ?? `${Math.round(ch * 100)}%`}</small>
-            <button className="small" disabled={!buying || !!block || p.res.dev < spec.dev * priceOf(p)} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [block, block ?? ''], [p.res.dev < spec.dev * priceOf(p), 'Not enough money'])} onClick={() => act({ t: 'spyOp', nation: t.id, op })}><Cost c={{ dev: spec.dev }} have={p.res} /></button>
-          </div>);
-      })}</div>
-    </div>
-  );
-}
-export function CyberDefence({ s, p }: { s: GameState; p: Player }) {
-  const lvl = p.intel?.cyber ?? 0, buying = s.phase === 'econ_purchase';
-  return (
-    <div className="section">
-      <div className="fin-row"><span data-tip="Each level makes enemy operations against you less likely to work and more likely to be caught.">{'Cyber defence'} {lvl}/3</span>
-        <button className="small" disabled={!buying || lvl >= 3 || !has(p, 'computing')} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [lvl >= 3, 'Already at the highest level'], [!has(p, 'computing'), 'Needs the Computing research'])} onClick={() => act({ t: 'cyberDefense' })}>
-          {has(p, 'computing') ? (lvl >= 3 ? '✓' : <>{'+1 '}<Cost c={cyberCost(lvl)} have={p.res} /></>) : 'Requires Computing'}</button></div>
-    </div>
-  );
-}
-
 /** The newest file our agents brought home, arriving as a classified document translated from their language. */
 export function Dossier({ s, p, nation }: { s: GameState; p: Player; nation: string }) {
   const op = (p.intel?.ops ?? []).filter((o) => !o.by && o.ok && o.op !== 'network' && !OPS[o.op].cyber && o.target === nation && o.turn >= s.turn - 1).slice(-1)[0];
@@ -244,10 +209,10 @@ export function Dossier({ s, p, nation }: { s: GameState; p: Player; nation: str
   if (!them) return null;
   const n = them.name;
   const body: Record<string, [string, string][]> = {
-    watch: [[`Troop positions and cities of ${n} mapped.`, `${n}의 병력 배치와 도시 위치 확보.`], ['Their forces stay visible to us for two turns.', '2턴 동안 적 병력이 지도에 드러남.']],
+    watch: [[`Troop positions and cities of ${n} mapped.`, `${n}의 병력 배치와 도시 위치 확보.`], ['Their forces show on our map.', '적 병력이 지도에 드러남.']],
     steal_tech: [[`Research files copied from the laboratories of ${n}.`, `${n} 연구소의 기술 문서 복사 완료.`], ['Our scientists now hold the technology.', '해당 기술은 이제 우리 것.']],
     sabotage: [[`Charges set at an industrial site in ${n}.`, `${n}의 산업 시설에 폭약 설치.`], ['Production there is down.', '해당 시설 생산 중단.']],
-    hinder: [[`Instruments and records damaged in the laboratories of ${n}.`, `${n} 연구소의 장비와 기록 훼손.`], ['Their research falls back two turns and their rockets are less reliable.', '연구가 2턴 늦어지고 로켓 성공률이 떨어짐.']],
+    hinder: [[`Instruments and records damaged in the laboratories of ${n}.`, `${n} 연구소의 장비와 기록 훼손.`], ['Their research falls behind and their rockets are less reliable.', '연구가 늦어지고 로켓 성공률이 떨어짐.']],
     meddle: [[`Rumours planted in the press of ${n}.`, `${n} 언론에 소문 유포.`], ['Their government is losing approval.', '정부 지지율 하락 중.']],
   };
   const lines = body[op.op] ?? [[OPS[op.op].name, OPS[op.op].name]];

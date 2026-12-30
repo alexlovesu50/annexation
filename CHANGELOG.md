@@ -12,6 +12,16 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.41 — The long game of spies (2026-12-31)
+- **7.41.0**: Spying is something to prepare, to choose and to guard against, not a single roll of the dice.
+  - **Preparation**: an operation can be carried out at once, or prepared first: 15 points likelier to work after one turn, 25 after two (90% at most). It is paid for when preparation begins. The target may notice signs of it, or uncover it before it begins.
+  - **Three ways**: quiet work does about half as much and is traced half as often; bold work does about half as much again and is traced far more easily.
+  - **Counter-intelligence**: a nation that notices something learns which place is in danger, not who is behind it. Its guards watch one place at a time (laboratories and launch pad, industry and power, banks, or government and army): operations there work 15 points less often and are traced more easily. Better cyber defence notices more.
+  - **Agents** are lost only when they are caught, no longer by every failure.
+  - **Computing** now also gives a third operation a turn, and as many can be prepared at the same time.
+  - **Suggested operations**: the intelligence tab proposes what is worth doing now, and why.
+  - AI nations prepare their operations, choose a way that fits their temperament, and guard the place where they noticed somebody.
+
 ## 7.40 — Nobody has won yet (2026-12-31)
 - **7.40.0**: Every victory that has to be held can be taken away by nations that are behind, and the world is told when a count is broken.
   - **Science**: still 38 of 54 technologies, but the condition is lost while any other nation knows more. It also needs a working launch pad and an own geostationary satellite; the pad can be captured, bombed or hit by a missile. Research can be sped up by paying its price a second time (counts as three more turns, once a project).

@@ -407,7 +407,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { setTab((t) => (t === 'chat' || t === 'trade' ? t : 'command')); }, [s.phase, s.turn]);
   useEffect(() => { if (sel !== null) setTab((t) => (t === 'trade' ? t : 'command')); }, [sel]);
   useEffect(() => {
-    const place = tab === 'chat' || tab === 'intel' ? null : tab;
+    const place = tab === 'chat' ? null : tab;
     setRead((r) => {
       const n: Read = tab !== 'chat' ? { ...r, tabs: { ...r.tabs, [place ?? 'military']: lastNote } } : chatView === 'chat' ? { ...r, chat: lastSaid } : chatView === 'notes' ? { ...r, note: lastNote } : r;
       return JSON.stringify(n) === JSON.stringify(r) ? r : n;

@@ -44,7 +44,7 @@ export function societyFactor(p: Player) {
   const q = p.soc;
   const work = clamp((labour(q) / Math.max(1, q.base)) ** 0.6, 0.75, 1.25);
   const party = q.party === 'right' ? 1.03 : q.party === 'left' ? 0.98 : 1;
-  return work * (1 - q.weariness / 500) * (q.mobilised ? 0.9 : 1) * party * (p.intel?.gridDown ? 0.85 : 1);
+  return work * (1 - q.weariness / 500) * (q.mobilised ? 0.9 : 1) * party * (1 - (p.intel?.gridDown === true ? 0.15 : p.intel?.gridDown || 0));
 }
 
 /** Where people want to live: income per head, calm, peace and food. */
