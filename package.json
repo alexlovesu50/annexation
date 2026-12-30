@@ -1,6 +1,6 @@
 {
   "name": "annexation-online",
-  "version": "7.38.1",
+  "version": "7.39.0",
   "securityPatch": "2026-12-23",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "dev:client": "vite",
     "build": "vite build",
     "start": "tsx src/server/index.ts",
-    "gen:map": "tsx scripts/gen-map.ts && tsx scripts/name-tiles.ts",
+    "gen:map": "tsx scripts/gen-map.ts && tsx scripts/name-tiles.ts && tsx scripts/real-borders.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

@@ -12,6 +12,10 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.39 — Real borders (2026-12-30)
+- **7.39.0**: The territories of the United States, Canada, Russia, Brazil, India, Australia and China follow real state, province and federal-subject borders instead of straight cuts. Each territory is a group of whole states; only Alaska, Krasnoyarsk Krai and the Sakha Republic, which are too large for one, are divided inside. The number of territories, their names and deposits stay the same, and running games go on.
+  Some territories touch different neighbours now, so some land and sea routes changed. Six have a new city limit to match their area: Quebec and Beijing 8 (were 6), Manitoba, Amur and New South Wales 6 (were 8), and Labrador 4 (was 6). Battlefields there use the terrain of the new place.
+
 ## 7.38 — Losing is not the end (2026-12-30)
 - **7.38.1**: Bonds issued in the same turn count as one offering and all pay the same rate. Borrowing in small pieces within a turn used to be cheaper than borrowing the whole sum at once. Spreading loans over several turns still costs less.
 - **7.38.0**: A nation that loses its capital is no longer out of the game while at least two other nations play on. Its leader chooses in the next Buy step:
