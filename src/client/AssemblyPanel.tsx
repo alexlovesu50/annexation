@@ -5,7 +5,7 @@ import { Talks } from './Talks';
 import { Stepper } from './Amount';
 import { useState } from 'react';
 import type { GameState, Player, Proposal, ResolutionKind, Vote } from '../shared/types';
-import { accordGain, COUNCIL_FROM, SESSION_EVERY, councilOf, embassyCost, nextSession, sessionOpen, strikesOf, tally } from '../shared/engine/assembly';
+import { accordGain, COUNCIL_FROM, SESSION_EVERY, councilOf, embassyCost, nextSession, sessionOpen, strikesOf } from '../shared/engine/assembly';
 import {
   ACCORD_SHARES, FIELD_NAME, RESOLUTIONS, RESOLUTION_ORDER, hasEmbassy, inForce, influenceOf, relationLabel, relationOf, sanctioned, votesOf, type Field,
 } from '../shared/engine/worldrules';
@@ -14,16 +14,17 @@ import { nominalGdp } from '../shared/engine/finance';
 import { Glide } from './motion';
 import { bare, say, type M } from './guide/say';
 import { act } from './net';
-import { Drop, useLow } from './low';
+import { Chevron, Drop, useLow } from './low';
 import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
 import { CourtPanel } from './CourtPanel';
 import { Info } from './ui-icons';
 import { RelationsWeb, TreatiesSection } from './TreatyPanel';
+import { BillDoes, BillHead, BillNeeds, BillVotes, Who, With } from './Bill';
+import { BILL } from './resolutionText';
 
 const nameOf = (s: GameState, id?: string) => s.players.find((x) => x.id === id)?.name ?? '?';
 const nations = (s: GameState) => s.players.filter((x) => x.alive && !x.isIndependent);
-const FIELD_ICON: Record<Field, string> = { culture: '🎭', environment: '🌳', economy: '💹', health: '🩺', military: '🛡' };
 const relColor = (r: number) => (r >= 20 ? 'var(--ok, #4ade80)' : r <= -20 ? '#f87171' : 'inherit');
 
 export function AssemblyPanel({ s, p }: { s: GameState; p: Player }) {
@@ -45,6 +46,7 @@ function Session({ s, p }: { s: GameState; p: Player }) {
   const a = s.assembly;
   const agenda = a?.proposals ?? [];
   const mine = agenda.some((x) => x.by === p.id);
+  const council = councilOf(s).map((id) => s.players.find((x) => x.id === id)).filter((x) => !!x);
   const active = (a?.active ?? []).filter((r) => r.until >= s.turn);
   return (
     <div className="section">
@@ -53,27 +55,23 @@ function Session({ s, p }: { s: GameState; p: Player }) {
         {open ? 'In session: table a resolution, vote and speak. Votes are counted when the purchasing step ends.'
           : `Next session: turn ${nextSession(s)}. The Assembly meets every ${SESSION_EVERY} turns (twice a year).`}
       </div>}
-      <div className="kv" style={{ fontSize: 12.5, marginTop: 4 }}>
+      <div className="kv" style={{ fontSize: 13, marginTop: 6 }}>
         <span data-tip="Your weight in every vote: 1, plus up to 2 more from influence (culture, great works, embassies, aid), plus 0.5 with a Diplomatic Corps.">Your votes</span>
         <b>{votesOf(p)}</b>
         <span data-tip="Soft power: culture, great works of art, embassies and aid given.">Influence</span>
         <b>{influenceOf(p)}</b>
+        <span data-tip="Permanent members of the Security Council can veto a new seat. The first members are the nations with the most votes at the first session from turn 10; more join by a 2/3 vote. A seat is lost under sanctions, or by a 2/3 vote after using a nuclear weapon. Diplomatic victory needs one.">Security Council</span>
+        {council.length ? <span className="seats2" data-notr>{council.map((n) => <Who key={n.id} n={n} />)}</span> : <span className="muted">{`Founded on turn ${Math.max(COUNCIL_FROM, nextSession(s))}`}</span>}
       </div>
-      <div className="council" data-tip="Permanent members of the Security Council can veto a new seat. The first members are the nations with the most votes at the first session from turn 10; more join by a two-thirds vote. A seat is lost under sanctions, or by a two-thirds vote after using a nuclear weapon. Diplomatic victory needs one.">
-        <span>🛡 {'Security Council'}</span>
-        {councilOf(s).length ? councilOf(s).map((id) => { const n = s.players.find((x) => x.id === id); return n ? <span key={id} className="chip"><span className="swatch" style={{ background: n.color }} />{n.name}</span> : null; })
-          : <span className="muted">{`Founded on turn ${Math.max(COUNCIL_FROM, nextSession(s))}`}</span>}
-      </div>
+      {agenda.length > 0 && <h4 data-notr>{say(BILL.agenda)}</h4>}
       {agenda.map((x) => <Motion key={x.id} s={s} p={p} m={x} open={open} />)}
-      {open && !mine && <Drop id="table" className="boxed" head={<b className="grow">{'Table a resolution'}</b>}><Table s={s} p={p} /></Drop>}
-      {active.length > 0 && <Drop id="force" className="boxed" head={<><b className="grow">{'In force'}</b><span data-notr>{active.length}</span></>} wide={<div className="subhead">In force</div>}>
-        {active.map((r) => (
-          <div key={r.id} className="res-row" data-tip={RESOLUTIONS[r.kind].text}>
-            <span>{FIELD_ICON[RESOLUTIONS[r.kind].field]}</span>
-            <span className="grow"><span>{RESOLUTIONS[r.kind].name}</span>{r.target ? ` · ${nameOf(s, r.target)}` : ''}</span>
-            <span className="muted">{`until turn ${r.until}`}</span>
-            {r.members && <small className="accord-in" data-notr>{r.members.length ? say(A.members, { x: r.members.map((id) => bare(nameOf(s, id))).join(', ') }) : say(A.alone)}{r.share ? ` · ${r.share * 100}%` : ''}</small>}
-          </div>))}
+      {open && !mine && <Drop id="table" className="boxed" head={<b className="grow">{'Table a resolution'}</b>} wide={<h4>Table a resolution</h4>}><Table s={s} p={p} /></Drop>}
+      {active.length > 0 && <Drop id="force" className="boxed" head={<><b className="grow">{'In force'}</b><span data-notr>{active.length}</span></>} wide={<h4>In force</h4>}>
+        <div className="lawlist">{active.map((r) => { const who = r.target ? s.players.find((x) => x.id === r.target) : undefined; return (
+          <details key={r.id} className="law" data-notr>
+            <summary><BillHead kind={r.kind} target={who} side={<Chevron open={false} />}>{say(BILL.left, { t: r.until })}{r.members && <> · {r.members.length ? say(A.members, { x: r.members.map((id) => bare(nameOf(s, id))).join(', ') }) : say(A.alone)}{r.share ? ` · ${r.share * 100}%` : ''}</>}</BillHead></summary>
+            <BillDoes kind={r.kind} target={who} bare />
+          </details>); })}</div>
       </Drop>}
       <History s={s} />
     </div>
@@ -83,27 +81,16 @@ function Session({ s, p }: { s: GameState; p: Player }) {
 function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open: boolean }) {
   const spec = RESOLUTIONS[m.kind];
   const [speech, setSpeech] = useState('');
-  const t = tally(s, m), low = useLow();
+  const target = s.players.find((x) => x.id === m.target), by = s.players.find((x) => x.id === m.by), voter = m.kind === 'reserve_currency' && m.target !== p.id;
   const mine = m.votes[p.id], accused = !!spec.judged && m.target === p.id;
   const send = (v: Vote) => { act({ t: 'vote', proposalId: m.id, vote: v, speech: speech.trim() || undefined }); setSpeech(''); };
   return (
     <div className="motion">
-      <div className="row" style={{ gap: 6 }}>
-        <span>{FIELD_ICON[spec.field]}</span>
-        <b className="grow"><span>{spec.name}</span>{m.target ? ` · ${nameOf(s, m.target)}` : ''}</b>
-        <span className={t.passes ? 'landok' : 'landbad'} style={{ fontSize: 11.5 }}>{`${t.yes} for · ${t.no} against`}</span>
-      </div>
-      {spec.grand && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; nobody can veto it.'}</div>}
-      {spec.veto && (!low || !!t.vetoedBy?.length) && <div className="muted" style={{ fontSize: 11.5 }}>{'Needs two thirds of the votes; a permanent member can veto it.'}{t.vetoedBy?.length ? <b className="bad"> ⛔ {'Veto'}: {t.vetoedBy.map((id) => nameOf(s, id)).join(', ')}</b> : null}</div>}
-      {spec.judged && <div className="muted" style={{ fontSize: 11.5 }}>{accused ? 'You stand accused: you may speak, but you have no vote.' : 'Needs two thirds of the votes of the other nations; nobody can veto it.'}</div>}
-      <div className="muted" style={{ fontSize: 12 }}><span>{m.by === 'assembly' ? 'Tabled by the Assembly itself.' : `Tabled by ${nameOf(s, m.by)}.`}</span>{m.kind !== 'reserve_currency' && <> <span>{spec.text}</span></>}</div>
+      <BillHead kind={m.kind} target={target}>{by ? <With m={BILL.by} n={by} /> : say(BILL.byAll)}</BillHead>
+      <BillNeeds s={s} kind={m.kind} m={m} me={p} />
+      <BillDoes kind={m.kind} target={target} only={voter ? [0, 4] : undefined} />
       {m.kind === 'reserve_currency' && <Accord s={s} p={p} m={m} />}
-      <div className="votes">
-        {nations(s).map((n) => {
-          const v = m.votes[n.id];
-          return <span key={n.id} className={'vote ' + (v ?? 'none')} data-tip={`${n.name}: ${v ?? 'not voted yet'} (${votesOf(n)} votes)`}><span className="swatch" style={{ background: n.color }} />{v === 'yes' ? '✓' : v === 'no' ? '✗' : v === 'abstain' ? '–' : '…'}</span>;
-        })}
-      </div>
+      <BillVotes s={s} m={m} />
       {m.speeches.map((sp, i) => (
         <div key={i} className="speech"><b>{nameOf(s, sp.by)}</b>: “<span>{sp.text}</span>”</div>
       ))}
@@ -161,7 +148,6 @@ function Table({ s, p }: { s: GameState; p: Player }) {
   const fields = Object.keys(FIELD_NAME) as Field[], offer = kind === 'reserve_currency' && tgt === p.id;
   return (
     <div className="motion table">
-      <div className="subhead">Table a resolution</div>
       <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
         <select value={kind} onChange={(e) => setKind(e.target.value as ResolutionKind)}>
           {fields.map((f) => (
@@ -172,14 +158,15 @@ function Table({ s, p }: { s: GameState; p: Player }) {
         {spec.target && <select value={tgt} onChange={(e) => setTarget(e.target.value)}>
           {choices.map((x) => <option key={x.id} value={x.id}>{x.id === p.id ? `${x.name} (yours)` : x.name}</option>)}
         </select>}
-        <button className="small primary" disabled={inForce(s, kind, tgt)} data-why={'Already in force'} onClick={() => act({ t: 'propose', kind, target: tgt, ...(offer ? { share } : {}) })}>Table</button>
       </div>
       {offer && <div className="accord" data-notr>
         <b>{say(A.offer)}</b>
         <Glide className="seg">{ACCORD_SHARES.map((x) => <button key={x} className={share === x ? 'on' : ''} onClick={() => setShare(x)}>{x ? `${x * 100}%` : say(A.none)}</button>)}</Glide>
         <small>{share ? say(A.cost, { x: num(nominalGdp(p) * share) }) : say(A.free)}</small>
       </div>}
-      <div className="muted" style={{ fontSize: 12 }}><span>{spec.text}</span> <span>{`Lasts ${spec.turns} turn${spec.turns > 1 ? 's' : ''}.`}</span></div>
+      <BillNeeds s={s} kind={kind} me={p} />
+      <BillDoes kind={kind} target={s.players.find((x) => x.id === tgt)} />
+      <button className="small primary tabled" disabled={inForce(s, kind, tgt)} data-why={'Already in force'} onClick={() => act({ t: 'propose', kind, target: tgt, ...(offer ? { share } : {}) })}>Table this resolution</button>
     </div>
   );
 }
@@ -245,7 +232,7 @@ function History({ s }: { s: GameState }) {
       <summary>Past votes</summary>
       {h.map((r, i) => (
         <div key={i} className="res-row" style={{ fontSize: 12 }}>
-          <span>{r.passed ? '✅' : '❌'}</span>
+          <b className={r.passed ? 'good' : 'bad'}>{r.passed ? '✓' : '✕'}</b>
           <span className="grow"><span>{RESOLUTIONS[r.kind].name}</span>{r.target ? ` · ${nameOf(s, r.target)}` : ''}</span>
           <span className="muted">{`T${r.turn} · ${r.yes}:${r.no}`}</span>
         </div>))}

@@ -67,6 +67,10 @@ export const FORECAST: { now: M; next: M; sky: Record<'haze' | 'overcast' | 'rai
   sky: { haze: ['haze', '연무', 'мгла', '霾'], overcast: ['overcast', '흐림', 'пасмурно', '阴'], rain: ['rain', '비', 'дождь', '雨'], storm: ['thunderstorm', '폭풍우', 'гроза', '雷暴'], fog: ['fog', '안개', 'туман', '雾'], snow: ['snow', '눈', 'снег', '雪'] },
 };
 export const ORBIT = {
+  kind: { leo: ['Low orbit', '저궤도', 'Низкая орбита', '低轨'], meo: ['Medium orbit', '중궤도', 'Средняя орбита', '中轨'], geo: ['Geostationary', '정지궤도', 'Геостационарная', '静止轨道'] } as Record<'leo' | 'meo' | 'geo', M>,
+  none: ['None in orbit yet', '아직 없어요', 'Пока ни одного', '尚无卫星'] as M, sea: ['Open sea', '먼바다', 'Открытое море', '远海'] as M, tilt: ['Tilt {n}°', '기울기 {n}°', 'Наклон {n}°', '倾角 {n}°'] as M,
+  aimed: ['Turned this turn', '이번 턴에 방향을 바꿨어요', 'Повёрнут в этот ход', '本回合已转向'] as M, low: ['Can be shot down', '요격할 수 있어요', 'Можно сбить', '可被击落'] as M, find: ['Map', '지도', 'Карта', '地图'] as M,
+  watches: ['Watching {place}', '{place} 감시', 'Следит: {place}', '监视{place}'] as M, pass: ['Next pass: {when}', '다음 통과: {when}', 'Следующий пролёт: {when}', '下次经过：{when}'] as M,
   launch: { leo: ['Launch low-orbit past here', '이곳을 지나는 저궤도 위성 발사', 'Низкая орбита над этим местом', '发射经过此地的低轨卫星'], meo: ['Launch medium-orbit past here', '이곳을 지나는 중궤도 위성 발사', 'Средняя орбита над этим местом', '发射经过此地的中轨卫星'] } as Record<'leo' | 'meo', M>,
   shoot: ['Shoot down a satellite of {name} (in range)', '{name} 위성 요격 (사거리 안)', 'Сбить спутник: {name} (в радиусе)', '击落{name}的卫星（射程内）'] as M,
   far: ['Shoot down a satellite of {name} ({d} territories away)', '{name} 위성 요격 (영토 {d}칸 거리)', 'Сбить спутник: {name} (до него {d})', '击落{name}的卫星（相距{d}格）'] as M,
@@ -75,7 +79,6 @@ export const ORBIT = {
   plan: ['Tilt {inc}° · sees it {n}× every {t} turns', '궤도 기울기 {inc}° · {t}턴마다 {n}번 지나가요', 'Наклон {inc}° · видит {n}× каждые {t} хода', '倾角 {inc}° · 每 {t} 回合经过 {n} 次'] as M,
   help: ['The tilt of the orbit sets how far north and south the satellite flies, and it cannot be less than the latitude of your launch pad. The track repeats, so it comes back over the same places at the same times. It cannot be changed after launch.', '궤도 기울기에 따라 남북으로 어디까지 가는지가 정해지고, 발사대의 위도보다 작게는 못 해요. 같은 길을 되풀이해 돌기 때문에 같은 곳을 같은 때에 다시 지나요. 발사한 뒤에는 바꿀 수 없어요.', 'Наклон орбиты определяет, как далеко на север и юг летает спутник; он не может быть меньше широты стартовой площадки. Трасса повторяется: спутник возвращается к тем же местам в то же время. После запуска её не изменить.', '轨道倾角决定卫星南北飞行的范围，且不能小于发射台的纬度。轨迹会重复，因此会在相同时刻再次经过同一地点。发射后无法更改。'] as M,
   pick: ['Low- and medium-orbit satellites need a place to watch: select a territory on the map and launch from its panel.', '저궤도·중궤도 위성은 집중해서 볼 곳을 정해 발사해요. 지도에서 영토를 고르면 발사 버튼이 나와요.', 'Для низкой и средней орбиты выберите, что наблюдать: нажмите территорию на карте и запустите спутник из её панели.', '低轨和中轨卫星需要选定观察地点：在地图上选择地区，然后在其面板中发射。'] as M,
-  watch: ['Watches {place}: next pass {when}', '{place} 감시: 다음 통과 {when}', 'Следит: {place}. Следующий пролёт: {when}', '监视{place}：下次经过 {when}'] as M,
   now: ['now', '지금', 'сейчас', '现在'] as M,
   same: ['this turn ({step})', '이번 턴 {step} 단계', 'в этот ход ({step})', '本回合（{step}）'] as M,
   later: ['in {t} turn(s) ({step})', '{t}턴 뒤 {step} 단계', 'через {t} ход. ({step})', '{t} 回合后（{step}）'] as M,

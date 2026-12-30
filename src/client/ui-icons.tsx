@@ -10,7 +10,7 @@ export type IconName =
   | 'build' | 'trade' | 'battle' | 'log' | 'flag'
   // the tabs, their pages and the steps of a turn: one sign each, the same wherever it is meant
   | 'order' | 'nation' | 'globe' | 'chat' | 'bell' | 'news' | 'treasury' | 'bank' | 'chart' | 'collect' | 'move' | 'regroup' | 'capital'
-  | 'rank' | 'home' | 'court' | 'vote' | 'mic' | 'compass' | 'trophy' | 'plant' | 'art' | 'horn' | 'book' | 'infra' | 'budget';
+  | 'rank' | 'home' | 'court' | 'vote' | 'mic' | 'compass' | 'trophy' | 'plant' | 'art' | 'horn' | 'book' | 'infra' | 'budget' | 'health' | 'leaf' | 'pin';
 
 const C: Record<IconName, string> = {
   dev: '#f5c542', grain: '#e8c06a', iron: '#a9b7c6', oil: '#8fd18a', uranium: '#c6f04a',
@@ -20,10 +20,13 @@ const C: Record<IconName, string> = {
   build: '#ffb74d', trade: '#81c784', battle: '#ef9a9a', log: '#bcaaa4', flag: '#fff176',
   order: '#ff9e7a', nation: '#9fb8ff', globe: '#5fb4f0', chat: '#f29cc0', bell: '#f5c542', news: '#d8cfc0', treasury: '#f5c542', bank: '#ffcf87', chart: '#7ddc9a',
   collect: '#e8c06a', move: '#7cc4ff', regroup: '#8fd3c1', capital: '#f0cf7c', rank: '#ffd54f', home: '#ffb38a', court: '#e2c48d', vote: '#f29cc0',
-  mic: '#f2a6a6', compass: '#9ad0c2', trophy: '#f0cf7c', plant: '#ffd54f', art: '#d7a6f0', horn: '#ffb74d', book: '#d8b48a', infra: '#8fc9d9', budget: '#f5c542',
+  mic: '#f2a6a6', compass: '#9ad0c2', trophy: '#f0cf7c', plant: '#ffd54f', art: '#d7a6f0', horn: '#ffb74d', book: '#d8b48a', infra: '#8fc9d9', budget: '#f5c542', health: '#f28b9b', leaf: '#8ed38a', pin: '#ffb38a',
 };
 
 const P: Record<IconName, JSX.Element> = {
+  health: <path d="M5.9 1.6h4.2v4.3h4.3v4.2h-4.3v4.3H5.9v-4.3H1.6V5.9h4.3z" />,
+  leaf: <><path d="M14.2 1.8C6.4 1.6 2 4.4 2 9.2c0 2.7 2 4.6 4.6 4.6 5 0 7.8-4.4 7.6-12z" /><path d="M1.8 14.8C4 10.6 6.8 7.8 10.6 5.6" fill="none" stroke="#17351a" strokeWidth="1.2" strokeLinecap="round" /></>,
+  pin: <><path d="M8 1.2a5 5 0 0 0-5 5c0 3.6 5 8.8 5 8.8s5-5.2 5-8.8a5 5 0 0 0-5-5z" /><circle cx="8" cy="6.2" r="1.9" fill="#1b2334" /></>,
   // gold coin with a gear notch: money = money + industry
   dev: <><circle cx="8" cy="8" r="6.2" /><path d="M8 4.2v7.6M10.3 5.6c-.5-.6-1.3-.9-2.3-.9-1.3 0-2.2.7-2.2 1.6 0 2.1 4.6 1.2 4.6 3.4 0 .9-1 1.7-2.4 1.7-1.1 0-2-.4-2.5-1.1" fill="none" stroke="#3a2a00" strokeWidth="1.3" strokeLinecap="round" /></>,
   // ear of wheat

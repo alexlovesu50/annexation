@@ -906,7 +906,7 @@ export const ROWS: Row[] = [
   ["Battles won", "전투 승리"],
   ["Treasury and reserves worth a year of output", "금고와 준비 자산이 1년 생산만큼"],
   ["Most trade of any nation", "세계에서 교역이 가장 많음"],
-  ["Two thirds of the nations friendly (relations 20 or more)", "나라의 3분의 2와 우호 관계(관계 20 이상)"],
+  ["2/3 of the nations friendly (relations 20 or more)", "나라의 2/3와 우호 관계(관계 20 이상)"],
   ["At peace", "전쟁 중이 아님"],
   ["Grain reserve full", "곡물 비축 완료"],
   ["No oil bought, no power cuts", "석유 수입도 정전도 없음"],

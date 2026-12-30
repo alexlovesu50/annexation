@@ -19,7 +19,7 @@ const ROAD: Record<string, string> = {
 };
 export const MARK_TEXT: Record<string, string> = {
   sphere: 'Half of the other nations in your sphere', strongest: 'Strongest military', wins: 'Battles won',
-  wealth: 'Treasury and reserves worth a year of output', trader: 'Most trade of any nation', friends: 'Two thirds of the nations friendly (relations 20 or more)', peace: 'At peace',
+  wealth: 'Treasury and reserves worth a year of output', trader: 'Most trade of any nation', friends: '2/3 of the nations friendly (relations 20 or more)', peace: 'At peace',
   food: 'Grain reserve full', power: 'No oil bought, no power cuts', debt: 'No bonds held abroad', calm: 'Stability 80 or more', output: 'Output near the world average (90%)',
 };
 export function PathMarks({ s, p }: { s: GameState; p: Player }) {

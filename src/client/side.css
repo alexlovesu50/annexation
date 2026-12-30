@@ -3,6 +3,8 @@
      the sheet     one dark ground under everything (the satin still shows round it)
      a part        its name in large letters, a hair line above it
      its body      set in, so that it begins where the letters of the name begin
+     a name in it  smaller, where the body begins; what belongs to it is set in once more
+     under that    a small quiet label (h5), and its lines set in again
      inside it     rows with a hair line between them
      to press      a soft fill; one main button in bronze; what is chosen in gold; − and + are round
      a number      the bare number, underlined, because one can type it
@@ -30,7 +32,7 @@ html:root .main > .side .sidebody .section > h3, html:root .main > .side .sidebo
 html:root .main > .side .sidebody .section > h3 { gap: 6px; } html:root .main > .side .sidebody .section > h3 > .ico:first-child { width: 14px; } html:root .main > .side .sidebody .section > h3 > .swatch:first-child { width: 12px; height: 12px; margin-right: 2px; }
 html:root .main > .side .sidebody .section > .row:first-child > h3 { font-size: 16.5px !important; color: #f1f4f9; text-transform: none; letter-spacing: 0; }
 /* a name inside a part: no line drawn after it */
-html:root .main > .side .section :is(h4, .subhead) { margin: 13px 0 1px; font-size: 13.5px; color: #c9d1de; } html:root .main > .side .section :is(h4, .subhead)::after { display: none; }
+html:root .main > .side .section :is(h4, .subhead) { margin: 15px 0 2px; font-size: 14.5px; line-height: 1.35; font-weight: 700; color: #dfe5ee; } html:root .main > .side .section :is(h4, .subhead)::after { display: none; }
 html:root .main > .side .section > h3 + :is(h4, .subhead) { margin-top: 0; }
 
 /* to press: a fill, no outline */
@@ -174,3 +176,50 @@ html:root .bscreen .wego-terrain.up { bottom: 72px; }
 .side .section .lever.one.told { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 12px; } .side .section .lever.one.told > :is(small, .leverline) { display: block; grid-column: 1 / -1; order: 0; line-height: 1.45; } .side .section .lever.one.told > .leverline { display: flex; }
 .side .section .lever.one.told > em { grid-column: 2; order: 0; font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px; color: #c9d1de; } .side .section .lever.one.told > em.up { color: #86efac; }
 .side .section .lever.one.told > .leverline .stepper { flex: 1 1 150px; width: auto; max-width: 240px; }
+/* second level: what stands under a name inside a part is set in from that name */
+.side { --in2: 13px; }
+html:root .main > .side .section :is(h4, .subhead) ~ :not(h4, .subhead, .infomark), html:root .main > .side .msl-part > b:first-child ~ * { margin-left: var(--in2); max-width: calc(100% - var(--in2)); box-sizing: border-box; }
+html:root .main > .side .msl-part > b:first-child { display: block; font-size: 14.5px; color: #dfe5ee; }
+
+/* a resolution: its name, then what it takes, what it does and who voted how, each under a small label */
+html:root .main > .side .motion { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block: 9px 15px; }
+.billhead { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; } .billhead .nsign { grid-row: auto; align-self: center; width: 34px; height: 34px; background: rgba(255, 255, 255, .075); }
+.billhead b { font-size: 14.5px; line-height: 1.35; color: #f1f4f9; } .billhead b.who { font-size: inherit; } .billhead small { display: block; font-size: 12.5px; line-height: 1.4; color: var(--muted); } .billhead .grow { min-width: 0; overflow-wrap: anywhere; }
+.billpart { padding-left: 44px; min-width: 0; } .billpart h5 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; margin: 0 0 3px; font-size: 12.5px; line-height: 1.4; font-weight: 700; color: #e3c68c; } .billpart h5 small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.billpart ul { list-style: none; margin: 0; padding: 0 0 0 var(--in2, 13px); } .billpart li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: baseline; gap: 0 7px; padding: 2.5px 0; font-size: 13.5px; line-height: 1.45; color: #cdd5e1; } .billpart li > .ico { align-self: start; margin-top: 3px; } .billpart li b:not(.who) { color: #f1f4f9; font-variant-numeric: tabular-nums; }
+.needs li > i { display: grid; place-items: center; align-self: start; width: 15px; height: 15px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .32); font: 800 10px/1 sans-serif; font-style: normal; } .needs li.ok > i { box-shadow: none; background: #3fa66b; color: #fff; } .needs li.bad > i { box-shadow: none; background: #dc2b38; color: #fff; } .needs li.bad { color: #ffab9f; }
+.votebar { position: relative; display: flex; justify-content: space-between; height: 8px; margin: 9px 0 7px var(--in2, 13px); border-radius: 4px; background: rgba(255, 255, 255, .1); } .votebar i { height: 100%; } .votebar .y { border-radius: 4px 0 0 4px; background: #4fb87a; } .votebar .n { border-radius: 0 4px 4px 0; background: #e0594c; }
+.votebar em { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: #f1e3bd; box-shadow: 0 0 0 1.5px rgba(16, 22, 36, .8); }
+.votekey { display: flex; gap: 2px 14px; flex-wrap: wrap; margin: 0 0 4px var(--in2, 13px); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; } .votekey .y b { color: #86efac; } .votekey .n b { color: #ffab9f; } .votekey span:last-child { margin-left: auto; }
+.billnote { margin: 4px 0 0 var(--in2, 13px); font-size: 13px; color: #fcd34d; }
+html:root .main > .side .billpart .votes { gap: 4px 16px; padding-left: var(--in2); } html:root .main > .side .billpart .vote { gap: 6px; font-size: 13.5px; } .vote > i { font-style: normal; font-weight: 800; width: 11px; text-align: center; color: var(--muted); } .vote.yes > i { color: #86efac; } .vote.no > i { color: #ffab9f; } .vote small { font-size: 12px; color: var(--muted); }
+html:root .main > .side .motion > :is(.accord, .speech, .ballot) { margin-left: 44px; } .motion .tabled { justify-self: start; margin-left: 44px; }
+.seats2 { display: flex; flex-wrap: wrap; gap: 1px 12px; } .seats2 b { font-weight: 600; }
+/* those in force: a row each, which opens on what it does */
+.law { border-top: 1px solid var(--hair); } .law:first-child { border-top: 0; } .law > summary { list-style: none; padding: 7px 0; cursor: pointer; } .law > summary::-webkit-details-marker { display: none; } .law[open] .chev { transform: rotate(180deg); } .law > .billpart { padding-bottom: 9px; } .law > .billpart ul { padding-left: 0; }
+@media (max-width: 600px) { .billpart { padding-left: 13px; } html:root .main > .side .motion > :is(.accord, .speech, .ballot), .motion .tabled { margin-left: 13px; } .motion .tabled { justify-self: stretch; } }
+
+/* satellites: a card each, under the nation they belong to */
+.sats section h4 { display: flex; align-items: center; gap: 7px; } .sats section h4 small { font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; } .sats section p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; } .sats h4 .who { font-size: inherit; } .sats section .satcards + p { margin-top: 8px; }
+.satcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 7px; margin-top: 5px; }
+.satcard { position: relative; display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 2px 11px; padding: 10px 12px 11px 10px; border-radius: 13px; background: rgba(255, 255, 255, .05); } .satcard .nsign { width: 42px; height: 42px; grid-row: 1 / 3; } .satcard > b { font-size: 14px; color: #f1f4f9; }
+.satcard ul { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 2px 14px; list-style: none; margin: 0; padding: 0; } .satcard li { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.45; color: #c3ccd9; } .satcard li.wide { flex: 1 1 100%; } .satcard li .ico { flex: none; margin-top: 3px; }
+html .side .sats .satcard button.ngo { display: inline-flex; align-items: center; gap: 4px; min-height: 0; padding: 0 0 0 8px; border: 0; background: none !important; box-shadow: none; font-size: 12.5px; line-height: 1.35; font-weight: 600; color: #cfd8e6; white-space: nowrap; } .satcard .ngo span { font-size: 16px; line-height: 1; color: var(--muted); } .satcard .ngo::after { content: ''; position: absolute; inset: 0; border-radius: 13px; } @media (hover: hover) { .satcard:hover { background: rgba(255, 255, 255, .085); } }
+html:root .main > .side .motion.table .billpart { padding-left: 0; } html:root .main > .side .motion.table .tabled, html:root .main > .side .motion.table > .accord { margin-left: 0; }
+
+/* names that lead a few lines of their own (a road to victory, a missile, a branch of science, one side of a trade, a case at court) are of the second level too */
+html:root .main > .side :is(.vic > .row > .grow, .gp > .row > b, .msl-top > b, .sl-head > b, .tsidehead, .case-hd) { font-size: 14.5px; line-height: 1.35; font-weight: 700; color: #dfe5ee; } html:root .main > .side .case-hd { font-weight: 600; font-size: 14px; }
+html:root .main > .side :is(.vic > :not(.row), .gp > :not(.row, .drop), .msl-kind .msl-reach, .msl-kind .msl-more, .tside > :not(.tsidehead), .case > :not(.case-hd, .drop)) { margin-left: var(--in2); }
+html:root .main > .side .sci-line > :not(.sl-head) { margin-left: 28px; }
+html:root .main > .side .vic + .vic { margin-top: 12px; }
+html:root .main > .side .section :is(h4, .subhead) ~ .lever { margin-left: 0; max-width: none; }
+@media (min-width: 601px) and (min-height: 521px) {
+  html:root .main > .side .section .lever > b:first-child { font-size: 14.5px; line-height: 1.35; color: #dfe5ee; } html:root .main > .side .section .lever > :is(small, .leverline, .levertwo, .leverbtns) { margin-left: var(--in2); }
+  html:root .main > .side .taxrow .ratehead span { font-size: 14.5px; font-weight: 700; color: #dfe5ee; } html:root .main > .side .taxrow .rateline, html:root .main > .side .taxrow > small { margin-left: 17px; }
+  html:root .main > .side .dutyhead b { font-size: 14.5px; } html:root .main > .side .dutyline { margin-left: 17px; }
+}
+@media (max-width: 600px) { .side { --in2: 11px; } html:root .main > .side .sci-line > :not(.sl-head) { margin-left: 20px; } }
+html:root .main > .side .offercard > :not(:first-child) { margin-left: 17px; }
+.kv > .seats2 { grid-column: 2 / -1; } .vote > i { width: 13px; } html:root .main > .side .gp .dropbody { margin-left: var(--in2); }
+/* the card of a nation: the same levels, the names above their lines and larger than them */
+html:root .modal.nationcard h4 { font-size: 15px; line-height: 1.35; font-weight: 700; color: #f1f4f9; text-transform: none; letter-spacing: 0; } html:root .modal.nationcard section { padding-block: 12px 13px; } html:root .modal.nationcard section > :not(h4) { margin-left: 13px; }

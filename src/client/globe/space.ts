@@ -62,7 +62,11 @@ export class Space {
   private sun: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private moon: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private trail: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private spot = { sx: 0, sy: 0, mx: 0, my: 0, r: 0, looked: -1, set: false }; private aim = { ...this.spot };
+  private sunAt = new THREE.Vector3(); private moonAt = new THREE.Vector3(); private right = new THREE.Vector3(); private top = new THREE.Vector3();
+  private placed = false; private looked = 0; private r = 20; private along = -1; private spot = { x: -0.7, y: 0.6 };
+  /** On the way out the globe turns under the fingers (and at the start it flies to one's own land): so long the sun waits in its
+   *  corner. From the first turn of the globe at a steady height it belongs to the sky. */
+  private held = true; private was = { far: -1, f: new THREE.Vector3() };
   private fall = { next: 12, t: 9 };
   /** The turn: the moon goes through its phases with it. */
   turn = 1;
@@ -170,6 +174,14 @@ export class Space {
     });
   }
 
+  /** Where the light on the earth comes from when the sun can be seen: from its side, yet never from behind the earth, or the
+   *  map would lie in the dark. `dir` is what it is near the ground. */
+  light(view: THREE.PerspectiveCamera, far: number, dir: THREE.Vector3) {
+    const o = smooth(far); if (!this.placed || o <= 0) return;
+    const to = view.position.clone().normalize(), z = this.sunAt.dot(to), side = this.sunAt.clone().addScaledVector(to, -z);
+    dir.lerp(side.multiplyScalar(0.95).addScaledVector(to, 0.8 + Math.max(0, z) * 0.6).normalize(), o).normalize();
+  }
+
   /** Before each frame. `far`: the way out, 0 to 1. */
   draw(view: THREE.PerspectiveCamera, host: HTMLElement, far: number, dt: number, px: number) {
     const o = this.open.value = smooth(far), g = this.group; g.position.copy(view.position);
@@ -183,30 +195,30 @@ export class Space {
       const p = n.userData.at as THREE.Vector3, deep = p.dot(f); n.visible = this.lines.visible && deep > R * 0.3; if (!n.visible) continue;
       n.position.copy(p).addScaledVector(f, w * deep); n.material.opacity = figures * 0.62; const tall = 17 * unit * (WIDE * deep / R); n.scale.set(n.userData.wide * tall, tall, 1);
     }
-    this.sun.visible = this.moon.visible = o > 0.01;
-    if (o <= 0.01) { this.trail.visible = false; this.spot.set = false; return; }
+    if (o <= 0.01) { this.sun.visible = this.moon.visible = this.trail.visible = this.placed = false; this.held = true; return; }
 
-    // the sun stands in the upper corner on the side the light comes from, the moon in another where the earth leaves it room
-    // (seen from all the way out, so that it does not change corners on the way); no panel covers them
-    const s = this.spot, a = this.aim, now = performance.now();
-    if (!s.set || now - a.looked > 400) {
-      a.looked = now; const { box, clear } = clearPart(host), W = clear.r - clear.l, H = clear.b - clear.t, r = Math.max(13, Math.min(40, Math.min(W, H) * 0.045)), in1 = Math.max(r * 2.1, W * 0.12), top = clear.t + Math.max(r * 2, H * 0.17);
-      const X = (x: number) => (x / box.width) * 2 - 1, Y = (y: number) => 1 - (y / box.height) * 2;
-      const earth = (Math.tan(Math.asin(1 / farthest(view))) / up) * box.height / 2, low = clear.b - Math.max(r * 2 + 50, H * 0.2), room = ([x, y]: number[]) => Math.hypot(x - box.width / 2, y - box.height / 2) - earth - r * 1.7;
-      const spots = [[clear.r - in1, top + r * 0.8], [clear.r - in1, low], [clear.l + in1, low]], [x, y] = spots.find((p) => room(p) > 0) ?? spots.reduce((p, q) => (room(q) > room(p) ? q : p));
-      Object.assign(a, { sx: X(clear.l + in1), sy: Y(top), mx: X(x), my: Y(y), r });
-      if (!s.set) Object.assign(s, a, { set: true });
+    // sun and moon stand among the stars and move with them. Whenever one comes out into space, the sun is in the upper
+    // corner on the side the light comes from (on a phone in the other one, for the map's own button is there); the moon runs round the sky with the turns, and its phase is what the sun makes of it
+    const right = this.right.setFromMatrixColumn(view.matrixWorld, 0), top = this.top.setFromMatrixColumn(view.matrixWorld, 1), now = performance.now();
+    const was = this.was; if (o < 0.05) this.held = true;
+    if (o > 0.6 && Math.abs(far - was.far) < 1e-4 && was.f.dot(f) < 1 - 1e-7) this.held = false;
+    was.far = far; was.f.copy(f);
+    if (!this.placed || now - this.looked > 400) {
+      this.looked = now; const { box, clear } = clearPart(host), W = clear.r - clear.l, H = clear.b - clear.t; this.r = Math.max(13, Math.min(40, Math.min(W, H) * 0.045));
+      this.spot = { x: ((W < 520 ? clear.r - W * 0.15 : clear.l + Math.max(this.r * 2.1, W * 0.17)) / box.width) * 2 - 1, y: 1 - ((clear.t + Math.max(this.r * 2, H * 0.24)) / box.height) * 2 };
     }
-    const k = 1 - Math.exp(-dt / 0.25); for (const q of ['sx', 'sy', 'mx', 'my', 'r'] as const) s[q] += (a[q] - s[q]) * k;
-    // they come in from outside on the way out, and sway a little as the earth is turned
-    const e = view.position, turn = Math.atan2(e.z, e.x), tall = e.y / e.length(), away = 1 + (1 - o) * 0.7;
-    const put = (m: THREE.Object3D, x: number, y: number, r: number) => {
-      m.position.set(x * up * view.aspect, y * up, -1).multiplyScalar(R * 0.98).applyQuaternion(view.quaternion); m.quaternion.copy(view.quaternion); m.scale.setScalar(r * unit);
+    if (!this.placed || this.held) { this.sunAt.copy(f).addScaledVector(right, this.spot.x * up * view.aspect * WIDE).addScaledVector(top, this.spot.y * up * WIDE).normalize(); this.placed = true; }
+    const goal = 60 + (this.turn * 40) % 240; this.along = this.along < 0 ? goal : this.along + (goal - this.along) * (1 - Math.exp(-dt / 1.5));
+    const dec = Math.asin(this.sunAt.y) + 0.16 * Math.sin(this.along * RAD), ra = Math.atan2(this.sunAt.z, this.sunAt.x) + this.along * RAD, m = this.moonAt.set(Math.cos(dec) * Math.cos(ra), Math.sin(dec), Math.cos(dec) * Math.sin(ra));
+    const stand = (o: THREE.Object3D, p: THREE.Vector3, r: number) => {
+      const deep = p.dot(f); o.visible = deep > 0.3; if (!o.visible) return;
+      o.position.copy(p).addScaledVector(f, w * deep).multiplyScalar(R * 0.98); o.quaternion.copy(view.quaternion); o.scale.setScalar(r * unit * WIDE * deep * 0.98);
     };
-    const sx = s.sx * away + Math.sin(turn) * 0.025, sy = s.sy * away - tall * 0.03, mx = s.mx * away + Math.sin(turn + 1.9) * 0.035, my = s.my * away - tall * 0.045;
-    put(this.sun, sx, sy, s.r * 0.62 * 9); put(this.moon, mx, my, s.r * 1.35);
-    const to = new THREE.Vector2((sx - mx) * view.aspect, sy - my + 0.12).normalize(), phase = ((this.turn * 40) % 360) * RAD, front = 0.42 + 0.5 * Math.cos(phase), side = Math.sqrt(1 - front * front);
-    this.moon.material.uniforms.sun.value.set(to.x * side, to.y * side, front);
+    stand(this.sun, this.sunAt, this.r * 0.62 * 9); stand(this.moon, m, this.r * 1.35);
+    this.moon.material.uniforms.sun.value.set(this.sunAt.dot(right), this.sunAt.dot(top), -this.sunAt.dot(m)).normalize();
+    const put = (q: THREE.Object3D, x: number, y: number, r: number) => {
+      q.position.set(x * up * view.aspect, y * up, -1).multiplyScalar(R * 0.98).applyQuaternion(view.quaternion); q.quaternion.copy(view.quaternion); q.scale.setScalar(r * unit);
+    };
 
     // now and then a shooting star
     const fall = this.fall; fall.next -= far > 0.7 ? dt : 0; fall.t += dt / 0.95;

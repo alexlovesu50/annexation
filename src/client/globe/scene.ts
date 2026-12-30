@@ -394,6 +394,7 @@ export class GlobeScene {
     if (east.lengthSq() < 1e-6) east.set(1, 0, 0); east.normalize();
     const north = up.clone().cross(east), d = Math.max(0, Math.min(1, (dist - 1.2) / 0.8));
     const dir = up.clone().multiplyScalar(0.8 + d * 0.5).addScaledVector(east, -0.62).addScaledVector(north, -0.42 + d * 0.75).normalize();
+    this.space.light(this.camera, (dist - 2.2) / 1.5, dir);
     this.sunward.copy(dir);
     skyOver(this.scene, east, up, east.clone().cross(up));
     this.key.target.position.copy(up); this.key.position.copy(up).addScaledVector(dir, 0.6);

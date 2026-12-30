@@ -10,7 +10,9 @@ import { act } from './net';
 import { NuclearTests } from './NuclearPanel';
 import { ResearchLink } from './research';
 import { Icon } from './ui-icons';
-import { placeName } from './i18n';
+import type { CSSProperties } from 'react';
+import { placeName, t as tr } from './i18n';
+import { Who } from './Bill';
 import { ORBIT as TXT, say } from './guide/say';
 
 export const SPACE_HELP = {
@@ -19,11 +21,6 @@ export const SPACE_HELP = {
   geo: 'Geostationary satellite: hangs over one territory and watches it and its neighbours every phase. Lifts the fog there, forecasts next turn\'s weather, and halves the weather\'s effect on your troops\' sight in battles there. Can be re-aimed once per turn. Out of reach of anti-satellite missiles.',
   leo: 'Low-orbit satellite: sweeps the globe, over a different area every phase. Where it passes it lifts the fog, forecasts the weather, halves the weather\'s effect on sight, and in a battle spots enemy units in the open for your side. Can be shot down.',
   asat: `Anti-satellite missile: fired from one of your territories at an enemy low-orbit satellite passing within ${ASAT_RANGE} territories. Hits ${Math.round(ASAT_PK * 100)}% of the time.`,
-};
-
-const where = (s: GameState, sat: Satellite) => {
-  const c = satCoverage(s, sat)[0];
-  return c === undefined ? '🌊' : `📍${placeName(TILES[c].name)}`;
 };
 
 /** The territory under a satellite now (over the sea: the nearest one). */
@@ -47,25 +44,40 @@ export function TestRange({ s, p }: { s: GameState; p: Player }) {
   );
 }
 
-/** Military tab: the satellites up there. They are launched from the territory they are to watch. */
+/** The earth, and how far out the satellite goes round it. */
+const OrbitSign = ({ kind }: { kind: Orbit }) => { const r = { leo: 7.6, meo: 10.6, geo: 13.6 }[kind], x = 16 + r * 0.74, y = 16 - r * 0.67; return (
+  <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden><circle cx="16" cy="16" r="4.6" fill="#5fa8e6" /><path d="M13.4 13.8c1.5-1.3 3-.6 2.8.7-.2 1.2-1.7 1-1.6 2.4M17.6 17.4c1-.5 1.9-.2 1.9.6" fill="none" stroke="#cfeedb" strokeWidth="1.3" strokeLinecap="round" />
+    <circle cx="16" cy="16" r={r} fill="none" stroke="var(--k)" strokeWidth="1.3" opacity=".75" /><g transform={`translate(${x} ${y}) rotate(45)`}><rect x="-4.6" y="-1.3" width="9.2" height="2.6" rx=".5" fill="var(--k)" /><rect x="-1.6" y="-1.9" width="3.2" height="3.8" rx=".7" fill="#fff" /></g></svg>); };
+
+/** Military tab: the satellites up there, a card each, under the nation they belong to. They are launched from the territory they are to watch. */
 export function Satellites({ s, p }: { s: GameState; p: Player }) {
-  const mine = (s.satellites ?? []).filter((x) => x.owner === p.id);
-  const others = (s.satellites ?? []).filter((x) => x.owner !== p.id);
-  const name = (id: string) => s.players.find((x) => x.id === id)?.name ?? id;
-  const can = mastered(p, 'leo') && padOf(s, p) !== null;
-  if (!mine.length && !others.length && !can) return null;
+  const all = s.satellites ?? [], can = mastered(p, 'leo') && padOf(s, p) !== null;
+  if (!all.length && !can) return null;
+  const order = { leo: 0, meo: 1, geo: 2 }, of = (id: string) => all.filter((x) => x.owner === id).sort((a, b) => order[a.kind] - order[b.kind]);
+  const owners = [p, ...s.players.filter((x) => x.id !== p.id && of(x.id).length).sort((a, b) => of(b.id).length - of(a.id).length)];
+  const place = (t: number) => placeName(TILES[t].name);
   return (
-    <div className="section">
-      <h3><Icon n="satellite" size={14} />Satellites <small className="muted" data-notr>{mine.length}/{MAX_SATELLITES}</small></h3>
-      {can && <small className="muted" data-notr>{say(TXT.pick)}</small>}
-      {mine.map((x) => <div key={x.id}><div className="row satrow">
-        <small className="iconline grow"><Icon n="satellite" size={13} /> {x.kind === 'geo' ? 'Geostationary' : x.kind === 'meo' ? 'Medium-orbit' : 'Low-orbit'}{' · '}{where(s, x)}{x.kind === 'geo' && x.aimedTurn === s.turn ? ' · aimed this turn' : ''}
-          {x.kind !== 'geo' && <span className="muted" data-tip="Orbit tilt: the satellite passes between this latitude north and south."> · {'tilt'} <span data-notr>{x.inc ?? 60}°</span></span>}</small>
-        <button className="small" data-tip="Show where this satellite is now on the map" onClick={() => showSat(groundTile(s, x))}>📍 {'Locate'}</button>
-      </div>
-        {x.aim !== undefined && <small className="muted" data-notr>👁 {say(TXT.watch, { place: placeName(TILES[x.aim].name), when: passText(s, x) })}</small>}
-      </div>)}
-      {others.length > 0 && <small className="muted">{'Other satellites'}{': '}{others.map((x) => `${name(x.owner)} ${x.kind.toUpperCase()} ${where(s, x)}`).join(' · ')}</small>}
+    <div className="section sats">
+      <h3><Icon n="satellite" size={14} />Satellites</h3>
+      {owners.map((o) => { const list = of(o.id), me = o.id === p.id; return (
+        <section key={o.id} data-notr style={{ '--k': `color-mix(in srgb, ${o.color} 62%, #fff)` } as CSSProperties}>
+          <h4><span className="swatch" style={{ background: o.color }} /><Who n={o} /><small>{list.length}{me && ` / ${MAX_SATELLITES}`}</small></h4>
+          {!list.length && <p className="muted">{say(TXT.none)}</p>}
+          {list.length > 0 && <div className="satcards">{list.map((x) => { const over = satCoverage(s, x)[0]; return (
+            <article key={x.id} className="satcard">
+              <i className="nsign" aria-hidden><OrbitSign kind={x.kind} /></i>
+              <b>{say(TXT.kind[x.kind])}</b>
+              <button className="ngo" data-tip={tr('Show where this satellite is now on the map')} onClick={() => showSat(groundTile(s, x))}>{say(TXT.find)}<span aria-hidden>›</span></button>
+              <ul>
+                <li><Icon n={over === undefined ? 'sea' : 'pin'} size={13} />{over === undefined ? say(TXT.sea) : place(over)}</li>
+                {x.kind !== 'geo' && <li data-tip={tr('Orbit tilt: the satellite passes between this latitude north and south.')}><Icon n="compass" size={13} />{say(TXT.tilt, { n: x.inc ?? 60 })}</li>}
+                {x.aim !== undefined && <li className="wide"><Icon n="eye" size={13} /><span>{say(TXT.watches, { place: place(x.aim) })} · {say(TXT.pass, { when: passText(s, x) })}</span></li>}
+                {x.kind === 'geo' && x.aimedTurn === s.turn && <li><Icon n="regroup" size={13} />{say(TXT.aimed)}</li>}
+                {!me && x.kind === 'leo' && <li><Icon n="missile" size={13} />{say(TXT.low)}</li>}
+              </ul>
+            </article>); })}</div>}
+          {me && can && list.length < MAX_SATELLITES && <p className="muted">{say(TXT.pick)}</p>}
+        </section>); })}
     </div>
   );
 }
