@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>card</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@700&display=block" rel="stylesheet">
+<body style="margin:0;background:#333"><canvas id="c" width="1200" height="630" style="width:100%;max-width:1200px"></canvas>
+<script type="module">
+const c = document.getElementById('c'), g = c.getContext('2d'), W = 1200, H = 630;
+const pic = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const emblem = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fb7b2"/><stop offset=".5" stop-color="#a7a0c4"/><stop offset="1" stop-color="#c59a9a"/></linearGradient><radialGradient id="r" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#1b2a55"/><stop offset="1" stop-color="#070b18"/></radialGradient></defs><path d="M50 4 89.8 27v46L50 96 10.2 73V27z" fill="url(#r)" stroke="url(#g)" stroke-width="3.2" stroke-linejoin="round" /><g fill="none" stroke="#5b7cc4" stroke-width="1.3" opacity=".75"><circle cx="50" cy="50" r="27" /><ellipse cx="50" cy="50" rx="12" ry="27" /><path d="M23 50h54M27 36h46M27 64h46" /></g><path d="M30 72 50 24l20 48M37.5 56h25" fill="none" stroke="url(#g)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
+// the daybreak of the home screen, a little lower, so the name stands in the dark above it
+const earth = await pic('/assets/home/horizon-wide.webp'), k = 0.5, x = (W - earth.width * k) / 2 - 8, y = 64;
+g.imageSmoothingQuality = 'high';
+g.save(); g.translate(0, y); g.scale(1, -1); g.drawImage(earth, 0, 0, earth.width, y / k, x, 0, earth.width * k, y); g.restore();   // the sky goes on
+g.drawImage(earth, x, y, earth.width * k, earth.height * k);
+const low = g.createLinearGradient(0, 480, 0, H); low.addColorStop(0, 'rgba(3,6,14,0)'); low.addColorStop(1, 'rgba(3,6,14,.45)'); g.fillStyle = low; g.fillRect(0, 480, W, H - 480);
+await document.fonts.load('700 86px Inter');
+g.drawImage(await pic('data:image/svg+xml,' + encodeURIComponent(emblem)), W / 2 - 53, 46, 106, 106);
+g.font = '700 86px Inter'; g.letterSpacing = '19px'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+const name = 'ANNEXATION', w = g.measureText(name).width - 19, left = (W - w) / 2;
+g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 24; g.fillStyle = '#eef1f6'; g.fillText(name, left, 252);
+const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
+document.title = (await (await fetch('/card', { method: 'POST', body: blob })).text()) + ' ' + blob.size;
+</script>

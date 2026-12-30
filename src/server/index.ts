@@ -22,6 +22,7 @@ import { skinOf } from '../shared/people';
 import { createAccounts } from './accounts';
 import { createStore } from './store';
 import { createFilms } from './films';
+import { withCard } from './card';
 import { camera } from '../shared/engine/film';
 import { openView, wegoView } from '../shared/wego/view';
 import { plainParser, sendLatest } from './wire';
@@ -86,11 +87,15 @@ app.post('/api/admin', express.json({ limit: '4kb' }), (req, res) => {
 app.get(['/reports', '/reports.html'], (_req, res) => res.redirect(302, '/admin'));   // its old address
 const dist = join(ROOT, 'dist');
 if (existsSync(dist)) {
+  // the game itself, with the card that chat apps show for its address (card.ts)
+  const page = () => readFileSync(join(dist, 'index.html'), 'utf8'), site = (process.env.ANNEX_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'https://annexation.onrender.com').replace(/\/+$/, '');
+  const game = (req: express.Request, res: express.Response) => void res.set({ 'Cache-Control': 'public, max-age=0', Vary: 'User-Agent, Accept-Language' }).type('html').send(withCard(page(), site, req.headers, req.query.join));
+  app.get(['/', '/index.html'], game);
   app.use(express.static(dist, { extensions: ['html'] }));   // /privacy, /delete-account, /admin
   // pages left open since before the music was replaced still ask for it by its old name
   app.get('/assets/*', (_req, res) => void res.status(404).end());   // a missing file is not the page
   app.get('/install', (_req, res) => res.redirect(302, '/?install=1'));   // an address to hand out: opens on the install panel
-  app.get('*', (_req, res) => res.sendFile(join(dist, 'index.html')));
+  app.get('*', game);
 }
 const http = createServer(app);
 // compress state messages: they are large, repetitive JSON
