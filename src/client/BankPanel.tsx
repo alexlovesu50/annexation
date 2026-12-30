@@ -7,6 +7,7 @@ import { Bars, Lines, ShareBar } from './charts';
 import { loanSpending } from '../shared/engine/taxes';
 import { Icon, Info } from './ui-icons';
 import { WorldMoney } from './WorldMoney';
+import { say, type M } from './guide/say';
 
 const C = { policy: '#a78bfa', lend: '#22d3ee', deposit: '#4ade80', bond: '#fbbf24', gov: '#f472b6', hh: '#38bdf8' };
 const pct = (x: number, d = 1) => `${x.toFixed(d)}%`;
@@ -25,13 +26,19 @@ function snapshot(s: GameState, p: Player) {
   };
 }
 
-function Kpi({ label, v, prev, color, tip }: { label: string; v: number; prev?: number; color: string; tip?: string }) {
+const WHO = {
+  policy: ['set by the central bank', '중앙은행이 정해요', 'задаёт центробанк', '由央行设定'], lend: ['when families borrow', '가계가 빌릴 때 내요', 'когда занимают семьи', '家庭借款时支付'],
+  deposit: ['earned on savings', '저축하면 받아요', 'по вкладам', '存款所得'], bond: ['when the state borrows now', '나라가 지금 빌릴 때 내요', 'когда сейчас занимает казна', '国家现在借款时支付'],
+} satisfies Record<string, M>;
+const POINTS: M = [' pts', '%p', ' п. п.', ' 个百分点'];
+function Kpi({ label, v, prev, color, tip, who }: { label: string; v: number; prev?: number; color: string; tip?: string; who?: M }) {
   const ch = prev === undefined ? null : v - prev;
   return (
     <div className="kpi" data-tip={tip}>
       <span className="k"><i style={{ background: color }} />{label}</span>
       <b>{pct(v, 2)}</b>
-      {ch !== null && Math.abs(ch) >= 0.005 && <small className={ch > 0 ? 'up' : 'down'}>{ch > 0 ? '▲' : '▼'} {Math.abs(ch).toFixed(2)}%p</small>}
+      {ch !== null && Math.abs(ch) >= 0.005 && <small className={ch > 0 ? 'up' : 'down'}>{ch > 0 ? '▲' : '▼'} {Math.abs(ch).toFixed(2)}<span data-notr>{say(POINTS)}</span></small>}
+      {who && <em data-notr>{say(who)}</em>}
     </div>
   );
 }
@@ -42,7 +49,7 @@ const Row = ({ k, v, tip, warn }: { k: string; v: string; tip?: string; warn?: b
 export function BankPanel({ s, p }: { s: GameState; p: Player }) {
   const f = finOf(p), x = snapshot(s, p);
   const hist = f.bankHist ?? [];
-  const prev = hist.at(-2);
+  const prev = hist.filter((h) => h.turn < s.turn).at(-1);
   const first = hist[0]?.turn ?? s.turn;
   const line = (id: keyof typeof C, label: string, get: (h: (typeof hist)[number]) => number) => ({ id, label, color: C[id], pts: hist.map(get) });
   const nations = s.players.filter((q) => q.alive && !q.isIndependent && q.fin);
@@ -53,10 +60,10 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
         <h3><Icon n="bank" size={14} />{'Interest rates'}</h3>
         <Info text="Commercial banks lend at the policy rate plus a spread: it widens with unrest, heavy household debt, loans in arrears and default. Deposits pay a little under the policy rate. Two-year government bonds follow the policy rate plus a risk premium. Raise the policy rate to cool borrowing and prices; cut it to make loans cheap." />
         <div className="kpis">
-          <Kpi label="Policy rate" v={x.policy} prev={prev?.policy} color={C.policy} tip={has(p, 'central_bank') ? 'Set by your central bank (Economy tab, Treasury).' : 'Without a central bank, the neutral 3%. Research a Central Bank to set it.'} />
-          <Kpi label="Bank lending" v={x.lend} prev={prev?.lend} color={C.lend} tip={`Policy rate + spread ${x.spread.toFixed(2)}%p`} />
-          <Kpi label="Deposits" v={x.deposit} color={C.deposit} />
-          <Kpi label="Gov. bonds (2y)" v={x.bond} prev={prev?.bond} color={C.bond} />
+          <Kpi who={WHO.policy} label="Policy rate" v={x.policy} prev={prev?.policy} color={C.policy} tip={has(p, 'central_bank') ? 'Set by your central bank (Economy tab, Treasury).' : 'Without a central bank, the neutral 3%. Research a Central Bank to set it.'} />
+          <Kpi who={WHO.lend} label="Bank lending" v={x.lend} prev={prev?.lend} color={C.lend} tip={`Policy rate + spread ${x.spread.toFixed(2)}%p`} />
+          <Kpi who={WHO.deposit} label="Deposits" v={x.deposit} color={C.deposit} />
+          <Kpi who={WHO.bond} label="Gov. bond yield" v={x.bond} prev={prev?.bond} color={C.bond} />
         </div>
         {hist.length < 2 ? <Soon /> : <Lines firstTurn={first} unit="%" height={130} series={[line('policy', 'Policy', (h) => h.policy), line('lend', 'Lending', (h) => h.lend), line('bond', 'Bonds', (h) => h.bond)]} />}
       </div>
@@ -85,7 +92,7 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
           <Row k="Outstanding" v={x.debt.toFixed(1)} />
           <Row k="Against GDP" v={pct(x.govRatio, 0)} tip="Government bonds against a year's output. Lenders charge more as it climbs." warn={x.govRatio > 90} />
           <Row k="Held abroad" v={pct(x.foreignShare, 0)} />
-          <Row k="Average rate" v={x.debt > 0 ? pct(x.avgRate, 2) : '—'} />
+          <Row k="Average rate on debt" v={x.debt > 0 ? pct(x.avgRate, 2) : '—'} tip="What you pay on average for money borrowed before. New loans pay the bond yield of the day." />
           <Row k="Interest / turn" v={x.interest.toFixed(1)} />
         </div>
         <h4 className="sub">{'Debt against GDP'}</h4>

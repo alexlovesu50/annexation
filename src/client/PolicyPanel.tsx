@@ -3,14 +3,15 @@ import { Amt } from './Amount';
 import { Glide } from './motion';
 import { EnergyPanel } from './SocietyPanels';
 import { Stepper } from './Amount';
-import { BankLevers, BondDesk, GoldDesk } from './MoneyDesk';
+import { BankLevers, BondDesk, CENTRAL_BANK, DebtDesk, GoldDesk } from './MoneyDesk';
 import { RateSlider } from './RateSlider';
+import { say } from './guide/say';
 import { type ReactNode, useState } from 'react';
 import type { GameState, Player } from '../shared/types';
 import { TECH_BY_ID, has } from '../shared/tech';
 import {
-  INFLATION_TARGET, culturePerTurn, debtOf, defaulted, finOf, goldPriceFor, holdingValue, inflationDrivers,
-  marketIndex, stabilityOf, yieldQuote,
+  INFLATION_TARGET, culturePerTurn, finOf, holdingValue, inflationDrivers,
+  marketIndex, stabilityOf,
 } from '../shared/engine/finance';
 import { ART, ART_ORDER, artCost, tourismOf } from '../shared/engine/worldrules';
 import { worksLeft } from '../shared/paths';
@@ -215,40 +216,19 @@ function Treasury({ s, p, buying }: { s: GameState; p: Player; buying: boolean }
       <Cash p={p} />
       <span className="muted" style={{ fontSize: 13 }}>Research Banking to issue government bonds and to hold gold, which inflation does not eat.</span></div>
   );
-  const debt = debtOf(p);
-  const goldPx = goldPriceFor(s, p);
-  const others = s.players.filter((x) => !x.isIndependent && x.alive);
   return (<>
     <div className="section"><h3><Icon n="dev" size={14} />Cash</h3><Cash p={p} /></div>
     <GoldDesk s={s} p={p} buying={buying} />
     <BondDesk s={s} p={p} buying={buying} />
+    <DebtDesk s={s} p={p} buying={buying} />
+    <BondBook s={s} p={p} buying={buying} />
     <div className="section">
-      <h3><Icon n="treasury" size={14} />Treasury</h3>
-      <div className="kv">
-        <span data-tip="What new bonds would pay now, per year. Rises with debt against your economy, low stability, war, inflation above 2%, a weak currency, and large issues at once; gold reserves and credit support lower it.">Bond yield</span>
-        <b>{`${yieldQuote(s, p)}%/yr`}</b>
-        <span>Debt</span><b>{debt}{f.lastCoupon ? <small className="muted">{` · interest ${f.lastCoupon}/turn`}</small> : null}</b>
-        <span data-tip="Gold keeps its value from turn to turn. Its price rises when the world is at war. It also lowers your bond yields and props up your currency.">Gold reserve</span>
-        <b>{f.gold} t <small className="muted">{`· ${goldPx} per tonne`}</small></b>
-      </div>
-      {defaulted(s, p) && <div className="landbad">{`In default: no lending until turn ${f.defaultedUntil}.`}</div>}
-      {f.bonds.length > 0 && <div className="bondlist">
-        {f.bonds.map((b) => (
-          <div key={b.id} className="row" style={{ gap: 6, fontSize: 13 }}>
-            <span className="grow">{`${b.amount} at ${b.rate}% · due turn ${b.due}`}{b.held ? <small className="muted"> 🌐</small> : null}</span>
-            <button className="small" disabled={!buying || p.res.dev < b.amount} data-why={why([!buying, 'Only in the purchasing step of the economy phase'], [p.res.dev < b.amount, 'Not enough money'])} onClick={() => act({ t: 'repayBond', bondId: b.id })}>Repay</button>
-          </div>))}
-      </div>}
-
-      <BondBook s={s} p={p} buying={buying} />
-
-
-      {has(p, 'central_bank') ? (
+      <h3><Icon n="bank" size={14} /><span data-notr>{say(CENTRAL_BANK)}</span></h3>
+      {has(p, 'central_bank') ? <>
         <RateSlider value={f.policyRate} disabled={!buying} onSet={(rate) => act({ t: 'setPolicyRate', rate })}
           tip="Higher rates cool inflation and strengthen the currency but slow income (-1.5% per point above 3%). Lower rates speed income but heat prices and weaken the currency. Rates far from 3% unsettle the public." />
-      ) : <div className="muted" style={{ fontSize: 12 }}>Research a Central Bank to set the policy interest rate.</div>}
-      {has(p, 'central_bank') && <BankLevers s={s} p={p} buying={buying} />}
-
+        <BankLevers s={s} p={p} buying={buying} />
+      </> : <div className="muted" style={{ fontSize: 12 }}>Research a Central Bank to set the policy interest rate.</div>}
     </div>
   </>);
 }

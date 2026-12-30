@@ -158,3 +158,12 @@ html:root .modal.settings .setrow input[type=range] { flex: 0 1 150px; min-width
 @media (max-width: 380px) { html:root .main > .side .mkt.rel:lang(en) :is(thead, tbody) tr { grid-template-columns: minmax(0, 1fr) 76px 58px; } html:root .main > .side .mkt.rel:lang(en) td:last-child { grid-column: 1 / -1; padding-top: 3px; } html:root .main > .side .mkt.rel:lang(en) tbody tr { padding-block: 6px; } }
 @media (max-height: 480px) and (orientation: landscape) { html:root .bscreen .wego-top { top: 6px; left: 6px; right: auto; max-width: calc(100% - 12px); box-sizing: border-box; padding: 4px 10px; gap: 1px 9px; font-size: 11px; } html:root .bscreen .wego-top * { font-size: 11px; } }
 html:root .bscreen .wego-terrain.up { bottom: 72px; }
+/* the state's loans: one large figure for the yield of today; what was borrowed before in rows, the soonest first */
+.ratenow { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 12px; } .ratenow > span { font-size: 13.5px; color: #c9d1de; } .ratenow > b { font-size: 25px; line-height: 1.2; font-weight: 750; color: #ecd3a0; font-variant-numeric: tabular-nums; }
+.ratenow > small { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); } .ratenow > small.up { color: #86efac; } .ratenow > small.down { color: #fca5a5; }
+.ratewhy { font-size: 12.5px; line-height: 1.45; }
+.debts { list-style: none; margin: 8px 0 0; padding: 0; } .debts li { display: grid; grid-template-columns: minmax(58px, auto) minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 7px 0; border-top: 1px solid var(--hair); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.debts small { font-size: 12px; color: var(--muted); } .debts li > span > small { display: block; } .debts li > button { min-width: 62px; min-height: 36px; } .debts.lent { margin-top: 2px; } .debts.lent li:first-child { border-top: 0; }
+.lenders { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.5; }
+.side .kpis .kpi { align-content: start; } .side .kpis .kpi > .k { flex: 1 1 100%; } .side .kpi em { flex: 1 1 100%; font-style: normal; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+@media (max-width: 900px) { .side .desk > :is(.ratenow, h4, .ratewhy, .landbad) { flex: 1 1 100%; } .side .bonddesk > h4 { margin-top: 4px; } }

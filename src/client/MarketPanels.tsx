@@ -4,7 +4,7 @@ import { Stepper } from './Amount';
 import { say, type M } from './guide/say';
 import { useState } from 'react';
 import type { GameState, Player, Sector } from '../shared/types';
-import { bondAuction, bondHoldings, foreignHeld, holdingValue, yieldParts } from '../shared/engine/finance';
+import { bondAuction, bondHoldings, holdingValue, yieldParts } from '../shared/engine/finance';
 import { SECTORS, SECTOR_ICON, SECTOR_NAME, techGap } from '../shared/engine/sectors';
 import { has } from '../shared/tech';
 import { act } from './net';
@@ -96,37 +96,36 @@ export function BondAuctionView({ s, p, amount }: { s: GameState; p: Player; amo
 }
 const Frag3 = ({ a, b, c }: { a: React.ReactNode; b: number; c: string }) => <><span>{a}</span><span>{b}</span><span>{c}</span></>;
 
-const BID = { most: ['At most a turn', '턴마다 최대', 'Не больше за ход', '每回合最多'], least: ['Yield at least', '최소 이율', 'Доходность от', '最低收益率'], start: ['Place standing order', '자동 매수 걸기', 'Поставить заявку', '设置自动买入'], change: ['Change order', '주문 바꾸기', 'Изменить заявку', '修改委托'], stop: ['Stop', '그만두기', 'Отменить', '停止'] } satisfies Record<string, M>;
-/** Who holds your debt, your standing order for others' bonds, and the foreign bonds you own. */
+const BID = { title: ["Other nations' bonds", '다른 나라 국채', 'Облигации других стран', '他国国债'], about: ['Lend your money to other nations and earn interest.', '다른 나라에 돈을 빌려주고 이자를 받아요.', 'Давайте деньги в долг другим странам и получайте проценты.', '把钱借给其他国家，赚取利息。'],
+  back: ['Money to come back', '돌려받을 돈', 'Вам вернут', '待收回'], gets: ['{r}% a year', '연 {r}%', '{r}% в год', '年 {r}%'], dueIn: ['in {n} turns', '{n}턴 뒤', 'ход {t}', '{n} 回合后'], dueNext: ['next turn', '다음 턴', 'след. ход', '下回合'],
+  auto: ['Buy automatically', '자동으로 사기', 'Покупать автоматически', '自动买入'], on: ['On: up to {n} a turn at {r}% or more', '켜짐: 턴마다 {n}까지, 금리 {r}% 이상', 'Включено: до {n} за ход, от {r}%', '已开启：每回合最多 {n}，利率不低于 {r}%'],
+  most: ['At most a turn', '턴마다 최대', 'Не больше за ход', '每回合最多'], least: ['Yield at least', '최소 금리', 'Доходность от', '最低利率'], start: ['Turn on', '켜기', 'Включить', '开启'], change: ['Change', '바꾸기', 'Изменить', '修改'], stop: ['Turn off', '끄기', 'Выключить', '关闭'] } satisfies Record<string, M>;
+/** Lending to other nations: what comes back to you, and the standing order that buys their new bonds. */
 export function BondBook({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
-  const f = p.fin!;
-  const abroad: Record<string, number> = {};
-  for (const b of f.bonds) for (const [id, a] of Object.entries(b.held ?? {})) abroad[id] = (abroad[id] ?? 0) + a;
-  const total = f.bonds.reduce((a, b) => a + b.amount, 0);
-  const foreign = f.bonds.reduce((a, b) => a + foreignHeld(b), 0);
-  const mine = bondHoldings(s, p.id);
+  const f = p.fin!, mine = bondHoldings(s, p.id).sort((a, b) => a.bond.due - b.bond.due);
   const [budget, setBudget] = useState(f.bondBid?.budget ?? 5);
   const [minY, setMinY] = useState(f.bondBid?.minYield ?? 4);
+  const STEP = 'Only in the purchasing step of the economy phase';
   return (
-    <>
-      {total > 0 && <div style={{ fontSize: 12 }}>
-        <span className="muted">{'Who holds your debt'}: </span>
-        {'Home'} {Math.round((total - foreign) * 10) / 10}{Object.entries(abroad).map(([id, a]) => <span key={id}> · <span className="swatch" style={{ background: colorOf(s, id) }} /> {nameOf(s, id)} {Math.round(a * 10) / 10}</span>)}
-      </div>}
-      <div className="lever bid" data-tip="A standing order: whenever another nation sells bonds, buy up to this much a turn if they pay at least this yield. Bots bid on their own."><b>{'Buy others\' bonds'}</b>
+    <div className="section">
+      <h3><Icon n="globe" size={14} /><span data-notr>{say(BID.title)}</span></h3>
+      <small className="muted" data-notr>{say(BID.about)}</small>
+      {mine.length > 0 && <>
+        <h4 data-notr>{say(BID.back)}</h4>
+        <ul className="debts lent" data-notr>{mine.map((h) => { const n = h.bond.due - s.turn; return (
+          <li key={h.bond.id}><b><Amt of="dev" n={h.amount} /></b><span style={{ color: `color-mix(in srgb, ${colorOf(s, h.issuer)} 55%, #fff)` }}>{nameOf(s, h.issuer)}</span><small>{say(BID.gets, { r: h.bond.rate })} · {n <= 1 ? say(BID.dueNext) : say(BID.dueIn, { n, t: h.bond.due })}</small></li>); })}</ul>
+      </>}
+      <div className="lever bid" data-tip="A standing order: whenever another nation sells bonds, buy up to this much a turn if they pay at least this yield. Bots bid on their own."><b data-notr>{say(BID.auto)}</b>
+        {f.bondBid && <small data-notr>{say(BID.on, { n: f.bondBid.budget, r: f.bondBid.minYield })}</small>}
         <div className="levertwo" data-notr>
           <span><small>{say(BID.most)}</small><Stepper label={say(BID.most)} max={1000} value={budget} onChange={setBudget} /></span>
           <span><small>{say(BID.least)}</small><Stepper label={say(BID.least)} unit="%" max={30} step={0.25} decimals={2} value={minY} onChange={setMinY} /></span>
         </div>
         <div className="leverbtns">
-          {f.bondBid && <button disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'setBondBid', budget: 0, minYield: 0 })} data-notr>{say(BID.stop)}</button>}
-          <button disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'setBondBid', budget, minYield: minY })} data-notr>{say(f.bondBid ? BID.change : BID.start)}</button>
+          {f.bondBid && <button disabled={!buying} data-why={STEP} onClick={() => act({ t: 'setBondBid', budget: 0, minYield: 0 })} data-notr>{say(BID.stop)}</button>}
+          <button disabled={!buying} data-why={STEP} onClick={() => act({ t: 'setBondBid', budget, minYield: minY })} data-notr>{say(f.bondBid ? BID.change : BID.start)}</button>
         </div>
       </div>
-      {f.bondBid && <div className="muted" style={{ fontSize: 11.5 }}>{'Standing order'}: {f.bondBid.budget}/{'turn'} · ≥{f.bondBid.minYield}%</div>}
-      {mine.length > 0 && <div className="bondlist">
-        {mine.map((h) => <div key={h.bond.id} style={{ fontSize: 12.5 }}><span className="swatch" style={{ background: colorOf(s, h.issuer) }} /> {nameOf(s, h.issuer)} {h.amount} · {h.bond.rate}% · {'due turn'} {h.bond.due}</div>)}
-      </div>}
-    </>
+    </div>
   );
 }
