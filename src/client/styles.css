@@ -351,8 +351,6 @@ button.cantpay { opacity: .55; }
 .section h3 .swatch { width: 10px; height: 10px; }
 
 /* ---- installable app ---- */
-.install { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; }
-.install img { border-radius: 5px; }
 .installsteps { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.55; color: var(--muted, #9aa); }
 
 /* ---- phones ---- */
@@ -2002,7 +2000,7 @@ details.more:not([open]) { gap: 0; }
 .room-4 { display: flex; gap: 2px; height: 4px; margin-top: 4px; } .room-4 i { flex: 1 1 0; min-width: 3px; border-radius: 2px; }
 .room .room-x, html.calm .room .room-x { position: absolute; top: 5px; right: 5px; min-width: 34px; height: 34px; padding: 0 8px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: #7f8997; font-size: 13px; } .room .room-x:hover:not(:disabled), html.calm .room .room-x:hover:not(:disabled) { color: #fff; background: #ffffff14; box-shadow: none; } .room .room-x.sure, html.calm .room .room-x.sure { color: #fff; background: #8c2f28; }
 .home-go { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: none; } .home-go button { min-height: 50px; padding: 6px 12px; border-radius: 12px; font-size: 16px; font-weight: 650; line-height: 1.25; text-shadow: none; } .home-go button:not(.primary), html.calm .home-go button:not(.primary) { background: #10151ddb; border-color: #ffffff33; } .home-go button:not(.primary):hover:not(:disabled), html.calm .home-go button:not(.primary):hover:not(:disabled) { background: #1a212cee; border-color: #ffffff5c; }
-.home-foot { grid-area: foot; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 24px; color: #a9b2be; font-size: 12px; text-shadow: 0 1px 4px #000c; } .home-foot .linkish { color: inherit; } .home-foot .install { align-self: center; min-height: 34px; padding: 4px 12px; } .home-foot .installsteps { padding: 10px 14px 10px 30px; border-radius: 10px; background: #14181fee; color: #e6eaf0; text-shadow: none; }
+.home-foot { grid-area: foot; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 24px; color: #a9b2be; font-size: 12px; text-shadow: 0 1px 4px #000c; } .home-foot .linkish { color: inherit; }
 /* upright screens: the globe above, the rooms below it, the doors along the foot */
 @media (max-width: 720px), (max-aspect-ratio: 1/1) {
   .orbit img { object-position: 50% 0; transform-origin: 50% 30%; } .orbit:not(.strip)::after { background: linear-gradient(#06080da6, transparent 15%, transparent 34%, #06080dbf 74%, #06080de6); }
@@ -2368,3 +2366,12 @@ button.stone.cut:not(.slab), button.stone.cut:not(.slab):hover:not(:disabled) { 
 @media (max-height: 480px) { .stele { padding: 12px 20px 16px; } .stele .laurel { width: 52px !important; } .stele h1 { font-size: 32px !important; } .stele h1.long { font-size: 24px !important; } }
 .cheer { grid-template-columns: minmax(0, 1fr); } .ch-body { width: 100%; }
 .prof > .founderrow > .medal { display: none; }  /* it is set in the name plate just above */
+
+/* getting the app: one line on the home screen, and its panel */
+.getapp { position: relative; flex: none; display: flex; align-items: center; gap: 12px; padding: 9px 40px 9px 10px; border-radius: 12px; background: #10151ddb; } .homepanel .getapp { padding: 12px 0 0; background: none; border-top: 1px solid #ffffff1f; border-radius: 0; }
+.getapp img, .getapp-top img { flex: none; border-radius: 22%; } .getapp-say { flex: 1; min-width: 0; display: grid; gap: 2px; line-height: 1.3; word-break: keep-all; } .getapp-say b { font-size: 14.5px; color: #eef1f6; } .getapp-say small { font-size: 12.5px; color: #aab3bf; }
+.getapp .getapp-go, html.calm .getapp .getapp-go { flex: none; min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #d9b36a; color: #1c1607; box-shadow: none; font-size: 14.5px; font-weight: 700; white-space: nowrap; } .getapp .getapp-go:hover, html.calm .getapp .getapp-go:hover { background: #e4c385; }
+.getapp .getapp-x, html.calm .getapp .getapp-x { position: absolute; top: 0; right: 0; bottom: 0; width: 38px; padding: 0; border: 0; background: none; box-shadow: none; color: #8d97a5; font-size: 13px; } .getapp .getapp-x:hover { color: #fff; }
+.getapp-panel { display: grid; gap: 16px; } .getapp-top { display: flex; align-items: center; gap: 14px; } .getapp-panel > button { min-height: 46px; font-size: 16px; }
+.getapp-panel .installsteps { display: grid; gap: 10px; padding-left: 24px; font-size: 15px; line-height: 1.5; color: #e6eaf0; word-break: keep-all; } .getapp-panel .installsteps li::marker { color: #d9b36a; font-weight: 700; }
+@media (max-height: 460px) and (min-aspect-ratio: 1/1) { .getapp { padding-block: 5px; } .getapp img { width: 30px; height: 30px; } .getapp .getapp-go, html.calm .getapp .getapp-go { min-height: 34px; } }

@@ -9,7 +9,7 @@ import { ENDING, FINISHED, LOOKBACK, bare, say } from '../guide/say';
 import { useKept } from '../guide/state';
 import { why } from '../help';
 import { LangToggle, getLang } from '../i18n';
-import { InstallApp } from '../InstallApp';
+import { InstallLink, InstallPanel, InstallRow, invitation, standalone } from '../InstallApp';
 import { Emblem } from '../Intro';
 import { Skeleton } from '../motion';
 import { createRoom, forgetGame, joinRoom, peekGames, resumeGame, savedGames, type GameStatus, type SavedGame } from '../net';
@@ -27,8 +27,9 @@ const DOORS: [PanelId, IconName][] = [['me', 'people'], ['past', 'trophy'], ['le
 export function Home({ begin }: { begin: (f: Flow) => void }) {
   const fresh = !useKept().office;   // has not taken office on this device yet: the start is told, not filled in
   const games = useSavedGames(), { going } = games;
-  const invited = new URLSearchParams(location.search).get('join') ?? '';
-  const [open, setOpen] = useState<PanelId | null>(invited ? 'join' : null);
+  const [invited] = useState(invitation);
+  // the /install address leads straight to the install panel
+  const [open, setOpen] = useState<PanelId | null>(() => (new URLSearchParams(location.search).has('install') && !standalone() ? 'install' : invited ? 'join' : null));
   const close = () => setOpen(null);
   useBack(!!open && open !== 'learn', close);
   useBackTrap(!!open, () => {});
@@ -50,16 +51,19 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
           <Stone onClick={() => (fresh ? begin({ to: 'create' }) : setOpen('found'))}>{say(fresh ? H.office : PANELS.found)}</Stone>
           <Stone black onClick={() => setOpen('join')}>{say(PANELS.join)}</Stone>
         </div>
+        <InstallRow more={() => setOpen('install')} />
       </main>
       <nav className="home-doors" aria-label={say(H.menu)} data-notr>
         {DOORS.map(([id, icon]) => <button key={id} onClick={() => setOpen(id)}><Icon n={icon} size={17} /><span>{say(PANELS[id])}</span></button>)}
       </nav>
-      <footer className="home-foot"><InstallApp /><PrivacyLink /><small data-notr>v{__APP_VERSION__}</small></footer>
+      <footer className="home-foot"><InstallLink more={() => setOpen('install')} /><PrivacyLink /><small data-notr>v{__APP_VERSION__}</small></footer>
       {open === 'learn' ? <Suspense fallback={null}><Handbook onClose={close} /></Suspense> : open && (
         <div className="modal-back" onClick={close}>
           <div className="modal homepanel" role="dialog" aria-label={say(PANELS[open])} onClick={(e) => e.stopPropagation()}>
             <div className="row"><h3 className="grow" data-notr>{say(PANELS[open])}</h3><button className="small" onClick={close} aria-label="Close">✕</button></div>
             {(open === 'found' || open === 'join') && <Enter kind={open} fresh={fresh} invited={invited} begin={begin} />}
+            {open === 'join' && invited && <InstallRow keep more={() => setOpen('install')} />}
+            {open === 'install' && <InstallPanel />}
             {open === 'me' && <Profile />}
             {open === 'past' && <Past games={games} />}
           </div>

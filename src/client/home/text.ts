@@ -1,13 +1,14 @@
 // The words of the home screen, in the four languages side by side.
 import type { AGES, ETHNICITIES, GENDERS } from '../../shared/persona';
 import type { M } from '../guide/say';
-export type PanelId = 'found' | 'join' | 'me' | 'past' | 'learn';
+export type PanelId = 'found' | 'join' | 'me' | 'past' | 'learn' | 'install';
 export const PANELS: Record<PanelId, M> = {
   found: ['New game', '새 게임', 'Новая игра', '新游戏'],
   join: ['Join with a code', '코드로 입장', 'Войти по коду', '用代码加入'],
   me: ['Profile', '프로필', 'Профиль', '个人资料'],
   past: ['Look back', '돌아보기', 'Хроника', '回顾'],
   learn: ['How to play', '게임 방법', 'Как играть', '游戏玩法'],
+  install: ['Install the app', '앱으로 설치하기', 'Установка приложения', '安装应用'],
 };
 export const H = {
   menu: ['Main menu', '첫 화면 메뉴', 'Главное меню', '主菜单'],

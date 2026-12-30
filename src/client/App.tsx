@@ -6,7 +6,6 @@ import { HELP, TipLayer, WhyDisabled, why } from './help';
 import { act, createRoom, forgetGame, joinRoom, kick, leaveRoom, onError, peekGames, rejoinLink, resumeGame, savedGames, useGame, watchClosing, type GameStatus, type SavedGame } from './net';
 import { RejoinLink } from './RejoinLink';
 import { UnitSymbols } from './icons';
-import { InstallApp } from './InstallApp';
 import { Icon } from './ui-icons';
 import { backJustPressed, useBackTrap } from './back';
 import { Tutorial } from './tutorial';

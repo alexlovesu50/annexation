@@ -32,17 +32,17 @@ export const WORDS: Record<string, string> = {
   "Large (fast start)": "Большой (быстрый старт)",
   "Early war": "Ранняя война",
   "Economy": "Экономика",
-  "Install on iPhone": "Установка на iPhone",
-  "Tap the": "Нажмите",
+  
+  
   "Share": "«Поделиться»",
   "button": "—",
-  "(square with an arrow ↑)": "(квадрат со стрелкой ↑)",
-  "at the bottom of Safari.": "внизу Safari.",
+  
+  
   "Choose": "Выберите",
-  "Add to Home Screen": "«На экран „Домой“»",
-  ", then": ", затем",
+  
+  
   "Add": "«Добавить»",
-  "Open Annexation from its icon — it runs full-screen like an app.": "Откройте Annexation со значка: игра запустится на весь экран, как приложение.",
+  
   "Setup · Strategic resources": "Подготовка · Стратегические ресурсы",
   "Setup · Capitals": "Подготовка · Столицы",
   "Setup · Cities": "Подготовка · Города",
@@ -846,7 +846,7 @@ export const WORDS: Record<string, string> = {
   "Tier 3": "Уровень 3",
   "Tier 2": "Уровень 2",
   "Tier 1": "Уровень 1",
-  "Install app": "Установить приложение",
+  
   "Background music": "Фоновая музыка",
   "Volume": "Громкость",
   "Language": "Язык",

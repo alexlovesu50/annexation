@@ -11,9 +11,8 @@ export const KO: Record<string, string> = {
   'Waiting for the host to start…': '방장이 시작하기를 기다리는 중…',
   'Lost connection? This device rejoins automatically. Rejoin link for another device:': '연결이 끊겨도 이 기기는 자동으로 다시 들어와요. 다른 기기용 재접속 링크:',
   'In the lobby': '대기실', 'Large (fast start)': '대형 (빠른 시작)', 'Early war': '전쟁 초기', 'Economy': '경제',
-  'Install on iPhone': 'iPhone에 설치', 'Tap the': '', 'Share': '공유', 'button': '버튼', '(square with an arrow ↑)': '(화살표 ↑가 있는 네모)',
-  'at the bottom of Safari.': '— Safari 하단에서 누르세요.', 'Choose': '선택:', 'Add to Home Screen': '홈 화면에 추가', ', then': ', 그다음', 'Add': '추가',
-  'Open Annexation from its icon — it runs full-screen like an app.': '아이콘으로 Annexation을 열면 앱처럼 전체 화면으로 실행돼요.',
+  'Share': '공유', 'button': '버튼',
+  'Choose': '선택:', 'Add': '추가',
 
   // ---- phases & top bar ----
   'Setup · Strategic resources': '준비 · 전략 자원', 'Setup · Capitals': '준비 · 수도', 'Setup · Cities': '준비 · 도시', 'Setup · Units': '준비 · 유닛',
@@ -650,7 +649,7 @@ export const KO: Record<string, string> = {
   "Tier 3": "3단계",
   "Tier 2": "2단계",
   "Tier 1": "1단계",
-  "Install app": "앱 설치",
+  
   "Background music": "배경음악",
   "Volume": "음량",
   "Language": "언어",

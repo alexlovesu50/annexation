@@ -89,6 +89,7 @@ if (existsSync(dist)) {
   app.use(express.static(dist, { extensions: ['html'] }));   // /privacy, /delete-account, /admin
   // pages left open since before the music was replaced still ask for it by its old name
   app.get('/assets/*', (_req, res) => void res.status(404).end());   // a missing file is not the page
+  app.get('/install', (_req, res) => res.redirect(302, '/?install=1'));   // an address to hand out: opens on the install panel
   app.get('*', (_req, res) => res.sendFile(join(dist, 'index.html')));
 }
 const http = createServer(app);

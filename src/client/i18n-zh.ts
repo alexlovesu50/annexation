@@ -32,17 +32,17 @@ export const WORDS: Record<string, string> = {
   "Large (fast start)": "大型（快速开局）",
   "Early war": "早期战争",
   "Economy": "经济",
-  "Install on iPhone": "安装到 iPhone",
-  "Tap the": "点击",
+  
+  
   "Share": "“共享”",
   "button": "按钮",
-  "(square with an arrow ↑)": "（带 ↑ 箭头的方框）",
-  "at the bottom of Safari.": "，位于 Safari 底部。",
+  
+  
   "Choose": "选择",
-  "Add to Home Screen": "“添加到主屏幕”",
-  ", then": "，然后点",
+  
+  
   "Add": "“添加”",
-  "Open Annexation from its icon — it runs full-screen like an app.": "从图标打开 Annexation，就会像应用一样全屏运行。",
+  
   "Setup · Strategic resources": "准备 · 战略资源",
   "Setup · Capitals": "准备 · 首都",
   "Setup · Cities": "准备 · 城市",
@@ -846,7 +846,7 @@ export const WORDS: Record<string, string> = {
   "Tier 3": "3级",
   "Tier 2": "2级",
   "Tier 1": "1级",
-  "Install app": "安装应用",
+  
   "Background music": "背景音乐",
   "Volume": "音量",
   "Language": "语言",
