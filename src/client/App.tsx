@@ -16,7 +16,7 @@ import { useKept } from './guide/state';
 import { L, LangToggle, t } from './i18n';
 import { Slab, Stone } from './stone/Stone';
 import { SettingsButton } from './SettingsPanel';
-import { armMusic, setScene } from './music';
+import { armMusic, readyMusic, setScene } from './music';
 import { Emblem, Intro } from './Intro';
 import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
 import { DeleteAccount, PrivacyLink } from './Safety';
@@ -40,7 +40,7 @@ export function App() {
   const [flow, setFlow] = useState<Flow | null>(null);   // taking office, over the home screen or the lobby
   const [intro, setIntro] = useState(true);   // the opening title, once each time the app is opened
   // fetch the game screen once the opening title is over, so joining a game is instant
-  useEffect(() => { if (!intro) { const t = setTimeout(() => { loadGame().then((m) => m.prepare()).catch(() => {}); }, 600); return () => clearTimeout(t); } }, [intro]);
+  useEffect(() => { if (!intro) { const t = setTimeout(() => { readyMusic(); loadGame().then((m) => m.prepare()).catch(() => {}); }, 600); return () => clearTimeout(t); } }, [intro]);
   // Back with nothing left to close: once more leaves the game, to the home screen or out of the app
   const asked = useRef(0);
   useBackTrap(!!state && !!me, () => {

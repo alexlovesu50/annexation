@@ -2,6 +2,7 @@
 // home screen and in the waiting room, the other at a victory. "Quietly, the World Unfolds" lies under the game itself, and
 // "Ah ah ah" under its battles. Each scene may get a song of its own here; scenes that share one play it on without a break.
 // Sound starts only after the player's first click (browsers block autoplay).
+import { SEAM, reel, type Piece, type Reel } from './song';
 export type Scene = 'home' | 'nation' | 'battle' | 'diplomacy' | 'ending' | 'defeat';
 /** `length`: when the song starts over, in seconds (its last ring and a breath included). `gain`: brings songs to one loudness;
  *  those of the game itself play at half of that, so they lie under it, a battle a touch above the rest. */
@@ -25,7 +26,7 @@ function move(from: Song | undefined, to: Song): Move {
 const FAR = 380, NEAR = 19000;   // Hz let through: behind the door, and in the room
 const curve = (f: (x: number) => number) => Float32Array.from({ length: 65 }, (_, i) => f(i / 64));
 const RISE = curve((x) => Math.sin((x * Math.PI) / 2)), SWELL = curve((x) => Math.sin((x * Math.PI) / 2) ** 2.2), FALL = curve((x) => Math.cos((x * Math.PI) / 2));   // equal power
-const AHEAD = 150;       // seconds of music kept scheduled
+const AHEAD = 22;        // seconds of music kept scheduled: two or three pieces of ten
 
 const KEY = 'annex.music';
 /** `land`: the sounds of the land (land.ts); left alone it goes with the music. */
@@ -35,11 +36,11 @@ export function musicPrefs(): Prefs {
   return { on: true, vol: 0.45 };
 }
 
-interface Pass { src: AudioBufferSourceNode; began: number }
-interface Voice { song: Song; near: GainNode; door: BiquadFilterNode; far: GainNode; passes: Pass[]; timer?: number }
+/** `rounds`: when the song began, each time over. */
+interface Voice { song: Song; near: GainNode; door: BiquadFilterNode; far: GainNode; rounds: number[]; playing: Set<AudioBufferSourceNode>; end: number; more: () => void; timer?: number }
 let ctx: AudioContext | null = null, master: GainNode | null = null, songs: GainNode | null = null, hall: ConvolverNode | null = null, quiet = false;
 const level = () => (quiet ? 0 : prefs.vol);
-const buffers = new Map<string, AudioBuffer>(), loads = new Map<string, Promise<AudioBuffer | null>>();
+const reels = new Map<string, Reel>(), loads = new Map<string, Promise<Reel | null>>();
 let voice: Voice | null = null;
 let prefs = musicPrefs();
 let wanted = SONGS.home;
@@ -61,12 +62,13 @@ function ensure() {
   }
   hall = ctx.createConvolver(); hall.buffer = echo; hall.connect(songs);
 }
-/** Load one piece (once); null if it fails, so a later call tries again. */
-function load(file: string): Promise<AudioBuffer | null> {
+/** Opening the sound device holds everything up for a moment: done while nothing is going on, not under the first tap. */
+export function readyMusic() { if (prefs.on || landOn()) ensure(); }
+/** Load one song (once); null if it fails, so a later call tries again. */
+function load(file: string): Promise<Reel | null> {
   let p = loads.get(file);
   if (!p) {
-    p = fetch(`/assets/audio/${file}.m4a`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((b) => ctx!.decodeAudioData(b))
-      .then((b) => { buffers.set(file, b); return b; })
+    p = fetch(`/assets/audio/${file}.m4a`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((b) => { const r = reel(ctx!, b); reels.set(file, r); return r; })
       .catch(() => { loads.delete(file); return null; });
     loads.set(file, p);
   }
@@ -76,18 +78,18 @@ function load(file: string): Promise<AudioBuffer | null> {
 /** Where each song was left, so running the nation picks up after a battle. */
 const place = new Map<string, number>();
 
-/** A song takes 40 to 80 MB once decoded: keep only what is playing or wanted and, in a game, what its scenes need. */
+/** Keep only what is playing or wanted and, in a game, what its scenes need. */
 function prune() {
   const keep = new Set([wanted.file, voice?.song.file, ...(all ? PLAY.map((x) => SONGS[x].file) : [])]);
-  for (const f of buffers.keys()) if (!keep.has(f)) { buffers.delete(f); loads.delete(f); }
+  for (const f of reels.keys()) if (!keep.has(f)) { reels.delete(f); loads.delete(f); }
 }
 
 /** Let what is playing recede, and remember the place. */
 function leave(m: Move) {
   if (!ctx || !voice) return;
   const old = voice, now = ctx.currentTime;
-  const cur = [...old.passes].reverse().find((x) => x.began <= now);
-  if (cur && wanted !== SONGS.home) place.set(old.song.file, Math.min(now - cur.began, old.song.length - 1));
+  const cur = [...old.rounds].reverse().find((x) => x <= now);
+  if (cur !== undefined && wanted !== SONGS.home) place.set(old.song.file, Math.min(now - cur, old.song.length - 1));
   voice = null;
   clearTimeout(old.timer);
   const f = old.door.frequency, open = Math.max(FAR, Math.min(NEAR, f.value));
@@ -102,16 +104,16 @@ function leave(m: Move) {
     send.gain.linearRampToValueAtTime(0, now + m.out);
     old.near.connect(send).connect(hall);
   }
-  setTimeout(() => { for (const x of old.passes) try { x.src.stop(); } catch { /* done */ } old.near.disconnect(); old.door.disconnect(); old.far.disconnect(); prune(); if (all) loadAllMusic(); }, (m.out + 0.3) * 1000);
+  setTimeout(() => { for (const x of old.playing) try { x.stop(); } catch { /* done */ } old.near.disconnect(); old.door.disconnect(); old.far.disconnect(); prune(); if (all) loadAllMusic(); }, (m.out + 0.3) * 1000);
 }
 
-function start(song: Song, buffer: AudioBuffer) {
+function start(song: Song, tape: Reel, first: Piece, from: number) {
   if (!ctx || !songs) return;
   const c = ctx, now = c.currentTime;
   const m = move(voice?.song, song);
   leave(m);
-  let from = place.get(song.file) ?? 0, at = now + m.gap;
-  const v: Voice = { song, near: c.createGain(), door: c.createBiquadFilter(), far: c.createGain(), passes: [] };
+  const at = now + m.gap;
+  const v: Voice = { song, near: c.createGain(), door: c.createBiquadFilter(), far: c.createGain(), rounds: [at - from], playing: new Set(), end: at, more: () => {} };
   v.near.gain.setValueAtTime(0, now);
   v.near.gain.setValueCurveAtTime((m === DAWN ? SWELL : RISE).map((x) => x * song.gain), at, m.come);
   v.door.type = 'lowpass'; v.door.Q.value = 0.4;
@@ -120,22 +122,33 @@ function start(song: Song, buffer: AudioBuffer) {
   v.door.frequency.exponentialRampToValueAtTime(NEAR, at + m.come);
   v.near.connect(v.door).connect(v.far).connect(songs);
   voice = v;
-  // Keep the song queued on the audio clock well ahead: background tabs and phones throttle timers to about
-  // once a minute, so a timer that fires just before each seam would leave silence.
-  const step = () => {
-    if (voice !== v) return;
-    while (at < c.currentTime + AHEAD) {
-      const src = c.createBufferSource(), pass: Pass = { src, began: at - from };
-      src.buffer = buffer;
-      src.connect(v.near);
-      src.start(at, from);
-      v.passes.push(pass);
-      src.onended = () => { v.passes = v.passes.filter((x) => x !== pass); src.buffer = null; };
-      at += song.length - from; from = 0;
-    }
-    v.timer = window.setTimeout(step, Math.max(1000, (at - c.currentTime - AHEAD / 2) * 1000));
+  // The song goes on piece by piece, each laid over the last breath of the one before. A few are always queued on the audio
+  // clock, so a busy moment leaves no hole.
+  const lay = (p: Piece, t: number) => {
+    const src = c.createBufferSource(), edge = c.createGain(), when = Math.max(v.end, c.currentTime), late = when - v.end, end = when + p.to - t - late;
+    v.end = end;
+    if (end - when < SEAM * 2) return;
+    src.buffer = p.buffer; src.connect(edge).connect(v.near);
+    edge.gain.setValueAtTime(0, when); edge.gain.linearRampToValueAtTime(1, when + SEAM);
+    edge.gain.setValueAtTime(1, end); edge.gain.linearRampToValueAtTime(0, end + SEAM);
+    const at = p.lead + t + late - p.from, wait = Math.max(0, -at);   // the very first piece may begin a few milliseconds in
+    src.start(when + wait, at + wait, end - when + SEAM - wait);
+    v.playing.add(src);
+    src.onended = () => { v.playing.delete(src); edge.disconnect(); src.buffer = null; };
   };
-  step();
+  lay(first, from);
+  let busy = false;
+  v.more = () => {
+    if (busy || voice !== v) return;
+    clearTimeout(v.timer);
+    if (v.end > c.currentTime + AHEAD - 10) { v.timer = window.setTimeout(v.more, 3000); return; }
+    busy = true;
+    let t = v.end - v.rounds.at(-1)!;
+    if (t > last - 0.05) { v.rounds = [...v.rounds.slice(-1), v.rounds.at(-1)! + song.length]; v.end = v.rounds.at(-1)!; t = 0; }   // over again
+    tape.piece(t + 0.001).then((p) => { last = p.last; if (voice === v) lay(p, t); return 50; }, () => 3000).then((rest) => { busy = false; if (voice === v) v.timer = window.setTimeout(v.more, rest); });
+  };
+  let last = first.last;
+  v.more();
 }
 
 /** The scene the game is in now; music follows it (after a short settle, so brief flickers do not switch). */
@@ -184,9 +197,9 @@ const CARRY = 'annex.sound';
 /** Load the song if needed and switch to it, unless another is wanted by then. */
 async function play(song: Song) {
   if (voice?.song === song) return;
-  const b = await load(song.file);
-  if (!b || song !== wanted || !prefs.on || voice?.song === song) return;
-  start(song, b);
+  const tape = await load(song.file), from = place.get(song.file) ?? 0, first = await tape?.piece(from).catch(() => null);
+  if (!tape || !first || song !== wanted || !prefs.on || voice?.song === song) return;
+  start(song, tape, first, Math.min(from, first.to - 0.1));
 }
 async function begin() {
   ensure();
@@ -207,7 +220,7 @@ let armed = false;
 export function armMusic() {
   if (armed) return;
   armed = true;
-  const wake = () => { if (!document.hidden && (prefs.on ? !voice || ctx?.state !== 'running' : landOn() && ctx?.state !== 'running')) void begin(); };
+  const wake = () => { if (!document.hidden) voice?.more(); if (!document.hidden && (prefs.on ? !voice || ctx?.state !== 'running' : landOn() && ctx?.state !== 'running')) void begin(); };
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, wake, { capture: true, passive: true });
   // Whoever leaves the game (Home, Back, another app or tab, a locked screen) leaves the music too: it stops at once and
   // goes on from the same bar when they come back. The audio clock stands still meanwhile, so nothing queued is lost.
@@ -226,4 +239,4 @@ export function armMusic() {
   if (prefs.on) { ensure(); setTimeout(() => { if (ctx?.state === 'running' && !voice) void begin(); }, 400); }
 }
 /** For checking from the console: what is playing and queued. */
-(window as unknown as { __music: () => unknown }).__music = () => ({ song: voice?.song.file, wanted: wanted.file, state: ctx?.state, loaded: [...buffers.keys()], queue: voice?.passes.map((x) => +(x.began - (ctx?.currentTime ?? 0)).toFixed(1)) ?? [], on: prefs.on, vol: prefs.vol });
+(window as unknown as { __music: () => unknown }).__music = () => ({ song: voice?.song.file, wanted: wanted.file, state: ctx?.state, loaded: [...reels.keys()], at: voice && +((ctx?.currentTime ?? 0) - ([...voice.rounds].reverse().find((x) => x <= ctx!.currentTime) ?? 0)).toFixed(1), ahead: voice && +(voice.end - ctx!.currentTime).toFixed(1), pieces: voice?.playing.size ?? 0, on: prefs.on, vol: prefs.vol });

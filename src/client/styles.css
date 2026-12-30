@@ -2084,7 +2084,7 @@ html:root .filmbar { padding: 5px 12px; border-radius: 12px; background: var(--s
 @media (pointer: coarse) {
   html:root { --glass: none; --scrim-float: rgba(15, 23, 42, .95); --scrim-nav: rgba(15, 23, 42, .94); }
   html:not(.solid) .frost { display: block; position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .5s; } html:not(.solid) .frost.on { opacity: 1; }
-  .frost canvas { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); filter: saturate(1.15) brightness(.55); } .frost::after { content: ''; position: absolute; inset: 0; background: var(--satin), rgba(15, 23, 42, .74); }
+  .frost canvas { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); } .frost::after { content: ''; position: absolute; inset: 0; background: var(--satin), rgba(15, 23, 42, .74); }
 }
 /* the handle of the pulled-up panel is part of the panel */
 @media (max-width: 620px), (max-width: 900px) and (min-height: 521px) { html:root .main > .side .foldbtn { background: none; } }

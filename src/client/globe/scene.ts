@@ -1067,7 +1067,7 @@ export class GlobeScene {
     this.haze.light(this.view.position, this.sunward);
     this.renderer.render(this.scene, this.view);
     this.glow.draw(this.renderer, this.scene, this.view, 0.55);
-    this.frost.draw(this.renderer.domElement, now);
+    this.frost.draw(this.renderer, now);
     this.placeLabels();
   };
 

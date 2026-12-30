@@ -26,13 +26,16 @@ let air: { far: BiquadFilterNode; gain: GainNode; near: number } | null = null;
 let lately: string[] = [], next: Partial<Record<Bed, number>> = {}, heardAt = 0, clock: number | undefined, sent = false;
 const greeted = new Set<Bed>();   // where the first call since arriving has been heard
 
+/** Single sounds are the same in both ears: one is enough to keep. */
+const CALLED = new Set(Object.values(CALLS).map((x) => x.file));
+function single(c: AudioContext, x: AudioBuffer) { const y = c.createBuffer(1, x.length, x.sampleRate); y.copyToChannel(x.getChannelData(0), 0); return y; }
 function fetchSound(c: AudioContext, file: string): AudioBuffer | null {
   const b = buffers.get(file);
   used.set(file, performance.now());
   if (b) return b === 'coming' ? null : b;
   buffers.set(file, 'coming');
   fetch(`/assets/audio/land/${file}.m4a`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((x) => c.decodeAudioData(x))
-    .then((x) => buffers.set(file, x)).catch(() => setTimeout(() => buffers.delete(file), 8000));   // try again a little later
+    .then((x) => buffers.set(file, CALLED.has(file) ? single(c, x) : x)).catch(() => setTimeout(() => buffers.delete(file), 8000));   // try again a little later
   return null;
 }
 
@@ -47,7 +50,7 @@ function call(c: AudioContext, bed: Bed, out: AudioNode, first: boolean): boolea
   lately = [...lately, one[0]].slice(-3);
   const src = c.createBufferSource(), gain = c.createGain(), dull = c.createBiquadFilter(), pan = c.createStereoPanner(), close = first ? 0.6 + 0.4 * Math.random() : Math.random() ** 1.5, now = c.currentTime, side = Math.random() * 1.7 - 0.85;
   src.buffer = b; src.playbackRate.value = 0.95 + Math.random() * 0.1;
-  gain.gain.value = k.gain * (0.4 + 0.6 * close);
+  gain.gain.value = k.gain * (0.4 + 0.6 * close) * 2 * Math.cos((1 - Math.abs(side)) * Math.PI / 4);   // as loud as it is from both ears
   dull.type = 'lowpass'; dull.frequency.value = 2600 + 9000 * close; dull.Q.value = 0.3;
   pan.pan.setValueAtTime(side, now);
   if (one[0] === 'steps' || one[0] === 'cart' || one[0] === 'wings') pan.pan.linearRampToValueAtTime(-side * 0.8, now + one[2]);   // going by
@@ -111,8 +114,8 @@ export function look(v: Look | null) {
         const [lo, hi] = CALLS[bed]!.every; next[bed] = now + (lo + Math.random() * (hi - lo)) / Math.max(0.5, w); }
     }
   }
-  // what has not been heard for two minutes gives its memory back
-  for (const [f, t] of used) if (performance.now() - t > 120000 && !beds.has(f as Bed)) { buffers.delete(f); used.delete(f); }
+  // what has not been heard for a while gives its memory back
+  for (const [f, t] of used) if (performance.now() - t > 40000 && !beds.has(f as Bed)) { buffers.delete(f); used.delete(f); }
 }
 /** For checking from the console: what is heard of the land. */
 (window as unknown as { __land: () => unknown }).__land = () => ({ near: air?.near ?? 0, beds: Object.fromEntries([...beds].map(([k, b]) => [k, +b.level.toFixed(2)])), held: [...buffers].map(([k, b]) => k + (b === 'coming' ? '…' : '')), lately, watching: clock !== undefined });
