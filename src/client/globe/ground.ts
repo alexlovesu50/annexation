@@ -5,6 +5,7 @@ import { lit } from './glow';
 import { KEPT } from '../revive';
 import type { SeaMirror } from './seaMirror';
 import { skinNo, skins } from './skins';
+import { relief, RISE_GLSL } from './terrain';
 
 /** Tileable noise: a slope in red and green, a height in blue. */
 let drawn: HTMLCanvasElement | null = null;
@@ -32,15 +33,33 @@ function pattern() {
  *  other form makes the browser convert eight million points by hand on every change, which stops a phone for a third
  *  of a second. `over` (nations, fog, reach) is laid on in the same pass. `lite` for phones: less fine grain. */
 export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: boolean, mirror: SeaMirror) {
+  const u = { ripple: { value: noise() }, tick: { value: 0 }, close: { value: 0 }, sunk: { value: 0 }, over: { value: over }, skins: { value: skins() }, ...mirror.uniforms, ...relief };
+  // twice: the smooth globe, and the ground with its mountains that takes its place from near by (terrain.ts)
+  const make = (terrain: boolean) => {
   const m = lite ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0 });
-  const u = { ripple: { value: noise() }, tick: { value: 0 }, close: { value: 0 }, over: { value: over }, skins: { value: skins() }, ...mirror.uniforms };
-  if (lite) m.defines = { ...m.defines, LITE: '' };
+  m.defines = { ...m.defines, ...(lite && { LITE: '' }), ...(terrain && { TERRAIN: '' }) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = position;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurf; uniform float sunk;\n#ifdef TERRAIN\nattribute vec2 cell;' + RISE_GLSL + '\n#endif')
+      // a corner of a square of the ground: which place on the globe it is
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+        #ifdef TERRAIN
+          vec2 spot = cell + position.xy * 15.0; vMapUv = vec2((spot.x + 180.0) / 360.0, (spot.y + 90.0) / 180.0);
+          #ifdef USE_EMISSIVEMAP
+            vEmissiveMapUv = vMapUv;
+          #endif
+          vec2 turn = radians(vec2(spot.x + 180.0, spot.y)); vec3 onGlobe = vec3(-cos(turn.x) * cos(turn.y), sin(turn.y), sin(turn.x) * cos(turn.y));
+        #endif`)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef TERRAIN\nobjectNormal = onGlobe;\n#endif')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef TERRAIN
+          transformed = onGlobe * (1.0 + riseAt(onGlobe) - position.z * 0.003); vSurf = onGlobe;
+        #else
+          vSurf = position; transformed *= 1.0 - sunk;
+        #endif`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vSurf; uniform sampler2D ripple, over, seaMirror; uniform sampler2DArray skins; uniform vec2 screen; uniform float tick, close, mirrored; float sea; vec3 slope, lean; vec4 veil;
+        varying vec3 vSurf; uniform sampler2D ripple, over, seaMirror; uniform sampler2DArray skins; uniform vec2 screen; uniform float tick, close, mirrored; uniform sampler2D relief; float sea; vec3 slope, lean; vec4 veil;
         vec3 decode(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
         // noise laid out like the map, but over the poles, where a map's lines run together, flat from above
         vec2 q, p, px, py; float cap;
@@ -59,15 +78,32 @@ export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: bo
           float l = dot(c, vec3(0.3, 0.59, 0.11));
           vec3 land = max(vec3(0.0), mix(vec3(l), c, 1.12)) * 1.3;
           veil = texture2D(over, vMapUv); veil.rgb = decode(min(vec3(1.0), veil.rgb / max(veil.a, 0.004)));
-          veil.a *= 1.0 - 0.2 * close;    // from near by the land itself shows through; the frontier bands keep the colour
+          // the lie of the land: how it leans, and how high it stands over the plain around it
+          vec2 lie = vec2(vMapUv.x, (vMapUv.y * 180.0 - 33.0) / 135.0); vec3 rl = texture2D(relief, lie).xyz; float known = step(0.0, lie.y) * step(lie.y, 1.0) * (1.0 - sea);
+          vec2 hang = (rl.xy * 2.0079 - 1.0079) * known; float steep = length(hang), tall = rl.z * known, wild = smoothstep(0.05, 0.75, close) * (1.0 - sea);
+          // from near by the land itself shows through; the frontier bands keep the colour. The dark of the fog stays darker
+          veil.a *= 1.0 - mix(0.3, 0.8, smoothstep(0.03, 0.15, max(veil.r, max(veil.g, veil.b)))) * wild - 0.2 * close * sea;
           // under a nation's colour the photograph's own greens and browns fade, or red over them turns orange
           land = mix(land, vec3(dot(land, vec3(0.3, 0.59, 0.11))), min(1.0, veil.a * 1.45));
           land *= 0.72 + 0.56 * (a.z * 0.38 + b.z * 0.26 + d.z * 0.14 + e.z * 0.22);
           // from near by the land shows what it is: woods, meadow, sand, snow or bare rock, told from the photograph
           // (laid on along the axes of the globe: a map's own lines run together at the poles)
           lean = vec3(0.0); float near = smoothstep(0.5, 0.95, close) * (1.0 - sea);
+          // what grows there: the photograph tells woods from meadow, steppe, desert and snow, with ragged edges; steep
+          // and high ground is bare rock, and the highest of it white
+          float rag = b.z - 0.5 + (a.z - 0.5) * 0.7, green = c.g - max(c.r * 0.96, c.b) + rag * 0.022, bright = l * (1.0 + rag * 0.7);
+          float warm = (c.r - c.b) / max(c.r, 0.01);   // sand is as bright as snow, but never as blue
+          float snow = max(smoothstep(0.42, 0.58, bright) * (1.0 - smoothstep(0.1, 0.24, warm)), smoothstep(0.55, 0.85, tall + rag * 0.35) * smoothstep(0.08, 0.2, bright) * (1.0 - 0.8 * smoothstep(0.35, 0.55, warm))), bare = smoothstep(0.42, 0.85, steep + tall * 0.35 + rag * 0.45);
+          float lush = smoothstep(-0.004, 0.013, green), wood = lush * (1.0 - smoothstep(0.045, 0.08, bright)), dry = smoothstep(0.13, 0.3, bright);
+          if (wild > 0.0) {
+            vec3 tone = mix(mix(vec3(0.19, 0.165, 0.085), mix(vec3(0.27, 0.185, 0.095), vec3(0.4, 0.285, 0.155), smoothstep(0.3, 0.6, l)), dry), mix(vec3(0.15, 0.19, 0.055), vec3(0.04, 0.085, 0.026), wood), lush);
+            tone = mix(tone, vec3(0.17, 0.14, 0.115) * (0.75 + dry * 0.7), bare); tone = mix(tone, vec3(0.66, 0.71, 0.78), snow);
+            land = mix(land, mix(tone, min(land, vec3(0.6)), 0.22), wild * 0.94);
+            // valleys lie in shade, ridges catch the light
+            land *= 1.0 + (tall - 0.12) * 0.55 * wild * smoothstep(0.02, 0.2, tall);
+          }
           if (near > 0.01) {
-            float green = c.g - max(c.r * 0.96, c.b), on = l > 0.42 ? ${skinNo('snow')}.0 : green > 0.004 ? (l < 0.055 ? ${skinNo('leaf')}.0 : ${skinNo('grass')}.0) : l > 0.17 ? ${skinNo('sand')}.0 : ${skinNo('rock')}.0;
+            float on = snow > 0.5 ? ${skinNo('snow')}.0 : bare > 0.5 ? ${skinNo('rock')}.0 : lush > 0.5 ? (wood > 0.5 ? ${skinNo('leaf')}.0 : ${skinNo('grass')}.0) : dry > 0.7 ? ${skinNo('sand')}.0 : ${skinNo('grass')}.0;
             vec3 f = abs(vSurf), dx = dFdx(vSurf) * 118.0, dy = dFdy(vSurf) * 118.0, at = vSurf * 118.0; bool top = f.y > max(f.x, f.z), side = !top && f.x > f.z;
             vec4 sk = textureGrad(skins, vec3(top ? at.xz : side ? at.zy : at.xy, on), top ? dx.xz : side ? dx.zy : dx.xy, top ? dy.xz : side ? dy.zy : dy.xy);
             vec2 t = (sk.xy - 0.502) * 1.5 * near * (1.0 - veil.a * 0.6);
@@ -80,7 +116,7 @@ export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: bo
           land *= mix(vec3(1.0), 0.3 + 0.7 * veil.rgb / max(peak, 0.001), smoothstep(0.03, 0.15, peak) * min(1.0, veil.a * 1.7));
           vec3 water = c * 1.25 + vec3(0.004, 0.018, 0.032) + vec3(0.01, 0.03, 0.04) * (w1.z * w2.z - 0.2);
           diffuseColor.rgb = mix(mix(land, water, sea), glaze, veil.a);
-          slope = mix(vec3((a.xy - 0.5) * 0.7 + (b.xy - 0.5) * 0.6 + (e.xy - 0.5) * 0.7, 0.0), vec3((w1.xy - 0.5) + (w2.xy - 0.5), 0.0) * mix(0.1, 0.5, close), sea) * (1.0 - veil.a * 0.6);
+          slope = mix(vec3((a.xy - 0.5) * 0.7 + (b.xy - 0.5) * 0.6 + (e.xy - 0.5) * 0.7, 0.0), vec3((w1.xy - 0.5) + (w2.xy - 0.5), 0.0) * mix(0.1, 0.5, close), sea) * (1.0 - veil.a * 0.6) - vec3(hang, 0.0) * (1.05 * wild);
         }`)
       .replace('#include <lights_fragment_maps>', '')   // the sky that metal and glass reflect is not for the ground
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.92, mix(0.74, 0.34, close), sea * (1.0 - veil.a));')
@@ -106,5 +142,7 @@ export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: bo
         gl_FragColor.rgb += vec3(0.36, 0.62, 1.0) * (0.34 * pow(1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal))), 5.0));`);
     lit(m, s);
   };
-  return { m, tick: (t: number, dist: number) => { u.tick.value = t % 10000; u.close.value = Math.max(0, Math.min(1, (1.9 - dist) / 0.7)); } };
+  return m;
+  };
+  return { m: make(false), near: make(true), tick: (t: number, dist: number) => { u.tick.value = t % 10000; u.close.value = Math.max(0, Math.min(1, (1.9 - dist) / 0.7)); }, sink: (on: boolean) => { u.sunk.value = on ? 0.0012 : 0; } };
 }

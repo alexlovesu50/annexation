@@ -216,6 +216,8 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
           </g>
         );
       }); })()}
+      {/* hills and mountains in light and shade, once the map is near enough to show them */}
+      {vb.w < MAP.width * 0.6 && <image href="/assets/earth/hills.png" x={0} y={0} width={MAP.width} height={MAP.height} preserveAspectRatio="none" pointerEvents="none" opacity={Math.round(Math.min(1, (MAP.width * 0.6 - vb.w) / (MAP.width * 0.25)) * 10) / 10} />}
       {/* highlight layer drawn above all territories so outlines are not covered by neighbours */}
       <g pointerEvents="none">
         {TILES.filter((t) => highlight.has(t.id) || attackable.has(t.id)).map((t) => {

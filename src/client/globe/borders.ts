@@ -7,6 +7,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { TILES } from '../../shared/map';
 import { K, latOf, mapToVec, pickTile, tileGeoms } from './geo';
 import { atOnce } from './steps';
+import { onGround } from './terrain';
 
 const R = 1.0006;
 interface Ring { tile: number; pts: [number, number][]; inward: [number, number][]; beyond: (number | null)[] }
@@ -46,13 +47,13 @@ export function* tracing() {
   return (rings = found);
 }
 
-/** Points along a side, close enough together to follow the curve of the globe. */
-const along = (a: [number, number], b: [number, number]) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12)); return Array.from({ length: n + 1 }, (_, k): [number, number] => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); };
+/** Points along a side, close enough together to follow the globe up hill and down. */
+const along = (a: [number, number], b: [number, number]) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.5)); return Array.from({ length: n + 1 }, (_, k): [number, number] => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); };
 
 /** A line of steady width on screen along the outline of territories. */
 export function fatLine(points: ArrayLike<number>, color: number, width: number, opacity: number) {
   const g = new LineSegmentsGeometry(); g.setPositions(points as Float32Array);
-  const l = new LineSegments2(g, new LineMaterial({ color, linewidth: width, transparent: true, opacity, depthWrite: false }));
+  const l = new LineSegments2(g, onGround(new LineMaterial({ color, linewidth: width, transparent: true, opacity, depthWrite: false }), true));
   l.raycast = () => {}; l.frustumCulled = false;
   return l;
 }
@@ -92,7 +93,7 @@ export class Borders {
       const s = along(p, q); for (let k = 0; k + 1 < s.length; k++) for (const e of [s[k], s[k + 1]]) { mapToVec(e[0], e[1], R, v); inner.push(v.x, v.y, v.z); }
     });
     this.lines = fatLine(inner, 0x0a1018, 1.3, 0.62); this.lines.renderOrder = 1;
-    this.bands = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    this.bands = new THREE.Mesh(new THREE.BufferGeometry(), onGround(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })));
     this.bands.renderOrder = 0; this.bands.raycast = () => {}; this.bands.frustumCulled = false;
     const shore = fatLine(coast, 0x0c2430, 1.2, 0.4); shore.renderOrder = -0.5;
     this.group.add(shore, this.bands, this.lines);

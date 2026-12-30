@@ -84,8 +84,8 @@ export function outlinePoints(t: number, r = 1.0025): THREE.Vector3[] {
   for (const ring of tileGeoms()[t].rings) {
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length];
-      // subdivide long edges so they follow the curve
-      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12));
+      // subdivide long edges so they follow the ground
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.5));
       for (let k = 0; k < n; k++) {
         const f0 = k / n, f1 = (k + 1) / n;
         pts.push(mapToVec(a[0] + (b[0] - a[0]) * f0, a[1] + (b[1] - a[1]) * f0, r), mapToVec(a[0] + (b[0] - a[0]) * f1, a[1] + (b[1] - a[1]) * f1, r));

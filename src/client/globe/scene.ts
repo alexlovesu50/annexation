@@ -15,7 +15,7 @@ import { groundPoint, satCoverage } from '../../shared/engine/space';
 import { built } from './ready';
 import { breathe, steps } from './steps';
 import { skins } from './skins';
-import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, uvToMap, vecToMap } from './geo';
+import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, vecToMap } from './geo';
 import { badge, buildUnit, markBadge, UNIT_LENGTH, type Mark } from './models';
 import { realStructure, spinParts } from './assets';
 import type { Gear } from './gear';
@@ -34,7 +34,7 @@ import { breath, Glow, shine } from './glow';
 import { poolOfLight } from './marks';
 import { GLOBE, gradeTo } from './grade';
 import { Air } from './air';
-import { mountains } from './relief';
+import { loadRelief, rise, Terrain } from './terrain';
 import { C, piece, plot, roomUnder, groundUnder } from './look';
 import { daylight, skyOver } from './finish';
 import { circuit, pose, type Flight } from './flight';
@@ -78,10 +78,10 @@ export function groundOf(t: number): Ground {
   if (g) return g;
   const c = tileVec(t), { east, north } = frameAt(c);
   const flat = (v: THREE.Vector3) => { const l = v.length(); return { x: v.dot(east) / l, y: v.dot(north) / l }; };
-  const at = (x: number, y: number, r = 1) => east.clone().multiplyScalar(x).addScaledVector(north, y).addScaledVector(c, Math.sqrt(Math.max(0, 1 - x * x - y * y))).multiplyScalar(r);
+  const at = (x: number, y: number) => east.clone().multiplyScalar(x).addScaledVector(north, y).addScaledVector(c, Math.sqrt(Math.max(0, 1 - x * x - y * y))), up = (x: number, y: number, r = 1) => { const v = at(x, y); return v.multiplyScalar(r + rise(v)); };   // on the ground, mountains and all
   const room = roomOf(tileGeoms()[t].rings.map((r) => r.map(([x, y]): [number, number] => { const p = flat(mapToVec(x, y)); return [p.x, p.y]; })));
   const peaks = MAP.mountainMarks.map((m) => mapToVec(m.x, m.y)).filter((v) => v.dot(c) > 0.9).map((v) => ({ ...flat(v), r: MODEL * 0.28 }));
-  g = { room, at, flat, east, north, peaks }; grounds.set(t, g); return g;
+  g = { room, at: up, flat, east, north, peaks }; grounds.set(t, g); return g;
 }
 
 export class GlobeScene {
@@ -114,6 +114,7 @@ export class GlobeScene {
   private selLine?: THREE.Object3D;
   private borders = new Borders();
   private ground: ReturnType<typeof groundMaterial>;
+  private terrain: Terrain;
   private mirror = new SeaMirror();
   private glow = new Glow();
   private haze = new Air();
@@ -342,7 +343,8 @@ export class GlobeScene {
     this.ground = groundMaterial(this.baseTex, this.tex, onTouch(), this.mirror);
     this.globe = new THREE.Mesh(sphere, this.ground.m);
     this.globe.receiveShadow = true;
-    this.scene.add(this.globe, this.borders.group, mountains(MODEL));
+    this.scene.add(this.globe, this.borders.group, (this.terrain = new Terrain(this.ground.near)).group);
+    void loadRelief().then((ok) => { if (ok && !this.gone) this.structuresChanged(); });   // everything finds its height
     // the air round the earth, lit by the sun
     this.scene.add(this.haze.mesh);
     this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshLambertMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
@@ -455,8 +457,10 @@ export class GlobeScene {
     this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.view);
     const hit = this.ray.intersectObject(this.globe)[0];
     if (!hit?.uv) return null;
-    const { x, y } = uvToMap(hit.uv.x, hit.uv.y);
-    return pickTile(x, y);
+    // the finger points at a mountainside, not at the sea level behind it
+    const p = hit.point.clone(), ball = new THREE.Sphere(new THREE.Vector3(), 1);
+    for (let i = 0; i < 4; i++) { ball.radius = 1 + rise(p); if (!this.ray.ray.intersectSphere(ball, p)) break; }
+    return pickTile(...vecToMap(p));
   }
 
   textureChanged() { this.tex.needsUpdate = true; }
@@ -464,9 +468,10 @@ export class GlobeScene {
 
   /** Real relief and city lights once the optional earth textures are available. */
   setEarth(e: EarthImages) {
-    const m = this.ground.m;
-    if (e.night) { m.emissiveMap = e.night; m.emissive = new THREE.Color(0xffc477); m.emissiveIntensity = 0.3; }
-    m.needsUpdate = true;
+    for (const m of [this.ground.m, this.ground.near]) {
+      if (e.night) { m.emissiveMap = e.night; m.emissive = new THREE.Color(0xffc477); m.emissiveIntensity = 0.3; }
+      m.needsUpdate = true;
+    }
   }
 
   /** Real unit models finished loading: rebuild the stacks with them. */
@@ -988,7 +993,7 @@ export class GlobeScene {
     this.controls.update();
     this.updateView(dist);
     this.follow(dist);
-    this.ground.tick(time, dist);
+    this.ground.tick(time, dist); this.ground.sink(this.terrain.update(this.view, dist));
     if (now > this.listened + 220) { this.listened = now; look(overGlobe(dist, this.view, this.host, this.facilities.children)); }
 
     for (let i = this.movers.length - 1; i >= 0; i--) {

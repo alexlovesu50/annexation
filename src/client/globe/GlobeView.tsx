@@ -185,7 +185,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
 
   useEffect(() => { const h = (e: Event) => { const t = (e as CustomEvent<number>).detail; if (TILES[t]) scene.current?.flyTo(t, 1.8); }; window.addEventListener('annex:flyto', h); return () => window.removeEventListener('annex:flyto', h); }, []);
   // first view: my capital
-  const capital = s.players.find((p) => p.id === me)?.capitalTile ?? null;
+  const self = s.players.find((p) => p.id === me), capital = self?.capitalTile ?? self?.exile?.home.find((t) => (s.tiles[t].cities[me] ?? 0) > 0) ?? self?.exile?.home[0] ?? null;
   useEffect(() => {
     if (capital === null || flown.current || !scene.current) return;
     flown.current = true;
