@@ -52,7 +52,7 @@ export const AIM: Record<PathId, { icon: string; name: M; how: M; first: M; tips
     first: ['Secure iron and oil: tanks and ships need both.', '철과 석유부터 확보하세요. 전차와 군함에 둘 다 필요해요.', 'Обеспечьте железо и нефть: они нужны танкам и кораблям.', '先确保铁和石油：坦克与军舰两者都需要。'],
     tips: { setup_capitals: ['Put the capital near iron and oil. Tanks and ships need both.', '철과 석유 가까이에 수도를 잡으세요. 전차와 군함에 둘 다 필요해요.', 'Ставьте столицу рядом с железом и нефтью: они нужны танкам и кораблям.', '把首都设在铁和石油附近，坦克和军舰都需要它们。'],
       setup_cities: ['Take the iron and oil first, before a neighbour does.', '이웃이 가져가기 전에 철과 석유 자리부터 차지하세요.', 'Займите железо и нефть раньше соседей.', '抢在邻国之前占下铁和石油。'],
-      setup_units: ['Gather tanks and artillery on the border, but leave infantry in the capital. Losing it ends the game for you.', '국경에 전차와 포병을 모으되 수도에도 보병을 남기세요. 수도를 잃으면 탈락이에요.', 'Соберите танки и артиллерию у границы, но оставьте пехоту в столице. Потеряв её, вы выбываете.', '将坦克和火炮集中在边境，但首都要留步兵。失去首都即被淘汰。'] } },
+      setup_units: ['Gather tanks and artillery on the border, but leave infantry in the capital. Losing it means exile.', '국경에 전차와 포병을 모으되 수도에도 보병을 남기세요. 수도를 잃으면 정부가 떠나야 해요.', 'Соберите танки и артиллерию у границы, но оставьте пехоту в столице. Потеряв её, правительство окажется в изгнании.', '将坦克和火炮集中在边境，但首都要留步兵。失去首都，政府就得流亡。'] } },
   trade: { icon: '⚖', name: ['By money', '돈으로', 'Деньгами', '以金钱'],
     how: ['Make your money the one the whole world trusts, and trade with everyone in peace.', '온 세계가 믿는 돈을 만들고, 평화롭게 모두와 교역해요.', 'Сделайте свою валюту той, которой верит мир, и мирно торгуйте со всеми.', '让您的货币赢得全世界信赖，并与各国和平贸易。'],
     first: ['Keep debts and prices low, and stay friends with everyone.', '빚과 물가를 낮게 유지하고 모두와 친하게 지내세요.', 'Держите долги и цены низкими и дружите со всеми.', '保持低债务和低物价，并与各国友好。'],
@@ -77,5 +77,5 @@ export const ANY: Record<Step | 'setup_resources', M> = {
   setup_resources: ['Look where grain, iron and oil lie. The best land goes first.', '곡물, 철, 석유가 어디에 있는지 살펴보세요. 좋은 땅은 먼저 사라져요.', 'Посмотрите, где зерно, железо и нефть. Лучшие земли разбирают первыми.', '看看粮食、铁和石油在哪里，好地总是先被占走。'],
   setup_capitals: ['Close to resources, but not right beside a neighbour.', '자원과는 가깝게, 이웃과는 너무 붙지 않게 고르세요.', 'Ближе к ресурсам, но не вплотную к соседу.', '靠近资源，但不要紧贴邻国。'],
   setup_cities: ['A city makes money every turn, and one on a resource produces that too.', '도시는 턴마다 돈을 벌고, 자원 위에 있으면 그 자원도 생산해요.', 'Город каждый ход приносит деньги, а на ресурсе добывает и его.', '城市每回合带来资金，建在资源上还能产出该资源。'],
-  setup_units: ['Guard the capital first. Losing it ends the game for you.', '수도부터 지키세요. 수도를 잃으면 탈락이에요.', 'Сначала прикройте столицу. Потеряв её, вы выбываете.', '先守住首都，失去首都即被淘汰。'],
+  setup_units: ['Guard the capital first. Losing it means exile.', '수도부터 지키세요. 수도를 잃으면 정부가 떠나야 해요.', 'Сначала прикройте столицу. Потеряв её, правительство окажется в изгнании.', '先守住首都，失去首都，政府就得流亡。'],
 };

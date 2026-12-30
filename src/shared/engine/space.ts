@@ -122,6 +122,8 @@ export function observedTiles(s: GameState, pid: string, withAllies = true): Set
   for (const u of Object.values(s.units)) if (u.owner === pid) around(u.tile);
   for (const b of s.battles) if (b.stage !== 'done') seen.add(b.tile);
   for (const t of coveredBy(s, pid)) seen.add(t);
+  // people at home tell an exiled government what they see, and through it its host
+  for (const x of s.players) if (x.exile && (x.id === pid || (x.exile.host === pid && x.exile.intel === s.turn))) for (const t of x.exile.home) seen.add(t);
   // agents report where a watched nation's forces are
   for (const id of watched(s, pid)) {
     s.tiles.forEach((ts, t) => { if ((ts.cities[id] ?? 0) > 0) seen.add(t); });

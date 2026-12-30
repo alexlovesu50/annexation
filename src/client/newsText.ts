@@ -9,7 +9,7 @@ export const SECTION: Record<Section, [string, string]> = {
   economy: ['Economy', '경제'], society: ['Society & science', '사회·과학'],
 };
 const KIND: Record<string, Section> = {
-  nuke_test: 'war', nuke_strike: 'war', fallen: 'war', missile_dev: 'war',
+  nuke_test: 'war', nuke_strike: 'war', fallen: 'war', uprising: 'war', interim: 'politics', exile_home: 'politics', exile_voice: 'politics', liberated: 'politics', missile_dev: 'war',
   battle: 'war', mobilise: 'war', spy_caught: 'war', cyber_caught: 'war', cyber: 'war', sabotage: 'war', tech_theft: 'war',
   election: 'politics', comeback: 'politics', censorship: 'politics', frenzy: 'politics', council: 'politics', speech: 'politics', visit: 'politics', pledge: 'politics', censure: 'politics', treaty: 'politics', referendum: 'politics',
   court_filed: 'politics', court_ruling: 'politics', court_complied: 'politics', court_defied: 'politics', path: 'politics',
@@ -49,6 +49,7 @@ const CRISIS_FACT: Record<string, [string, string]> = {
   culture_wave: ['Its films and songs are suddenly heard everywhere.', '영화와 노래가 국경을 넘어 큰 인기를 끌고 있다.'],
   investment: ['Foreign capital is pouring in and cranes fill the skyline.', '외국 자본이 밀려들고 곳곳에서 공사가 시작됐다.'],
   pandemic: ['Hospitals are filling up and borders are being watched.', '병상이 빠르게 차고 있고 국경 검역이 강화됐다.'],
+  last_stand: ['The cabinet sat all night. Nobody speaks of business as usual any more.', '내각은 밤새 회의를 이어 갔다. 평소처럼 하자는 사람은 이제 없다.'],
   tech_boom: ['Technology shares are the talk of every market.', '기술주가 온 시장의 화제가 됐다.'],
 };
 const ORBIT: Record<string, [string, string]> = { leo: ['low orbit', '저궤도'], meo: ['medium orbit', '중궤도'], geo: ['geostationary orbit', '정지궤도'] };
@@ -110,6 +111,12 @@ export function factOf(it: NewsItem, c: FactCtx): string {
     case 'crisis_choice': return say(`The cabinet settled on its answer after a long night. The effects will show in the coming quarters.`, `내각은 긴 논의 끝에 대책을 정했다. 효과는 다음 분기부터 드러날 전망이다.`);
     case 'default': return say(`${A} will not repay its bonds. For now nobody abroad will lend to it.`, `${A} 정부가 국채를 갚지 못하겠다고 선언했다. 당분간 해외에서 돈을 빌리기 어렵다.`);
     case 'bonds': return say(`${A} sold bonds worth ${n} at ${m}% interest.`, `${A} 정부가 연 ${m}% 금리로 ${n} 규모의 국채를 발행했다.`);
+    case 'uprising': return tag === 'crushed' ? say(`People in ${P} rose for ${A}. The garrison of ${B} put the rising down.`, `${P} 주민들이 ${J(A, '을', '를')} 되찾겠다며 일어섰으나 ${B} 주둔군이 진압했다.`)
+      : say(`People in ${P} drove out the authorities of ${B}. The flag of ${A} flies there again.`, `${P} 주민들이 봉기해 ${B} 당국을 몰아냈다. 그곳에 다시 ${A} 국기가 걸렸다.`);
+    case 'interim': return say(`The government of ${A} has moved to ${P} and says it will fight on from there.`, `${A} 정부가 ${J(P, '으로', '로')} 옮겨 그곳에서 싸움을 이어 가겠다고 밝혔다.`);
+    case 'exile_home': return say(`The exiled government of ${A} has returned. ${P} is its new capital.`, `해외에 있던 ${A} 정부가 돌아왔다. 새 수도는 ${P}이다.`);
+    case 'exile_voice': return say(`The exiled government of ${A} accused ${B} before the world of occupying its homeland.`, `${A} 망명정부가 고국을 점령한 ${J(B, '을', '를')} 국제사회에 고발했다.`);
+    case 'liberated': return say(`${A} has handed ${P} back to the exiled government of ${B}.`, `${J(A, '이', '가')} ${J(P, '을', '를')} ${B} 망명정부에 돌려주었다.`);
     case 'fallen': return say(`The capital of ${A} is lost and its government is gone. What is left of its army fights on alone.`, `${A}의 수도가 함락되고 정부가 무너졌다. 남은 부대만 흩어져 버티고 있다.`);
     case 'nuke_strike': return say(`The explosion flattened half of ${P}. Radiation has emptied the surrounding districts, and phones, radars and engines went dead for hundreds of kilometres.`, `폭발로 ${P}의 절반이 무너졌다. 주변 지역은 방사능으로 텅 비었고, 수백 킬로미터 안의 전화와 레이더, 차량이 한꺼번에 멈췄다.`);
     case 'missile_dev': return say(`${A} finished work on the ${tag}. Capitals within its range are reviewing their defences.`, `${J(A, '이', '가')} ${tag} 개발을 마쳤다. 사거리 안에 든 나라들은 방어 태세를 점검하고 있다.`);

@@ -3,7 +3,9 @@
 // price; a nation that does not answer by the next turn gets the first (passive) option.
 import { rand } from '../rng';
 import type { Crisis, CrisisKind, GameState, Player } from '../types';
-import { activeHumans, check, getPlayer, log, money, news, newId, priceOf } from './helpers';
+import { activeHumans, addUnit, capitalLocation, check, cityTotal, getPlayer, log, money, news, newId, ownCities, priceOf, unfriendlyOwners } from './helpers';
+import { placeNew } from './deploy';
+import { TILES } from '../map';
 import { finOf, nominalGdp, stabilityOf, steady } from './finance';
 import { societyOf } from './society';
 import { adjustRelation, relationOf } from './worldrules';
@@ -58,6 +60,11 @@ export const CRISES: Record<CrisisKind, { name: string; icon: string; text: stri
   pandemic: { name: 'Pandemic', icon: '🦠', text: 'A new disease is spreading around the world. Approval −2.',
     choices: [{ id: 'open', name: 'Stay open', text: 'Population −0.4%, approval −4, stability −1.' },
       { id: 'lockdown', name: 'Lock down', text: 'Next turn\'s income loses 3 money; stability +1.' }] },
+  last_stand: { name: 'Backs to the wall', icon: '🔥', text: 'The nation is losing. What was unthinkable yesterday can be done today.',
+    choices: [{ id: 'hold', name: 'Hold on', text: 'Stability +3.' },
+      { id: 'levee', name: 'Call the people to arms', text: 'Four infantry report at once, free of charge; war weariness +10.' },
+      { id: 'reform', name: 'Reform everything', text: 'Stability +10, and the research nearest to its end is finished next turn; approval −6.' },
+      { id: 'plea', name: 'Ask the world for help', text: 'Every nation that does not hate you sends 4 money and relations warm by 6.' }] },
   tech_boom: { name: 'Technology boom', icon: '🚀', text: 'A wave of new technology lifts every market 8%.',
     choices: [{ id: 'cash', name: 'Cash in', text: '+3 money.' },
       { id: 'reinvest', name: 'Reinvest', text: 'Tech stocks +10%, stability +1.' }] },
@@ -79,6 +86,7 @@ export function crisisTurn(s: GameState) {
   if (all.length < 2 || s.turn < 3) return;
   if (rand(s) < WORLD_CHANCE) start(s, WORLD_KINDS[Math.floor(rand(s) * WORLD_KINDS.length)], all.map((p) => p.id));
   for (const p of all) {
+    if (losing(s, p)) { p.stood = s.turn; start(s, 'last_stand', [p.id]); continue; }
     if (rand(s) >= OWN_CHANCE) continue;
     let kind = OWN_KINDS[Math.floor(rand(s) * OWN_KINDS.length)], origin: string | undefined;
     if (kind === 'refugees') {
@@ -87,6 +95,13 @@ export function crisisTurn(s: GameState) {
     }
     start(s, kind, [p.id], origin);
   }
+}
+
+/** Two fifths of its cities gone, or far behind everyone else: at most once in ten turns. */
+function losing(s: GameState, p: Player) {
+  if (s.turn < 5 || s.turn - (p.stood ?? -99) < 10) return false;
+  const mine = cityTotal(s, p.id), all = activeHumans(s), mean = all.reduce((n, x) => n + cityTotal(s, x.id), 0) / all.length;
+  return mine <= (p.peak ?? 0) * 0.6 || (s.turn >= 8 && mine < mean * 0.4);
 }
 
 function start(s: GameState, kind: CrisisKind, nations: string[], origin?: string) {
@@ -139,6 +154,7 @@ function botChoice(s: GameState, c: Crisis, p: Player): string {
     case 'investment': return (finOf(p).inflation ?? 2) > 4 ? 'screen' : 'welcome';
     case 'pandemic': return stabilityOf(p) < 45 ? 'lockdown' : 'open';
     case 'tech_boom': return dev < 8 ? 'cash' : 'reinvest';
+    case 'last_stand': return s.battles.length || p.botStyle === 'expansionist' || p.botStyle === 'dictator' ? 'levee' : stabilityOf(p) < 45 ? 'reform' : 'plea';
   }
 }
 
@@ -201,6 +217,15 @@ function choose(s: GameState, c: Crisis, pid: string, choice: string) {
     case 'investment.screen': p.res.dev = money(p.res.dev + 2 * priceOf(p)); st(1); break;
     case 'pandemic.open': q.pop *= 0.996; q.approval = Math.max(0, q.approval - 4); st(-1); break;
     case 'pandemic.lockdown': p.pendingDevLoss += 3; st(1); break;
+    case 'last_stand.hold': st(3); break;
+    case 'last_stand.levee': {
+      const safe = (t: number | null) => t !== null && TILES[t].kind === 'land' && ownCities(s, t, pid) > 0 && !unfriendlyOwners(s, t, pid, true).length;
+      const cap = capitalLocation(s, p), at = safe(cap) ? cap! : s.tiles.findIndex((_, t) => safe(t));
+      if (at >= 0) for (let i = 0; i < 4; i++) placeNew(s, addUnit(s, 'infantry', pid, at));
+      q.weariness = Math.min(100, q.weariness + 10); break;
+    }
+    case 'last_stand.reform': { st(10); q.approval = Math.max(0, q.approval - 6); const x = [...(p.projects ?? [])].sort((a, b) => a.started - b.started)[0]; if (x) x.started = -99; break; }
+    case 'last_stand.plea': for (const o of activeHumans(s)) if (o.id !== pid && relationOf(s, pid, o.id) > -40) { p.res.dev = money(p.res.dev + 4 * priceOf(p)); adjustRelation(s, pid, o.id, 6, 'crisis'); } break;
     case 'tech_boom.cash': p.res.dev = money(p.res.dev + 3 * priceOf(p)); break;
     case 'tech_boom.reinvest': { const t = f.sectors?.tech; if (t) t.idx = Math.round(t.idx * 1.1 * 10) / 10; } st(1); break;
   }

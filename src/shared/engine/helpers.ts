@@ -3,6 +3,7 @@ import { UNITS, MOVE_CAP, infraRoom } from '../data';
 import { TILES } from '../map';
 import type { Domain, GameState, MissileEvent, Player, RaidTarget, Res, ResKey, Unit, UnitType } from '../types';
 import { allied } from './worldrules';
+import { goIntoExile } from './fall';
 
 export class RuleError extends Error {}
 export function fail(msg: string): never { throw new RuleError(msg); }
@@ -179,9 +180,11 @@ export function killCapital(s: GameState, p: Player, why: string, by?: string) {
   p.capitalGeneral = null;
   if (!p.isIndependent && p.alive) {
     p.alive = false;
+    p.capitalTile = at; const abroad = goIntoExile(s, p, by); p.capitalTile = null;
     if (s.negotiation && !s.negotiation.endsAt && s.negotiation.requestedBy === p.id) s.negotiation = null;
-    log(s, `${p.name}'s capital has fallen (${why}). ${p.name} is out of the game.`);
+    log(s, abroad ? `${p.name}'s capital has fallen (${why}). Its government has escaped.` : `${p.name}'s capital has fallen (${why}). ${p.name} is out of the game.`);
     systemChat(s, `☠ ${p.name}'s capital has fallen — ${why}.`);
+    if (abroad) systemChat(s, p.exile?.host ? `🏳 ${p.name}'s government can count on ${getPlayer(s, p.exile.host).name}. It is not over.` : `🏳 ${p.name}'s government has escaped. It is not over.`);
     news(s, { kind: 'fallen', a: p.id, b: by, tone: -2, tile: at ?? undefined });
   }
 }

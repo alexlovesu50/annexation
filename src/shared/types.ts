@@ -259,6 +259,10 @@ export interface Player {
   tribute?: number;                // money received this turn from its sphere of influence
   tributePaid?: number;            // money paid this turn to the military power whose sphere it is in
   attackedBy?: Record<string, number>; // nation -> last turn it attacked us
+  exile?: Exile;                   // its capital is lost and its government goes on from abroad (engine/exile.ts)
+  returns?: number;                // times it has come back from exile
+  peak?: number;                   // the most cities it has had; `stood`: the turn it was last given a way out of ruin
+  stood?: number;
   tally?: { stability?: Record<string, number>; prices?: Record<string, number> };   // what moved them since the last briefing
   brief?: Brief;                   // the chief of staff's report for this turn (engine/brief.ts)
   deeds?: Partial<Record<DeedKey, number>>;   // what it did, counted for the end of the game (engine/annals.ts); secret until then
@@ -280,6 +284,10 @@ export interface Finale {
   fun?: Oddity[];   // records nobody was playing for
   since?: number;   // the first turn whose map and power were written down, in a game older than the annals
 }
+export type ExileOp = 'interim' | 'abroad' | 'resist' | 'voice' | 'intel' | 'home' | 'host' | 'watch';
+/** `power`: its backing. `unrest`: how far resistance has come, per territory of its homeland. `quiet`: only watches. `fresh`: the
+ *  leader has yet to choose between a temporary capital at home and a government abroad. */
+export interface Exile { since: number; home: number[]; power: number; unrest: Record<number, number>; host?: string; by?: string; done?: string[]; intel?: number; quiet?: true; fresh?: true; returns?: number }
 export interface BriefFigures { stability: number; inflation: number; approval: number; weariness: number; cities: number; gdp: number; rel: Record<string, number> }
 /** The nation's own figures a turn ago and now; why stability moved, what pushed prices, and why each relation changed. */
 export interface Brief { turn: number; was: BriefFigures; now: BriefFigures; why: Record<string, number>; push: Record<string, number>; relWhy: Record<string, Record<string, number>> }
@@ -349,7 +357,7 @@ export interface Intel {
   airDown?: number;                   // turn its radars are blinded
 }
 export type CrisisKind = 'oil_shock' | 'financial_crisis' | 'earthquake' | 'breakthrough' | 'refugees' | 'drought'
-  | 'flood' | 'scandal' | 'strike' | 'protests' | 'harvest' | 'discovery' | 'culture_wave' | 'investment' | 'pandemic' | 'tech_boom';
+  | 'flood' | 'scandal' | 'strike' | 'protests' | 'harvest' | 'discovery' | 'culture_wave' | 'investment' | 'pandemic' | 'tech_boom' | 'last_stand';
 export interface Crisis { id: string; kind: CrisisKind; turn: number; nations: string[]; origin?: string; choices: Record<string, string> }
 /** A story for the newspapers: who, what, and whether it is good (+) or bad (−) news for the subject. */
 export interface NewsItem {
@@ -692,6 +700,8 @@ export type Action =
   | { t: 'sendAid'; nation: string; dev: number }
   | { t: 'denounce'; nation: string }
   | { t: 'choosePath'; path: PathId }
+  | { t: 'exile'; op: ExileOp; tile?: number; nation?: string }
+  | { t: 'liberate'; tile: number; to: string }
   | { t: 'commissionWork'; kind: ArtKind; design?: string; tile?: number }
   | { t: 'proposeTreaty'; kind: TreatyKind; with: string[]; signature: SignatureInput }
   | { t: 'signTreaty'; treatyId: string; signature: SignatureInput }

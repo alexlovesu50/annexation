@@ -77,7 +77,7 @@ const CRISIS: Record<string, [string, string]> = {
   breakthrough: ['Breakthrough', '과학 혁신'], refugees: ['Refugee crisis', '난민 위기'], drought: ['Drought', '가뭄'],
   flood: ['Floods', '대홍수'], scandal: ['Government scandal', '정부 스캔들'], strike: ['General strike', '총파업'], protests: ['Mass protests', '대규모 시위'],
   harvest: ['Bumper harvest', '대풍작'], discovery: ['New deposits', '신규 광맥 발견'], culture_wave: ['Cultural wave', '문화 열풍'], investment: ['Investment boom', '투자 붐'],
-  pandemic: ['Pandemic', '팬데믹'], tech_boom: ['Technology boom', '기술 붐'],
+  pandemic: ['Pandemic', '팬데믹'], tech_boom: ['Technology boom', '기술 붐'], last_stand: ['Backs to the wall', '벼랑 끝'],
 };
 const PARTYN: Record<string, [string, string]> = { left: ['left', '진보'], centre: ['centrist', '중도'], right: ['right', '보수'] };
 const TREATY: Record<string, [string, string]> = { peace: ['peace treaty', '평화 조약'], non_aggression: ['non-aggression pact', '불가침 조약'], cooperation: ['cooperation agreement', '협력 협정'], alliance: ['alliance', '동맹'] };
@@ -252,6 +252,16 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       if (us) return ang === 'down' ? pick(c, { h: 'New missile alarms the neighbours' }, { h: '새 미사일에 이웃 나라들 불안' }) : pick(c, { h: 'Our new missile is ready', d: 'Nobody will take us lightly now.' }, { h: '신형 미사일 개발 완료', d: '이제 누구도 우리를 얕보지 못한다.' });
       return near ? pick(c, { h: `${A}'s missiles can reach us`, d: 'The government demands an explanation.' }, { h: `${A} 미사일, 우리도 사정권`, d: '정부는 해명을 요구했다.' }) : pick(c, { h: `${A} develops a new missile` }, { h: `${A}, 신형 미사일 개발` });
     }
+    case 'uprising': {
+      const down = it.tag === 'crushed';
+      if (us) return down ? pick(c, { h: `Rising in ${P} crushed`, d: 'They will try again.' }, { h: `${P} 봉기, 끝내 진압`, d: '사람들은 포기하지 않았다.' }) : pick(c, { h: `${P} is ours again!`, d: 'The people did it themselves.' }, { h: `${P}, 다시 우리 땅!`, d: '시민들이 스스로 해냈다.' });
+      if (them) return down ? pick(c, { h: `Order restored in ${P}` }, { h: `${P} 소요 진압, 질서 회복` }) : pick(c, { h: `We lost ${P} to a rising` }, { h: `${P} 봉기로 통제권 상실` });
+      return down ? pick(c, { h: `Rising against ${B} fails in ${P}` }, { h: `${P} 반${B} 봉기 실패` }) : pick(c, { h: `${P} rises against ${B}` }, { h: `${P}, ${B}에 맞서 봉기` });
+    }
+    case 'interim': return us ? pick(c, { h: `We fight on from ${P}` }, { h: `임시수도 ${P}, 끝까지 싸운다` }) : pick(c, { h: `${A} moves its capital to ${P}` }, { h: `${A}, ${P}에 임시수도` });
+    case 'exile_home': return us ? pick(c, { h: 'We are home', d: `${P} is the new capital.` }, { h: '돌아왔다', d: `새 수도는 ${P}.` }) : pick(c, { h: `${A} is back`, d: `Its government has come home to ${P}.` }, { h: `${A}, 다시 일어서다`, d: `망명정부가 ${P}에 돌아왔다.` });
+    case 'exile_voice': return them ? pick(c, { h: `Exiles of ${A} slander us abroad` }, { h: `${A} 망명 세력, 해외서 우리를 비방` }) : pick(c, { h: `Exiles of ${A} accuse ${B}` }, { h: `${A} 망명정부, ${B} 고발` });
+    case 'liberated': return us ? pick(c, { h: `We gave ${P} back to its people` }, { h: `${P}, 원래 주인에게 돌려줬다` }) : pick(c, { h: `${A} returns ${P} to ${B}` }, { h: `${A}, ${P} ${B}에 반환` });
     case 'fallen':
       if (us) return pick(c, { h: 'Our capital has fallen', d: 'The government has fled.' }, { h: '우리 수도 함락', d: '정부는 수도를 떠났다.' });
       return it.b ? pick(c, { h: `${A} has fallen`, d: `Troops of ${B} stand in the capital.` }, { h: `${A} 멸망`, d: `${B}군이 수도를 점령했다.` }) : pick(c, { h: `${A} has fallen` }, { h: `${A} 멸망` });
@@ -280,7 +290,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
   return pick(c, { h: `${A}: ${it.kind}` }, { h: `${A}: ${it.kind}` });
 }
 
-const WEIGHT: Record<string, number> = { path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, comeback: 5, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
+const WEIGHT: Record<string, number> = { exile_home: 9, uprising: 7, interim: 7, liberated: 7, exile_voice: 4, path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, comeback: 5, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
   speech: 3, visit: 3, pledge: 4, treaty: 4, tariff: 4, taxes: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, fallen: 11, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5, reserve: 8 };
 
 /** A story as nobody's paper would tell it: the recap at the end of a game. */

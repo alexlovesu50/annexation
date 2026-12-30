@@ -2381,3 +2381,13 @@ button.stone.cut:not(.slab), button.stone.cut:not(.slab):hover:not(:disabled) { 
 .notice .grow { flex: 1; min-width: 0; } .notice button { flex: none; }
 .notice.mine { color: inherit; } .notice.urgent { color: #ff9b9b; font-weight: 600; }
 .notice.new::before { content: ''; position: absolute; left: 0; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #dc2b38; }
+/* a government in exile (guide/Exile.tsx) */
+.elenacard.exile { gap: 7px; } .elenacard.exile p { margin: 0; } .elenacard.exile p.muted { font-size: 12.5px; } .exile .ec-head { cursor: default; }
+.elenacard.exile h4 { margin: 8px 0 0; font-size: 14px; }
+.expower { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; } .expower > span { display: inline-flex; align-items: center; gap: 5px; } .expower b { font-size: 16px; }
+.expower > i { height: 5px; border-radius: 3px; background: rgba(190, 205, 235, .2); overflow: hidden; } .expower u { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .5s; }
+.exhome { list-style: none; margin: 0; padding: 0; } .exhome li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 1px 10px; padding: 7px 0; border-top: 1px solid rgba(190, 205, 235, .12); } .exhome li:first-child { border-top: 0; }
+.exhome .explace { grid-column: 1; justify-self: start; max-width: 100%; padding: 0 !important; min-height: 0; background: none !important; border: 0 !important; box-shadow: none !important; color: var(--text); font-weight: 600; text-align: left; white-space: normal; } .exhome li > small { grid-column: 1; grid-row: 2; color: var(--muted); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.expips { grid-column: 2; grid-row: 1 / 3; display: flex; gap: 4px; } .expips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid rgba(190, 205, 235, .55); box-sizing: border-box; } .expips i.on { background: var(--danger); border-color: var(--danger); }
+.exhome .exdo { grid-column: 3; grid-row: 1 / 3; } .exdo, .exspots button { display: inline-flex; align-items: center; gap: 7px; } .exdo em, .exspots em { font-style: normal; display: inline-flex; align-items: center; gap: 3px; opacity: .9; }
+.exrow { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; } .exspots { display: flex; flex-wrap: wrap; gap: 6px; } .exwatch { align-self: flex-start; }

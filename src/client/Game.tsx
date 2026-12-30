@@ -71,6 +71,8 @@ import { NameBadges } from './end/badges';
 import { TUTORIALS, Tutorial, muteTips, playedBefore, replayTutorial, type TutId } from './tutorial';
 import { ElenaCard } from './guide/ElenaCard';
 import { OustedCard } from './guide/Ousted';
+import { ExileCard, GiveBack } from './guide/Exile';
+import { exileDeciding } from '../shared/engine/exile';
 import { Story } from './guide/Story';
 import { keep, useKept } from './guide/state';
 import type { Go } from './guide/brief';
@@ -421,6 +423,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const keepScroll = useScrollMemory(bodyRef, tab === 'command' ? `command:${sel}` : tab === 'chat' ? `chat:${chatView}` : tab, `${s.phase}:${s.turn}:${folded}`);
 
+  const exiled = !!p.exile && !p.alive && s.phase !== 'gameover';
   const still: GameState = p.ousted ? { ...s, phase: 'mil_combat' } : s;
   const battleToShow = openBattle ? s.battles.find((b) => b.id === openBattle) : undefined;
   // music follows the scene: war, the negotiating table, the end (won or lost), or running the nation
@@ -528,7 +531,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab !== 'command' && tab !== 'chat' && <SectionNav key={tab} id={tab} box={bodyRef} />}
             {tab === 'command' && (
               <>
-                {sel === null && (p.ousted ? <OustedCard s={s} p={p} /> : <ElenaCard s={shown} p={p} go={goFor} />)}
+                {sel === null && (exiled ? <ExileCard s={s} p={p} /> : p.ousted ? <OustedCard s={s} p={p} /> : <ElenaCard s={shown} p={p} go={goFor} />)}
                 {sel === null && <CrisisCards s={s} p={p} />}
                 {/* a fallen nation, or one out of its leader's hands, sees a territory as in a step in which nothing can be bought or moved */}
                 {sel !== null && <TilePanel s={p.alive && !p.ousted ? s : { ...s, phase: 'mil_combat' }} p={p} tile={sel} hit={hit?.tile === sel ? hit : null} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}
@@ -583,7 +586,8 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
   const negLeft = neg?.endsAt ? Math.max(0, Math.round((neg.endsAt - now) / 1000)) : null;
-  const nations = s.players.filter((x) => !x.isIndependent && x.alive);
+  const exile = s.phase === 'econ_purchase' && exileDeciding(p);
+  const nations = s.players.filter((x) => !x.isIndependent && (x.alive || (s.phase === 'econ_purchase' && exileDeciding(x))));
   const waitingP = nations.filter((x) => !x.ready), waiting = waitingP.map((x) => x.name);
   const totalN = nations.length, readyN = totalN - waitingP.length;
   const lastOne = !p.ready && waiting.length === 1; // everyone else is ready
@@ -606,7 +610,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
     <div className="topbar"><i className="frost" aria-hidden><canvas /></i>
       <b className="turnno">{s.phase.startsWith('setup') ? 'Setup' : `Turn ${s.turn || '—'}`}</b>
       <Pebbles s={s} p={p}>
-        {p.ousted && p.alive ? null : simultaneous && p.alive ? (
+        {p.ousted && p.alive ? null : simultaneous && (p.alive || exile) ? (
           <ProgressButton active={p.ready} progress={readyN / Math.max(1, totalN)} className={p.ready ? '' : 'primary ready pulse magnet' + (lastOne ? ' urgent' : '')}
             tip={p.ready ? 'Click to take back your Ready.' : lastOne ? HELP.readyNow : HELP.ready} onClick={() => act({ t: 'setReady', ready: !p.ready })}
             label="Ready ✓" activeLabel="Ready · undo" />
@@ -623,7 +627,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
         <span className="reschip" data-notr aria-label={`${say(GOLD)} ${compact(p.fin?.gold ?? 0)}`} data-tip={say(GOLD_TIP)}><Icon n="treasury" size={17} /><b><Odo value={p.fin?.gold ?? 0} format={compact} /></b></span>
         {resChip('grain', 'Grain')}{resChip('iron', 'Iron')}{resChip('oil', 'Oil')}{resChip('uranium', 'Uranium')}
         <span className="reschip stat" data-tip={`Cities: ${HELP.cities}`}><Icon n="city" size={17} /><b><Odo value={cityTotal(s, p.id)} format={compact} /></b></span>
-        <BudgetChip s={s} p={p} />
+        {(p.alive || s.turn < 1) && <BudgetChip s={s} p={p} />}
       </div>
       <button className="small iconbtn powerbtn" data-tip="Compare nations: economy, population, science and defence." onClick={() => setPower(true)}><Icon n="rank" /><span className="lbl"> Power</span></button>
       {power && <><PowerPanel s={s} me={p.id} onClose={() => setPower(false)} /><Tutorial id="power" /></>}
@@ -685,7 +689,8 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
   const parts: JSX.Element[] = [], mayAct = p.alive && !p.ousted;
   const goHome = <button className="homebtn" data-notr onClick={leaveRoom}><Icon n="home" size={15} /> {say(HOME)}</button>;
   if (s.phase === 'gameover') parts.push(<div key="go" className="section"><h3>Game over</h3><b>{s.winReason}</b>{s.finale && <button className="primary" data-notr onClick={() => window.dispatchEvent(new Event('annex:finale'))}>🏆 {say(ENDING)}</button>}{goHome}</div>);
-  if (!p.alive && s.phase !== 'gameover') parts.push(<div key="dead" className="section"><h3><Icon n="flag" size={14} />Fallen</h3><p style={{ margin: 0 }}>Your remaining units can only defend. The game goes on: watch it from here, or leave and see how it ended from the home screen.</p>{goHome}</div>);
+  if (!p.alive && s.phase !== 'gameover' && p.exile) parts.push(<div key="dead" className="section">{goHome}</div>);
+  else if (!p.alive && s.phase !== 'gameover') parts.push(<div key="dead" className="section"><h3><Icon n="flag" size={14} />Fallen</h3><p style={{ margin: 0 }}>Your remaining units can only defend. The game goes on: watch it from here, or leave and see how it ended from the home screen.</p>{goHome}</div>);
   if (s.phase === 'setup_units') {
     const pool = s.unitPool[p.id] ?? {};
     parts.push(
@@ -867,6 +872,7 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
         {s.battles.filter((b) => b.tile === tile && b.stage !== 'done').map((b) => <button key={b.id} className="small war-here" onClick={() => window.dispatchEvent(new CustomEvent('annex:battle', { detail: b.id }))} data-notr><Icon n="battle" size={14} /> {say(WAR.watch)}</button>)}
         {recentFilms(s).filter((f) => f.tile === tile).map((f) => <button key={f.id} className="small war-here" onClick={() => openFilm(f.id)} data-notr>⟲ {say(WAR.past)}</button>)}
         <HoldingsHere s={s} p={p} tile={tile} hit={hit} />
+        <GiveBack s={s} p={p} tile={tile} />
         <TileInfo s={s} p={p} tile={tile} />
         {others.length > 0 && <div style={{ fontSize: 13 }}>{summary(others).map(([k, n]) => {
           const [o, type] = k.split('|');

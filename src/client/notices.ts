@@ -29,6 +29,8 @@ function placeOf(t: string): { tab: Place; el?: string } | null {
   if (/^(💸|🔌|🏦)|^A bond of/.test(t)) return { tab: 'economy' };
   if (/^Combat supplies|^🛡 Your ally|friendly access/.test(t)) return { tab: 'military' };
   if (t.startsWith('🧭')) return { tab: 'nation' };
+  if (/^📣/.test(t)) return { tab: 'assembly' };
+  if (/^✊ Sabotage/.test(t)) return { tab: 'command' };
   if (/calls for negotiation/.test(t)) return { tab: 'command' };
   return null;
 }

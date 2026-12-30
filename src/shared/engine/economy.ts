@@ -30,6 +30,7 @@ import { reserveTurn } from './reserve';
 import { treatyTurn } from './treaties';
 import { chronicle } from './annals';
 import { digIn, placeNew } from './deploy';
+import { exileDeciding, exileTurn } from './exile';
 import { dropTalkCall } from './diplomacy';
 
 export function startEconomicPhase(s: GameState, first = false) {
@@ -55,7 +56,7 @@ export function startEconomicPhase(s: GameState, first = false) {
   reserveTurn(s);
   if (!first) pathTurn(s);
   tableStrikes(s);
-  if (!first) crisisTurn(s);
+  if (!first) { exileTurn(s); crisisTurn(s); }
   clearMarineNotes(s);
   maritimeTurn(s);
   treatyTurn(s);
@@ -70,7 +71,7 @@ export function startEconomicPhase(s: GameState, first = false) {
 
 export function setSubphase(s: GameState, phase: GameState['phase']) {
   s.phase = phase;
-  for (const p of s.players) p.ready = p.isIndependent || !p.alive;
+  for (const p of s.players) p.ready = p.isIndependent || (!p.alive && !(phase === 'econ_purchase' && exileDeciding(p)));
   if (phase === 'econ_reconstitute') {
     // only a player who can raze an occupied city has a decision here; everyone else moves straight on
     for (const p of activeHumans(s)) if (!canRazeAnywhere(s, p.id)) p.ready = true;

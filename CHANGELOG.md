@@ -12,6 +12,13 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.38 — Losing is not the end (2026-12-30)
+- **7.38.0**: A nation that loses its capital is no longer out of the game while at least two other nations play on. Its leader chooses in the next Buy step:
+  a **temporary capital** in a city that is still held, at once, for 15 stability and 10 approval; or a **government in exile**, hosted by an ally or the friendliest nation.
+  An exiled government gathers backing every turn (2, plus up to 2 from a friendly host or ally and up to 2 from cities still held; at most 12). Backing pays for resistance in the occupied homeland (2; when it is full the territory rises and gives cities back, unless soldiers there put it down, at a cost to the occupier), for a campaign against the occupier abroad (2), and for passing on what people at home see to the host (1). From the third turn it can return to any territory with two of its cities and no foreign soldiers, for 6 backing (3 more for each later return), with soldiers, supplies and its old debts gone.
+  Any nation can give a territory back to the exiles it once belonged to, which the world likes; peaceful AI nations sometimes do. AI nations use all of this themselves.
+  A nation that has lost two fifths of its cities, or has fallen far behind, gets a special decision ("Backs to the wall") once in ten turns: call the people to arms, reform everything, or ask the world for help.
+
 ## 7.37 — Leaders who talk (2026-12-30)
 - **7.37.0**: AI leaders understand far more of what people write, in English, Korean, Russian and Chinese. They used to look for fixed keywords; now the server learns what a sentence is about from about two thousand examples, without any outside service. They can talk about how things are going, their plans, what they think of you, who is winning, their economy, nuclear weapons, friends and enemies, old attacks, troops at the border and what you should do next, and they answer from the real state of the game.
   They bargain: name amounts ("5 oil for 3 iron") and they accept, ask for more or say how much they can spare, and the offer arrives in the Trade tab. A better price can be asked for once.

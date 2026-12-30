@@ -30,6 +30,7 @@ import { cancelTrade, chat, endNegotiation, grantPermission, negotiationActive, 
 import { resolveIndependentGifts } from './independents';
 import { declineTreaty, proposeTreaty, renounceTreaty, signTreaty } from './treaties';
 import { choosePath } from './paths';
+import { exileAct, exileDeciding, liberate } from './exile';
 import { tally } from './annals';
 import { commissionWork, denounce, openEmbassy, propose, resolveAssembly, sendAid, vote } from './assembly';
 
@@ -126,6 +127,8 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'openEmbassy': requireAlive(s, pid); return openEmbassy(s, pid, a.nation);
     case 'sendAid': requireAlive(s, pid); return sendAid(s, pid, a.nation, a.dev);
     case 'denounce': requireAlive(s, pid); return denounce(s, pid, a.nation);
+    case 'exile': check(!getPlayer(s, pid).alive, 'You are not in exile'); return exileAct(s, pid, a.op, a.tile, a.nation);
+    case 'liberate': requireAlive(s, pid); return liberate(s, pid, a.tile, a.to);
     case 'choosePath': requireAlive(s, pid); return choosePath(s, pid, a.path);
     case 'commissionWork': requireAlive(s, pid); return commissionWork(s, pid, a.kind, a.design, a.tile);
     case 'creditSupport': requireAlive(s, pid); return creditSupport(s, pid, a.dev);
@@ -154,6 +157,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'battleSkipFollowUp': return battleSkipFollowUp(s, pid, a.battleId);
     default: break;
   }
+  if (a.t === 'setReady' && s.phase === 'econ_purchase' && getPlayer(s, pid).exile) return setReady(s, pid, a.ready, now);
   requireAlive(s, pid);
   switch (a.t) {
     case 'setReady': return setReady(s, pid, a.ready, now);
@@ -208,12 +212,14 @@ function setReady(s: GameState, pid: string, ready: boolean, now: number) {
   void now;
 }
 
+/** A government in exile has its say in the Buy step too, unless its leader has left or only watches. */
+const allReady = (s: GameState) => activeHumans(s).every((p) => p.ready) && (s.phase !== 'econ_purchase' || s.players.every((p) => p.ready || !exileDeciding(p)));
 /** Advances simultaneous sub-phases once every surviving player is ready. */
 export function tryAdvance(s: GameState, now = Date.now()) {
   for (let guard = 0; guard < 10; guard++) {
     if (!SIMULTANEOUS.has(s.phase)) return;
     if (negotiationActive(s, now)) return;
-    if (!activeHumans(s).every((p) => p.ready)) return;
+    if (!allReady(s)) return;
     switch (s.phase) {
       case 'econ_reconstitute': setSubphase(s, 'econ_upkeep'); break;
       case 'econ_upkeep': setSubphase(s, 'econ_purchase'); break;
@@ -228,7 +234,8 @@ export function tryAdvance(s: GameState, now = Date.now()) {
 export function tick(state: GameState, now: number): GameState | null {
   const talk = !!state.negotiation?.endsAt && state.negotiation.endsAt <= now;
   const wego = battlesDue(state, now);
-  if (!talk && !wego) return null;
+  const on = SIMULTANEOUS.has(state.phase) && !negotiationActive(state, now) && allReady(state);   // the last one waited for has gone
+  if (!talk && !wego && !on) return null;
   const s = structuredClone(state);
   if (talk) {
     s.negotiation = null;
@@ -243,6 +250,7 @@ export function tick(state: GameState, now: number): GameState | null {
 /** Another nation as outsiders may know it. Its stores and finances are open (trade and market screens show them);
  *  its spying, its laboratories and an AI's private conversations are not. Allies share what their agents watch. */
 function withoutSecrets(p: Player, ally: boolean): Player {
+  if (p.exile) p = { ...p, exile: { ...p.exile, power: 0, unrest: {}, done: undefined } };   // what the exiles plan is theirs to know
   if (!p.intel && !p.projects && !p.botMemory && !p.brief && !p.tally && !p.deeds) return p;
   const o: Player = { ...p, projects: undefined, brief: undefined, tally: undefined, deeds: undefined };
   if (p.intel) o.intel = { nets: {}, cyber: p.intel.cyber, gridDown: p.intel.gridDown, airDown: p.intel.airDown, watch: ally ? p.intel.watch : undefined };

@@ -53,7 +53,7 @@ const guards = (s: GameState, p: Player) => p.capitalTile === null || Object.val
 export const CHAPTERS: Chapter[] = [
   { from: 1, title: ['The first budget', '첫 예산', 'Первый бюджет', '第一份预算'],
     story: ['The treasury is small, and the neighbours are counting our soldiers.', '금고는 작고, 이웃 나라들은 우리 병사 수를 세고 있어요.', 'Казна невелика, а соседи считают наших солдат.', '国库不丰，邻国正在清点我们的士兵。'],
-    why: ['Cities bring money every turn, wells and mines bring resources. A nation that loses its capital is out of the game.', '도시는 턴마다 돈을, 유정과 광산은 자원을 가져와요. 수도를 잃으면 게임에서 탈락해요.', 'Города каждый ход дают деньги, скважины и рудники дают ресурсы. Потеряв столицу, страна выбывает.', '城市每回合带来资金，油井和矿山带来资源。失去首都的国家将被淘汰。'],
+    why: ['Cities bring money every turn, wells and mines bring resources. A nation that loses its capital has to fight on from a temporary one, or from abroad.', '도시는 턴마다 돈을, 유정과 광산은 자원을 가져와요. 수도를 잃으면 임시수도나 망명정부로 이어 가야 해요.', 'Города каждый ход дают деньги, скважины и рудники дают ресурсы. Потеряв столицу, страна борется дальше из временной или из изгнания.', '城市每回合带来资金，油井和矿山带来资源。失去首都后只能靠临时首都或流亡政府继续。'],
     goals: [
       { id: 'buy', text: ['Buy something in one of your cities', '우리 도시에서 무엇이든 하나 사기', 'Купите что-нибудь в своём городе', '在任一座城市购买一样东西'], go: { tab: 'command', el: '.section.recruit' }, done: (_, p) => (p.fin?.spent ?? 0) > 0 || (p.boughtUnits ?? 0) > 0 },
       { id: 'guard', text: ['Keep troops in the capital', '수도에 병력 두기', 'Держите войска в столице', '在首都驻军'], go: (p) => ({ tab: 'command', tile: p.capitalTile ?? undefined }), done: guards }] },

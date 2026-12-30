@@ -184,11 +184,11 @@ export function researchTurn(s: GameState) {
       if (has(p, x.tech)) { p.projects = p.projects.filter((y) => y !== x); continue; }   // got it another way (spies, a crisis)
       const turns = s.turn - x.started;
       if (x.tech === 'enrichment' && inForce(s, 'nuclear_test_ban')) continue;   // the treaty stops the work
-      if (turns < 1 || rand(s) >= researchChance(p, x.tech, turns)) continue;
+      if (turns < 1 || (x.started >= 0 && rand(s) >= researchChance(p, x.tech, turns))) continue;
       p.projects = p.projects.filter((y) => y !== x);
       learn(p, x.tech);
       if (x.tech === 'enrichment') { s.enrichTechBuyers.push(p.id); systemChat(s, `☢ ${p.name} acquired Enrichment Technology.`); }
-      log(s, `🔬 ${p.name} completed ${TECH_BY_ID[x.tech].name} after ${turns} turn${turns > 1 ? 's' : ''} of research.`);
+      log(s, `🔬 ${p.name} completed ${TECH_BY_ID[x.tech].name} after ${x.started < 0 ? s.turn : turns} turn${turns > 1 ? 's' : ''} of research.`);
       if (!p.isBot) systemChat(s, `🔬 Breakthrough: ${TECH_BY_ID[x.tech].name} is ready.`, [p.id]);
     }
   }

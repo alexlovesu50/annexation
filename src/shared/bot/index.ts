@@ -30,6 +30,7 @@ import { governmentFirst, governmentLast } from './government';
 import { unitCost } from '../tech';
 import { assemblyAction, diplomacyAction } from './diplomacy';
 import { treatyAction } from './treaties';
+import { exileAction, liberateAction } from './exile';
 import { VALUE, isTarget, judgeTrade, observe, params, styleOf, tradeOffer, wantsPeace } from './personality';
 
 export { VALUE };
@@ -91,7 +92,7 @@ function choose(full: GameState, id: string): Action | null {
     if (st.order[st.cursor] !== id) return null;
     return st.step === 'respond' ? { t: 'icbmRespond', nukeIds: [] } : { t: 'icbmMove', moves: {} };
   }
-  if (!p.alive) return null;
+  if (!p.alive) return exileAction(s, p);
 
   switch (s.phase) {
     case 'setup_resources': return s.hostId === id ? ready : null;
@@ -104,7 +105,7 @@ function choose(full: GameState, id: string): Action | null {
       return Object.values(s.unitPool[id] ?? {}).some((n) => n) ? { t: 'autoPlaceUnits' } : null;
     case 'econ_reconstitute': return p.ready ? null : ready;
     case 'econ_upkeep': return upkeepAction(s, p);
-    case 'econ_purchase': return p.ready ? null : (tradeOffer(s, p) ?? missileBuyAction(s, p) ?? purchaseAction(s, larder(s, p)));
+    case 'econ_purchase': return p.ready ? null : ((out ? null : liberateAction(s, p)) ?? tradeOffer(s, p) ?? missileBuyAction(s, p) ?? purchaseAction(s, larder(s, p)));
     case 'mil_move': return s.moveCursor === id ? ((out ? null : missileFireAction(s, p)) ?? moveAction(s, p)) : null;
     case 'mil_noncombat': return p.ready ? null : nonCombatAction(s, p);
     default: return null;

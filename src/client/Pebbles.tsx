@@ -8,6 +8,8 @@ import { act } from './net';
 import { L } from './i18n';
 import { HELP } from './help';
 import { OUT } from './guide/Ousted';
+import { EX } from './guide/Exile';
+import { exileDeciding } from '../shared/engine/exile';
 import { say } from './guide/say';
 import { Icon, iconColor, type IconName } from './ui-icons';
 
@@ -39,11 +41,11 @@ export function StepNote({ phase, children }: { phase: Phase; children: ReactNod
 
 /** Who has acted in this step (`done`), whose turn it is where nations act one by one (`now`), and that in words. */
 function whoActs(s: GameState, me: Player): { seats: { p: Player; done: boolean }[]; now: string | null; text: string; mine: boolean } {
-  const all = activeHumans(s), of = (id: string | null | undefined) => s.players.find((x) => x.id === id);
+  const all = s.phase === 'econ_purchase' ? s.players.filter((x) => !x.isIndependent && (x.alive || exileDeciding(x))) : activeHumans(s), of = (id: string | null | undefined) => s.players.find((x) => x.id === id);
   const seats = (done: (p: Player) => boolean, order = all) => order.map((p) => ({ p, done: done(p) }));
   const waitFor = (rest: Player[]) => (rest.length === 1 ? L(`Waiting for ${short(rest[0])}`, `${short(rest[0])} 기다리는 중`) : L(`Waiting for ${rest.length} nations`, `${rest.length}개국 기다리는 중`));
   const together = (done: (p: Player) => boolean, todo: string) => {
-    const rest = all.filter((p) => !done(p)), mine = me.alive && !done(me);
+    const rest = all.filter((p) => !done(p)), mine = all.includes(me) && !done(me);
     return { seats: seats(done), now: null, mine, text: !rest.length ? L('One moment…', '잠시만요…') : !mine ? waitFor(rest) : rest.length === 1 && all.length > 1 ? L('Only you left', '나만 남았어요') : todo };
   };
   const cur = (id: string, order: Player[], verb: [string, string], todo: string, done: (p: Player) => boolean) =>
@@ -82,7 +84,7 @@ export function Pebbles({ s, p, children }: { s: GameState; p: Player; children?
   if (phase === 'gameover') return <div className="phase"><span className="pebend">{'Game over'}</span></div>;
   const setup = phase.startsWith('setup'), steps = setup ? SETUP : STEPS;
   const at = steps.findIndex((x) => x.phases.includes(phase)), acts = whoActs(s, p);
-  const who = p.ousted && p.alive ? { ...acts, mine: false, text: say(OUT.bar, { t: p.ousted.until }) } : acts;
+  const who = p.ousted && p.alive ? { ...acts, mine: false, text: say(OUT.bar, { t: p.ousted.until }) } : p.exile && !p.alive && !acts.mine ? { ...acts, text: say(EX.bar) } : acts;
   return (
     <div className="phase">
       {/* a new row for each turn, so the pebbles start over instead of rolling back */}
