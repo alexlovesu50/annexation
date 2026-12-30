@@ -73,7 +73,7 @@ export const CHAPTERS: Chapter[] = [
     story: ['People forgive a lost battle sooner than an empty table or a dark street.', '국민은 진 전투보다 빈 식탁과 어두운 거리를 더 용서하지 못해요.', 'Проигранный бой простят скорее, чем пустой стол и тёмную улицу.', '比起一场败仗，人们更难原谅空荡的餐桌和漆黑的街道。'],
     why: ['Hunger, power cuts and rising prices pull stability down. Below 50 your income shrinks, and every victory slows.', '굶주림, 정전, 물가 상승은 안정도를 끌어내려요. 50보다 낮으면 수입이 줄고 모든 승리가 늦어져요.', 'Голод, отключения и рост цен снижают стабильность. Ниже 50 падает доход, и любая победа отдаляется.', '饥荒、停电与物价上涨会拉低稳定度。低于 50 时收入减少，一切胜利都会推迟。'],
     goals: [
-      { id: 'grain', text: ['Fill the grain reserve (three turns of food)', '곡물 비축 채우기 (3턴 치 식량)', 'Наполните запас зерна (на три хода)', '备足粮食储备（三回合口粮）'], go: { tab: 'trade' }, done: (s, p) => p.res.grain >= foodReserveTarget(s, p.id) },
+      { id: 'grain', text: ['Fill the grain reserve (three turns of food)', '곡물 비축 채우기 (3턴 치 식량)', 'Наполните запас зерна (на три хода)', '备足粮食储备（三回合口粮）'], go: { tab: 'trade', el: '.section.newoffer' }, done: (s, p) => p.res.grain >= foodReserveTarget(s, p.id) },
       { id: 'light', text: ['No power cuts', '정전 없애기', 'Без отключений света', '杜绝停电'], go: { tab: 'economy', econ: 'energy' }, done: (_, p) => (p.energy?.last?.short ?? 1) <= 0 }] },
   { from: PATH_FROM, title: ['The crossroads', '갈림길', 'Перекрёсток', '十字路口'],
     story: ['The square outside is full tonight. They are not shouting. They want to know who we are going to be.', '오늘 밤 광장이 가득 찼어요. 외치는 사람은 없어요. 우리가 어떤 나라가 될지 듣고 싶어 해요.', 'Площадь сегодня полна. Никто не кричит. Люди хотят знать, кем мы станем.', '今晚广场上人山人海。没有人呐喊，他们只想知道我们将成为怎样的国家。'],

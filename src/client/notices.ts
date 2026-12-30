@@ -23,7 +23,8 @@ function placeOf(t: string): { tab: Place; el?: string } | null {
   if (t.startsWith('🗳')) return { tab: 'assembly', el: '.section.referendum' };
   if (t.startsWith('📜')) return { tab: 'assembly', el: '.section.treaties' };
   if (t.startsWith('🏛')) return { tab: 'assembly' };
-  if (/trade offer|declined your trade|Trade accepted|the trade lapsed/.test(t) || t.startsWith('🌾')) return { tab: 'trade' };
+  if (t.startsWith('🌾')) return { tab: 'trade', el: '.section.newoffer' };
+  if (/trade offer|declined your trade|Trade accepted|the trade lapsed/.test(t)) return { tab: 'trade', el: '.section.offers' };
   if (t.startsWith('🔬')) return { tab: 'science' };
   if (/^Upkeep due/.test(t)) return { tab: 'command', el: '.section.upkeepdue' };
   if (/^(💸|🔌|🏦)|^A bond of/.test(t)) return { tab: 'economy' };

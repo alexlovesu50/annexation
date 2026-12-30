@@ -169,3 +169,8 @@ html:root .bscreen .wego-terrain.up { bottom: 72px; }
 @media (max-width: 900px) { .side .desk > :is(.ratenow, h4, .ratewhy, .landbad) { flex: 1 1 100%; } .side .bonddesk > h4 { margin-top: 4px; } }
 /* the ruby slab is drawn a little larger than its button: it must not widen the page */
 .topbar { overflow-x: clip; }
+.ratenow > small.ratenote { margin-top: 3px; line-height: 1.45; }
+/* the central bank's levers tell what they do and what will come of it, on phones too */
+.side .section .lever.one.told { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 12px; } .side .section .lever.one.told > :is(small, .leverline) { display: block; grid-column: 1 / -1; order: 0; line-height: 1.45; } .side .section .lever.one.told > .leverline { display: flex; }
+.side .section .lever.one.told > em { grid-column: 2; order: 0; font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px; color: #c9d1de; } .side .section .lever.one.told > em.up { color: #86efac; }
+.side .section .lever.one.told > .leverline .stepper { flex: 1 1 150px; width: auto; max-width: 240px; }

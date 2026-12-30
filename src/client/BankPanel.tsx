@@ -28,7 +28,7 @@ function snapshot(s: GameState, p: Player) {
 
 const WHO = {
   policy: ['set by the central bank', '중앙은행이 정해요', 'задаёт центробанк', '由央行设定'], lend: ['when families borrow', '가계가 빌릴 때 내요', 'когда занимают семьи', '家庭借款时支付'],
-  deposit: ['earned on savings', '저축하면 받아요', 'по вкладам', '存款所得'], bond: ['when the state borrows now', '나라가 지금 빌릴 때 내요', 'когда сейчас занимает казна', '国家现在借款时支付'],
+  deposit: ['earned on savings', '저축하면 받아요', 'по вкладам', '存款所得'], bond: ['when the state borrows; larger loans pay more', '나라가 빌릴 때 기준이에요. 많이 빌리면 더 내요', 'когда занимает казна; крупный заём дороже', '国家借款的基准，借得多则更高'],
 } satisfies Record<string, M>;
 const POINTS: M = [' pts', '%p', ' п. п.', ' 个百分点'];
 function Kpi({ label, v, prev, color, tip, who }: { label: string; v: number; prev?: number; color: string; tip?: string; who?: M }) {
@@ -63,7 +63,7 @@ export function BankPanel({ s, p }: { s: GameState; p: Player }) {
           <Kpi who={WHO.policy} label="Policy rate" v={x.policy} prev={prev?.policy} color={C.policy} tip={has(p, 'central_bank') ? 'Set by your central bank (Economy tab, Treasury).' : 'Without a central bank, the neutral 3%. Research a Central Bank to set it.'} />
           <Kpi who={WHO.lend} label="Bank lending" v={x.lend} prev={prev?.lend} color={C.lend} tip={`Policy rate + spread ${x.spread.toFixed(2)}%p`} />
           <Kpi who={WHO.deposit} label="Deposits" v={x.deposit} color={C.deposit} />
-          <Kpi who={WHO.bond} label="Gov. bond yield" v={x.bond} prev={prev?.bond} color={C.bond} />
+          <Kpi who={WHO.bond} label="New bond yield" v={x.bond} prev={prev?.bond} color={C.bond} />
         </div>
         {hist.length < 2 ? <Soon /> : <Lines firstTurn={first} unit="%" height={130} series={[line('policy', 'Policy', (h) => h.policy), line('lend', 'Lending', (h) => h.lend), line('bond', 'Bonds', (h) => h.bond)]} />}
       </div>

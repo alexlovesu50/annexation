@@ -549,7 +549,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab === 'economy' && <EconomyPanel s={still} p={p} view={econView} setView={setEconView} />}
             {tab === 'science' && <SciencePanel s={still} p={p} />}
             {tab === 'assembly' && <><ReferendumInbox s={still} p={p} /><AssemblyPanel s={still} p={p} /></>}
-            {tab === 'trade' && <><TradeOffer s={still} p={p} sel={sel} selUnits={selUnits} /><TradeBalance p={p} /><Tariffs s={still} p={p} /><SeaLanes s={still} p={p} /></>}
+            {tab === 'trade' && <><TradeBalance p={p} /><Tariffs s={still} p={p} /><TradeOffer s={still} p={p} sel={sel} selUnits={selUnits} /><SeaLanes s={still} p={p} /></>}
             </div>
             {tab === 'chat' && (chatView === 'chat' ? <ChatPanel s={s} me={me} /> : chatView === 'notes' ? <NoticeCenter list={notes} readTo={read.note} go={goNote} /> : <Newspaper s={shown} me={me} />)}
           </div></>}

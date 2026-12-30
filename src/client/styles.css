@@ -2326,6 +2326,11 @@ button .cost, button .amt { margin-left: 3px; vertical-align: middle; position: 
 .sl-cost { grid-column: 1; } .sl-do { grid-column: 2; justify-self: end; } .side .sl-step button.sl-do { min-height: 34px; padding: 5px 14px; }
 .sl-need { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; } .sl-need small { color: var(--muted); }
 .sl-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .sl-steps > * + * { padding-top: 8px; border-top: 1px solid rgba(148, 163, 184, .14); } .sl-steps .got .sl-t, .sl-steps .got p { grid-column: 1; } .sl-steps .got .sl-do { grid-row: 1; grid-column: 2; }
+/* the step someone was sent to: a gold ring that pulses three times, then goes */
+.sl-step { position: relative; } .sl-step.lit::after { content: ''; position: absolute; inset: -5px -9px; border-radius: 10px; pointer-events: none; opacity: 0;
+  border: 2px solid #e3c06c; background: rgba(227, 192, 108, .16); box-shadow: 0 0 16px rgba(227, 192, 108, .45); animation: slLit 1.1s ease-in-out .2s 3; }
+@keyframes slLit { 0%, 100% { opacity: 0; } 35%, 60% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sl-step.lit::after { animation: none; opacity: 1; } }
 .rs-link { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; text-align: left; }
 .testrange .msl-part + .msl-part { margin-top: 4px; padding-top: 10px; border-top: 1px solid rgba(148, 163, 184, .16); }
 @media (max-width: 760px) { .sci-fields button { font-size: 11.5px; padding-inline: 2px; } }

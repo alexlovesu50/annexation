@@ -71,8 +71,8 @@ export const FIX: Record<string, { tip: M; go?: Go }> = {
   lost: { tip: ['Station troops in border cities.', '국경 도시에 병력을 두세요.', 'Держите войска в приграничных городах.', '在边境城市驻军。'], go: { tab: 'military' } },
   debt: { tip: ['Keep enough money for the bonds that come due.', '만기가 오는 국채만큼 돈을 남겨 두세요.', 'Оставляйте деньги на погашение облигаций.', '为到期国债预留资金。'], go: { tab: 'economy', econ: 'treasury' } },
   loans: { tip: ['Lower interest rates help families pay.', '금리를 낮추면 가계가 갚기 쉬워져요.', 'Низкая ставка поможет семьям платить.', '降低利率有助于家庭还款。'], go: { tab: 'economy', econ: 'bank' } },
-  hunger: { tip: ['Buy grain or build farmland.', '곡물을 사들이거나 농지를 늘리세요.', 'Купите зерно или расширьте поля.', '购买粮食或开垦农田。'], go: { tab: 'trade' } },
-  food: { tip: ['Buy grain or build farmland.', '곡물을 사들이거나 농지를 늘리세요.', 'Купите зерно или расширьте поля.', '购买粮食或开垦农田。'], go: { tab: 'trade' } },
+  hunger: { tip: ['Buy grain or build farmland.', '곡물을 사들이거나 농지를 늘리세요.', 'Купите зерно или расширьте поля.', '购买粮食或开垦农田。'], go: { tab: 'trade', el: '.section.newoffer' } },
+  food: { tip: ['Buy grain or build farmland.', '곡물을 사들이거나 농지를 늘리세요.', 'Купите зерно или расширьте поля.', '购买粮食或开垦农田。'], go: { tab: 'trade', el: '.section.newoffer' } },
   power: { tip: ['Build a power plant, or buy oil for the ones you have.', '발전소를 짓거나, 발전소에 쓸 석유를 확보하세요.', 'Постройте электростанцию или купите для них нефть.', '建造发电厂，或为现有电厂购买石油。'], go: { tab: 'economy', econ: 'energy' } },
   press: { tip: ['Leave the press alone and the shock fades.', '언론을 그대로 두면 충격이 가라앉아요.', 'Оставьте прессу в покое, и это пройдёт.', '不再干预媒体，影响会逐渐消退。'], go: { tab: 'nation', el: '.section.soc' } },
   approval: { tip: ['Lower prices, peace and growth win people back. So does a good speech.', '물가 안정, 평화, 성장이 민심을 되돌려요. 연설도 도움이 돼요.', 'Низкие цены, мир и рост вернут доверие.', '稳定物价、和平与增长能挽回民心。'], go: { tab: 'nation', el: '.section.soc' } },
@@ -254,7 +254,7 @@ export function briefing(s: GameState, p: Player): Item[] {
   const ending = (s.treaties ?? []).find((t) => t.status === 'in_force' && t.parties.includes(p.id) && t.until !== undefined && t.until - s.turn <= 1);
   if (ending) add('expiring', '📜', 'warn', 50, T.expiring, { a: ending.parties.filter((x) => x !== p.id).map(nm).join(', '), n: Math.max(1, ending.until! - s.turn + 1) }, { go: { tab: 'assembly', el: '.section.treaties' } });
   const offers = s.trades.filter((t) => t.to === p.id).length;
-  if (offers) add('offers', '📦', 'info', 56, T.offers, { n: offers }, { go: { tab: 'trade' } });
+  if (offers) add('offers', '📦', 'info', 56, T.offers, { n: offers }, { go: { tab: 'trade', el: '.section.offers' } });
   const votes = sessionOpen(s) ? (s.assembly?.proposals ?? []).filter((x) => !x.votes[p.id]).length : 0;
   if (votes) add('votes', '🗳', 'info', 48, T.votes, { n: votes }, { go: { tab: 'assembly' } });
   for (const n of (s.news ?? []).filter((x) => x.kind === 'path' && x.a !== p.id && x.turn >= s.turn - 1 && x.tag)) add('path.' + n.a, '🧭', 'info', 36, T.rivalPath, { a: nm(n.a), v: tr(PATHS[n.tag as keyof typeof PATHS].name) }, { go: { tab: 'nation', el: '.section.path' } });

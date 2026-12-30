@@ -4,10 +4,10 @@ import { say, type M } from './guide/say';
 import { t as tr } from './i18n';
 import { Icon } from './ui-icons';
 
-/** Which field the science tab shows, and the technology someone came for. Kept while the tab is closed. */
-export const looking: { field: TechField | null; tech: TechId | null } = { field: null, tech: null };
+/** Which field the science tab shows, and the technology someone came for, and when. Kept while the tab is closed. */
+export const looking: { field: TechField | null; tech: TechId | null; at: number } = { field: null, tech: null, at: 0 };
 export function goResearch(id: TechId) {
-  looking.field = fieldOf(id); looking.tech = id;
+  looking.field = fieldOf(id); looking.tech = id; looking.at = Date.now();
   window.dispatchEvent(new CustomEvent('annex:gofor', { detail: { tab: 'science' } }));
   window.dispatchEvent(new CustomEvent('annex:research'));
 }

@@ -91,9 +91,18 @@ function Line({ s, p, line, buying }: { s: GameState; p: Player; line: TechLine;
   const came = looking.tech !== null && line.steps.includes(looking.tech);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (came) box.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [came]);
   const got = line.steps.filter((id) => has(p, id)), now = got.at(-1), next = line.steps.find((id) => !has(p, id));
   const many = line.steps.length > 1;
+  // whoever was sent here sees at once which step is meant: it scrolls to the middle and glows gold for a moment
+  const [lit, setLit] = useState<TechId | null>(null), at = came ? looking.at : 0;
+  useEffect(() => {
+    const id = looking.tech;
+    if (!at || !id || Date.now() - at > 2500) return;
+    if (id !== next) setOpen(many);
+    setLit(null);
+    const a = setTimeout(() => { setLit(id); (box.current?.querySelector(`[data-tech="${id}"]`) ?? box.current)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60), b = setTimeout(() => setLit(null), 3800);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={box} className={'sci-line' + (next ? '' : ' full') + (came ? ' came' : '')}>
       <button className="sl-head" onClick={() => many && setOpen(!open)} aria-expanded={many ? open : undefined} disabled={!many}>
@@ -101,21 +110,21 @@ function Line({ s, p, line, buying }: { s: GameState; p: Player; line: TechLine;
         <span className="sl-dots" aria-label={`${got.length}/${line.steps.length}`}>{line.steps.map((id) => <i key={id} className={has(p, id) ? 'on' : inResearch(p, id) ? 'busy' : ''} />)}</span>
         {many && <span className={'sl-more' + (open ? ' up' : '')} aria-hidden>⌄</span>}
       </button>
-      {open ? <ol className="sl-steps">{line.steps.map((id, i) => <Step key={id} s={s} p={p} id={id} n={i + 1} many buying={buying} next={id === next} />)}</ol> : <>
+      {open ? <ol className="sl-steps">{line.steps.map((id, i) => <Step key={id} s={s} p={p} id={id} n={i + 1} many buying={buying} next={id === next} lit={id === lit} />)}</ol> : <>
         {now && <p className="sl-now"><span className="ok">✓</span> <b>{tr(TECH_BY_ID[now].name)}</b> <span>{tr(TECH_BY_ID[now].effect)}</span></p>}
-        {next && <Step s={s} p={p} id={next} n={line.steps.indexOf(next) + 1} many={many} buying={buying} next />}
+        {next && <Step s={s} p={p} id={next} n={line.steps.indexOf(next) + 1} many={many} buying={buying} next lit={next === lit} />}
       </>}
     </div>
   );
 }
 
-function Step({ s, p, id, n, many, buying, next }: { s: GameState; p: Player; id: TechId; n: number; many: boolean; buying: boolean; next: boolean }) {
+function Step({ s, p, id, n, many, buying, next, lit }: { s: GameState; p: Player; id: TechId; n: number; many: boolean; buying: boolean; next: boolean; lit: boolean }) {
   const t = TECH_BY_ID[id], got = has(p, id), busy = inResearch(p, id), ok = canResearch(p, id), cost = researchCost(s, p, id);
   const full = (p.projects?.length ?? 0) >= researchSlots(p), banned = id === 'enrichment' && inForce(s, 'nuclear_test_ban');
   const lacks = t.requires.filter((r) => !has(p, r)), missile = missileOfTech(id);
   const Box = many && !next ? 'li' : 'div';
   return (
-    <Box className={'sl-step' + (got ? ' got' : busy ? ' busy' : ok ? ' open' : ' locked')}>
+    <Box data-tech={id} className={'sl-step' + (got ? ' got' : busy ? ' busy' : ok ? ' open' : ' locked') + (lit ? ' lit' : '')}>
       <div className="sl-t">{many && <small>{say(T.step, { n })}</small>}<b>{tr(t.name)}</b></div>
       <p>{tr(t.effect)}</p>
       {!got && missile && <div className="sl-reach"><InRange s={s} p={p} k={missile} /></div>}

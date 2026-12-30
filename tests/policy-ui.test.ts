@@ -13,7 +13,7 @@ it('treasury renders', () => {
   f.bonds.push({ id: 'b', amount: 12.5, rate: 4.3, issued: 0, due: 8 });
   s.marketHistory = { p1: [100, 104, 101.5, 108], p2: [100, 97, 99] };
   const tre = renderToString(createElement(EconomyPanel, { s, p, view: 'treasury', setView: () => {} })).replace(/<[^>]+>/g, ' ');
-  expect(tre).toContain('Bond buyback');
+  expect(tre).toContain('Print money to cut debt');
   const html = renderToString(createElement(EconomyPanel, { s, p, view: 'markets', setView: () => {} }));
   const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   expect(text).toContain('Shares by nation');
