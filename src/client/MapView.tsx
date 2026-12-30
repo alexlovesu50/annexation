@@ -1,5 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MAP, TILES } from '../shared/map';
+import { ISLETS, isletPath } from '../shared/islets';
+import { say } from './guide/say';
 import { FlatStrikes } from './FlatStrikes';
 import { clearPart } from './clear';
 import { placeParts, useLang } from './i18n';
@@ -198,7 +200,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { setTimeout(() => { drag.current = null; }, 0); }}
       onMouseLeave={() => onHover?.(null)}>
       <Base />
-      {(() => { const ctl = mode === 'air' || mode === 'sea' ? controlMap(s, mode) : null; return TILES.map((t) => {
+      {(() => { const ctl = mode === 'air' || mode === 'sea' ? controlMap(s, mode) : null; const draw = (t: (typeof TILES)[number], d = t.path, key: string | number = t.id, line = t.kind === 'land' ? 0.9 : 0.7) => {
         const ts = s.tiles[t.id];
         const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);
         let fill: string;
@@ -210,12 +212,14 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
         else if (mode === 'political') fill = t.desolate ? '#4a4535' : '#33402f';
         else fill = terrainFill(t);
         return (
-          <g key={t.id} onClick={() => { if (!drag.current?.moved) onTile(t.id); }} onMouseEnter={() => onHover?.(t.id)}>
-            <path d={t.path} fill={fill} stroke={t.kind === 'land' ? 'rgba(10,14,20,.75)' : 'rgba(255,255,255,.07)'} strokeWidth={t.kind === 'land' ? 0.9 : 0.7} strokeLinejoin="round" />
+          <g key={key} onClick={() => { if (!drag.current?.moved) onTile(t.id); }} onMouseEnter={() => onHover?.(t.id)}>
+            <path d={d} fill={fill} stroke={t.kind === 'land' ? 'rgba(10,14,20,.75)' : 'rgba(255,255,255,.07)'} strokeWidth={line} strokeLinejoin="round" />
             {t.desolate && <path d={t.path} fill="url(#hatch)" pointerEvents="none" />}
           </g>
         );
-      }); })()}
+      };
+      // islets once more: the seas, drawn after the land, cover them
+      return [...TILES.map((t) => draw(t)), ...ISLETS.map((i) => draw(TILES.find((t) => t.name === i.of)!, isletPath(i), i.name[0], 0.3))]; })()}
       {/* hills and mountains in light and shade, once the map is near enough to show them */}
       {vb.w < MAP.width * 0.6 && <image href="/assets/earth/hills.png" x={0} y={0} width={MAP.width} height={MAP.height} preserveAspectRatio="none" pointerEvents="none" opacity={Math.round(Math.min(1, (MAP.width * 0.6 - vb.w) / (MAP.width * 0.25)) * 10) / 10} />}
       {/* highlight layer drawn above all territories so outlines are not covered by neighbours */}
@@ -232,6 +236,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
         {MAP.mountainMarks.map((m, i) => <text key={i} x={m.x} y={m.y + 3} fontSize={9} textAnchor="middle" fill="#e2b77a" stroke="#2b1d0e" strokeWidth={0.6}>▲</text>)}
       </g>
       <g pointerEvents="none" fontFamily="Inter, sans-serif">
+        {vb.w < MAP.width * 0.25 && ISLETS.map((i) => <text key={i.name[0]} data-notr="" x={i.at[0]} y={i.above ?? i.at[1] + 1.6} fontSize={2.1} textAnchor="middle" fill="rgba(255,255,255,.75)">{say(i.name)}</text>)}
         {(() => { const plants = plantSites(s), sites = siteTime(s); return TILES.map((t) => {
           const ts = s.tiles[t.id];
           const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);

@@ -1,6 +1,7 @@
 // Map-pixel <-> lon/lat <-> sphere. Must match scripts/gen-map.ts (equirectangular, K px/deg, cut at LON0).
 import * as THREE from 'three';
 import { TILES } from '../../shared/map';
+import { ISLETS } from '../../shared/islets';
 
 export const K = 6, LON0 = -169, LAT_TOP = 78;
 export const lonOf = (x: number) => ((x / K + LON0 + 540) % 360) - 180;
@@ -32,8 +33,13 @@ export function frameAt(p: THREE.Vector3) {
 }
 
 // ---- tile polygons (map coords), for picking and outlines ----
-export interface TileGeom { rings: [number, number][][]; path: Path2D; box: [number, number, number, number] }
+export interface TileGeom { rings: [number, number][][]; path: Path2D; box: [number, number, number, number]; main: [number, number][][]; core: [number, number, number, number] }   // main, core: without its islets, where nothing stands
 let geoms: TileGeom[] | null = null;
+function boxOf(rings: [number, number][][]): [number, number, number, number] {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const r of rings) for (const [x, y] of r) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  return [x0, y0, x1, y1];
+}
 export function tileGeoms(): TileGeom[] {
   if (geoms) return geoms;
   geoms = TILES.map((t) => {
@@ -42,9 +48,8 @@ export function tileGeoms(): TileGeom[] {
       const pts = part.replace(/Z/g, '').split('L').map((p) => p.split(',').map(Number) as [number, number]).filter((p) => p.length === 2 && p.every(Number.isFinite));
       if (pts.length >= 2) rings.push(pts);
     }
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const r of rings) for (const [x, y] of r) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-    return { rings, path: new Path2D(t.path), box: [x0, y0, x1, y1] as [number, number, number, number] };
+    const main = rings.slice(0, rings.length - ISLETS.reduce((n, i) => n + (i.of === t.name ? i.rings.length : 0), 0));
+    return { rings, path: new Path2D(t.path), box: boxOf(rings), main, core: boxOf(main) };
   });
   return geoms;
 }
@@ -55,7 +60,7 @@ let pickCtx: CanvasRenderingContext2D | null = null;
 export function tilePoint(i: number, pos: { u: number; v: number }): [number, number] {
   pickCtx ??= document.createElement('canvas').getContext('2d');
   const g = tileGeoms()[i], t = TILES[i];
-  const [x0, y0, x1, y1] = g.box;
+  const [x0, y0, x1, y1] = g.core;
   const tx = x0 + pos.u * (x1 - x0), ty = y0 + pos.v * (y1 - y0);
   for (const k of [0.8, 0.6, 0.4, 0.2]) {
     const x = t.x + (tx - t.x) * k, y = t.y + (ty - t.y) * k;

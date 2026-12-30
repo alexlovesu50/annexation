@@ -18,6 +18,7 @@ import { UNITS } from '../../shared/data';
 import { folkOf } from '../../shared/people';
 import { relationOf } from '../../shared/engine/worldrules';
 import { TILES } from '../../shared/map';
+import { ISLETS } from '../../shared/islets';
 import { placeParts } from '../i18n';
 import { useFresh } from '../strikes';
 import { holdCount, holdName, holdingsAt, matches, type Hit } from '../holdings';
@@ -118,7 +119,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
   // the kind of building looked up in the Nation tab
   // place names, sharp at any zoom (land only; more show up as you zoom in)
   useEffect(() => {
-    scene.current?.setLabels(TILES.filter((t) => t.kind === 'land').map((t) => { const p = placeParts(t.name); return { tile: t.id, text: p.main, sub: p.sub }; }));
+    scene.current?.setLabels(TILES.filter((t) => t.kind === 'land').map((t) => { const p = placeParts(t.name); return { tile: t.id, text: p.main, sub: p.sub } as Parameters<GlobeScene['setLabels']>[0][number]; }).concat(ISLETS.map((i) => ({ tile: -1, text: say(i.name), at: i.at, span: i.span }))));
   }, []);
   const seats = s.players.flatMap((p) => (p.capitalTile != null && !p.capitalGeneral ? [p.capitalTile + (p.founder ? 'f' : '')] : [])).sort().join();
   useEffect(() => { const l = seats ? seats.split(',') : []; scene.current?.setCapitals(l.map((x) => parseInt(x, 10)), say(CAPITAL), l.filter((x) => x.endsWith('f')).map((x) => parseInt(x, 10))); }, [seats]);

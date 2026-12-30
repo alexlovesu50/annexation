@@ -1,5 +1,6 @@
 // Paints the political/terrain map into an equirectangular canvas used as the globe texture.
 import { MAP, TILES } from '../../shared/map';
+import { ISLETS } from '../../shared/islets';
 import { irradiated, jammed, rebuildTurns } from '../../shared/engine/blast';
 import type { GameState } from '../../shared/types';
 import { tileGeoms } from './geo';
@@ -94,6 +95,10 @@ function shallows(c: CanvasRenderingContext2D, earth: HTMLImageElement) {
   deep.addColorStop(0, 'rgba(12,44,84,0)'); deep.addColorStop(0.05, 'rgba(12,44,84,.86)'); deep.addColorStop(0.5, 'rgba(10,52,96,.86)'); deep.addColorStop(0.95, 'rgba(12,44,84,.86)'); deep.addColorStop(1, 'rgba(12,44,84,0)');
   c.fillStyle = deep; c.fillRect(0, top - 40, TEX_W, foot - top + 80);
   c.save(); c.imageSmoothingQuality = 'high'; c.drawImage(shelfSea(), 0, 0, TEX_W, TEX_H); c.clip(landPath()); c.drawImage(earth, 0, 0, TEX_W, TEX_H); c.restore();
+  // islets drawn larger than they are lie over water in the photograph: green slopes instead
+  c.save(); c.fillStyle = '#56703f'; c.strokeStyle = '#8d8567'; c.lineWidth = 0.25;
+  for (const dx of [OX, OX - MAP.width]) { c.setTransform(S, 0, 0, S, dx * S, OY * S); for (const i of ISLETS) if (i.grown) for (const r of i.rings) { c.beginPath(); r.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); c.stroke(); } }
+  c.restore();
 }
 
 /** The globe's own texture: everything that never changes during a game (sea, terrain, coast glow, mountains).

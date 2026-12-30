@@ -1,8 +1,10 @@
 import raw from './mapdata.json';
+import { ISLETS, isletPath } from './islets';
 import type { MapData, MapTile } from './types';
 
 export const MAP = raw as unknown as MapData;
 export const TILES: MapTile[] = MAP.tiles;
+for (const i of ISLETS) { const t = TILES.find((x) => x.name === i.of)!; t.path += isletPath(i); }
 
 export function isLand(t: number) { return TILES[t].kind === 'land'; }
 export function isSea(t: number) { return TILES[t].kind === 'sea'; }

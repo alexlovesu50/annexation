@@ -79,7 +79,7 @@ export function groundOf(t: number): Ground {
   const c = tileVec(t), { east, north } = frameAt(c);
   const flat = (v: THREE.Vector3) => { const l = v.length(); return { x: v.dot(east) / l, y: v.dot(north) / l }; };
   const at = (x: number, y: number) => east.clone().multiplyScalar(x).addScaledVector(north, y).addScaledVector(c, Math.sqrt(Math.max(0, 1 - x * x - y * y))), up = (x: number, y: number, r = 1) => { const v = at(x, y); return v.multiplyScalar(r + rise(v)); };   // on the ground, mountains and all
-  const room = roomOf(tileGeoms()[t].rings.map((r) => r.map(([x, y]): [number, number] => { const p = flat(mapToVec(x, y)); return [p.x, p.y]; })));
+  const room = roomOf(tileGeoms()[t].main.map((r) => r.map(([x, y]): [number, number] => { const p = flat(mapToVec(x, y)); return [p.x, p.y]; })));
   const peaks = MAP.mountainMarks.map((m) => mapToVec(m.x, m.y)).filter((v) => v.dot(c) > 0.9).map((v) => ({ ...flat(v), r: MODEL * 0.28 }));
   g = { room, at: up, flat, east, north, peaks }; grounds.set(t, g); return g;
 }
@@ -156,10 +156,11 @@ export class GlobeScene {
   private under = new Map<number, THREE.Vector3>();   // names stand below the buildings of their territory
   private labels: { tile: number; el: HTMLSpanElement; at: THREE.Vector3; w0: THREE.Vector3; w1: THREE.Vector3; area: number; wide: number; on: boolean; cap?: boolean; site?: number; solo?: boolean }[] = [];
   private labelKey = '';
-  setLabels(items: { tile: number; text: string; sub?: string }[]) {
+  setLabels(items: { tile: number; text: string; sub?: string; at?: [number, number]; span?: number }[]) {
     this.labelHost.textContent = '';
-    this.labels = items.map(({ tile, text, sub }) => {
-      const t = TILES[tile], [x0, , x1] = tileGeoms()[tile].box;
+    this.labels = items.map(({ tile, text, sub, at, span = 0 }) => {
+      // an islet has a name of its own (tile -1): it shows from about as near as a territory `span` wide
+      const t = at ? { x: at[0], y: at[1], area: 0 } : TILES[tile], [x0, , x1] = at ? [at[0] - span / 2, 0, at[0] + span / 2] : tileGeoms()[tile].core;
       const el = document.createElement('span');
       el.className = 'glabel';
       const name = document.createElement('span'); name.textContent = text; el.appendChild(name);

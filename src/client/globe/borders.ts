@@ -66,7 +66,9 @@ export function* banding() {
   const found: { tile: number; beyond: number | null; pos: Float32Array; alpha: Float32Array }[] = [], all = yield* tracing(), v = new THREE.Vector3();
   for (const { tile, pts, inward, beyond } of all) {
     yield;
-    const w = Math.min(3.1, 0.7 + Math.sqrt(TILES[tile].area) * 1.7), n = pts.length;
+    // never wider than the piece of land it runs around
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), slim = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 0.4;
+    const w = Math.min(3.1, 0.7 + Math.sqrt(TILES[tile].area) * 1.7, slim), n = pts.length;
     pts.forEach((p, i) => {
       const j = (i + 1) % n, s = along(p, pts[j]), last = s.length - 1, P: number[] = [], A: number[] = [];
       const at = (k: number, d: number, alpha: number) => { const f = k / last, nx = inward[i][0] * (1 - f) + inward[j][0] * f, ny = inward[i][1] * (1 - f) + inward[j][1] * f; mapToVec(s[k][0] + nx * d, s[k][1] + ny * d, R - 0.0001, v); P.push(v.x, v.y, v.z); A.push(alpha); };
