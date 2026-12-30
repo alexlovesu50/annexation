@@ -14,6 +14,7 @@ import { nominalGdp } from '../shared/engine/finance';
 import { Glide } from './motion';
 import { bare, say, type M } from './guide/say';
 import { act } from './net';
+import { Blink } from './Waiting';
 import { Chevron, Drop, useLow } from './low';
 import { Cost, canAfford, why } from './help';
 import { Icon } from './ui-icons';
@@ -49,7 +50,7 @@ function Session({ s, p }: { s: GameState; p: Player }) {
   const council = councilOf(s).map((id) => s.players.find((x) => x.id === id)).filter((x) => !!x);
   const active = (a?.active ?? []).filter((r) => r.until >= s.turn);
   return (
-    <div className="section">
+    <div className="section assembly">
       <h3><Icon n="globe" size={14} />World Assembly</h3>
       {low && open ? <Info text="In session: table a resolution, vote and speak. Votes are counted when the purchasing step ends." /> : <div className="muted" style={{ fontSize: 12.5 }}>
         {open ? 'In session: table a resolution, vote and speak. Votes are counted when the purchasing step ends.'
@@ -97,6 +98,7 @@ function Motion({ s, p, m, open }: { s: GameState; p: Player; m: Proposal; open:
       {open && m.by !== p.id && (
         <div className="ballot">
           <input placeholder="Speech (optional)" maxLength={240} value={speech} onChange={(e) => setSpeech(e.target.value)} />
+          {!mine && <Blink />}
           {((accused ? ['abstain'] : ['yes', 'no', 'abstain']) as Vote[]).map((v) => (
             <button key={v} className={'small' + (mine === v ? ' on' : '')} aria-pressed={mine === v} onClick={() => send(v)}>{v === 'yes' ? 'For' : v === 'no' ? 'Against' : accused ? 'Speak' : 'Abstain'}</button>
           ))}

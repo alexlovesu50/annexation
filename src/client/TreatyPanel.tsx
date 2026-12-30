@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameState, Player, SignatureInput, Treaty, TreatyKind } from '../shared/types';
 import { TREATIES, TREATY_ORDER, alliesOf, relationOf } from '../shared/engine/worldrules';
 import { act } from './net';
+import { Blink } from './Waiting';
 import { Icon } from './ui-icons';
 import { Info } from './ui-icons';
 import { why } from './help';
@@ -134,7 +135,7 @@ function TreatyDoc({ s, p, t }: { s: GameState; p: Player; t: Treaty }) {
         </div>
       ) : (
         <div className="row" style={{ gap: 4 }}>
-          <button className="small primary pulse" onClick={() => setSigning(true)}>✍ Sign</button>
+          <button className="small primary pulse" onClick={() => setSigning(true)}>✍ Sign</button><Blink />
           <button className="small" onClick={() => act({ t: 'declineTreaty', treatyId: t.id })}>Decline</button>
         </div>
       ))}

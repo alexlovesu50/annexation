@@ -13,6 +13,7 @@ import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
 import { TERRAIN, TERRAIN_TIP, TerrainKey } from './TerrainKey';
 import { buildUnit, UNIT_LENGTH } from './globe/models';
+import { layOn, onFoot, slopeUnder } from './lie';
 import { loadUnitModels } from './globe/assets';
 import { gearOf } from './globe/gear';
 import { fatLine } from './globe/borders';
@@ -218,7 +219,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     scene.add(unitsG, ordersG, fxG, ghostsG);
 
     // ---- unit models with strength labels and selection rings ----
-    interface Rec { g: THREE.Group; model: THREE.Object3D; label: THREE.Sprite; ring: THREE.Mesh; key: string; light?: { lay: (h: (x: number, z: number) => number) => void; at: string } }
+    interface Rec { g: THREE.Group; lie: THREE.Group; model: THREE.Object3D; label: THREE.Sprite; ring: THREE.Mesh; key: string; light?: { lay: (h: (x: number, z: number) => number) => void }; at?: string }
     const recs = new Map<string, Rec>();
     const ringGeo = new THREE.RingGeometry(0.13, 0.16, 32); ringGeo.rotateX(-Math.PI / 2);
     const modelOf = (u: WUnit) => {
@@ -229,7 +230,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       return model;
     };
     // opened before the models had arrived: the plain pieces make way for them
-    void loadUnitModels().then(() => { for (const u of live.current.w.units) { const r = recs.get(u.id); if (!r) continue; const now = modelOf(u); now.position.copy(r.model.position); now.rotation.copy(r.model.rotation); now.visible = r.model.visible; r.g.remove(r.model); r.g.add(now); r.model = now; r.key = ''; } });
+    void loadUnitModels().then(() => { for (const u of live.current.w.units) { const r = recs.get(u.id); if (!r) continue; const now = modelOf(u); now.position.copy(r.model.position); now.rotation.copy(r.model.rotation); now.visible = r.model.visible; r.lie.remove(r.model); r.lie.add(now); r.model = now; r.key = ''; } });
     const ensure = (u: WUnit) => {
       let r = recs.get(u.id);
       if (r) return r;
@@ -239,10 +240,11 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       ring.position.y = 0.01; ring.visible = false;
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, toneMapped: false }));
       label.scale.set(0.1, 0.025, 1); label.position.y = 0.3; label.renderOrder = 5;   // constant size on screen, over the woods
-      g.add(model, ring, label);
+      const lie = new THREE.Group(); lie.add(model, ring);   // tips with the ground
+      g.add(lie, label);
       unitsG.add(g);
-      r = { g, model, label, ring, key: '' };
-      if (UNITS[u.type].domain === 'land') { const [pool, lay] = drapedLight(color(u.owner), 0.32 * UNIT_LENGTH[u.type] * 0.8); g.add(pool); r.light = { lay, at: '' }; }
+      r = { g, lie, model, label, ring, key: '' };
+      if (UNITS[u.type].domain === 'land') { const [pool, lay] = drapedLight(color(u.owner), 0.32 * UNIT_LENGTH[u.type] * 0.8); g.add(pool); r.light = { lay }; }
       recs.set(u.id, r);
       return r;
     };
@@ -430,10 +432,17 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         r.g.visible = vis;
         if (!vis) continue;
         const [x, y, f] = posAt(u, pb.t);
-        r.g.position.copy(toWorld(x, y, 0.02));
-        const spot = r.light && `${x.toFixed(1)},${y.toFixed(1)}`;
-        if (r.light && spot !== r.light.at) { const p = r.g.position; r.light.at = spot!; r.light.lay((dx, dz) => fs.heightAt(p.x + dx, p.z + dz) - p.y + 0.012); }
-        r.model.rotation.y = Math.PI / 2 - (f * Math.PI) / 180;
+        const land = UNITS[u.type].domain === 'land';
+        r.g.position.copy(toWorld(x, y, land ? 0 : 0.02));
+        const turn = r.model.rotation.y = Math.PI / 2 - (f * Math.PI) / 180, spot = `${x.toFixed(1)},${y.toFixed(1)},${f.toFixed(0)}`;
+        if (land && spot !== r.at) {
+          r.at = spot;
+          const p = r.g.position, high = (dx: number, dz: number) => Math.max(fs.heightAt(p.x + dx, p.z + dz), fs.sea ?? -Infinity) - p.y, c = Math.cos(turn), q = Math.sin(turn), half = 0.16 * UNIT_LENGTH[u.type];
+          // the slope along and across the unit, turned back to the axes of the field
+          const sl = slopeUnder((a, b) => high(a * c + b * q, -a * q + b * c), half * 0.9, half * (onFoot(u.type) ? 0.7 : 0.45));
+          layOn(r.lie, { y: sl.y + 0.004, x: sl.x * c + sl.z * q, z: -sl.x * q + sl.z * c }, onFoot(u.type));
+          r.light?.lay((dx, dz) => high(dx, dz) + 0.012);
+        }
         r.ring.visible = L.sel.includes(u.id);
         const fr = frameOf(W, u, pb.t, pb.playing);
         const key = `${fr.str}${fr.state}${u.dug}${mine}`;

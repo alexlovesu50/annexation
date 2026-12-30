@@ -245,3 +245,11 @@ html .side .sidebody .oprow button.ophead { display: flex; align-items: center; 
 .guard > p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; } .guards { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 8px 0; } .guards button { display: block; text-align: left; padding: 8px 10px; min-height: 52px; } .guards b { font-size: 13.5px; } .guards small { font-size: 12px; white-space: normal; }
 .cyberrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; } .cyberrow b { font-size: 14px; }
 .guard > p.eyed { color: #f0c069; font-weight: 600; }
+
+/* what a tab's red number stands for: a red dot blinks beside it (Waiting.tsx) */
+.blink { flex: none; align-self: center; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 6px #ff3b3b99; animation: blink 1.3s ease-in-out infinite; } @keyframes blink { 50% { opacity: .22; } }
+.secnav .blink { width: 7px; height: 7px; margin-left: 6px; } @media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
+.newsat { flex: 0 1 auto; min-width: 0; display: flex; margin-left: 4px; padding-right: 26px; }
+html:root .main > .side .sidebody h3 button.newsdot { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 28px; padding: 0 2px; border: 0; background: none; box-shadow: none; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #ffc2bd; }
+.newsdot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .newsdot b { font-weight: 600; }
+html:root .main > .side .secnav button.sn-away { position: sticky; right: 0; margin-left: auto; padding: 0 10px; background: #1b2130; color: #fff; font-size: 16px; } .sn-away .blink { margin: 0 5px 0 0; }

@@ -64,7 +64,8 @@ import { Tariffs } from './Tariffs';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
 import { MoveButtons, Pebbles } from './Pebbles';
 import { NOTICES, NoticeCenter } from './NoticeCenter';
-import { loadRead, noticesOf, saveRead, waitingNotices, type Notice, type Read } from './notices';
+import { loadRead, lookedAt, noticesOf, saveRead, waitingNotices, type Notice, type Read } from './notices';
+import { asksOn, NewsDots } from './Waiting';
 import { t as tr } from './i18n';
 import { markSeen, wasSeen } from './seen';
 import { NameBadges } from './end/badges';
@@ -366,7 +367,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     setTab(r.tab); setFolded(false);
     if (r.el) setTimeout(() => { const el = document.querySelector(r.el!); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('flash'); setTimeout(() => el?.classList.remove('flash'), 1600); }, 120);
   };
-  const goNote = (n: Notice) => { if (n.tile !== undefined) { setTab('command'); setSel(n.tile); window.dispatchEvent(new CustomEvent('annex:flyto', { detail: n.tile })); } else if (n.tab) goTo({ tab: n.tab, el: n.el }); };
+  const goNote = (n: Notice) => { if (n.tab) setRead((r) => lookedAt(r, [n.id])); if (n.tile !== undefined) { setTab('command'); setSel(n.tile); window.dispatchEvent(new CustomEvent('annex:flyto', { detail: n.tile })); } else if (n.tab) goFor({ tab: n.tab, el: n.el, econ: n.econ }); };
   // the chief of staff's card and the handbook lead to the place where a thing is done
   // every nation's name in that nation's colour
   const who = s.players.map((x) => `${x.name}|${x.color}|${x.isIndependent ? 1 : ''}`).join('\n');
@@ -396,20 +397,22 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   }, [notes]); // eslint-disable-line
   // what has been read, on this device: people's words, the notices, and the notices waiting on each tab
   const lastSaid = s.chat.at(-1)?.id ?? 0, lastNote = notes.at(-1)?.id ?? 0;
-  const [read, setRead] = useState<Read>(() => loadRead(s.id) ?? { chat: lastSaid, note: lastNote, tabs: {} });
+  const [read, setRead] = useState<Read>(() => { const r = loadRead(s.id); return r ? { ...r, from: r.from ?? r.note } : { chat: lastSaid, note: lastNote, from: lastNote }; });
   const unreadChat = s.chat.filter((m) => m.id > read.chat && m.from !== me && m.from !== 'system').length, unreadNotes = notes.filter((n) => n.id > read.note).length;
-  const noted = waitingNotices(notes, read);
-  const offersForMe = s.trades.filter((t) => t.to === me).length;
-  const agendaForMe = (sessionOpen(s) ? (s.assembly?.proposals ?? []).filter((x) => !x.votes[me]).length : 0)
-    + (s.treaties ?? []).filter((t) => t.status === 'draft' && t.parties.includes(me) && !t.signatures.some((x) => x.by === me)).length
-    + (s.referendums ?? []).filter((r) => r.owner === me && r.status === 'asked').length;
+  // what each tab's number stands for: questions until they are answered, news until it has been looked at
+  const news = waitingNotices(notes, read, s.turn), asks = asksOn(s, me);
+  const openNews = (list: Notice[]) => {   // the whole text, and the place it is about
+    setRead((r) => lookedAt(r, list.map((x) => x.id)));
+    for (const x of list.slice(0, 3)) pushToast(x.text, 'event', 7000);
+    const x = list[0]; if (x.tab && !bodyRef.current?.querySelector(x.el ?? '.none')) goFor({ tab: x.tab, el: x.el, econ: x.econ });
+  };
+  const waitsIn = (t: Tab) => (t === 'chat' ? unreadChat : (t === 'command' ? 0 : asks[t] ?? 0) + news.filter((x) => x.tab === t).length);
   // the right tab for what has to be done: a new step or a tapped territory brings Command forward
   useEffect(() => { setTab((t) => (t === 'chat' || t === 'trade' ? t : 'command')); }, [s.phase, s.turn]);
   useEffect(() => { if (sel !== null) setTab((t) => (t === 'trade' ? t : 'command')); }, [sel]);
   useEffect(() => {
-    const place = tab === 'chat' ? null : tab;
-    setRead((r) => {
-      const n: Read = tab !== 'chat' ? { ...r, tabs: { ...r.tabs, [place ?? 'military']: lastNote } } : chatView === 'chat' ? { ...r, chat: lastSaid } : chatView === 'notes' ? { ...r, note: lastNote } : r;
+    if (tab === 'chat') setRead((r) => {
+      const n: Read = chatView === 'chat' ? { ...r, chat: lastSaid } : chatView === 'notes' ? { ...r, note: lastNote } : r;
       return JSON.stringify(n) === JSON.stringify(r) ? r : n;
     });
   }, [tab, chatView, lastSaid, lastNote]);
@@ -418,8 +421,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   const group = GROUPS.find((g) => g.pages.some((x) => x.tab === tab)) ?? GROUPS[0];
   const lastPage = useRef<Record<string, Tab>>({});
   useEffect(() => { lastPage.current[group.id] = tab; }, [group, tab]);
-  const waitingIn: Partial<Record<Tab, number>> = { ...noted, assembly: agendaForMe + (noted.assembly ?? 0), trade: offersForMe + (noted.trade ?? 0), chat: unreadChat };
-  const dots = (g: (typeof GROUPS)[number]) => g.pages.reduce((n, x) => n + (waitingIn[x.tab] ?? 0), 0);
+  const dots = (g: (typeof GROUPS)[number]) => g.pages.reduce((n, x) => n + waitsIn(x.tab), 0);
   const bodyRef = useRef<HTMLDivElement>(null);
   const keepScroll = useScrollMemory(bodyRef, tab === 'command' ? `command:${sel}` : tab === 'chat' ? `chat:${chatView}` : tab, `${s.phase}:${s.turn}:${folded}`);
 
@@ -447,7 +449,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   }, []);
 
   const pageRow = <>{group.pages.length > 1 && <TabRow key={group.id} className="subtabs pages" on={tab} onPick={(id) => setTab(id as Tab)}
-            items={group.pages.map((x) => ({ id: x.tab, label: <><Icon n={x.icon} size={14} />{x.label}{tab !== x.tab && waitingIn[x.tab] ? <i className="tabdot">{waitingIn[x.tab]}</i> : ''}</> }))} />}
+            items={group.pages.map((x) => ({ id: x.tab, label: <><Icon n={x.icon} size={14} />{x.label}{waitsIn(x.tab) ? <i className="tabdot">{waitsIn(x.tab)}</i> : ''}</> }))} />}
           {tab === 'chat' && <TabRow className="subtabs pages" on={chatView} onPick={(id) => setChatView(id as 'chat' | 'notes' | 'news')} items={[{ id: 'chat', label: <><Icon n="chat" size={14} />{'Chat'}{chatView !== 'chat' && unreadChat > 0 ? <i className="tabdot">{unreadChat}</i> : ''}</> },
             { id: 'notes', label: <><Icon n="bell" size={14} /><span data-notr>{say(NOTICES)}</span>{chatView !== 'notes' && unreadNotes > 0 ? <i className="tabdot">{unreadNotes > 99 ? '99+' : unreadNotes}</i> : ''}</> }, { id: 'news', label: <><Icon n="news" size={14} />{'Newspaper'}</> }]} />}</>;
   return (
@@ -523,12 +525,13 @@ export function Game({ s, me }: { s: GameState; me: string }) {
           {/* kept (unseen) while a drag that began on it lasts: a finger's events end when what it touched is taken away */}
           {(folded || pulling) && <div style={{ display: folded ? 'contents' : 'none' }}><MiniTile s={s} p={p} tile={sel} hit={hit} onOpen={() => setFolded(false)} /></div>}
           {!folded && <>
-          <TabRow className="tabs" on={group.id} onPick={(id) => { const g = GROUPS.find((x) => x.id === id)!; if (g === group) bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); else setTab(lastPage.current[g.id] ?? g.pages[0].tab); }}
-            items={GROUPS.map((g) => ({ id: g.id, label: <><span className="tabico" aria-hidden><Icon n={g.icon} size={18} /></span>{g.label}{g !== group && dots(g) > 0 ? <i className="tabdot">{dots(g) > 99 ? '99+' : dots(g)}</i> : ''}</> }))} />
+          <TabRow className="tabs" on={group.id} onPick={(id) => { const g = GROUPS.find((x) => x.id === id)!; if (g === group) { const dot = bodyRef.current?.querySelector('.blink'); if (dot) dot.scrollIntoView({ behavior: 'smooth', block: 'center' }); else bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); } else { const last = lastPage.current[g.id] ?? g.pages[0].tab; setTab(waitsIn(last) ? last : g.pages.find((x) => waitsIn(x.tab))?.tab ?? last); } }}
+            items={GROUPS.map((g) => ({ id: g.id, label: <><span className="tabico" aria-hidden><Icon n={g.icon} size={18} /></span>{g.label}{dots(g) > 0 ? <i className="tabdot">{dots(g) > 99 ? '99+' : dots(g)}</i> : ''}</> }))} />
           {!low && pageRow}
           <div className="sidebody" ref={bodyRef} onScroll={keepScroll}>
             {low && pageRow}
             {tab !== 'command' && tab !== 'chat' && <SectionNav key={tab} id={tab} box={bodyRef} />}
+            {tab !== 'command' && tab !== 'chat' && <NewsDots key={'w' + tab} box={bodyRef} news={news.filter((x) => x.tab === tab)} open={openNews} />}
             {tab === 'command' && (
               <>
                 {sel === null && (exiled ? <ExileCard s={s} p={p} /> : p.ousted ? <OustedCard s={s} p={p} /> : <ElenaCard s={shown} p={p} go={goFor} />)}

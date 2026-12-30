@@ -10,6 +10,7 @@ import { Amt, Stepper } from './Amount';
 import { compact, why } from './help';
 import { Fold, useExit } from './motion';
 import { act } from './net';
+import { Blink } from './Waiting';
 import { StepNote } from './Pebbles';
 import { Icon, type IconName } from './ui-icons';
 import { bare, say, type M } from './guide/say';
@@ -58,7 +59,7 @@ function Offers({ s, p }: { s: GameState; p: Player }) {
             <div className="offerhead" data-notr><i className="swatch" style={{ background: o?.color }} /><b>{say(toMe ? T.from : T.mine, { a: bare(o?.name) })}</b></div>
             <div className="offerrow" data-notr><small>{say(T.take)}</small><Bundle b={toMe ? t.give : t.take} /></div>
             <div className="offerrow" data-notr><small>{say(T.give)}</small><Bundle b={toMe ? t.take : t.give} /></div>
-            <div className="offeract">{toMe ? <><button onClick={() => act({ t: 'respondTrade', tradeId: t.id, accept: false })}>Decline</button>
+            <div className="offeract">{toMe ? <><Blink /><button onClick={() => act({ t: 'respondTrade', tradeId: t.id, accept: false })}>Decline</button>
               <button className="primary" onClick={() => act({ t: 'respondTrade', tradeId: t.id, accept: true })}>Accept</button></>
               : <button onClick={() => act({ t: 'cancelTrade', tradeId: t.id })}>Withdraw</button>}</div>
           </div></Fold>);

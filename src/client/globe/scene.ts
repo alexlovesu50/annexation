@@ -36,6 +36,7 @@ import { GLOBE, gradeTo } from './grade';
 import { Air } from './air';
 import { farthest, Space } from './space';
 import { loadRelief, rise, Terrain } from './terrain';
+import { layOn, onFoot, slopeUnder } from '../lie';
 import { ease, rolled, Steer } from '../steer';
 import { C, piece, plot, roomUnder, groundUnder } from './look';
 import { daylight, skyOver } from './finish';
@@ -66,7 +67,7 @@ const SIZES = [1, 0.9, 0.8, 0.72, 0.64, 0.56, 0.5, 0.44];
 const MODEL = UNIT_SIZE * 1.8;
 
 export interface Move { ids: string[]; from: number; to: number; owner: string; type: UnitType; count: number }
-interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number; type: UnitType }
+interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number; type: UnitType; ground: boolean }
 const EAST = new THREE.Vector3(1, 0, 0);
 interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Object3D; glow: THREE.SpriteMaterial; color: number; done: () => void }
 interface Flyer extends Flight { obj: THREE.Object3D; tile: number; puff: number }
@@ -657,6 +658,10 @@ export class GlobeScene {
         const pos = g.at(p.x, p.y), { east } = frameAt(pos), { obj, hit, owner } = d, r = d.r * size;
         obj.scale.multiplyScalar(size);
         orient(obj, pos.multiplyScalar(LIFT + POOL), east);
+        if (hit.kind === 'missile' || hit.kind === 'warhead') {   // a launch truck is no building: it tips with the ground
+          const whole = new THREE.Group(), base = obj.quaternion.clone(), up = pos.clone().normalize(), o = obj.clone(false); o.clear(); o.add(whole); settle(o, 'sam', r);
+          obj.position.addScaledVector(up, whole.position.y); obj.quaternion.copy(base).multiply(whole.quaternion);
+        }
         const l = stood.get(owner), disc: Site = { x: p.x, y: p.y, r, rim: r * RIM * 1.4, ground: TILES[t].kind === 'sea' ? undefined : groundUnder(obj) ?? obj.userData.ground ?? C.meadow }; if (l) l.push(disc); else stood.set(owner, [disc]);
         obj.userData = { hit, tile: t, reach: r, n: d.n };
         const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position);
@@ -719,6 +724,7 @@ export class GlobeScene {
   private rebuildUnits() {
     this.unitsDirty = false;
     for (const c of [...this.units.children]) this.units.remove(c);
+    for (const m of this.movers) this.units.add(m.obj);   // still on their way
     this.flyers = []; this.bobbers = []; this.afloat = []; this.put.clear();
     const byTile = new Map<number, Map<string, number>>();
     const where = new Map<string, { u: number; v: number; fx: number; fy: number; n: number }>();
@@ -777,6 +783,7 @@ export class GlobeScene {
         }
         else {
           orient(obj, pos.multiplyScalar(domain === 'sea' ? 1.0007 : 1.0003), fwd);
+          if (domain === 'land') settle(obj, u.type, u.half * size);
           if (domain === 'sea' && u.type !== 'submarine') this.afloat.push(obj);
           if (domain === 'sea') this.bobbers.push({ obj, base: obj.position.clone(), up, ph: Math.random() * 6.28 });
         }
@@ -793,11 +800,11 @@ export class GlobeScene {
   private reflect() { this.mirror.set([...this.afloat, ...this.facilities.children.filter((o) => o.userData.hit && TILES[o.userData.tile as number]?.kind === 'sea' && !(o as THREE.Sprite).isSprite)]); }
 
   private makeUnit(type: UnitType, owner: string, n: number, k: number, tile: number) {
-    const g = new THREE.Group();
+    const g = new THREE.Group(), lie = new THREE.Group(); g.add(lie);   // what tips with the ground (see settle)
     const m = buildUnit(type, this.colors[owner] ?? '#888', this.gear[type + '|' + owner], facesOf(this.folk[owner] ?? folkOf({ color: this.colors[owner] ?? '' }), owner + tile));
     m.scale.setScalar(MODEL * k);
-    g.add(m);
-    if (UNITS[type].domain === 'land') { const l = poolOfLight(this.colors[owner] ?? '#888', MODEL * k * UNIT_LENGTH[type] * 0.8); l.position.y = MODEL * 0.01; g.add(l); }
+    lie.add(m);
+    if (UNITS[type].domain === 'land') { const l = poolOfLight(this.colors[owner] ?? '#888', MODEL * k * UNIT_LENGTH[type] * 0.8); l.position.y = MODEL * 0.01; lie.add(l); }
     if (UNITS[type].domain === 'sea') m.position.y = MODEL * k * (type === 'submarine' ? -0.16 : -0.025);   // in the water, not on it
     if (n > 1) {
       const b = badge(n, this.colors[owner] ?? '#888');
@@ -816,17 +823,19 @@ export class GlobeScene {
       const ang = a.angleTo(b);
       const lift = air ? 0.02 + ang * 0.35 : UNITS[mv.type].domain === 'sea' ? 0.0004 : 0.002 + ang * 0.05;
       const dur = Math.min(3.2, 1.1 + ang * 9);
+      // over land it drives along the ground; only a way across water is taken in an arc
+      const ground = UNITS[mv.type].domain === 'land' && Array.from({ length: 9 }, (_, i) => pickTile(...vecToMap(arcPoint(a, b, (i + 0.5) / 9, 0)))).every((x) => x !== null && TILES[x].kind === 'land');
       const obj = this.makeUnit(mv.type, mv.owner, mv.count, UNITS[mv.type].domain === 'sea' ? AT_SEA : 1, mv.to);
       this.units.add(obj);
       // glowing trail along the path
       const pts: THREE.Vector3[] = [];
-      for (let i = 0; i <= 48; i++) pts.push(arcPoint(a, b, i / 48, lift + 0.002));
+      for (let i = 0; i <= 48; i++) { const q = arcPoint(a, b, i / 48, ground ? 0 : lift + 0.002); pts.push(ground ? q.setLength(1.0018 + rise(q)) : q); }
       const trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
         new THREE.LineDashedMaterial({ color: this.colors[mv.owner] ?? '#fff', dashSize: 0.006, gapSize: 0.004, transparent: true, opacity: 0.9 }));
       trail.computeLineDistances();
       this.scene.add(trail);
       for (const id of mv.ids) this.moving.add(id);
-      this.movers.push({ obj, a, b, lift, t: 0, dur, ids: mv.ids, trail, air, to: mv.to, type: mv.type });
+      this.movers.push({ obj, a, b, lift, t: 0, dur, ids: mv.ids, trail, air, to: mv.to, type: mv.type, ground });
     }
     if (moves.length) this.unitsDirty = true;
   }
@@ -1070,9 +1079,11 @@ export class GlobeScene {
       const m = this.movers[i];
       m.t += dt / m.dur;
       const e = m.t >= 1 ? 1 : m.t < 0.5 ? 2 * m.t * m.t : 1 - Math.pow(-2 * m.t + 2, 2) / 2;
-      const p = arcPoint(m.a, m.b, e, m.lift).multiplyScalar(1.0004);
-      const ahead = arcPoint(m.a, m.b, Math.min(1, e + 0.01), m.lift).multiplyScalar(1.0004);
-      orient(m.obj, p, ahead.sub(p));
+      const p = arcPoint(m.a, m.b, e, m.ground ? 0 : m.lift).multiplyScalar(1.0004);
+      const ahead = m.ground ? m.b.clone() : arcPoint(m.a, m.b, Math.min(1, e + 0.01), m.lift).multiplyScalar(1.0004);
+      if (m.ground) p.setLength(1.0004 + rise(p));
+      orient(m.obj, p, e > 0.995 && m.ground ? m.b.clone().sub(m.a) : ahead.sub(p));
+      if (m.ground) settle(m.obj, m.type, MODEL * UNIT_LENGTH[m.type] * 0.52);
       (m.trail.material as THREE.LineDashedMaterial).opacity = 0.9 * (1 - Math.max(0, m.t - 0.6) / 0.4);
       if (Math.random() < dt * 8) this.fx.smoke(p, 0.25);
       if (m.t >= 1) {
@@ -1177,6 +1188,11 @@ function cityBadgeMat(m: THREE.SpriteMaterial) {
   return c;
 }
 
+/** A land unit that has been set down on the globe tips with the ground under it. `half`: half its length. */
+function settle(obj: THREE.Object3D, type: UnitType, half: number) {
+  const at = obj.position, base = at.length(), x = new THREE.Vector3(1, 0, 0).applyQuaternion(obj.quaternion), z = new THREE.Vector3(0, 0, 1).applyQuaternion(obj.quaternion), up = at.clone().normalize(), p = new THREE.Vector3(), lift = base - 1 - rise(up);
+  layOn(obj.children[0], slopeUnder((a, b) => { p.copy(at).addScaledVector(x, a).addScaledVector(z, b).normalize(); return p.multiplyScalar(1 + rise(p) + lift).dot(up) - base; }, half * 0.85, half * (onFoot(type) ? 0.7 : 0.42)), onFoot(type));
+}
 function orient(obj: THREE.Object3D, p: THREE.Vector3, fwd: THREE.Vector3) {
   const up = p.clone().normalize();
   const x = fwd.clone().addScaledVector(up, -fwd.dot(up));

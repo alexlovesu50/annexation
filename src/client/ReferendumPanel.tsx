@@ -5,6 +5,7 @@ import { TILES } from '../shared/map';
 import type { GameState, Player } from '../shared/types';
 import { REFERENDUM_COST, REFERENDUM_CULTURE, referendumBlock, referendumOdds, referendumOwner } from '../shared/engine/referendum';
 import { act } from './net';
+import { Blink } from './Waiting';
 import { Icon, Info } from './ui-icons';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -50,7 +51,7 @@ export function ReferendumInbox({ s, p }: { s: GameState; p: Player }) {
         return (
           <div key={r.id} className="row" style={{ gap: 6, fontSize: 13 }}>
             <span className="grow"><b>{name(r.by)}</b> → {TILES[r.tile].name} <span className="muted" data-tip="Expected yes vote">({pct(yes)})</span></span>
-            <button className="small" onClick={() => act({ t: 'answerReferendum', id: r.id, allow: true })}>✓ {'Allow'}</button>
+            <Blink /><button className="small" onClick={() => act({ t: 'answerReferendum', id: r.id, allow: true })}>✓ {'Allow'}</button>
             <button className="small danger" onClick={() => act({ t: 'answerReferendum', id: r.id, allow: false })}>✕ {'Refuse'}</button>
           </div>
         );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noticesOf, readNotice, waitingNotices } from '../src/client/notices';
+import { lookedAt, noticesOf, readNotice, waitingNotices } from '../src/client/notices';
 import type { ChatMsg } from '../src/shared/types';
 
 const me = { id: 'p1', name: 'Alice' };
@@ -14,13 +14,17 @@ describe('notices', () => {
     for (const t of ['Bob sent you a trade offer.', 'Bob declined your trade.', '🗳 A referendum opens.', '🔬 Rocketry is complete.', '📜 Bob proposes a treaty.']) expect([t, read(t, ['p1']).urgent]).toEqual([t, false]);
   });
 
-  it('waits on its tab until the tab or the notice centre has been opened', () => {
+  it('waits on its tab until it has been looked at, or two turns have passed', () => {
     const chat = [msg('Bob declined your trade.', ['p1']), msg('🔬 Rocketry is complete.', ['p1']), msg('🔬 Bob finished something.'), msg('Bob declined your trade.', ['p2'])];
     const list = noticesOf(chat, me);
     expect(list).toHaveLength(3);                                     // not what was written to somebody else
-    expect(waitingNotices(list, { chat: 0, note: 0, tabs: {} })).toEqual({ trade: 1, science: 1 });
-    expect(waitingNotices(list, { chat: 0, note: 0, tabs: { trade: chat[0].id } })).toEqual({ science: 1 });
-    expect(waitingNotices(list, { chat: 0, note: chat[3].id, tabs: {} })).toEqual({});
+    const on = (r: Parameters<typeof waitingNotices>[1], turn = 3) => waitingNotices(list, r, turn).map((x) => x.tab), none = { chat: 0, note: 0, from: 0 };
+    expect(on(none)).toEqual(['trade', 'science']);
+    expect(on({ ...none, note: chat[3].id })).toEqual(['trade', 'science']);      // reading the notice centre leaves them
+    expect(on(lookedAt(none, [chat[0].id]))).toEqual(['science']);
+    expect(on(none, 4)).toHaveLength(2);
+    expect(on(none, 5)).toEqual([]);
+    expect(on({ chat: 0, note: 0, tabs: { trade: chat[0].id } })).toEqual(['science']);   // as kept by earlier versions
   });
 });
 
