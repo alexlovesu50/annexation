@@ -77,7 +77,7 @@ function Lobby({ s, me, office }: { s: GameState; me: string; office: () => void
       <div className="card col" style={{ gap: 14, width: 'min(720px, 100%)' }}>
         <div className="row lobbytop"><h2 className="grow">Room <span className="mono" style={{ color: 'var(--accent)' }}>{s.id}</span></h2>
           <div className="lobbytools"><Slab onClick={() => navigator.clipboard?.writeText(invite)}>{t('Copy invite link')}</Slab>
-          <Slab onClick={leaveRoom}>{t('Leave')}</Slab>
+          <Slab ruby onClick={leaveRoom}>{t('Leave')}</Slab>
           <SettingsButton stone /></div></div>
         <div className="section">
           <h3><span>Players</span> ({s.players.length}/8)</h3>

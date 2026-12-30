@@ -2356,3 +2356,15 @@ button.stone.cut:not(.slab), button.stone.cut:not(.slab):hover:not(:disabled) { 
 .lobbytools { display: flex; align-items: center; gap: 10px; }
 @media (max-width: 560px) { .lobbytop > h2 { flex: 1 0 100%; } .lobbytools { width: 100%; } .lobbytools > .iconbtn { margin-left: auto; } }
 .home-tools:has(.cut) { align-items: stretch; }
+/* inscriptions: the winner's monument and the name plate in the profile */
+.carved { color: #e9c46a; } .carved > div { position: relative; } .carved.cut > div { -webkit-text-fill-color: transparent; } .carved.cut > div * { text-shadow: none !important; } .carved.cut svg:not(.st-keep svg) { visibility: hidden; } .carved.cut > canvas { opacity: 1; }
+.stele { display: inline-block; box-sizing: border-box; width: min(100%, 620px); padding: 22px 22px 26px; margin: 6px auto 4px; animation: fin-rise 1s cubic-bezier(.2, .8, .2, 1) both; } .stele > div { display: grid; justify-items: center; }
+.stele .laurel { width: 84px !important; animation: none !important; filter: none; } .stele small { margin-top: 2px; font-size: 16px; font-weight: 900; } .stele h1 { margin: 4px 0 10px !important; font: inherit !important; font-weight: 900 !important; font-size: clamp(36px, 10vw, 62px) !important; line-height: 1.12 !important; color: inherit !important; overflow-wrap: anywhere; animation: none !important; } .stele h1.long { font-size: clamp(25px, 6.6vw, 42px) !important; }
+.stele p { margin: 12px 0 0 !important; max-width: 480px; font-size: 16px !important; font-weight: 900; line-height: 1.4; text-wrap: balance; word-break: keep-all; animation: none !important; } .stele:is(.st-en, .st-ru) :is(small, h1, p) { font-weight: 800 !important; } .stele .inlay { width: 72px; height: 5px; border-radius: 2px; box-shadow: inset 0 1px 2px #000a, 0 1px 0 #fff6; }
+.ch-body > h1 { font-size: clamp(26px, 6vw, 44px); } .ch-go > .stone, .fin-acts > .stone { min-width: 150px; }
+.stone.ruby:not(.cut) { background: #7d1024; border-color: #c2334d; color: #ffe7b8; }
+.plate { box-sizing: border-box; width: 100%; padding: 18px 20px; } .plate > div { display: flex; align-items: center; justify-content: center; gap: 14px; } .plate-badges { display: flex; gap: 6px; flex: none; -webkit-text-fill-color: currentColor; } .plate-name { display: grid; justify-items: center; gap: 4px; min-width: 0; text-align: center; } .plate-name b { font-size: 30px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; } .plate-name b.long { font-size: 21px; } .plate-name small { font-size: 13.5px; font-weight: 900; }
+.prof-acct.row { align-items: center; justify-content: space-between; }
+@media (max-height: 480px) { .stele { padding: 12px 20px 16px; } .stele .laurel { width: 52px !important; } .stele h1 { font-size: 32px !important; } .stele h1.long { font-size: 24px !important; } }
+.cheer { grid-template-columns: minmax(0, 1fr); } .ch-body { width: 100%; }
+.prof > .founderrow > .medal { display: none; }  /* it is set in the name plate just above */

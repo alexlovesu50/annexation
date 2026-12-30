@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { characterOf, type GameRecord } from '../../shared/character';
 import { AGES, ETHNICITIES, GENDERS, NATIONS, type Persona } from '../../shared/persona';
 import { describeMe, isKept, keepInAccount, login, logout, myBadges, myCard, myFounder, myHonor, myLast, myPersona, mySince, register, useAccount } from '../account';
-import { BADGE, CHARACTER, Medal, OwnBadges, TraitBars } from '../end/badges';
+import { BADGE, CHARACTER, Medal, NameBadges, OwnBadges, TraitBars } from '../end/badges';
 import { say, type M } from '../guide/say';
 import { why } from '../help';
 import { getLang } from '../i18n';
 import { pushToast, useGlide } from '../motion';
 import { DeleteAccount } from '../Safety';
+import { Carved, Slab } from '../stone/Stone';
 import { ColorPicker } from './ColorPicker';
 import { SkinPicker } from './SkinPicker';
 import { AGE, ETHNICITY, GENDER, H } from './text';
@@ -36,7 +37,10 @@ function Record({ name }: { name: string }) {
     [H.sPlace, num(mean)], [H.sTurns, num(last.reduce((a, r) => a + r.turns, 0))], [H.sBest, say(H.turns, { n: Math.max(0, ...last.map((r) => r.turns)) })]] : [];
   return (
     <div className="prof" data-notr>
-      <div className="prof-id"><span className="grow"><b>{name}</b>{since && <small className="muted">{say(H.since, { d: new Date(since).toLocaleDateString(getLang(), { year: 'numeric', month: 'long', day: 'numeric' }) })}</small>}</span><button className="small" onClick={logout}>{say(H.signOut)}</button></div>
+      <Carved className={`plate st-${getLang()}`} words={since ? say(H.since, { d: new Date(since).toLocaleDateString(getLang(), { year: 'numeric', month: 'long', day: 'numeric' }) }) : ''} own={name} cut={{ tone: 'white', fine: true, large: true }}>
+        {(myHonor() || myFounder()) && <span className="st-keep plate-badges"><NameBadges p={{ founder: myFounder(), honor: myHonor() }} size={40} /></span>}
+        <span className="plate-name"><b className={name.length > 14 ? 'long' : ''}>{name}</b>{since && <small>{say(H.since, { d: new Date(since).toLocaleDateString(getLang(), { year: 'numeric', month: 'long', day: 'numeric' }) })}</small>}</span>
+      </Carved>
       <OwnBadges p={{ founder: myFounder(), honor: myHonor() }} />
       {!card ? <p>{say(H.none)}</p> : <>
         <dl className="prof-stats">{stats.map(([k, v]) => <div key={k[0]}><dt>{say(k)}</dt><dd>{v}</dd></div>)}</dl>
@@ -45,7 +49,7 @@ function Record({ name }: { name: string }) {
         {badges.length > 0 && <section><h4>{say(H.badges)}</h4><ul className="cc-list">{badges.map(([id, n]) => <li key={id}><Medal id={id} size={26} /><span>{say(BADGE[id].name)}</span>{n > 1 && <small className="muted">×{n}</small>}</li>)}</ul></section>}
         {last.length > 0 && <section><h4>{say(H.latest)}</h4><ul className="record">{last.map((r) => <Rec key={r.roomId + r.at} r={r} />)}</ul></section>}
       </>}
-      <div className="prof-acct"><DeleteAccount /></div>
+      <div className="prof-acct row"><Slab onClick={logout}>{say(H.signOut)}</Slab><DeleteAccount /></div>
     </div>
   );
 }

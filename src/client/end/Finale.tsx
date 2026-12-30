@@ -9,11 +9,12 @@ import type { ChronTurn, GameState, NewsItem, Player, StandingKey } from '../../
 import { useAccount } from '../account';
 import { useBack } from '../back';
 import { HOME, bare, say, type M } from '../guide/say';
-import { t as tr } from '../i18n';
+import { getLang, t as tr } from '../i18n';
 import { TabRow } from '../motion';
 import { storyOf } from '../Newspaper';
 import { sectionOf } from '../newsText';
 import { leaveRoom } from '../net';
+import { Carved, Slab, Stone } from '../stone/Stone';
 import { Icon, type IconName } from '../ui-icons';
 import { ODD, oddLine } from './oddities';
 import { BADGE, CHARACTER, Medal, NameBadges, TraitBars, badgeWhy } from './badges';
@@ -59,8 +60,8 @@ export function Finale({ s, me, onClose }: { s: GameState; me: string; onClose: 
     <div className="finale" role="dialog" aria-label={say(T.tabs[tab])} data-notr>
       <header className="fin-bar">
         <TabRow className="tabs fin-tabs" on={tab} onPick={(x) => setTab(x as Tab)} items={(['result', 'ranks', 'recap'] as const).map((x) => ({ id: x, label: say(T.tabs[x]) }))} />
-        <button className="small" onClick={onClose}>{say(T.close)}</button>
-        <button className="small" onClick={leaveRoom}>{say(T.home)}</button>
+        <Slab onClick={onClose}>{say(T.close)}</Slab>
+        <Slab ruby onClick={leaveRoom}>{say(T.home)}</Slab>
       </header>
       <div className="fin-body" ref={body}>
         {tab === 'result' && <Result s={s} me={me} look={(turn) => { setAt(turn); setTab('recap'); }} />}
@@ -74,6 +75,20 @@ const Dot = ({ p }: { p?: Player }) => <i className="fin-dot" style={{ backgroun
 const useNations = (s: GameState) => useMemo(() => new Map(s.players.map((p) => [p.id, p])), [s.players]);
 
 // ---------- the result ----------
+/** Why the game was won, without the winner's name in front of it. */
+function reason(s: GameState, w?: Player) {
+  const all = tr(s.winReason ?? ''), name = w ? bare(w.name) : '', at = name ? all.indexOf(name) : -1;
+  return at < 0 ? all : all.slice(at + name.length).replace(/^[^:：—]*[:：—]\s*/, '');
+}
+/** The monument: the winner's name cut into marble. White and gold for the winner to see; the others get it in black, and split. */
+function Stele({ s, w, mine }: { s: GameState; w?: Player; mine: boolean }) {
+  const head = say(w ? T.victor : T.nobody), why = reason(s, w), name = w ? bare(w.name) : '';
+  return (
+    <Carved className={`stele st-${getLang()}`} words={head + why} own={name} cut={mine ? { tone: 'white', large: true } : { tone: 'black', large: true, cracked: true }}>
+      <Laurel /><small>{head}</small>{w && <h1 className={name.length > 14 ? 'long' : ''}>{name}</h1>}{w && <i className="st-keep inlay" style={{ background: w.color }} />}{why && <p>{why}</p>}
+    </Carved>
+  );
+}
 /** You won: the whole screen is yours for a moment. */
 function Cheer({ s, me, go }: { s: GameState; me: string; go: (tab: Tab) => void }) {
   const f = s.finale!, p = s.players.find((x) => x.id === me)!, badges = (f.badges[me] ?? []).slice(0, 4), odd = f.fun?.find((o) => o.who.includes(me));
@@ -82,14 +97,12 @@ function Cheer({ s, me, go }: { s: GameState; me: string; go: (tab: Tab) => void
       <i className="ch-motes" aria-hidden />
       <Fireworks color={p.color} big />
       <div className="ch-body">
-        <Laurel />
-        <small>{say(T.victor)}</small>
         <h1>{say(T.youwon)}</h1>
-        <p className="ch-who"><Dot p={p} />{bare(p.name)} <NameBadges p={p} size={26} /> · {say(T.turn, { n: f.turn })}</p>
-        {s.winReason && <p>{tr(s.winReason)}</p>}
+        <Stele s={s} w={p} mine />
+        <p className="ch-who"><NameBadges p={p} size={26} />{say(T.turn, { n: f.turn })}</p>
         <ul>{badges.map((b) => <li key={b.id}><Medal id={b.id} size={54} /><b>{say(BADGE[b.id].name)}</b></li>)}</ul>
         {odd && <p className="ch-odd"><span aria-hidden>{ODD[odd.id].e}</span><span><b>{say(ODD[odd.id].name)}</b><small>{oddLine(odd)}</small></span></p>}
-        <div className="ch-go"><button className="primary" onClick={() => go('result')}>🏆 {say(T.results)}</button><button onClick={() => go('recap')}>▶ {say(T.tabs.recap)}</button><button onClick={leaveRoom}><Icon n="home" size={16} /> {say(T.home)}</button></div>
+        <div className="ch-go"><Stone onClick={() => go('result')}>{say(T.results)}</Stone><Stone black onClick={() => go('recap')}>{say(T.tabs.recap)}</Stone><Stone ruby onClick={leaveRoom}>{say(T.home)}</Stone></div>
       </div>
     </div>
   );
@@ -107,14 +120,11 @@ function Result({ s, me, look }: { s: GameState; me: string; look: (turn: number
       <section className="fin-hero" style={{ ['--c' as string]: w?.color ?? '#8a8f98' }}>
         {w && <Fireworks color={w.color} />}
         <div className="fin-crown">
-          <Laurel />
-          <small>{w ? say(T.victor) : say(T.nobody)}</small>
-          {w && <h1>{bare(w.name)}</h1>}
-          {s.winReason && <p>{tr(s.winReason)}</p>}
+          <Stele s={s} w={w} mine={s.winner === me} />
           {mine > 0 && <p className="fin-mine">{s.winner === me ? say(T.youwon) : say(T.place, { n: mine, m: f.order.length })}</p>}
         </div>
         {w && <dl className="fin-stats">{stats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-        <div className="fin-acts">{(s.chron?.length ?? 0) > 1 && <button onClick={() => look(null)}>▶ {say(T.tabs.recap)}</button>}<button onClick={leaveRoom}><Icon n="home" size={16} /> {say(T.home)}</button></div>
+        <div className="fin-acts">{(s.chron?.length ?? 0) > 1 && <Stone black onClick={() => look(null)}>{say(T.tabs.recap)}</Stone>}<Stone ruby onClick={leaveRoom}>{say(T.home)}</Stone></div>
       </section>
       <section className="fin-sec">
         <h2>{say(T.leaders)}</h2>

@@ -3,6 +3,7 @@ import { CityValue, ControlNote, TileYields } from './CityValue';
 import { QB } from './quickBuy';
 import { loadAllMusic, setScene, type Scene } from './music';
 import { Newspaper } from './Newspaper';
+import { Slab } from './stone/Stone';
 import { AvatarStack, Fold, HoldButton, Odo, ProgressButton, TabRow, pushToast, useExit, wipe } from './motion';
 import { BlockedList, PersonButton } from './Safety';
 import { useSheet } from './sheet';
@@ -629,7 +630,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       {neg && !neg.endsAt && neg.requestedBy !== p.id && <span className="negchip" data-tip={`${s.players.find((x) => x.id === neg.requestedBy)?.name} wants to negotiate`}>🕊<span className="nm">{s.players.find((x) => x.id === neg.requestedBy)?.name}</span>?
         <button className="small primary" aria-label="Agree" onClick={() => act({ t: 'requestNegotiation' })}>✓<span className="lbl"> Agree</span></button></span>}
       <SettingsButton onHelp={replayTutorial} link={rejoinLink()} />
-      <HoldButton className="small leave" tip='Leave to the home screen. The game is saved: continue it any time from "Your games".' onConfirm={leaveRoom}><svg className="ico" viewBox="0 0 16 16" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M8 1.8v6" /><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0" /></svg><span className="lbl"> Leave</span></HoldButton>
+      <Slab ruby className="leave" aria-label={tr('Leave')} data-tip={tr('Leave to the home screen. The game is saved: continue it any time from "Your games".')} onClick={leaveRoom} icon={<svg className="ico" viewBox="0 0 16 16" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden><path d="M8 1.8v6" /><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0" /></svg>}>{tr('Leave')}</Slab>
     </div>
   );
 }
