@@ -580,12 +580,14 @@ details.more[open] > summary { margin-bottom: 8px; }
 .ratehead b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .rateline { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .rateline button { flex: none; width: 42px; height: 42px; padding: 0; font-size: 20px; line-height: 1; touch-action: manipulation; }
-.rateline input[type=range] { flex: 1; min-width: 0; height: 42px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: none; }
+.rateline input[type=range] { flex: 1; min-width: 0; height: 42px; margin: 0; padding: 0; border: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: none; }
+.rateline input[type=range]:focus { box-shadow: none; outline: none; } .rateline input[type=range]:focus-visible { outline: 2px solid #e8c37e; outline-offset: -4px; border-radius: 8px; }
 .rateline input[type=range]:disabled { opacity: .5; cursor: default; }
-.rateline input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #d9b45b var(--at), rgba(255,255,255,.16) var(--at)); }
-.rateline input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #d9b45b var(--at), rgba(255,255,255,.16) var(--at)); }
-.rateline input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; border: 2px solid #d9b45b; background: #f6ecd2; box-shadow: 0 1px 5px rgba(0,0,0,.5); }
-.rateline input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d9b45b; background: #f6ecd2; box-shadow: 0 1px 5px rgba(0,0,0,.5); }
+.rateline input::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, transparent var(--at), rgba(24,28,36,.52) var(--at)), linear-gradient(90deg, rgb(70,176,120), rgb(226,186,76) 50%, rgb(220,72,64)); }
+.rateline input::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, transparent var(--at), rgba(24,28,36,.52) var(--at)), linear-gradient(90deg, rgb(70,176,120), rgb(226,186,76) 50%, rgb(220,72,64)); }
+/* the knob looks 16px wide; the clear rim around it keeps it easy to catch with a finger */
+.rateline input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11.5px; border-radius: 50%; background: radial-gradient(circle, #f7f4ec 5.4px, var(--tone) 6px 7.6px, rgba(0,0,0,.4) 8.2px, transparent 10.5px); border: 0; box-shadow: none; }
+.rateline input::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle, #f7f4ec 5.4px, var(--tone) 6px 7.6px, rgba(0,0,0,.4) 8.2px, transparent 10.5px); border: 0; box-shadow: none; }
 .bondlist { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,.03); }
 table.mkt { width: 100%; font-size: 12.5px; border-collapse: collapse; margin-top: 4px; }
 table.mkt td, table.mkt th { padding: 3px 4px; text-align: left; }
