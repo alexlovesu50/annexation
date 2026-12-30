@@ -63,11 +63,16 @@ export function worldRate(s: GameState) {
   return ns.length ? ns.reduce((a, x) => a + rateOf(x), 0) / ns.length : NEUTRAL_RATE;
 }
 
-/** What a nation's bonds yield, split into the rate they start from and the premium lenders add. */
-export function yieldParts(s: GameState, p: Player) {
+/** Bonds sold this turn that are still owed: together they are one offering. */
+export const offered = (p: Player) => { const ids = p.fin?.offer?.bonds ?? []; return ids.length ? finOf(p).bonds.filter((b) => ids.includes(b.id)) : []; };
+const sum = (bs: { amount: number }[]) => bs.reduce((a, b) => a + b.amount, 0);
+
+/** What a nation's bonds yield, split into the rate they start from and the premium lenders add.
+ *  `apart`: debt to leave out (this turn's own offering, when more of it is priced); `currency`: the one it opened at. */
+export function yieldParts(s: GameState, p: Player, apart = 0, currency = finOf(p).currency) {
   const f = finOf(p);
   const gdp = nominalGdp(p) * TURNS_PER_YEAR;           // a year of output
-  const debt = debtOf(p);
+  const debt = Math.max(0, debtOf(p) - apart);
   // two-year bonds track the policy rate (and a little of the world's), plus a term premium; a central bank's credibility trims it
   const policy = 0.7 * rateOf(p) + 0.3 * worldRate(s) + 0.75 - (has(p, 'central_bank') ? 0.5 : 0);
   const ratio = debt / gdp;                                // debt to annual GDP
@@ -76,7 +81,7 @@ export function yieldParts(s: GameState, p: Player) {
   const war = p.lastWarCost || s.battles.some((b) => b.attacker === p.id || b.defender === p.id) ? 0.75 : 0;
   const cover = debt > 0 ? reservesOf(s, p).total / debt : 0;               // gold and foreign assets behind the debt
   const goldCut = Math.min(1.5, 1.2 * cover);
-  const fx = (100 - f.currency) / 40;
+  const fx = (100 - currency) / 40;
   const infl = Math.max(0, inflationOf(p) - INFLATION_TARGET) * 0.6;   // lenders want to be paid for inflation
   const backstop = Math.min(2, (6 * (f.creditSupport ?? 0)) / nominalGdp(p));
   const dflt = defaulted(s, p) ? 10 : 0;
@@ -90,18 +95,21 @@ export function yieldQuote(s: GameState, p: Player, amount = 0) {
   return amount > 0 ? bondAuction(s, p, amount).rate : yieldParts(s, p).fair;
 }
 
+/** Where this turn's offering starts from: as if none of it were sold yet, so that selling it in pieces changes nothing. */
+export const offerParts = (s: GameState, p: Player) => yieldParts(s, p, sum(offered(p)), p.fin?.offer?.fx);
+
 export type BondBidder = 'home' | 'market' | string;
 export interface AuctionFill { by: BondBidder; amount: number; ask: number }
 
 /** Who would lend to `p` now, how much and at what yield (the lowest they accept). */
 export function bondBids(s: GameState, p: Player): AuctionFill[] {
-  const f = finOf(p), fair = yieldParts(s, p).fair, gdp = nominalGdp(p);
-  const homeLeft = Math.max(0, 0.5 * gdp - f.issuedThisTurn);
+  const f = finOf(p), fair = offerParts(s, p).fair, gdp = nominalGdp(p);
+  const sold = f.offer?.home ?? f.issuedThisTurn, homeLeft = Math.max(0, 0.5 * gdp - sold);
   const bids: AuctionFill[] = [];
   // home savers: a first slice at the fair yield, a second only for more
   if (homeLeft > 0) {
-    const a = Math.min(homeLeft, 0.2 * gdp);
-    bids.push({ by: 'home', amount: money(a), ask: round2(fair + 0.2) });
+    const a = Math.min(homeLeft, Math.max(0, 0.2 * gdp - sold));
+    if (a > 0) bids.push({ by: 'home', amount: money(a), ask: round2(fair + 0.2) });
     if (homeLeft > a) bids.push({ by: 'home', amount: money(homeLeft - a), ask: round2(fair + 1.2) });
   }
   // other nations: friends lend cheaper, investors from high-rate countries want more
@@ -113,7 +121,7 @@ export function bondBids(s: GameState, p: Player): AuctionFill[] {
     const bought = finOf(q).bondBoughtThisTurn ?? 0;
     let budget: number, ask: number;
     if (q.isBot) {
-      budget = 0.3 * Math.max(0, q.res.dev - 8) * (q.botStyle === 'merchant' ? 1.4 : 1) - bought;
+      budget = 0.3 * Math.max(0, q.res.dev + bought - 8) * (q.botStyle === 'merchant' ? 1.4 : 1) - bought;
       ask = fair + 0.6 - (rel / 100) * 1.5 + 0.3 * Math.max(0, rateOf(q) - rateOf(p));
     } else {
       const order = finOf(q).bondBid;
@@ -128,13 +136,14 @@ export function bondBids(s: GameState, p: Player): AuctionFill[] {
 }
 
 /** Sell `amount` of new bonds: bids fill from the lowest yield up and every buyer gets the last accepted yield.
- *  Whatever nobody bids for goes to the open market at a steep and rising premium. */
+ *  Whatever nobody bids for goes to the open market at a steep and rising premium.
+ *  What was sold earlier this turn counts: the bids it took are gone. */
 export function bondAuction(s: GameState, p: Player, amount: number) {
-  const fair = yieldParts(s, p).fair, gdp = nominalGdp(p);
+  const fair = offerParts(s, p).fair, gdp = nominalGdp(p);
   const fills: AuctionFill[] = [];
   let left = amount, rate = fair;
   const bids = bondBids(s, p);
-  const offered = bids.reduce((a, b) => a + b.amount, 0);
+  const bid = sum(bids);
   for (const b of bids) {
     if (left <= 1e-9) break;
     const take = money(Math.min(left, b.amount));
@@ -143,11 +152,11 @@ export function bondAuction(s: GameState, p: Player, amount: number) {
     left = money(left - take); rate = b.ask;
   }
   if (left > 1e-9) {
-    const ask = round2(fair + 2.5 + 10 * Math.pow(left / gdp, 2));
+    const ask = round2(fair + 2.5 + 10 * Math.pow(((finOf(p).offer?.market ?? 0) + left) / gdp, 2));
     fills.push({ by: 'market', amount: money(left), ask });
     rate = ask;
   }
-  return { rate: round1(Math.min(45, Math.max(0.25, rate))), fair, fills, cover: round2(offered / Math.max(0.1, amount)) };
+  return { rate: round1(Math.min(45, Math.max(0.25, rate))), fair, fills, cover: round2(bid / Math.max(0.1, amount)) };
 }
 /** Interest a bond pays each turn (a quarter of the yearly rate). */
 export const coupon = (amount: number, rate: number) => round2((amount * rate) / 100 / TURNS_PER_YEAR);
@@ -205,8 +214,11 @@ export function issueBonds(s: GameState, pid: string, amount: number) {
   const f = finOf(p);
   const held: Record<string, number> = {}, heldFx: Record<string, number> = {};
   let home = 0;
+  const offer = (f.offer ??= { bonds: [], home: 0, market: 0, fx: f.currency });
+  // bonds of one turn are one offering: borrowing more now lifts the rate of what was borrowed earlier this turn
+  for (const b of offered(p)) b.rate = Math.max(b.rate, rate);
   for (const x of auc.fills) {
-    if (x.by === 'home' || x.by === 'market') { home += x.amount; continue; }
+    if (x.by === 'home' || x.by === 'market') { home += x.amount; offer[x.by] = money(offer[x.by] + x.amount); continue; }
     const q = getPlayer(s, x.by), fq = finOf(q);
     q.res.dev = money(q.res.dev - x.amount);
     fq.bondBoughtThisTurn = money((fq.bondBoughtThisTurn ?? 0) + x.amount);
@@ -216,6 +228,7 @@ export function issueBonds(s: GameState, pid: string, amount: number) {
     if (!q.isBot) systemChat(s, `🏦 Your standing order bought ${x.amount} of ${p.name}'s bonds at ${rate}%.`, [q.id]);
   }
   f.bonds.push({ id: newId(s, 'b'), amount: money(amount), rate, issued: s.turn, due: s.turn + BOND_TERM, ...(Object.keys(held).length ? { held, heldFx } : {}) });
+  offer.bonds.push(f.bonds.at(-1)!.id);
   f.issuedThisTurn = money(f.issuedThisTurn + Math.min(amount, home));
   p.res.dev = money(p.res.dev + amount);
   const buyers = Object.entries(held).map(([id, a]) => `${getPlayer(s, id).name} ${a}`);
@@ -490,7 +503,7 @@ export function financeTurn(s: GameState) {
     const push = INFLATION_TARGET + d.rate + d.borrowing + d.money + d.war + d.currency + d.boom + d.credit + d.rush + d.energy + d.tariffs + d.taxes;
     f.inflation = round2(Math.max(-3, Math.min(40, 0.6 * inflationOf(p) + 0.4 * push)));
     f.priceLevel = Math.round(priceOf(p) * (1 + f.inflation / 100 / TURNS_PER_YEAR) * 10000) / 10000;
-    f.issuedThisTurn = 0; f.spent = 0; f.qeThisTurn = 0; f.bondBoughtThisTurn = 0;
+    f.issuedThisTurn = 0; delete f.offer; f.spent = 0; f.qeThisTurn = 0; f.bondBoughtThisTurn = 0;
     const support = f.supportThisTurn ?? 0;
     f.supportThisTurn = 0;
     f.creditSupport = money((f.creditSupport ?? 0) / 2);

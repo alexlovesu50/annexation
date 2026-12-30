@@ -2,7 +2,7 @@
 // how much, what follows, one button.
 import { useState } from 'react';
 import type { GameState, Player } from '../shared/types';
-import { BOND_TERM, coupon, debtOf, defaulted, feeOf, finOf, foreignHeld, goldPriceFor, yieldParts, yieldQuote } from '../shared/engine/finance';
+import { BOND_TERM, coupon, debtOf, defaulted, feeOf, finOf, foreignHeld, goldPriceFor, offerParts, offered, yieldParts, yieldQuote } from '../shared/engine/finance';
 import { Amt, Facts, Quick, Stepper } from './Amount';
 import { BondAuctionView } from './MarketPanels';
 import { Glide } from './motion';
@@ -27,6 +27,7 @@ const T = {
   due: ['Repay', '갚는 때', 'Вернуть', '偿还'], after8: ['in {n} turns', '{n}턴 뒤', 'через {n} ходов', '{n} 回合后'], doIssue: ['Issue bonds and borrow', '국채 발행해서 빌리기', 'Занять под облигации', '发行国债借款'],
   dearer: ['{n} points dearer because you borrow a lot at once. Smaller loans over several turns cost less.', '한 번에 많이 빌려서 {n}%p 비싸졌어요. 여러 턴에 나눠 빌리면 싸져요.', 'На {n} п. п. дороже: сумма велика. Занимать частями в разные ходы дешевле.', '一次借得多，利率高了 {n} 个百分点。分几回合借更便宜。'],
   cheaper: ['Friendly nations lend to you {n} points cheaper.', '우호국 덕분에 {n}%p 싸게 빌려요.', 'Дружественные страны дают на {n} п. п. дешевле.', '友好国家让利率低了 {n} 个百分点。'],
+  lift: ['Money borrowed in one turn has one rate, so the {m} you borrowed earlier this turn also goes to {n}%.', '같은 턴에 빌린 돈은 금리가 같아요. 이번 턴에 먼저 빌린 {m}도 연 {n}%가 돼요.', 'У займов одного хода одна ставка: занятые ранее в этот ход {m} тоже подорожают до {n}%.', '同一回合的借款利率相同：本回合先借的 {m} 也会变为 {n}%。'],
   owe: ['Debt to repay', '갚을 빚', 'Долг к возврату', '待还债务'], left: ['Still owed', '남은 빚', 'Осталось', '剩余债务'],
   dueIn: ['Due in {n} turns', '{n}턴 뒤 만기', 'Срок: ход {t}', '{n} 回合后到期'], dueNext: ['Due next turn', '다음 턴 만기', 'Срок: следующий ход', '下回合到期'],
   fixed: ['fixed at {n}% when borrowed', '빌릴 때 {n}%로 고정', 'ставка при займе: {n}%', '借入时锁定 {n}%'], repay: ['Repay', '갚기', 'Вернуть', '偿还'],
@@ -68,7 +69,8 @@ const HOW = 'What new bonds would pay now, per year. Rises with debt against you
 export function BondDesk({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
   const [amt, setAmt] = useState(10);
   const f = finOf(p), fair = yieldQuote(s, p), was = f.bankHist?.filter((h) => h.turn < s.turn).at(-1)?.bond, ch = was === undefined ? null : r1(fair - was);
-  const broke = defaulted(s, p), rate = yieldQuote(s, p, amt), gap = r1(rate - fair);
+  const broke = defaulted(s, p), rate = yieldQuote(s, p, amt), gap = r1(rate - offerParts(s, p).fair);
+  const early = offered(p).filter((b) => b.rate < rate), lifted = r1(early.reduce((a, b) => a + b.amount, 0));
   return (
     <div className="section bonddesk desk">
       <h3><Icon n="log" size={14} /><span data-notr>{say(T.bonds)}</span></h3>
@@ -82,6 +84,7 @@ export function BondDesk({ s, p, buying }: { s: GameState; p: Player; buying: bo
         <Quick vals={[10, 25, 50, 100]} value={amt} onPick={setAmt} />
         <Facts of={[[say(T.interest), <><Amt of="dev" n={coupon(amt, rate)} /> {say(T.aTurn)}</>], [say(T.due), say(T.after8, { n: BOND_TERM })]]} />
         {(gap >= 0.5 || gap <= -0.1) && <small className="muted ratewhy" data-notr>{say(gap > 0 ? T.dearer : T.cheaper, { n: Math.abs(gap) })}</small>}
+        {lifted > 0 && <small className="muted ratewhy" data-notr>{say(T.lift, { m: lifted, n: rate })}</small>}
         <button className="primary deskgo" disabled={!buying} data-why={STEP} data-notr onClick={() => act({ t: 'issueBonds', amount: amt })}><span>{say(T.doIssue)}</span><b><Amt of="dev" n={'+' + amt} /></b></button>
         <details className="more"><summary data-notr>{say(T.who)}</summary><BondAuctionView s={s} p={p} amount={amt} /></details>
       </>}

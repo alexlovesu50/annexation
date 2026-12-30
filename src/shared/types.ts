@@ -382,6 +382,7 @@ export interface Finance {
   currency: number;       // value of the currency, 100 = par
   gold: number;           // gold reserve, tonnes
   stocks: Record<string, number>; // shares held in each nation's market
+  offer?: { bonds: string[]; home: number; market: number; fx: number }; // bonds sold this turn: one offering at one rate, and what home savers and the open market took of it, and the currency when it opened
   issuedThisTurn: number;
   spent?: number;         // bought this turn, before any rush surcharge (see rushOf)
   defaultedUntil?: number; // shut out of the bond market until this turn

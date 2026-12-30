@@ -4,7 +4,7 @@ import { Stepper } from './Amount';
 import { say, type M } from './guide/say';
 import { useState } from 'react';
 import type { GameState, Player, Sector } from '../shared/types';
-import { bondAuction, bondHoldings, holdingValue, yieldParts } from '../shared/engine/finance';
+import { bondAuction, bondHoldings, holdingValue, offerParts } from '../shared/engine/finance';
 import { SECTORS, SECTOR_ICON, SECTOR_NAME, techGap } from '../shared/engine/sectors';
 import { has } from '../shared/tech';
 import { act } from './net';
@@ -75,7 +75,7 @@ const colorOf = (s: GameState, id: string) => (id === 'home' ? '#64748b' : id ==
 
 /** Where the policy rate puts your yield, and who would buy an issue of `amount` at what yield. */
 export function BondAuctionView({ s, p, amount }: { s: GameState; p: Player; amount: number }) {
-  const parts = yieldParts(s, p);
+  const parts = offerParts(s, p);
   const auc = bondAuction(s, p, amount);
   return (
     <div>

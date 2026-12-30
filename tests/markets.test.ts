@@ -53,6 +53,28 @@ describe('government bonds', () => {
     expect(s.players[1].res.dev).toBeGreaterThan(before);
   });
 
+  it('borrowing in pieces within a turn costs the same as borrowing at once', () => {
+    const run = (friendly: boolean, parts: number[]) => {
+      let s = toPurchase();
+      s.players[1].isBot = true;
+      if (!friendly) s.relations = { [[s.players[0].id, s.players[1].id].sort().join('|')]: -80 };
+      for (const amount of parts) s = act(s, s.players[0].id, { t: 'issueBonds', amount });
+      return s;
+    };
+    for (const friendly of [true, false]) for (const parts of [[10, 10], [5, 5, 20], [2, 58], [20, 20, 20, 20]]) {
+      const once = run(friendly, [parts.reduce((a, b) => a + b, 0)]).players[0].fin!.bonds, split = run(friendly, parts).players[0].fin!.bonds;
+      expect(split.map((b) => b.amount)).toEqual(parts);
+      for (const b of split) expect(b.rate).toBeCloseTo(once[0].rate, 1);
+    }
+    // a new turn is a new offering: the old bonds keep their rate, whatever is borrowed then
+    let s = run(false, [5]);
+    const first = s.players[0].fin!.bonds[0].rate;
+    financeTurn(s); s.turn++;
+    s = act(s, s.players[0].id, { t: 'issueBonds', amount: 60 });
+    expect(s.players[0].fin!.bonds[0].rate).toBe(first);
+    expect(s.players[0].fin!.bonds[1].rate).toBeGreaterThan(first);
+  });
+
   it('a player buys through a standing order only at its minimum yield', () => {
     let s = toPurchase();
     const [a, b] = s.players;
