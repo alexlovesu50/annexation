@@ -1,0 +1,112 @@
+/* The side panel as one sheet. A part of a page is set apart by its name and by space, never by a box: only what can be
+   pressed has a ground of its own, and it has no outline. So the levels are
+     the sheet     one dark ground under everything (the satin still shows round it)
+     a part        its name in large letters, a hair line above it
+     inside it     rows with a hair line between them
+     to press      a soft fill; one main button in bronze; what is chosen in gold; − and + are round
+     a number      the bare number, underlined, because one can type it
+   Loaded after styles.css, whose sizes and columns stay as they are. */
+.side { --hair: rgba(255, 255, 255, .11); --press: rgba(255, 255, 255, .085); --press-on: rgba(255, 255, 255, .15); --ground: rgba(22, 31, 52, .62); --bar: #151d30; }
+html.calm .side { --ground: rgba(25, 30, 40, .62); --bar: #1b1f28; }
+html.solid .side { --ground: transparent; --bar: var(--scrim-nav); }
+html:root .main > .side > .sidebody { background: var(--ground); }
+
+/* a part of the page */
+html:root .main > .side .sidebody .section { padding: 15px 4px 21px; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root .main > .side .sidebody :is(.section, .elenacard, .inteltab > *, .subtabs) + :is(.section, div:not(.subtabs) > .section:first-child), html:root .main > .side .sidebody .section + .section { border-top: 1px solid var(--hair); }
+html:root .main > .side .sidebody .section > h3 { margin: 0 0 5px; padding: 0; min-height: 24px; border: 0; border-radius: 0; background: none; font-size: 17px; line-height: 1.3; font-weight: 700; color: #f1f4f9; }
+html:root .main > .side .sidebody .section > h3 .muted { font-size: 13px; } html:root .main > .side .sidebody .section:has(> .ug-open) > h3 { flex-wrap: wrap; row-gap: 0; } html:root .main > .side .sidebody .section:has(> .ug-open) > h3 > * { white-space: nowrap; }
+html:root .main > .side .sidebody .section > .infomark, html:root .main > .side .sidebody .section > :is([data-notr], .cash) > .infomark { top: 15px; right: 3px; }
+html:root .main > .side .sidebody .section:has(> .infomark, > [data-notr] > .infomark, > .cash > .infomark) > h3 { padding-right: 36px; }
+html:root .main > .side .sidebody .section > .ug-open.small { top: 12px; right: 2px; } html:root .main > .side .sidebody .section.talks.brief > .ug-open { right: 38px; }
+html:root .main > .side .sidebody .section:has(> .ug-open) > h3 { padding-right: 130px; } html:root:lang(ru) .main > .side .sidebody .section:has(> .ug-open) > h3 { padding-right: 160px; }
+html:root .main > .side .sidebody .section.talks.brief { padding-bottom: 13px; }
+html:root .main > .side .sidebody .desk > h3 { flex-basis: 100%; }
+html:root .main > .side .sidebody { gap: 0; }
+/* a name inside a part: no line drawn after it */
+html:root .main > .side .section :is(h4, .subhead) { margin: 13px 0 1px; font-size: 13.5px; color: #c9d1de; } html:root .main > .side .section :is(h4, .subhead)::after { display: none; }
+html:root .main > .side .section > h3 + :is(h4, .subhead) { margin-top: 0; }
+
+/* to press: a fill, no outline */
+html:root .main > .side .sidebody button:not(.primary, .danger, .linkish, .stone, .drophead, .sl-head, .ec-head, .ec-road, .lab-in, .bp-row) { border-color: transparent; box-shadow: none; }
+html:root .main > .side .sidebody button:not(.primary, .danger, .linkish, .stone, .drophead, .sl-head, .ec-head, .ec-road, .lab-in, .bp-row, .on, [aria-pressed=true], [aria-checked=true], [role=tab]):not(:is(.seg, .subtabs, .stepper, .quick, .secnav, .treaty, .paper, .ec-items, .ec-skip, .ug-vs, .it-file li, .sci-fields) *) { background: var(--press); }
+html:root .main > .side .sidebody button:not(.primary, .danger, .linkish, .stone, .drophead, .sl-head, .ec-head, .ec-road, .lab-in, .on, :disabled):not(:is(.seg, .subtabs, .stepper, .quick, .secnav, .treaty, .paper) *):hover { background: var(--press-on); }
+html:root .main > .side .sidebody button.primary { border-color: transparent; }
+html:root .main > .side .sidebody button.on:not(:is(.seg, .subtabs, .secnav) *) { border-color: transparent; background: rgba(217, 180, 91, .2); }
+html:root .main > .side .natpick button[aria-checked=true] { background: rgba(217, 180, 91, .2); color: #fff; }
+html:root .main > .side .sidebody button:not(.linkish, .stone, .chip, .drophead, .sl-head, .ec-head):not(:is(.seg, .subtabs, .stepper, .rateline, .secnav, .natpick, .tchips, .treaty, .paper, .it-file li) *) { border-radius: 10px; }
+html:root .main > .side .sidebody button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* a choice of a few: one quiet track */
+html:root .main > .side .sidebody > .subtabs.pages { margin-bottom: 7px; } html:root .main > .side :is(.seg, .subtabs) { border-color: transparent; background: rgba(255, 255, 255, .055); }
+/* the way through a long page: words, the present one underlined */
+html:root .main > .side .sidebody > .secnav { gap: 4px; padding-block: 0; background: var(--bar); border-bottom: 1px solid var(--hair); }
+html:root .main > .side .sidebody .secnav button { min-height: 38px; padding: 4px 9px; border: 0; border-radius: 0; background: none; color: #b9c2d0; }
+html:root .main > .side .sidebody .secnav button.on { background: none; color: #fff; box-shadow: inset 0 -2px var(--accent); }
+
+/* a number to set: − 10 + */
+html:root .main > .side .stepper { align-items: center; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+html:root .main > .side .stepper button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; border-radius: 50%; background: var(--press); font-size: 19px; }
+html:root .main > .side .stepper button:active:not(:disabled) { background: rgba(255, 255, 255, .22); }
+html:root .main > .side .stepper label { margin: 0 7px; align-items: center; background: linear-gradient(rgba(255, 255, 255, .26), rgba(255, 255, 255, .26)) bottom / 100% 1px no-repeat; } html:root .main > .side .stepper:focus-within label { background: linear-gradient(var(--accent), var(--accent)) bottom / 100% 2px no-repeat; }
+html:root .main > .side .stepper input[type=number] { padding: 4px 0; background: none; border: 0; box-shadow: none; }
+html:root .main > .side .rateline button { border-radius: 50%; background: var(--press); }
+html:root .main > .side .quick button { background: none; } html:root .main > .side .quick button[aria-pressed=true] { background: var(--press-on); }
+html:root .main > .side .sidebody :is(input:not([type=range], [type=checkbox], [type=number]), select:not(.paperpick), textarea):not(.treaty *, .paper *, .typedbox *) { border-color: transparent; background-color: rgba(4, 8, 16, .5); }
+
+/* what was a box inside a box: rows, and a hair line between them */
+html:root .main > .side :is(.elenacard, .cityvalue, .tileinfo, .bondlist, .tside, .offercard, .kpi, .lab, .sci-line, .msl-kind, .tech, .motion, .case, .claim, .drop.boxed, .gp, details.more, .landbad, .landok, .warnbox, .tradeodds, .accord, .power-card, .wm-pull > span, .ld-row) { border: 0; border-radius: 0; background: none; box-shadow: none; padding-inline: 0; }
+html:root .main > .side .sidebody > .elenacard { padding: 4px 4px 16px; }
+html:root .main > .side .ec-chapter { padding: 2px 0 4px 12px; border: 0; border-left: 2px solid var(--accent); border-radius: 0; background: none; }
+html:root .main > .side .sidebody .ec-items li button.small { background: none; white-space: nowrap; color: #e3c68c; padding-inline: 6px 0; }
+html:root .main > .side .ec-items button::after { content: '›'; margin-left: 5px; opacity: .8; }
+html:root .main > .side :is(.motion, .case, .claim, .treaty.shut, .msl-kind, .sci-line, .lab, .tech, .offercard, .drop.boxed, .shopitem) + :is(.motion, .case, .claim, .treaty.shut, .msl-kind, .sci-line, .lab, .tech, .offercard, .drop.boxed) { border-top: 1px solid var(--hair); }
+html:root .main > .side :is(.techlist, .artlist, .msl-list, .sci-lines, .lab-row) { gap: 0; } html:root .main > .side :is(.msl-kind, .tech, .lab) { padding-block: 8px; } html:root .main > .side .msl-kind summary { padding: 0; }
+html:root .main > .side .sci-line { padding-block: 5px 11px; } html:root .main > .side .sci-line.came .sl-head b { color: #e3c68c; }
+html:root .main > .side .lab { justify-content: flex-start; } html:root .main > .side .lab .lab-x { background: none; }
+html:root .main > .side :is(.motion, .case, .offercard) { padding-block: 9px; margin: 0; } html:root .main > .side .drop.boxed > :is(.drophead, .dropbody) { padding-inline: 0; }
+html:root .main > .side .case.against .case-hd { color: #fca5a5; } html:root .main > .side .case.pending .case-hd { color: #fcd34d; }
+html:root .main > .side .tside { padding-block: 5px; } html:root .main > .side .tswap { margin: 0; }
+html:root .main > .side .tchips button { border: 0; background: var(--press); }
+html:root .main > .side .ld-row.on { padding-left: 11px; border-left: 2px solid #d9b45b; }
+html:root .main > .side :is(.warnbox, .landbad, .tradeodds.no) { padding: 2px 0 2px 11px; border-left: 2px solid #f0776c; } html:root .main > .side :is(.landok, .tradeodds.yes) { padding: 2px 0 2px 11px; border-left: 2px solid #5fbf86; }
+html:root .main > .side .gp { padding-block: 3px; } html:root .main > .side .gp:not(.ok) .drophead { color: #fca5a5; }
+html:root .main > .side .drophead { padding-inline: 0; }
+html:root .main > .side .kpis { gap: 2px 26px; } html:root .main > .side .wm-pull { gap: 2px 26px; } html:root .main > .side .kpi b { font-size: 16px; } html:root .main > .side .mkt :is(td, th):first-child { padding-left: 0; } html:root .main > .side .kpi { padding-block: 5px; }
+html:root .main > .side .budgetline { background: none; padding: 6px 0; margin: 0; border: 0; } html:root .main > .side .sidebody .section > button.budgetline { background: none; padding-inline: 0; }
+html:root .main > .side details.more { padding-block: 3px 0; } html:root .main > .side details.more > summary { color: #b9c2d0; font-size: 13px; }
+/* what moves the people's opinion: words in their colour */
+html:root .main > .side .chips { gap: 3px 13px; } html:root .main > .side .chips .chip { padding: 0; border: 0; border-radius: 0; background: none; font-size: 12.5px; } html:root .main > .side .chip:not(.chips *) { border-color: transparent; }
+html:root .main > .side .it-src { gap: 4px 14px; } html:root .main > .side .it-src span { padding: 0; background: none; } html:root .main > .side .it-src span.on { background: none; color: #e3c68c; }
+html:root .main > .side .votes { gap: 4px 13px; } html:root .main > .side .vote { padding: 0; background: none; } html:root .main > .side .council { gap: 4px 12px; } html:root .main > .side .council .chip { padding: 0; border: 0; background: none; }
+html:root .main > .side .motion .row > .landbad { margin: 0; padding: 0; border: 0; color: #ffab9f; white-space: nowrap; } html:root .main > .side .motion .row > .landok { margin: 0; padding: 0; border: 0; color: #86efac; white-space: nowrap; }
+html:root .main > .side .sidebody button.danger { border-color: transparent; background: rgba(214, 74, 62, .2); color: #ffb5aa; box-shadow: none; } html:root .main > .side .sidebody button.danger:hover:not(:disabled) { background: rgba(214, 74, 62, .34); }
+html:root .main > .side .unitgroup { border: 0; border-radius: 0; background: none; box-shadow: none; padding-inline: 0; } html:root .main > .side .unitgroup { margin: 0; padding-block: 7px; } html:root .main > .side .unitgroup.sel { background: rgba(217, 180, 91, .15); box-shadow: -8px 0 rgba(217, 180, 91, .15), 8px 0 rgba(217, 180, 91, .15); } html:root .main > .side .unitgroup.part b { color: #ecd3a0; }
+html:root .main > .side :is(.movshare, .blastnote) { padding: 3px 0 3px 11px; border: 0; border-left: 2px solid var(--accent); border-radius: 0; background: none; }
+html:root .main > .side .section:is(.crisis, .referendum.ask) > h3 { color: #fcd34d; }
+html:root .main > .side .unitgroup + .unitgroup { border-top: 1px solid var(--hair); }
+/* places seen by the service: rows to tap */
+html:root .main > .side .sidebody .it-file li button { padding-inline: 0; border-radius: 0; background: none; } html:root .main > .side .sidebody .it-file li + li button { border-top: 1px solid var(--hair); }
+html:root .main > .side .sidebody .it-file li i.src { background: none; padding: 0; }
+/* cities to buy in, the shop's list, the fields of science: many to choose from, so none of them shouts */
+html:root .main > .side .sidebody :is(.recruit, .shopitem) button.primary { background: var(--press); color: #ecd3a0; font-weight: 600; box-shadow: none; animation: none; } html:root .main > .side .sidebody :is(.recruit, .shopitem) button.primary:hover:not(:disabled) { background: var(--press-on); }
+html:root .main > .side .sidebody .sci-fields button:not(.on) { background: none; }
+/* a treaty is paper once it is opened; folded away it is a row like any other */
+html:root .main > .side .treaty.shut { padding: 7px 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); } html:root .main > .side .treaty.shut :is(.muted, .chev) { color: var(--muted); }
+html:root .main > .side .treaty.shut .tstatus { padding: 0; background: none; color: var(--muted); } html:root .main > .side .treaty.shut .tstatus.in_force { color: #86efac; } html:root .main > .side .treaty.shut .tstatus.draft { color: #fcd34d; }
+html:root .main > .side .unitacts { margin: 0 -4px; padding: 9px 4px; border-radius: 0; border-top: 1px solid var(--hair); }
+
+@media (max-width: 600px), (max-height: 520px) and (min-width: 621px) {
+  html:root .main > .side .sidebody { padding-inline: 12px; --pad: 12px; }
+  html:root .main > .side .sidebody .section { padding: 12px 2px 17px; gap: 8px; }
+  html:root .main > .side .sidebody .section > h3 { margin-bottom: 2px; padding-block: 0; font-size: 16.5px; }
+  html:root .main > .side .sidebody .section > .infomark, html:root .main > .side .sidebody .section > :is([data-notr], .cash) > .infomark { top: 12px; right: 1px; }
+  html:root .main > .side .sidebody .section > .ug-open.small { top: 9px; right: 0; } html:root .main > .side .sidebody .section.talks.brief > .ug-open { right: 34px; }
+  html:root .main > .side .sidebody .section.talks.brief { padding-bottom: 11px; }
+  html:root .main > .side .sidebody .secnav button { min-height: 34px; padding: 2px 8px; }
+  html:root .main > .side .stepper { height: 34px; } html:root .main > .side .stepper button { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
+  html:root .main > .side :is(.dutyline, .levertwo) .stepper button { width: 29px; height: 29px; min-width: 29px; min-height: 29px; } html:root .main > .side :is(.dutyline, .levertwo) .stepper label { margin-inline: 4px; } html:root .main > .side .dutyline .stepper { width: 112px; }
+  html:root .main > .side .sidebody > .elenacard { padding: 2px 2px 12px; }
+  html:root .main > .side .sidebody .subtabs { margin-inline: -4px; } html:root .main > .side .sidebody > .subtabs.pages { margin-bottom: 7px; } html:root .main > .side .mkt.rel tr { column-gap: 4px; } html:root .main > .side .mkt.rel td:last-child button { padding-inline: 7px; }
+  /* without an embassy there is a third thing to do: the buttons take a line of their own, so that the name keeps its room */
+  html:root .main > .side .mkt.rel:has(td:last-child button:nth-of-type(3)) :is(thead, tbody) tr { grid-template-columns: minmax(0, 1fr) 76px 58px; } html:root .main > .side .mkt.rel:has(td:last-child button:nth-of-type(3)) td:last-child { grid-column: 1 / -1; padding-top: 3px; } html:root .main > .side .mkt.rel:has(td:last-child button:nth-of-type(3)) tbody tr { padding-block: 6px; }
+}

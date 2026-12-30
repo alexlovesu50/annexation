@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles.css';
+import './side.css';
 import { loadLang, startTranslator } from './i18n';
 
 // the dictionary first, so the first screen is already in the player's language; without it the game runs in English
