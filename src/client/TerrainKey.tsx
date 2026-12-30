@@ -13,7 +13,7 @@ import { Icon } from './ui-icons';
 
 export const TERRAIN: M = ['Terrain map', '지형 지도', 'Карта местности', '地形图'];
 export const TERRAIN_TIP: M = ['Colours the ground by its kind and shows how it affects movement, cover and sight.', '땅을 종류별로 색칠하고, 이동과 방어, 시야에 어떤 영향을 주는지 보여 줘요.', 'Раскрашивает местность по типам и показывает, как она влияет на движение, защиту и обзор.', '按类型给地面着色，并显示其对移动、防护和视野的影响。'];
-const KIND: Record<string, M> = {
+export const KIND: Record<string, M> = {
   road: ['Road', '도로', 'Дорога', '道路'], open: ['Open ground', '개활지', 'Открытая местность', '开阔地'], farm: ['Farmland', '농지', 'Поля', '农田'],
   forest: ['Forest', '숲', 'Лес', '森林'], urban: ['Town', '도시', 'Город', '城镇'], rock: ['Mountain', '산악', 'Горы', '山地'],
   wetland: ['Marsh', '습지', 'Болото', '沼泽'], desert: ['Desert', '사막', 'Пустыня', '沙漠'], snow: ['Snow', '눈밭', 'Снег', '雪地'], water: ['Water', '물', 'Вода', '水域'],

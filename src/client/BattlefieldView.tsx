@@ -9,11 +9,17 @@ const TILES_NAME = (t: number) => TILES[t].name;
 import type { Battle, GameState, Unit } from '../shared/types';
 import { buildUnit } from './globe/models';
 import { gearOf } from './globe/gear';
+import { KIND } from './TerrainKey';
+import { say, type M } from './guide/say';
 import { createFieldScene } from './fieldScene';
+import { Crew } from './soldiers/crew';
+import { driveOf } from './soldiers/field';
 import { createWego } from '../shared/wego/sim';
 import { wegoInput } from '../shared/wego/ai';
 import { SKY_LABEL, type Conditions, type Sky2 } from './atmosphere';
 
+const RELIEF: M = ['Relief {n} m', '높낮이 {n}m', 'Перепад высот {n} м', '高差 {n} 米'], GUESS: M = ['estimated terrain', '추정 지형', 'примерный рельеф', '推测地形'];
+const FROM: Record<'N' | 'E' | 'S' | 'W', M> = { N: ['attack from the north', '북쪽에서 공격', 'атака с севера', '从北面进攻'], E: ['attack from the east', '동쪽에서 공격', 'атака с востока', '从东面进攻'], S: ['attack from the south', '남쪽에서 공격', 'атака с юга', '从南面进攻'], W: ['attack from the west', '서쪽에서 공격', 'атака с запада', '从西面进攻'] };
 const KM = 1;                 // world units per km (12 km field)
 
 export { attackOrigin } from '../shared/wego/ai';
@@ -41,7 +47,9 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
     // same opening positions the WEGO battle uses
     const w = createWego(wegoInput(s, b, 1));
     const owner = (o: string) => s.players.find((p) => p.id === o), color = (o: string) => owner(o)?.color ?? '#888';
+    const crew = new Crew((x, z) => Math.max(fsn.heightAt(x, z), fsn.sea ?? -Infinity), 0.2); fsn.scene.add(crew.group); crew.bend(fsn.atmo.normals);
     for (const u of w.units) {
+      if (u.type === 'infantry') { const at = fsn.toWorld(u.x, u.y); crew.add(u.id, color(u.owner), facesOf(folkOf(owner(u.owner)), u.id), driveOf(w, field, u, 0, false, { x: at.x, z: at.z, facing: u.facing })); continue; }
       const m = buildUnit(u.type, color(u.owner), gearOf(owner(u.owner), u.type), facesOf(folkOf(owner(u.owner)), u.id));
       m.scale.setScalar(0.32);
       m.position.copy(fsn.toWorld(u.x, u.y, 0.02));
@@ -57,7 +65,8 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
       m.position.copy(fsn.toWorld(cx + (i - w.air.length / 2) * 400, cy, 1.4));
       fsn.scene.add(m);
     });
-    return () => { fsn.dispose(); atmoRef.current = null; };
+    fsn.onFrame((dt) => crew.update(dt, fsn.camera, fsn.renderer.domElement.height));
+    return () => { crew.dispose(); fsn.dispose(); atmoRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b.tile, from, cities, unitKey, gen]);
 
@@ -79,8 +88,8 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
       </div>
       <div className="bfield-info">
         <b>12 × 12 km battlefield</b>
-        <span>{shares.map(([c, v]) => `${c} ${Math.round(v * 100)}%`).join(' · ')}</span>
-        <span>Relief {relief} m{field.entry ? ` · attack from the ${({ N: 'north', E: 'east', S: 'south', W: 'west' })[field.entry.side]}` : ''}{field.profile === 'estimated' ? ' · estimated terrain' : ''}</span>
+        <span data-notr>{shares.map(([c, v]) => `${say(KIND[c])} ${Math.round(v * 100)}%`).join(' · ')}</span>
+        <span data-notr>{[say(RELIEF, { n: relief }), field.entry && say(FROM[field.entry.side]), field.profile === 'estimated' && say(GUESS)].filter(Boolean).join(' · ')}</span>
       </div>
     </div>
   );

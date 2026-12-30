@@ -1,6 +1,9 @@
 // The men of an infantry squad: their states, their bodies, and the charge that both the rules and the picture know.
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { FORMATION, KNEEL, LIE_BELOW, LOW, PRONE, REACT, STAND, Squad, type Drive } from '../src/client/soldiers/fsm';
+import type { Bodies } from '../src/client/soldiers/bodies';
+import { Garrison } from '../src/client/soldiers/garrison';
+import { FORMATION, KNEEL, LIE_BELOW, LOW, PRONE, REACT, STAND, Squad, type Drive, type Man } from '../src/client/soldiers/fsm';
 import { B, BIND, BONES, bones, muzzle } from '../src/client/soldiers/poses';
 import { driveOf, menOf } from '../src/client/soldiers/field';
 import { fieldOf, CHARGE, createWego, runRound, setOrders, stat, STEP_S } from '../src/shared/wego/sim';
@@ -102,5 +105,49 @@ describe('the charge', () => {
 
   it('does not tell how a unit moved once it was out of sight', () => {
     for (let seed = 1; seed <= 6; seed++) { const b = battle(seed); setOrders(b, 'A', planOrders(b, 'A', 'dictator')); setOrders(b, 'D', planOrders(b, 'D')); runRound(b); const v = wegoView(b, 'D'); for (const e of v.events) if (e.k === 'pace' && b.units.find((u) => u.id === e.a)!.side === 'A' && !b.visible.D.includes(e.a!)) expect(e.s).toBeLessThanOrEqual(b.seen!.D[e.a!]); }
+  });
+});
+
+describe('the infantry on the globe', () => {
+  const TALL = 0.0157, up = new THREE.Vector3(0.3, 0.5, 0.8).normalize(), hill = (p: THREE.Vector3) => 0.004 + 0.003 * Math.sin(p.x * 60) * Math.cos(p.y * 50);
+  const east = new THREE.Vector3(0, 1, 0).cross(up).normalize();
+  /** Sets a frame on the ground, facing along `way`. */
+  const put = (o: THREE.Object3D, at: THREE.Vector3, way: THREE.Vector3) => { const u = at.clone().normalize(), x = way.clone().addScaledVector(u, -way.dot(u)).normalize(); o.position.copy(u).multiplyScalar(1.0003 + hill(u)); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, u, x.clone().cross(u))); return o; };
+  const eye = (d: number, over = up) => { const c = new THREE.PerspectiveCamera(45, 1.6, 0.01, 20); c.position.copy(over).multiplyScalar(d); c.lookAt(0, 0, 0); c.updateMatrixWorld(); return c; };
+  const make = () => {
+    let next = 0, posed = 0; const out = new Float32Array(BONES * 12), men: { at: THREE.Matrix4; seat: number }[] = [];
+    const bodies = { ready: true, seat: () => next++, leave() {}, pose(m: Man, _seat: number, ahead: number, right: number) { bones(m, out, 0, ahead, right); posed++; }, begin() { men.length = 0; posed = 0; }, put: (_: string, _f: number, at: THREE.Matrix4, seat: number) => men.push({ at: at.clone(), seat }), end() {}, fineness: () => 0, muzzle: () => [0, 1, 0], spark() {}, dispose() {} } as unknown as Bodies;
+    return { g: new Garrison(hill, bodies), men, posed: () => posed };
+  };
+  const feet = (m: { at: THREE.Matrix4 }) => new THREE.Vector3().setFromMatrixPosition(m.at);
+
+  it('stands on the ground, upright and within its own room, at rest and in battle', () => {
+    for (const duty of ['rest', 'fight'] as const) {
+      const { g, men } = make(), o = put(new THREE.Object3D(), up, east), cam = eye(1.15); g.post('1|a', o, '#f00', [0], TALL, duty);
+      for (let i = 0; i < 240; i++) g.update(1 / 60, cam, 1000);
+      expect(men.length).toBe(4);
+      for (const m of men) {
+        const p = feet(m), u = p.clone().normalize(); expect(Math.abs(p.length() - 1.0003 - hill(u))).toBeLessThan(TALL * 0.02);
+        expect(new THREE.Vector3().setFromMatrixColumn(m.at, 1).normalize().dot(u)).toBeGreaterThan(0.998); expect(p.distanceTo(o.position)).toBeLessThan(TALL * 0.62);
+      }
+    }
+  });
+
+  it('runs with its frame, arrives with the same men and closes up', () => {
+    const { g, men } = make(), o = new THREE.Object3D(), to = up.clone().addScaledVector(east, 0.12).normalize(), cam = eye(1.3, up.clone().add(to).normalize()); put(o, up, east); g.post('>1', o, '#f00', [0], TALL, 'run');
+    let last: THREE.Vector3[] = [], most = 0;
+    const step = () => { g.update(1 / 60, cam, 1000); const now = men.map(feet); now.forEach((p, i) => { if (last[i]) most = Math.max(most, p.distanceTo(last[i])); expect(p.distanceTo(o.position)).toBeLessThan(TALL * 2.6); }); last = now; };
+    for (let i = 0; i <= 120; i++) { const p = up.clone().lerp(to, i / 120); put(o, p, to.clone().sub(up)); step(); }
+    const seats = men.map((m) => m.seat); g.arrive('>1', '2|a'); const p = put(new THREE.Object3D(), to, to.clone().sub(up)); g.resettle(); g.post('2|a', p, '#f00', [0], TALL, 'rest'); g.settled(); o.position.copy(p.position);
+    for (let i = 0; i < 240; i++) step();
+    expect(men.map((m) => m.seat)).toEqual(seats); expect(g.size).toBe(1); expect(most).toBeLessThan(TALL * 0.2);   // nobody jumps
+    for (const m of men) expect(feet(m).distanceTo(p.position)).toBeLessThan(TALL * 0.7);
+  });
+
+  it('costs nothing behind the horizon and little from afar', () => {
+    const { g, men, posed } = make(); g.post('1|a', put(new THREE.Object3D(), up, east), '#f00', [0], TALL, 'rest');
+    g.update(1 / 60, eye(1.5, up.clone().negate()), 1000); expect(men.length + posed()).toBe(0);
+    g.update(1 / 60, eye(4), 300); expect(men.length).toBe(4); expect(posed()).toBe(4); g.update(1 / 60, eye(4), 300); expect(men.length).toBe(4); expect(posed()).toBe(0);
+    g.resettle(); g.settled(); expect(g.size).toBe(0);
   });
 });

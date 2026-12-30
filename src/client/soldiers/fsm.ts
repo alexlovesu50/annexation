@@ -7,6 +7,8 @@
 export type Tactic = 'march' | 'alert' | 'cover' | 'charge' | 'combat' | 'suppressed' | 'run' | 'down';
 /** How low a man is. Between two of them he is on his way: 0.5 is half way down to the knee. */
 export const STAND = 0, KNEEL = 1, LOW = 2, PRONE = 3;
+/** No legs go round faster than this, in strides a second. */
+const MOST = 2.7;
 /** Seconds from one stance to the next. */
 const STEP_DOWN = [0.42, 0.3, 0.5], STEP_UP = [0.5, 0.34, 0.6];
 /** Nobody reacts at once: each man takes this long, a different time for every order. */
@@ -27,10 +29,14 @@ export interface Drive {
   /** It dug in: the bank in front of it is its own work and is drawn. */
   dug?: boolean;
   pinned: boolean;
+  /** No enemy about: most stand with the rifle low. */
+  ease?: boolean;
+  /** Little room: whoever holds a place stands in a knot. */
+  close?: boolean;
   /** How many are still on their feet. */
   men: number;
 }
-type Order = Pick<Drive, 'move' | 'cover' | 'pinned'>;
+type Order = Pick<Drive, 'move' | 'cover' | 'pinned' | 'ease'>;
 
 export interface Man {
   /** Which of the squad, and a number of his own that sets him apart from the others. */
@@ -56,11 +62,12 @@ const near = (from: number, to: number, by: number) => (from < to ? Math.min(to,
 const TAU = Math.PI * 2, turnTo = (from: number, to: number) => { const d = (((to - from) % TAU) + TAU + Math.PI) % TAU - Math.PI; return d; };
 
 /** Places in the formation, in heights of a man: ahead of the squad's middle, and to its right. */
-export const FORMATION: Record<Drive['move'], readonly (readonly [number, number])[]> = {
+export const FORMATION: Record<Drive['move'] | 'close', readonly (readonly [number, number])[]> = {
   march: [[0.75, -0.3], [0.25, 0.34], [-0.3, -0.32], [-0.8, 0.3]],       // two files, staggered
   creep: [[0.55, 0], [0, -0.62], [0, 0.62], [-0.55, 0.12]],              // a diamond
   charge: [[0.3, -0.34], [0.12, 0.42], [-0.08, -1.05], [-0.22, 1.12]],   // a loose line
   hold: [[0.1, -0.34], [0.1, 0.34], [-0.04, -1.02], [-0.04, 1.02]],      // a firing line
+  close: [[0.4, -0.12], [0.02, 0.4], [-0.22, -0.36], [-0.4, 0.14]],
   run: [[0.5, -0.2], [0.05, 0.5], [-0.35, -0.55], [-0.8, 0.15]],
 };
 
@@ -93,17 +100,20 @@ export class Squad {
 
   /** Everybody at once to his place, as when a film is started again. */
   settle(d: Drive) {
-    const order: Order = { move: d.move, cover: d.cover, pinned: d.pinned };
+    const order: Order = { move: d.move, cover: d.cover, pinned: d.pinned, ease: d.ease };
     this.said = JSON.stringify(order); this.last = { ...d };
     for (const m of this.men) {
       const [x, z] = this.place(m, d, d.move);
       Object.assign(m, { x, z, vx: 0, vz: 0, heading: d.heading, order, next: null, rounds: 0, kick: 0, hot: -9, shaken: 0, target: null, fall: m.i < d.men ? 0 : 1, gone: m.i >= d.men, pin: d.pinned ? 1 : 0 });
       m.tactic = this.decide(m, d, 0); m.stance = this.stanceFor(m); m.walk = m.tactic === 'march' ? 1 : 0; m.run = m.tactic === 'charge' || m.tactic === 'run' ? 1 : 0;
-      m.stoop = m.order.move === 'creep' ? 1 : 0; m.aim = m.walk || m.run ? 0 : 1;
+      m.stoop = m.order.move === 'creep' ? 1 : 0; m.aim = m.walk || m.run || (order.ease && m.stance === STAND) ? 0 : 1;
     }
   }
+  /** The ground was counted anew under its feet: nobody has moved. */
+  rebase() { this.last = null; this.kept = true; }
+  private kept = false;
   private place(m: Man, d: Drive, move: Drive['move']): [number, number] {
-    const spots = FORMATION[move], [a, r] = spots[m.i % spots.length], row = Math.floor(m.i / spots.length) * 1.7, c = Math.cos(d.heading), s = Math.sin(d.heading);
+    const spots = FORMATION[d.close && move === 'hold' ? 'close' : move], [a, r] = spots[m.i % spots.length], row = Math.floor(m.i / spots.length) * 1.7, way = d.heading + (spots === FORMATION.close ? (this.seed % 63) / 10 : 0), c = Math.cos(way), s = Math.sin(way);   // no two knots alike
     const loose = (m.own - 0.5) * 0.12, ahead = (a - row + loose) * this.tall, right = (r + loose) * this.tall;
     return [d.x + c * ahead - s * right, d.z + s * ahead + c * right];
   }
@@ -125,14 +135,15 @@ export class Squad {
       case 'suppressed': return m.order.cover >= LIE_BELOW ? LOW : PRONE;
       case 'down': return m.stance;
       case 'combat': return m.order.cover > 0 ? behind : Math.max(STAND, Math.round(m.stance));   // he fires as he is
-      default: return behind;
+      default: return m.order.ease && m.i % 4 !== 1 ? STAND : behind;
     }
   }
 
   update(dt: number, d: Drive) {
     this.now += dt;
+    if (this.kept) { this.kept = false; this.last = { ...d }; }
     if (!this.last || Math.hypot(d.x - this.last.x, d.z - this.last.z) > this.tall * 6) { this.settle(d); return; }
-    const order: Order = { move: d.move, cover: d.cover, pinned: d.pinned }, key = JSON.stringify(order);
+    const order: Order = { move: d.move, cover: d.cover, pinned: d.pinned, ease: d.ease }, key = JSON.stringify(order);
     if (key !== this.said) { this.said = key; for (const m of this.men) m.next = { at: this.now + this.delay(), order }; }
     const vx = dt > 0 ? (d.x - this.last.x) / dt : 0, vz = dt > 0 ? (d.z - this.last.z) / dt : 0; this.last = { ...d };
     for (const m of this.men) this.step(m, dt, d, vx, vz);
@@ -156,7 +167,7 @@ export class Squad {
     const moving = pace > 0.06, run = (m.tactic === 'charge' || m.tactic === 'run') && moving;
     m.walk = near(m.walk, moving ? 1 : 0, dt / 0.25); m.run = near(m.run, run ? 1 : 0, dt / 0.35); m.stoop = near(m.stoop, going && (m.order.move === 'creep' || m.shaken > now) ? 1 : 0, dt / 0.4);
     // a longer stride, and more of them, the faster he goes: the feet cover just the ground that he does
-    m.stride += ((m.run > 0.5 ? 1.05 + 0.3 * Math.min(2, pace) : 0.42 + 0.3 * Math.min(1, pace)) - m.stride) * grip; m.phase = (((m.phase + ((pace * dt) / m.stride) * (Math.cos(turnTo(m.heading, Math.atan2(m.vz, m.vx))) < -0.3 ? -1 : 1)) % 1) + 1) % 1;   // or backwards, if he steps back
+    m.stride += ((m.run > 0.5 ? 1.05 + 0.3 * Math.min(2, pace) : 0.42 + 0.3 * Math.min(1, pace)) - m.stride) * grip; m.phase = (((m.phase + Math.min(MOST * dt, (pace * dt) / m.stride) * (Math.cos(turnTo(m.heading, Math.atan2(m.vz, m.vx))) < -0.3 ? -1 : 1)) % 1) + 1) % 1;   // or backwards, if he steps back
 
     // ways to look: where he goes, whom he fires at, or his own part of the front
     const sector = (m.i % 4 < 2 ? 0.1 : 0.32) * (m.i % 2 ? 1 : -1), want = moving && m.hot < now && squad > 0.01 * T ? Math.atan2(m.vz, m.vx) : m.target !== null && m.hot > now ? m.target : d.heading + (going ? 0 : sector);
@@ -165,7 +176,7 @@ export class Squad {
     if (m.tactic === 'combat' || m.tactic === 'charge' || m.tactic === 'suppressed') m.lookTo = 0;
     m.look += (m.lookTo - m.look) * (1 - Math.exp(-dt * 3.4));
 
-    m.aim = near(m.aim, going && (m.hot < now || m.tactic === 'charge') ? 0 : 1, dt / 0.3);   // a charging man fires from the hip
+    m.aim = near(m.aim, (going && (m.hot < now || m.tactic === 'charge')) || (m.tactic === 'alert' && m.order.ease && goal === STAND) ? 0 : 1, dt / 0.3);   // a charging man fires from the hip
     m.pin = near(m.pin, m.tactic === 'suppressed' ? 1 : 0, dt / (m.pin > 0.5 && m.tactic !== 'suppressed' ? 0.6 : 0.28));
     m.fall = near(m.fall, m.tactic === 'down' ? 1 : 0, dt / 0.7);
     m.breath += dt * (1.5 + m.run * 3 + m.pin * 2.2);

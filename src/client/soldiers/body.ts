@@ -54,15 +54,15 @@ class Tailor {
   }
 }
 
-/** `fine`: 0 seen from close by, 1 further off, 2 a few points on the screen. */
-export function* soldier(fine: 0 | 1 | 2): Generator<void, THREE.BufferGeometry> {
-  const t = new Tailor([12, 7, 5][fine]), near = fine === 0, far = fine === 2, H = BIND.hip[2], hip = BIND.hip[1], knee = hip - BIND.thigh;
+/** `fine`: 0 seen from close by, 1 further off, 2 small, 3 a few points on the screen. */
+export function* soldier(fine: 0 | 1 | 2 | 3): Generator<void, THREE.BufferGeometry> {
+  const t = new Tailor([12, 7, 5, 4][fine]), near = fine === 0, far = fine >= 2, dot = fine === 3, H = BIND.hip[2], hip = BIND.hip[1], knee = hip - BIND.thigh;
   // trunk
   t.sleeve([[0.455, 0, 0, 0.05, 0.062, B.hips], [0.485, 0, 0, 0.068, 0.088, B.hips], [0.53, 0, 0, 0.071, 0.092, B.hips], [0.58, 0.003, 0, 0.063, 0.082, B.hips, B.waist, 0.5], [0.635, 0.004, 0, 0.066, 0.084, B.waist],
     [0.69, 0.004, 0, 0.073, 0.095, B.waist, B.chest, 0.5], [0.75, 0.002, 0, 0.074, 0.105, B.chest], [0.795, -0.004, 0, 0.062, 0.1, B.chest], [0.825, -0.004, 0, 0.042, 0.06, B.chest], [0.842, 0, 0, 0.034, 0.036, B.chest, B.head, 0.4]], 'cloth');
   if (!far) t.sleeve([[0.822, 0, 0, 0.034, 0.036, B.chest], [0.85, 0.004, 0, 0.03, 0.031, B.chest, B.head, 0.5], [0.875, 0.008, 0, 0.032, 0.032, B.head]], 'skin');
   // armour vest over it, belt, pouches, pack
-  t.sleeve([[0.612, 0.004, 0, 0.077, 0.095, B.waist], [0.66, 0.004, 0, 0.084, 0.1, B.waist, B.chest, 0.3], [0.72, 0.004, 0, 0.089, 0.107, B.chest], [0.77, 0.001, 0, 0.082, 0.1, B.chest], [0.807, -0.003, 0, 0.062, 0.076, B.chest]], 'web');
+  if (!dot) t.sleeve([[0.612, 0.004, 0, 0.077, 0.095, B.waist], [0.66, 0.004, 0, 0.084, 0.1, B.waist, B.chest, 0.3], [0.72, 0.004, 0, 0.089, 0.107, B.chest], [0.77, 0.001, 0, 0.082, 0.1, B.chest], [0.807, -0.003, 0, 0.062, 0.076, B.chest]], 'web');
   if (!far) {
     t.sleeve([[0.538, 0, 0, 0.078, 0.099, B.hips], [0.566, 0, 0, 0.076, 0.096, B.hips]], 'leather');
     for (const z of [-0.056, 0, 0.056]) { t.box([0.09, 0.655, z], [0.03, 0.068, 0.046], 'web', B.waist); if (near) t.box([0.093, 0.682, z], [0.03, 0.02, 0.048], 'tube', B.waist); }
@@ -79,7 +79,7 @@ export function* soldier(fine: 0 | 1 | 2): Generator<void, THREE.BufferGeometry>
     t.sleeve([on(-0.045, 0.034, 0.03, B.chest, arm, 0.2), on(-0.015, 0.047, 0.043, B.chest, arm, 0.55), on(0.03, 0.044, 0.041, arm), on(0.08, 0.037, 0.036, arm), on(U - 0.03, 0.033, 0.032, arm), on(U, 0.034, 0.032, arm, fore, 0.5), on(U + 0.03, 0.032, 0.03, fore), on(U + 0.07, 0.03, 0.028, fore), on(U + 0.118, 0.023, 0.022, fore)], 'cloth');
     // the nation's colour round the arm
     t.sleeve(far ? [on(0.0, 0.054, 0.052, arm), on(0.085, 0.047, 0.045, arm)] : [on(0.022, 0.049, 0.0455, arm), on(0.062, 0.0435, 0.042, arm)], 'helmet');   // broader from afar, or it would be lost
-    t.sleeve([on(U + 0.112, 0.018, 0.016, fore), on(U + 0.135, 0.023, 0.017, fore), on(U + 0.162, 0.026, 0.019, fore), on(U + 0.183, 0.02, 0.016, fore)], 'skin');
+    if (!dot) t.sleeve([on(U + 0.112, 0.018, 0.016, fore), on(U + 0.135, 0.023, 0.017, fore), on(U + 0.162, 0.026, 0.019, fore), on(U + 0.183, 0.02, 0.016, fore)], 'skin');
     if (near) { t.sleeve([on(U + 0.099, 0.0265, 0.0255, fore), on(U + 0.116, 0.026, 0.025, fore)], 'web'); const w = on(U + 0.15, 0, 0, fore); t.bar([0.02, w[0] + 0.012, w[2] - 0.006 * s], [0.032, w[0] - 0.02, w[2] - 0.012 * s], 0.0075, 0.006, 'skin', fore, 6); }
     // legs
     const z = H * s, leg = (y: number, tx: number, tz: number, a: number, b?: number, w?: number, x = 0): Ring => [y, x, z, tx, tz, a, b, w];
@@ -87,7 +87,7 @@ export function* soldier(fine: 0 | 1 | 2): Generator<void, THREE.BufferGeometry>
     if (!far) t.box([0.036, knee - 0.002, z], [0.026, 0.066, 0.056], 'rubber', shin, [0, 0, 0], 0.42);
     if (near) t.box([0.004, 0.42, z + 0.054 * s], [0.055, 0.075, 0.022], 'web', thigh);
     // boots
-    t.sleeve([leg(0.135, 0.033, 0.031, shin), leg(0.09, 0.03, 0.028, shin), leg(0.055, 0.032, 0.028, shin, foot, 0.7), leg(0.03, 0.034, 0.028, foot)], 'boots');
+    if (!dot) t.sleeve([leg(0.135, 0.033, 0.031, shin), leg(0.09, 0.03, 0.028, shin), leg(0.055, 0.032, 0.028, shin, foot, 0.7), leg(0.03, 0.034, 0.028, foot)], 'boots');
     t.box([0.032, 0.021, z], [0.142, 0.036, 0.055], 'boots', foot, [0, 0, 0], 0.48); if (!far) { t.box([0.032, 0.006, z], [0.148, 0.012, 0.058], 'rubber', foot, [0, 0, 0], 0.2); t.ball([0.035, 0.04, z], [0.045, 0.024, 0.026], 'boots', foot, 0, Math.PI / 2); }
   }
   yield;
@@ -100,8 +100,8 @@ export function* soldier(fine: 0 | 1 | 2): Generator<void, THREE.BufferGeometry>
   t.ball([-0.004, h + 0.022, 0], far ? [0.08, 0.076, 0.072] : [0.069, 0.065, 0.06], 'helmet', B.head, 0, 1.62, 1, (v) => { if (v.y < 0.35 && v.x < 0.4) v.y -= 0.24 * Math.min(1, (0.35 - v.y) / 0.35) * Math.min(1, (0.4 - v.x) / 0.5); });
   if (!far) { t.ball([-0.004, h + 0.02, 0], [0.0725, 0.05, 0.063], 'web', B.head, 1.36, 1.6, 0, (v) => { if (v.x < 0.4) v.y -= 0.31 * Math.min(1, (0.4 - v.x) / 0.5); }); t.box([0.067, h + 0.05, 0], [0.014, 0.022, 0.024], 'rubber', B.head, [0, 0, 0.35]); if (near) for (const s of [-1, 1]) t.box([-0.004, h + 0.03, 0.062 * s], [0.045, 0.012, 0.008], 'rubber', B.head); }
   // rifle: its grip at the origin
-  const R = B.rifle; t.box([0.03, 0.013, 0], [0.13, 0.03, 0.019], 'rifle', R); t.box([0.15, 0.014, 0], [0.12, 0.026, 0.023], 'rifle', R); t.bar([0.2, 0.014, 0], [0.33, 0.014, 0], 0.0058, 0.0052, 'gun', R, near ? 8 : 5);
-  t.box([-0.11, 0.004, 0], [0.09, 0.036, 0.017], 'rifle', R, [0, 0, 0.09]); t.box([0.045, -0.034, 0], [0.026, 0.07, 0.014], 'rubber', R, [0, 0, 0.18]);
+  const R = B.rifle; if (dot) t.box([0.08, 0.01, 0], [0.44, 0.034, 0.024], 'rifle', R); else { t.box([0.03, 0.013, 0], [0.13, 0.03, 0.019], 'rifle', R); t.box([0.15, 0.014, 0], [0.12, 0.026, 0.023], 'rifle', R); t.bar([0.2, 0.014, 0], [0.33, 0.014, 0], 0.0058, 0.0052, 'gun', R, near ? 8 : 5);
+  t.box([-0.11, 0.004, 0], [0.09, 0.036, 0.017], 'rifle', R, [0, 0, 0.09]); t.box([0.045, -0.034, 0], [0.026, 0.07, 0.014], 'rubber', R, [0, 0, 0.18]); }
   if (!far) {
     t.bar([0.322, 0.014, 0], [0.35, 0.014, 0], 0.0085, 0.0085, 'rifle', R, 6); t.bar([-0.075, 0.014, 0], [-0.03, 0.014, 0], 0.0085, 0.0085, 'gun', R, 6); t.box([-0.007, -0.022, 0], [0.019, 0.05, 0.014], 'rubber', R, [0, 0, -0.3]);
     t.bar([0.005, 0.043, 0], [0.065, 0.043, 0], 0.012, 0.0135, 'rifle', R); t.box([0.034, 0.031, 0], [0.02, 0.012, 0.012], 'gun', R); if (near) { t.bar([0.0645, 0.043, 0], [0.0665, 0.043, 0], 0.0105, 0.0105, 'glass', R); t.box([0.196, 0.034, 0], [0.008, 0.022, 0.006], 'gun', R); t.box([0.15, 0.014, 0.0145], [0.06, 0.012, 0.01], 'gun', R); }

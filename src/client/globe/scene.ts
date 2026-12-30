@@ -37,6 +37,7 @@ import { Air } from './air';
 import { farthest, Space } from './space';
 import { loadRelief, rise, Terrain } from './terrain';
 import { layOn, onFoot, slopeUnder } from '../lie';
+import { Garrison } from '../soldiers/garrison';
 import { ease, rolled, Steer } from '../steer';
 import { C, piece, plot, roomUnder, groundUnder } from './look';
 import { daylight, skyOver } from './finish';
@@ -65,9 +66,11 @@ const LIFT = 1.0009, POOL = 0.0003;
 const SIZES = [1, 0.9, 0.8, 0.72, 0.64, 0.56, 0.5, 0.44];
 /** Units are drawn this much larger than the layout grid unit, so they can be told apart from orbit. */
 const MODEL = UNIT_SIZE * 1.8;
+/** Height of a soldier. */
+const TALL = MODEL * 0.58;
 
 export interface Move { ids: string[]; from: number; to: number; owner: string; type: UnitType; count: number }
-interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number; type: UnitType; ground: boolean }
+interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number; type: UnitType; ground: boolean; owner: string; squad?: string; under?: boolean }
 const EAST = new THREE.Vector3(1, 0, 0);
 interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Object3D; glow: THREE.SpriteMaterial; color: number; done: () => void }
 interface Flyer extends Flight { obj: THREE.Object3D; tile: number; puff: number }
@@ -107,6 +110,8 @@ export class GlobeScene {
   private radarRigs: RadarRig[] = [];
   private facKey = '';
   private movers: Mover[] = [];
+  /** The infantry: every man on his own. */
+  readonly garrison = new Garrison(rise); private marches = 0;
   private alert: Record<string, number> = {};
   private flyers: Flyer[] = [];
   private shots: Shot[] = [];
@@ -356,7 +361,7 @@ export class GlobeScene {
     this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshLambertMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
     this.scene.add(this.clouds);
     this.scene.add(this.space.group);
-    this.scene.add(this.units, this.facilities, this.overhead, this.fx.group);
+    this.scene.add(this.units, this.garrison.bodies.group, this.facilities, this.overhead, this.fx.group);
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -725,7 +730,7 @@ export class GlobeScene {
     this.unitsDirty = false;
     for (const c of [...this.units.children]) this.units.remove(c);
     for (const m of this.movers) this.units.add(m.obj);   // still on their way
-    this.flyers = []; this.bobbers = []; this.afloat = []; this.put.clear();
+    this.flyers = []; this.bobbers = []; this.afloat = []; this.put.clear(); this.garrison.resettle();
     const byTile = new Map<number, Map<string, number>>();
     const where = new Map<string, { u: number; v: number; fx: number; fy: number; n: number }>();
     for (const u of Object.values(this.lastUnits)) {
@@ -784,6 +789,7 @@ export class GlobeScene {
         else {
           orient(obj, pos.multiplyScalar(domain === 'sea' ? 1.0007 : 1.0003), fwd);
           if (domain === 'land') settle(obj, u.type, u.half * size);
+          if (u.type === 'infantry') this.garrison.post(t + '|' + u.owner, obj, this.colors[u.owner] ?? '#888', this.faces(u.owner, t), TALL * k * size, this.battleRings.has(t) ? 'fight' : 'rest');
           if (domain === 'sea' && u.type !== 'submarine') this.afloat.push(obj);
           if (domain === 'sea') this.bobbers.push({ obj, base: obj.position.clone(), up, ph: Math.random() * 6.28 });
         }
@@ -792,16 +798,17 @@ export class GlobeScene {
       });
     }
     for (const m of this.movers) if (UNITS[m.type].domain === 'sea' && m.type !== 'submarine') this.afloat.push(m.obj);
-    this.reflect();
+    this.garrison.settled(); this.reflect();
     this.hang();
   }
 
   /** What the sea mirrors: its ships, rigs and fisheries. */
   private reflect() { this.mirror.set([...this.afloat, ...this.facilities.children.filter((o) => o.userData.hit && TILES[o.userData.tile as number]?.kind === 'sea' && !(o as THREE.Sprite).isSprite)]); }
 
+  private faces(owner: string, tile: number) { return facesOf(this.folk[owner] ?? folkOf({ color: this.colors[owner] ?? '' }), owner + tile); }
   private makeUnit(type: UnitType, owner: string, n: number, k: number, tile: number) {
     const g = new THREE.Group(), lie = new THREE.Group(); g.add(lie);   // what tips with the ground (see settle)
-    const m = buildUnit(type, this.colors[owner] ?? '#888', this.gear[type + '|' + owner], facesOf(this.folk[owner] ?? folkOf({ color: this.colors[owner] ?? '' }), owner + tile));
+    const m = type === 'infantry' ? new THREE.Group() : buildUnit(type, this.colors[owner] ?? '#888', this.gear[type + '|' + owner], this.faces(owner, tile));   // infantry: see garrison
     m.scale.setScalar(MODEL * k);
     lie.add(m);
     if (UNITS[type].domain === 'land') { const l = poolOfLight(this.colors[owner] ?? '#888', MODEL * k * UNIT_LENGTH[type] * 0.8); l.position.y = MODEL * 0.01; lie.add(l); }
@@ -809,7 +816,7 @@ export class GlobeScene {
     if (n > 1) {
       const b = badge(n, this.colors[owner] ?? '#888');
       b.scale.setScalar(UNIT_SIZE * 0.85 * k);
-      b.position.set(MODEL * 0.3 * k * UNIT_LENGTH[type], MODEL * 0.7 * k, 0);
+      b.position.set(MODEL * (type === 'infantry' ? 0.5 : 0.3) * k * UNIT_LENGTH[type], MODEL * 0.7 * k, 0);
       g.add(b);
     }
     return g;
@@ -822,7 +829,7 @@ export class GlobeScene {
       const a = tileVec(mv.from), b = tileVec(mv.to);
       const ang = a.angleTo(b);
       const lift = air ? 0.02 + ang * 0.35 : UNITS[mv.type].domain === 'sea' ? 0.0004 : 0.002 + ang * 0.05;
-      const dur = Math.min(3.2, 1.1 + ang * 9);
+      const dur = mv.type === 'infantry' ? Math.min(4.5, 1.4 + ang * 13) : Math.min(3.2, 1.1 + ang * 9);
       // over land it drives along the ground; only a way across water is taken in an arc
       const ground = UNITS[mv.type].domain === 'land' && Array.from({ length: 9 }, (_, i) => pickTile(...vecToMap(arcPoint(a, b, (i + 0.5) / 9, 0)))).every((x) => x !== null && TILES[x].kind === 'land');
       const obj = this.makeUnit(mv.type, mv.owner, mv.count, UNITS[mv.type].domain === 'sea' ? AT_SEA : 1, mv.to);
@@ -835,7 +842,7 @@ export class GlobeScene {
       trail.computeLineDistances();
       this.scene.add(trail);
       for (const id of mv.ids) this.moving.add(id);
-      this.movers.push({ obj, a, b, lift, t: 0, dur, ids: mv.ids, trail, air, to: mv.to, type: mv.type, ground });
+      this.movers.push({ obj, a, b, lift, t: 0, dur, ids: mv.ids, trail, air, to: mv.to, type: mv.type, ground, squad: mv.type === 'infantry' ? '>' + ++this.marches : undefined, owner: mv.owner });
     }
     if (moves.length) this.unitsDirty = true;
   }
@@ -880,7 +887,7 @@ export class GlobeScene {
   private lit = { to: new THREE.Vector3(), sun: new THREE.Color(), sky: new THREE.Color() };
   private daylight() { const o = this.lit; o.to.copy(this.sunward); o.sun.copy(this.key.color).multiplyScalar(this.key.intensity / Math.PI); o.sky.copy(this.sky.color).multiplyScalar(this.sky.intensity / Math.PI + 0.1); return o; }
   /** Units destroyed on a tile. */
-  boom(t: number, k = 1) { this.fx.explode(tileVec(t, 1.001), k, TILES[t].kind === 'sea'); }
+  boom(t: number, k = 1) { this.garrison.shock(tileVec(t, 1.001), 0.03); this.fx.explode(tileVec(t, 1.001), k, TILES[t].kind === 'sea'); }
   /** A nuclear explosion: fireball after fireball, and a pale ring for the pulse. */
   nuke(t: number) {
     const p = tileVec(t, 1.001);
@@ -1015,7 +1022,8 @@ export class GlobeScene {
     await new Promise<void>((r) => { const t = setTimeout(r, 250); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); });
     while (this.job && !stop()) { const job = this.job; await steps((function* () { yield* job; })(), 8, () => this.gone || this.job !== job); if (this.job === job) this.job = null; }
     if (stop()) return;
-    this.rebuildUnits(); await breathe(); if (stop()) return;
+    await this.garrison.bodies.loaded; if (stop()) return;
+    this.rebuildUnits(); this.garrison.bodies.prepare(Object.values(this.colors)[0] ?? '#888'); await breathe(); if (stop()) return;
     const r = this.renderer, dist = this.camera.position.length();
     this.updateView(dist); this.follow(dist);
     this.space.ready(r); await breathe(); if (stop()) return;
@@ -1084,11 +1092,13 @@ export class GlobeScene {
       if (m.ground) p.setLength(1.0004 + rise(p));
       orient(m.obj, p, e > 0.995 && m.ground ? m.b.clone().sub(m.a) : ahead.sub(p));
       if (m.ground) settle(m.obj, m.type, MODEL * UNIT_LENGTH[m.type] * 0.52);
+      if (m.squad && !m.under) { m.under = true; this.garrison.post(m.squad, m.obj, this.colors[m.owner] ?? '#888', this.faces(m.owner, m.to), TALL, m.ground ? 'run' : 'lifted'); }
       (m.trail.material as THREE.LineDashedMaterial).opacity = 0.9 * (1 - Math.max(0, m.t - 0.6) / 0.4);
       if (Math.random() < dt * 8) this.fx.smoke(p, 0.25);
       if (m.t >= 1) {
         this.units.remove(m.obj);
         this.scene.remove(m.trail); m.trail.geometry.dispose();
+        if (m.squad) this.garrison.arrive(m.squad, m.to + '|' + m.owner);
         for (const id of m.ids) this.moving.delete(id);
         this.movers.splice(i, 1);
         this.fx.shockwave(m.b, 0.04, 0.6, 0xaad4ff);
@@ -1096,6 +1106,7 @@ export class GlobeScene {
       }
     }
     if (this.unitsDirty) this.rebuildUnits();
+    this.garrison.update(dt, this.view, this.renderer.domElement.height);
 
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const sh = this.shots[i];
@@ -1165,7 +1176,7 @@ export class GlobeScene {
     this.unwatchContext();
     this.ro.disconnect();
     this.controls.dispose(); this.steer.dispose();
-    this.volley.dispose();
+    this.volley.dispose(); this.garrison.dispose();
     this.mirror.dispose(); this.glow.dispose(); this.space.dispose(); this.frost.dispose(); this.fx.dispose();
     this.renderer.dispose();
     // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever
