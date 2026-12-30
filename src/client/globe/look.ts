@@ -50,7 +50,7 @@ const owned = new Map<string, THREE.MeshStandardMaterial>(), washed = new Map<st
 /** Both sides are drawn: flags, rails and thin plates are single sheets, more so in the lighter models for a distance. */
 const finish = (color: THREE.Color, mark?: THREE.Color, own?: THREE.Color, folk?: THREE.Color[]) => { const m = armour(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), mark, own, folk); m.color.copy(color); return m; };
 /** Markings in the owner's colour: dull military paint, not plastic. */
-const livery = (color: string) => new THREE.Color(color).lerp(new THREE.Color(0x5a5650), 0.18).multiplyScalar(0.5);
+export const livery = (color: string) => new THREE.Color(color).lerp(new THREE.Color(0x5a5650), 0.18).multiplyScalar(0.5);
 export function miniOwn(color: string) {
   let m = owned.get(color);
   if (!m) { m = finish(livery(color)); owned.set(color, m); }

@@ -14,7 +14,7 @@ export type Part = 'body' | 'rubber' | 'track' | 'gun' | 'glass' | 'deck' | 'hul
   | 'hair' | 'eye' | 'rifle' | 'tube' | 'web' | 'leather' | 'tablet' | 'peak';
 
 /** Colour, roughness and how metallic: service paint, bare steel, rubber, glass. */
-const PAINT: Record<Part, [number, number, number]> = {
+export const PAINT: Record<Part, [number, number, number]> = {
   body: [0x6b7050, 0.62, 0.35], rubber: [0x2a2b2c, 0.92, 0], track: [0x4a4744, 0.55, 0.75], gun: [0x555b5f, 0.38, 0.85], glass: [0x22333d, 0.07, 0.7],
   deck: [0x666a69, 0.85, 0.15], hull: [0x8b979f, 0.45, 0.55], antifoul: [0x6d3027, 0.7, 0.2], boot: [0x24282c, 0.5, 0.4], super: [0x9aa5ac, 0.42, 0.6], white: [0xb9bdb6, 0.5, 0.35],
   solar: [0x1d2f5c, 0.15, 0.7], gold: [0xd0a548, 0.28, 0.95], helmet: [0x4f5638, 0.8, 0.05], boots: [0x3a2f26, 0.85, 0], under: [0xa3adb3, 0.42, 0.55], nozzle: [0x4a4642, 0.32, 0.95], fire: [0x4a3a30, LAMP.fire, 0.9], window: [0x22333d, LAMP.warm, 0.3],
@@ -23,7 +23,7 @@ const PAINT: Record<Part, [number, number, number]> = {
 };
 
 /** What each part is made of, and how many squares of that surface go to one length of the model. */
-const MADE: Record<Part, [Skin, number]> = {
+export const MADE: Record<Part, [Skin, number]> = {
   body: ['plate', 1.9], rubber: ['tread', 1.6], track: ['tread', 1.6], gun: ['paint', 3], glass: ['paint', 0], deck: ['deck', 3.2], hull: ['hull', 2.6], antifoul: ['hull', 2.6], boot: ['hull', 2.6],
   super: ['plate', 2.6], white: ['airframe', 2.2], solar: ['concrete', 3.5], gold: ['paint', 2], helmet: ['cloth', 3], boots: ['paint', 2], under: ['airframe', 1.7], nozzle: ['ribbed', 4], fire: ['paint', 0], window: ['paint', 0],
   stone: ['ashlar', 5], slate: ['tile', 7], brick: ['brick', 9], shell: ['tile', 6], cloth: ['cloth', 3.2], skin: ['paint', 1],

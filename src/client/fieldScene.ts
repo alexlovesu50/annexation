@@ -127,7 +127,7 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   };
   // what the caller puts on the field right away is built along with the ground
   Promise.resolve().then(() => built(renderer, scene, camera, true, () => gone)).then(() => { if (!gone) loop(); });
-  if (import.meta.env.DEV) (window as unknown as { __bf: unknown }).__bf = { atmo, scene, renderer, camera };
+  if (import.meta.env.DEV) (window as unknown as { __bf: unknown }).__bf = { atmo, scene, renderer, camera, controls };
   return {
     scene, camera, controls, renderer, atmo, size, heightAt, sea: water.level, setConditions, toWorld, pick, setMap,
     onFrame: (fn) => frames.push(fn),

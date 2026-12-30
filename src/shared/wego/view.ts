@@ -1,7 +1,7 @@
 // Fog of war on the wire: what one side of a WEGO battle may know (realism v2 §3.3).
 // The server sends each player this view instead of the full battle, so hidden enemies,
 // their orders, pending fire missions and the random seed never reach the other client.
-import type { WBattle, WSide, WUnit } from './sim';
+import type { Speed, WBattle, WSide, WUnit } from './sim';
 
 /** Enemy ids this side knows about: in sight now, or seen at some point of the last round. */
 export function knownEnemies(w: WBattle, side: WSide): Set<string> {
@@ -29,6 +29,7 @@ export function wegoView(w: WBattle, side: WSide | null): WBattle {
     const last = w.seen?.[side]?.[id];                     // out of sight now: stop the replay where it was last seen
     track[id] = last === undefined ? tr.slice(0, 3) : tr.slice(0, (Math.min(last, tr.length / 3 - 1) + 1) * 3);
   }
+  const lost = (id: string, s: number) => u(w, id)?.side !== side && !now.has(id) && s > (w.seen?.[side]?.[id] ?? -1);   // how it moved after it went out of sight
   const hid = (id?: string) => !!id && hidden.has(id);
   return {
     ...w,
@@ -37,7 +38,7 @@ export function wegoView(w: WBattle, side: WSide | null): WBattle {
     ...(w.report ? { report: { [side]: w.report[side] } } : {}), ...(w.hunt ? { hunt: { [side]: w.hunt[side] } } : {}),
     units, track,
     events: w.events
-      .filter((e) => !(e.k !== 'fire' && hid(e.b)) && !hid(e.a))     // what happened to unseen enemies stays unknown
+      .filter((e) => !(e.k !== 'fire' && hid(e.b)) && !hid(e.a) && !(e.k === 'pace' && lost(e.a!, e.s)))     // what happened to unseen enemies stays unknown
       .map((e) => (hid(e.b) ? { ...e, b: undefined } : e)),          // fire into the unknown: no target shown
     orders: { A: side === 'A' ? w.orders.A : {}, D: side === 'D' ? w.orders.D : {} },
     pending: w.pending.filter((p) => p.side === side),
@@ -65,6 +66,14 @@ const u = (w: WBattle, id: string) => w.units.find((x) => x.id === id)!;
 /** An enemy unit as seen from outside: no orders, path, reload or ambush state. */
 function scrub(x: WUnit): WUnit {
   return { ...x, order: { k: 'hold' }, path: undefined, pathKey: undefined, cd: 0, ambush: false, msl: undefined, lock: undefined, post: undefined, moving: x.moving, supp: Math.round(x.supp * 2) / 2 };
+}
+
+/** How a unit moves at step `t` of the replayed round. Battles kept from before it was noted: judged by its way. */
+export function paceOf(w: WBattle, u: WUnit, t: number): Speed | null {
+  let at: Speed | null = null, told = false;
+  for (const e of w.events) if (e.k === 'pace') { told = true; if (e.a === u.id && e.s <= t) at = e.pace ?? null; }
+  if (told) return at;
+  const q = w.track[u.id], i = Math.floor(t) * 3; return q && i >= 0 && i + 4 < q.length && Math.hypot(q[i + 3] - q[i], q[i + 4] - q[i + 1]) > 3 ? 'normal' : null;
 }
 
 /** A unit's strength and state at step `t` of the replayed round (the stored unit is the end-of-round result). */

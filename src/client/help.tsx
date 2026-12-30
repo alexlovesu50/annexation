@@ -41,7 +41,7 @@ export const HELP = {
   move: 'Move at normal speed along the best path (M).',
   fast: 'Move as fast as possible. Units cannot fire while moving fast and are easy to spot (F).',
   careful: 'Move slowly, using cover. Harder to spot, sees further, can stop to fire (C).',
-  assault: 'Advance on the enemy, stopping to fire whenever the weapon is ready (A).',
+  assault: 'Advance on the enemy, stopping to fire. Infantry that sees an enemy within 500 m charges: 1.5× as fast and hit 40% less often, but its own fire on the run is half as accurate (A).',
   overwatch: 'Hold and watch an arc. The first enemy that enters it is fired on with an ambush bonus (O).',
   hold: 'Stay in place and fire at anything in range (H).',
   dig: 'Dig in where the unit stands. Each round of digging adds protection (up to 3 levels) (D).',

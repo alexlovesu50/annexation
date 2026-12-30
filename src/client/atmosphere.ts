@@ -48,6 +48,8 @@ export class Atmosphere {
   private composer: EffectComposer;
   private glow = new Glow();
   private ao: GTAOPass;
+  /** Everything is drawn with this once more for the shade in corners and the depth that smoke needs. */
+  get normals(): THREE.Material { return (this.ao as unknown as { normalMaterial: THREE.Material }).normalMaterial; }
   private shafts = new Shafts();
   private air: Air = { light: this.sun, mist: 0, gaps: 0, flash: 0, fires: null };
   private grade: Grade = { low: [0, 0, 0], high: [0, 0, 0], mix: [0, 0, 0] };

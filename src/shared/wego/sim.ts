@@ -12,7 +12,8 @@ export const STEP_S = ROUND_S / STEPS;
 export const MAX_ROUNDS = 8;
 
 export type WSide = 'A' | 'D';
-export type Speed = 'fast' | 'normal' | 'careful';
+/** `charge`: how infantry on an assault covers the last stretch; not a speed to be ordered. */
+export type Speed = 'fast' | 'normal' | 'careful' | 'charge';
 export type Order =
   | { k: 'hold'; alt?: Level }          // in the air: patrol here
   | { k: 'dig' }
@@ -59,11 +60,12 @@ export interface WAir { id: string; owner: string; side: WSide; type: UnitType; 
 
 export interface WEvent {
   s: number;                     // step in the round
-  k: 'fire' | 'hit' | 'miss' | 'loss' | 'kill' | 'pinned' | 'rout' | 'gone' | 'impact' | 'blast' | 'smoke' | 'strike' | 'shotdown' | 'launch' | 'bombs' | 'flares';
+  k: 'fire' | 'hit' | 'miss' | 'loss' | 'kill' | 'pinned' | 'rout' | 'gone' | 'impact' | 'blast' | 'smoke' | 'strike' | 'shotdown' | 'launch' | 'bombs' | 'flares' | 'pace';
   r?: number;                    // blast radius in metres ('blast', 'strike')
   a?: string; b?: string; x?: number; y?: number;
   n?: number;                    // strength lost at once, when more than one
   until?: number;                // step at which a missile arrives ('launch')
+  pace?: Speed | null;           // how `a` moves from here on ('pace')
 }
 
 export interface WBattle {
@@ -248,7 +250,7 @@ export function lineOfSight(f: Battlefield, smokes: WBattle['smokes'], ax: numbe
   }
   return true;
 }
-const MOVE_SEEN: Record<Speed, number> = { fast: 1, normal: 0.9, careful: 0.7 };
+const MOVE_SEEN: Record<Speed, number> = { fast: 1, normal: 0.9, careful: 0.7, charge: 1 };
 /** Closer than this nobody stays hidden, unless something stands between them (submarines excepted). */
 const CLOSE = 350;
 /** Every round without a trace of the enemy, the search gets more thorough: units see this much farther. */
@@ -445,7 +447,7 @@ function shoot(b: WBattle, f: Battlefield, u: WUnit, e: WUnit, s: number, blind 
   const cov = protection(f, e) * (high ? 0.7 : 1);
   const firstShot = u.ambush && u.order.k === 'overwatch' ? 1.3 : 1; // a prepared ambush
   // cover already hides the target from spotting; once seen it only partly protects
-  const p = aim(w, r, stat(e).size) * (1 - cov * 0.7) * (u.moving ? (stat(u).naval ? 0.8 : 0.5) : 1) * (e.moving ? 0.8 : 1)
+  const p = aim(w, r, stat(e).size) * (1 - cov * 0.7) * (u.moving ? (stat(u).naval ? 0.8 : 0.5) : 1) * (e.moving === 'charge' ? CHARGE.dodge : e.moving ? 0.8 : 1)
     * (1 - u.supp * 0.5) * firstShot * (high ? 1.15 : 1) * (u.state === 'pinned' ? 0.4 : 1) * (0.4 + 0.2 * u.str) * (blind ? 0.3 : 1)
     * (dc ? depthCharge(r) : 1);
   u.ambush = false; u.reveal = 6; u.cd = w.rof;
@@ -539,7 +541,11 @@ function airStrikes(b: WBattle, f: Battlefield, s: number) {
 }
 
 // ---------- movement ----------
-const SPEED_MULT: Record<Speed, number> = { fast: 1, normal: 0.75, careful: 0.55 };
+const SPEED_MULT: Record<Speed, number> = { fast: 1, normal: 0.75, careful: 0.55, charge: 0.75 * 1.5 };
+/** Infantry on an assault charges when it sees an enemy within this many metres: half as fast again as it marches, bent
+ *  low and harder to hit (`dodge`), without halting for its shots, which are as poor as anybody's on the move. Close to
+ *  the enemy it stops and fires; under heavy fire (`nerve`) the charge ends and it goes on in bounds. */
+export const CHARGE = { from: 500, to: 150, dodge: 0.6, nerve: 0.7 } as const;
 function destination(b: WBattle, f: Battlefield, u: WUnit): { to: [number, number]; speed: Speed } | null {
   if (u.state === 'routed' || u.order.k === 'retreat') return { to: edgePoint(f, u.side, u.x, u.y), speed: 'fast' };
   if (u.order.k === 'move') return { to: u.order.to, speed: u.order.speed ?? 'normal' };
@@ -547,7 +553,8 @@ function destination(b: WBattle, f: Battlefield, u: WUnit): { to: [number, numbe
     const w = stat(u).weapon;
     // fire and movement: halt to shoot when the gun is ready, close in while reloading, stop on top of the enemy
     const seen = b.visible[u.side].map((id) => b.units.find((x) => x.id === id)!).filter((e) => present(e) && e.state !== 'routed');
-    if (w && seen.some((e) => dist(u, e) <= (stat(u).naval ? (w.atRange ?? w.range) * 0.7 : stat(u).foot ? 150 : 450))) return null; // vehicles and ships keep a stand-off distance
+    if (w && seen.some((e) => dist(u, e) <= (stat(u).naval ? (w.atRange ?? w.range) * 0.7 : stat(u).foot ? CHARGE.to : 450))) return null; // vehicles and ships keep a stand-off distance
+    if (w && stat(u).foot && u.supp < CHARGE.nerve && seen.some((e) => dist(u, e) <= CHARGE.from)) return { to: u.order.to, speed: 'charge' };
     if (w && u.cd <= 0 && seen.some((e) => dist(u, e) <= w.range)) return null;
     return { to: u.order.to, speed: 'normal' };
   }
@@ -626,7 +633,7 @@ export function runRound(b: WBattle) {
   }
   for (let s = 0; s < STEPS; s++) {
     if (s % 2 === 0) updateSpotting(b, f, s);
-    for (const u of b.units) if (present(u) && u.state !== 'dead') moveStep(b, f, u);
+    for (const u of b.units) if (present(u) && u.state !== 'dead') { const was = s ? u.moving : null; moveStep(b, f, u); if (u.moving !== was) b.events.push({ s, k: 'pace', a: u.id, pace: u.moving }); }
     if (s === 6) for (const m of b.pending.filter((p) => p.round === b.round)) impact(b, f, m, s);
     if (s === 20 || (naval && (s === 8 || s === 32))) airStrikes(b, f, s); // at sea, close to their carriers, aircraft fly three sorties a round
     for (const u of b.units) {

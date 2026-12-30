@@ -12,6 +12,14 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.42 — The charge (2026-12-31)
+- **7.42.0**: Infantry ordered to assault charges over the last stretch.
+  - It starts when it sees an enemy within 500 m and ends 150 m from it, where the men stop and fire.
+  - A charge is 1.5 times as fast as the march, and the men are hit 40% less often than while standing (20% for any other move).
+  - They no longer halt for their shots on the way; like all fire on the move, these are half as accurate.
+  - Heavy fire breaks a charge: from a suppression of 70% on, the unit goes on in bounds as before.
+  - AI nations use it whenever they assault. Attacks by infantry alone succeed somewhat more often; battles with tanks and guns are about as even as before.
+
 ## 7.41 — The long game of spies (2026-12-31)
 - **7.41.0**: Spying is something to prepare, to choose and to guard against, not a single roll of the dice.
   - **Preparation**: an operation can be carried out at once, or prepared first: 15 points likelier to work after one turn, 25 after two (90% at most). It is paid for when preparation begins. The target may notice signs of it, or uncover it before it begins.

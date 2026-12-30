@@ -55,12 +55,12 @@ export function armour(m: THREE.MeshStandardMaterial, mark = new THREE.Color(0),
   m.onBeforeCompile = (s) => {
     s.uniforms.grain = { value: grainMap() }; s.uniforms.skins = { value: skins() }; s.uniforms.mark = { value: mark }; s.uniforms.own = { value: own }; s.uniforms.folk = { value: folk };
     s.vertexShader = vertex(s.vertexShader, ' vSurf2 = surf; vBand = band;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD + '\nvarying vec2 vSurf2; uniform vec3 mark, own; uniform vec3 folk[5]; varying vec4 vBand;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD + `\nvarying vec2 vSurf2; uniform vec3 mark, own; uniform vec3 folk[${folk.length}]; varying vec4 vBand;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 inBand = clamp(vBand.xyz / max(fwidth(vBand.xyz), vec3(1e-6)), 0.0, 1.0);
         float band = min(inBand.x, min(inBand.y, inBand.z)); vec2 rim = clamp((0.01 - vBand.xy) / max(fwidth(vBand.xy), vec2(1e-6)) + 0.5, 0.0, 1.0);
         float face = step(8.0, vBand.w) * band, trim = (band - face) * max(rim.x, rim.y);   // a thin line of light along its edges
-        float shade = fract(vBand.w) * 2.0, blood = face * vSurf2.y; vec3 bare0 = folk[clamp(int(vBand.w / 8.0) - 1, 0, 4)]; bare0 = mix(vec3(dot(bare0, vec3(0.3, 0.59, 0.11))), bare0, 0.86);
+        float shade = fract(vBand.w) * 2.0, blood = face * vSurf2.y; vec3 bare0 = folk[clamp(int(vBand.w / 8.0) - 1, 0, ${folk.length - 1})]; bare0 = mix(vec3(dot(bare0, vec3(0.3, 0.59, 0.11))), bare0, 0.86);
         diffuseColor.rgb = mix(diffuseColor.rgb, vBand.w < 8.0 ? own * shade : bare0 * pow(vec3(shade), vec3(0.72, 1.0, 1.12)), band);
         vec3 n1 = worn(2.3, 1.0), pore = face > 0.0 ? worn(46.0, 1.0) : vec3(0.5); vec4 sk = mix(texture(skins, vec3(vSkin.xy, floor(vSkin.z + 0.5))), vec4(0.502), face);
         float dust = smoothstep(0.35, 0.75, n1.z), bare = smoothstep(0.08, 0.3, sk.z + 0.5 * (0.5 - sk.w) - 0.5) * smoothstep(0.42, 0.6, n1.z) * step(0.2, vSurf2.y);
@@ -90,7 +90,7 @@ export function armour(m: THREE.MeshStandardMaterial, mark = new THREE.Color(0),
         else if (vSurf2.x > 1.5) { totalEmissiveRadiance += (vSurf2.x < 2.5 ? vec3(1.0, 0.72, 0.38) : vSurf2.x < 3.5 ? vec3(1.0, 0.07, 0.04) : vSurf2.x < 4.5 ? vec3(0.06, 1.0, 0.3) : vec3(1.0, 0.33, 0.07)) * vSurf2.y * lamps; diffuseColor.rgb *= 0.3; }`);
     lit(m, s);
   };
-  m.customProgramCacheKey = () => 'armour';
+  m.customProgramCacheKey = () => 'armour' + folk.length;
   return m;
 }
 
