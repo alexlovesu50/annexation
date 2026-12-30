@@ -25,6 +25,10 @@ import { Drop } from './low';
 
 const PARTY: Record<string, string> = { left: 'Left', centre: 'Centre', right: 'Right' };
 const PARTY_C: Record<string, string> = { left: '#f472b6', centre: '#a78bfa', right: '#38bdf8' };
+const RESULT = {
+  next: ['{n} turns', '{n}턴 뒤', 'через {n} х.', '{n} 回合后'], won: ['{n}%, won', '{n}%로 승리', '{n}%, победа', '{n}%，获胜'], lost: ['{n}%, lost', '{n}%로 패배', '{n}%, поражение', '{n}%，落败'],
+  rank: ['#{n}', '{n}위', '№ {n}', '第{n}'],
+} satisfies Record<string, M>;
 const DRIVER: Record<string, string> = { stability: 'Stability', prices: 'Prices', growth: 'Growth', war: 'War', hunger: 'Hunger', migration: 'Immigration', media: 'State media', mobilised: 'Mobilisation', season: 'Campaign season', taxes: 'Taxes', charm: 'Leader', hope: 'Promises' };
 const Row = ({ k, v, tip, warn }: { k: string; v: string; tip?: string; warn?: boolean }) => <><span data-tip={tip}>{k}</span><b className={warn ? 'warnv' : ''}>{v}</b></>;
 const Meter = ({ v, color, tip }: { v: number; color: string; tip?: string }) => (
@@ -78,8 +82,8 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
           <span key={k} className={'chip ' + (v > 0 ? 'pos' : 'neg')}>{DRIVER[k] ?? k} {v > 0 ? '+' : ''}{v.toFixed(1)}</span>))}</div>
         <div className="kv">
           <Row k="Governing party" v={PARTY[q.party]} />
-          <Row k="Next election" v={left <= 0 ? '—' : `${left}`} tip="Turns until the vote" warn={left <= 1 && q.approval < 50} />
-          {q.elections?.length ? <Row k="Last election" v={`${q.elections.at(-1)!.share.toFixed(0)}% · ${q.elections.at(-1)!.won ? '✓' : '✗'}`} /> : null}
+          <Row k="Next election" v={left <= 0 ? '—' : say(RESULT.next, { n: left })} tip="Turns until the vote" warn={left <= 1 && q.approval < 50} />
+          {q.elections?.length ? <Row k="Last election" v={say(q.elections.at(-1)!.won ? RESULT.won : RESULT.lost, { n: q.elections.at(-1)!.share.toFixed(0) })} /> : null}
         </div>
         {hist.length >= 2 && <Drop id="opinion" head={<span className="grow" data-notr>{say(CURVE)}</span>}><Lines firstTurn={hist[0].turn} height={110} unit="" series={[
           { id: 'a', label: 'Approval', color: '#4ade80', pts: hist.map((h) => h.approval) },
@@ -87,7 +91,7 @@ export function SocietyPanel({ s, p }: { s: GameState; p: Player }) {
         ]} /></Drop>}
         <div className="fin-row"><span data-tip="High: free debate and culture, but above 85 the press can whip up the public (a media frenzy costs stability). Low (under 40): state media lift approval; under 25 elections are staged. Every cut shakes the country by how big it is, and the shock lingers a few turns.">{'Press freedom'}</span>
           <Stepper label="Press freedom" max={100} step={5} value={press} onChange={setPress} />
-          <button className="small" disabled={!econ(s) || press === q.press} data-why={why([!econ(s), 'Only during the economy phase'], [press === q.press, 'Nothing changed yet'])} onClick={() => act({ t: 'setPress', level: press })}>{'Set'}</button></div>
+          <button className="small" disabled={!econ(s) || press === q.press} data-why={why([!econ(s), 'Only during the economy phase'], [press === q.press, 'Nothing changed yet'])} onClick={() => act({ t: 'setPress', level: press })}>{'Apply'}</button></div>
       </div>
     </>
   );
@@ -164,7 +168,7 @@ function GreatPower({ s, p }: { s: GameState; p: Player }) {
   const top = s.players.find((x) => x.id === g.milTop);
   return (
     <div className={'gp ' + (g.ok ? 'ok' : '')}>
-      <Drop id="power" head={<><b className="grow iconline"><Check ok={g.ok} /> {'World power standing'}</b><span className="gpshort" data-notr><Icon n="dev" size={13} />#{g.econRank}<Check ok={g.econOk} /><Icon n="shield" size={13} />#{g.milRank}<Check ok={g.milOk} /></span></>}
+      <Drop id="power" head={<><b className="grow iconline"><Check ok={g.ok} /> {'World power standing'}</b><span className="gpshort" data-notr><Icon n="dev" size={13} />{say(RESULT.rank, { n: g.econRank })}<Check ok={g.econOk} /><Icon n="shield" size={13} />{say(RESULT.rank, { n: g.milRank })}<Check ok={g.milOk} /></span></>}
         wide={<div className="row"><b className="grow iconline"><Check ok={g.ok} /> {'World power standing'}</b></div>}>
       <small className="muted">{'Culture, science, diplomacy, the economy or arms alone do not make the leading nation. Every road below also needs both of these:'}</small>
       <div className="gprow"><Check ok={g.econOk} /><span className="grow">{'Economy: first, or second within 30% of the first'}</span>
@@ -296,7 +300,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
   return (
     <>
       <div className="section energy">
-        <h3><Icon n="power" size={14} />{'Energy'}</h3>
+        <h3><Icon n="power" size={14} />{'Power and oil'}</h3>
         <Info text="The economy runs on energy, and demand grows with output and industry. The old grid can make only 6 energy a turn: build power plants from the start, or demand goes unmet. Solar and wind farms and nuclear plants need no oil, so they keep the lights on in an oil shock (when exporters hold back half their oil); thermal plants (2.5 energy an oil, 3 with Power Grid) and the old grid (2) burn it. Oil you lack is bought on the world market at whatever it costs, which pushes prices up. If the market has none or you cannot pay, factories stop: next turn's income falls and stability drops. Oil above your reserve is offered to the world. Oil is priced in world money: a weak currency makes every barrel dearer, so a sound currency (a firm policy rate, low debt, reserves, a current-account surplus) is energy security." />
         <div className="kpis">
           <div className="kpi"><span className="k"><i style={{ background: '#fbbf24' }} />{'Demand'}</span><b>{energyDemand(p).toFixed(1)}</b></div>
@@ -324,7 +328,7 @@ export function EnergyPanel({ s, p }: { s: GameState; p: Player }) {
         <div className="fin-row"><span data-tip="Oil kept back; anything above it is offered on the world market">{'Reserve to keep (turns)'}</span>
           <Stepper label="Reserve to keep (turns)" max={20} value={reserve} onChange={setReserve} />
           <label className="row" style={{ gap: 4, fontSize: 12 }}><input type="checkbox" checked={e.sell} onChange={(x) => act({ t: 'setEnergy', reserveTurns: reserve, sell: x.target.checked })} />{'Sell surplus'}</label>
-          <button className="small" disabled={reserve === e.reserveTurns} data-why={'Nothing changed yet'} onClick={() => act({ t: 'setEnergy', reserveTurns: reserve, sell: e.sell })}>{'Set'}</button></div>
+          <button className="small" disabled={reserve === e.reserveTurns} data-why={'Nothing changed yet'} onClick={() => act({ t: 'setEnergy', reserveTurns: reserve, sell: e.sell })}>{'Apply'}</button></div>
         {hist.length >= 2 && <Lines firstTurn={hist[0].turn} height={110} series={[
           { id: 'd', label: 'Demand', color: '#fbbf24', pts: hist.map((h) => h.demand) },
           { id: 'g', label: 'Supply', color: '#4ade80', pts: hist.map((h) => h.supply) },

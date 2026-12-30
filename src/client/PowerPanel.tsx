@@ -101,7 +101,7 @@ const GROUPS: { title: string; icon: IconName; rows: Row[] }[] = [
     { icon: 'people', label: 'Born abroad', tip: 'Share of the people who immigrated.', get: (n) => Math.round((n.foreign ?? 0) * 100), fmt: (n) => (n.foreign === null ? '—' : `${Math.round(n.foreign * 100)}%`) },
   ] },
   { title: 'Science & technology', icon: 'science', rows: [
-    { icon: 'airdef', label: 'Air-war tech', tip: 'Radar, SAM, avionics, jamming and stealth levels combined.', get: (n) => n.tech, fmt: (n) => `${n.tech}/${n.techMax}` },
+    { icon: 'airdef', label: 'Air and air-defense tech', tip: 'Radar, SAM, avionics, jamming and stealth levels combined.', get: (n) => n.tech, fmt: (n) => `${n.tech}/${n.techMax}` },
     { icon: 'satellite', label: 'Space launch', tip: 'Can launch satellites and anti-satellite missiles.', get: (n) => (n.space ? 1 : 0), fmt: (n) => (n.space ? '✓' : '—') },
     { icon: 'uranium', label: 'Enrichment', tip: 'Can build enrichment facilities (the road to nuclear weapons).', get: (n) => (n.enrich ? 1 : 0), fmt: (n) => (n.enrich ? '✓' : '—') },
   ] },

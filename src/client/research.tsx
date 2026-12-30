@@ -13,9 +13,9 @@ export function goResearch(id: TechId) {
 }
 const T = {
   need: ['Research {a}', '{a} 연구하기', 'Исследовать: {a}', '研究{a}'],
-  air: ['Research for the air war', '공중전 기술 연구하기', 'Исследования для войны в воздухе', '研究空战科技'],
+  air: ['Research air defense', '방공 기술 연구하기', 'Исследовать средства ПВО', '研究防空科技'],
 } satisfies Record<string, M>;
-/** A button to the science tab: for a technology that is missing, or (radar_1) the field of the air war. */
+/** A button to the science tab: for a technology that is missing, or (radar_1) the defense field. */
 export function ResearchLink({ id, missing }: { id: TechId; missing?: boolean }) {
   return <button className="linkish rs-link" onClick={() => goResearch(id)} data-notr><Icon n="science" size={13} /> {missing ? say(T.need, { a: tr(TECH_BY_ID[id].name) }) : say(T.air)} ›</button>;
 }

@@ -120,9 +120,9 @@ function toastRoute(text: string): { tab: Tab; el?: string } | null {
  * several pages shows them in a second row and opens on the page used last. */
 const GROUPS: { id: string; icon: IconName; label: string; pages: { tab: Tab; icon: IconName; label: string }[] }[] = [
   { id: 'command', icon: 'order', label: 'Command', pages: [{ tab: 'command', icon: 'order', label: 'Command' }] },
-  { id: 'nation', icon: 'nation', label: 'Nation', pages: [{ tab: 'nation', icon: 'nation', label: 'Overview' }, { tab: 'science', icon: 'science', label: 'Science' }] },
+  { id: 'nation', icon: 'nation', label: 'Nation', pages: [{ tab: 'nation', icon: 'nation', label: 'State affairs' }, { tab: 'science', icon: 'science', label: 'Research & development' }] },
   { id: 'economy', icon: 'dev', label: 'Economy', pages: [{ tab: 'economy', icon: 'dev', label: 'Economy' }] },
-  { id: 'military', icon: 'shield', label: 'Military', pages: [{ tab: 'military', icon: 'land', label: 'Armed forces' }, { tab: 'intel', icon: 'eye', label: 'Intel' }] },
+  { id: 'military', icon: 'shield', label: 'Military', pages: [{ tab: 'military', icon: 'land', label: 'Forces and weapons' }, { tab: 'intel', icon: 'eye', label: 'Intel' }] },
   { id: 'diplomacy', icon: 'globe', label: 'Foreign Affairs', pages: [{ tab: 'assembly', icon: 'flag', label: 'Diplomacy' }, { tab: 'trade', icon: 'trade', label: 'Trade' }] },
   { id: 'news', icon: 'chat', label: 'News', pages: [{ tab: 'chat', icon: 'chat', label: 'Chat' }] },
 ];

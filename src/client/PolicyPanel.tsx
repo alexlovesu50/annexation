@@ -36,7 +36,7 @@ export function EconomyPanel({ s, p, view, setView }: { s: GameState; p: Player;
   return (
     <>
       <Glide className="subtabs">
-        {([['treasury', 'treasury', 'Treasury'], ['taxes', 'collect', 'Taxes'], ['bank', 'bank', 'Banks'], ['markets', 'chart', 'Markets'], ['energy', 'power', 'Energy']] as const).map(([k, ic, l]) => (
+        {([['treasury', 'treasury', 'Treasury'], ['taxes', 'collect', 'Taxes'], ['bank', 'bank', 'Banks'], ['markets', 'chart', 'Stocks'], ['energy', 'power', 'Energy']] as const).map(([k, ic, l]) => (
           <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}><Icon n={ic} size={15} />{l}</button>))}
       </Glide>
       {view === 'taxes' && <TaxPanel s={s} p={p} />}
@@ -93,7 +93,7 @@ function Markets({ s, p }: { s: GameState; p: Player }) {
   const firstTurn = s.turn - n + 1;
   return (
     <div className="section">
-      <h3><Icon n="chart" size={14} />Markets</h3>
+      <h3><Icon n="chart" size={14} />Price trends</h3>
       <div className="row" style={{ gap: 4 }}>
         <button className={'small' + (view === 'stocks' ? ' on' : '')} onClick={() => setView('stocks')}>Stock indices</button>
         <button className={'small' + (view === 'gold' ? ' on' : '')} onClick={() => setView('gold')}>Gold price</button>
@@ -240,7 +240,7 @@ function StockTable({ s, p, buying }: { s: GameState; p: Player; buying: boolean
   const others = s.players.filter((x) => !x.isIndependent && x.alive);
   return (
     <div className="section">
-      <h3><Icon n="chart" size={14} />Stock markets</h3>
+      <h3><Icon n="chart" size={14} />Shares by nation</h3>
         <table className="mkt">
           <thead><tr><th /><th>Index</th><th>Held</th><th /></tr></thead>
           <tbody>

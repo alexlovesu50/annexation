@@ -1,7 +1,7 @@
 // The science tab: every technology, civil and military. The laboratories are on top, then one field at a time, and in it
 // a card for each line of technology: what we have now and the next step. Tapping a card shows all its steps.
 import { useEffect, useRef, useState } from 'react';
-import { TECH, TECH_BY_ID, TECH_FIELDS, canResearch, fieldOf, has, inResearch, researchChance, researchCost, researchSlots, techCount, type TechId, type TechLine } from '../shared/tech';
+import { TECH, TECH_BY_ID, TECH_FIELDS, canResearch, fieldOf, has, inResearch, researchChance, researchCost, researchSlots, techCount, type TechField, type TechId, type TechLine } from '../shared/tech';
 import { inForce } from '../shared/engine/worldrules';
 import type { GameState, Player } from '../shared/types';
 import { say, type M } from './guide/say';
@@ -15,12 +15,12 @@ import { Icon } from './ui-icons';
 
 const T = {
   labs: ['Laboratories', '연구실', 'Лаборатории', '实验室'],
-  idle: ['Free', '비어 있음', 'Свободна', '空闲'],
+  idle: ['Free laboratories: {n}', '빈 연구실 {n}곳', 'Свободно: {n}', '空闲实验室：{n}'],
   about: ['Pay to start a project. Every turn it may succeed, likelier the longer it runs.', '비용을 내고 시작하면 매 턴 성공할 기회가 와요. 오래 할수록 잘 돼요.', 'Оплатите проект, и каждый ход он может завершиться успехом: чем дольше идёт работа, тем вероятнее.', '付费启动后，每回合都有机会成功，研究越久成功率越高。'],
   turn: ['turn {n}', '{n}턴째', 'ход {n}', '第{n}回合'],
   chance: ['Chance it is ready at the start of next turn', '다음 턴에 완성될 확률', 'Вероятность завершения к началу следующего хода', '下回合开始时完成的概率'],
   stop: ['Stop to free the laboratory. The money spent is lost.', '그만두면 연구실이 비지만 쓴 돈은 돌아오지 않아요.', 'Прекратить и освободить лабораторию. Потраченные деньги пропадут.', '停止研究以腾出实验室，已投入的资金不予退还。'],
-  start: ['Research', '연구', 'Изучить', '研究'],
+  start: ['Start research', '연구 시작', 'Начать', '开始研究'],
   under: ['Under way', '연구 중', 'Идёт работа', '研究中'],
   done: ['Complete', '완료', 'Изучено', '已完成'],
   step: ['Step {n}', '{n}단계', 'Ступень {n}', '第{n}级'],
@@ -28,6 +28,15 @@ const T = {
   steps: ['All steps', '모든 단계', 'Все ступени', '全部等级'],
 } satisfies Record<string, M>;
 
+/** What belongs to a field, in one line under its name. */
+const ABOUT: Record<TechField, M> = {
+  basics: ['What every other field builds on.', '다른 모든 분야의 밑바탕이에요.', 'Основа для всех остальных областей.', '其他所有领域的基础。'],
+  energy: ['Power for homes and industry, and the atom.', '전기를 만들고 보내는 기술과 원자력이에요.', 'Электричество для домов и заводов и атомная энергия.', '发电、输电与核能。'],
+  economy: ['Factories, farms and money.', '공장, 농업, 금융이에요.', 'Заводы, поля и финансы.', '工业、农业与金融。'],
+  society: ['Media, arts, health and diplomacy.', '언론, 예술, 의료, 외교예요.', 'СМИ, искусство, медицина и дипломатия.', '媒体、艺术、医疗与外交。'],
+  aerospace: ['What flies: rockets, fighters and bombers.', '하늘과 우주로 나는 것: 로켓, 전투기, 폭격기예요.', 'Всё, что летает: ракеты, истребители, бомбардировщики.', '飞上天空与太空：火箭、战斗机、轰炸机。'],
+  defense: ['What guards the nation and strikes back: radar, missiles, armor and warships.', '나라를 지키고 반격하는 것: 레이더, 미사일, 전차, 군함이에요.', 'Чем страна защищается и отвечает: РЛС, ракеты, броня, корабли.', '守护与反击：雷达、导弹、装甲与军舰。'],
+};
 export function SciencePanel({ s, p }: { s: GameState; p: Player }) {
   const [, redraw] = useState(0);
   useEffect(() => { const h = () => redraw((n) => n + 1); window.addEventListener('annex:research', h); return () => window.removeEventListener('annex:research', h); }, []);
@@ -49,6 +58,7 @@ export function SciencePanel({ s, p }: { s: GameState; p: Player }) {
               </button>);
           })}
         </div>
+        <small className="muted sci-about" data-notr>{say(ABOUT[field])}</small>
         <div className="sci-lines" key={field}>{here.lines.map((l) => <Line key={l.id} s={s} p={p} line={l} buying={buying} />)}</div>
       </div>
     </>
@@ -70,7 +80,7 @@ function Labs({ s, p, buying }: { s: GameState; p: Player; buying: boolean }) {
               <button className="small lab-x" disabled={!buying} aria-label={say(T.stop)} data-why={tr('Only in the purchasing step of the economy phase')} data-tip={say(T.stop)} onClick={() => act({ t: 'cancelResearch', tech: x.tech })}>✕</button>
             </div>);
         })}
-        {slots > at.length && <div className="lab">{say(T.idle)} · {slots - at.length}</div>}
+        {slots > at.length && <div className="lab">{say(T.idle, { n: slots - at.length })}</div>}
       </div>
       <small className="muted">{say(T.about)}</small>
     </div>

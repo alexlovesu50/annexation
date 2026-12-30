@@ -57,7 +57,7 @@ export function AirDefensePanel({ s, p }: { s: GameState; p: Player }) {
         <ResearchLink id="radar_1" />
       </div>
       {events.length > 0 && (
-        <div className="section"><h3><Icon n="air" size={14} />Air war</h3>
+        <div className="section"><h3><Icon n="air" size={14} />Recent air activity</h3>
           <div className="blog" style={{ maxHeight: 180 }}>
             {events.map((e) => (
               <div key={e.id}>

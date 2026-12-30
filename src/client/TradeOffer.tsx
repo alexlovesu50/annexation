@@ -50,7 +50,7 @@ function Offers({ s, p }: { s: GameState; p: Player }) {
   if (!offers.length) return null;
   const who = (id: string) => s.players.find((x) => x.id === id);
   return (
-    <div className="section offers"><h3><Icon n="trade" size={14} />Offers</h3>
+    <div className="section offers"><h3><Icon n="trade" size={14} />Open offers</h3>
       {offers.map(({ item: t, leaving }) => {
         const toMe = t.to === p.id, o = who(toMe ? t.from : t.to);
         return (
@@ -122,7 +122,7 @@ export function TradeOffer({ s, p, sel, selUnits }: { s: GameState; p: Player; s
   return (
     <>
       <Offers s={s} p={p} />
-      <div className="section newoffer"><h3><Icon n="trade" size={14} />New offer</h3>
+      <div className="section newoffer"><h3><Icon n="trade" size={14} />Make an offer</h3>
         {!open && <StepNote phase="econ_purchase">Trading opens during the economic phase.</StepNote>}
         <div className="natpick" role="radiogroup" aria-label={say(T.who)} data-notr>{others.map((x) => (
           <button key={x.id} role="radio" aria-checked={x.id === o.id} onClick={() => { if (x.id !== o.id) { setPick(x.id); setTake({}); } }}><i className="swatch" style={{ background: x.color }} />{bare(x.name)}</button>))}</div>

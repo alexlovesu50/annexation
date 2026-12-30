@@ -4,7 +4,7 @@
 import type { GameState, Player, TechTrack, UnitType } from './types';
 import { ENRICH_TECH_COSTS, UNITS } from './data';
 
-export type TechField = 'basics' | 'economy' | 'society' | 'air' | 'weapons';
+export type TechField = 'basics' | 'energy' | 'economy' | 'society' | 'aerospace' | 'defense';
 export type TechId =
   | 'scientific_method' | 'electromagnetism' | 'radio' | 'computing' | 'power_grid' | 'renewable_energy' | 'enrichment' | 'nuclear_power'
   | 'rocketry' | 'srbm' | 'mrbm' | 'irbm' | 'icbm' | 'guided_missiles' | 'solid_rocket_motors' | 'guidance_control' | 'metallurgy' | 'composite_armor'
@@ -88,11 +88,15 @@ export const TECH_BY_ID = Object.fromEntries(TECH.map((t) => [t.id, t])) as Reco
 
 /** One line of technology is one card: its steps are learned in order, each better than the last. */
 export interface TechLine { id: string; name: string; icon: string; steps: TechId[] }
+/** The fields are branches of knowledge, all on one level: not where a thing is used (a battle) nor what is built with it. */
 export const TECH_FIELDS: { id: TechField; name: string; lines: TechLine[] }[] = [
-  { id: 'basics', name: 'Foundations', lines: [
+  { id: 'basics', name: 'Basic science', lines: [
     { id: 'method', name: 'Research methods', icon: '🔬', steps: ['scientific_method'] },
     { id: 'electronics', name: 'Electronics', icon: '📻', steps: ['electromagnetism', 'radio'] },
     { id: 'computing', name: 'Computers', icon: '💻', steps: ['computing'] },
+    { id: 'materials', name: 'Materials', icon: '⛓', steps: ['metallurgy'] },
+  ] },
+  { id: 'energy', name: 'Energy', lines: [
     { id: 'power', name: 'Electric power', icon: '💡', steps: ['power_grid', 'renewable_energy'] },
     { id: 'nuclear', name: 'Nuclear technology', icon: '⚛', steps: ['enrichment', 'nuclear_power'] },
   ] },
@@ -102,26 +106,26 @@ export const TECH_FIELDS: { id: TechField; name: string; lines: TechLine[] }[] =
     { id: 'finance', name: 'Finance', icon: '🏦', steps: ['banking', 'central_bank'] },
     { id: 'shares', name: 'Stock market', icon: '📈', steps: ['stock_exchange'] },
   ] },
-  { id: 'society', name: 'Culture and society', lines: [
+  { id: 'society', name: 'Society and culture', lines: [
     { id: 'media', name: 'Media', icon: '📰', steps: ['printing', 'broadcasting', 'internet'] },
     { id: 'arts', name: 'Arts', icon: '🎨', steps: ['fine_arts', 'architecture'] },
     { id: 'thought', name: 'Thought', icon: '📜', steps: ['philosophy'] },
     { id: 'medicine', name: 'Medicine', icon: '🩺', steps: ['public_health', 'vaccines'] },
     { id: 'diplomacy', name: 'Diplomacy', icon: '🕊', steps: ['diplomatic_corps'] },
   ] },
-  { id: 'air', name: 'Air war', lines: [
-    { id: 'radar', name: 'Radar', icon: '📡', steps: ['radar_1', 'radar_2', 'radar_3', 'radar_4', 'radar_5'] },
-    { id: 'sam', name: 'Air-defence missiles', icon: '🚀', steps: ['sam_1', 'sam_2', 'sam_3', 'hit_to_kill'] },
-    { id: 'avionics', name: 'Fighter electronics', icon: '✈', steps: ['avionics_1', 'avionics_2', 'avionics_3'] },
-    { id: 'ecm', name: 'Jamming', icon: '〰', steps: ['ecm_1', 'ecm_2', 'ecm_3'] },
+  { id: 'aerospace', name: 'Aerospace', lines: [
+    { id: 'rockets', name: 'Rockets', icon: '🚀', steps: ['rocketry', 'solid_rocket_motors', 'guided_missiles', 'guidance_control'] },
+    { id: 'avionics', name: 'Fighter equipment', icon: '✈', steps: ['avionics_1', 'avionics_2', 'avionics_3'] },
     { id: 'stealth', name: 'Stealth', icon: '🌑', steps: ['stealth_1', 'stealth_2'] },
+    { id: 'ecm', name: 'Jamming', icon: '〰', steps: ['ecm_1', 'ecm_2', 'ecm_3'] },
   ] },
-  { id: 'weapons', name: 'Weapons and ships', lines: [
-    { id: 'materials', name: 'Materials', icon: '⛓', steps: ['metallurgy', 'composite_armor'] },
-    { id: 'rockets', name: 'Rockets', icon: '🧪', steps: ['rocketry', 'solid_rocket_motors', 'guided_missiles', 'guidance_control'] },
+  { id: 'defense', name: 'National defense', lines: [
+    { id: 'radar', name: 'Radar', icon: '📡', steps: ['radar_1', 'radar_2', 'radar_3', 'radar_4', 'radar_5'] },
+    { id: 'sam', name: 'Air-defense missiles', icon: '🛡', steps: ['sam_1', 'sam_2', 'sam_3', 'hit_to_kill'] },
     { id: 'ballistic', name: 'Ballistic missiles', icon: '🎯', steps: ['srbm', 'mrbm', 'irbm', 'icbm'] },
+    { id: 'armour', name: 'Tank armor', icon: '🪖', steps: ['composite_armor'] },
     { id: 'ships', name: 'Warships', icon: '⚓', steps: ['naval_engineering', 'aegis'] },
-    { id: 'standard', name: 'Ship missiles', icon: '🛡', steps: ['sm2', 'sm6', 'sm3'] },
+    { id: 'standard', name: 'Ship missiles', icon: '🌊', steps: ['sm2', 'sm6', 'sm3'] },
   ] },
 ];
 export const fieldOf = (id: TechId) => TECH_FIELDS.find((f) => f.lines.some((l) => l.steps.includes(id)))!.id;

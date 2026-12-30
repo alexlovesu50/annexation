@@ -17,13 +17,13 @@ const T = {
   info: ['Charm (50 is average) moves public opinion every turn and slowly returns to 50. Speeches, state visits, treaties, resolutions you author and promises kept raise it. Lost battles, hunger and broken promises lower it. If the government falls, a new leader starts at 50.', '매력은 50이 보통이고, 매 턴 여론을 올리거나 내려요. 연설, 순방, 조약, 통과된 내 결의안, 지킨 공약이 올려 주고, 패전, 굶주림, 어긴 공약이 깎아요. 가만히 두면 천천히 50으로 돌아가요. 선거에서 지면 새 지도자가 50에서 시작해요.', 'Обаяние (50 — среднее) каждый ход влияет на мнение и медленно возвращается к 50. Его повышают речи, визиты, договоры, ваши принятые резолюции и сдержанные обещания; снижают поражения, голод и нарушенные обещания. Если правительство падёт, новый лидер начнёт с 50.', '魅力以 50 为平均，每回合影响民意，并缓慢回到 50。演讲、国事访问、条约、你提出并通过的决议和兑现的承诺会提高它；败仗、饥荒和违背的承诺会降低它。若政府下台，新领导人从 50 开始。'],
   charm: ['Charm', '매력', 'Обаяние', '魅力'], each: ['opinion {n} a turn', '매 턴 여론 {n}', 'мнение {n} за ход', '每回合民意 {n}'],
   speak: ['Give a speech', '연설하기', 'Выступить с речью', '发表演讲'],
-  write: ['Write a statement', '서면 입장표명', 'Написать заявление', '发表书面声明'],
-  last: ['T{t}: {what}. {how}', '{t}턴 {what} 연설. {how}', 'Х{t}: {what}. {how}', '第 {t} 回合：{what}。{how}'], wrote: ['T{t}: written statement, {what}', '{t}턴 {what} 서면 입장표명', 'Х{t}: заявление, {what}', '第 {t} 回合：书面声明，{what}'],
-  promises: ['Promises', '공약', 'Обещания', '承诺'], due: ['{n} turns left', '{n}턴 남음', 'осталось ходов: {n}', '剩 {n} 回合'], asked: ['people want it', '국민이 원해요', 'народ просит', '民众期待'],
+  write: ['Write a statement', '입장문 내기', 'Написать заявление', '发表书面声明'],
+  last: ['T{t}: {what}. {how}', '{t}턴 {what} 연설. {how}', 'Х{t}: {what}. {how}', '第 {t} 回合：{what}。{how}'], wrote: ['T{t}: written statement, {what}', '{t}턴 {what} 입장문', 'Х{t}: заявление, {what}', '第 {t} 回合：书面声明，{what}'],
+  promises: ['Make a promise', '공약 걸기', 'Дать обещание', '作出承诺'], due: ['{n} turns left', '{n}턴 남음', 'осталось ходов: {n}', '剩 {n} 回合'], asked: ['people want it', '국민이 원해요', 'народ просит', '民众期待'],
   kept: ['Kept: opinion {a}. Broken: {b}.', '지키면 여론 {a}, 못 지키면 {b}', 'Сдержите: мнение {a}. Нарушите: {b}.', '兑现：民意 {a}；违背：{b}。'],
   make: ['Promise it', '약속하기', 'Пообещать', '作出承诺'], keepUp: ['One more turn', '한 턴만 더', 'Ещё один ход', '再坚持一回合'],
   term: ['Two promises at a time, {n} turns each.', '한 번에 두 개까지, 기한은 {n}턴이에요.', 'Не больше двух сразу, срок — {n} хода.', '同时最多两项，每项 {n} 回合。'],
-  visits: ['State visits', '해외 순방', 'Государственные визиты', '国事访问'], visit: ['{rel}, opinion {a}, charm {c}', '{rel}, 여론 {a}, 매력 {c}', '{rel}, мнение {a}, обаяние {c}', '{rel}，民意 {a}，魅力 {c}'], rel: ['relations {r}', '관계 {r}', 'отношения {r}', '关系 {r}'], go: ['Visit', '방문', 'Визит', '访问'],
+  visits: ['Go on a visit', '순방 가기', 'Нанести визит', '出国访问'], visit: ['{rel}, opinion {a}, charm {c}', '{rel}, 여론 {a}, 매력 {c}', '{rel}, мнение {a}, обаяние {c}', '{rel}，民意 {a}，魅力 {c}'], rel: ['relations {r}', '관계 {r}', 'отношения {r}', '关系 {r}'], go: ['Visit', '방문', 'Визит', '访问'],
 } satisfies Record<string, M>;
 /** How the hall took it, in a word: the marks themselves stay with the jury. */
 const TOOK: [number, M][] = [[0.85, ['The whole hall stood up', '모두 일어나 박수', 'Встал весь зал', '全场起立鼓掌']], [0.55, ['Most of the hall stood up', '많은 이가 일어나 박수', 'Встала большая часть зала', '多数人起立鼓掌']], [0.25, ['Some stood up', '군데군데 기립 박수', 'Кое-кто встал', '部分人起立鼓掌']], [0, ['Polite applause', '의례적인 박수', 'Вежливые аплодисменты', '礼貌的掌声']]];

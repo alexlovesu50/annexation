@@ -36,7 +36,6 @@ export function AssemblyPanel({ s, p }: { s: GameState; p: Player }) {
       <Session s={s} p={p} />
       <CourtPanel s={s} p={p} />
       <World s={s} />
-      <History s={s} />
     </>
   );
 }
@@ -76,6 +75,7 @@ function Session({ s, p }: { s: GameState; p: Player }) {
             {r.members && <small className="accord-in" data-notr>{r.members.length ? say(A.members, { x: r.members.map((id) => bare(nameOf(s, id))).join(', ') }) : say(A.alone)}{r.share ? ` · ${r.share * 100}%` : ''}</small>}
           </div>))}
       </Drop>}
+      <History s={s} />
     </div>
   );
 }
@@ -190,7 +190,7 @@ function World({ s }: { s: GameState }) {
   const level = w.pollution > 60 ? '#f87171' : w.pollution > 30 ? '#facc15' : 'var(--ok, #4ade80)';
   return (
     <div className="section">
-      <h3><Icon n="eye" size={14} />The world</h3>
+      <h3><Icon n="eye" size={14} />Environment and epidemics</h3>
       <div className="kv" style={{ fontSize: 12.5 }}>
         <span data-tip="Builds up from oil and industry; renewables and the Climate Accord slow it, reforestation lowers it. Above 30 it spoils harvests; above 50 it brings climate disasters; above 60 it unsettles every nation.">Pollution</span>
         <b style={{ color: level }}>{`${w.pollution} / 100`}</b>
@@ -209,7 +209,7 @@ function Relations({ s, p }: { s: GameState; p: Player }) {
   const cost = embassyCost(p);
   return (
     <div className="section relations">
-      <h3><Icon n="people" size={14} />Relations</h3>
+      <h3><Icon n="people" size={14} />Relations by nation</h3>
       <Info text="Trade, aid, embassies and voting together warm relations; attacks and denunciations sour them. AI nations trade more generously with friends and are slower to attack them." />
       <table className="mkt rel">
         <thead><tr><th /><th>Relation</th><th>Votes</th><th /></tr></thead>

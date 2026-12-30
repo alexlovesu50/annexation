@@ -57,7 +57,7 @@ export const WHY: Record<string, M> = {
   approval: ['the government\'s approval', '정부 지지율', 'рейтинг правительства', '政府支持率'],
   election: ['election result', '선거 결과', 'итоги выборов', '选举结果'],
   speech: ['your speech', '연설', 'ваша речь', '演讲'],
-  statement: ['your written statement', '서면 입장표명', 'ваше заявление', '书面声明'],
+  statement: ['your written statement', '입장문', 'ваше заявление', '书面声明'],
   pledge: ['promises to the public', '공약 이행 여부', 'обещания народу', '对民众的承诺'],
   taxes: ['taxes', '세금 부담', 'налоги', '税负'],
   treaty: ['treaty renounced', '조약 파기', 'разрыв договора', '废除条约'],
@@ -112,7 +112,7 @@ export const REL: Record<string, M> = {
   tribute: ['tribute', '조공', 'дань', '贡金'],
   visit: ['a state visit', '국빈 방문', 'государственный визит', '国事访问'],
   speech: ['a speech', '연설', 'речь', '演讲'],
-  statement: ['a written statement', '서면 입장표명', 'письменное заявление', '书面声明'],
+  statement: ['a written statement', '입장문', 'письменное заявление', '书面声明'],
   rigged: ['a staged election', '조작된 선거', 'поддельные выборы', '操纵选举'],
   referendum: ['a referendum', '주민투표', 'референдум', '公投'],
 };

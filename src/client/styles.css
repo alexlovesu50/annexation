@@ -2304,8 +2304,8 @@ button .cost, button .amt { margin-left: 3px; vertical-align: middle; position: 
 .lab-in b { font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; } .lab-in small { font-size: 11.5px; }
 .lab-ch b { font-size: 13px; font-variant-numeric: tabular-nums; } .lab-ch i { position: absolute; left: 0; bottom: 0; height: 3px; background: #8fb8f0; }
 .lab .lab-x { min-width: 28px; padding: 3px 6px; border-color: transparent; background: none; }
-.sci-fields { display: grid; grid-template-columns: repeat(5, auto); gap: 5px; }
-.sci-fields button { display: grid; align-content: space-between; justify-items: center; gap: 5px; padding: 7px 4px 6px; min-height: 56px; font-size: 12px; line-height: 1.2; text-align: center; }
+.sci-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .sci-about { display: block; margin: 8px 0 2px; line-height: 1.45; }
+.sci-fields button { display: grid; grid-template-rows: 1fr auto auto; align-items: center; justify-items: center; gap: 5px; padding: 7px 4px 6px; min-height: 56px; font-size: 12px; line-height: 1.2; text-align: center; }
 .sci-fields button span { overflow-wrap: normal; word-break: keep-all; } .sci-fields small { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sci-fields i { width: 100%; height: 3px; border-radius: 2px; background: #ffffff1c; overflow: hidden; } .sci-fields i b { display: block; height: 100%; background: #c9a75f; }
 .sci-fields .on { border-color: #c9a75f; background: rgba(201, 167, 95, .16); }

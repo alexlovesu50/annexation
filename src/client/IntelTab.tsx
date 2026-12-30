@@ -89,7 +89,7 @@ export function IntelTab({ s, p }: { s: GameState; p: Player }) {
         <button key={x.id} className={'small' + (x.id === t.id ? ' on' : '')} onClick={() => { setPick(x.id); setAll(false); }}>
           <span className="swatch" style={{ background: x.color }} />{x.name}<span className="dots" aria-label={L(`Agent network ${net(x.id)} of 3`, `요원망 3 중 ${net(x.id)}`)}>{'●'.repeat(net(x.id))}{'○'.repeat(3 - net(x.id))}</span></button>))}</div>
 
-      <Glide className="subtabs">{([['file', L('What we know', '정보')], ['ops', L('Operations', '작전')], ['log', L('History', '기록')]] as const).map(([k, label]) => (
+      <Glide className="subtabs">{([['file', L('What we know', '파악한 정보')], ['ops', L('Operations', '작전')], ['log', L('History', '기록')]] as const).map(([k, label]) => (
         <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)} data-notr>{label}</button>))}</Glide>
 
       {view === 'file' && <Dossier s={s} p={p} nation={t.id} />}

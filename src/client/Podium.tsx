@@ -27,7 +27,7 @@ const T = {
   home: ['To the nation', '국민에게', 'К народу', '对国民'], world: ['World Assembly', '세계 총회', 'Всемирная ассамблея', '世界大会'],
   subject: ['What people want to hear about', '사람들이 듣고 싶은 이야기', 'О чём хотят услышать люди', '民众想听什么'],
   mic: ['Speak in person', '직접 연설하기', 'Выступить лично', '亲自演讲'],
-  write: ['Written statement', '서면 입장표명', 'Письменное заявление', '书面声明'], publish: ['Publish it', '발표하기', 'Опубликовать', '发表'], speakInstead: ['Speak in person instead', '직접 연설로 바꾸기', 'Лучше выступить лично', '改为亲自演讲'],
+  write: ['Written statement', '입장문', 'Письменное заявление', '书面声明'], publish: ['Publish it', '발표하기', 'Опубликовать', '发表'], speakInstead: ['Speak in person instead', '직접 연설로 바꾸기', 'Лучше выступить лично', '改为亲自演讲'],
   pen: ['No microphone needed. It moves people less than a speech, at home and abroad.', '마이크 없이 글로 밝혀요. 국내외에 미치는 영향은 연설보다 작아요.', 'Микрофон не нужен. Влияет слабее речи — и дома, и за рубежом.', '无需麦克风。对国内外的影响都小于演讲。'],
   words: ['Your statement', '입장문', 'Текст заявления', '声明内容'], printed: ['It is printed in the newspapers for every nation to read.', '신문에 실려 모든 나라가 읽어요.', 'Его напечатают газеты, и прочтут все страны.', '将刊登在报纸上，各国都能读到。'],
   sign: ['Leader of {me}', '{me} 지도자', 'Лидер страны. {me}', '{me} 领导人'],

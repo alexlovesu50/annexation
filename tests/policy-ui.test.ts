@@ -16,7 +16,7 @@ it('treasury renders', () => {
   expect(tre).toContain('Bond buyback');
   const html = renderToString(createElement(EconomyPanel, { s, p, view: 'markets', setView: () => {} }));
   const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  expect(text).toContain('Stock markets');
+  expect(text).toContain('Shares by nation');
   expect(text).toContain('Stock indices');
   expect(html.match(/<polyline/g)?.length).toBe(2);   // one line per market
   expect(text).toContain('+6.4%');                       // last move of p1's index
