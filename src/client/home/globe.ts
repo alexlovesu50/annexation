@@ -9,6 +9,10 @@ const L = Math.hypot(0.92, 0.3, 0.12), SUN = [0.92 / L, 0.3 / L, 0.12 / L], DIST
 const PACE = (-1.3 * Math.PI) / 180;   // radians a second: once round in four and a half minutes, eastward as the Earth does
 const TOP = 1.028, HR = 0.0046, HM = 0.0016, BR = [5.8 * 1.9, 13.5 * 1.9, 33.1 * 1.9], BO = [0.65 * 4, 1.88 * 4, 0.085 * 4], BM = 14;
 
+/** Rows of the tables of the air: from the very middle of the disc (where every direction must agree, or the table's sectors
+ *  show there as a cone) to its rim, ever closer together. */
+const ROWS = 64;
+
 const FRAG = `#version 300 es
 precision highp float;
 uniform sampler2D uDay, uNight, uCloud, uAir, uThru, uSunny; uniform vec2 uMid; uniform float uR, uSpin, uTexel; uniform vec3 uSun; uniform mat3 uTurn;
@@ -34,7 +38,7 @@ void main() {
   float dens = smoothstep(.02, .85, c), side = clamp(1. + (c - cu) * 1.8, .35, 1.5);
   vec3 cc = Sc * (max(mu, 0.) * .85 + .035 * smoothstep(-.06, .05, mu)) / PI * .62 * side + vec3(.10, .16, .30) * smoothstep(-.12, .35, mu) * .7 + vec3(.0050, .0075, .0130) + (nl + hl) * vec3(1.2, .85, .55) * .5 * dark;
   col = mix(col, cc, dens * .93);
-  vec2 p = vec2(atan(v.y, v.x) / (2. * PI) + .5, sqrt(1. - r2)); col = col * texture(uThru, p).rgb + texture(uAir, p).rgb;
+  vec2 p = vec2(atan(v.y, v.x) / (2. * PI) + .5, ((1. - sqrt(1. - sqrt(r2))) * ${ROWS - 1}. + .5) / ${ROWS}.); col = col * texture(uThru, p).rgb + texture(uAir, p).rgb;
   col += vec3(.035, .085, .20) * pow(1. - max(dot(n, -rd), 0.), 3.2);
   col *= .62 * 1.04; col = clamp(col * (2.51 * col + .03) / (col * (2.43 * col + .59) + .14), 0., 1.); float l = dot(col, vec3(.3, .59, .11));
   col = pow(clamp(l + (col - l) * 1.1, 0., 1.), vec3(1. / 2.2)) + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 170.;
@@ -65,9 +69,9 @@ async function light() {
   };
   const sunny = new Float32Array(M * 2 * 4);
   for (let j = 0; j < 2; j++) for (let i = 0; i < M; i++) sunny.set(sunAt(j ? 0.005 : 0.0003, (i / (M - 1)) * 2 - 1), (j * M + i) * 4);
-  const A = 128, W = 64, air = new Float32Array(A * W * 4), thru = new Float32Array(A * W * 4), N = 56;
+  const A = 128, W = ROWS, air = new Float32Array(A * W * 4), thru = new Float32Array(A * W * 4), N = 56;
   for (let j = 0; j < W; j++) {
-    const r = Math.sqrt(1 - Math.min(0.999, (j + 0.5) / W) ** 2) * 0.99995;
+    const r = (1 - (1 - j / (W - 1)) ** 2) * 0.99995;
     for (let i = 0; i < A; i++) {
       const an = ((i + 0.5) / A - 0.5) * 2 * Math.PI, k0 = Math.sqrt(DIST * DIST - 1); let rd = [(Math.cos(an) * r) / k0, (Math.sin(an) * r) / k0, -1]; const l = Math.hypot(...rd); rd = rd.map((x) => x / l);
       const b = DIST * rd[2], t0 = -b - Math.sqrt(b * b - DIST * DIST + TOP * TOP), t1 = -b - Math.sqrt(Math.max(0, b * b - DIST * DIST + 1)), s = (t1 - t0) / N;
