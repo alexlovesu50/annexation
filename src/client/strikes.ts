@@ -2,6 +2,7 @@
 // for what the maps hold back until it happens (the units that die, the fallout, the satellite that is hit).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TILES, hexDistance } from '../shared/map';
+import { feel, touchOfStrike } from './haptic';
 import type { GameState, Interceptor, MissileEvent } from '../shared/types';
 
 export interface Attempt extends Interceptor { /** seconds after the start: leaves its launcher, meets the missile */ go: number; meet: number; f: number }
@@ -37,7 +38,7 @@ export function useFresh(events: MissileEvent[] | undefined): Strike[] {
 
 const OUTCOME = /^(🛡|🛰💥|☢ Detonation|☢ Radiation)/;
 /** The game as the maps show it: what a missile destroys stays until the missile is there, and so does the news of it. */
-export function useStaged(s: GameState): GameState {
+export function useStaged(s: GameState, me: string): GameState {
   const fresh = useFresh(s.missileEvents), before = useRef(s), holds = useRef<{ key: number; tiles: number[]; old: GameState; sat?: string; nuke?: number; chat: number }[]>([]);
   const [, tick] = useState(0), timers = useRef<number[]>([]);
   const added = useRef<Strike[] | null>(null);
@@ -52,6 +53,10 @@ export function useStaged(s: GameState): GameState {
   useEffect(() => {
     for (const e of fresh) if (e.leg !== 'up') timers.current.push(window.setTimeout(() => { holds.current = holds.current.filter((h) => h.key !== e.key); tick((n) => n + 1); }, (e.wait + e.end) * 1000));
   }, [fresh]);
+  // and in the hand of whoever it concerns
+  useEffect(() => {
+    for (const e of fresh) { const t = touchOfStrike(e, me); if (t) timers.current.push(window.setTimeout(() => feel(t), (e.wait + e.end) * 1000)); }
+  }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const key = holds.current.map((h) => h.key).join();
   const shown = useMemo(() => {

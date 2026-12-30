@@ -395,7 +395,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { const h = () => setEnding(true); window.addEventListener('annex:finale', h); return () => window.removeEventListener('annex:finale', h); }, []);
   useEffect(() => { const h = () => setBook(true); window.addEventListener('annex:handbook', h); return () => window.removeEventListener('annex:handbook', h); }, []);
   const kept = useKept(), opening = !kept.story && (s.phase.startsWith('setup') || s.turn <= 1) && s.phase !== 'gameover';
-  const toastFrom = useRef<number | null>(null), shown = useStaged(s);   // what a missile does is seen, and told, when it gets there
+  const toastFrom = useRef<number | null>(null), shown = useStaged(s, me);   // what a missile does is seen, and told, when it gets there
   useEffect(() => {
     const lastId = shown.chat.at(-1)?.id ?? 0;
     if (toastFrom.current === null) { toastFrom.current = lastId; return; }
@@ -560,7 +560,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       {(tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'military' || tab === 'intel' || tab === 'economy' || tab === 'science' || tab === 'assembly') && <Tutorial id={tab} />}
       {terrainTile !== null && !battleToShow && !film && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
       {battleToShow && <BattleView s={s} me={p.ousted ? '' : me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
-      {film && !battleToShow && <FilmView key={film} s={s} id={film} onClose={() => setFilm(null)} />}
+      {film && !battleToShow && <FilmView key={film} s={s} me={me} id={film} onClose={() => setFilm(null)} />}
     </div>
   );
 }

@@ -83,5 +83,8 @@ export const ORBIT = {
 };
 export const SETTING_LAND: M = ['Sounds of the land', '지도 가까이의 소리', 'Звуки местности', '大地的声音'];
 export const SETTING_LAND_TEXT: M = ['Zoom in on the map and the music steps back: people in a city, birds over open land, waves at sea.', '지도를 확대하면 음악이 잦아들고 그곳의 소리가 들려요. 도시는 사람들, 빈 땅은 새와 바람, 바다는 파도예요.', 'Приблизьте карту, и музыка отступит: в городе слышны люди, над землёй птицы, в море волны.', '放大地图时音乐会退后，传来当地的声音：城市的人群、旷野的鸟鸣、海上的波浪。'];
+export const SETTING_TOUCH: M = ['Haptic feedback', '햅틱 반응', 'Тактильный отклик', '触感反馈'];
+export const SETTING_TOUCH_TEXT: M = ['A short tap in your hand when a missile hits you, in your battles and when you leave a game.', '미사일에 맞을 때, 내 전투 중에, 게임에서 나갈 때 손끝에 짧게 톡 느껴져요.', 'Короткий толчок в руке, когда в вас попала ракета, во время ваших боёв и при выходе из игры.', '被导弹击中、自己的战斗中以及退出游戏时，手上会感到短促的轻震。'];
+export const SETTING_TOUCH_NONE: M = ['The browser on this device does not support it.', '이 기기의 브라우저는 햅틱을 지원하지 않아요.', 'Браузер на этом устройстве его не поддерживает.', '此设备的浏览器不支持。'];
 export const SETTING: M = ['Turn reports by the chief of staff', '비서실장의 턴 보고', 'Доклады главы аппарата', '幕僚长的回合汇报'];
 export const SETTING_TEXT: M = ['A short card on top of the Command tab: what changed this turn, why, and where to act.', '명령 탭 맨 위의 짧은 카드로 이번 턴에 달라진 점과 이유, 할 일을 알려줘요.', 'Короткая карточка вверху вкладки «Штаб»: что изменилось, почему и что делать.', '“指挥”标签顶部的简短卡片：本回合的变化、原因与应对。'];

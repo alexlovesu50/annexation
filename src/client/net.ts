@@ -1,4 +1,4 @@
-import { click } from './haptic';
+import { feel } from './haptic';
 import { io } from 'socket.io-client';
 import { farewell } from './music';
 import { useEffect, useState } from 'react';
@@ -227,7 +227,7 @@ if (import.meta.env.DEV) {
 
 /** Leaves the game on this device only: the game stays saved and can be continued from the home screen. */
 export function leaveRoom() {
-  click();
+  feel('click');
   const s = loadSession();
   if (s) rememberGame(s);
   try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch { /* ignore */ }

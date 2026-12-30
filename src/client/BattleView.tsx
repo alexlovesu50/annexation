@@ -1,3 +1,4 @@
+import { feel } from './haptic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BattleFxCanvas, type FxHandle } from './BattleFx';
 import { UNITS, UNIT_ABBR } from '../shared/data';
@@ -232,7 +233,7 @@ function Fight({ s, b, mySide, flip, color, name, film }: {
           </>
         )}
       </div>
-      <Board flip={flip} domain={b.domain} pieces={b.pieces} color={color} selected={sel} render={(r, c) => {
+      <Board felt={mySide} flip={flip} domain={b.domain} pieces={b.pieces} color={color} selected={sel} render={(r, c) => {
         const opts = selMoves.filter((m) => m.to[0] === r && m.to[1] === c);
         const kill = opts.some((m) => m.kills.length > 0);
         return {
@@ -259,10 +260,10 @@ function Fight({ s, b, mySide, flip, color, name, film }: {
   );
 }
 
-function Board({ flip, domain, render, pieces, color, selected }: {
+function Board({ flip, domain, render, pieces, color, selected, felt }: {
   flip: boolean; domain: Battle['domain'];
   render: (r: number, c: number) => { cls: string; content: React.ReactNode; onClick: () => void };
-  pieces?: TPiece[]; color?: (o: string) => string; selected?: string | null;
+  pieces?: TPiece[]; color?: (o: string) => string; selected?: string | null; felt?: Side | null;
 }) {
   const rows = flip ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
   const stage = useRef<HTMLDivElement>(null);
@@ -301,7 +302,7 @@ function Board({ flip, domain, render, pieces, color, selected }: {
           if (sh) { const f = at(sh.r, sh.c); fx.current?.tracer(f.x, f.y, hit.x, hit.y); }
         }
         const big = k.type === 'battleship' || k.type === 'carrier' || k.type === 'tank' || k.type === 'bomber';
-        timers.push(window.setTimeout(() => fx.current?.explode(hit.x, hit.y, big ? 1.3 : 1), capturer ? 0 : 160));
+        timers.push(window.setTimeout(() => { fx.current?.explode(hit.x, hit.y, big ? 1.3 : 1); if (felt) feel(k.side === felt ? 'thud' : 'tap'); }, capturer ? 0 : 160));
       }
       setShake((n) => n + 1);
     }, moved.length ? 380 : 60));

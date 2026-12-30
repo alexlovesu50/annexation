@@ -11,7 +11,7 @@ const FILM = {
 } satisfies Record<string, M>;
 export const filmTag = () => say(FILM.tag);
 
-export interface FilmCtl { i: number; n: number; first: number; ground: boolean; running: boolean; go: (i: number) => void; run: (on: boolean) => void; ended: () => void }
+export interface FilmCtl { i: number; n: number; first: number; ground: boolean; running: boolean; go: (i: number) => void; run: (on: boolean) => void; ended: () => void; /** whose film it is: they feel the hits on their own side again */ me: string }
 
 /** Rounds to pick from; a battle in the air has many moves, so it gets a slider. */
 export function FilmBar({ f, again }: { f: FilmCtl; again?: () => void }) {
@@ -25,7 +25,7 @@ export function FilmBar({ f, again }: { f: FilmCtl; again?: () => void }) {
     </div>);
 }
 
-export function FilmView({ s, id, onClose }: { s: GameState; id: string; onClose: () => void }) {
+export function FilmView({ s, me, id, onClose }: { s: GameState; me: string; id: string; onClose: () => void }) {
   const card = s.films?.find((f) => f.id === id);
   const [frames, setFrames] = useState<FilmFrame[] | null>(null);
   const [i, setI] = useState(0), [running, run] = useState(true), [over, setOver] = useState(false);
@@ -49,5 +49,5 @@ export function FilmView({ s, id, onClose }: { s: GameState; id: string; onClose
     };
   }, [card, frames, i, n, over, id]);
   if (!card || !b) return <div className="bscreen film-wait"><button className="small" onClick={onClose}>← Back to map</button><p className="muted" data-notr>{say(FILM.load)}</p></div>;
-  return <BattleView s={s} me="" b={b} onClose={onClose} film={{ i, n, first: (frames?.[0]?.w?.round ?? 2) - 1, ground, running, go, run, ended }} cond={card.cond} />;
+  return <BattleView s={s} me="" b={b} onClose={onClose} film={{ i, n, first: (frames?.[0]?.w?.round ?? 2) - 1, ground, running, go, run, ended, me }} cond={card.cond} />;
 }

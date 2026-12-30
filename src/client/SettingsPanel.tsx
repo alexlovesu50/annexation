@@ -13,8 +13,9 @@ import { OwnBadges } from './end/badges';
 import { DeleteAccount, PrivacyLink } from './Safety';
 import { Aides } from './guide/Inauguration';
 import { O } from './guide/office';
-import { HOWTO, SETTING, SETTING_LAND, SETTING_LAND_TEXT, SETTING_TEXT, say } from './guide/say';
+import { HOWTO, SETTING, SETTING_LAND, SETTING_LAND_TEXT, SETTING_TEXT, SETTING_TOUCH, SETTING_TOUCH_NONE, SETTING_TOUCH_TEXT, say } from './guide/say';
 import { keep, useKept } from './guide/state';
+import { canFeel, setHaptics, useHaptics } from './haptic';
 
 type Extra = { onHelp?: () => void; link?: string };
 
@@ -36,7 +37,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
   useEffect(() => onMusic(() => setP(musicPrefs())), []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const lang = getLang();
-  const theme = useTheme(), glass = useGlass();
+  const theme = useTheme(), glass = useGlass(), touch = useHaptics();
   const account = useAccount();
   const reports = useKept().brief !== false;
   return (
@@ -58,6 +59,13 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
             <span className="grow">{'Volume'}</span>
             <input type="range" min={0} max={1} step={0.05} value={p.vol} disabled={!p.on && !p.land} onChange={(e) => setMusic({ vol: +e.target.value })} />
             <b className="vol">{Math.round(p.vol * 100)}%</b>
+          </label>
+        </section>
+
+        <section data-notr>
+          <label className={'setrow' + (canFeel() ? '' : ' off')}>
+            <span className="grow"><b>📳 {say(SETTING_TOUCH)}</b><small className="muted">{say(canFeel() ? SETTING_TOUCH_TEXT : SETTING_TOUCH_NONE)}</small></span>
+            <input type="checkbox" className="switch" checked={touch && canFeel()} disabled={!canFeel()} onChange={(e) => setHaptics(e.target.checked)} />
           </label>
         </section>
 

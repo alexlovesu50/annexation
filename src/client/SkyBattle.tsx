@@ -1,5 +1,6 @@
 // The battle in the air: aircraft over the target of an escorted raid. Give orders while the sky stands still, press Ready,
 // then watch ten seconds of flying play out. The rules are in shared/wego/sky.ts.
+import { feel, handOf, touchOfEvent } from './haptic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { KEPT } from './revive';
@@ -69,7 +70,7 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
   const w = b.wego!;
   const actor = (o: string) => b.controller?.[o] ?? o;
   const command: WSide | null = actor(b.attacker) === me ? 'A' : actor(b.defender) === me ? 'D' : null;
-  const lent = b.support?.find((x) => x.by === me)?.side ?? null, mySide: WSide | null = command ?? lent;
+  const lent = b.support?.find((x) => x.by === me)?.side ?? null, mySide: WSide | null = command ?? lent, feltBy = handOf(b, film?.me ?? me) ?? mySide;
   const myOwner = command === 'A' ? b.attacker : command === 'D' ? b.defender : null;
   const over = !!w.result || b.stage === 'done', canOrder = !!myOwner && !b.wegoReady?.includes(myOwner) && !over;
   const owner = (o: string) => s.players.find((p) => p.id === o), color = (o: string) => owner(o)?.color ?? '#888', name = (o: string) => owner(o)?.name ?? o;
@@ -85,8 +86,8 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
   useEffect(() => { onPlaying?.(pbUi.playing); if (shown.current && !pbUi.playing) film?.ended(); shown.current = pbUi.playing; }, [pbUi.playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const host = useRef<HTMLDivElement>(null);
   const field = useMemo(() => generateBattlefield(b.tile, { from: w.from, cities: w.cities }), [b.id, b.tile]); // eslint-disable-line react-hooks/exhaustive-deps
-  const live = useRef({ w, draft, sel, mode, mySide, speed, canOrder, lvl });
-  live.current = { w, draft, sel, mode, mySide, speed, canOrder, lvl };
+  const live = useRef({ w, draft, sel, mode, mySide, feltBy, speed, canOrder, lvl });
+  live.current = { w, draft, sel, mode, mySide, feltBy, speed, canOrder, lvl };
   const ctl = useRef<{ replay: () => void; skip: () => void; focus: (id: string) => void; follow: () => void } | null>(null);
 
   const give = (make: (u: WUnit, i: number, n: number) => Order | null) => {
@@ -210,6 +211,8 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
       } });
     };
     const playEvent = (e: WEvent) => {
+      const touch = touchOfEvent(e, live.current.feltBy, (id) => live.current.w.units.find((x) => x.id === id)?.side);
+      if (touch) setTimeout(() => feel(touch), e.k === 'bombs' ? 1200 : 0);   // the bombs take a moment to fall
       switch (e.k) {
         case 'launch': {
           const from = placeOf(e.a); if (!from) break;

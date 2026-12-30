@@ -1,4 +1,5 @@
 // Realism v2 M6: WEGO battle screen. Plan orders on the real terrain, press Ready, then watch the round play out.
+import { feel, handOf, touchOfEvent } from './haptic';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { KEPT } from './revive';
 import * as THREE from 'three';
@@ -160,6 +161,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
   const command: WSide | null = actor(b.attacker) === me ? 'A' : actor(b.defender) === me ? 'D' : null;
   const lent = b.support?.find((x) => x.by === me)?.side ?? null; // a supporter watches from the side it helps
   const mySide: WSide | null = command ?? lent;
+  const feltBy = handOf(b, film?.me ?? me) ?? mySide;
   const myOwner = command === 'A' ? b.attacker : command === 'D' ? b.defender : null;
   const ready = !!myOwner && !!b.wegoReady?.includes(myOwner);
   const over = !!w.result || b.stage === 'done';
@@ -180,8 +182,8 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
   const [spot, setSpot] = useState<[number, number] | null>(null);   // the place looked at on it
   const canOrder = !!command && !ready && !over;
   const [draft, setDraft] = useDraft(b, canOrder);
-  const live = useRef({ w, draft, sel, mode, mySide, speed, canOrder: false, plan });
-  live.current = { w, draft, sel, mode, mySide, speed, canOrder, plan };
+  const live = useRef({ w, draft, sel, mode, mySide, feltBy, speed, canOrder: false, plan });
+  live.current = { w, draft, sel, mode, mySide, feltBy, speed, canOrder, plan };
   useEffect(() => { setMode(null); }, [w.round]);
   const clock = useClock(s, b, over), { left } = clock;
   const ctl = useRef<{ replay: () => void; skip: () => void; focus: (id: string) => void; map: (on: boolean) => void } | null>(null);
@@ -312,7 +314,8 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       return toWorld(x, y, lift);
     };
     const playEvent = (e: WEvent) => {
-      const my = live.current.mySide;
+      const my = live.current.mySide, touch = touchOfEvent(e, live.current.feltBy, (id) => (live.current.w.units.find((x) => x.id === id) ?? live.current.w.air.find((x) => x.id === id))?.side);
+      if (touch) setTimeout(() => feel(touch), e.k === 'strike' ? 700 / live.current.speed : 0);   // the bomb takes a moment to fall
       switch (e.k) {
         case 'fire': {
           const a = unitPos(e.a, 0.1), c = unitPos(e.b, 0.06);
