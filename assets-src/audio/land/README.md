@@ -2,7 +2,7 @@
 
 Heard when the map is zoomed in (`src/client/land.ts`). All of it is worked out by code; there is no recording in it.
 
-- `sea.cjs`: waves slapping on a stony shore, ships' horns and gulls.
+- `sea.cjs`: waves toppling over along a shore, ships' horns and gulls.
 - `nature.cjs`: wind in leaves, wind over bare land, and fourteen bird calls.
 - `insects.cjs`: crickets and grasshoppers.
 - `town.cjs`: a crowd talking in no language, and steps, cups, crates, wings, a bell and a cart.

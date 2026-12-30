@@ -13,16 +13,18 @@ export const SHAPE = `#version 300 es
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec3 r=h3(i+g+seed); vec2 v=g+r.xy-f; float l=dot(v,v); if(l<d){d=l;id=r;at=v;} }
     return dot(at,(id.yz-.5)*2.)+ (id.x-.5)*.9; }
   void main(){
-    vec2 p=gl_FragCoord.xy/K, c=S*.5, q=abs(p-c)-(B*.5-2.6);
-    float d=length(max(q,0.))+min(max(q.x,q.y),0.);
+    // a dressed block: edges worked by hand and worn round, with a nick here and there. Only a struck one is broken stone
+    float raw=crack>.5?1.:.2, r0=mix(4.5,0.,raw);
+    vec2 p=gl_FragCoord.xy/K, c=S*.5, q=abs(p-c)-(B*.5-mix(1.2,2.6,raw)-r0);
+    float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r0;
     float e=-d, wob=fb(vec3(p*.045,seed))-.5;
-    float chip=smoothstep(.55,.76,fb(vec3(p*.034,seed+21.))); float f=facet(p,11.)*(.55+2.6*chip)+facet(p+31.,5.)*(.32+.8*chip)+facet(p+77.,2.2)*.12;
-    float band=clamp(3.1+wob*3.+chip*6.,1.9,9.);
-    float e2=e+f*smoothstep(band*1.7,0.,e)*1.05+wob*1.3+1.5-chip*1.7;
+    float chip=smoothstep(.55,.76,fb(vec3(p*.034,seed+21.)))*mix(.3,1.,raw); float f=(facet(p,11.)*(.55+2.6*chip)+facet(p+31.,5.)*(.32+.8*chip)+facet(p+77.,2.2)*.12)*mix(.5,1.,raw);
+    float band=clamp(3.1+wob*3.*raw+chip*6.,1.9,9.);
+    float e2=e+f*smoothstep(band*1.7,0.,e)*1.05+wob*mix(.8,1.3,raw)+mix(.3,1.5,raw)-chip*1.7;
     // a small slab is sawn and polished: a narrow even bevel, hardly a nick
     if(fine>.5){ vec2 r=abs(p-c)-(B*.5-5.); e2=5.-length(max(r,0.))-min(max(r.x,r.y),0.)+wob*.35-.5*smoothstep(.62,.8,fb(vec3(p*.16,seed+9.))); band=ruby>.5?3.2:2.; }
-    float t=clamp(e2/band,0.,1.), rough=(1.-smoothstep(.80,1.,t))*(fine>.5?.12:1.);
-    float h=fine>.5?(ruby>.5?-2.6*(1.-t):-1.7*pow(1.-t,1.5)):-8.5*pow(1.-t,1.35);
+    float t=clamp(e2/band,0.,1.), rough=(1.-smoothstep(.80,1.,t))*(fine>.5?.12:mix(.4,1.,raw));
+    float h=fine>.5?(ruby>.5?-2.6*(1.-t):-1.7*pow(1.-t,1.5)):-mix(4.6,8.5,raw)*pow(1.-t,mix(1.7,1.35,raw));
     h+=rough*(facet(p+13.,3.4)*.34+(fb(vec3(p*.45,seed+3.))-.5)*.9);
     float face=1.-rough;
     h+=face*(vn(vec3(p*.016,seed+5.))-.5)*1.1;

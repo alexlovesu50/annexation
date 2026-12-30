@@ -1,44 +1,54 @@
-// The sea at a stony shore, and what sails on it. What tells a wave from the wind is the slap when it falls, the drops and
-// bubbles after it, and the quiet before the next one: so those are what this is made of, and little else.
+// The sea at a shore, and what sails on it. A burst of noise that is there at once and dies away is a gun, however it is
+// coloured. Water comes in: it hisses nearer, topples over along the shore in a great many small splashes, a duller handful
+// and then a brighter one, and the foam runs out for a long while. There is next to nothing below 150 Hz, where the boom lives.
 const { SR, TAU, random, smooth, noise, filter, wander, space, place } = require('./kit.cjs');
 
 exports.surf = () => {
-  const T = 37, n = T * SR, r = random(19);
-  // [when it falls, how big, seconds by which it falls later on the right]
-  const waves = [[1.2, 0.95, 0.09], [6, 0.6, -0.06], [9.8, 0.8, 0.12], [15.1, 1, -0.1], [20.2, 0.55, 0.05], [23.7, 0.85, 0.08], [28.9, 0.7, -0.12], [32.8, 0.95, 0.06]];
-  // each falls in a few slaps, the first the hardest
-  const slaps = waves.map(([, size]) => [[0, 1], [r.of(0.07, 0.12), r.of(0.45, 0.7)], [r.of(0.2, 0.3), r.of(0.35, 0.6)], ...(size > 0.8 ? [[r.of(0.4, 0.55), r.of(0.2, 0.4)]] : [])]);
-  const bands = [[95, 0.85], [190, 1], [380, 1], [760, 0.9], [1500, 0.75], [2900, 0.6], [5200, 0.42], [8800, 0.22]];
-  return { T, ch: [0, 1].map((c) => {
-    const y = new Float32Array(n), rc = random(40 + c);
+  const T = 37, n = T * SR, r = random(19), y = [new Float32Array(n), new Float32Array(n)], at = (s) => Math.round(((s % T) + T) % T * SR) % n;
+  // [when it topples, how big, which way it runs along the shore]
+  const waves = [[2.2, 0.9, 1], [7.1, 0.62, -1], [11, 0.8, 1], [16, 1, -1], [21.3, 0.6, 1], [25, 0.86, -1], [29.9, 0.7, 1], [34, 0.94, -1]];
+  // the body of the water: hiss drawing near, then foam running out. The bright part comes last and goes first
+  const bands = [[210, 0.3], [390, 0.62], [720, 0.9], [1300, 1], [2300, 0.85], [4000, 0.6], [7000, 0.32]];
+  for (const c of [0, 1]) {
+    const rc = random(40 + c);
     bands.forEach(([f, g], k) => {
-      const h = k / 7, x = filter(noise(n, rc), 'bp', f, 0.9), e = new Float32Array(n), grit = wander(n, 22 + 14 * k, rc, 18), roll = wander(n, 5, rc, 12), norm = g / Math.sqrt(f / 1000);
-      waves.forEach(([tb, size, late], w) => {
-        const s0 = Math.round((tb + c * late - 0.7) * SR), m = Math.round(4.6 * SR);
+      const h = k / 6, x = filter(noise(n, rc), 'bp', f, 0.8), e = new Float32Array(n), fizz = wander(n, 9 + 9 * k, rc, 18), roll = wander(n, 1.6, rc, 10), norm = g / Math.sqrt(f / 1000);
+      for (const [when, size, way] of waves) {
+        const s = at(when + (c ? 0.16 : -0.16) * way - 2.4), m = Math.round(8.2 * SR);
         for (let i = 0; i < m; i++) {
-          const t = i / SR - 0.7; let v = (1 - h) ** 2 * 0.09 * (t < 0 ? smooth((t + 0.7) / 0.7) : Math.exp(-t / 0.3));   // it draws itself up
-          for (const [at, a] of slaps[w]) { const u = t - at; if (u > 0) v += a * smooth(u / (0.022 + 0.022 * h)) * (0.62 * Math.exp(-u / (0.075 + 0.035 * h)) + 0.4 * Math.exp(-u / (0.24 + 0.12 * h))); }
-          if (t > 0.08) v += 0.5 * (0.25 + 0.75 * smooth((h - 0.2) / 0.45)) * smooth((t - 0.08) / 0.32) * Math.exp(-(t - 0.08) / 0.85);   // it runs up the stones
-          if (t > 1.5) v += 0.1 * Math.exp(-((h - 0.62) ** 2) / 0.03) * smooth((t - 1.5) / 0.5) * smooth((3.7 - t) / 1.4);   // and back
-          e[(((s0 + i) % n) + n) % n] += v * size ** 1.4;
+          const u = i / SR - 2.4;
+          let v = u < 0.25 ? 0.27 * smooth((u + 2.4) / 2.65) ** (2.2 + 2.6 * h) : 0.27 * Math.exp(-(u - 0.25) / (1.35 - 0.5 * h));
+          if (u > 1.2) v += 0.09 * Math.exp(-((h - 0.6) ** 2) / 0.05) * smooth((u - 1.2) / 1.1) * smooth((5.6 - u) / 2.6);   // drawn back down the shore
+          e[(s + i) % n] += v * size ** 1.2 * smooth((5.8 - u) / 1.5);
         }
-      });
-      for (let i = 0; i < n; i++) y[i] += x[i] * norm * (e[i] * (0.35 + 1.3 * grit[i] ** 1.5) * (0.7 + 0.6 * roll[i]) + 0.018 * (1 - 0.6 * h)) * 2;
+      }
+      for (let i = 0; i < n; i++) y[c][i] += x[i] * norm * (e[i] * (0.55 + 0.9 * fizz[i] ** 1.4) * (0.75 + 0.5 * roll[i]) + 0.012 * (1 - 0.5 * h)) * 1.5;
     });
-    const drop = (at, f, tau, g, up) => { const s = Math.round(at * SR), m = Math.round(tau * 6 * SR); let ph = rc() * TAU; for (let i = 0; i < m; i++) { const u = i / SR / tau; ph += TAU * f * (1 + up * u) / SR; y[(((s + i) % n) + n) % n] += Math.sin(ph) * g * Math.exp(-u) * Math.min(1, i / 16); } };
-    waves.forEach(([tb, size, late]) => {
-      const at = tb + c * late;
-      // spray falling back: drops and bubbles, each ringing up a little as it closes
-      for (let i = 0; i < 1500 * size; i++) { const u = 0.03 - Math.log(1 - rc() * 0.98) * 0.55, f = 420 * 2 ** (rc() * 3.1); drop(at + u, f, rc.of(2.5, 7) / f, 0.2 * size * rc() ** 2 * Math.exp(-u / 1.1), rc.of(0.02, 0.09)); }
-      // water swallowed between the stones
-      for (let i = 0; i < 70 * size; i++) { const u = rc.of(0.7, 3.4), f = rc.of(260, 780); drop(at + u, f, rc.of(3.5, 8) / f, 0.08 * rc.of(0.3, 1), rc.of(0.04, 0.12)); }
-      // stones dragged back, knocking
-      for (let i = 0; i < 900 * size; i++) { const u = 1.4 + 2.2 * rc(), a = smooth((u - 1.4) / 0.6) * smooth((3.6 - u) / 1.3); drop(at + u, rc.of(1300, 4600), rc.of(0.0012, 0.0035), 0.12 * a * size * rc() ** 3, 0); }
-    });
-    // small water lapping between the waves
-    for (let t = 0.4; t < T; t += rc.of(0.08, 0.5)) { const f = rc.of(320, 900), k = 1 + Math.floor(rc() * 3); for (let j = 0; j < k; j++) drop(t + j * rc.of(0.04, 0.09), f * rc.of(0.8, 1.3), rc.of(3, 7) / f, 0.035 * rc.of(0.3, 1), 0.08); }
-    return filter(y, 'hp', 45);
-  }) };
+  }
+  // the splashes: slivers of noise, each with its own pitch and its own place on the shore
+  const pots = [480, 700, 1000, 1450, 2100, 3000, 4300, 6000].map((f) => { const x = filter(noise(SR * 3, r), 'bp', f, 1.5, false); let p = 0; for (const v of x) p += v * v; const g = 1 / Math.sqrt(p / x.length); return x.map((v) => v * g); });
+  const splash = (when, pot, len, g, pan) => {
+    const x = pots[pot], from = Math.floor(r() * (x.length - 0.4 * SR)), m = Math.round(len * 5 * SR), up = r.of(0.006, 0.016) * SR, l = (pan + 1) * Math.PI / 4, s = at(when), late = Math.round(pan * 20);
+    const gl = g * Math.cos(l), gr = g * Math.sin(l);
+    for (let i = 0; i < m && from + i < x.length; i++) { const v = x[from + i] * smooth(i / up) * Math.exp(-i / SR / len); y[0][(s + i) % n] += v * gl; y[1][(s + i + late + n) % n] += v * gr; }
+  };
+  // a drop shutting in the water rings, and rings up a little
+  const drop = (when, f, tau, g, up, pan) => {
+    const m = Math.round(tau * 6 * SR), l = (pan + 1) * Math.PI / 4, gl = g * Math.cos(l), gr = g * Math.sin(l), s = at(when); let ph = r() * TAU;
+    for (let i = 0; i < m; i++) { const u = i / SR / tau; ph += TAU * f * (1 + up * u) / SR; const v = Math.sin(ph) * Math.exp(-u) * Math.min(1, i / 24); y[0][(s + i) % n] += v * gl; y[1][(s + i) % n] += v * gr; }
+  };
+  const swell = (mean) => -0.5 * mean * (Math.log(1 - r() * 0.995) + Math.log(1 - r() * 0.995));   // few at first, soon many, then fewer
+  for (const [when, size, way] of waves) {
+    const along = (u) => Math.max(-0.95, Math.min(0.95, way * (u * 1.5 - 0.6) + r.of(-0.35, 0.35)));
+    for (let i = 0; i < 90 * size; i++) { const u = swell(0.17); splash(when - 0.06 + u, Math.floor(r() * 4), r.of(0.022, 0.06), 0.2 * size * r.of(0.3, 1) ** 1.5, along(u)); }
+    for (let i = 0; i < 260 * size; i++) { const u = swell(0.3); splash(when + 0.2 + u, 3 + Math.floor(r() * 5), r.of(0.01, 0.036), 0.19 * size * r.of(0.25, 1) ** 1.6, along(u)); }
+    for (let i = 0; i < 240 * size; i++) { const u = r.of(0.5, 3.6); splash(when + u, 3 + Math.floor(r() * 5), r.of(0.006, 0.02), 0.05 * size * r() ** 1.5 * Math.exp(-u / 1.4), r.of(-0.9, 0.9)); }
+    for (let i = 0; i < 900 * size; i++) { const u = swell(0.9), f = 500 * 2 ** (r() * 2.8); drop(when + 0.1 + u, f, r.of(3, 8) / f, 0.12 * size * r() ** 2 * Math.exp(-u / 1.8), r.of(0.02, 0.09), r.of(-0.9, 0.9)); }
+    for (let i = 0; i < 70 * size; i++) { const f = r.of(330, 820); drop(when + r.of(1, 4.4), f, r.of(3.5, 8) / f, 0.045 * r.of(0.3, 1), r.of(0.04, 0.12), r.of(-0.8, 0.8)); }
+  }
+  // small water lapping between the waves
+  for (let t = 0.4; t < T; t += r.of(0.1, 0.5)) { const f = r.of(380, 950), k = 1 + Math.floor(r() * 3), pan = r.of(-0.9, 0.9); for (let j = 0; j < k; j++) drop(t + j * r.of(0.04, 0.09), f * r.of(0.8, 1.3), r.of(3, 7) / f, 0.032 * r.of(0.3, 1), 0.08, pan); }
+  return { T, ch: y.map((x) => filter(filter(x, 'hp', 150), 'lp', 9500)) };
 };
 
 /** Ships' horns over the water, and gulls. */
