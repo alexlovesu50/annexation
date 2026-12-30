@@ -59,6 +59,8 @@ export function applyAction(state: GameState, pid: string, a: Action, now = Date
   }
 }
 
+const PITCH = /^(The Supreme Leader graciously|.+) offers (to buy )?\d+ (grain|iron|oil) for [\d.]+( grain| iron| oil)?\.( A fair deal for both of us\.)?$/;   // computer nations used to announce their trade offers in the chat: left out of games saved then
+
 /** Old log lines, chat and air reports are dropped so the state sent to every player stays small. */
 function trimHistory(s: GameState) {
   if (s.log.length > 400) s.log = s.log.slice(-400);
@@ -266,7 +268,7 @@ export function redactFor(state: GameState, pid: string): GameState {
   s.rngState = 0; // knowing it would tell every future roll of the dice
   const friends = new Set(alliesOf(state, pid));
   s.players = state.players.map((p) => (p.id === pid ? p : withoutSecrets(p, friends.has(p.id))));
-  s.chat = state.chat.filter((m) => !m.to || m.to.includes(pid));
+  s.chat = state.chat.filter((m) => (!m.to || m.to.includes(pid)) && (m.from === 'system' || !PITCH.test(m.text)));
   s.trades = state.trades.filter((t) => t.from === pid || t.to === pid);
   if (state.dealLog) s.dealLog = state.dealLog.filter((d) => d.a === pid || d.b === pid);
   if (state.phase !== 'lobby') {

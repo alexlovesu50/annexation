@@ -138,7 +138,7 @@ export function chargeWarCosts(s: GameState) {
     if (dev > now) p.warDebt = money((p.warDebt ?? 0) + dev - now);
     p.lastWarCost = { units, grain: used.grain, iron: used.iron, oil: used.oil, dev };
     const parts = (['grain', 'iron', 'oil'] as const).filter((k) => used[k]).map((k) => `${used[k]} ${k}`);
-    systemChat(s, `Combat supplies for ${units} unit${units > 1 ? 's' : ''} that fought: ${parts.join(', ')}${dev ? `; ${dev} money to cover what was missing${dev > now ? ` (${dev - now} taken from next turn's income)` : ''}` : ''}.`, [p.id]);
+    systemChat(s, `Combat supplies for ${units} unit${units > 1 ? 's' : ''} that fought: ${parts.join(', ')}${dev ? `; ${dev} money to cover what was missing${dev > now ? ` (${money(dev - now)} taken from next turn's income)` : ''}` : ''}.`, [p.id]);
   }
 }
 

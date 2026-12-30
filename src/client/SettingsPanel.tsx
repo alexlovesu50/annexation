@@ -1,7 +1,7 @@
 // Game settings (⚙ in the top bar): music, look, language, help and the rejoin link. Saved on this device.
 import { Slab } from './stone/Stone';
 import { Glide } from './motion';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { musicPrefs, onMusic, setMusic } from './music';
 import { LANGS, getLang, setLang } from './i18n';
@@ -16,6 +16,19 @@ import { O } from './guide/office';
 import { HOWTO, SETTING, SETTING_LAND, SETTING_LAND_TEXT, SETTING_TEXT, SETTING_TOUCH, SETTING_TOUCH_NONE, SETTING_TOUCH_TEXT, say } from './guide/say';
 import { keep, useKept } from './guide/state';
 import { canFeel, setHaptics, useHaptics } from './haptic';
+import { freezeMap } from './globe/pace';
+
+/** A switch whose knob goes at once and alone: what it switches follows when it has arrived, so that nothing heavy
+ *  (a new look for every panel, say) can hold it up on the way. */
+function Switch({ on, set, disabled }: { on: boolean; set: (on: boolean) => void; disabled?: boolean }) {
+  const [now, setNow] = useState(on), wait = useRef<{ id: number; go: () => void } | null>(null);
+  useEffect(() => { if (!wait.current) setNow(on); }, [on]);
+  useEffect(() => () => { if (wait.current) { clearTimeout(wait.current.id); wait.current.go(); } }, []);
+  return <input type="checkbox" className="switch" checked={now} disabled={disabled} onChange={(e) => {
+    const v = e.target.checked, go = () => { wait.current = null; set(v); };
+    setNow(v); clearTimeout(wait.current?.id); wait.current = { id: window.setTimeout(go, 250), go };
+  }} />;
+}
 
 type Extra = { onHelp?: () => void; link?: string };
 
@@ -36,6 +49,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
   const [p, setP] = useState(musicPrefs());
   useEffect(() => onMusic(() => setP(musicPrefs())), []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+  useEffect(freezeMap, []);   // the map waits behind: all of the frame is for what moves here
   const lang = getLang();
   const theme = useTheme(), glass = useGlass(), touch = useHaptics();
   const account = useAccount();
@@ -49,11 +63,11 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
           <h4><i>🎵</i>{'Music'}</h4>
           <label className="setrow">
             <span className="grow">{'Background music'}</span>
-            <input type="checkbox" className="switch" checked={p.on} onChange={(e) => setMusic({ on: e.target.checked })} />
+            <Switch on={p.on} set={(on) => setMusic({ on })} />
           </label>
           <label className="setrow" data-notr>
             <span className="grow">{say(SETTING_LAND)}<small className="muted">{say(SETTING_LAND_TEXT)}</small></span>
-            <input type="checkbox" className="switch" checked={p.land ?? p.on} onChange={(e) => setMusic({ land: e.target.checked })} />
+            <Switch on={p.land ?? p.on} set={(land) => setMusic({ land })} />
           </label>
           <label className={'setrow' + (p.on || p.land ? '' : ' off')}>
             <span className="grow">{'Volume'}</span>
@@ -66,7 +80,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
           <h4><i>📳</i>{say(SETTING_TOUCH)}</h4>
           <label className={'setrow' + (canFeel() ? '' : ' off')} aria-label={say(SETTING_TOUCH)}>
             <span className="grow"><small className="muted">{say(canFeel() ? SETTING_TOUCH_TEXT : SETTING_TOUCH_NONE)}</small></span>
-            <input type="checkbox" className="switch" checked={touch && canFeel()} disabled={!canFeel()} onChange={(e) => setHaptics(e.target.checked)} />
+            <Switch on={touch && canFeel()} disabled={!canFeel()} set={setHaptics} />
           </label>
         </section>
 
@@ -80,7 +94,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
           <small className="muted">{'Calm: muted colours without glow, easier on the eyes. Neon: bright gradients and glow.'}</small>
           <label className="setrow">
             <span className="grow">{'See-through panels'}<small className="muted">{'Panels of satin glass: the map glows softly through them. Off: solid panels, easier to read.'}</small></span>
-            <input type="checkbox" className="switch" checked={glass} onChange={(e) => setGlass(e.target.checked)} />
+            <Switch on={glass} set={setGlass} />
           </label>
         </section>
 
@@ -97,7 +111,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
             <div className="setaide" data-notr><span>{say(O.who)}</span><Aides /></div>
             <label className="setrow" data-notr>
               <span className="grow">{say(SETTING)}<small className="muted">{say(SETTING_TEXT)}</small></span>
-              <input type="checkbox" className="switch" checked={reports} onChange={(e) => keep({ brief: e.target.checked })} />
+              <Switch on={reports} set={(brief) => keep({ brief })} />
             </label>
             <button data-notr onClick={() => { onClose(); window.dispatchEvent(new Event('annex:handbook')); }}>📖 {say(HOWTO)}</button>
             <button onClick={() => { onClose(); onHelp(); }}>{'Explain this screen again'}</button>

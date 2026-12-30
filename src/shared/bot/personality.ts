@@ -255,15 +255,12 @@ export function tradeOffer(s: GameState, p: Player): Action | null {
   if (cash) {
     const dev = money(take * 1.35 * priceOf(p));
     return {
-      t: 'botMemory', memory: mem, say: `${p.name} offers to buy ${take} ${lack} for ${dev}.`, sayTo: [partner.id],
+      t: 'botMemory', memory: mem,
       trade: { to: partner.id, give: { res: { dev }, units: [], cities: [] }, take: { res: { [lack]: take }, units: [], cities: [] } },
     };
   }
-  const pitch = style === 'merchant' ? `${p.name} offers ${give} ${surplus} for ${take} ${lack}. A fair deal for both of us.`
-    : style === 'neutral' ? undefined
-    : `The Supreme Leader graciously offers ${give} ${surplus} for ${take} ${lack}.`;
   return {
-    t: 'botMemory', memory: mem, say: pitch, sayTo: [partner.id],
+    t: 'botMemory', memory: mem,
     trade: { to: partner.id, give: { res: { [surplus]: give }, units: [], cities: [] }, take: { res: { [lack]: take }, units: [], cities: [] } },
   };
 }

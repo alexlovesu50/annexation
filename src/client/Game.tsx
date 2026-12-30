@@ -538,7 +538,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
                 <PhasePanel s={s} p={p} placing={placing} setPlacing={setPlacing} setOpenBattle={setOpenBattle}
                   icbmTargets={icbmTargets} setIcbmTargets={setIcbmTargets} setAim={setAim} />
                 {sel !== null && <CrisisCards s={s} p={p} />}
-                {sel === null && <p className="muted" style={{ fontSize: 13 }}>{matchMedia('(pointer: coarse)').matches ? 'Tap a tile to inspect it. Pinch to zoom, drag to rotate.' : 'Click a tile to inspect it. Scroll to zoom, drag to rotate.'}</p>}
+                {sel === null && <p className="muted" style={{ fontSize: 13 }}>{matchMedia('(pointer: coarse)').matches ? 'Tap a tile to inspect it. Pinch to zoom, drag to rotate.' : 'Click a tile to inspect it. Scroll to zoom, drag or press W A S D to move.'}</p>}
               </>
             )}
             {/* out of office: everything can be read, but it looks as in a step in which nothing can be done */}
@@ -551,7 +551,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab === 'assembly' && <><ReferendumInbox s={still} p={p} /><AssemblyPanel s={still} p={p} /></>}
             {tab === 'trade' && <><TradeBalance p={p} /><Tariffs s={still} p={p} /><TradeOffer s={still} p={p} sel={sel} selUnits={selUnits} /><SeaLanes s={still} p={p} /></>}
             </div>
-            {tab === 'chat' && (chatView === 'chat' ? <ChatPanel s={s} me={me} /> : chatView === 'notes' ? <NoticeCenter list={notes} readTo={read.note} go={goNote} /> : <Newspaper s={shown} me={me} />)}
+            {tab === 'chat' && (chatView === 'chat' ? <ChatPanel s={s} me={me} /> : chatView === 'notes' ? <NoticeCenter s={shown} list={notes} readTo={read.note} go={goNote} /> : <Newspaper s={shown} me={me} />)}
           </div></>}
         </div>
       </div>

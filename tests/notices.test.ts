@@ -23,3 +23,14 @@ describe('notices', () => {
     expect(waitingNotices(list, { chat: 0, note: chat[3].id, tabs: {} })).toEqual({});
   });
 });
+
+describe('what a notice is about', () => {
+  it('gives each its kind', () => {
+    const kinds: Record<string, string> = {
+      '⚔ Bob attacked you in Seoul.': 'war', '🚀 Bob fired an MRBM at Seoul (Alice).': 'war', '🚀 Bob has mastered low orbit.': 'science', "☠ Pirates hit Bob's shipping in Yellow Sea. Escort your sea lanes.": 'trade',
+      '☢ Bob fired a nuclear ICBM at Seoul!': 'nuclear', '☢ Bob acquired Enrichment Technology.': 'science', 'Bob declined your trade.': 'trade', 'Upkeep due: 9 money, you have 3.': 'economy', '⚖ Bob defied the International Court.': 'assembly',
+      '📜 Signed: Non-Aggression Pact between Alice, Bob, in force until turn 9.': 'diplomacy', 'Negotiation time is over.': 'diplomacy', '⚠ Bob: Economic victory — 2 turns to stop it.': 'victory', 'Bob joined.': 'nation',
+    };
+    for (const [t, k] of Object.entries(kinds)) expect([t, read(t).kind]).toEqual([t, k]);
+  });
+});

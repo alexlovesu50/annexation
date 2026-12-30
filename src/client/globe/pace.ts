@@ -7,6 +7,11 @@ let until = 0;
 /** Keep the map still for the next `ms` (touch screens only). */
 export const holdMap = (ms: number) => { until = Math.max(until, performance.now() + ms); };
 
+let frozen = 0;
+/** Something lies over the whole map: it stands still, on every device, until the returned way back is taken. */
+export const freezeMap = () => { let on = true; frozen++; return () => { if (on) { on = false; frozen--; } }; };
+export const mapFrozen = () => frozen > 0;
+
 /** Hold the map while anything outside it scrolls or is dragged. */
 export function watchPanels(map: HTMLElement) {
   const scroll = () => holdMap(140);
@@ -37,7 +42,8 @@ export class Sharpness {
     this.late.push(ms);
     if (this.late.length < 40) return false;
     const mid = [...this.late].sort((a, b) => a - b)[20]; this.late.length = 0;
-    if (mid < 21 || this.level === SHARP.length - 1) return false;
+    // a large screen shows a coarse picture more: there the last step is only for a machine that is far behind
+    if (mid < (this.level && !onTouch() ? 30 : 21) || this.level === SHARP.length - 1) return false;
     this.level++; this.rest = 600; return true;
   }
 }

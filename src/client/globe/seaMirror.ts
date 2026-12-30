@@ -3,6 +3,7 @@
 // (ground.ts). Only near the surface; from high up nothing of it could be seen.
 import * as THREE from 'three';
 import { onTouch } from './pace';
+import { built } from './ready';
 
 const NEAR = 1.42;
 export class SeaMirror {
@@ -23,14 +24,20 @@ export class SeaMirror {
       copy.matrixAutoUpdate = false; this.scene.add(copy); return { of, copy, up: new THREE.Vector3() }; });
   }
 
+  /** Build what the mirror is drawn with. */
+  async ready(renderer: THREE.WebGLRenderer, view: THREE.Camera, scene: THREE.Scene, stop: () => boolean) {
+    this.scene.environment = scene.environment;
+    if (this.copies.length) await built(renderer, this.scene, view, true, stop);
+  }
+
   /** Before each frame. The light is turned over with the ships, or their mirror images would be lit from below. */
-  draw(renderer: THREE.WebGLRenderer, view: THREE.PerspectiveCamera, dist: number, lit: { key: THREE.DirectionalLight; sky: THREE.HemisphereLight; scene: THREE.Scene }) {
+  draw(renderer: THREE.WebGLRenderer, view: THREE.PerspectiveCamera, dist: number, lit: { key: THREE.DirectionalLight; sky: THREE.HemisphereLight; scene: THREE.Scene }, all = false) {
     renderer.getDrawingBufferSize(this.size); this.uniforms.screen.value.copy(this.size);
     const s = Math.max(0, Math.min(1, (NEAR - dist) / 0.15)), at = view.position;
     let any = false;
     if (s > 0) for (const { of, copy, up } of this.copies) {
       // a hill of water hides it, or it is too far off
-      copy.visible = !!of.parent && of.visible && of.position.dot(at) > 1 && of.position.distanceTo(at) < 0.75;
+      copy.visible = all || (!!of.parent && of.visible && of.position.dot(at) > 1 && of.position.distanceTo(at) < 0.75);
       if (!copy.visible) continue;
       any = true; of.updateMatrixWorld();
       const { x, y, z } = up.copy(of.position).normalize(), d = 2;   // the sea has radius 1

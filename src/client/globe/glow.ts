@@ -17,6 +17,12 @@ export function lit(m: THREE.Material, s: { fragmentShader: string; uniforms: Re
   s.fragmentShader = f.slice(0, end) + '  if (glowOnly > 0.5) gl_FragColor = vec4(totalEmissiveRadiance, 1.0);\n' + f.slice(end);
 }
 
+/** All in a scene that is drawn again for its light alone, for building programs (ready.ts). */
+export const shining = (scene: THREE.Scene) => ({
+  traverseVisible() {},   // its lamps are the scene's
+  traverse(f: (o: THREE.Object3D) => void) { scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && (Array.isArray(m) ? m : [m]).every((x) => x.userData.lit || (x.blending === THREE.AdditiveBlending && !(x as THREE.ShaderMaterial).isShaderMaterial))) f(o); }); },
+}) as unknown as THREE.Object3D;
+
 const black = new THREE.MeshBasicMaterial({ color: 0, fog: false, side: THREE.DoubleSide });
 const TO = { vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', depthTest: false, depthWrite: false };
 const flat = (fragmentShader: string, more: Partial<THREE.ShaderMaterialParameters> = {}) => new THREE.ShaderMaterial({ ...TO, ...more, uniforms: { from: { value: null }, step: { value: new THREE.Vector2() }, k: { value: 1 } }, fragmentShader: 'uniform sampler2D from; uniform vec2 step; uniform float k; varying vec2 at;\n' + fragmentShader });

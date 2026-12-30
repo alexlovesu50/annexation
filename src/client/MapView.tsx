@@ -4,6 +4,7 @@ import { ISLETS, isletPath } from '../shared/islets';
 import { say } from './guide/say';
 import { FlatStrikes } from './FlatStrikes';
 import { clearPart } from './clear';
+import { ease, rolled, Steer } from './steer';
 import { placeParts, useLang } from './i18n';
 import { plantSites } from './plantSites';
 import type { Hit } from './holdings';
@@ -55,7 +56,31 @@ const Base = memo(function Base() {
 
 export function MapView({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover }: MapProps) {
   useLang();
-  const [vb, setVb] = useState({ x: 0, y: 0, w: MAP.width, h: MAP.height });
+  // `live` is what is shown, `laid` what the picture was last laid out for. While it zooms the finished picture is
+  // enlarged as it stands (laying out hundreds of names for every size takes far longer than a frame), and drawn afresh at rest.
+  // Moving only shifts the picture (`place`); the map is laid out anew just when it has come to rest nearer
+  // or farther than before, where more or fewer names are due.
+  type Box = { x: number; y: number; w: number; h: number };
+  const live = useRef<Box>({ x: 0, y: 0, w: MAP.width, h: MAP.height }), laid = useRef<Box>(live.current), rest = useRef(0), hills = useRef<SVGImageElement>(null);
+  const [near, setNear] = useState(0);
+  const relief = () => Math.max(0, Math.min(1, (MAP.width * 0.6 - live.current.w) / (MAP.width * 0.25)));
+  const frame = useRef<DOMRect | null>(null), box = () => (frame.current ??= svgRef.current!.parentElement!.getBoundingClientRect());
+  useEffect(() => { const o = new ResizeObserver(() => { frame.current = null; tell(); }); o.observe(svgRef.current!.parentElement!); return () => o.disconnect(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Units of the map to a pixel, and what lies in the top left corner. */
+  const corner = (v: Box) => { const r = box(), k = Math.max(v.w / r.width, v.h / r.height); return { k, x: v.x - (r.width * k - v.w) / 2, y: v.y - (r.height * k - v.h) / 2 }; };
+  const place = (v: Box, zooming = false) => {
+    live.current = v;
+    const svg = svgRef.current; if (!svg) return;
+    const a = corner(laid.current), b = corner(v), grown = a.k / b.k;
+    if (zooming && grown < 4 && grown > 0.25) Object.assign(svg.style, { willChange: 'transform', transform: `translate(${(a.x - b.x) / b.k}px, ${(a.y - b.y) / b.k}px) scale(${grown})` });
+    else { laid.current = v; svg.style.transform = svg.style.willChange = ''; svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`); }
+    tell();
+    const shade = relief();
+    if (hills.current) { hills.current.style.opacity = shade.toFixed(3); hills.current.style.display = shade ? '' : 'none'; }
+    clearTimeout(rest.current);
+    rest.current = window.setTimeout(() => { if (laid.current !== v) place(v); setNear(v.w < MAP.width * 0.25 ? 2 : v.w < MAP.width * 0.4 ? 1 : 0); }, 160);
+  };
+  useEffect(() => () => clearTimeout(rest.current), []);
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   // first view: fill the panel's height (the map is very wide) and center on the player's capital
@@ -70,7 +95,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
     const h = MAP.height * 0.9;
     const w = Math.min(MAP.width, h * (r.width / r.height));
     const cx = focusTile !== null ? TILES[focusTile].x : MAP.width / 2;
-    setVb({ x: Math.max(0, Math.min(MAP.width - w, cx - w / 2)), y: MAP.height * 0.05, w, h: w * (r.height / r.width) });
+    place({ x: Math.max(0, Math.min(MAP.width - w, cx - w / 2)), y: MAP.height * 0.05, w, h: w * (r.height / r.width) });
     fitted.current = true;
     fittedOn.current = focusTile;
   }, [focusTile]);
@@ -78,15 +103,13 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
   const colors = useMemo(() => Object.fromEntries(s.players.map((p) => [p.id, p.color])), [s.players]);
 
   const toSvg = (cx: number, cy: number) => {
-    const r = svgRef.current!.getBoundingClientRect();
-    const scale = Math.max(vb.w / r.width, vb.h / r.height);
-    const ox = (r.width * scale - vb.w) / 2, oy = (r.height * scale - vb.h) / 2;
-    return { x: vb.x - ox + (cx - r.left) * scale, y: vb.y - oy + (cy - r.top) * scale, scale };
+    const r = box(), { k, x, y } = corner(live.current);
+    return { x: x + (cx - r.left) * k, y: y + (cy - r.top) * k, scale: k };
   };
 
   // glide to where these points are all in view; nothing moves when they already are, or while the map is being used
   const glide = useRef(0), used = useRef(0);
-  const halt = () => { cancelAnimationFrame(glide.current); used.current = performance.now(); };
+  const halt = () => { cancelAnimationFrame(glide.current); goal.current = null; used.current = performance.now(); };
   useEffect(() => () => cancelAnimationFrame(glide.current), []);
   const look = (points: [number, number][], now: boolean) => {
     const svg = svgRef.current;
@@ -102,24 +125,32 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
     cancelAnimationFrame(glide.current);
     const step = () => {
       const f = Math.min(1, (performance.now() - t0) / 900), q = f * f * (3 - 2 * f), mix = (a: number, c: number) => a + (c - a) * q;
-      setVb({ x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w), h: mix(from.h, to.h) });
+      place({ x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w), h: mix(from.h, to.h) }, f < 1);
       if (f < 1) glide.current = requestAnimationFrame(step);
     };
     step();
   };
 
-  const zoomAt = (x: number, y: number, f: number) => setVb((v) => {
-    const w = Math.min(MAP.width * 1.5, Math.max(120, v.w * f));
-    const k = w / v.w;
-    return { x: x - (x - v.x) * k, y: y - (y - v.y) * k, w, h: v.h * k };
-  });
-  const onWheel = (e: React.WheelEvent) => {
-    halt();
-    const { x, y } = toSvg(e.clientX, e.clientY);
-    zoomAt(x, y, e.deltaY > 0 ? 1.25 : 0.8);
-  };
-  const zoomCenter = (f: number) => (halt(), zoomAt(vb.x + vb.w / 2, vb.y + vb.h / 2, f));
-  const onDown = (e: React.PointerEvent) => { halt(); drag.current = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moved: false }; };
+  const fit = (w: number) => Math.min(MAP.width * 1.5, Math.max(120, w));
+  const zoomAt = (x: number, y: number, w: number, zooming = false) => { const v = live.current, k = w / v.w; place({ x: x - (x - v.x) * k, y: y - (y - v.y) * k, w, h: v.h * k }, zooming); };
+  // keys and wheel (steer.ts): a glide that runs while either has somewhere to go
+  const goal = useRef<{ w: number; at: [number, number] } | null>(null);   // how wide the wheel wants it, and where on the screen the pointer is
+  useEffect(() => {
+    let raf = 0, last = 0;
+    const step = (now: number) => {
+      raf = 0; const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60, [x, y] = steer.step(dt), g = goal.current; last = now;
+      if (x || y) { const v = live.current, d = Math.min(v.h, MAP.height) * 1.1 * dt, mid = (n: number, most: number) => Math.max(0, Math.min(most, n)); place({ ...v, x: mid(v.x + v.w / 2 + x * d, MAP.width) - v.w / 2, y: mid(v.y + v.h / 2 - y * d, MAP.height) - v.h / 2 }); }
+      if (g) { const w = live.current.w, gap = Math.log(g.w / w), p = toSvg(...g.at); if (Math.abs(gap) < 0.002) goal.current = null; zoomAt(p.x, p.y, goal.current ? w * Math.exp(gap * ease(dt)) : g.w, true); }
+      if (steer.busy || goal.current) raf = requestAnimationFrame(step); else last = 0;
+    };
+    const run = () => { if (!raf) raf = requestAnimationFrame(step); };
+    const steer = new Steer(() => svgRef.current, () => { halt(); run(); });
+    const el = svgRef.current!, wheel = (e: WheelEvent) => { e.preventDefault(); const w = goal.current?.w ?? live.current.w; halt(); goal.current = { w: fit(w * rolled(e)), at: [e.clientX, e.clientY] }; run(); };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => { cancelAnimationFrame(raf); steer.dispose(); el.removeEventListener('wheel', wheel); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const zoomCenter = (f: number) => { halt(); const v = live.current; zoomAt(v.x + v.w / 2, v.y + v.h / 2, fit(v.w * f)); };
+  const onDown = (e: React.PointerEvent) => { halt(); drag.current = { x: e.clientX, y: e.clientY, vx: live.current.x, vy: live.current.y, moved: false }; };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d || !(e.buttons & 1)) return;
@@ -128,7 +159,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
     if (Math.abs(dx) + Math.abs(dy) > 5) d.moved = true;
     if (!d.moved) return;
     const { scale } = toSvg(e.clientX, e.clientY);
-    setVb((v) => ({ ...v, x: d.vx - dx * scale, y: d.vy - dy * scale }));
+    place({ ...live.current, x: d.vx - dx * scale, y: d.vy - dy * scale });
   };
 
   // aggregate per-tile markers
@@ -163,25 +194,22 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
 
   const founders = useMemo(() => new Set(s.players.filter((p) => p.founder).map((p) => p.id)), [s.players]);
 
-  const zoomed = vb.w < MAP.width * 0.4;
+  const zoomed = near > 0;
+  function tell() {
+      if (!svgRef.current || !box().width) return;
+      const { k, x, y } = corner(live.current);
+      mapMoved((t) => [(TILES[t].x - x) / k, (TILES[t].y - y) / k]);
+  }
   useLayoutEffect(() => {
-    const tell = () => {
-      const r = svgRef.current?.getBoundingClientRect();
-      if (!r?.width) return;
-      const k = Math.max(vb.w / r.width, vb.h / r.height), x0 = vb.x - (r.width * k - vb.w) / 2, y0 = vb.y - (r.height * k - vb.h) / 2;
-      mapMoved((t) => [(TILES[t].x - x0) / k, (TILES[t].y - y0) / k]);
-    };
     tell();
-    window.addEventListener('resize', tell);
-    return () => window.removeEventListener('resize', tell);
-  }, [vb]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => mapGone, []);
 
   // the place in the middle is heard when zoomed in
-  const seen = useRef({ vb, tiles: s.tiles }); seen.current = { vb, tiles: s.tiles };
+  const seen = useRef(s.tiles); seen.current = s.tiles;
   useEffect(() => {
     const id = window.setInterval(() => {
-      const { vb: v, tiles } = seen.current;
+      const v = live.current, tiles = seen.current;
       if (!svgRef.current) return;
       const { box, clear } = clearPart(svgRef.current), k = Math.max(v.w / box.width, v.h / box.height), y = v.y + v.h / 2 + ((clear.t + clear.b - box.height) / 2) * k;
       listen(overMap(v.x + v.w / 2 + ((clear.l + clear.r - box.width) / 2) * k, y, (clear.b - clear.t) * k, Math.max(v.w / MAP.width, v.h / MAP.height), (t) => Object.values(tiles[t].cities).reduce((a, b) => a + b, 0)));
@@ -194,9 +222,9 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
     <div className="zoomctl">
       <button className="small zbtn" onClick={() => zoomCenter(0.7)}>＋</button>
       <button className="small zbtn" onClick={() => zoomCenter(1.4)}>－</button>
-      <button className="small" onClick={() => { halt(); setVb({ x: 0, y: 0, w: MAP.width, h: MAP.height }); }}>⤢</button>
+      <button className="small" onClick={() => { halt(); place({ x: 0, y: 0, w: MAP.width, h: MAP.height }); }}>⤢</button>
     </div>
-    <svg ref={svgRef} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} onWheel={onWheel}
+    <svg ref={svgRef} className="flatmap" viewBox={`${laid.current.x} ${laid.current.y} ${laid.current.w} ${laid.current.h}`}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { setTimeout(() => { drag.current = null; }, 0); }}
       onMouseLeave={() => onHover?.(null)}>
       <Base />
@@ -221,7 +249,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
       // islets once more: the seas, drawn after the land, cover them
       return [...TILES.map((t) => draw(t)), ...ISLETS.map((i) => draw(TILES.find((t) => t.name === i.of)!, isletPath(i), i.name[0], 0.3))]; })()}
       {/* hills and mountains in light and shade, once the map is near enough to show them */}
-      {vb.w < MAP.width * 0.6 && <image href="/assets/earth/hills.png" x={0} y={0} width={MAP.width} height={MAP.height} preserveAspectRatio="none" pointerEvents="none" opacity={Math.round(Math.min(1, (MAP.width * 0.6 - vb.w) / (MAP.width * 0.25)) * 10) / 10} />}
+      <image ref={hills} href="/assets/earth/hills.png" x={0} y={0} width={MAP.width} height={MAP.height} preserveAspectRatio="none" pointerEvents="none" style={{ opacity: relief(), display: relief() ? undefined : 'none' }} />
       {/* highlight layer drawn above all territories so outlines are not covered by neighbours */}
       <g pointerEvents="none">
         {TILES.filter((t) => highlight.has(t.id) || attackable.has(t.id)).map((t) => {
@@ -236,7 +264,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
         {MAP.mountainMarks.map((m, i) => <text key={i} x={m.x} y={m.y + 3} fontSize={9} textAnchor="middle" fill="#e2b77a" stroke="#2b1d0e" strokeWidth={0.6}>▲</text>)}
       </g>
       <g pointerEvents="none" fontFamily="Inter, sans-serif">
-        {vb.w < MAP.width * 0.25 && ISLETS.map((i) => <text key={i.name[0]} data-notr="" x={i.at[0]} y={i.above ?? i.at[1] + 1.6} fontSize={2.1} textAnchor="middle" fill="rgba(255,255,255,.75)">{say(i.name)}</text>)}
+        {near === 2 && ISLETS.map((i) => <text key={i.name[0]} data-notr="" x={i.at[0]} y={i.above ?? i.at[1] + 1.6} fontSize={2.1} textAnchor="middle" fill="rgba(255,255,255,.75)">{say(i.name)}</text>)}
         {(() => { const plants = plantSites(s), sites = siteTime(s); return TILES.map((t) => {
           const ts = s.tiles[t.id];
           const owners = Object.entries(ts.cities).filter(([, n]) => n > 0);

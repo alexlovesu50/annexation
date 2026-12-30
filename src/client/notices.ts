@@ -1,9 +1,13 @@
 /** The notices of the game (system messages), sorted by how much they matter. Few are worth stopping play for: those pop
  *  up. The rest wait as a red count on the tab they belong to, and all of them can be read again in Notices. */
 import type { ChatMsg } from '../shared/types';
+import type { IconName } from './ui-icons';
 
 export type Place = 'command' | 'nation' | 'military' | 'economy' | 'science' | 'assembly' | 'trade';
+/** What a notice is about: it gives its card a sign, a word and a colour (NoticeCenter.tsx). */
+export type Kind = 'war' | 'nuclear' | 'trade' | 'economy' | 'science' | 'assembly' | 'diplomacy' | 'victory' | 'nation';
 export interface Notice {
+  kind: Kind; icon: IconName;
   id: number; text: string; at: number; turn?: number; tile?: number;
   /** said to this player alone, or about their nation */
   mine: boolean;
@@ -35,6 +39,18 @@ function placeOf(t: string): { tab: Place; el?: string } | null {
   if (/calls for negotiation/.test(t)) return { tab: 'command' };
   return null;
 }
+const KINDS: [RegExp, Kind, IconName][] = [
+  [/acquired Enrichment Technology/, 'science', 'uranium'], [/^☢/, 'nuclear', 'uranium'],
+  [/^🔬/, 'science', 'science'], [/^🚀 .+ has mastered /, 'science', 'satellite'], [/^🛰/, 'war', 'satellite'],
+  [/^🚀/, 'war', 'missile'], [/^🛡 An /, 'war', 'airdef'], [/^🛡/, 'war', 'shield'], [/^☠ Pirates/, 'trade', 'sea'], [/^☠/, 'war', 'capital'], [/^✊/, 'war', 'horn'],
+  [/^Combat supplies/, 'war', 'upkeep'], [/^⚔/, 'war', 'battle'], [/friendly access/, 'diplomacy', 'move'], [/capital is now floating|capital was sacked/, 'war', 'capital'],
+  [/trade offer|declined your trade|Trade accepted|the trade lapsed/, 'trade', 'trade'],
+  [/^🌾/, 'economy', 'grain'], [/^🔌/, 'economy', 'power'], [/^Upkeep due/, 'economy', 'upkeep'], [/^(💸|🏦)|^A bond of/, 'economy', 'bank'],
+  [/^⚖/, 'assembly', 'court'], [/^🗳/, 'assembly', 'vote'], [/^🏛/, 'assembly', 'globe'],
+  [/^📜/, 'diplomacy', 'log'], [/^(📣|📡)/, 'diplomacy', 'mic'], [/^🏳/, 'diplomacy', 'flag'], [/^(🤝|🕊)|[Nn]egotiation/, 'diplomacy', 'chat'],
+  [/^(🏆|⚠)/, 'victory', 'trophy'], [/^🧭/, 'nation', 'compass'],
+];
+const kindOf = (t: string): { kind: Kind; icon: IconName } => { const k = KINDS.find(([re]) => re.test(t)); return k ? { kind: k[1], icon: k[2] } : { kind: 'nation', icon: 'nation' }; };
 /** Written to one nation, but already counted on the tab as something to answer. */
 export const ASKS = /sent you a trade offer|^📜 .* proposes|asks you to allow a referendum/;
 
@@ -45,7 +61,7 @@ export function readNotice(m: ChatMsg, me: { id: string; name: string }): Notice
     || (t.startsWith('🚀') && t.endsWith(`(${me.name}).`))              // a missile at us
     || (NUKE.test(t) && !NUKE_AFTER.test(t) && !own);
   const p = placeOf(t);
-  return { id: m.id, text: t, at: m.at, turn: m.turn, tile: m.tile, mine: !!m.to || named, urgent, ...(p ?? {}) };
+  return { id: m.id, text: t, at: m.at, turn: m.turn, tile: m.tile, ...kindOf(t), mine: !!m.to || named, urgent, ...(p ?? {}) };
 }
 export const noticesOf = (chat: ChatMsg[], me: { id: string; name: string }) =>
   chat.filter((m) => m.from === 'system' && (!m.to || m.to.includes(me.id))).map((m) => readNotice(m, me));

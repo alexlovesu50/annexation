@@ -2,6 +2,7 @@
 // the air around the globe, and is all that shows until this is ready, or where there is no WebGL. Here only the disc of the
 // globe is drawn, over the same spot. Sun and air stand still and the ground passes under them, so their light is worked out
 // once, into small tables; each pixel then costs a few look-ups, light enough for a phone.
+import { mapFrozen } from '../globe/pace';
 const D = '/assets/home/', E = '/assets/earth/';
 /** Where the globe stands in each picture: shares of its width and height (assets-src/home/shots.cjs). */
 const SHOTS = { wide: { w: 2000, h: 1125, lon: 130, lat: 27, roll: -8, mid: [0.675, 0.6], r: 0.7 }, tall: { w: 1080, h: 2100, lon: 129, lat: 27, roll: -8, mid: [0.56, 0.335], r: 0.335 } };
@@ -154,7 +155,7 @@ class Globe {
   private frame = (now: number) => {
     this.raf = 0; if (!this.ready || !this.img || !this.gl) return;
     this.raf = requestAnimationFrame(this.frame);
-    if (document.querySelector('.story')) return;   // out of sight under the oath of office
+    if (document.querySelector('.story') || (mapFrozen() && this.settled)) { this.last = 0; return; }   // out of sight under the oath of office
     const gap = now - this.last, rest = still() ? 0 : PACE, calm = !this.held && Math.abs(this.speed - rest) < 0.01;
     if (this.last && calm && (rest === 0 || (coarse() && gap < 30))) { if (rest === 0 && !this.changed()) return; if (rest !== 0) return; }   // left alone: thirty frames a second on a phone
     const dt = this.last ? Math.min(0.1, gap / 1000) : 0; this.last = now;

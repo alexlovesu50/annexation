@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { KEPT, watchContext } from '../revive';
 import { clearPart } from '../clear';
 import { Frost } from './frost';
-import { onTouch, SHARP, Sharpness, skipFrame, watchPanels } from './pace';
+import { mapFrozen, onTouch, SHARP, Sharpness, skipFrame, watchPanels } from './pace';
 import { discsOf, heart, place, roomOf, type Disc, type Room } from './layout';
 import { pool, RIM, type Site } from './pools';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -30,11 +30,12 @@ import { Borders, fatLine } from './borders';
 import { groundMaterial } from './ground';
 import { followed, mapGone, mapMoved } from '../mapSpots';
 import { SeaMirror } from './seaMirror';
-import { breath, Glow, shine } from './glow';
+import { breath, Glow, shine, shining } from './glow';
 import { poolOfLight } from './marks';
 import { GLOBE, gradeTo } from './grade';
 import { Air } from './air';
 import { loadRelief, rise, Terrain } from './terrain';
+import { ease, rolled, Steer } from '../steer';
 import { C, piece, plot, roomUnder, groundUnder } from './look';
 import { daylight, skyOver } from './finish';
 import { circuit, pose, type Flight } from './flight';
@@ -290,7 +291,7 @@ export class GlobeScene {
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;   // asking for errors waits for each shader in turn
-    if (onTouch()) this.sharp.level = Math.max(0, Math.min(SHARP.length - 1, Number(localStorage.getItem('annex.sharp') ?? 0) - 1));
+    this.sharp.level = Math.max(0, Math.min(SHARP.length - 1, Number(localStorage.getItem('annex.sharp') ?? 0) - 1));
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.sharp.ratio));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
@@ -322,7 +323,8 @@ export class GlobeScene {
     this.light();
     if (!onTouch()) {   // real shadows once close to the ground; phones make do with the painted ones
       this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.radius = 2.5; this.key.shadow.intensity = 0.72;
+      this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.radius = 2.5;
+      this.key.castShadow = true;   // always: switching it makes the card build every program anew, and the picture stands still for a second. From afar the shadows are only idle (follow)
     }
 
     // earth
@@ -394,9 +396,10 @@ export class GlobeScene {
     skyOver(this.scene, east, up, east.clone().cross(up));
     this.key.target.position.copy(up); this.key.position.copy(up).addScaledVector(dir, 0.6);
     this.sky.position.copy(up); this.rim.position.copy(up).multiplyScalar(-0.3).addScaledVector(east, 2).addScaledVector(north, 0.8);
-    const near = this.renderer.shadowMap.enabled && dist < 1.5;
-    this.key.castShadow = near;
-    if (!near) return;
+    if (!this.renderer.shadowMap.enabled) return;
+    const near = dist < 1.5, shadow = this.key.shadow;
+    shadow.autoUpdate = near; shadow.intensity = 0.72 * Math.max(0, Math.min(1, (1.5 - dist) / 0.14));
+    if (!near) { shadow.matrix.set(0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 1); return; }   // everything lies outside the shadow's picture
     const cam = this.key.shadow.camera, half = Math.max(0.05, Math.min(0.42, (dist - 1) * 0.95));
     if (Math.abs(cam.right - half) > half * 0.02) { Object.assign(cam, { left: -half, right: half, top: half, bottom: -half, near: 0.1, far: 1.2 }); cam.updateProjectionMatrix(); this.key.shadow.normalBias = half * 0.0022; this.key.shadow.bias = -0.00012; }
   }
@@ -416,6 +419,14 @@ export class GlobeScene {
     let down: { x: number; y: number } | null = null;
     let hoverQueued = false, lastEv: PointerEvent | null = null;
     el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; this.fly = undefined; });
+    // the wheel, taken before the controls see it: they would jump from notch to notch
+    this.host.addEventListener('wheel', (e) => {
+      e.preventDefault(); e.stopPropagation(); this.fly = undefined;
+      const near = this.controls.minDistance - 1, far = this.controls.maxDistance - 1, r = el.getBoundingClientRect();
+      this.goal = Math.max(near, Math.min(far, (this.goal ?? this.camera.position.length() - 1) * rolled(e)));
+      const x = ((e.clientX - r.left) / r.width) * 2 - 1, y = 1 - ((e.clientY - r.top) / r.height) * 2;
+      if (!this.held || Math.hypot(this.held.x - x, this.held.y - y) > 0.01) { const on = this.under2(x, y); this.held = on && { x, y, on }; }
+    }, { capture: true, passive: false });
     el.addEventListener('pointerup', (e) => {
       if (down && Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) < 6) {
         const b = this.pickBuilding(e.clientX, e.clientY), t = b?.tile ?? this.pick(e.clientX, e.clientY);
@@ -436,6 +447,41 @@ export class GlobeScene {
       });
     });
     el.addEventListener('pointerleave', () => { this.setHover(null); this.onHover?.(null); });
+  }
+
+  private steer = new Steer(() => this.host);
+  private goal: number | null = null;   // how high the wheel wants to be
+  private held: { x: number; y: number; on: THREE.Vector3 } | null = null;   // the spot of the ground that stays under the pointer meanwhile
+  /** The spot of the globe at a place on the screen (-1 to 1). */
+  private under2(x: number, y: number) {
+    this.ray.setFromCamera(new THREE.Vector2(x, y), this.view);
+    return this.ray.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(), 1), new THREE.Vector3());
+  }
+  /** Keys and wheel, before each frame. */
+  private drive(dt: number) {
+    const cam = this.camera, at = cam.position, [x, y] = this.steer.step(dt);
+    if (x || y) {
+      this.fly = undefined; this.held = null; this.lively = performance.now() + 300;
+      const s = new THREE.Spherical().setFromVector3(at), v = Math.min(0.95, 0.03 + (s.radius - 1) * 0.95) * dt;
+      s.phi = Math.max(0.06, Math.min(Math.PI - 0.06, s.phi - y * v)); s.theta += (x * v) / Math.max(0.3, Math.sin(s.phi));
+      at.setFromSpherical(s); cam.lookAt(0, 0, 0);
+    }
+    if (this.fly) this.goal = this.held = null;
+    if (this.goal === null) return;
+    const high = at.length() - 1, gap = Math.log(this.goal / high), to = Math.abs(gap) < 0.002 ? this.goal : high * Math.exp(gap * ease(dt));
+    this.lively = performance.now() + 300;
+    at.setLength(1 + to); cam.lookAt(0, 0, 0);
+    if (this.held && (to < high || to < 0.8)) {   // going back out to the whole globe leaves it as it is turned
+      this.updateView(1 + to);
+      const now = this.under2(this.held.x, this.held.y);
+      if (now) {
+        const turn = new THREE.Quaternion().setFromUnitVectors(now, this.held.on), most = 0.02 + to * 0.12, angle = now.angleTo(this.held.on);
+        if (angle > most) turn.slerp(new THREE.Quaternion(), 1 - most / angle);
+        const s = new THREE.Spherical().setFromVector3(at.clone().applyQuaternion(turn)); s.phi = Math.max(0.06, Math.min(Math.PI - 0.06, s.phi));
+        at.setFromSpherical(s); cam.lookAt(0, 0, 0);
+      }
+    }
+    if (to === this.goal) this.goal = this.held = null;
   }
 
   /** The building under the pointer (a finger may miss by a little), with the territory it stands in. */
@@ -464,7 +510,7 @@ export class GlobeScene {
     return pickTile(...vecToMap(p));
   }
 
-  textureChanged() { this.tex.needsUpdate = true; }
+  textureChanged() { this.tex.needsUpdate = true; if (mapFrozen()) this.drawn = 0; }   // a colour picked in the settings shows at once
   baseChanged() { this.baseTex.needsUpdate = true; }
 
   /** Real relief and city lights once the optional earth textures are available. */
@@ -959,11 +1005,27 @@ export class GlobeScene {
     const r = this.renderer, dist = this.camera.position.length();
     this.updateView(dist); this.follow(dist);
     await built(r, this.scene, this.view, false, stop);
+    // what is needed later on, too: the light alone (glow), ships in the sea's mirror. Made at the moment they first show, they would hold up the picture
+    if (!stop()) await built(r, shining(this.scene), this.view, true, stop, this.scene);
+    if (!stop()) await this.mirror.ready(r, this.view, this.scene, stop);
     // the big pictures one at a time, or the first frame would wait for all of them
     for (const t of [this.baseTex, this.tex, this.ground.m.emissiveMap, (this.clouds.material as THREE.MeshLambertMaterial).map, skins()]) { if (stop()) return; if (t) r.initTexture(t); await breathe(); }
     if (stop()) return;
     this.opening = false; this.clock.getDelta();
+    this.rehearse();
     this.loop();
+  }
+
+  /** One picture from near by that nobody sees (the next is drawn over it at once): the first time the card draws mountains,
+   *  shadows and mirrored ships takes it long, and that should not happen on the way down. */
+  private rehearse() {
+    if (onTouch()) return;
+    const at = this.camera.position.clone(), near = 1.3;
+    this.camera.position.setLength(near); this.camera.lookAt(0, 0, 0);
+    this.updateView(near); this.follow(near); this.ground.tick(0, near); this.ground.sink(this.terrain.update(this.view, near));
+    this.mirror.draw(this.renderer, this.view, near, { key: this.key, sky: this.sky, scene: this.scene }, true);
+    this.renderer.render(this.scene, this.view); this.glow.draw(this.renderer, this.scene, this.view, 0.55);
+    this.camera.position.copy(at); this.camera.lookAt(0, 0, 0);
   }
 
   private listened = 0;
@@ -972,14 +1034,14 @@ export class GlobeScene {
     this.raf = requestAnimationFrame(this.loop);
     const now = performance.now();
     const moving = now < this.lively || !!this.fly || this.movers.length > 0 || this.shots.length > 0 || this.volley.busy;
-    if (this.drawn && skipFrame(now, this.drawn, moving)) return;
-    if (onTouch() && this.sharp.frame(now - this.drawn, moving)) { this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.sharp.ratio)); try { localStorage.setItem('annex.sharp', String(this.sharp.level)); } catch { /* private mode */ } }
+    if (this.drawn && (mapFrozen() || skipFrame(now, this.drawn, moving))) return;
+    if (this.sharp.frame(now - this.drawn, moving)) { this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.sharp.ratio)); try { localStorage.setItem('annex.sharp', String(this.sharp.level)); } catch { /* private mode */ } }
     this.drawn = now;
     const dt = Math.min(0.05, this.clock.getDelta());
     this.time += dt;
     for (const b of this.satSpin) b.rotateZ(dt * 0.4);
     const time = this.time;
-    const dist = this.camera.position.length();
+    let dist = this.camera.position.length();
     this.controls.rotateSpeed = Math.max(0.05, (dist - 1) * 0.55);
     this.controls.zoomSpeed = Math.max(0.3, (dist - 1) * 0.8);
 
@@ -991,7 +1053,8 @@ export class GlobeScene {
       this.camera.position.copy(p);
       if (f.t >= 1) this.fly = undefined;
     }
-    this.controls.update();
+    this.drive(dt);
+    this.controls.update(); dist = this.camera.position.length();
     this.updateView(dist);
     this.follow(dist);
     this.ground.tick(time, dist); this.ground.sink(this.terrain.update(this.view, dist));
@@ -1083,7 +1146,7 @@ export class GlobeScene {
     this.unwatch();
     this.unwatchContext();
     this.ro.disconnect();
-    this.controls.dispose();
+    this.controls.dispose(); this.steer.dispose();
     this.volley.dispose();
     this.mirror.dispose(); this.glow.dispose(); this.frost.dispose(); this.fx.dispose();
     this.renderer.dispose();

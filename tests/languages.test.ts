@@ -54,8 +54,8 @@ describe('languages', () => {
     });
     it(`${lang}: covers what AI nations say of their own accord`, () => {
       const text = src('shared/bot/personality.ts');
-      const lines = [...text.matchAll(/(?:says\.push\(|say: |pitch = [^`]*|: )(`[^`]+`)/g)].map((m) => unq(m[1])).filter((x) => /[a-z]{4}.*[.!]$/.test(x));
-      expect(lines.length).toBeGreaterThan(10);
+      const lines = [...text.matchAll(/(?:says\.push\(|say: |: )(`[^`]+`)/g)].map((m) => unq(m[1])).filter((x) => /[a-z]{4}.*[.!]$/.test(x));
+      expect(lines.length).toBeGreaterThan(5);
       expect(lines.filter((x) => !covered(tr, x))).toEqual([]);
     });
     it(`${lang}: covers what the AI nations say`, () => {
