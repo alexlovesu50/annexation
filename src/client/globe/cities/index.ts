@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { coarse } from '../coarse';
 import { onTouch } from '../pace';
-import { CityKit, cityMats, geometryOf, rng } from './kit';
+import { CityKit, cityMats, folded, geometryOf, rng, type Lively, type V3 } from './kit';
+import { CIVIC, dress, market } from './civic';
+import { pave, streets } from './streets';
 import { SIGHTS } from './sights';
 import { HOUSES, STYLES, type CityStyle, type StyleId } from './styles';
 
@@ -13,6 +15,10 @@ export const cityRadius = (n: number) => 0.27 + Math.min(0.24, n * 0.028);
 /** The ground it takes up. */
 export const cityRoom = (n: number) => cityRadius(step(n)) * 1.16;
 const VARIANTS = 3;
+/** How much wider than a lane the great streets are. */
+const AVENUE = 0.024;
+/** Where bridges cross a river, in radii of the town. */
+const BRIDGES = [-0.45, 0.12, 0.62];
 const step = (n: number) => (n <= 6 ? n : n <= 8 ? 8 : n <= 10 ? 10 : 12);
 
 export function buildCity(id: StyleId, n: number, capital: boolean, variant: number) {
@@ -20,11 +26,11 @@ export function buildCity(id: StyleId, n: number, capital: boolean, variant: num
   const R = cityRadius(n), grow = Math.min(1, (n - 1) / 6), q = 0.66 + 0.34 * grow, up = 1 + Math.max(0, n - 6) * 0.055;   // past its natural size a city grows upwards
   const free: { x: number; z: number; r: number }[] = [];
   const WATER = 0x3b7fa6;
-  const inWater = (x: number, z: number, m = 0) => (st.water === 'river' ? Math.abs(z - river(x)) < 0.034 + m : st.water === 'bay' ? z > R * 0.8 - m : false);
+  const inWater = (x: number, z: number, m = 0) => (st.water === 'river' ? Math.abs(z - river(x)) < 0.034 + m && Math.abs(x) < R * 0.99 + m : st.water === 'bay' ? z > R * 0.8 - m : false);
   const river = (x: number) => R * 0.44 + Math.sin(x * 7 + variant) * 0.022;
   if (st.water === 'river') {
-    const m = 10; for (let i = 0; i < m; i++) { const a = -R * 1.05 + (i * 2.1 * R) / m, b = a + (2.1 * R) / m, wide = (x: number) => 0.026 * Math.sqrt(Math.max(0, 1 - (x / (R * 1.06)) ** 4)), w = wide(a), v = wide(b); const e = (x: number) => Math.min(1, Math.sqrt(Math.max(0, 1 - (x / (R * 1.13)) ** 2))) > 0.35; if (e((a + b) / 2)) k.face(WATER, [[a, 0.0115, river(a) + w], [b, 0.0115, river(b) + v], [b, 0.0115, river(b) - v], [a, 0.0115, river(a) - w]]); }
-    for (const x of [-0.45, 0.12, 0.62]) if (Math.abs(x) * R < R) { const X = x * R; k.box(0xc9c4b6, 0.016, 0.006, 0.072, X, 0.014, river(X)); for (const z of [-0.014, 0.014]) k.box(0x9b968a, 0.012, 0.014, 0.006, X, 0, river(X) + z); }
+    const m = 10; for (let i = 0; i < m; i++) { const a = -R * 0.98 + (i * 1.96 * R) / m, b = a + (1.96 * R) / m, wide = (x: number) => 0.026 * Math.sqrt(Math.max(0, 1 - (x / (R * 0.98)) ** 6)), w = wide(a), v = wide(b); const e = (x: number) => Math.min(1, Math.sqrt(Math.max(0, 1 - (x / (R * 1.13)) ** 2))) > 0.35; if (e((a + b) / 2)) k.face(WATER, [[a, 0.0115, river(a) + w], [b, 0.0115, river(b) + v], [b, 0.0115, river(b) - v], [a, 0.0115, river(a) - w]]); }
+    for (const x of BRIDGES) { const X = x * R; k.box(0xc9c4b6, 0.026, 0.006, 0.084, X, 0.0145, river(X)); for (const s of [-1, 1]) k.box(0xdad5c6, 0.0016, 0.004, 0.084, X + s * 0.0122, 0.0205, river(X)); for (const z of [-0.014, 0.014]) k.box(0x9b968a, 0.022, 0.0145, 0.006, X, 0, river(X) + z); }
   } else if (st.water === 'bay') {
     const E = R * 1.13, z0 = R * 0.8, a0 = Math.asin(z0 / E), pts: [number, number, number][] = []; for (let i = 0; i <= 10; i++) { const a = Math.PI - a0 - ((Math.PI - 2 * a0) * i) / 10; pts.push([Math.cos(a) * E, 0.0115, Math.sin(a) * E]); }
     k.face(WATER, pts); k.box(0xb8b3a6, Math.sqrt(E * E - z0 * z0) * 1.9, 0.006, 0.01, 0, 0.008, z0);
@@ -49,31 +55,55 @@ export function buildCity(id: StyleId, n: number, capital: boolean, variant: num
     }, 0, 1, 0.008);
     free.push({ x: at.x, z: at.z, r: 0.085 });
   }
+  /** The next clear place from a wish outwards, or none. */
+  const clear = (x: number, z: number, need: number) => {
+    for (let i = 0; i < 70; i++) { const a = i * 2.4, d = i * 0.009, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d; if (Math.hypot(X, Z) < R * 0.97 - need && !inWater(X, Z, need + 0.012) && !free.some((f) => Math.hypot(f.x - X, f.z - Z) < f.r + need)) { free.push({ x: X, z: Z, r: need }); return { x: X, z: Z }; } }
+    return null;
+  };
+  // the market: on the water if there is any, or towards the front of the town
+  const square = n > 1 ? 0.062 : 0.048, fair = clear(-0.12 * R, st.water === 'bay' ? R * 0.8 - square - 0.03 : R * 0.6, square + 0.008);
+  if (fair) k.at(fair.x, fair.z, () => market(k, square), 0, 1, 0.008);
+  CIVIC.forEach((c, i) => { if (n < c.from) return; const a = 2.2 + i * 2.1 + variant, at = clear(Math.sin(a) * R * 0.5, Math.cos(a) * R * 0.45, c.room); if (at) k.at(at.x, at.z, () => c.draw(k), 0, 1, 0.002); });
   // where the houses stand
   const lots: [number, number, number][] = [];
   if (st.lay === 'grid') {
-    const c = 0.079, m = Math.ceil(R / c); for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) lots.push([i * c, j * c, 0]);
+    const c = 0.079, m = Math.ceil(R / c); for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) lots.push([i * c + (i > 0 ? AVENUE : 0) - AVENUE / 2, j * c + (j > 0 ? AVENUE : 0) - AVENUE / 2, 0]);   // two avenues cross in the middle
   } else if (st.lay === 'rings') {
-    lots.push([0, 0, 0]); for (let ring = 1; ring * 0.078 < R; ring++) { const rad = ring * 0.078, m = Math.floor((2 * Math.PI * rad) / 0.08); for (let i = 0; i < m; i++) { const a = (i * 2 * Math.PI) / m + ring * 0.4; lots.push([Math.sin(a) * rad, Math.cos(a) * rad, a]); } }
+    lots.push([0, 0, 0]); for (let ring = 1; ring * 0.078 < R; ring++) { const rad = ring * 0.078 + (ring > 1 ? AVENUE * 0.7 : 0), m = Math.floor((2 * Math.PI * rad) / 0.08); for (let i = 0; i < m; i++) { const a = (i * 2 * Math.PI) / m + ring * 0.4; lots.push([Math.sin(a) * rad, Math.cos(a) * rad, a]); } }
   } else {
-    const m = Math.round((R / 0.0405) ** 2); for (let i = 0; i < m; i++) { const d = R * Math.sqrt((i + 0.4) / m), a = i * 2.39996 + variant * 2; lots.push([Math.sin(a) * d, Math.cos(a) * d, Math.round(r() * 3) * 0.25 - 0.35]); }
+    const m = Math.round((R / 0.0405) ** 2); for (let i = 0; i < m; i++) { const e = R * Math.sqrt((i + 0.4) / m), d = e < R * 0.5 ? e * 0.92 : e + AVENUE * 0.8, a = i * 2.39996 + variant * 2; lots.push([Math.sin(a) * d, Math.cos(a) * d, Math.round(r() * 3) * 0.25 - 0.35]); }
   }
+  const built: { x: number; z: number; r: number }[] = [...free];
   const dense = 0.8 + 0.2 * grow, nf = 0.42 + 0.58 * grow;
   for (const [x, z, ry] of lots) {
     const d = Math.hypot(x, z);
-    if (d > R * 0.98 || inWater(x, z, 0.022) || free.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + 0.026)) continue;
+    if (d > R * 0.98 - 0.012 || inWater(x, z, st.water === 'bay' ? 0.046 : 0.022) || free.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + 0.026)) continue;
+    if (st.water === 'river' && Math.abs(z - river(x)) < 0.105 && BRIDGES.some((b) => Math.abs(x - b * R) < 0.047)) continue;   // the way to a bridge
+    built.push({ x, z, r: 0.0365 });
     if (r() > dense) { if (st.tree) { k.plate(0x6f9a4e, 0.06, 0.06, x, z, 0.0105, ry); for (let i = 0; i < 3; i++) k.tree(st.tree, x + (r() - 0.5) * 0.045, z + (r() - 0.5) * 0.045, 1.1); } continue; }
     const mid = 1 - d / R, h = 0.07 + st.tall * up * nf * mid ** 1.25 * (0.5 + r() * 0.75);
     const kinds = mid > 0.42 - 0.12 * grow ? st.core : st.edge, kind = kinds[Math.floor(r() * kinds.length)];
     const roofed = kind === 'gable' || kind === 'tiled';
-    k.plate(st.lot, 0.07, 0.066, x, z, 0.0105, ry);
-    k.at(x, z, () => HOUSES[kind](k, h, roofed ? st.roofs ?? [0x7a4b3a, 0x5a5450] : st.walls), ry, 1, 0.009);
+    k.plate(st.lot, 0.07, 0.066, x, z, 0.0122, ry).fine(() => k.box(0xb5b2a8, 0.0705, 0.0036, 0.0665, x, 0.0085, z, 0, { ry }));   // the pavement, with its kerb
+    k.at(x, z, () => HOUSES[kind](k, h, roofed ? st.roofs ?? [0x7a4b3a, 0x5a5450] : st.walls), ry, 1, 0.0115);
     if (h > 0.26 && r() < 0.45) k.flag(x, h * (kind === 'office' ? 0.75 : 0.96), z, 0.7);
   }
   // trees along the edge of the town
   const wood = Math.round((st.trees ?? 0) * (10 + 14 * grow));
-  if (st.tree) for (let i = 0; i < wood; i++) { const a = i * 2.4 + 0.7, d = R * (0.97 + r() * 0.12), x = Math.sin(a) * d, z = Math.cos(a) * d; if (!inWater(x, z, 0.012) && !free.some((f) => Math.hypot(f.x - x, f.z - z) < f.r * 0.8)) k.tree(st.tree, x, z, 0.8 + r() * 0.7); }
-  return { body: geometryOf(k.body), own: geometryOf(k.own), triangles: (k.body.pos.length + k.own.pos.length) / 9 };
+  if (st.tree) for (let i = 0; i < wood; i++) { const a = i * 2.4 + 0.7, d = Math.max(R + 0.05, R * (1.05 + r() * 0.08)), x = Math.sin(a) * d, z = Math.cos(a) * d; if (!inWater(x, z, 0.012) && !free.some((f) => Math.hypot(f.x - x, f.z - z) < f.r * 0.8)) k.tree(st.tree, x, z, 0.62 + r() * 0.42); }
+  // streets: once round the town, and through the middle of it
+  const find = streets(Math.max(R * 1.16, R + 0.05), built, (x, z) => inWater(x, z, 0.004) && !(st.water === 'river' && BRIDGES.some((b) => Math.abs(x - b * R) < 0.0085)));
+  const O = R + 0.03, mid = AVENUE / 2 + 0.0395 - AVENUE / 2, on = (a: number): [number, number] => [Math.sin(a) * O, Math.cos(a) * O], ring = find.round(O), arc = ring ? null : find.part(O);
+  const ways = n < 2 ? [] : st.lay === 'grid' ? [find.across([mid, O], [mid, -O]), find.across([-O, mid], [O, mid])] : [find.across(on(0.5), on(3.6)), n > 3 ? find.across(on(1.9), on(5.1)) : null];
+  const over = (x: number, z: number) => { if (st.water !== 'river') return 0; const t = Math.max(0, Math.min(1, (0.066 - Math.abs(z - river(x))) / 0.026)); return 0.0108 * t * t * (3 - 2 * t); };   // up onto a bridge
+  const road = [ring, arc, ...ways].flatMap((p) => (p ? [{ p: p.map(([x, z]): V3 => [x, over(x, z), z]), open: p !== ring }] : []));
+  for (const [o, { p, open }] of road.entries()) {
+    const side = pave(k, p, 0.0102 + o * 0.0002, 1, open), m = p.length;
+    for (let i = 0; i < m; i += 7) { const [u, v, x, z, y] = side[i], s = i % 2 ? 1 : -1; if (y > 0.0125) continue; k.prop('lamp', x + u * s * 0.0135, z + v * s * 0.0135, Math.atan2(-u * s, -v * s), 1, 0.009); }
+    if (o === 0 && st.tree) for (let i = 3; i < m; i += 5) { const [u, v, x, z, y] = side[i], out = u * x + v * z > 0 ? 1 : -1; if (y < 0.0125 && !inWater(x + u * out * 0.021, z + v * out * 0.021, 0.008)) k.prop(st.tree === 'pine' || st.tree === 'palm' ? st.tree : 'tree', x + u * out * 0.021, z + v * out * 0.021, i, 1.3); }
+  }
+  dress(k);
+  return { body: geometryOf(k.body), own: geometryOf(k.own), close: folded(k.close), triangles: (k.body.pos.length + k.own.pos.length) / 9, small: k.close.pos.length / 9, roads: road, props: k.props, crowds: k.crowds, r: R };
 }
 
 const shapes = new Map<string, ReturnType<typeof buildCity> & { far: [THREE.BufferGeometry, THREE.BufferGeometry] }>();
@@ -86,7 +116,7 @@ export function cityModel(style: StyleId, n: number, color: string, capital: boo
   const g = new THREE.Group(), [body, own] = cityMats(color);
   const near = new THREE.Group(), far = new THREE.Group(), lod = new THREE.LOD();
   near.add(new THREE.Mesh(s.body, body), new THREE.Mesh(s.own, own)); far.add(new THREE.Mesh(s.far[0], body), new THREE.Mesh(s.far[1], own));
-  g.add(lod.addLevel(near), lod.addLevel(far, FAR)); g.userData.ground = STYLES[style].ground;
+  g.add(lod.addLevel(near), lod.addLevel(far, FAR)); g.userData.ground = STYLES[style].ground; g.userData.life = { small: s.close, shapes: [s.body, s.own], room: cityRadius(m) * 1.16, roads: s.roads, props: s.props, crowds: s.crowds, s: 1 } satisfies Lively;
   return g;
 }
 

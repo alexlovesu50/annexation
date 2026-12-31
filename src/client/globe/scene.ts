@@ -51,6 +51,8 @@ import { airbase, bunker, emptyAnim, enrichment, farm, fishery, launchPad, mine,
 import type { EarthImages } from './assets';
 import type { Hit } from '../holdings';
 import { cityModel, cityRoom, styleOf } from './cities';
+import { Life, livesOf, type Haunt } from './life';
+import { PALE, SMOKE } from './vapour';
 import { TEX_H, TEX_W } from './paint';
 import { look } from '../land';
 import { overGlobe } from './hearing';
@@ -94,6 +96,23 @@ export function groundOf(t: number): Ground {
   g = { room, at: up, flat, east, north, peaks }; grounds.set(t, g); return g;
 }
 
+/** The highest ground (from the middle of the earth) under a round site. */
+function highest(g: Ground, p: Disc | { x: number; y: number }, r: number) {
+  let top = g.at(p.x, p.y).length();
+  for (const [q, n] of [[0.5, 6], [0.92, 12]]) for (let i = 0; i < n; i++) { const a = (i * 2 * Math.PI) / n; top = Math.max(top, g.at(p.x + Math.sin(a) * r * q, p.y + Math.cos(a) * r * q).length()); }
+  return top;
+}
+/** The ground of a nation's sites: level under each of them, with a bank down to the land around. */
+function levelled(g: Ground, sites: Site[], x: number, y: number, h: number) {
+  const v = g.at(x, y), low = v.length(); let top = low;
+  for (const s of sites) if (s.level) {
+    let u = Math.max(0, Math.min(1, (1.13 - Math.hypot(x - s.x, y - s.y) / s.r) / 0.17)); if (!u) continue;
+    for (const o of sites) if (o !== s) u *= Math.max(0, Math.min(1, (Math.hypot(x - o.x, y - o.y) - o.r) / (s.r * 0.09)));   // not onto its neighbours
+    top = Math.max(top, low + (s.level - low) * u * u * (3 - 2 * u));
+  }
+  return v.multiplyScalar((top / low) * h);
+}
+
 export class GlobeScene {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -107,6 +126,8 @@ export class GlobeScene {
   private clouds: THREE.Mesh;
   private units = new THREE.Group();
   private facilities = new THREE.Group();
+  /** Cars, people and small things in the towns, near by only. */
+  private life = new Life();
   private overhead = new THREE.Group();   // weather, pirates, radiation
   private marked: Mark[] = [];
   private put = new Map<number, Disc[]>();   // where the units of a territory stand
@@ -327,7 +348,7 @@ export class GlobeScene {
     this.controls.enablePan = false;
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.minDistance = 1.08;
+    this.controls.minDistance = 1.05;
     this.controls.maxDistance = 4.5;
     this.controls.zoomSpeed = 0.9;
     this.controls.addEventListener('change', () => { this.lively = performance.now() + 300; });
@@ -369,7 +390,7 @@ export class GlobeScene {
     this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshLambertMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
     this.scene.add(this.clouds);
     this.scene.add(this.space.group);
-    this.scene.add(this.units, this.garrison.bodies.group, this.facilities, this.overhead, this.fx.group);
+    this.scene.add(this.units, this.garrison.bodies.group, this.facilities, this.life.group, this.overhead, this.fx.group);
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -596,7 +617,7 @@ export class GlobeScene {
     this.unitsDirty = true;
     this.facAnim = emptyAnim();
     this.radarRigs = [];
-    const a = this.facAnim;
+    const a = this.facAnim, haunts: Haunt[] = [];
     const radarOf = new Map<THREE.Object3D, { site: RadarSite; dish: THREE.Object3D | null }>();
     for (const [t, ts] of tiles.entries()) {
       yield;
@@ -670,17 +691,20 @@ export class GlobeScene {
         if (!p) { const l = left.get(d.owner); if (l) l.push(d); else left.set(d.owner, [d]); return; }
         const pos = g.at(p.x, p.y), { east } = frameAt(pos), { obj, hit, owner } = d, r = d.r * size;
         obj.scale.multiplyScalar(size);
-        orient(obj, pos.multiplyScalar(LIFT + POOL), east);
-        if (hit.kind === 'missile' || hit.kind === 'warhead') {   // a launch truck is no building: it tips with the ground
+        // on a slope a building site is made level, at the height of its highest ground (the ground under it follows, below)
+        const truck = hit.kind === 'missile' || hit.kind === 'warhead', low = pos.length(), top = truck || TILES[t].kind === 'sea' ? low : highest(g, p, r);
+        orient(obj, pos.setLength(top).multiplyScalar(LIFT + POOL), east);
+        for (const [o, l] of livesOf(obj)) haunts.push({ at: o, life: l, faces: this.faces(owner, t) });
+        if (truck) {   // a launch truck is no building: it tips with the ground
           const whole = new THREE.Group(), base = obj.quaternion.clone(), up = pos.clone().normalize(), o = obj.clone(false); o.clear(); o.add(whole); settle(o, 'sam', r);
           obj.position.addScaledVector(up, whole.position.y); obj.quaternion.copy(base).multiply(whole.quaternion);
         }
-        const l = stood.get(owner), disc: Site = { x: p.x, y: p.y, r, rim: r * RIM * 1.4, ground: TILES[t].kind === 'sea' ? undefined : groundUnder(obj) ?? obj.userData.ground ?? C.meadow }; if (l) l.push(disc); else stood.set(owner, [disc]);
+        const l = stood.get(owner), disc: Site = { x: p.x, y: p.y, r, level: top > low ? top : undefined, rim: r * RIM * 1.4, ground: TILES[t].kind === 'sea' ? undefined : groundUnder(obj) ?? obj.userData.ground ?? C.meadow }; if (l) l.push(disc); else stood.set(owner, [disc]);
         obj.userData = { hit, tile: t, reach: r, n: d.n };
         const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position);
         this.facilities.add(obj);
-        if (d.n !== undefined) this.towns.set(t + '|' + owner, { at: g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + 0.002), capital: capitals[t] === owner });
-        if (d.n !== undefined) this.sign(badge(d.n, colors[owner] ?? '#888', capitals[t] === owner, view.laurels?.includes(owner)), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit, capitals[t] === owner, view.laurels?.includes(owner));
+        if (d.n !== undefined) this.towns.set(t + '|' + owner, { at: g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + 0.002 + top - low), capital: capitals[t] === owner });
+        if (d.n !== undefined) this.sign(badge(d.n, colors[owner] ?? '#888', capitals[t] === owner, view.laurels?.includes(owner)), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + top - low + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit, capitals[t] === owner, view.laurels?.includes(owner));
         const rd = radarOf.get(obj);
         if (rd) {
           const [mx, my] = vecToMap(pos), { rig, beam } = rigRadar(obj, rd.dish, mx, my, rd.site, view.radarTier, rd.site.owner === view.me);
@@ -694,14 +718,16 @@ export class GlobeScene {
         for (const d of l) { const id = `${t}:${d.hit.kind}:${d.hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, g.at(by.x, by.y, LIFT)); }
         this.sign(badge('+' + l.length, colors[o] ?? '#888'), g.at(by.x + by.r * 0.8, by.y - by.r * 0.8, LIFT + 0.002), t, l[0].hit);
       }
+      const every = [...stood.values()].flat(), sloping = every.some((s) => s.level);
       for (const [o, l] of stood) {
-        const col = colors[o] ?? accent, id = t + col + JSON.stringify(l), p = pools.get(id) ?? pool(l, col, (x, y, h) => g.at(x, y, LIFT + h), POOL);
+        const col = colors[o] ?? accent, id = t + col + JSON.stringify(sloping ? [l, every] : l), p = pools.get(id) ?? pool(l, col, (x, y, h) => levelled(g, every, x, y, LIFT + h), POOL, sloping ? (x, y) => Math.min(1, (levelled(g, every, x, y, 1).length() - g.at(x, y).length()) / 0.0003) : undefined);
         pools.delete(id); this.pools.set(id, p); this.facilities.add(p);
       }
-      const l = [...stood.values()].flat();
+      const l = every;
       this.occupied.set(t, l); this.under.set(t, g.at(l[0].x, Math.min(...l.map((d) => d.y - d.r * 1.1)), LIFT));
     }
     for (const p of pools.values()) p.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.facilities.updateMatrixWorld(true); this.life.settle(haunts);
   }
   /** A count that keeps a readable size on screen at any zoom. */
   private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit, capital = false, laurel = false) {
@@ -918,7 +944,7 @@ export class GlobeScene {
         cam.position.copy(to).multiplyScalar(dist); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
         let l = 1e9, r = -1e9, t = 1e9, b = -1e9;
         for (const p of points) { v.copy(p).project(cam); const x = ((v.x + 1) / 2) * box.width, y = ((1 - v.y) / 2) * box.height; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
-        fits = l >= clear.l + pad && r <= clear.r - pad && t >= clear.t + pad && b <= clear.b - pad && [points[0], points[points.length - 1]].every((p) => p.dot(cam.position) > 1.08);
+        fits = l >= clear.l + pad && r <= clear.r - pad && t >= clear.t + pad && b <= clear.b - pad && [points[0], points[points.length - 1]].every((p) => p.dot(cam.position) > Math.min(1.08, 1 + (cam.position.length() - 1) * 0.85));
         if (fits) break;
         right.setFromMatrixColumn(cam.matrixWorld, 0); up.setFromMatrixColumn(cam.matrixWorld, 1);
         const cap = (x: number) => Math.max(-0.35, Math.min(0.35, x));
@@ -1096,7 +1122,7 @@ export class GlobeScene {
     this.camera.position.copy(at); this.camera.lookAt(0, 0, 0);
   }
 
-  private listened = 0;
+  private listened = 0; private aim = new THREE.Vector3(); private puff = new THREE.Vector3(); private size3 = new THREE.Vector3();
   private loop = () => {
     if (this.opening) return;
     this.raf = requestAnimationFrame(this.loop);
@@ -1181,12 +1207,18 @@ export class GlobeScene {
       f.puff -= dt;
       if (q.run && f.puff <= 0) { const at = jitter(g.at(q.x, q.y, 1.0008), 0.003); if (f.big) { this.fx.explode(at, 0.22); f.puff = 0.3; } else { this.fx.flash(at, 0.3); f.puff = 0.1; } }
     }
-    for (const r of this.facAnim.rock) r.obj.rotation.z = Math.sin(time * r.speed + r.ph) * r.amp;
-    for (const sp of this.facAnim.spin) sp.obj.rotation[sp.axis] += dt * sp.speed;
+    // what turns, smokes and moves about is worked out only where it can be seen
+    if (dist < 1.9) {
+      for (const r of this.facAnim.rock) r.obj.rotation.z = Math.sin(time * r.speed + r.ph) * r.amp;
+      this.facAnim.spin.forEach((sp, i) => { sp.obj.rotation[sp.axis] += dt * sp.speed * (sp.wind ? 0.85 + 0.3 * Math.sin(time * 0.23 + i * 1.9) + 0.14 * Math.sin(time * 0.71 + i) : 1); });
+    }
     animateRadars(this.radarRigs, dt);
-    if (this.facAnim.smoke.length && Math.random() < dt * 3) {
-      const v = this.facAnim.smoke[Math.floor(Math.random() * this.facAnim.smoke.length)];
-      this.fx.smoke(v.getWorldPosition(new THREE.Vector3()), 0.15);
+    this.life.update(time, dist, this.aim.copy(this.camera.position).normalize());
+    if (this.life.live > 0.05) for (const v of this.facAnim.smoke) {
+      if ((v.due -= dt) > 0) continue;
+      v.due = (onTouch() ? 2 : 1) / v.rate * (0.7 + Math.random() * 0.6);
+      const p = this.puff.setFromMatrixPosition(v.obj.matrixWorld); if (p.distanceTo(this.aim) > Math.max(0.05, (dist - 1) * 0.9)) continue;
+      this.fx.vapour.smoke(p, p.clone().normalize(), v.size * this.size3.setFromMatrixColumn(v.obj.matrixWorld, 0).length(), v.steam ? PALE : SMOKE, 5, v.thick * this.life.live);
     }
     for (const b of this.bobbers) b.obj.position.copy(b.base).addScaledVector(b.up, Math.sin(time * 2 + b.ph) * 0.0003);
 
@@ -1227,7 +1259,7 @@ export class GlobeScene {
     this.unwatchContext();
     this.ro.disconnect();
     this.controls.dispose(); this.steer.dispose();
-    this.volley.dispose(); this.garrison.dispose();
+    this.volley.dispose(); this.garrison.dispose(); this.life.dispose();
     this.mirror.dispose(); this.glow.dispose(); this.space.dispose(); this.frost.dispose(); this.fx.dispose();
     this.renderer.dispose();
     // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever

@@ -26,25 +26,60 @@ const FINE = onTouch() ? '' : ' + (worn(21.0, 1.0).xy - 0.5) * (0.35 + 0.35 * vS
 const vertex = (s: string, more = '') => s.replace('#include <common>', `#include <common>\nattribute vec4 skin; varying vec3 vSkin; varying vec3 vAt; varying vec3 vWay;${more ? '\nattribute vec2 surf; varying vec2 vSurf2; attribute vec4 band; varying vec4 vBand;' : ''}`)
   .replace('#include <begin_vertex>', `#include <begin_vertex>\nvAt = position; vWay = normal; vSkin = vec3(skin.xy, mod(skin.z, 32.0));${more}`);
 
+/** Besides its wall patterns a building has surfaces that are worked out as they are drawn. Which one stands in `uv`:
+ *  64 × its number, and from there where on it, in panes, cells or stripes. */
+export const SPECIAL = { glass: 1, solar: 2, metal: 3, hazard: 4, lamp: 5, beacon: 6 } as const;
+export type Special = keyof typeof SPECIAL;
+/** Rooms behind windows: some are lit, and now and then somebody comes home or leaves. */
+const ROOMS = `
+  varying float vSeed;
+  float chance(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  vec3 room(vec2 c, vec2 f) {
+    float a = chance(c + vSeed), b = chance(c * 1.7 + vSeed + 5.1), since = floor(clock / (26.0 + 60.0 * b) + a * 9.0);
+    if (chance(c * 2.3 + vec2(since, vSeed)) < 0.56) return vec3(0.0);
+    vec2 d = (f - vec2(0.3 + 0.4 * a, 0.86)) * vec2(0.7, 1.0);
+    vec3 tone = mix(vec3(1.0, 0.45, 0.13), vec3(1.0, 0.72, 0.38), b);
+    if (a > 0.94) tone = mix(tone, vec3(0.35, 0.62, 1.0), 0.75) * (0.75 + 0.25 * sin(clock * 5.0 + b * 40.0) * sin(clock * 3.1));   // a television
+    float low = mix(0.4, 1.0, smoothstep(0.14, 0.24, f.y + (chance(c + 9.0 + floor(f.x * 4.0)) - 0.5) * 0.26)), drape = b > 0.7 && f.x < 0.2 + a * 0.4 ? 0.5 : 1.0;
+    return tone * (0.45 + 0.95 * exp(-6.0 * dot(d, d))) * low * drape * (0.55 + 0.6 * b);
+  }`;
+
 /** Walls, roofs and ground works: muted colours, rain streaks, grime at the foot, and glass where the windows are. */
-export function masonry(m: THREE.MeshStandardMaterial, own = false) {
+/** `fine`: small things that come into sight only from near by. */
+export function masonry(m: THREE.MeshStandardMaterial, own = false, fine = false) {
   m.onBeforeCompile = (s) => {
     s.uniforms.grain = { value: grainMap() }; s.uniforms.skins = { value: skins() };
     s.vertexShader = vertex(s.vertexShader);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD)
+    if (!own) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSeed;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeed = floor(fract(dot(modelMatrix[3].xyz, vec3(917.0, 1371.0, 733.0))) * 61.0);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD + (own ? '' : ROOMS))
+      .replace('#include <map_fragment>', own ? '#include <map_fragment>' : `
+        float kind = floor(vMapUv.x / 64.0 + 0.001); vec2 on = kind > 0.5 ? vec2(vMapUv.x - kind * 64.0, vMapUv.y) : vMapUv * vec2(32.0, 64.0), cell = floor(on), in1 = on - cell, wide = fwidth(on);
+        vec4 sampledDiffuseColor = texture2D(map, kind > 0.5 ? vec2(0.004, 0.002) : vMapUv); diffuseColor *= sampledDiffuseColor;
+        // bars between panes and cells, which fade into an even tone where they are too fine to be drawn
+        vec2 rim = 1.0 - smoothstep(0.055 - wide * 0.5, 0.056 + wide * 0.5, min(in1, 1.0 - in1));
+        float bar = mix(max(rim.x, rim.y), 0.2, smoothstep(0.25, 0.7, max(wide.x, wide.y)));`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        ${own ? 'float pane = 0.0;' : 'float pane = smoothstep(0.12, 0.45, 1.0 - min(sampledDiffuseColor.r, sampledDiffuseColor.g));'}
+        ${own ? 'float pane = 0.0;' : `float pane = kind < 0.5 ? smoothstep(0.12, 0.45, 1.0 - min(sampledDiffuseColor.r, sampledDiffuseColor.g)) : kind < 1.5 ? 1.0 - bar : kind < 2.5 ? 1.0 : 0.0;
+        if (kind > 0.5 && kind < 1.5) diffuseColor.rgb = mix(diffuseColor.rgb * 0.42, vec3(0.62, 0.64, 0.66), bar);
+        else if (kind > 1.5 && kind < 2.5) diffuseColor.rgb = mix(diffuseColor.rgb * 0.5, vec3(0.5, 0.58, 0.68), bar * 0.75);
+        else if (kind > 3.5 && kind < 4.5) diffuseColor.rgb = mix(vec3(0.86, 0.5, 0.03), vec3(0.035), smoothstep(-0.04, 0.04, abs(fract((on.x + on.y) * 0.5) - 0.5) - 0.25));`}
         vec3 n1 = worn(3.1, 1.0), n2 = worn(11.0, 0.12); vec4 sk = texture(skins, vec3(vSkin.xy, floor(vSkin.z + 0.5)));
         float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
         diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, ${own ? '0.82' : '0.72'});
         float soil = 0.5 + 0.5 * n1.z + 0.1 + 0.3 * (n2.z - 0.5) * step(abs(vWay.y), 0.6);
         diffuseColor.rgb *= mix(${own ? '0.72' : '0.7'} * mix(0.62, 1.22, clamp(soil, 0.0, 1.0)) * (1.0 + (sk.z - 0.502) * 1.5), 0.5, pane);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(0.76 + 0.3 * (n1.z - 0.4) + (sk.w - 0.502) * 0.8, 0.2, 1.0), 0.14, pane);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.0 * (1.0 - pane));' + CALM)
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.55, pane);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(0.76 + 0.3 * (n1.z - 0.4) + (sk.w - 0.502) * 0.8, 0.2, 1.0), 0.14, pane);' + (own ? '' : '\nif (kind > 2.5 && kind < 3.5) roughnessFactor = clamp(0.3 + 0.35 * (n1.z - 0.4) + (sk.w - 0.502) * 0.4, 0.16, 0.7);'))
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.0 * (1.0 - pane));' + (own ? '' : `
+// panels follow the sun, a little unevenly
+if (kind > 1.5 && kind < 2.5) normal = normalize(normal + vec3(sin(clock * 0.11 + vSeed + cell.y * 0.7), cos(clock * 0.09 + cell.x * 0.5), 0.0) * 0.045);`) + CALM)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.55, pane);' + (own ? '' : '\nif (kind > 2.5 && kind < 3.5) metalnessFactor = 0.82;'));
+    if (!own) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (kind > 4.5) totalEmissiveRadiance = diffuseColor.rgb * (kind < 5.5 ? 0.35 + 1.5 * live : 0.3 + 2.2 * live * pow(0.5 + 0.5 * sin(clock * 1.9 + vSeed), 3.0));
+      else totalEmissiveRadiance = mix(kind < 0.5 ? totalEmissiveRadiance : vec3(0.05, 0.034, 0.016) * step(kind, 1.5) * pane, kind < 1.5 && pane > 0.02 && live > 0.0 ? room(cell, in1) * pane * 0.85 : vec3(0.0), live);`);
+    if (fine) s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= live) discard;');
     lit(m, s);
   };
-  m.customProgramCacheKey = () => 'masonry' + own;
+  m.customProgramCacheKey = () => 'masonry' + own + fine;
   return m;
 }
 

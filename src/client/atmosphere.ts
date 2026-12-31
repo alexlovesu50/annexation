@@ -208,7 +208,7 @@ export class Atmosphere {
     }
     this.time += dt; shine.marks.value = this.marks * breath(this.time);
     shine.lamps.value = 0.5 + this.night * 2.2 + (1 - this.night) * this.wet; gradeTo(this.grade); this.air.flash = this.flash * this.flash;
-    shine.halo.value = 1; try { this.draw(dt); } finally { shine.halo.value = 0; }
+    shine.live.value = 0; shine.halo.value = 1; try { this.draw(dt); } finally { shine.halo.value = 0; }
   }
   private draw(dt: number) {
     if (!this.plain) { this.smoke?.mesh.layers.disable(0); this.composer.render(dt); this.glow.draw(this.renderer, this.scene, this.camera, 0.5 + this.night * 0.35); return; }

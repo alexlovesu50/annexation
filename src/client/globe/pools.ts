@@ -8,7 +8,7 @@ import { skinNo, skins } from './skins';
 /** The line runs this far outside a site, as a part of its radius. */
 export const RIM = 0.1;
 /** A site; without `ground` (at sea) only the line is drawn. */
-export type Site = Disc & { ground?: number };
+export type Site = Disc & { ground?: number; /** the height it is levelled to, on a slope */ level?: number };
 
 let grain: THREE.Texture | null = null;
 const mats = new Map<string, THREE.MeshStandardMaterial>();
@@ -25,23 +25,24 @@ function siteMat(color: string) {
         float a = texture2D(grain, vPlace.xy * 0.21).z, b = texture2D(grain, vPlace.xy * 0.83).z, d = vPlace.z;
         // paving, meadow or trodden earth, whichever the colour of the site stands for
         float on = vSoil.g > max(vSoil.r, vSoil.b) * 1.04 ? ${skinNo('grass')}.0 : vSoil.r > vSoil.b * 1.9 ? ${skinNo('soil')}.0 : ${skinNo('pave')}.0;
-        sk = textureGrad(skins, vec3(vPlace.xy * 1.3, on), dFdx(vPlace.xy) * 1.3, dFdy(vPlace.xy) * 1.3); float c = sk.z;
-        float lie = 1.0 - smoothstep(-0.3, 0.07, d + (a - 0.45) * 0.42 + (b - 0.45) * 0.3);
+        sk = textureGrad(skins, vec3(vPlace.xy * 1.3, on), dFdx(vPlace.xy) * 1.3, dFdy(vPlace.xy) * 1.3); float c = mix(sk.z, 0.502, smoothstep(1.6, 2.6, vSoil.b / max(vSoil.r, 0.01)));   // water lies smooth
+        float up = clamp((vSoil.a - 1.0) / 2.0, 0.0, 1.0), lie = max(1.0 - smoothstep(-0.3, 0.07, d + (a - 0.45) * 0.42 + (b - 0.45) * 0.3), up);
         vec3 land = mix(vec3(dot(vSoil.rgb, vec3(0.3, 0.59, 0.11))), vSoil.rgb, 0.7) * 0.62 * (0.42 + 0.5 * a + 0.45 * b + 0.17) * (1.0 + (c - 0.502) * 1.5);
         vec2 dd = vec2(dFdx(d), dFdy(d)), px = dFdx(vPlace.xy), py = dFdy(vPlace.xy);
         float unit = sqrt((dot(px, px) + dot(py, py)) * 0.5), off = abs(d - 0.1) / max(0.25, length(dd) / unit), line = 1.0 - smoothstep(0.013, 0.013 + unit * 1.2 + 0.004, off);
-        diffuseColor = vec4(mix(land, own, line), max(lie * vSoil.a * 0.94, line * 0.92));`);
+        diffuseColor = vec4(mix(land, own, line), max(lie * min(vSoil.a, 1.0) * mix(0.94, 1.0, up), line * 0.92));`);
   };
   m.customProgramCacheKey = () => 'site';
   mats.set(color, m); return m;
 }
 
-/** `at` gives the point on the globe for a point of the territory's map, `h` above the ground. */
-export function pool(plots: Site[], color: string, at: (x: number, y: number, h: number) => THREE.Vector3, h: number) {
+/** `at` gives the point on the globe for a point of the territory's map, `h` above the ground; `raised`: how much of
+ *  that is a bank (0 … 1), which has to be seen whole, since the land below it is lower. */
+export function pool(plots: Site[], color: string, at: (x: number, y: number, h: number) => THREE.Vector3, h: number, raised?: (x: number, y: number) => number) {
   const mean = plots.reduce((a, p) => a + p.r, 0) / plots.length, rim = mean * RIM, soft = plots.length > 1 ? mean * 0.19 : 1;
   const far = (x: number, y: number) => { if (plots.length === 1) return Math.hypot(x - plots[0].x, y - plots[0].y) - plots[0].r; let s = 0; for (const p of plots) s += Math.exp(-(Math.hypot(x - p.x, y - p.y) - p.r) / soft); return -soft * Math.log(s); };
   const pad = rim * 2.2, x0 = Math.min(...plots.map((p) => p.x - p.r)) - pad, x1 = Math.max(...plots.map((p) => p.x + p.r)) + pad, y0 = Math.min(...plots.map((p) => p.y - p.r)) - pad, y1 = Math.max(...plots.map((p) => p.y + p.r)) + pad;
-  const step = Math.max(Math.min(...plots.map((p) => p.r)) * 0.14, Math.max(x1 - x0, y1 - y0) / 70), nx = Math.ceil((x1 - x0) / step), ny = Math.ceil((y1 - y0) / step);
+  const step = Math.max(Math.min(...plots.map((p) => p.r)) * (raised ? 0.085 : 0.14), Math.max(x1 - x0, y1 - y0) / (raised ? 110 : 70)), nx = Math.ceil((x1 - x0) / step), ny = Math.ceil((y1 - y0) / step);
   const f = Array.from({ length: ny + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => far(x0 + i * step, y0 + j * step)));
   // a gap closed in on all sides is filled
   const open = new Set<number>([0]), todo = [0];
@@ -56,7 +57,7 @@ export function pool(plots: Site[], color: string, at: (x: number, y: number, h:
     // its colour comes from the sites near by, the nearest most
     let r = 0, g = 0, b = 0, a = 0, sum = 0;
     plots.forEach((p, q) => { const w = Math.exp(-(Math.hypot(x - p.x, y - p.y) - p.r) / (mean * 0.14)); r += tones[q].r * w; g += tones[q].g * w; b += tones[q].b * w; a += (p.ground === undefined ? 0 : 1) * w; sum += w; });
-    soil.push(r / sum, g / sum, b / sum, a / sum); place.push(x / mean, y / mean, f[j][i] / mean); return n;
+    soil.push(r / sum, g / sum, b / sum, a / sum + 4 * (raised?.(x, y) ?? 0)); place.push(x / mean, y / mean, f[j][i] / mean); return n;
   };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     if (Math.min(f[j][i], f[j][i + 1], f[j + 1][i], f[j + 1][i + 1]) > rim * 1.5) continue;

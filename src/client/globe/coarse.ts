@@ -9,7 +9,7 @@ export function coarse(g: THREE.BufferGeometry, cells: number) {
   const box = g.boundingBox!, size = box.getSize(new THREE.Vector3()), step = Math.max(size.x, size.y, size.z, 1e-6) / cells;
   const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, cell = new Int32Array(n), at = new Int32Array(n);
   const surf = g.attributes.surf;   // paint and bare metal: two parts of a model never share a corner, or their colours run
-  const skin = g.attributes.skin, band = g.attributes.band;
+  const skin = g.attributes.skin, band = g.attributes.band, uv = g.attributes.uv;
   const ids = new Map<number, number>(), sum: number[] = [], corners = new Map<string, number>(), src: number[] = [];
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -19,7 +19,7 @@ export function coarse(g: THREE.BufferGeometry, cells: number) {
     sum[c * 4] += x; sum[c * 4 + 1] += y; sum[c * 4 + 2] += z; sum[c * 4 + 3]++; cell[i] = c;
     // faces that look different ways keep their own corner, so edges stay sharp
     const a = nor.getX(i), b = nor.getY(i), d = nor.getZ(i), A = Math.abs(a), B = Math.abs(b), D = Math.abs(d), way = B >= A && B >= D ? (b > 0 ? 0 : 1) : A >= D ? (a > 0 ? 2 : 3) : d > 0 ? 4 : 5;
-    const key = c + ':' + way + (surf ? ':' + surf.getX(i).toFixed(2) + surf.getY(i).toFixed(2) : '') + (skin ? ':' + skin.getZ(i) : '') + (band ? ':' + Math.floor(band.getW(i)) : ''); let m = corners.get(key); if (m === undefined) { m = src.length; corners.set(key, m); src.push(i); }
+    const key = c + ':' + way + (surf ? ':' + surf.getX(i).toFixed(2) + surf.getY(i).toFixed(2) : '') + (skin ? ':' + skin.getZ(i) : '') + (uv && uv.getX(i) > 32 ? 'k' + Math.floor(uv.getX(i) / 64) : '') + (band ? ':' + Math.floor(band.getW(i)) : ''); let m = corners.get(key); if (m === undefined) { m = src.length; corners.set(key, m); src.push(i); }
     at[i] = m;
   }
   const idx = g.index, total = idx ? idx.count : n, groups = g.groups.length ? g.groups : [{ start: 0, count: total, materialIndex: 0 }];

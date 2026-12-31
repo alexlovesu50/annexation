@@ -5,16 +5,17 @@ import * as THREE from 'three';
 import { onTouch } from './pace';
 
 /** Shared by every material that can shine: draw the light alone, how strong lamps burn now (day or night), and
- *  how strong the lamps in a nation's own colour do. `halo`: on a battlefield every unit is edged with a thin light in
+ *  how strong the lamps in a nation's own colour do. `live`: 0 from afar … 1 close by, where rooms are lit,
+ *  streets are busy and small things show; `clock`: seconds, for what changes there. `halo`: on a battlefield every unit is edged with a thin light in
  *  its nation's colour, which mist does not swallow (finish.ts); 0 on the globe. */
-export const shine = { glowOnly: { value: 0 }, lamps: { value: 1 }, marks: { value: 1 }, halo: { value: 0 } };
+export const shine = { glowOnly: { value: 0 }, lamps: { value: 1 }, marks: { value: 1 }, halo: { value: 0 }, live: { value: 0 }, clock: { value: 0 } };
 /** Identification lamps swell and fade slowly, as if breathing; they never blink. */
 export const breath = (seconds: number) => 0.86 + 0.14 * Math.sin(seconds * 1.7);
 
 /** Make a patched material able to show its light alone. Call it last, on the finished shader. */
 export function lit(m: THREE.Material, s: { fragmentShader: string; uniforms: Record<string, { value: unknown }> }) {
   Object.assign(s.uniforms, shine); m.userData.lit = true;
-  const f = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float glowOnly, lamps, marks, halo;'), end = f.lastIndexOf('}');
+  const f = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float glowOnly, lamps, marks, halo, live, clock;'), end = f.lastIndexOf('}');
   s.fragmentShader = f.slice(0, end) + '  if (glowOnly > 0.5) gl_FragColor = vec4(totalEmissiveRadiance, 1.0);\n' + f.slice(end);
 }
 
