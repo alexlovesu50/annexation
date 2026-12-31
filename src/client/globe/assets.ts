@@ -6,6 +6,7 @@ import { coarse } from './coarse';
 import { onTouch } from './pace';
 import { fitted, type Gear } from './gear';
 import { painting } from './paintParts';
+import { JOINTS, jointed, pieces, supple } from './limbs';
 import { atOnce, breathe, gently } from './steps';
 import { retry } from '../revive';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -13,8 +14,9 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { UnitType } from '../../shared/types';
 
 /** public/assets/units/manifest.json: { "tank": { "lods": ["lod0.glb", "lod1.glb"], "yaw": 0, "size": 1 } } */
-/** `cutBelow`: drop every triangle lying wholly below this height (model units) — trims display bases off sculpts. */
-interface UnitEntry { lods: string[]; yaw?: number; size?: number; cutBelow?: number; credit?: string }
+/** `cutBelow`: drop every triangle lying wholly below this height (model units) — trims display bases off sculpts.
+ *  `cutWhole`: only pieces of the sculpt that lie below it from end to end, so that tracks keep their underside. */
+interface UnitEntry { lods: string[]; yaw?: number; size?: number; cutBelow?: number; cutWhole?: boolean; credit?: string }
 const BASE = '/assets/';
 
 // ---------- earth imagery ----------
@@ -52,6 +54,8 @@ export function loadEarth() {
 
 // ---------- unit models ----------
 const lodSets = new Map<UnitType, THREE.Object3D[]>();
+/** The vehicles in one piece, for afar: three times fewer things to draw. */
+const afar = new Map<UnitType, THREE.Object3D>();
 let units: Promise<number> | null = null;
 
 /** Loads every model listed in the manifest; resolves with how many unit types got a real model. */
@@ -67,7 +71,9 @@ export function loadUnitModels() {
     await Promise.all(Object.entries(manifest).map(async ([id, e]) => {
       try {
         const lods = await Promise.all(e.lods.map((f) => retry(() => loader.loadAsync(`${BASE}units/${id}/${f}`)).then(async (g) => { await breathe(); const m = normalize(g.scene, e); await breathe(); return gently(painting(m, id)); })));
+        if (JOINTS[id]) { afar.set(id as UnitType, await gently(lighter(lods[0]))); lods[0] = await gently(jointed(lods[0], id)); }
         if (lods.length === 1) lods.push(await gently(lighter(lods[0])));
+        lods.forEach(supple);
         lodSets.set(id as UnitType, lods);
       } catch (err) { console.warn(`[assets] ${id}: no model, a plain marker stands in`, err); }
     }));
@@ -78,7 +84,7 @@ export function loadUnitModels() {
 
 /** Rescale a model in metres to the procedural convention: ~`size` units long, standing on y=0, facing +X. */
 function normalize(root: THREE.Object3D, e: UnitEntry) {
-  if (e.cutBelow) cutBase(root, e.cutBelow);
+  if (e.cutBelow) cutBase(root, e.cutBelow, e.cutWhole);
   const wrap = new THREE.Group();
   root.rotation.y = ((e.yaw ?? 0) * Math.PI) / 180;
   wrap.add(root);
@@ -94,7 +100,7 @@ function normalize(root: THREE.Object3D, e: UnitEntry) {
 }
 
 /** Remove the triangles that lie entirely below `y` (in the model's own space), e.g. a round display base. */
-function cutBase(root: THREE.Object3D, y: number) {
+function cutBase(root: THREE.Object3D, y: number, whole = false) {
   root.updateMatrixWorld(true);
   const v = new THREE.Vector3();
   root.traverse((o) => {
@@ -105,8 +111,9 @@ function cutBase(root: THREE.Object3D, y: number) {
     const pos = g.attributes.position, idx = g.index!.array;
     const below = new Uint8Array(pos.count);
     for (let i = 0; i < pos.count; i++) below[i] = v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).y < y ? 1 : 0;
+    const of = whole ? pieces(pos.array, idx) : null, high = new Set<number>(); of?.forEach((c, t) => { if (!below[idx[t]]) high.add(c); });
     const keep: number[] = [];
-    for (let t = 0; t < idx.length; t += 3) if (!(below[idx[t]] && below[idx[t + 1]] && below[idx[t + 2]])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+    for (let t = 0; t < idx.length; t += 3) if (of ? high.has(of[t]) : !(below[idx[t]] && below[idx[t + 1]] && below[idx[t + 2]])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
     // keep only the vertices still used, so bounds (and the ground line) follow the trimmed shape
     const remap = new Map<number, number>();
     const index = keep.map((i) => { let n = remap.get(i); if (n === undefined) { n = remap.size; remap.set(i, n); } return n; });
@@ -126,7 +133,7 @@ function cutBase(root: THREE.Object3D, y: number) {
 export function tint(obj: THREE.Object3D, color: string, faces?: number[]) {
   obj.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh && Array.isArray(m.material)) m.material = m.material.map((x) => (x === teamPaint ? miniOwn(color) : x === miniBody() ? miniWash(color, faces) : x));
+    if (m.isMesh && Array.isArray(m.material)) m.material = m.material.map((x) => (x === teamPaint ? miniOwn(color) : x === miniBody() ? miniWash(color, faces, !!m.morphTargetInfluences) : x));
   });
   return obj;
 }
@@ -136,10 +143,9 @@ const ENOUGH = 2800;
 function* lighter(m: THREE.Object3D) {
   const c = m.clone(true), all: THREE.Mesh[] = [];
   c.traverse((o) => { if ((o as THREE.Mesh).isMesh) all.push(o as THREE.Mesh); });
-  for (const x of all) {
-    const full = x.geometry;
-    for (const cells of [30, 56, 90, 130]) { yield; x.geometry = coarse(full, cells); if (x.geometry.index!.count > ENOUGH * 3) break; }
-  }
+  // one grid for all parts of a model, whatever their size
+  const full = all.map((x) => x.geometry), long = full.map((g) => { g.computeBoundingBox(); const s = g.boundingBox!.getSize(new THREE.Vector3()); return Math.max(s.x, s.y, s.z); }), most = Math.max(...long);
+  for (const cells of [30, 56, 90, 130]) { let n = 0; for (let i = 0; i < all.length; i++) { yield; all[i].geometry = coarse(full[i], Math.max(4, (cells * long[i]) / most)); n += all[i].geometry.index!.count; } if (n > ENOUGH * 3) break; }
   return c;
 }
 const light = (m: THREE.Object3D) => atOnce(lighter(m));
@@ -159,7 +165,7 @@ function withGear(type: UnitType, gear: Gear, plain: THREE.Object3D[]) {
   return l;
 }
 /** A real model for this unit type, if one was loaded; otherwise null. */
-export function realUnit(type: UnitType, color: string, gear?: Gear, faces?: number[]): THREE.Object3D | null {
+export function realUnit(type: UnitType, color: string, gear?: Gear, faces?: number[], far = false): THREE.Object3D | null {
   const plain = lodSets.get(type);
   if (!plain) return null;
   const lods = gear ? withGear(type, gear, plain) : plain;
@@ -167,6 +173,7 @@ export function realUnit(type: UnitType, color: string, gear?: Gear, faces?: num
   if (lods.length === 1) return paint(lods[0].clone(true));
   const lod = new THREE.LOD();
   lods.forEach((m, i) => lod.addLevel(paint(m.clone(true)), LOD_DIST[Math.min(i, LOD_DIST.length - 1)] * (i >= LOD_DIST.length ? i : 1)));
+  const one = far && !gear && afar.get(type); if (one) lod.addLevel(paint(one.clone(true)), onTouch() ? 1.2 : 2.4);
   return lod;
 }
 

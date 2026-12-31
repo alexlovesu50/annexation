@@ -139,7 +139,11 @@ function aegis(type: 'destroyer' | 'cruiser', length: number) {
 /** The model of a unit with its gear, at each level of detail; null while a part of it is still on its way. */
 export function fitted(type: UnitType, gear: Gear, lods: THREE.Object3D[], length: number, truck: THREE.Object3D | null): THREE.Object3D[] | null {
   if (gear === 'aegis') { const m = aegis(type as 'destroyer' | 'cruiser', length); return lods.map((l) => group(l.clone(true), m.clone())); }
-  if (gear === 'pac3') { const m = pac3(); return lods.map((l) => group(without(l, (x, y) => x < 0.17 && y > 0.225 + 0.7 * (x + 0.47)), m.clone())); }
+  if (gear === 'pac3') { const m = pac3(); return lods.map((l) => {
+    const g = group(without(l, (x, y) => x < 0.17 && y > 0.225 + 0.7 * (x + 0.47))), t = g.getObjectByName('turret'), tubes = m.clone();
+    if (t) { tubes.position.sub(t.position); t.add(tubes); } else g.add(tubes);   // they turn with the launcher
+    return g;
+  }); }
   if (!truck) return null;
   const bare = group(without(truck, (x, y) => (x < 0.12 && y > (x < -0.4 ? 0.21 : 0.232)) || (x < 0.34 && y > 0.285) || y > 0.42), thaad());
   bare.scale.setScalar(length); return [group(bare)];

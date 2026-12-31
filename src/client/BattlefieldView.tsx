@@ -7,14 +7,17 @@ import { TILES } from '../shared/map';
 import { facesOf, folkOf } from '../shared/people';
 const TILES_NAME = (t: number) => TILES[t].name;
 import type { Battle, GameState, Unit } from '../shared/types';
-import { buildUnit } from './globe/models';
+import { buildUnit, UNIT_LENGTH } from './globe/models';
+import { Rig } from './globe/rig';
+import { setDown } from './lie';
+import { loft } from './laying';
 import { gearOf } from './globe/gear';
 import { KIND } from './TerrainKey';
 import { say, type M } from './guide/say';
 import { createFieldScene } from './fieldScene';
 import { Crew } from './soldiers/crew';
 import { driveOf } from './soldiers/field';
-import { createWego } from '../shared/wego/sim';
+import { createWego, stat } from '../shared/wego/sim';
 import { wegoInput } from '../shared/wego/ai';
 import { SKY_LABEL, type Conditions, type Sky2 } from './atmosphere';
 
@@ -52,10 +55,13 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
       if (u.type === 'infantry') { const at = fsn.toWorld(u.x, u.y); crew.add(u.id, color(u.owner), facesOf(folkOf(owner(u.owner)), u.id), driveOf(w, field, u, 0, false, { x: at.x, z: at.z, facing: u.facing })); continue; }
       const m = buildUnit(u.type, color(u.owner), gearOf(owner(u.owner), u.type), facesOf(folkOf(owner(u.owner)), u.id));
       m.scale.setScalar(0.32);
-      m.position.copy(fsn.toWorld(u.x, u.y, 0.02));
-      m.rotation.y = Math.PI / 2 - (u.facing * Math.PI) / 180;
       m.traverse((o) => { o.castShadow = true; });
-      fsn.scene.add(m);
+      const turn = (m.rotation.y = Math.PI / 2 - (u.facing * Math.PI) / 180), g = new THREE.Group(), lie = new THREE.Group(), p = g.position.copy(fsn.toWorld(u.x, u.y, UNITS[u.type].domain === 'land' ? 0 : 0.02)); lie.add(m); g.add(lie); fsn.scene.add(g);
+      if (UNITS[u.type].domain !== 'land') continue;
+      const rig = u.type === 'general' ? null : Rig.of(m), ground = (x: number, z: number) => Math.max(fsn.heightAt(x, z), fsn.sea ?? -Infinity);
+      setDown(lie, u.type, (x, z) => ground(p.x + x, p.z + z) - p.y, turn, 0.16 * UNIT_LENGTH[u.type], rig);
+      const foe = rig && w.units.filter((e) => e.side !== u.side).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
+      if (foe) { const way = fsn.toWorld(foe.x, foe.y, 0.05).sub(p); g.updateMatrixWorld(true); rig.face(way, stat(u).indirect ? loft(Math.hypot(way.x, way.z) * 1000) : rig.rest, new THREE.Vector3(0, 1, 0), (q) => q.y - ground(q.x, q.z)); }
     }
     w.air.forEach((a, i) => {
       const own = w.units.filter((u) => u.side === a.side);

@@ -13,7 +13,9 @@ import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
 import { TERRAIN, TERRAIN_TIP, TerrainKey } from './TerrainKey';
 import { buildUnit, UNIT_LENGTH } from './globe/models';
-import { layOn, onFoot, slopeUnder } from './lie';
+import { setDown } from './lie';
+import { Rig } from './globe/rig';
+import { aimOf, loft } from './laying';
 import { loadUnitModels } from './globe/assets';
 import { built } from './globe/ready';
 import { Crew } from './soldiers/crew';
@@ -222,7 +224,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     scene.add(unitsG, ordersG, fxG, ghostsG);
 
     // ---- unit models with strength labels and selection rings ----
-    interface Rec { g: THREE.Group; lie: THREE.Group; model: THREE.Object3D; label: THREE.Sprite; ring: THREE.Mesh; key: string; light?: { lay: (h: (x: number, z: number) => number) => void }; at?: string }
+    interface Rec { g: THREE.Group; lie: THREE.Group; model: THREE.Object3D; rig?: Rig | null; foe?: string; laid?: boolean; label: THREE.Sprite; ring: THREE.Mesh; key: string; light?: { lay: (h: (x: number, z: number) => number) => void }; at?: string }
     const recs = new Map<string, Rec>();
     const ringGeo = new THREE.RingGeometry(0.13, 0.16, 32); ringGeo.rotateX(-Math.PI / 2);
     // infantry: every man on his own (soldiers/), and a box round the squad to catch the finger
@@ -238,7 +240,8 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       return model;
     };
     // opened before the models had arrived: the plain pieces make way for them
-    void loadUnitModels().then(() => { for (const u of live.current.w.units) { const r = recs.get(u.id); if (!r) continue; const now = modelOf(u); now.position.copy(r.model.position); now.rotation.copy(r.model.rotation); now.visible = r.model.visible; r.lie.remove(r.model); r.lie.add(now); r.model = now; r.key = ''; } });
+    void loadUnitModels().then(() => { for (const u of live.current.w.units) { const r = recs.get(u.id); if (!r) continue; const now = modelOf(u); now.position.copy(r.model.position); now.rotation.copy(r.model.rotation); now.visible = r.model.visible; r.lie.remove(r.model); r.lie.add(now); r.model = now; r.rig = rigOf(u, now); r.laid = false; r.at = undefined; r.key = ''; } });
+    const rigOf = (u: WUnit, model: THREE.Object3D) => (UNITS[u.type].domain === 'land' && u.type !== 'infantry' ? Rig.of(model) : null);
     const ensure = (u: WUnit) => {
       let r = recs.get(u.id);
       if (r) return r;
@@ -251,7 +254,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       const lie = new THREE.Group(); lie.add(model, ring);   // tips with the ground
       g.add(lie, label);
       unitsG.add(g);
-      r = { g, lie, model, label, ring, key: '' };
+      r = { g, lie, model, label, ring, key: '', rig: rigOf(u, model) };
       if (UNITS[u.type].domain === 'land') { const [pool, lay] = drapedLight(color(u.owner), 0.32 * UNIT_LENGTH[u.type] * 0.8); g.add(pool); r.light = { lay }; }
       recs.set(u.id, r);
       return r;
@@ -302,11 +305,12 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     };
 
     // ---- playback of the last round ----
-    const pb = { round: w.round, t: STEPS as number, playing: false, next: 0, seen: new Set<string>(), killAt: new Map<string, number>() };
+    const pb = { round: w.round, t: STEPS as number, playing: false, next: 0, seen: new Set<string>(), killAt: new Map<string, number>(), fires: [] as WEvent[], salvo: [] as string[] };
     const startPlayback = () => {
       const W = live.current.w;
       if (!Object.keys(W.track).length) return;
       pb.t = 0; pb.playing = true; pb.next = 0; pb.seen = new Set(); pb.killAt = new Map();
+      pb.fires = W.events.filter((e) => e.k === 'fire'); pb.salvo = W.pending.flatMap((p) => (p.src ? [p.src] : []));
       for (const e of W.events) if (e.k === 'kill' && e.b) pb.killAt.set(e.b, e.s);
       drawSmokes([]);
     };
@@ -330,7 +334,9 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         case 'fire': {
           const a = unitPos(e.a, 0.1), c = unitPos(e.b, 0.06);
           if (my && e.a) pb.seen.add(e.a); if (my && e.b) pb.seen.add(e.b);
-          if (a && c) { tracer(a, c, 0xffd27a); const way = c.clone().sub(a).normalize(), small = unitType(e.a) === 'infantry'; if (small) crew.fire(e.a!, Math.atan2(way.z, way.x)); else vapour.muzzle(a.clone().addScaledVector(way, 0.17), way, UP, 0.14); }
+          if (a && c) { const from = recs.get(e.a!)?.rig; tracer(from?.armed ? from.muzzle(new THREE.Vector3()) : a, c, 0xffd27a); const way = c.clone().sub(a).normalize(), small = unitType(e.a) === 'infantry'; const gun = small ? null : recs.get(e.a!)?.rig;
+            if (gun?.armed) { const out = gun.muzzle(new THREE.Vector3()), to = c.clone().sub(out).normalize(); vapour.muzzle(out, to, UP, 0.14); }
+            else if (small) crew.fire(e.a!, Math.atan2(way.z, way.x)); else vapour.muzzle(a.clone().addScaledVector(way, 0.17), way, UP, 0.14); }
           else if (e.a && unitType(e.a) === 'infantry') { const u = live.current.w.units.find((x) => x.id === e.a)!; crew.fire(e.a, ((posAt(u, pb.t)[2] - 90) * Math.PI) / 180); }
           break;
         }
@@ -422,12 +428,15 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
 
     // ---- per-frame update ----
     let uiT = 0, ghostKey = '';
+    const aimFrom = new THREE.Vector3(), overField = (p: THREE.Vector3) => p.y - Math.max(fs.heightAt(p.x, p.z), fs.sea ?? -Infinity);
     fs.onFrame((dt) => {
       const L = live.current, W = L.w, my = L.mySide;
       if (W.round !== pb.round) { pb.round = W.round; startPlayback(); }
       if (pb.playing) {
         pb.t += (dt * STEPS * L.speed) / PLAY_S;
         while (pb.next < W.events.length && W.events[pb.next].s <= pb.t) playEvent(W.events[pb.next++]);
+        // shells that will land in the next round leave the barrel once it is laid
+        if (pb.salvo.length && pb.t > STEPS * 0.12) { for (const id of pb.salvo.splice(0)) { const r = recs.get(id); if (r?.g.visible && r.rig?.armed) { const out = r.rig.muzzle(new THREE.Vector3()), to = r.rig.bore(new THREE.Vector3()); puff(out, 0xffc27a, 0.12, 0.25, 1); vapour.muzzle(out, to, UP, 0.2); } } }
         if (pb.t >= STEPS - 1) { pb.playing = false; pb.t = STEPS; drawSmokes(W.smokes); }
       } else if (!banks.length && W.smokes.length) drawSmokes(W.smokes);
       uiT += dt;
@@ -450,13 +459,19 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         const land = UNITS[u.type].domain === 'land';
         r.g.position.copy(toWorld(x, y, land ? 0 : 0.02));
         const turn = r.model.rotation.y = Math.PI / 2 - (f * Math.PI) / 180, spot = `${x.toFixed(1)},${y.toFixed(1)},${f.toFixed(0)}`;
-        if (land && spot !== r.at) {
+        const moved = land && spot !== r.at;
+        if (moved) {
           r.at = spot;
-          const p = r.g.position, high = (dx: number, dz: number) => Math.max(fs.heightAt(p.x + dx, p.z + dz), fs.sea ?? -Infinity) - p.y, c = Math.cos(turn), q = Math.sin(turn), half = 0.16 * UNIT_LENGTH[u.type];
-          // the slope along and across the unit, turned back to the axes of the field
-          const sl = slopeUnder((a, b) => high(a * c + b * q, -a * q + b * c), half * 0.9, half * (onFoot(u.type) ? 0.7 : 0.45));
-          layOn(r.lie, { y: sl.y + 0.004, x: sl.x * c + sl.z * q, z: -sl.x * q + sl.z * c }, onFoot(u.type));
+          const p = r.g.position, high = (dx: number, dz: number) => Math.max(fs.heightAt(p.x + dx, p.z + dz), fs.sea ?? -Infinity) - p.y;
+          setDown(r.lie, u.type, high, turn, 0.16 * UNIT_LENGTH[u.type], r.rig);
           r.light?.lay((dx, dz) => high(dx, dz) + 0.012);
+        }
+        if (r.rig) {
+          // the turret swings to the enemy, on the move too, and the gun keeps its angle however the hull tips
+          const o = aimOf(W, u, { t: pb.t, playing: pb.playing, my, at: (e) => { const [ex, ey] = posAt(e, pb.t); return [ex, ey]; }, shown: (e) => !!recs.get(e.id)?.g.visible, draft: L.draft, fires: pb.fires, ahead: (1.6 * STEPS * L.speed) / PLAY_S, was: r.foe });
+          r.foe = o?.id; const way = o && toWorld(o.at[0], o.at[1], 0.05).sub(aimFrom.copy(r.g.position).setY(r.g.position.y + 0.08)), flat = way ? Math.hypot(way.x, way.z) : 0;
+          const up = !way ? r.rig.rest : o.arc ? (moved && r.laid ? 0.2 : loft(flat * 1000)) : Math.max(u.type === 'aaa' ? 0.2 : -1, Math.atan2(way.y, flat));
+          r.rig.aim(way, up, UP, r.laid ? dt * (pb.playing ? Math.max(1, L.speed) : 1) : 1e3, overField); r.laid = true;
         }
         r.ring.visible = L.sel.includes(u.id);
         const fr = frameOf(W, u, pb.t, pb.playing);

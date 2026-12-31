@@ -31,7 +31,8 @@
     "yaw": 90,
     "size": 1.1,
     "credit": "Tripo (image-to-3D), commissioned for this project",
-    "cutBelow": 0.027
+    "cutBelow": 0.027,
+    "cutWhole": true
   },
   "general": {
     "lods": [

@@ -56,9 +56,10 @@ export function miniOwn(color: string) {
   if (!m) { m = finish(livery(color)); owned.set(color, m); }
   return m;
 }
-/** The rest of the paint, with a breath of the owner's colour in it, and the skins of its people (people.ts). */
-export function miniWash(color: string, faces?: number[]) {
-  const key = color + (faces ?? ''); let m = washed.get(key);
+/** The rest of the paint, with a breath of the owner's colour in it, and the skins of its people (people.ts).
+ *  `supple`: for a shape that gives way (limbs.ts): one material on both kinds would be worked out anew at each change. */
+export function miniWash(color: string, faces?: number[], supple = false) {
+  const key = color + (faces ?? '') + (supple ? '~' : ''); let m = washed.get(key);
   if (!m) { const c = new THREE.Color(color), l = Math.max(0.2, c.r * 0.3 + c.g * 0.59 + c.b * 0.11); m = finish(new THREE.Color(1, 1, 1).lerp(c.multiplyScalar(0.6 / l), 0.12), lampColor(color), livery(color), (faces ?? facesOf(folkOf({ color }), '')).map((i) => new THREE.Color(SKINS[i]).multiplyScalar(0.8))); washed.set(key, m); }
   return m;
 }

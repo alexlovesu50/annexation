@@ -17,6 +17,7 @@ import { gearOf } from './gear';
 import { UNITS } from '../../shared/data';
 import { folkOf } from '../../shared/people';
 import { relationOf } from '../../shared/engine/worldrules';
+import { JOINTS } from './limbs';
 import { TILES } from '../../shared/map';
 import { ISLETS } from '../../shared/islets';
 import { placeParts } from '../i18n';
@@ -235,8 +236,15 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
       const next = foe(u.tile) ? u.tile : TILES[u.tile].neighbors.find(foe) ?? (holds(u.tile).includes(u.owner) ? undefined : u.tile);
       if (next !== undefined) alert[u.tile + '|' + u.owner] = next;
     }
+    // vehicles keep their guns on the nearest hostile territory, up to two away
+    const foes: Record<string, number> = {}, looked = new Set<string>();
+    for (const u of Object.values(s.units)) {
+      const k = u.tile + '|' + u.owner; if (!JOINTS[u.type] || u.carriedBy || looked.has(k)) continue; looked.add(k);
+      const foe = (t: number) => Object.entries(s.tiles[t].cities).some(([o, n]) => n > 0 && o !== u.owner && relationOf(s, u.owner, o) <= -25), next = TILES[u.tile].neighbors;
+      const at = foe(u.tile) ? u.tile : next.find(foe) ?? next.flatMap((t) => TILES[t].neighbors).find(foe); if (at !== undefined) foes[k] = at;
+    }
     const gear = Object.fromEntries(s.players.flatMap((p) => (['sam', 'destroyer', 'cruiser'] as const).map((t) => [t + '|' + p.id, gearOf(p, t)])));
-    g.setUnits(s.units, colors, alert, gear, Object.fromEntries(s.players.map((p) => [p.id, folkOf(p)])));
+    g.setUnits(s.units, colors, alert, gear, Object.fromEntries(s.players.map((p) => [p.id, folkOf(p)])), foes);
     g.setLandmarks(landmarkMap(s));
     g.setFacilities(s.tiles, colors, [...Object.values(s.nukes ?? {}).map((n) => ({ ...n, nuclear: true })), ...Object.values(s.missiles ?? {}).map((m) => ({ id: m.id, owner: m.owner, tile: m.tile, kind: (m.kind === 'ICBM' ? 'ICBM' : 'MRBM') as 'ICBM' | 'MRBM' }))],
       plantSites(s),

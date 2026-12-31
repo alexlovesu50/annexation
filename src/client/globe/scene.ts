@@ -37,6 +37,8 @@ import { Air } from './air';
 import { farthest, Space } from './space';
 import { loadRelief, rise, Terrain } from './terrain';
 import { layOn, onFoot, slopeUnder } from '../lie';
+import { Rig, room as reachOf } from './rig';
+import { JOINTS } from './limbs';
 import { Garrison } from '../soldiers/garrison';
 import { ease, rolled, Steer } from '../steer';
 import { C, piece, plot, roomUnder, groundUnder } from './look';
@@ -70,12 +72,14 @@ const MODEL = UNIT_SIZE * 1.8;
 const TALL = MODEL * 0.58;
 
 export interface Move { ids: string[]; from: number; to: number; owner: string; type: UnitType; count: number }
-interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number; type: UnitType; ground: boolean; owner: string; squad?: string; under?: boolean }
+interface Mover { obj: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; ids: string[]; trail: THREE.Line; air: boolean; to: number; type: UnitType; ground: boolean; owner: string; joints?: Rig | null; squad?: string; under?: boolean }
 const EAST = new THREE.Vector3(1, 0, 0);
 interface Shot { a: THREE.Vector3; b: THREE.Vector3; lift: number; t: number; dur: number; head: THREE.Object3D; glow: THREE.SpriteMaterial; color: number; done: () => void }
 interface Flyer extends Flight { obj: THREE.Object3D; tile: number; puff: number }
 
-interface Stack { owner: string; type: UnitType; n: number; half: number; r: number; bow?: { x: number; y: number }; x: number; y: number; fx: number; fy: number }
+interface Stack { owner: string; type: UnitType; n: number; half: number; r: number; bow?: { x: number; y: number }; x: number; y: number; fx: number; fy: number; /** a vehicle: where its enemy is, and how far its model stands off the middle so that the gun keeps inside the frontier */ way?: { x: number; y: number }; off?: { x: number; z: number } }
+/** A vehicle on the globe whose turret is still on its way round. */
+interface Laid { joints: Rig; key: string; type: UnitType; obj: THREE.Object3D; way: THREE.Vector3 | null }
 /** A territory laid flat round its centre: its room, and the way from there back to the globe. */
 interface Ground { room: Room; at: (x: number, y: number, r?: number) => THREE.Vector3; flat: (v: THREE.Vector3) => { x: number; y: number }; east: THREE.Vector3; north: THREE.Vector3; peaks: Disc[] }
 const grounds = new Map<number, Ground>();
@@ -113,6 +117,8 @@ export class GlobeScene {
   /** The infantry: every man on his own. */
   readonly garrison = new Garrison(rise); private marches = 0;
   private alert: Record<string, number> = {};
+  private foes: Record<string, number> = {};
+  private guns: Laid[] = []; private turning: Laid[] = []; private looks = new Map<string, THREE.Vector3>();
   private flyers: Flyer[] = [];
   private shots: Shot[] = [];
   private bobbers: { obj: THREE.Object3D; base: THREE.Vector3; up: THREE.Vector3; ph: number }[] = [];
@@ -717,17 +723,18 @@ export class GlobeScene {
   private unitsKey = '';
   private gear: Record<string, Gear | undefined> = {};
   private folk: Record<string, Folk> = {};
-  /** `alert`: "tile|owner" of aircraft that must stay in the air, and the hostile territory they watch. `gear`: "type|owner" of units that research has refitted. `folk`: the people of each nation. */
-  setUnits(units: Record<string, Unit>, colors: Record<string, string>, alert: Record<string, number> = {}, gear: Record<string, Gear | undefined> = {}, folk: Record<string, Folk> = {}) {
-    this.gear = gear; this.folk = folk; this.lastUnits = units; this.colors = colors; this.alert = alert;
+  /** `alert`: "tile|owner" of aircraft that must stay in the air, and the hostile territory they watch. `gear`: "type|owner" of units that research has refitted. `folk`: the people of each nation. `foes`: "tile|owner" of land units, and the hostile territory nearest to them. */
+  setUnits(units: Record<string, Unit>, colors: Record<string, string>, alert: Record<string, number> = {}, gear: Record<string, Gear | undefined> = {}, folk: Record<string, Folk> = {}, foes: Record<string, number> = {}) {
+    this.foes = foes; this.gear = gear; this.folk = folk; this.lastUnits = units; this.colors = colors; this.alert = alert;
     // rebuild the 3D stacks only when what they show changed
-    let k = JSON.stringify([colors, alert, gear, folk]);
+    let k = JSON.stringify([colors, alert, gear, folk, foes]);
     for (const u of Object.values(units)) k += `|${u.id},${u.tile},${u.owner},${u.type},${u.carriedBy ?? ''},${u.pos ? Math.round(u.pos.u * 50) + ',' + Math.round(u.pos.v * 50) : ''},${u.facing ?? ''}`;
     if (k !== this.unitsKey) { this.unitsKey = k; this.unitsDirty = true; }
   }
 
   private rebuildUnits() {
     this.unitsDirty = false;
+    for (const l of this.guns) this.looks.set(l.key, l.joints.facing(new THREE.Vector3())); this.guns = [];
     for (const c of [...this.units.children]) this.units.remove(c);
     for (const m of this.movers) this.units.add(m.obj);   // still on their way
     this.flyers = []; this.bobbers = []; this.afloat = []; this.put.clear(); this.garrison.resettle();
@@ -759,7 +766,16 @@ export class GlobeScene {
         // where its units were deployed, or round the middle; facing their average heading
         const half = MODEL * k * UNIT_LENGTH[type] * 0.52, ship = UNITS[type].domain === 'sea', r = ship ? half * beam(type) : half, way = Math.hypot(w?.fx ?? 1, w?.fy ?? 0);
         const bow = ship ? (way > 1e-3 ? { x: ((w?.fx ?? 1) / way) * (half - r), y: ((w?.fy ?? 0) / way) * (half - r) } : { x: half - r, y: 0 }) : undefined;
-        return { owner, type, n, half, r, bow, ...(w ? g.flat(mapToVec(...tilePoint(t, { u: w.u / w.n, v: w.v / w.n }))) : middle), fx: w?.fx ?? 1, fy: w?.fy ?? 0 };
+        const spot = w ? g.flat(mapToVec(...tilePoint(t, { u: w.u / w.n, v: w.v / w.n }))) : middle, fx = w?.fx ?? 1, fy = w?.fy ?? 0;
+        let to: { x: number; y: number } | undefined, off: { x: number; z: number } | undefined, r2 = r;
+        if (JOINTS[type]) {
+          const foe = this.battleRings.has(t) ? t : this.foes[t + '|' + owner];
+          if (foe !== undefined && foe !== t) { const f = g.flat(tileVec(foe)); to = { x: f.x - spot.x, y: f.y - spot.y }; }
+          else if (foe === t) { const l = [...where].filter(([q]) => q.startsWith(t + '|') && q.split('|')[1] !== owner).map(([, v]) => g.flat(mapToVec(...tilePoint(t, { u: v.u / v.n, v: v.v / v.n })))); if (l.length) to = { x: l.reduce((a, p) => a + p.x, 0) / l.length - spot.x, y: l.reduce((a, p) => a + p.y, 0) / l.length - spot.y }; }
+          if (to && Math.hypot(to.x, to.y) < 1e-5) to = undefined;
+          if (to) { const yaw = Math.atan2(fx * to.y - fy * to.x, fx * to.x + fy * to.y), c = reachOf(type, UNIT_LENGTH[type], yaw, type === 'artillery' ? HIGH : 0); off = { x: c.x, z: c.z }; r2 = Math.max(r, c.r * MODEL * k * 1.02); }
+        }
+        return { owner, type, n, half, r: r2, bow, ...spot, fx, fy, way: to, off };
       }).sort((p, q) => q.half - p.half);
       const o = { sizes: sea ? SEA_SIZES : SIZES, gap: UNIT_SIZE * 0.12 * k, shy: g.peaks };
       const same = JSON.stringify([all, taken]), before = this.stands.get(t);
@@ -788,7 +804,14 @@ export class GlobeScene {
         }
         else {
           orient(obj, pos.multiplyScalar(domain === 'sea' ? 1.0007 : 1.0003), fwd);
-          if (domain === 'land') settle(obj, u.type, u.half * size);
+          if (domain === 'land') {
+            const joints = JOINTS[u.type] ? Rig.of(obj.children[0].children[0]) : null;
+            settle(obj, u.type, u.half * size, joints, u.off);
+            if (joints) {
+              const way = u.way ? east.clone().multiplyScalar(u.way.x).addScaledVector(north, u.way.y).normalize() : null, key = `${t}|${u.owner}|${u.type}`, l: Laid = { joints, key, type: u.type, obj, way };
+              obj.updateMatrixWorld(true); this.lay(l, 1e3, this.looks.get(key)); this.guns.push(l);
+            }
+          }
           if (u.type === 'infantry') this.garrison.post(t + '|' + u.owner, obj, this.colors[u.owner] ?? '#888', this.faces(u.owner, t), TALL * k * size, this.battleRings.has(t) ? 'fight' : 'rest');
           if (domain === 'sea' && u.type !== 'submarine') this.afloat.push(obj);
           if (domain === 'sea') this.bobbers.push({ obj, base: obj.position.clone(), up, ph: Math.random() * 6.28 });
@@ -798,8 +821,14 @@ export class GlobeScene {
       });
     }
     for (const m of this.movers) if (UNITS[m.type].domain === 'sea' && m.type !== 'submarine') this.afloat.push(m.obj);
-    this.garrison.settled(); this.reflect();
+    this.looks.clear(); this.turning = [...this.guns]; this.garrison.settled(); this.reflect();
     this.hang();
+  }
+
+  /** Turns a turret on: to the enemy, or as `was` it stood before the units were set up anew. */
+  private lay(l: Laid, dt: number, was?: THREE.Vector3) {
+    const up = l.obj.position.clone().normalize(), rises = l.way ? (l.type === 'artillery' ? HIGH : l.type === 'aaa' ? 0.4 : 0.02) : l.joints.rest;
+    return l.joints.aim(was ?? l.way, rises, up, dt, overLand);
   }
 
   /** What the sea mirrors: its ships, rigs and fisheries. */
@@ -808,7 +837,7 @@ export class GlobeScene {
   private faces(owner: string, tile: number) { return facesOf(this.folk[owner] ?? folkOf({ color: this.colors[owner] ?? '' }), owner + tile); }
   private makeUnit(type: UnitType, owner: string, n: number, k: number, tile: number) {
     const g = new THREE.Group(), lie = new THREE.Group(); g.add(lie);   // what tips with the ground (see settle)
-    const m = type === 'infantry' ? new THREE.Group() : buildUnit(type, this.colors[owner] ?? '#888', this.gear[type + '|' + owner], this.faces(owner, tile));   // infantry: see garrison
+    const m = type === 'infantry' ? new THREE.Group() : buildUnit(type, this.colors[owner] ?? '#888', this.gear[type + '|' + owner], this.faces(owner, tile), true);   // infantry: see garrison
     m.scale.setScalar(MODEL * k);
     lie.add(m);
     if (UNITS[type].domain === 'land') { const l = poolOfLight(this.colors[owner] ?? '#888', MODEL * k * UNIT_LENGTH[type] * 0.8); l.position.y = MODEL * 0.01; lie.add(l); }
@@ -842,7 +871,7 @@ export class GlobeScene {
       trail.computeLineDistances();
       this.scene.add(trail);
       for (const id of mv.ids) this.moving.add(id);
-      this.movers.push({ obj, a, b, lift, t: 0, dur, ids: mv.ids, trail, air, to: mv.to, type: mv.type, ground, squad: mv.type === 'infantry' ? '>' + ++this.marches : undefined, owner: mv.owner });
+      this.movers.push({ obj, a, b, lift, t: 0, dur, ids: mv.ids, trail, air, to: mv.to, type: mv.type, ground, squad: mv.type === 'infantry' ? '>' + ++this.marches : undefined, owner: mv.owner, joints: JOINTS[mv.type] ? Rig.of(obj.children[0].children[0]) : null });
     }
     if (moves.length) this.unitsDirty = true;
   }
@@ -1091,13 +1120,18 @@ export class GlobeScene {
       const ahead = m.ground ? m.b.clone() : arcPoint(m.a, m.b, Math.min(1, e + 0.01), m.lift).multiplyScalar(1.0004);
       if (m.ground) p.setLength(1.0004 + rise(p));
       orient(m.obj, p, e > 0.995 && m.ground ? m.b.clone().sub(m.a) : ahead.sub(p));
-      if (m.ground) settle(m.obj, m.type, MODEL * UNIT_LENGTH[m.type] * 0.52);
+      if (m.ground) settle(m.obj, m.type, MODEL * UNIT_LENGTH[m.type] * 0.52, m.joints);
+      if (m.joints) {   // it keeps its gun on the enemy while it drives
+        const foe = this.foes[m.to + '|' + m.owner], way = foe === undefined ? null : tileVec(foe).sub(p); m.obj.updateMatrixWorld(true);
+        m.joints.aim(way && way.length() > 0.008 ? way : null, m.type === 'artillery' ? 0.2 : m.joints.rest, p.clone().normalize(), dt, m.ground ? overLand : undefined);
+      }
       if (m.squad && !m.under) { m.under = true; this.garrison.post(m.squad, m.obj, this.colors[m.owner] ?? '#888', this.faces(m.owner, m.to), TALL, m.ground ? 'run' : 'lifted'); }
       (m.trail.material as THREE.LineDashedMaterial).opacity = 0.9 * (1 - Math.max(0, m.t - 0.6) / 0.4);
       if (Math.random() < dt * 8) this.fx.smoke(p, 0.25);
       if (m.t >= 1) {
         this.units.remove(m.obj);
         this.scene.remove(m.trail); m.trail.geometry.dispose();
+        if (m.joints) this.looks.set(`${m.to}|${m.owner}|${m.type}`, m.joints.facing(new THREE.Vector3()));
         if (m.squad) this.garrison.arrive(m.squad, m.to + '|' + m.owner);
         for (const id of m.ids) this.moving.delete(id);
         this.movers.splice(i, 1);
@@ -1106,6 +1140,7 @@ export class GlobeScene {
       }
     }
     if (this.unitsDirty) this.rebuildUnits();
+    for (let i = this.turning.length - 1; i >= 0; i--) if (this.lay(this.turning[i], dt)) this.turning.splice(i, 1);
     this.garrison.update(dt, this.view, this.renderer.domElement.height);
 
     for (let i = this.shots.length - 1; i >= 0; i--) {
@@ -1199,10 +1234,17 @@ function cityBadgeMat(m: THREE.SpriteMaterial) {
   return c;
 }
 
-/** A land unit that has been set down on the globe tips with the ground under it. `half`: half its length. */
-function settle(obj: THREE.Object3D, type: UnitType, half: number) {
+/** How high a howitzer that has an enemy holds its barrel. */
+const HIGH = 0.6;
+const overLand = (p: THREE.Vector3) => p.length() - 1 - rise(p);
+/** A land unit that has been set down on the globe tips with the ground under it. `half`: half its length. `off`: how far off the middle its model stands, in its own measure. */
+function settle(obj: THREE.Object3D, type: UnitType, half: number, joints?: Rig | null, off?: { x: number; z: number }) {
   const at = obj.position, base = at.length(), x = new THREE.Vector3(1, 0, 0).applyQuaternion(obj.quaternion), z = new THREE.Vector3(0, 0, 1).applyQuaternion(obj.quaternion), up = at.clone().normalize(), p = new THREE.Vector3(), lift = base - 1 - rise(up);
-  layOn(obj.children[0], slopeUnder((a, b) => { p.copy(at).addScaledVector(x, a).addScaledVector(z, b).normalize(); return p.multiplyScalar(1 + rise(p) + lift).dot(up) - base; }, half * 0.85, half * (onFoot(type) ? 0.7 : 0.42)), onFoot(type));
+  const lie = obj.children[0], m = lie.children[0], ox = off ? -off.x * m.scale.x : 0, oz = off ? -off.z * m.scale.x : 0, over = joints?.sprung ? lift * 0.3 : lift;
+  const under = (a: number, b: number) => { p.copy(at).addScaledVector(x, a + ox).addScaledVector(z, b + oz).normalize(); return p.multiplyScalar(1 + rise(p) + over).dot(up) - base; };
+  const s = joints?.sprung ? joints.lie(under) : slopeUnder(under, half * 0.85, half * (onFoot(type) ? 0.7 : 0.42));
+  if (off) { for (const c of lie.children) { c.position.x = ox; c.position.z = oz; } s.y -= s.x * ox + s.z * oz; }
+  layOn(lie, s, onFoot(type));
 }
 function orient(obj: THREE.Object3D, p: THREE.Vector3, fwd: THREE.Vector3) {
   const up = p.clone().normalize();
