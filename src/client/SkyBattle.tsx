@@ -14,6 +14,8 @@ import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
 import { fieldFx } from './fieldFx';
 import { cloudBank, wordSprite } from './skyClouds';
+import { Contrails } from './contrail';
+import { Tracers, airMark, wreck as fallDown } from './airFx';
 import { t as tr } from './i18n';
 import { ReadyBox, useClock, useDraft } from './battlePlan';
 import { DMG, FOE, PLAY_S, ReinforcePanel, SupportPanel, WATCH, hpOf } from './WegoBattle';
@@ -122,6 +124,8 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
     const fog = scene.fog as THREE.FogExp2; fog.density = Math.min(fog.density, 0.028);
 
     const F = fieldFx(fs.toWorld, fxG), UP = new THREE.Vector3(0, 1, 0), vapour = new Vapour(() => fs.atmo.daylight(), () => scene.fog); scene.add(vapour.mesh); fs.atmo.smoke = vapour;
+    // the lines behind the wings show how each of them flew and how wide it turned
+    const trails = new Contrails(lite, () => fs.atmo.daylight(), () => scene.fog), guns = new Tracers(), surface = (x: number, z: number) => Math.max(fs.heightAt(x, z), fs.sea ?? -Infinity); scene.add(trails.mesh); fxG.add(guns.mesh);
     const clouds = cloudBank(cond, floor, size, lite, fs.atmo.daylight()); scene.add(clouds);
 
     // ---- the target on the ground ----
@@ -147,9 +151,9 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
     };
 
     // ---- aircraft ----
-    interface Rec { g: THREE.Group; model: THREE.Object3D; label: THREE.Sprite; ring: THREE.Mesh; key: string; roll: number; nose: number; lift: number; trail: THREE.Vector3; type: WUnit['type'] }
+    interface Rec { g: THREE.Group; model: THREE.Object3D; label: THREE.Sprite; ring: THREE.Mesh; key: string; roll: number; nose: number; lift: number; mark: ReturnType<typeof airMark>; tips: number; tint: THREE.Color; type: WUnit['type'] }
     const recs = new Map<string, Rec>(), ringGeo = new THREE.RingGeometry(0.27, 0.3, 40).rotateX(-Math.PI / 2);
-    const modelOf = (u: Pick<WUnit, 'type' | 'owner'>) => { const m = buildUnit(u.type, color(u.owner), gearOf(owner(u.owner), u.type)); m.scale.setScalar(u.type === 'bomber' ? 0.42 : 0.5); m.rotation.order = 'YZX'; m.traverse((o) => { o.castShadow = true; }); return m; };
+    const modelOf = (u: Pick<WUnit, 'type' | 'owner'>) => { const m = buildUnit(u.type, color(u.owner), gearOf(owner(u.owner), u.type)); m.scale.setScalar(u.type === 'bomber' ? 0.42 : 0.5); m.rotation.order = 'YZX'; m.traverse((o) => { o.castShadow = false; }); return m; };
     void loadUnitModels().then(() => { for (const u of live.current.w.units) { const r = recs.get(u.id); if (!r) continue; const m = modelOf(u); m.rotation.copy(r.model.rotation); r.g.remove(r.model); r.g.add(m); r.model = m; } });
     const ensure = (u: WUnit) => {
       let r = recs.get(u.id); if (r) return r;
@@ -158,7 +162,8 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, toneMapped: false, fog: false }));
       label.scale.set(0.1, 0.025, 1); label.position.y = 0.3; label.renderOrder = 5;
       g.add(model, ring, label); unitsG.add(g);
-      recs.set(u.id, r = { g, model, label, ring, key: '', roll: 0, nose: 0, lift: 0, trail: new THREE.Vector3(1e9, 0, 0), type: u.type });
+      const big = u.type === 'bomber', box = new THREE.Box3().setFromObject(model), mark = airMark(big, big ? 0.7 : 0.45, color(u.owner)); scene.add(mark.g);
+      recs.set(u.id, r = { g, model, label, ring, key: '', roll: 0, nose: 0, lift: 0, mark, tips: Math.min(box.max.z, -box.min.z) * (big ? 0.42 : 0.94), tint: new THREE.Color(0xffffff).lerp(new THREE.Color(color(u.owner)), 0.42), type: u.type });
       return r;
     };
     const labelTex = (u: WUnit, mine: boolean, alt: number, small: boolean) => {
@@ -178,13 +183,14 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
     };
 
+    const dirX = new THREE.Vector3(1, 0, 0), wingL = new THREE.Vector3(), wingR = new THREE.Vector3();
     // ---- playback of the last round ----
     const pb = { round: live.current.w.round, t: STEPS as number, playing: false, next: 0, down: new Map<string, number>() };
     let shots: { from: THREE.Vector3; b: string; s: number; until: number; o: THREE.Group; flame: THREE.Sprite; last: THREE.Vector3; way: THREE.Vector3 }[] = [];
     const endShots = () => { for (const m of shots) { fxG.remove(m.o); m.flame.material.dispose(); } shots = []; };
     const startPlayback = () => {
       const W = live.current.w; if (!Object.keys(W.track).length) return;
-      endShots(); pb.t = 0; pb.playing = true; pb.next = 0; pb.down = new Map(W.events.filter((e) => e.k === 'kill').map((e) => [e.b!, e.s]));
+      endShots(); trails.clear(); guns.clear(); pb.t = 0; pb.playing = true; pb.next = 0; pb.down = new Map(W.events.filter((e) => e.k === 'kill').map((e) => [e.b!, e.s]));
     };
     /** Place, height, heading, and how it turns and climbs, at a moment of the round. */
     const poseAt = (u: WUnit, t: number) => {
@@ -199,16 +205,9 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
     /** Burning, turning over and trailing smoke, down to the ground. */
     const wreck = (id: string) => {
       const u = live.current.w.units.find((x) => x.id === id), r = recs.get(id); if (!u || !r) return;
-      const p = poseAt(u, pb.t), o = modelOf(u), a = (p.f * Math.PI) / 180, v = new THREE.Vector3(Math.sin(a) * 0.75, 0.05, -Math.cos(a) * 0.75), big = u.type === 'bomber', spin = Math.random() < 0.5 ? -1 : 1;
-      o.position.copy(aloft(p.x, p.y, p.alt)); o.rotation.set(r.model.rotation.x, r.model.rotation.y, r.model.rotation.z, 'YZX'); fxG.add(o);
-      let was = 0, last = o.position.clone(), landed = false;
-      F.add({ o, ttl: 5, life: 5, tick: (k) => {
-        const t = (1 - k) * 5, dt = t - was; was = t; if (landed) return;
-        v.y -= 0.85 * dt; o.position.addScaledVector(v, dt); o.rotation.x += spin * (big ? 1.3 : 4) * dt; o.rotation.z = Math.max(-1.25, o.rotation.z - 0.45 * dt);
-        if (o.position.distanceTo(last) > 0.07) { vapour.smoke(o.position, UP, big ? 0.3 : 0.2, undefined, 2.4, 0.75); if (t < 1.6) F.puff(o.position, 0xff7a30, 0.2, 0.25, 0.6); last = o.position.clone(); }
-        const g = fs.toWorld((o.position.x + size / 2) * 1000, (o.position.z + size / 2) * 1000).y;
-        if (o.position.y < g) { landed = true; o.visible = false; const q = o.position.clone(); q.y = g + 0.02; F.puff(q, 0xff8a3c, 0.5, 0.6); vapour.blast(q, UP, 0.26, 0.8, fs.sea !== null && g <= fs.sea + 0.001); }
-      } });
+      const p = poseAt(u, pb.t), o = modelOf(u), a = (p.f * Math.PI) / 180, v = new THREE.Vector3(Math.sin(a) * 0.75, 0.05, -Math.cos(a) * 0.75), big = u.type === 'bomber';
+      o.position.copy(aloft(p.x, p.y, p.alt)); o.rotation.set(r.model.rotation.x, r.model.rotation.y, r.model.rotation.z, 'YZX');
+      fallDown(o, v, big, { fxG, add: F.add, puff: F.puff, vapour, ground: surface, wet: (x, z) => fs.sea !== null && fs.heightAt(x, z) <= fs.sea, pull: 0.85, size: 1 });
     };
     const playEvent = (e: WEvent) => {
       const touch = touchOfEvent(e, live.current.feltBy, (id) => live.current.w.units.find((x) => x.id === id)?.side);
@@ -224,8 +223,8 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
         case 'fire': {
           const a = placeOf(e.a), c = placeOf(e.b); if (!a || !c) break;
           const way = c.clone().sub(a).normalize(); a.addScaledVector(way, 0.16);
-          for (let k = 0; k < 4; k++) setTimeout(() => { if (fxG.parent) F.tracer(a.clone().addScaledVector(way, k * 0.05), c.clone().add(new THREE.Vector3().randomDirection().multiplyScalar(0.05)), 0xffd27a); }, (k * 70) / live.current.speed);
-          vapour.flash(a, 0.1);
+          // a short burst: eight rounds, from where he is to where the other one will be
+          for (let k = 0; k < 8; k++) F.add({ o: new THREE.Object3D(), ttl: 0.01 + k * 0.06, life: 1, end: () => { const p = placeOf(e.a), q = placeOf(e.b); if (!p || !q) return; const to = q.clone().sub(p).normalize(); p.addScaledVector(to, 0.18); guns.shoot(p, q.add(new THREE.Vector3().randomDirection().multiplyScalar(0.07)).addScaledVector(to, 0.3), 5); if (k % 2) vapour.flash(p, 0.07); } });
           break;
         }
         case 'flares': { const c = placeOf(e.b); if (c) for (let k = 0; k < 6; k++) { const p = c.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, -0.05 - k * 0.03, (Math.random() - 0.5) * 0.3)); F.puff(p, 0xfff0c0, 0.09, 0.7 + k * 0.08, 0.3, true, -0.25); } break; }
@@ -236,9 +235,9 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
           const c = placeOf(e.a); if (!c) break;
           const at0 = goalAt.clone(), u = live.current.w.units.find((x) => x.id === e.a)!, a = (u.facing * Math.PI) / 180, run = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a));
           for (let k = 0; k < 6; k++) {
-            const o = missile('SRBM', color(u.owner)); o.scale.setScalar(0.1); o.rotation.z = -1.2;
+            const o = missile('bomb', color(u.owner)).clone(), was = c.clone(), go = new THREE.Vector3(); o.scale.setScalar(0.17);
             const to = at0.clone().addScaledVector(run, (k - 2.5) * 0.16), from = c.clone().addScaledVector(run, (k - 2.5) * 0.05); fxG.add(o); o.position.copy(from);
-            F.add({ o, ttl: 1.2 + k * 0.12, life: 1.2 + k * 0.12, tick: (q) => { const f = 1 - q; o.position.lerpVectors(from, to, f); o.position.y = from.y + (to.y - from.y) * f * f; }, end: () => { F.puff(to, 0xff9a4c, 0.5, 0.6); vapour.blast(to, UP, 0.26, 1, fs.sea !== null && to.y <= fs.sea + 0.05); if (k === 5) vapour.burn(to, UP, 0.14, 6); } });
+            F.add({ o, ttl: 1.2 + k * 0.12, life: 1.2 + k * 0.12, tick: (q) => { const f = 1 - q; o.position.lerpVectors(from, to, f); o.position.y = from.y + (to.y - from.y) * f * f; if (go.copy(o.position).sub(was).lengthSq() > 1e-8) o.quaternion.setFromUnitVectors(dirX, go.normalize()); was.copy(o.position); }, end: () => { F.puff(to, 0xff9a4c, 0.5, 0.6); if (fs.sea !== null && to.y <= fs.sea + 0.05) vapour.fountain(to, UP, 0.24); vapour.blast(to, UP, 0.26, 1, fs.sea !== null && to.y <= fs.sea + 0.05); if (k === 5) vapour.burn(to, UP, 0.14, 6); } });
           }
           F.tag(c, say(T.through), '#ffc46b', 2.4, 0.9);
           break;
@@ -277,7 +276,6 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
 
     // ---- every frame ----
     let uiT = 0, clockT = 0;
-    const dirX = new THREE.Vector3(1, 0, 0);
     fs.onFrame((dt) => {
       const L = live.current, W = L.w, my = L.mySide, quick = dt * Math.max(1, L.speed * 0.7), seen: Rec[] = []; clockT += dt;
       if (W.round !== pb.round) { pb.round = W.round; startPlayback(); }
@@ -291,15 +289,16 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
       for (const u of W.units) {
         const r = ensure(u), out = u.state === 'gone' || u.state === 'dead';
         r.g.visible = !out || (pb.playing && !!W.track[u.id] && pb.t < (pb.down.get(u.id) ?? STEPS));
-        if (!r.g.visible) { r.trail.x = 1e9; continue; }
+        r.mark.g.visible = r.g.visible; if (!r.g.visible) continue;
         const p = poseAt(u, pb.t); r.g.position.copy(aloft(p.x, p.y, p.alt)); r.model.position.y = pb.playing ? 0 : Math.sin(clockT * 1.1 + p.x) * 0.02;
         // leans into its turns and lifts its nose to climb
         const ease = Math.min(1, dt * 6); r.roll += (Math.max(-1.25, Math.min(1.25, p.turn * (u.type === 'bomber' ? 0.32 : 0.27))) - r.roll) * ease; r.nose += (Math.max(-0.5, Math.min(0.5, p.climb / 95)) - r.nose) * ease;
         r.model.rotation.set(r.roll, Math.PI / 2 - (p.f * Math.PI) / 180, r.nose, 'YZX');
         r.ring.visible = L.sel.includes(u.id) && !pb.playing;
-        if (pb.playing && r.g.position.distanceTo(r.trail) > (lite ? 0.11 : 0.07)) {
-          const a = (p.f * Math.PI) / 180, tail = r.g.position.clone().add(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(0.2));
-          if (r.trail.x < 1e8) vapour.smoke(tail, UP, u.type === 'bomber' ? 0.1 : 0.07, PALE, 1.7, 0.4); r.trail.copy(r.g.position);
+        const q = r.g.position, a = (p.f * Math.PI) / 180, gy = surface(q.x, q.z); r.mark.lay(q.x, gy + 0.02, q.z, a - Math.PI / 2, 1.5);
+        if (pb.playing) {
+          const fx = Math.sin(a), fz = -Math.cos(a), c = Math.cos(r.roll) * r.tips, d = Math.sin(r.roll) * r.tips, big = u.type === 'bomber', bx = q.x - fx * 0.1, bz = q.z - fz * 0.1;
+          trails.lay(u.id, wingL.set(bx + fz * c, q.y + d, bz - fx * c), wingR.set(bx - fz * c, q.y - d, bz + fx * c), big ? 0.75 : 0.45 + 0.55 * Math.min(1, Math.abs(r.roll)), r.tint, big ? 0.02 : 0.011, big ? 9 : 7);
         }
         const fr = frameOf(W, u, pb.t, pb.playing), mine = !my || u.side === my, small = pb.playing, key = `${fr.str}${small ? 's' : Math.round(p.alt / 200)}${mine}`;
         if (key !== r.key) { r.key = key; r.label.material.map?.dispose(); r.label.material.map = labelTex({ ...u, ...fr }, mine, p.alt, small); r.label.material.needsUpdate = true; if (small) r.label.scale.set(0.042, 0.0092, 1); else r.label.scale.set(0.1, 0.025, 1); }
@@ -325,7 +324,7 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
       const ok = JSON.stringify([L.draft, L.sel, L.mode, L.lvl, L.canOrder, W.round, pb.playing, my, W.units.length]);
       if (ok !== ordersKey) { ordersKey = ok; rebuildOrders(); }
       word.visible = !pb.playing || pb.t < 8;
-      F.step(quick); vapour.update(quick, camera.position);
+      F.step(quick); trails.update(pb.playing ? dt * L.speed : dt); guns.update(quick); vapour.update(quick, camera.position);
     });
 
     // ---- input: aircraft are small, so a tap takes the nearest one ----
@@ -365,7 +364,7 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
       focus: (id) => { take(true); const u = live.current.w.units.find((q) => q.id === id); if (u) { const p = aloft(u.x, u.y, u.alt!), d = camera.position.clone().sub(controls.target); controls.target.copy(p); camera.position.copy(p).add(d.setLength(Math.min(d.length(), 4))); } },
     };
     if (live.current.w.round > 1) startPlayback();   // joined right after a round: show it
-    return () => { dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointermove', onMove); dom.removeEventListener('wheel', onWheel); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('contextmenu', noMenu); vapour.dispose(); fs.dispose(); ctl.current = null; };
+    return () => { trails.dispose(); guns.mesh.dispose(); dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointermove', onMove); dom.removeEventListener('wheel', onWheel); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('contextmenu', noMenu); vapour.dispose(); fs.dispose(); ctl.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b.id, b.tile, gen]);
 

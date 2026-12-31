@@ -3,7 +3,7 @@
 import { COVER_NAME, COVER_VALUE, Cover, generateBattlefield, type Battlefield } from '../battlefield';
 import type { Unit, UnitType } from '../types';
 import { isSea, TILES } from '../map';
-import { AIR_STRIKE, ARMS, BLAST_R, BOMB_R, WSTAT, type Magazine, type Tier, type Weapon, type WStat } from './stats';
+import { AIR_STEPS, AIR_STRIKE, ARMS, BLAST_R, BOMB_R, DUEL, SEA_PASSES, WSTAT, type Magazine, type Tier, type Weapon, type WStat } from './stats';
 import { antiAir, land, run, seaOrder, seaStep, spend, torpedoTime, type Arm, type Flight, type Minefield } from './naval';
 import { joinSky, runSky, skyOrder, startSky, type Level } from './sky';
 
@@ -59,6 +59,8 @@ export interface WUnit {
   alt?: number;                  // metres above the ground
   msl?: number;                  // missiles left
   lock?: [string, number];       // whom it has in its sights, and for how many steps
+  swing?: number;                // how fast it is turning, degrees a second, right positive
+  brk?: [number, number, number]; // breaking off after a pass: steps left, heading, height
   post?: [number, number];       // the place it patrols
   through?: boolean;             // a bomber that reached its target
 }
@@ -67,7 +69,7 @@ export interface WAir { id: string; owner: string; side: WSide; type: UnitType; 
 
 export interface WEvent {
   s: number;                     // step in the round
-  k: 'fire' | 'hit' | 'miss' | 'loss' | 'kill' | 'pinned' | 'rout' | 'gone' | 'impact' | 'blast' | 'smoke' | 'strike' | 'shotdown' | 'launch' | 'bombs' | 'flares' | 'pace' | 'stop' | 'lay' | 'boom';
+  k: 'fire' | 'hit' | 'miss' | 'loss' | 'kill' | 'pinned' | 'rout' | 'gone' | 'impact' | 'blast' | 'smoke' | 'strike' | 'shotdown' | 'launch' | 'bombs' | 'flares' | 'pace' | 'stop' | 'lay' | 'boom' | 'duel';
   r?: number;                    // blast radius in metres ('blast', 'strike')
   a?: string; b?: string; x?: number; y?: number;
   n?: number;                    // strength lost at once, when more than one
@@ -548,10 +550,47 @@ function impact(b: WBattle, f: Battlefield, m: WBattle['pending'][number], s: nu
   b.log.push(`R${b.round}: barrage from ${m.src} — ${caught ? `${caught} unit${caught > 1 ? 's' : ''} caught in the blast, ${hurt} lost strength` : 'fell on empty ground'}`);
 }
 
-function airStrikes(b: WBattle, f: Battlefield, s: number) {
+/** Fighters go for the enemy's aircraft: bombers first, each its own as far as there are enough. Both sides at once. */
+function duels(b: WBattle, s: number) {
+  const met = new Set<string>(), down: [WAir, WAir][] = [], count = new Map<string, number>();
   for (const a of b.air) {
-    if (!a.alive) continue;
-    const spec = AIR_STRIKE[a.type]!;
+    if (!a.alive || a.type !== 'fighter') continue;
+    const t = b.air.filter((x) => x.alive && x.side !== a.side).sort((p, q) => (count.get(p.id) ?? 0) - (count.get(q.id) ?? 0) || +(q.type === 'bomber') - +(p.type === 'bomber') || (p.id < q.id ? -1 : 1))[0];
+    if (!t) continue;
+    count.set(t.id, (count.get(t.id) ?? 0) + 1); met.add(a.id);
+    const hit = rnd(b) < DUEL[t.type as keyof typeof DUEL];
+    b.events.push({ s, k: 'duel', a: a.id, b: t.id, ...(hit ? { n: 1 } : {}) });
+    if (hit) down.push([a, t]);
+  }
+  for (const [a, t] of down) if (t.alive) { t.alive = false; b.events.push({ s, k: 'shotdown', a: a.id, b: t.id }); b.log.push(`R${b.round}: ${t.type} ${t.id} shot down by ${a.type}`); }
+  return met;
+}
+
+/** One load of bombs, or a fighter's weapons, comes down on `t` and, from a bomber, on whoever stands round it. */
+function bomb(b: WBattle, f: Battlefield, a: WAir, t: WUnit, area: boolean, s: number) {
+  const spec = AIR_STRIKE[a.type]!, victims = area ? b.units.filter((e) => present(e) && !stat(e).sub && Math.hypot(e.x - t.x, e.y - t.y) <= BOMB_R) : [t];
+  let hurt = 0;
+  for (const v of victims) {
+    let lost = false;
+    // flown from far away, part of the bomb load stayed at home to make room for fuel
+    const full = strikeShots(a.type, !!stat(v).naval) * (a.load ?? 1), sure = Math.floor(full);
+    const shots = full > sure ? sure + (rnd(b) < full - sure ? 1 : 0) : sure;
+    for (let k = 0; k < shots && present(v); k++) {
+      v.supp = Math.min(1.2, v.supp + 0.2);
+      const p = spec.acc * stat(v).size * (1 - protection(f, v) * 0.5) * (v === t ? 1 : 0.6);
+      if (rnd(b) < p && penetrates(b, stat(v).armour[2], stat(v).naval ? spec.shipPen : spec.pen, spec.soft)) { loseStrength(b, v, s + 2, a.id); lost = true; }
+    }
+    if (lost) hurt++; else b.events.push({ s: s + 2, k: 'miss', a: a.id, b: v.id });
+  }
+  return { victims: victims.length, hurt };
+}
+
+/** `busy`: fighters with enemy aircraft to see to. A bomber at sea comes over once with all it has, but is shot at three
+ *  times. */
+function airStrikes(b: WBattle, f: Battlefield, s: number, naval: boolean, busy: Set<string>) {
+  for (const a of b.air) {
+    const when: readonly number[] = naval ? AIR_STEPS[a.type as 'fighter'] : AIR_STEPS.land, over = !naval || a.type !== 'bomber' || s === when[1];
+    if (!a.alive || !when.includes(s) || (naval && s === when[0] && busy.has(a.id))) continue;
     const targets = b.visible[a.side].map((id) => b.units.find((x) => x.id === id)!).filter(present);
     if (!targets.length) continue;
     targets.sort((p, q) => stat(q).armour[0] - stat(p).armour[0] || (p.id < q.id ? -1 : 1));
@@ -560,26 +599,20 @@ function airStrikes(b: WBattle, f: Battlefield, s: number) {
       const aa = antiAir(b, g);
       if (!aa || g.side === a.side || !active(g) || dist(g, t) > aa.range) continue;
       spend(g, aa.w);
-      if (rnd(b) < aa.pk * (g.str / 3)) { a.alive = false; b.events.push({ s, k: 'shotdown', a: g.id, b: a.id, ...(aa.w === 'sm2' || aa.w === 'sm6' ? { w: aa.w } : {}) }); b.log.push(`R${b.round}: ${a.type} ${a.id} shot down by ${g.type}`); break; }
+      if (rnd(b) < aa.pk * (g.str / 3) * (naval && a.type === 'bomber' && s === when[0] ? 0.5 : 1)) { a.alive = false; b.events.push({ s, k: 'shotdown', a: g.id, b: a.id, ...(aa.w === 'sm2' || aa.w === 'sm6' ? { w: aa.w } : {}) }); b.log.push(`R${b.round}: ${a.type} ${a.id} shot down by ${g.type}`); break; }
     }
-    if (!a.alive) continue;
-    const area = a.type === 'bomber';
-    b.events.push({ s, k: 'strike', a: a.id, b: t.id, x: Math.round(t.x), y: Math.round(t.y), r: area ? BOMB_R : 60 });
-    const victims = area ? b.units.filter((e) => present(e) && !stat(e).sub && Math.hypot(e.x - t.x, e.y - t.y) <= BOMB_R) : [t];
-    let hurt = 0;
-    for (const v of victims) {
-      let lost = false;
-      // flown from far away, part of the bomb load stayed at home to make room for fuel
-      const full = strikeShots(a.type, !!stat(v).naval) * (a.load ?? 1), sure = Math.floor(full);
-      const shots = full > sure ? sure + (rnd(b) < full - sure ? 1 : 0) : sure;
-      for (let k = 0; k < shots && present(v); k++) {
-        v.supp = Math.min(1.2, v.supp + 0.2);
-        const p = spec.acc * stat(v).size * (1 - protection(f, v) * 0.5) * (v === t ? 1 : 0.6);
-        if (rnd(b) < p && penetrates(b, stat(v).armour[2], stat(v).naval ? spec.shipPen : spec.pen, spec.soft)) { loseStrength(b, v, s + 2, a.id); lost = true; }
-      }
-      if (lost) hurt++; else b.events.push({ s: s + 2, k: 'miss', a: a.id, b: v.id });
+    if (!a.alive || !over) continue;
+    const area = a.type === 'bomber', loads = area && naval ? SEA_PASSES : 1, runs = new Map<WUnit, number>();
+    let aim: WUnit | undefined = t; const before = b.events.length;
+    for (let load = 0; load < loads; load++) {
+      // what is left when a ship has gone down is for the next one near it
+      if (load && !present(aim)) aim = targets.filter((x) => present(x) && dist(x, t) < 3000).sort((p, q) => dist(p, t) - dist(q, t))[0];
+      if (!aim) break;
+      const at: WUnit = aim, first = !runs.has(at); runs.set(at, (runs.get(at) ?? 0) + 1);
+      const hit = bomb(b, f, a, at, area, s);
+      if (first || hit.hurt) b.log.push(`R${b.round}: ${a.type} ${a.id} strikes ${at.type} ${at.id}${hit.victims > 1 ? ` and ${hit.victims - 1} more nearby` : ''} — ${hit.hurt ? `${hit.hurt} hit` : 'missed'}`);
     }
-    b.log.push(`R${b.round}: ${a.type} ${a.id} strikes ${t.type} ${t.id}${victims.length > 1 ? ` and ${victims.length - 1} more nearby` : ''} — ${hurt ? `${hurt} hit` : 'missed'}`);
+    b.events.splice(before, 0, ...[...runs].map(([at, n]): WEvent => ({ s, k: 'strike', a: a.id, b: at.id, x: Math.round(at.x), y: Math.round(at.y), r: area ? BOMB_R : 60, ...(n > 1 ? { n } : {}) })));
   }
 }
 
@@ -678,12 +711,14 @@ export function runRound(b: WBattle) {
       u.order = { k: 'hold' }; u.reveal = 8;
     }
   }
-  const ships = b.units.some((u) => stat(u).naval); b.fly = undefined;
+  const ships = b.units.some((u) => stat(u).naval), up = (side: WSide) => b.air.some((a) => a.alive && a.side === side); b.fly = undefined;
+  const busy = new Set(up('A') && up('D') ? b.air.filter((a) => a.alive && a.type === 'fighter').map((a) => a.id) : []);
   for (let s = 0; s < STEPS; s++) {
     if (s % 2 === 0) updateSpotting(b, f, s);
     for (const u of b.units) if (present(u) && u.state !== 'dead') { const was = s ? u.moving : null; moveStep(b, f, u); if (u.moving !== was) b.events.push({ s, k: 'pace', a: u.id, pace: u.moving }); }
     if (s === 6) for (const m of b.pending.filter((p) => p.round === b.round)) impact(b, f, m, s);
-    if (s === 20 || (naval && (s === 8 || s === 32))) airStrikes(b, f, s); // at sea, close to their carriers, aircraft fly three sorties a round
+    if (s === AIR_STEPS.duel && busy.size) duels(b, s);
+    if (b.air.length) airStrikes(b, f, s, naval, busy);   // at sea, close to their carriers, fighters attack three times a round
     for (const u of b.units) {
       if (!active(u) || !stat(u).weapon || (stat(u).naval && f.cover[cellIdx(f, u.x, u.y)] !== Cover.Water)) continue;
       u.cd = Math.max(0, u.cd - STEP_S);

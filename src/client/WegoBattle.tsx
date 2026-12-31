@@ -7,7 +7,7 @@ import { generateBattlefield } from '../shared/battlefield';
 import { UNITS } from '../shared/data';
 import { facesOf, folkOf } from '../shared/people';
 import type { Battle, GameState, Unit } from '../shared/types';
-import { MAX_ROUNDS, STEPS, active, bearing, stat, wayOf, type Order, type WBattle, type WEvent, type WSide, type WUnit } from '../shared/wego/sim';
+import { MAX_ROUNDS, STEPS, homeEdge, active, bearing, stat, wayOf, type Order, type WBattle, type WEvent, type WSide, type WUnit } from '../shared/wego/sim';
 import { battleConditions, SKY_LABEL, type Conditions } from '../shared/wego/conditions';
 import { frameOf } from '../shared/wego/view';
 import { createFieldScene } from './fieldScene';
@@ -25,6 +25,8 @@ import { gearOf } from './globe/gear';
 import { fatLine } from './globe/borders';
 import { drapedLight } from './globe/marks';
 import { fieldFx } from './fieldFx';
+import { Flights } from './flights';
+import { onTouch } from './globe/pace';
 import { ReadyBox, useClock, useDraft } from './battlePlan';
 import { missile } from './globe/missiles';
 import { PALE, SPRAY, Vapour } from './globe/vapour';
@@ -294,14 +296,6 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     // ---- effects ----
     const { glow, puff, tracer, ring, tag, step, add } = fieldFx(toWorld, fxG);
     const UP = new THREE.Vector3(0, 1, 0), vapour = new Vapour(() => fs.atmo.daylight(), () => scene.fog); scene.add(vapour.mesh); const wet = TILES[b.tile].kind === 'sea'; fs.atmo.smoke = vapour;
-    /** An interceptor on its flame, trailing smoke, and the burst when it meets the aircraft. */
-    const rise = (from: THREE.Vector3, to: THREE.Vector3, col: string) => {
-      const way = to.clone().sub(from).normalize(), o = new THREE.Group(), m = new THREE.SpriteMaterial({ map: glow, color: 0xffb060, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), flame = new THREE.Sprite(m);
-      flame.position.x = -0.62; flame.scale.setScalar(0.7); o.add(missile('guard', col), flame); o.scale.setScalar(0.2); o.position.copy(from);
-      o.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), way); fxG.add(o);
-      puff(from, 0xffd9a0, 0.3, 0.4, 1); let last = 0;
-      add({ o, ttl: 0.9, life: 0.9, tick: (k) => { const f = (1 - k) * (1 - k); o.position.lerpVectors(from, to, f); flame.scale.setScalar(0.4 + Math.random() * 0.2); for (; f - last > 0.03; last += 0.03) vapour.smoke(from.clone().lerp(to, last).addScaledVector(way, -0.13), UP, 0.11, PALE, 1.5, 0.6); }, end: () => { m.dispose(); puff(to, 0xff8a3c, 0.4, 0.6, 1); vapour.burst(to, UP, 0.24); } });
-    };
     /** The unit that was hit jolts sideways for a moment. */
     const jolt = (id?: string) => {
       const r = id && recs.get(id); if (!r) return;
@@ -323,7 +317,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     const startPlayback = () => {
       const W = live.current.w;
       if (!Object.keys(W.track).length) return;
-      arms.clear(); fs.wakes?.clear(); pb.t = 0; pb.playing = true; pb.next = 0; pb.seen = new Set(); pb.killAt = new Map();
+      arms.clear(); fs.wakes?.clear(); pb.t = 0; pb.playing = true; flights.begin(W.events, W.air); pb.next = 0; pb.seen = new Set(); pb.killAt = new Map();
       pb.fires = W.events.filter((e) => e.k === 'fire'); pb.salvo = W.pending.flatMap((p) => (p.src ? [p.src] : []));
       for (const e of W.events) if (e.k === 'kill' && e.b) pb.killAt.set(e.b, e.s);
       drawSmokes([]);
@@ -348,11 +342,19 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     };
     const arms = seaFx({ fxG, fx: { glow, puff, tracer, ring, tag, step, add }, vapour, deck, type: unitType, events: () => live.current.w.events, floor: (x, z) => Math.max(fs.heightAt(x, z), fs.sea ?? -Infinity), spot: (x, y) => toWorld(x, y, 0.05), track: (key, x, z) => fs.wakes?.bubble(key, x, z),
       colour: (id) => color(live.current.w.units.find((x) => x.id === id)?.owner ?? '') });
+    // ---- aircraft over the field ----
+    const surface = (x: number, z: number) => Math.max(fs.heightAt(x, z), fs.sea ?? -Infinity), EDGE = { N: { x: 0, z: -1 }, S: { x: 0, z: 1 }, E: { x: 1, z: 0 }, W: { x: -1, z: 0 } };
+    const flights = new Flights({ scene, fxG, fx: { glow, puff, tracer, ring, tag, step, add }, vapour, light: () => fs.atmo.daylight(), lite: onTouch(), size: fs.size, sec: PLAY_S / STEPS,
+      home: (side) => EDGE[homeEdge(field, side)], world: (x, y) => { const p = toWorld(x, y); return { x: p.x, z: p.z }; }, ground: surface, wet: (x, z) => fs.sea !== null && fs.heightAt(x, z) <= fs.sea,
+      at: (id, t) => { const u = live.current.w.units.find((q) => q.id === id); if (!u) return null; const [x, y] = posAt(u, t), p = toWorld(x, y); return { x: p.x, z: p.z }; },
+      make: (type, o) => buildUnit(type, color(o), gearOf(owner(o), type)), colour: color, shake: (x, z, r) => crew.blast(x, z, r),
+      gun: (id) => { const u = live.current.w.units.find((q) => q.id === id), at = unitPos(id, 0.1); return u && at ? { at, owner: u.owner, missile: u.type !== 'aaa' } : null; } });
+    void loadUnitModels().then(() => { if (!closed) flights.redo(); });
     /** What a weapon of the sea does to the water where it goes off. */
     const under = (e: WEvent) => e.w === 'torp' || e.w === 'mine' || e.w === 'dc' || e.w === 'asroc';
     const playEvent = (e: WEvent) => {
       const my = live.current.mySide, touch = touchOfEvent(e, live.current.feltBy, (id) => (live.current.w.units.find((x) => x.id === id) ?? live.current.w.air.find((x) => x.id === id))?.side);
-      if (touch) setTimeout(() => feel(touch), e.k === 'strike' ? 700 / live.current.speed : 0);   // the bomb takes a moment to fall
+      if (touch) feel(touch);
       switch (e.k) {
         case 'fire': {
           const a = unitPos(e.a, 0.1), c = unitPos(e.b, 0.06);
@@ -396,17 +398,8 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
           break;
         }
         case 'smoke': drawSmokes([{ x: e.x!, y: e.y!, r: 220, ttl: 30 }], true); break;
-        case 'strike': {
-          const c = toWorld(e.x!, e.y!, 0.05);
-          const plane = buildUnit(live.current.w.air.find((a) => a.id === e.a)?.type ?? 'fighter', color(live.current.w.air.find((a) => a.id === e.a)?.owner ?? ''));
-          plane.scale.setScalar(0.4); fxG.add(plane);
-          const from = c.clone().add(new THREE.Vector3(-3, 1.4, -1)), to = c.clone().add(new THREE.Vector3(3, 1.6, 1));
-          plane.lookAt(to);
-          add({ o: plane, ttl: 1.6, life: 1.6, tick: (k) => { plane.position.lerpVectors(from, to, 1 - k); } });
-          setTimeout(() => { puff(c, 0xff8a3c, 0.45, 0.7, 1); vapour.blast(c, UP, 0.32, 1, wet); crew.blast(c.x, c.z, 0.45); ring(e.x!, e.y!, e.r ?? 60, 0xff5a4a, 1.8); }, 700 / live.current.speed);
-          break;
-        }
-        case 'shotdown': { const a = unitPos(e.a, 0.1), by = live.current.w.units.find((x) => x.id === e.a); if (a) { const top = a.clone().add(new THREE.Vector3(0.4, 1.4, 0.2)); if (by && by.type !== 'aaa') { rise(a, top, color(by.owner)); break; } tracer(a, top, 0xff6040); puff(top, 0xff8a3c, 0.4, 0.6, 1); vapour.burst(top, UP, 0.24); } break; }
+        // the aircraft themselves, their bombs and who shoots them down: flights.ts, which knows all of it beforehand
+        case 'strike': if (e.r! > 100) ring(e.x!, e.y!, e.r!, 0xff5a4a, 1.8); break;
         default: break;
       }
     };
@@ -559,6 +552,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       const mk = pb.playing ? mineKey : JSON.stringify(W.mines ?? []); if (mk !== mineKey) { mineKey = mk; layMines(); }
       const ok = JSON.stringify([W.mines, L.plan, L.draft, W.round, pb.playing, my, W.units.map((u) => u.state)]);
       if (ok !== ordersKey) { ordersKey = ok; rebuildOrders(); }
+      flights.update(pb.playing ? pb.t : null, dt, L.speed, W.air);
       step(dt * Math.max(1, L.speed * 0.7));
       vapour.update(dt * Math.max(1, L.speed * 0.7), fs.camera.position);
     });
@@ -617,7 +611,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       focus: (id) => { const u = live.current.w.units.find((q) => q.id === id); if (u) { const p = toWorld(u.x, u.y); const d = fs.camera.position.clone().sub(fs.controls.target); fs.controls.target.copy(p); fs.camera.position.copy(p).add(d.setLength(Math.min(d.length(), 4))); } },
     };
     if (w.round > 1) startPlayback(); // joined right after a round: show it
-    return () => { dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('pointermove', onMove); dom.removeEventListener('contextmenu', noMenu); closed = true; crew.dispose(); grip.dispose(); unseen.dispose(); vapour.dispose(); fs.dispose(); ctl.current = null; };
+    return () => { dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('pointermove', onMove); dom.removeEventListener('contextmenu', noMenu); closed = true; flights.dispose(); crew.dispose(); grip.dispose(); unseen.dispose(); vapour.dispose(); fs.dispose(); ctl.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b.id, b.tile, gen]);
   useEffect(() => { ctl.current?.map(plan); try { localStorage.setItem('annex.terrain', plan ? 'on' : 'off'); } catch { /* private mode */ } if (!plan) setSpot(null); }, [plan, b.id, b.tile, gen]);

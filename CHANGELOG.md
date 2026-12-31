@@ -12,6 +12,13 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.44 — Aircraft that fly (2026-12-31)
+- **7.44.0**: Aircraft fly like aircraft, and meet each other.
+  - **Interception**: when both sides have aircraft over a battle on land or at sea, each fighter goes for an enemy one first, bombers before fighters: 30% a round to bring down a bomber, 20% a fighter. At sea that takes the place of its first of three attacks.
+  - **Bombers at sea** make one long run a round with three loads at once instead of three short ones. Ships shoot at them on the way in (half the chance), over the target and on the way out. When the target has gone down, what is left falls on the next ship within 3 km.
+  - **Air battles**: fighters come in from the quarter behind a bomber, fire a short burst, break off and return; they need time to roll into a turn. Bombers are slower (150 m/s) and come in at 4.8 km, above their escort.
+  - Chances to win are about as before in every kind of battle.
+
 ## 7.43 — Weapons of the fleet (2026-12-31)
 - **7.43.0**: Warships fight with everything they carry, not with guns alone. What is left in the magazine lasts for the whole battle.
   - **Anti-ship missiles** (battleship and cruiser 6, destroyer 4, submarine 2): fired in pairs, once a round, at the enemy ship they hurt most, from up to 11 km; each hits 55% of the time. A new order, *missile salvo*, sends everything left at one ship to swamp its defence, at 38% each.

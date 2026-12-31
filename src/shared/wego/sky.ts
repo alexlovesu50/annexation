@@ -9,11 +9,17 @@ const DT = 0.25;
 /** Low, middle and high flight levels, metres above the ground. */
 export const LEVELS = [1200, 3000, 4800] as const;
 export type Level = 0 | 1 | 2;
-interface Plane { speed: number; turn: number; dodge: number; climb: number }
+/** Metres and degrees a second. The circle an aircraft flies is speed / turn: about 860 m for a fighter, 1,350 m for a
+ *  bomber. `roll`: how fast it gets into a turn and out of it, degrees a second in each second. */
+interface Plane { speed: number; turn: number; dodge: number; climb: number; roll: number }
 export const PLANE: Partial<Record<UnitType, Plane>> = {
-  fighter: { speed: 270, turn: 16, dodge: 22, climb: 180 },   // metres and degrees a second
-  bomber: { speed: 165, turn: 7, dodge: 11, climb: 80 },
+  fighter: { speed: 270, turn: 18, dodge: 24, climb: 180, roll: 30 },
+  bomber: { speed: 150, turn: 6.4, dodge: 10, climb: 80, roll: 7 },
 };
+/** Bombers come in high; their escort flies this much lower, between them and those who climb up to them. */
+const COVER = 700;
+/** A pass: in from the quarter behind him, a short burst, away over him and round again. Steps away, degrees off, metres up. */
+const PASS = { steps: 11, off: 62, up: 420, close: 380, aside: 420, behind: 650 };
 /** Missiles reach this far on a clear day, straight ahead; cannon only close by. */
 export const MISSILE = { range: 4500, cone: 30, speed: 900, load: 4, reload: 3, hit: 0.6 };
 export const CANNON = { range: 900, cone: 20, reload: 1.5, hit: 0.3 };
@@ -42,7 +48,7 @@ function plane(b: WBattle, u: { id: string; owner: string; type: UnitType }, sid
   const [ax, ay] = ahead(S / 2, S / 2, dir, back), [x, y] = ahead(ax, ay, dir + 90, off);
   const k = (v: number) => Math.round(Math.max(200, Math.min(S - 200, v)));
   return {
-    id: u.id, owner: u.owner, side, type: u.type, x: k(x), y: k(y), alt: fighter ? LEVELS[1] + 600 : LEVELS[1], facing: side === 'A' ? dir : (dir + 180) % 360,
+    id: u.id, owner: u.owner, side, type: u.type, x: k(x), y: k(y), alt: fighter ? LEVELS[1] + (side === 'A' ? LEVELS[2] - LEVELS[1] - COVER : 600) : LEVELS[2], facing: side === 'A' ? dir : (dir + 180) % 360,
     str: 3, supp: 0, state: 'ok', dug: 0, order: { k: 'hold' }, moving: null, cd: 0, reveal: 0, ambush: false, moved: false,
     ...(fighter ? { msl: Math.max(2, Math.round(MISSILE.load * load)) } : {}),
   };
@@ -115,10 +121,22 @@ interface Way { head: number; alt: number; pace: number; dodge?: boolean }
 function steer(b: WBattle, u: WUnit, s: number, S: number): Way {
   const o = u.order, foes = foesOf(b, u.side), here = u.alt!, level = (d: number) => ('alt' in o && o.alt !== undefined ? LEVELS[o.alt] : d);
   const chase = (t: WUnit): Way => {
-    // aim ahead of him, and come from a little above
+    // away from the last pass: out to one side and up, then round again
+    if (u.brk && u.brk[0] > 0) { u.brk[0]--; return { head: u.brk[1], alt: Math.min(u.brk[2], t.alt! + PASS.up), pace: 1 }; }
+    u.brk = undefined;
+    const d = flat(u, t), off = angleDiff(to(u, t), u.facing), tail = angleDiff(t.facing, to(u, t));
+    // too close, or past him: break off
+    if (d < PASS.close || (d < 700 && off > 75)) {
+      const side = turnTo(t.facing, u.facing) || (b.units.indexOf(u) % 2 ? 1 : -1);
+      u.brk = [PASS.steps, (u.facing + Math.sign(side) * PASS.off + 360) % 360, u.alt! + PASS.up]; return { head: u.brk[1], alt: u.brk[2], pace: 1 };
+    }
+    // aim ahead of him; from abeam or in front, at the quarter behind him on the side one comes from
     const lead = Math.min(3, far(u, t) / 700) * PLANE[t.type]!.speed, [x, y] = ahead(t.x, t.y, t.facing, lead);
-    const near = flat(u, t) < 500 && angleDiff(u.facing, t.facing) < 60;
-    return { head: to(u, near ? t : { x, y }), alt: t.alt! + 200, pace: near ? 0.8 : 1 };
+    if (d < 3200 && tail > 70 && t.type === 'bomber') {
+      const side = turnTo(t.facing, to(t, u)) >= 0 ? 90 : -90, [bx, by] = ahead(x, y, t.facing, -PASS.behind), [qx, qy] = ahead(bx, by, t.facing + side, PASS.aside);
+      return { head: to(u, { x: qx, y: qy }), alt: t.alt! + 250, pace: 1 };
+    }
+    return { head: to(u, d < 900 && tail < 60 ? t : { x, y }), alt: t.alt! + 150, pace: 1 };
   };
   const goal = (x: number, y: number, alt: number, pace = 1): Way => ({ head: to(u, { x, y }), alt, pace });
   switch (o.k) {
@@ -148,7 +166,7 @@ function steer(b: WBattle, u: WUnit, s: number, S: number): Way {
       if (threat) return chase(threat);
       const side = b.units.filter((x) => x.side === u.side && x.type === 'fighter').indexOf(u) % 2 ? 90 : -90, [ax, ay] = ahead(c.x, c.y, c.facing, 900), [x, y] = ahead(ax, ay, c.facing + side, 450);
       const gap = Math.hypot(x - u.x, y - u.y), front = angleDiff(to(u, { x, y }), u.facing) < 90;
-      return gap < 700 ? { head: c.facing, alt: c.alt! + 500, pace: front ? 0.8 : 0.62 } : goal(x, y, c.alt! + 500, gap > 1500 ? 1 : 0.85);
+      return gap < 700 ? { head: c.facing, alt: c.alt! - COVER, pace: front ? 0.8 : 0.62 } : goal(x, y, c.alt! - COVER, gap > 1500 ? 1 : 0.85);
     }
     case 'fly': {
       if (Math.hypot(o.to[0] - u.x, o.to[1] - u.y) > 350) return goal(o.to[0], o.to[1], level(here));
@@ -170,8 +188,10 @@ function fly(b: WBattle, u: WUnit, s: number, S: number) {
   let head = w.head;
   // turn back before the edge of the field
   if (!leaving) { const [x, y] = ahead(u.x, u.y, u.facing, 900); if (x < 0 || y < 0 || x > S || y > S) head = to(u, { x: S / 2, y: S / 2 }); }
-  const most = (w.dodge ? P.dodge : P.turn) * DT, turn = Math.max(-most, Math.min(most, turnTo(u.facing, head)));
-  u.facing = (u.facing + turn + 360) % 360;
+  // it has to roll into a turn before it comes round, and out of it in time to fly straight on
+  const most = w.dodge ? P.dodge : P.turn, left = turnTo(u.facing, head), wish = Math.sign(left) * Math.min(most, Math.sqrt(2 * P.roll * Math.abs(left)) * 0.8), was = u.swing ?? 0;
+  const now = was + Math.max(-P.roll * DT, Math.min(P.roll * DT, wish - was)); u.swing = Math.round(now * 100) / 100;
+  u.facing = (u.facing + now * DT + 360) % 360;
   const want = Math.max(700, Math.min(6000, w.alt)), rise = Math.max(-P.climb * 1.3 * DT, Math.min(P.climb * DT, want - u.alt!));
   u.alt! += rise;
   // climbing eats speed, diving gives it back

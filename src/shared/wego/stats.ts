@@ -81,6 +81,14 @@ export const AIR_STRIKE: Partial<Record<UnitType, { pen: number; soft: number; a
   bomber:  { pen: 90, soft: 0.9, acc: 0.35, shots: 3, shipPen: 200 },  // torpedoes and heavy bombs against ships
 };
 
+/** Aircraft over a battle on land or at sea. A fighter goes for an enemy aircraft first, once a round, and these are its
+ *  chances to bring it down; at sea that costs it the first of its three attacks. A bomber makes one long run a round: at
+ *  sea with three loads at once, and it is shot at on the way in (half the chance: still far off), over its target and on the way out. */
+export const DUEL = { bomber: 0.3, fighter: 0.2 } as const;
+export const SEA_PASSES = 3;
+/** Steps of a round at which aircraft attack. At sea `bomber`: shot at, bombs and shot at, shot at. */
+export const AIR_STEPS = { land: [20], fighter: [8, 20, 32], bomber: [6, 14, 26], duel: 11 } as const;
+
 /** Fuel or bombs: up to `full` hexes from its base an aircraft carries everything; beyond that fuel tanks take the place
  *  of weapons, down to `least` of the load at the farthest it can fly in a turn (MOVE_CAP). */
 export const LOAD: Partial<Record<UnitType, { full: number; far: number; least: number }>> = {

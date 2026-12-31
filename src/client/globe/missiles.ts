@@ -6,8 +6,8 @@ import { DARK, OLIVE, Parts, SAND, STEEL, TEAM, type Coat } from './gear';
 import { LAMP } from './lamps';
 
 /** Short, theatre and intercontinental range, one against satellites, the interceptor of the air defence, and what ships
- *  fire at ships and at the shore. */
-export type Shape = 'SRBM' | 'MRBM' | 'ICBM' | 'ASAT' | 'guard' | 'skimmer' | 'cruise';
+ *  fire at ships and at the shore; and the bomb of the bombers. */
+export type Shape = 'SRBM' | 'MRBM' | 'ICBM' | 'ASAT' | 'guard' | 'skimmer' | 'cruise' | 'bomb';
 const SILVER: Coat = [0xc3c8cb, 0.4, 0.55, 'airframe'], WHITE: Coat = [0xd9dbd6, 0.5, 0.2, 'airframe'], FIRE: Coat = [0x4a3a30, LAMP.fire, 1.6, 'paint'], MARK: Coat = [0x333333, LAMP.team, 1.5, 'paint'];
 const TURN = -Math.PI / 2, ROUND = 20;
 
@@ -33,6 +33,12 @@ function build(shape: Shape) {
   const nozzle = (x: number, r: number) => { lid(DARK, x, r); skin(STEEL, [x - 0.05, r * 0.72], [x, r * 0.42]); lid(FIRE, x - 0.047, r * 0.64); };
   const marks = (x: number, w: number, r: number) => { collar(TEAM, x, w, r * 1.03); for (const s of [-1, 1]) collar(MARK, x + s * (w / 2 + 0.012), 0.013, r * 1.05); };
 
+  if (shape === 'bomb') {
+    const r = 0.115;
+    lid(DARK, -0.42, 0.05); skin(OLIVE, [-0.42, 0.05], [-0.2, 0.095], [-0.02, r], [0.2, r]); collar(SAND, 0.17, 0.03, r * 1.02); collar(DARK, -0.1, 0.012, r * 1.02);
+    nose(OLIVE, 0.2, 0.5, r, DARK); fins(OLIVE, -0.5, -0.28, 0.05, 0.17, 0, 0.13, Math.PI / 4); collar(OLIVE, -0.44, 0.05, 0.052);
+    return k.mesh();
+  }
   if (shape === 'guard') {
     const r = 0.046;
     nozzle(-0.45, r); tube(WHITE, -0.45, 0.24, r); collar(DARK, -0.2, 0.012, r * 1.05); collar(DARK, 0.24, 0.012, r * 1.05); marks(0.1, 0.06, r);
