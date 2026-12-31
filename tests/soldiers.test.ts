@@ -87,7 +87,7 @@ describe('the body', () => {
 });
 
 describe('the charge', () => {
-  const battle = (seed: number) => createWego({ tile: 120, seed, attacker: 'p1', defender: 'p2', units: [...[1, 2, 3, 4, 5].map((i) => ({ id: 'u' + i, owner: 'p1', type: 'infantry' as const })), ...[6, 7, 8].map((i) => ({ id: 'u' + i, owner: 'p2', type: 'infantry' as const }))] });
+  const battle = (seed: number) => createWego({ tile: 51, seed, attacker: 'p1', defender: 'p2', units: [...[1, 2, 3, 4, 5].map((i) => ({ id: 'u' + i, owner: 'p1', type: 'infantry' as const })), ...[6, 7, 8].map((i) => ({ id: 'u' + i, owner: 'p2', type: 'infantry' as const }))] });
   it('is half as fast again as the march, only close to an enemy, and is seen by both sides', () => {
     let charges = 0, fastest = 0, march = 0;
     for (let seed = 1; seed <= 6; seed++) {

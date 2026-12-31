@@ -9,14 +9,15 @@ import { LAMP, lampsOf } from './lamps';
 import { flush, isFigure, sorted, type Spot } from './figures';
 import { bandsOf, cutsOf, inside } from './livery';
 
-export type Part = 'body' | 'rubber' | 'track' | 'gun' | 'glass' | 'deck' | 'hull' | 'antifoul' | 'boot'
+export type Part = 'body' | 'rubber' | 'track' | 'gun' | 'glass' | 'deck' | 'turret' | 'hull' | 'antifoul' | 'boot'
   | 'super' | 'white' | 'solar' | 'gold' | 'helmet' | 'boots' | 'under' | 'nozzle' | 'fire' | 'window' | 'stone' | 'slate' | 'brick' | 'shell' | 'cloth' | 'skin'
   | 'hair' | 'eye' | 'rifle' | 'tube' | 'web' | 'leather' | 'tablet' | 'peak';
 
 /** Colour, roughness and how metallic: service paint, bare steel, rubber, glass. */
 export const PAINT: Record<Part, [number, number, number]> = {
   body: [0x6b7050, 0.62, 0.35], rubber: [0x2a2b2c, 0.92, 0], track: [0x4a4744, 0.55, 0.75], gun: [0x555b5f, 0.38, 0.85], glass: [0x22333d, 0.07, 0.7],
-  deck: [0x666a69, 0.85, 0.15], hull: [0x8b979f, 0.45, 0.55], antifoul: [0x6d3027, 0.7, 0.2], boot: [0x24282c, 0.5, 0.4], super: [0x9aa5ac, 0.42, 0.6], white: [0xb9bdb6, 0.5, 0.35],
+  // a ship: the deck is rough and dull, the hull painted steel, the upper works smoother, the turrets bare dark steel, and what the sea washes is wet
+  deck: [0x666a69, 0.94, 0.06], turret: [0x59646c, 0.34, 0.84], hull: [0x8b979f, 0.52, 0.56], antifoul: [0x6d3027, 0.3, 0.15], boot: [0x24282c, 0.24, 0.35], super: [0x9aa5ac, 0.4, 0.62], white: [0xb9bdb6, 0.5, 0.35],
   solar: [0x1d2f5c, 0.15, 0.7], gold: [0xd0a548, 0.28, 0.95], helmet: [0x4f5638, 0.8, 0.05], boots: [0x3a2f26, 0.85, 0], under: [0xa3adb3, 0.42, 0.55], nozzle: [0x4a4642, 0.32, 0.95], fire: [0x4a3a30, LAMP.fire, 0.9], window: [0x22333d, LAMP.warm, 0.3],
   stone: [0xc9c0ab, 0.9, 0], slate: [0x5e6972, 0.7, 0.05], brick: [0x8f5a41, 0.9, 0], shell: [0xe9e6dc, 0.35, 0.05], cloth: [0x5f6549, 0.95, 0], skin: [0xb98a68, 0.46, 0],
   hair: [0x2a221d, 0.7, 0], eye: [0x8f8276, 0.14, 0], rifle: [0x33363a, 0.42, 0.45], tube: [0x545c3e, 0.55, 0.2], web: [0x6a6448, 0.95, 0], leather: [0x4b3222, 0.45, 0], tablet: [0x26292d, 0.3, 0.3], peak: [0x17181b, 0.16, 0.1],
@@ -24,7 +25,7 @@ export const PAINT: Record<Part, [number, number, number]> = {
 
 /** What each part is made of, and how many squares of that surface go to one length of the model. */
 export const MADE: Record<Part, [Skin, number]> = {
-  body: ['plate', 1.9], rubber: ['tread', 1.6], track: ['tread', 1.6], gun: ['paint', 3], glass: ['paint', 0], deck: ['deck', 3.2], hull: ['hull', 2.6], antifoul: ['hull', 2.6], boot: ['hull', 2.6],
+  body: ['plate', 1.9], rubber: ['tread', 1.6], track: ['tread', 1.6], gun: ['paint', 3], glass: ['paint', 0], deck: ['deck', 3.2], turret: ['plate', 3.4], hull: ['hull', 2.6], antifoul: ['hull', 2.6], boot: ['hull', 2.6],
   super: ['plate', 2.6], white: ['airframe', 2.2], solar: ['concrete', 3.5], gold: ['paint', 2], helmet: ['cloth', 3], boots: ['paint', 2], under: ['airframe', 1.7], nozzle: ['ribbed', 4], fire: ['paint', 0], window: ['paint', 0],
   stone: ['ashlar', 5], slate: ['tile', 7], brick: ['brick', 9], shell: ['tile', 6], cloth: ['cloth', 3.2], skin: ['paint', 1],
   hair: ['ribbed', 6], eye: ['paint', 0], rifle: ['paint', 4], tube: ['paint', 3], web: ['cloth', 4.5], leather: ['paint', 3], tablet: ['paint', 3], peak: ['paint', 0],
@@ -50,18 +51,24 @@ const vehicle = (gear: 'track' | 'rubber', skirt = 0.3): Rule => (t) => {
   if (t.u > 0.8 && t.h > 0.45 && t.w < 0.25) return 'gun';
   return 'body';
 };
-const ship = (deck: Part = 'deck', hull: Part = 'hull'): Rule => (t) => {
+/** Where the gun turrets of a ship stand: from – to along it, how far from the middle, and above which height. */
+const TURRETS: Record<string, [number, number, number, number, number, number][]> = {
+  battleship: [[0.115, 0.275, 0, 0.45, 0.235, 0.36], [0.63, 0.885, 0, 0.42, 0.24, 0.46], [0.255, 0.325, 0, 0.2, 0.28, 0.42], [0.345, 0.415, 0.5, 1, 0.235, 0.36], [0.5, 0.575, 0.5, 1, 0.235, 0.36]],
+  cruiser: [[0.77, 0.87, 0, 0.25, 0.225, 0.36]], destroyer: [[0.81, 0.9, 0, 0.36, 0.285, 0.38], [0.21, 0.27, 0, 0.3, 0.37, 0.48]],
+};
+const ship = (id = ''): Rule => (t) => {
+  if (TURRETS[id]?.some(([a, b, c, d, e, f]) => t.u > a && t.u < b && t.w >= c && t.w < d && t.h > e && t.h < f)) return 'turret';
   if (t.h < 0.07) return 'antifoul';
   if (t.h < 0.11) return 'boot';
-  if (t.n.y > 0.75 && t.h < 0.5) return deck;
-  return t.h > 0.4 ? 'super' : hull;
+  if (t.n.y > 0.75 && t.h < 0.5) return 'deck';
+  return t.h > 0.4 ? 'super' : 'hull';
 };
 const RULES: Record<string, Rule> = {
   tank: vehicle('track'),
   artillery: vehicle('track'), aaa: vehicle('track', 0.25), sam: vehicle('rubber'),
   mech: (t) => (t.h < 0.19 && (t.w > 0.6 || t.h < 0.06) ? 'rubber' : 'body'),
   mrbm_launcher: (t) => (t.h < 0.2 && t.w > 0.45) || t.h < 0.08 ? 'rubber' : t.h > 0.5 ? 'white' : 'body',
-  destroyer: ship(), cruiser: ship(), battleship: ship(), transport: ship('deck', 'hull'),
+  destroyer: ship('destroyer'), cruiser: ship('cruiser'), battleship: ship('battleship'), transport: ship(),
   carrier: (t) => (t.h < 0.07 ? 'antifoul' : t.h < 0.11 ? 'boot' : t.n.y > 0.8 && t.h < 0.55 ? 'deck' : t.h > 0.45 ? 'super' : 'hull'),
   submarine: (t) => (t.h < 0.12 ? 'antifoul' : 'boot'),
   fighter: (t) => {

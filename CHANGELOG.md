@@ -20,6 +20,8 @@ Security updates have a date of their own (`securityPatch` in package.json), sho
   - **Mines** (submarine 2 fields, destroyer 1): laid up to 2.5 km away and seen only by their owner until a ship strikes one.
   - **Tomahawks** (battleship and cruiser 4, destroyer and submarine 2): two at a time at a place or unit on land, 80% to hit. So cruisers, destroyers and submarines next to a land battle can now support it, as battleships could.
   - A destroyer's gun now does some harm to other destroyers and lighter ships beyond the reach of its torpedoes.
+  - Ships stay on the water. A battle on land by the sea now has its coast on the field, with room for the ships that take part, and ships keep half their length off the shore; sent inland, they stop at the coast. (Battles begun before this version go on as they were.)
+  - An army whose way out is the sea leaves from the shore.
   - AI nations use all of this.
 
 ## 7.42 — The charge (2026-12-31)

@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { TILES } from '../shared/map';
 import { styleOf, townPieces } from './globe/cities';
 import { SKIN_GLSL, skinNo, skins, type Skin } from './globe/skins';
-import { Mirror } from './mirror';
+import { buildSea } from './sea';
 import { masonry } from './globe/finish';
 
 export const VZ = 1.6 / 1000; // world units per metre of elevation (1 world unit = 1 km horizontally)
@@ -189,43 +189,10 @@ export function buildTerrain(f: Battlefield) {
   return { terrain, heightAt, base, minH };
 }
 
-export function buildWater(f: Battlefield, minH: number) {
-  const size = (f.n * f.cell) / 1000;
-  const level = seaLevel(f, minH), sea = level !== null;
-  // out to where the haze swallows it: an edge would show as a line under the sky
-  const wide = size * 24, nm = detailNormal().clone(); nm.repeat.setScalar(wide * 0.95); nm.needsUpdate = true; nm.anisotropy = 8;
-  const lite = onTouch(), mirror = new Mirror(lite ? 0.36 : 0.5), u = { mirror: { value: mirror.target.texture }, reflects: { value: mirror.matrix } };
-  const mat = new THREE.MeshStandardMaterial({ color: 0x12384a, roughness: 0.12, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.35, 0.35) });
-  mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 reflects; varying vec4 vShown;').replace('#include <project_vertex>', '#include <project_vertex>\nvShown = reflects * modelMatrix * vec4(position, 1.0);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mirror; varying vec4 vShown;')
-      // small waves on long swell, each going its own way
-      .replace('#include <normal_fragment_maps>', `
-        vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz + texture2D(normalMap, vNormalMapUv.yx * 0.31 + 0.2).xyz + texture2D(normalMap, vNormalMapUv * 0.073 - 0.4).xyz * 0.6 - 1.3;
-        mapN.xy *= normalScale; normal = normalize(tbn * vec3(mapN.xy, 1.0));`)
-      // water is a mirror when seen from low down and dark from above
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        float seen = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), back = 0.03 + 0.97 * pow(1.0 - seen, 4.0);
-        // several looks along the way a wave throws the picture: still an image, but soft as on open water
-        vec2 at = vShown.xy / vShown.w, way = mapN.xy * vec2(0.03, 0.06); vec3 shown = vec3(0.0);
-        for (int i = 0; i < ${lite ? 2 : 5}; i++) shown += texture2D(mirror, at + way * (${lite ? '0.35 + 0.65' : '0.2 + 0.25'} * float(i))).rgb;
-        shown /= ${lite ? '2.0' : '5.0'};
-        reflectedLight.indirectSpecular = shown * back; reflectedLight.indirectDiffuse *= 1.0 - back; reflectedLight.directDiffuse *= 1.0 - back;`);
-  };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide), mat);
-  m.rotation.x = -Math.PI / 2; m.position.y = ((level ?? minH) - minH) * VZ;
-  m.visible = sea;
-  m.receiveShadow = true;
-  const box = new THREE.Box3(new THREE.Vector3(-wide / 2, m.position.y - 0.01, -wide / 2), new THREE.Vector3(wide / 2, m.position.y + 0.01, wide / 2)), sees = new THREE.Frustum(); let turn = 0;
-  /** Draw what the water shows, before the picture itself; phones do it every other time and leave the woods out. */
-  const reflect = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, woods: THREE.Object3D) => {
-    if (!sea || (lite && turn++ % 2)) return;
-    camera.updateMatrixWorld();
-    if (!sees.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(box)) return;
-    mirror.draw(renderer, scene, camera, m.position.y, lite ? [m, woods] : [m]);
-  };
-  return { mesh: m, level: sea ? m.position.y : null, reflect, dispose: () => mirror.dispose(), tick: (t: number) => { nm.offset.set(t * 0.004, t * 0.0025); } };
+/** The water of the field, if it has any: the open sea, or the coast and lakes of a land one. */
+export function buildWater(f: Battlefield, minH: number, open: boolean) {
+  const level = seaLevel(f, minH);
+  return level === null ? null : buildSea(f, (level - minH) * VZ, detailNormal(), open);
 }
 
 export function buildScatter(f: Battlefield, heightAt: (x: number, z: number) => number) {

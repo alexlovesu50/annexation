@@ -10,6 +10,7 @@ import { isSea } from '../shared/map';
 import { buildScatter, buildTerrain, buildWater } from './battlefield3d';
 import { terrainSheet } from './terrainMap';
 import { Atmosphere, type Conditions } from './atmosphere';
+import { Wakes } from './wake';
 
 export interface FieldScene {
   scene: THREE.Scene;
@@ -29,8 +30,9 @@ export interface FieldScene {
   /** The planning map over the ground: without woods and houses, which would hide its colours. */
   setMap: (on: boolean) => void;
   onFrame: (fn: (dt: number, t: number) => void) => void;
-  /** Something small runs just under the water: its track of bubbles. */
-  trail?: (key: string, x: number, z: number) => void;
+  /** What moves on the water leaves behind, and how high the water stands at a place over the level of the sea. */
+  wakes: Wakes | null;
+  wave: (x: number, z: number) => number;
   dispose: () => void;
 }
 
@@ -40,6 +42,8 @@ function spot() {
   g.addColorStop(0, '#fff'); g.addColorStop(0.35, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c);
 }
 
+/** How high the waves run and how much of them breaks, by the weather. */
+const SEAS: Record<Conditions['sky'], [number, number]> = { clear: [1, 0.3], haze: [0.85, 0.2], overcast: [1.25, 0.45], rain: [1.55, 0.65], storm: [2.3, 1], fog: [0.6, 0.05], snow: [1.2, 0.4] };
 export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Conditions, rebuild: () => void, sky = false): FieldScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = import.meta.env.DEV;   // asking for errors waits for each shader in turn
@@ -50,7 +54,7 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.maxPolarAngle = 1.35; controls.minDistance = 0.6; controls.maxDistance = 26;
   const size = (field.n * field.cell) / 1000;
-  const atmo = new Atmosphere(scene, renderer, camera, size);
+  const atmo = new Atmosphere(scene, renderer, camera, size); atmo.atSea = isSea(field.tile);
   const { terrain, heightAt, base, minH } = buildTerrain(field);
   scene.add(terrain);
 
@@ -72,22 +76,23 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   const setConditions = (c: Conditions) => {
     now = c;
     atmo.set(c);
+    if (water) water.weather(...SEAS[c.sky], 1 + atmo.night * 0.6);
     lampMat.opacity = Math.min(1, atmo.night * 1.4); windows.emissiveIntensity = 0.12 + atmo.night * 1.3;
     terrainMat.roughness = 0.93 - atmo.wet * 0.45;
     terrainMat.color.setScalar(1 - atmo.wet * 0.18);
   };
+  const water = buildWater(field, minH, isSea(field.tile)), wakes = water && !sky ? new Wakes(water.state, water.level) : null;
+  if (water) scene.add(water.mesh); if (wakes) scene.add(wakes.mesh);
   setConditions(cond);
-  const water = buildWater(field, minH);
-  scene.add(water.mesh);
   scene.add(woods);
-  if (field.entry && !sky) scene.add(entryStrip(field, size, (x, z) => (isSea(field.tile) ? water.level! + 0.012 : heightAt(x, z) + 0.4)));
+  if (field.entry && !sky) scene.add(entryStrip(field, size, (x, z) => (isSea(field.tile) ? water!.level + 0.02 : heightAt(x, z) + 0.4)));
 
   const eb = ((field.entry?.bearing ?? 180) * Math.PI) / 180; // camera behind the attackers, looking at the defence
   camera.position.set(Math.sin(eb) * 9, 7, -Math.cos(eb) * 9);
   controls.target.set(0, base, 0);
 
   // over water things are on its surface, not on the ground below it
-  const surface = (x: number, z: number) => Math.max(heightAt(x, z), water.level ?? -Infinity);
+  const surface = (x: number, z: number) => Math.max(heightAt(x, z), water?.level ?? -Infinity);
   const toWorld = (x: number, y: number, lift = 0) => {
     const wx = x / 1000 - size / 2, wz = y / 1000 - size / 2;
     return new THREE.Vector3(wx, surface(wx, wz) + lift, wz);
@@ -103,7 +108,9 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(water.level === null ? [terrain] : [terrain, water.mesh], false)[0];
+    // the sea is level to the finger, whatever its waves do
+    const land = ray.intersectObject(terrain, false)[0], o = ray.ray.origin, w = ray.ray.direction, far = water && w.y < -1e-4 ? (water.level - o.y) / w.y : Infinity;
+    const hit = land && land.distance < far ? land : far < 1e4 && far > 0 ? { point: ray.ray.at(far, new THREE.Vector3()) } : null;
     if (!hit) return null;
     const at = (v: number) => Math.max(0, Math.min(size * 1000, (v + size / 2) * 1000));   // the sea goes on beyond the field
     return [at(hit.point.x), at(hit.point.z)];
@@ -123,17 +130,17 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
     holdMap(120);   // the globe lies hidden under the battle
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
     const t = (now - t0) / 1000;
-    water.tick(t);
+    water?.tick(t);
     for (const f of frames) f(dt, t);
-    controls.update(); water.reflect(renderer, scene, camera, woods); atmo.render(dt);
+    controls.update(); water?.reflect(renderer, scene, camera, woods); atmo.render(dt);
   };
   // what the caller puts on the field right away is built along with the ground
   Promise.resolve().then(() => built(renderer, scene, camera, true, () => gone)).then(() => { if (!gone) loop(); });
-  if (import.meta.env.DEV) (window as unknown as { __bf: unknown }).__bf = { atmo, scene, renderer, camera, controls };
+  if (import.meta.env.DEV) (window as unknown as { __bf: unknown }).__bf = { atmo, scene, renderer, camera, controls, water, wakes };
   return {
-    scene, camera, controls, renderer, atmo, size, heightAt, sea: water.level, setConditions, toWorld, pick, setMap,
+    scene, camera, controls, renderer, atmo, size, heightAt, sea: water?.level ?? null, wakes, wave: (x, z) => water?.height(x, z) ?? 0, setConditions, toWorld, pick, setMap,
     onFrame: (fn) => frames.push(fn),
-    dispose: () => { gone = true; cancelAnimationFrame(raf); unwatch(); ro.disconnect(); controls.dispose(); atmo.dispose(); water.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.removeChild(renderer.domElement); },
+    dispose: () => { gone = true; cancelAnimationFrame(raf); unwatch(); ro.disconnect(); controls.dispose(); atmo.dispose(); water?.dispose(); wakes?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.removeChild(renderer.domElement); },
   };
 }
 

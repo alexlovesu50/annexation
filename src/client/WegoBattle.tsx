@@ -14,6 +14,7 @@ import { createFieldScene } from './fieldScene';
 import { TERRAIN, TERRAIN_TIP, TerrainKey } from './TerrainKey';
 import { buildUnit, UNIT_LENGTH } from './globe/models';
 import { setDown } from './lie';
+import { afloat } from './waves';
 import { Rig } from './globe/rig';
 import { aimOf, loft } from './laying';
 import { loadUnitModels } from './globe/assets';
@@ -26,7 +27,7 @@ import { drapedLight } from './globe/marks';
 import { fieldFx } from './fieldFx';
 import { ReadyBox, useClock, useDraft } from './battlePlan';
 import { missile } from './globe/missiles';
-import { PALE, Vapour } from './globe/vapour';
+import { PALE, SPRAY, Vapour } from './globe/vapour';
 import { act } from './net';
 import { HELP } from './help';
 import { REINFORCE_MAX, SUPPORT_MAX, WEGO_WATCH_S, commandSide, loadTo, reinforceCandidates, supportCandidates } from '../shared/engine/battle';
@@ -190,7 +191,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
   const shown = useRef(false);
   useEffect(() => { onPlaying?.(pbUi.playing); if (shown.current && !pbUi.playing) film?.ended(); shown.current = pbUi.playing; }, [pbUi.playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const host = useRef<HTMLDivElement>(null);
-  const field = useMemo(() => generateBattlefield(b.tile, { from: w.from, cities: w.cities }), [b.id, b.tile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const field = useMemo(() => generateBattlefield(b.tile, { from: w.from, cities: w.cities, shore: w.shore }), [b.id, b.tile]); // eslint-disable-line react-hooks/exhaustive-deps
   const [plan, setPlan] = useState(() => localStorage.getItem('annex.terrain') === 'on');   // the planning map over the ground
   const [spot, setSpot] = useState<[number, number] | null>(null);   // the place looked at on it
   const canOrder = !!command && !ready && !over;
@@ -322,7 +323,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     const startPlayback = () => {
       const W = live.current.w;
       if (!Object.keys(W.track).length) return;
-      arms.clear(); pb.t = 0; pb.playing = true; pb.next = 0; pb.seen = new Set(); pb.killAt = new Map();
+      arms.clear(); fs.wakes?.clear(); pb.t = 0; pb.playing = true; pb.next = 0; pb.seen = new Set(); pb.killAt = new Map();
       pb.fires = W.events.filter((e) => e.k === 'fire'); pb.salvo = W.pending.flatMap((p) => (p.src ? [p.src] : []));
       for (const e of W.events) if (e.k === 'kill' && e.b) pb.killAt.set(e.b, e.s);
       drawSmokes([]);
@@ -345,7 +346,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       const p = unitPos(id, up), r = id && recs.get(id); if (!p || !r) return p;
       const l = along * 0.32 * UNIT_LENGTH[unitType(id)!], a = r.model.rotation.y; return p.set(p.x + Math.cos(a) * l, p.y, p.z - Math.sin(a) * l);
     };
-    const arms = seaFx({ fxG, fx: { glow, puff, tracer, ring, tag, step, add }, vapour, deck, type: unitType, events: () => live.current.w.events, floor: (x, z) => Math.max(fs.heightAt(x, z), fs.sea ?? -Infinity), spot: (x, y) => toWorld(x, y, 0.05), track: (key, x, z) => fs.trail?.(key, x, z),
+    const arms = seaFx({ fxG, fx: { glow, puff, tracer, ring, tag, step, add }, vapour, deck, type: unitType, events: () => live.current.w.events, floor: (x, z) => Math.max(fs.heightAt(x, z), fs.sea ?? -Infinity), spot: (x, y) => toWorld(x, y, 0.05), track: (key, x, z) => fs.wakes?.bubble(key, x, z),
       colour: (id) => color(live.current.w.units.find((x) => x.id === id)?.owner ?? '') });
     /** What a weapon of the sea does to the water where it goes off. */
     const under = (e: WEvent) => e.w === 'torp' || e.w === 'mine' || e.w === 'dc' || e.w === 'asroc';
@@ -358,7 +359,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
           if (my && e.a) pb.seen.add(e.a); if (my && e.b) pb.seen.add(e.b);
           if (a && c && arms.shot(e)) break;
           if (a && c && UNITS[unitType(e.a)!].domain === 'sea') {   // every turret that bears fires
-            const guns = unitType(e.a) === 'battleship' ? [0.24, 0.13, -0.2] : unitType(e.a) === 'cruiser' ? [0.33, -0.36] : [0.34], side = c.clone().sub(a).setY(0).normalize();
+            const guns = unitType(e.a) === 'battleship' ? [0.26, 0.17, -0.26] : unitType(e.a) === 'cruiser' ? [0.31] : [0.35], side = c.clone().sub(a).setY(0).normalize();
             guns.forEach((g, i) => { const from = deck(e.a, g, 0.07)!.addScaledVector(side, 0.05); setTimeout(() => { tracer(from, c.clone().add(new THREE.Vector3((i - 1) * 0.04, 0, (i % 2) * 0.05)), 0xffd27a); vapour.muzzle(from, side, UP, unitType(e.a) === 'battleship' ? 0.2 : 0.11); }, (i * 90) / live.current.speed); });
           }
           else if (a && c) { const from = recs.get(e.a!)?.rig; tracer(from?.armed ? from.muzzle(new THREE.Vector3()) : a, c, 0xffd27a); const way = c.clone().sub(a).normalize(), small = unitType(e.a) === 'infantry'; const gun = small ? null : recs.get(e.a!)?.rig;
@@ -472,6 +473,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       minesG.clear();
       for (const m of live.current.w.mines ?? []) for (let i = 0; i < 6; i++) { const a = i * 2.4 + m.x, r = m.r * Math.sqrt((i + 0.4) / 6) * 0.9, o = arms.mine(), p = toWorld(m.x + Math.cos(a) * r, m.y + Math.sin(a) * r, 0); o.position.copy(p); o.rotation.y = a; o.userData.at = p.y; minesG.add(o); }
     };
+    const tilt = new THREE.Quaternion(), lean = new THREE.Vector3();
     const aimFrom = new THREE.Vector3(), overField = (p: THREE.Vector3) => p.y - Math.max(fs.heightAt(p.x, p.z), fs.sea ?? -Infinity);
     fs.onFrame((dt) => {
       const L = live.current, W = L.w, my = L.mySide;
@@ -504,6 +506,15 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         const land = UNITS[u.type].domain === 'land';
         r.g.position.copy(toWorld(x, y, land ? 0 : 0.02));
         const turn = r.model.rotation.y = Math.PI / 2 - (f * Math.PI) / 180, spot = `${x.toFixed(1)},${y.toFixed(1)},${f.toFixed(0)}`;
+        // a ship rides the waves: only what one sees of it, its place stays where it is
+        if (!land && fs.sea !== null) {
+          const a = (f * Math.PI) / 180, fx = Math.sin(a), fz = -Math.cos(a), long = 0.32 * UNIT_LENGTH[u.type], beam = long * 0.15, p = r.g.position, on = afloat(fs.wave, p.x, p.z, fx, fz, long, beam);
+          const dive = u.type === 'submarine' ? 0.6 : 1, k = 1 - Math.exp(-dt * 7);   // a heavy hull follows the water a little late
+          r.lie.position.y += (on.lift * dive - r.lie.position.y) * k;
+          const px = fx * on.pitch - fz * on.roll * 0.7, pz = fz * on.pitch + fx * on.roll * 0.7;
+          r.lie.quaternion.slerp(tilt.setFromUnitVectors(UP, lean.set(-px * 0.85, 1, -pz * 0.85).normalize()), k);
+          if (fs.wakes) { const run = fs.wakes.sail(u.id, p.x, p.z, fx, fz, long, beam, dt); if (run > 0.55 && Math.random() < dt * 14 * run) vapour.smoke(aimFrom.set(p.x + fx * long * 0.44, fs.sea + on.lift + 0.012, p.z + fz * long * 0.44), UP, 0.05 + long * 0.05, SPRAY, 0.55, 0.5); }
+        }
         const moved = land && spot !== r.at;
         if (moved) {
           r.at = spot;
@@ -524,6 +535,8 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         if (key !== r.key) { r.key = key; (r.label.material.map as THREE.Texture | null)?.dispose(); r.label.material.map = labelTex({ ...u, ...fr }, mine); r.label.material.needsUpdate = true; }
       }
       crew.update(dt * (pb.playing ? L.speed : 1), fs.camera, fs.renderer.domElement.height);
+      fs.wakes?.update(dt * (pb.playing ? L.speed : 1));
+      for (const o of minesG.children) o.position.y = o.userData.at + fs.wave(o.position.x, o.position.z) - 0.02;
       // last-known positions of enemies out of sight
       const gk = my && !pb.playing ? JSON.stringify([W.intel[my], W.visible[my], W.round, W.report?.[my]]) : '';
       if (gk !== ghostKey) { ghostKey = gk; for (const c of ghostsG.children) { (c as THREE.Sprite).material.dispose(); if (c instanceof THREE.Mesh) c.geometry.dispose(); } ghostsG.clear(); }
@@ -561,6 +574,12 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       const hits = ray.intersectObjects([...recs.values()].filter((q) => q.g.visible).map((q) => q.model), true);
       return hits[0]?.object.userData.unitId as string | undefined;
     };
+    /** A finger is wider than a far ship: the nearest unit to where it came down, or to the bar over it. */
+    const unitBy = (cx: number, cy: number, reach: number, ok: (id: string) => boolean) => {
+      const r = dom.getBoundingClientRect(), at = new THREE.Vector3(); let best: string | undefined, bd = reach;
+      for (const [id, q] of recs) if (q.g.visible && ok(id)) { at.setFromMatrixPosition(q.g.matrixWorld).project(fs.camera); if (at.z > 1) continue; const x = r.left + ((at.x + 1) / 2) * r.width, y = r.top + ((1 - at.y) / 2) * r.height, d = Math.hypot(Math.max(0, Math.abs(cx - x) - 8), cy < y ? Math.max(0, y - cy - 14) : cy - y); if (d < bd) { bd = d; best = id; } }
+      return best;
+    };
     const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
     let looked = 0;
     const onMove = (e: PointerEvent) => {
@@ -570,7 +589,8 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     const onUp = (e: PointerEvent) => {
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) { down = null; return; }
       down = null;
-      const L = live.current, id = unitUnder(e.clientX, e.clientY);
+      const L = live.current, foe = (q: string) => L.w.units.find((x) => x.id === q)?.side !== L.mySide, aims = L.mode === 'salvo' || L.mode === 'cruise';
+      const id = unitUnder(e.clientX, e.clientY) ?? (aims || !L.mode ? unitBy(e.clientX, e.clientY, e.pointerType === 'mouse' ? 10 : 22, (q) => !aims || foe(q)) : undefined);
       if (L.plan && e.pointerType !== 'mouse') setSpot(fs.pick(e.clientX, e.clientY));
       const u = id ? L.w.units.find((q) => q.id === id) : undefined;
       if (e.button === 2) {

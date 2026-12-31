@@ -39,11 +39,13 @@ export class Shafts {
         #include <packing>
         uniform sampler2D depth, shade; uniform mat4 toLight, back; uniform vec3 from, sun, color; uniform float shaded, mist, gaps, flash, time;
         uniform vec4 fires[FIRES]; uniform vec3 fireColor[FIRES]; varying vec2 at;
-        const float TOP = 3.2;
+        const float TOP = 3.2; const mat2 TURN = mat2(0.788, 0.616, -0.616, 0.788);
         float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y); }
         // where the cloud lets the light through, seen from p along the light
-        float open(vec3 p) { vec2 q = p.xz - sun.xz * p.y / max(sun.y, 0.16); return mix(1.0, smoothstep(0.42, 0.62, noise(q * 0.7 + time * 0.02) * 0.6 + noise(q * 1.9 - time * 0.03) * 0.4), gaps); }
+        float open(vec3 p) { vec2 q = p.xz - sun.xz * p.y / max(sun.y, 0.16); return mix(1.0, smoothstep(0.42, 0.62, noise(TURN * q * 0.7 + time * 0.02) * 0.6 + noise(TURN * TURN * q * 1.9 - time * 0.03) * 0.4), gaps); }
+        // the shade it throws has no straight edges, which bare water would show
+        float overcast(vec3 p) { p.xz += (vec2(noise(p.xz * 1.1 + 7.0), noise(p.zx * 1.1 + 19.0)) - 0.5) * 1.6; return open(p); }
         float reached(vec3 p) {
           if (shaded < 0.5) return 1.0;
           vec4 s = toLight * vec4(p, 1.0); s.xyz /= s.w;
@@ -72,7 +74,7 @@ export class Shafts {
             vec3 q = fires[i].xyz - from; float m = dot(q, way), h = sqrt(max(dot(q, q) - m * m, 0.0009));
             sum += fireColor[i] * fires[i].w * (atan((far - m) / h) + atan(m / h)) / h;
           }
-          float shadeOfCloud = z < 1.0 ? mix(1.0, open(from + way * far), 0.3 * step(far, 21.9)) : 1.0;
+          float shadeOfCloud = z < 1.0 ? mix(1.0, overcast(from + way * far), 0.3 * step(far, 21.9)) : 1.0;
           gl_FragColor = vec4(sum, mix(1.0, through, 0.45) * shadeOfCloud);
         }`,
     });

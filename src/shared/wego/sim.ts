@@ -2,7 +2,7 @@
 // STEPS fixed steps. Deterministic: all randomness comes from the battle's own seeded generator, state is plain JSON.
 import { COVER_NAME, COVER_VALUE, Cover, generateBattlefield, type Battlefield } from '../battlefield';
 import type { Unit, UnitType } from '../types';
-import { isSea } from '../map';
+import { isSea, TILES } from '../map';
 import { AIR_STRIKE, ARMS, BLAST_R, BOMB_R, WSTAT, type Magazine, type Tier, type Weapon, type WStat } from './stats';
 import { antiAir, land, run, seaOrder, seaStep, spend, torpedoTime, type Arm, type Flight, type Minefield } from './naval';
 import { joinSky, runSky, skyOrder, startSky, type Level } from './sky';
@@ -79,6 +79,7 @@ export interface WEvent {
 
 export interface WBattle {
   tile: number; from?: number; cities: number;
+  shore?: boolean;                               // land by the sea with its coast on the field (every battle begun since 7.43)
   sky?: boolean;                                 // fought in the air (sky.ts)
   alts?: Record<string, number[]>;               // last round in the air, per unit: height for each step
   seed: number; rng: number;
@@ -128,7 +129,7 @@ export function rnd(b: WBattle) {
 const gauss = (b: WBattle) => (rnd(b) + rnd(b) + rnd(b) - 1.5) * 1.41;
 
 // ---------- geometry ----------
-export const fieldOf = (b: Pick<WBattle, 'tile' | 'from' | 'cities'>) => generateBattlefield(b.tile, { from: b.from, cities: b.cities });
+export const fieldOf = (b: Pick<WBattle, 'tile' | 'from' | 'cities' | 'shore'>) => generateBattlefield(b.tile, { from: b.from, cities: b.cities, shore: b.shore });
 export const fieldSize = (f: Battlefield) => f.n * f.cell;
 export const angleDiff = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 export const bearing = (ax: number, ay: number, bx: number, by: number) => ((Math.atan2(bx - ax, -(by - ay)) * 180) / Math.PI + 360) % 360;
@@ -184,20 +185,57 @@ function edgePoint(f: Battlefield, side: WSide, x: number, y: number): [number, 
     default: return [m, y];
   }
 }
+/** Metres from each cell of water to the nearest land. */
+const rooms = new WeakMap<Battlefield, Float32Array>();
+function room(f: Battlefield) {
+  const kept = rooms.get(f); if (kept) return kept;
+  const n = f.n, d = new Float32Array(n * n).fill(1e6);
+  for (let k = 0; k < d.length; k++) if (f.cover[k] !== Cover.Water) d[k] = 0;
+  const look = (i: number, j: number, a: number, b: number) => { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < n && y < n) d[j * n + i] = Math.min(d[j * n + i], d[y * n + x] + (a && b ? 1.414 : 1) * f.cell); };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (const [a, b] of [[-1, 0], [0, -1], [-1, -1], [1, -1]]) look(i, j, a, b);
+  for (let j = n; j--;) for (let i = n; i--;) for (const [a, b] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) look(i, j, a, b);
+  rooms.set(f, d); return d;
+}
+/** The waters of a field that a ship can use: wide enough for its whole hull, and all one sea (no river, no lake behind a narrow). */
+const seaways = new WeakMap<Battlefield, Map<number, Uint8Array>>();
+function seaway(f: Battlefield, berth: number) {
+  let of = seaways.get(f); if (!of) seaways.set(f, (of = new Map()));
+  const kept = of.get(berth); if (kept) return kept;
+  const d = room(f), n = f.n, no = new Uint16Array(d.length); let sea = 0, most = 0;
+  for (let s = 0, c = 0; s < d.length; s++) {
+    if (no[s] || d[s] < berth + f.cell) continue;
+    const todo = [s]; no[s] = ++c; let size = 0;
+    while (todo.length) { const k = todo.pop()!, i = k % n; size++; for (const [q, ok] of [[k - 1, i > 0], [k + 1, i < n - 1], [k - n, k >= n], [k + n, k < d.length - n]] as [number, boolean][]) if (ok && !no[q] && d[q] >= berth + f.cell) { no[q] = c; todo.push(q); } }
+    if (size > most) { most = size; sea = c; }
+  }
+  const out = Uint8Array.from(no, (c) => +(c > 0 && c === sea)); of.set(berth, out); return out;
+}
+/** Whether a unit can stay in a cell: a ship needs water round its whole hull. */
+const fits = (f: Battlefield, st: WStat, k: number) => (st.naval ? seaway(f, st.berth!)[k] > 0 : cellSpeed(st, f, k) > 0);
+/** The nearest cell a unit can stay in; for a ship in narrow waters, the middle of the widest there is. -1: none at all. */
+function nearest(f: Battlefield, st: WStat, x: number, y: number, free: (x: number, y: number) => boolean = () => true) {
+  let best = -1, bd = Infinity, wide = -1;
+  for (let k = 0; k < f.cover.length; k++) if (fits(f, st, k) && free(...cellCenter(f, k))) { const [cx, cy] = cellCenter(f, k), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = k; } }
+  if (best >= 0 || !st.naval) return best;
+  const d = room(f); for (let k = 0; k < d.length; k++) if (d[k] > 0 && (wide < 0 || d[k] > d[wide])) wide = k;
+  return wide;
+}
 const atEdge = (f: Battlefield, u: WUnit) => {
-  const S = fieldSize(f), m = f.cell * 1.2;
+  const S = fieldSize(f), m = f.cell * 1.2, st = stat(u), out = edgePoint(f, u.side, u.x, u.y);
+  // where its edge of the field is sea for an army, or land for a ship, it is out once it has come as near as it can
+  if (!fits(f, st, cellIdx(f, ...out))) { const k = nearest(f, st, ...out); if (k >= 0) { const [x, y] = cellCenter(f, k); return Math.hypot(x - u.x, y - u.y) < m; } }
   switch (homeEdge(f, u.side)) { case 'N': return u.y < m; case 'S': return u.y > S - m; case 'E': return u.x > S - m; default: return u.x < m; }
 };
 
 // ---------- path finding (A*, time-optimal over the nav grid) ----------
 export function findPath(f: Battlefield, st: WStat, from: number, to: number): number[] | null {
   const n = f.n, N = n * n;
-  if (cellSpeed(st, f, to) === 0) { // snap a water target to the nearest passable cell
-    let best = -1, bd = Infinity;
-    for (let k = 0; k < N; k++) if (cellSpeed(st, f, k) > 0) { const d = Math.hypot((k % n) - (to % n), Math.floor(k / n) - Math.floor(to / n)); if (d < bd) { bd = d; best = k; } }
+  if (!fits(f, st, to)) { // snap a target it cannot stay on to the nearest place it can
+    const best = nearest(f, st, ...cellCenter(f, to));
     if (best < 0) return null;
     to = best;
   }
+  const wide = st.naval ? room(f) : null, berth = (st.berth ?? 0) + f.cell, way = st.naval && fits(f, st, from) ? seaway(f, st.berth!) : null;   // one caught in a narrow may leave it, none goes in
   if (from === to) return [];
   const g = new Float64Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
   const vmax = st.speed[0] / 3.6, tx = to % n, ty = Math.floor(to / n);
@@ -236,9 +274,9 @@ export function findPath(f: Battlefield, st: WStat, from: number, to: number): n
       const a = i + di, c = j + dj;
       if (a < 0 || c < 0 || a >= n || c >= n) continue;
       const q = c * n + a, v = cellSpeed(st, f, q);
-      if (!v || closed[q]) continue;
+      if (!v || closed[q] || (way && !way[q]) || (wide && di && dj && (!wide[k + di] || !wide[k + dj * n]))) continue;   // no ship cuts a corner of land
       const d = (di && dj ? Math.SQRT2 : 1) * f.cell, climb = Math.max(0, f.height[q] - f.height[k]) / d;
-      const ng = g[k] + (d / v) * (1 + climb * 8);
+      const ng = g[k] + (d / v) * (1 + climb * 8) * (wide && wide[q] < berth ? 1 + (40 * (berth - wide[q])) / berth : 1);
       if (ng < g[q]) { g[q] = ng; came[q] = k; push(q, ng + h(q)); }
     }
   }
@@ -324,22 +362,12 @@ function updateSpotting(b: WBattle, f: Battlefield, step = STEPS) {
 }
 
 // ---------- setup ----------
-function dryNear(f: Battlefield, x: number, y: number): [number, number] {
-  const k = cellIdx(f, x, y);
-  if (f.cover[k] !== Cover.Water) return [x, y];
-  let best = k, bd = Infinity;
-  for (let q = 0; q < f.cover.length; q++) if (f.cover[q] !== Cover.Water) { const [cx, cy] = cellCenter(f, q), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = q; } }
-  return cellCenter(f, best);
-}
-
-function wetNear(f: Battlefield, x: number, y: number): [number, number] {
-  const k = cellIdx(f, x, y);
-  if (f.cover[k] === Cover.Water) return [x, y];
-  let best = k, bd = Infinity;
-  for (let q = 0; q < f.cover.length; q++) if (f.cover[q] === Cover.Water) { const [cx, cy] = cellCenter(f, q), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = q; } }
-  return cellCenter(f, best);
-}
-const placeOn = (f: Battlefield, type: UnitType, x: number, y: number) => (WSTAT[type]?.naval ? wetNear : dryNear)(f, x, y);
+/** Ships on the water, clear of the shore and of each other; everything else on dry land. */
+const placeOn = (f: Battlefield, type: UnitType, x: number, y: number, there: WUnit[]): [number, number] => {
+  const st = WSTAT[type]!, free = (px: number, py: number) => !st.naval || there.every((u) => !stat(u).naval || Math.hypot(u.x - px, u.y - py) >= (stat(u).berth! + st.berth!) * 0.9);
+  if (fits(f, st, cellIdx(f, x, y)) && (isSea(f.tile) || free(x, y))) return [x, y];
+  let k = nearest(f, st, x, y, free); if (k < 0 || !fits(f, st, k)) k = nearest(f, st, x, y); return k < 0 ? [x, y] : cellCenter(f, k);
+};
 
 /** A third nation's unit joins a side mid-battle (realism v2 §6.2): aircraft fly strikes, artillery fires from that side's rear edge. It fights under the side's commander. */
 export function addSupport(b: WBattle, u: { id: string; owner: string; type: UnitType }, side: WSide, load = 1) {
@@ -350,7 +378,7 @@ export function addSupport(b: WBattle, u: { id: string; owner: string; type: Uni
   const f = fieldOf(b), S = fieldSize(f);
   const n = b.units.filter((x) => x.side === side).length;
   const [ex, ey] = edgePoint(f, side, S * (0.3 + ((n * 0.618) % 1) * 0.4), S * (0.3 + ((n * 0.618) % 1) * 0.4));
-  const [x, y] = placeOn(f, u.type, ex, ey);
+  const [x, y] = placeOn(f, u.type, ex, ey, b.units);
   b.units.push({ id: u.id, owner: u.owner, side, type: u.type, x, y, facing: bearing(x, y, b.objective[0], b.objective[1]), str: 3, supp: 0, state: 'ok', dug: 0, order: { k: 'hold' }, moving: null, cd: 0, reveal: 0, ambush: true, moved: false, ...armed(u.type) });
   if (isSea(b.tile) || !WSTAT[u.type]!.naval) b.start[side] += 3; // ships offshore do not count toward holding the ground
   b.log.push(`R${b.round}: ${u.type} ${u.id} joins the ${side === 'A' ? 'attack' : 'defence'} in support`);
@@ -361,7 +389,7 @@ const armed = (type: UnitType) => { const a = ARMS[type]; return a && Object.key
 const FOOT_START = 4300;
 export function createWego(inp: WInput): WBattle {
   const b: WBattle = {
-    tile: inp.tile, from: inp.from, cities: inp.cities ?? 0, seed: inp.seed, rng: inp.seed >>> 0, round: 1, vis: inp.vis ?? 1,
+    tile: inp.tile, from: inp.from, cities: inp.cities ?? 0, ...(!isSea(inp.tile) && TILES[inp.tile].neighbors.some((n) => isSea(n)) ? { shore: true } : {}), seed: inp.seed, rng: inp.seed >>> 0, round: 1, vis: inp.vis ?? 1,
     attacker: inp.attacker, defender: inp.defender, units: [], air: [], orders: { A: {}, D: {} }, pending: [], smokes: [],
     visible: { A: [], D: [] }, intel: { A: {}, D: {} }, start: { A: 0, D: 0 }, objective: [6000, 6000], track: {}, events: [], log: [], ...(inp.flagship?.length ? { flagship: inp.flagship } : {}), ...(inp.sm?.A || inp.sm?.D ? { sm: inp.sm } : {}),
   };
@@ -399,7 +427,7 @@ export function createWego(inp: WInput): WBattle {
       y = e === 'S' ? S - depth : e === 'N' ? depth : along;
       facing = into % 360;
     }
-    [x, y] = placeOn(f, u.type, x, y);
+    [x, y] = placeOn(f, u.type, x, y, b.units);
     b.units.push({ id: u.id, owner: u.owner, side, type: u.type, x, y, facing, str: 3, supp: 0, state: 'ok', dug, order: { k: 'hold' }, moving: null, cd: 0, reveal: 0, ambush: true, moved: false, ...armed(u.type) });
   }
   for (const u of b.units) b.start[u.side] += 3;
@@ -575,13 +603,18 @@ function destination(b: WBattle, f: Battlefield, u: WUnit): { to: [number, numbe
   }
   return null;
 }
+/** Where a move really ends: the point asked for, or the middle of the last cell it can stand on (a ship sent inland stops at the coast). */
+const endOf = (f: Battlefield, k: number, to: [number, number]): [number, number] => {
+  const S = fieldSize(f) - 1, p: [number, number] = [Math.max(1, Math.min(S, to[0])), Math.max(1, Math.min(S, to[1]))];
+  return cellIdx(f, ...p) === k ? p : cellCenter(f, k);
+};
 /** The way a unit would take and the seconds it needs, if nothing stops it; null when there is none. */
 export function wayOf(f: Battlefield, u: WUnit, to: [number, number], speed: Speed = 'normal'): { pts: [number, number][]; time: number } | null {
   const st = stat(u), path = findPath(f, st, cellIdx(f, u.x, u.y), cellIdx(f, to[0], to[1]));
   if (!path) return null;
   const pts: [number, number][] = [[u.x, u.y]]; let time = 0;
   path.forEach((k, i) => {
-    const [x, y] = pts[pts.length - 1], p = i === path.length - 1 ? to : cellCenter(f, k), seg = Math.hypot(p[0] - x, p[1] - y);
+    const [x, y] = pts[pts.length - 1], p = i === path.length - 1 ? endOf(f, k, to) : cellCenter(f, k), seg = Math.hypot(p[0] - x, p[1] - y);
     if (seg < 0.5) return;
     time += seg / (cellSpeed(st, f, k) / climbing((heightAt(f, ...p) - heightAt(f, x, y)) / seg)) / SPEED_MULT[speed]; pts.push(p);
   });
@@ -596,8 +629,7 @@ function moveStep(b: WBattle, f: Battlefield, u: WUnit) {
   if (u.pathKey !== key) { u.path = findPath(f, st, cellIdx(f, u.x, u.y), cellIdx(f, d.to[0], d.to[1])) ?? []; u.pathKey = key; }
   let budget = STEP_S * SPEED_MULT[d.speed];
   while (budget > 0 && u.path && u.path.length) {
-    const k = u.path[0], [cx, cy] = cellCenter(f, k);
-    const last = u.path.length === 1, tx = last ? Math.max(1, Math.min(fieldSize(f) - 1, d.to[0])) : cx, ty = last ? Math.max(1, Math.min(fieldSize(f) - 1, d.to[1])) : cy;
+    const k = u.path[0], [tx, ty] = u.path.length === 1 ? endOf(f, k, d.to) : cellCenter(f, k);
     const seg = Math.hypot(tx - u.x, ty - u.y);
     if (seg < 0.5) { u.path.shift(); continue; }
     const v = cellSpeed(st, f, k) / climbing((heightAt(f, tx, ty) - heightAt(f, u.x, u.y)) / seg), t = seg / v;

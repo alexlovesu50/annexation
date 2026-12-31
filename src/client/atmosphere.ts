@@ -65,6 +65,8 @@ export class Atmosphere {
   private marks = 1;   // identification lamps: brighter the worse one sees
   night = 0;
   wet = 0;
+  /** Out at sea there is no dark land below the horizon, but water that shows the sky. */
+  atSea = false;
 
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, private camera: THREE.PerspectiveCamera, fieldSize: number) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -128,7 +130,9 @@ export class Atmosphere {
     this.sun.position.copy(dir.clone().multiplyScalar(30));
     this.sun.target.position.set(0, 0, 0);
     this.sun.color.setRGB(1, 0.95 - golden * 0.42, 0.88 - golden * 0.7, THREE.SRGBColorSpace);
-    this.sun.intensity = 3.4 * p.sun * Math.max(day, Math.min(1, golden * 0.9) * THREE.MathUtils.smoothstep(elev, -0.05, 0.03));
+    // over the sea the sun is a touch more golden and the shade colder: the two tell steel's sides apart
+    if (this.atSea) this.sun.color.multiply(new THREE.Color(1.04, 0.97, 0.86));
+    this.sun.intensity = (this.atSea ? 3.75 : 3.4) * p.sun * Math.max(day, Math.min(1, golden * 0.9) * THREE.MathUtils.smoothstep(elev, -0.05, 0.03));
     this.sun.castShadow = p.sun * day > 0.05;
     // moonlight at night, always from well up: skimming the ground it would leave the units in the dark
     this.moon.position.set(-dir.x * 30, Math.max(26, -dir.y * 30), -dir.z * 30);
@@ -143,6 +147,7 @@ export class Atmosphere {
     this.fill = this.hemi.intensity = p.amb * 0.4 * (0.15 + day * 0.85) + this.night * (0.7 + p.cloud * 0.75);   // nights stay readable, cloudy ones too
     this.hemi.color.setHSL(0.6 - day * 0.02, 0.35 - p.cloud * 0.25 + this.night * 0.2, 0.75 * (0.7 + day * 0.3));
     this.hemi.groundColor.setHSL(0.08, 0.3, 0.25 * (0.8 + day * 0.2));
+    if (this.atSea) { this.hemi.color.lerp(new THREE.Color(0x7fb2f0), 0.45 * day * (1 - p.cloud * 0.7)); this.hemi.groundColor.set(0x1d4a5e).multiplyScalar(0.25 + day * 0.6); }
     // golden hour: warm bounce light from a low sun
     if (day > 0.05) this.hemi.color.lerp(new THREE.Color(0xffb27a), golden * 0.45 * (1 - p.cloud));
     // fog takes the colour of the horizon
@@ -158,19 +163,19 @@ export class Atmosphere {
     const envScene = new THREE.Scene();
     const zen = new THREE.Color().setHSL(0.6, 0.55 * (1 - p.cloud * 0.8), 0.55 * (0.15 + day * 0.85));
     const hor = new THREE.Color().copy(fogCol);
-    const gnd = new THREE.Color().setHSL(0.09, 0.25, 0.22 * (0.1 + day * 0.9));
+    const gnd = this.atSea ? new THREE.Color(0x0b2f42).multiplyScalar(0.12 + day * 0.88) : new THREE.Color().setHSL(0.09, 0.25, 0.22 * (0.1 + day * 0.9));
     envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide,
       uniforms: { zen: { value: zen }, hor: { value: hor }, gnd: { value: gnd }, sun: { value: dir }, sunCol: { value: this.sun.color.clone().multiplyScalar(p.sun * day * 3) } },
       vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 zen, hor, gnd, sun, sunCol; varying vec3 d; void main(){ vec3 c = d.y > 0.0 ? mix(hor, zen, pow(d.y, 0.6)) : mix(hor, gnd, pow(-d.y, 0.4)); c += sunCol * pow(max(dot(d, sun), 0.0), 64.0); gl_FragColor = vec4(c, 1.0); }',
+      fragmentShader: `uniform vec3 zen, hor, gnd, sun, sunCol; varying vec3 d; void main(){ vec3 c = d.y > 0.0 ? mix(hor, zen, pow(d.y, 0.6)) : mix(hor, gnd, pow(-d.y, 0.4)); c += sunCol * (pow(max(dot(d, sun), 0.0), 64.0)${this.atSea ? ' + 5.0 * pow(max(dot(d, sun), 0.0), 700.0) + 0.6 * pow(max(dot(vec3(d.x, -d.y, d.z), sun), 0.0), 40.0) * step(d.y, 0.0)' : ''}); gl_FragColor = vec4(c, 1.0); }`,
     })));
     const u = this.sky.material.uniforms;
     (u.zen.value as THREE.Color).copy(zen).lerp(new THREE.Color(0x2f6fc4), 0.35 * day * (1 - p.cloud)); (u.hor.value as THREE.Color).copy(hor).lerp(new THREE.Color(0x9cc8f0), 0.7 * day * (1 - golden) * (1 - p.cloud)); (u.sun.value as THREE.Vector3).copy(dir); (u.sunCol.value as THREE.Color).copy(this.sun.color).multiplyScalar(p.sun * day);
     u.night.value = this.night * (1 - p.cloud);
     this.envRT = this.pmrem.fromScene(envScene, 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.5 + this.night * 1.5;   // armour lives on what it reflects
+    this.scene.environmentIntensity = (this.atSea ? 0.8 : 0.5) + this.night * (this.atSea ? 1.2 : 1.5);   // armour lives on what it reflects
     // precipitation
     if (this.precip) { this.scene.remove(this.precip); this.precip.geometry.dispose(); this.precip = null; }
     if (c.sky === 'rain' || c.sky === 'storm') this.precip = rain((c.sky === 'storm' ? 9000 : 6000) / (this.plain ? 2 : 1));
@@ -203,6 +208,9 @@ export class Atmosphere {
     }
     this.time += dt; shine.marks.value = this.marks * breath(this.time);
     shine.lamps.value = 0.5 + this.night * 2.2 + (1 - this.night) * this.wet; gradeTo(this.grade); this.air.flash = this.flash * this.flash;
+    shine.halo.value = 1; try { this.draw(dt); } finally { shine.halo.value = 0; }
+  }
+  private draw(dt: number) {
     if (!this.plain) { this.smoke?.mesh.layers.disable(0); this.composer.render(dt); this.glow.draw(this.renderer, this.scene, this.camera, 0.5 + this.night * 0.35); return; }
     if (this.frame++ % 3 === 0) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);

@@ -44,7 +44,7 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
 
   useEffect(() => {
     const el = host.current!;
-    const field = generateBattlefield(b.tile, { from, cities });
+    const field = generateBattlefield(b.tile, { from, cities, shore: true });
     const fsn = createFieldScene(el, field, cond, () => setGen((n) => n + 1));
     atmoRef.current = { set: fsn.setConditions };
     // same opening positions the WEGO battle uses
@@ -78,7 +78,7 @@ export function BattlefieldView({ s, b }: { s: GameState; b: Battle }) {
 
   useEffect(() => { atmoRef.current?.set(cond); }, [cond.hour, cond.sky]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const field = generateBattlefield(b.tile, { from, cities });
+  const field = generateBattlefield(b.tile, { from, cities, shore: true });
   const shares = COVER_NAME.map((c, i) => [c, field.cover.filter((x) => x === i).length / field.cover.length] as const).filter(([, v]) => v > 0.02).sort((x, y) => y[1] - x[1]);
   const relief = Math.round(Math.max(...field.height) - Math.min(...field.height));
   return (

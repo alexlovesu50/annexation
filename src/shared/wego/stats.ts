@@ -22,6 +22,7 @@ export interface WStat {
   aura?: number;                     // general: morale radius in metres
   aa?: { range: number; pk: number };
   naval?: boolean;                   // a ship: moves on water only, cannot dig in
+  berth?: number;                    // a ship: metres it keeps from land, half its length as it is drawn
   sub?: boolean;                     // submarine: hard to see except for anti-submarine ships, safe from shellfire
   asw?: boolean;                     // anti-submarine: can find and attack submarines
 }
@@ -35,12 +36,12 @@ export const WSTAT: Partial<Record<UnitType, WStat>> = {
   sam:       { speed: [50, 30, 10], armour: [10, 5, 5],     spot: 1000, size: 0.9, aa: { range: 8000, pk: 0.45 } },
   aaa:       { speed: [50, 30, 10], armour: [20, 10, 5],    weapon: { range: 1500, pen: 25, soft: 0.8, rof: 60, acc: 0.4 }, spot: 1800, size: 0.8, aa: { range: 3000, pk: 0.25 } },
   // ships: speeds in km/h (all three the same, water only), ranges scaled to the 12 km field
-  battleship: { speed: [28, 28, 28], armour: [160, 130, 110], weapon: { range: 9000, pen: 220, soft: 0.9, rof: 120, acc: 0.35 }, indirect: { range: 20000, pen: 120 }, spot: 9000, size: 1.5, naval: true, aa: { range: 3000, pk: 0.12 } },
-  cruiser:    { speed: [34, 34, 34], armour: [90, 70, 60],    weapon: { range: 7000, pen: 120, soft: 0.9, rof: 120, acc: 0.22 }, spot: 9000, size: 1.2, naval: true, asw: true, aa: { range: 5000, pk: 0.2 } },
-  destroyer:  { speed: [38, 38, 38], armour: [25, 20, 15],    weapon: { range: 5000, pen: 160, soft: 0.9, rof: 150, acc: 0.22, atRange: 2000, far: 20 }, spot: 7000, size: 0.9, naval: true, asw: true, aa: { range: 3000, pk: 0.12 } },
-  submarine:  { speed: [18, 18, 18], armour: [10, 10, 10],    weapon: { range: 3000, pen: 260, soft: 0.9, rof: 180, acc: 0.32 }, spot: 4000, size: 0.6, naval: true, sub: true },
-  carrier:    { speed: [30, 30, 30], armour: [70, 55, 45],    spot: 10000, size: 1.6, naval: true, aa: { range: 4000, pk: 0.15 } },
-  transport:  { speed: [22, 22, 22], armour: [5, 5, 5],       spot: 5000, size: 1.3, naval: true },
+  battleship: { speed: [28, 28, 28], armour: [160, 130, 110], weapon: { range: 9000, pen: 220, soft: 0.9, rof: 120, acc: 0.35 }, indirect: { range: 20000, pen: 120 }, spot: 9000, size: 1.5, naval: true, berth: 360, aa: { range: 3000, pk: 0.12 } },
+  cruiser:    { speed: [34, 34, 34], armour: [90, 70, 60],    weapon: { range: 7000, pen: 120, soft: 0.9, rof: 120, acc: 0.22 }, spot: 9000, size: 1.2, naval: true, berth: 260, asw: true, aa: { range: 5000, pk: 0.2 } },
+  destroyer:  { speed: [38, 38, 38], armour: [25, 20, 15],    weapon: { range: 5000, pen: 160, soft: 0.9, rof: 150, acc: 0.22, atRange: 2000, far: 20 }, spot: 7000, size: 0.9, naval: true, berth: 200, asw: true, aa: { range: 3000, pk: 0.12 } },
+  submarine:  { speed: [18, 18, 18], armour: [10, 10, 10],    weapon: { range: 3000, pen: 260, soft: 0.9, rof: 180, acc: 0.32 }, spot: 4000, size: 0.6, naval: true, berth: 170, sub: true },
+  carrier:    { speed: [30, 30, 30], armour: [70, 55, 45],    spot: 10000, size: 1.6, naval: true, berth: 460, aa: { range: 4000, pk: 0.15 } },
+  transport:  { speed: [22, 22, 22], armour: [5, 5, 5],       spot: 5000, size: 1.3, naval: true, berth: 290 },
 };
 
 // ---------- what ships carry beside their guns (naval.ts) ----------

@@ -21,6 +21,8 @@ const HEAD = `#include <common>
   }`;
 /** Where the surface bends within one point of the screen its shine is spread, or it would flicker. */
 const CALM = '\n{ vec3 bx = dFdx(normal), by = dFdy(normal); float r2 = roughnessFactor * roughnessFactor; roughnessFactor = sqrt(sqrt(min(1.0, r2 * r2 + min(0.18, 0.5 * (dot(bx, bx) + dot(by, by)))))); }';
+/** Paint on steel is never quite even: a fine unevenness of the surface, which phones go without. */
+const FINE = onTouch() ? '' : ' + (worn(21.0, 1.0).xy - 0.5) * (0.35 + 0.35 * vSurf2.x) * (1.0 - face)';
 const vertex = (s: string, more = '') => s.replace('#include <common>', `#include <common>\nattribute vec4 skin; varying vec3 vSkin; varying vec3 vAt; varying vec3 vWay;${more ? '\nattribute vec2 surf; varying vec2 vSurf2; attribute vec4 band; varying vec4 vBand;' : ''}`)
   .replace('#include <begin_vertex>', `#include <begin_vertex>\nvAt = position; vWay = normal; vSkin = vec3(skin.xy, mod(skin.z, 32.0));${more}`);
 
@@ -70,7 +72,19 @@ export function armour(m: THREE.MeshStandardMaterial, mark = new THREE.Color(0),
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.43, 0.44), bare * 0.45);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(vSurf2.x + 0.22 * (n1.z - 0.45) + 0.12 * dust - 0.16 * bare + (sk.w - 0.502) * 0.7, 0.08, 1.0);\nroughnessFactor = mix(roughnessFactor, clamp(vSurf2.x + 0.2 * (pore.z - 0.5) - 0.14 * max(blood, 0.0), 0.2, 1.0), face);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(vSurf2.y + 0.35 * bare, 0.0, 1.0) * (1.0 - face);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.2);' + CALM)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.2${FINE});` + CALM)
+      // the side it fights for: an edge of light in its colour, and markings that stay clear through the mist
+      .replace('#include <opaque_fragment>', `float edged = halo * (1.0 - face) * (1.0 - 0.8 * max(0.0, normalize(vWay).y)) * mix(0.3, 1.0, smoothstep(0.7, 4.5, vViewPosition.z)) * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.5);
+        outgoingLight = mix(outgoingLight, outgoingLight * 0.55 + mark * marks * 0.85, min(0.85, edged * 1.15));
+        #include <opaque_fragment>`)
+      .replace('#include <fog_fragment>', `#ifdef USE_FOG
+        #ifdef FOG_EXP2
+          float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+        #else
+          float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
+        #endif
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor * (1.0 - 0.8 * max(halo * band * (1.0 - face), min(1.0, edged * 1.5))));
+      #endif`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, vec3(0.028), face);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0

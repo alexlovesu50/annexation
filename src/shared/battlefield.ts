@@ -94,6 +94,17 @@ function bearing(x0: number, y0: number, x1: number, y1: number) {
 }
 const sideOf = (b: number): 'N' | 'E' | 'S' | 'W' => (['N', 'E', 'S', 'W'] as const)[Math.round(b / 90) % 4];
 
+/** Which way the sea lies from a land area that touches it: where the attack comes from, if it comes over the sea; else
+ *  to the side of the fighting rather than behind either army. */
+function seaward(tile: number, from?: number): number | undefined {
+  const t = TILES[tile], way = (n: number) => bearing(t.x, t.y, TILES[n].x, TILES[n].y), seas = t.neighbors.filter((n) => isSea(n));
+  if (!seas.length) return undefined;
+  if (from === undefined || from === tile) return way(seas[0]);
+  if (isSea(from)) return way(from);
+  const aside = (n: number) => Math.abs(Math.cos(((way(n) - way(from)) * Math.PI) / 180));
+  return way(seas.reduce((a, b) => (aside(b) < aside(a) - 1e-9 ? b : a)));
+}
+
 let profiles: Record<number, TerrainProfile> = realProfiles as unknown as Record<number, TerrainProfile>;
 /** Install preprocessed profiles (from public data or a bundled JSON). */
 export function setTerrainProfiles(p: Record<number, TerrainProfile>) { profiles = p; cache.clear(); }
@@ -104,10 +115,11 @@ const cache = new Map<string, Battlefield>();
 
 /**
  * Build the battlefield for a land territory. `from` is the tile the attack came from (sets the entry edge);
- * `cities` is how many cities stand there (urban blocks).
+ * `cities` is how many cities stand there (urban blocks). `shore`: land by the sea has its coast on the field, with
+ * room for the ships that take part (battles begun before 7.43 go on without it).
  */
-export function generateBattlefield(tile: number, opts: { from?: number; cities?: number } = {}): Battlefield {
-  const key = `${tile}|${opts.from ?? ''}|${opts.cities ?? 0}|${profiles[tile] ? 1 : 0}`;
+export function generateBattlefield(tile: number, opts: { from?: number; cities?: number; shore?: boolean } = {}): Battlefield {
+  const key = `${tile}|${opts.from ?? ''}|${opts.cities ?? 0}|${profiles[tile] ? 1 : 0}${opts.shore ? '|s' : ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
   if (isSea(tile)) { const sea = seaField(tile, opts.from); cache.set(key, sea); return sea; }
@@ -132,11 +144,13 @@ export function generateBattlefield(tile: number, opts: { from?: number; cities?
 
   // coast: sea fills the edge toward the water
   const seaMask = new Uint8Array(n * n);
-  if (prof.coast !== undefined) {
-    const a = (prof.coast * Math.PI) / 180, dx = Math.sin(a), dy = -Math.cos(a);
+  const coast = opts.shore ? seaward(tile, opts.from) : prof.coast, line = opts.shore ? 0.27 : 0.36;
+  if (coast !== undefined) {
+    const a = (coast * Math.PI) / 180, dx = Math.sin(a), dy = -Math.cos(a);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const d = ((i / (n - 1) - 0.5) * dx + (j / (n - 1) - 0.5) * dy) + (detail(i / 12, j / 12) - 0.5) * 0.18;
-      if (d > 0.36) { seaMask[j * n + i] = 1; height[j * n + i] = Math.min(height[j * n + i], minE) - 5 - (d - 0.36) * 120; }
+      if (d > line) { seaMask[j * n + i] = 1; height[j * n + i] = Math.min(height[j * n + i], minE) - 5 - (d - line) * 120; }
+      else if (opts.shore && d > line - 0.16) { const q = (d - line) / 0.16 + 1, h = height[j * n + i]; height[j * n + i] = h + (minE + 3 - h) * q * q; }   // the land comes down to the sea
     }
   }
 

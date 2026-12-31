@@ -127,7 +127,7 @@ export function seaFx(s: SeaStage) {
         dir.subVectors(p, f.was); if (dir.lengthSq() > 1e-9) f.o.quaternion.setFromUnitVectors(AHEAD, dir.normalize());
         f.o.position.copy(p); f.flame.scale.setScalar(0.4 + Math.random() * 0.25);
         // a thick trail on the way up, a thin haze behind it once it cruises
-        for (; k - f.last > 0.03; f.last += 0.03) { const boost = f.last < f.smoky; vapour.smoke(f.at(f.last, new THREE.Vector3()), UP, boost ? 0.1 : 0.05, PALE, boost ? 1.8 : 0.7, boost ? 0.6 : 0.28); }
+        for (; k - f.last > 0.03; f.last += 0.03) { const boost = f.last < f.smoky; vapour.smoke(f.at(f.last, new THREE.Vector3()), UP, boost ? 0.078 : 0.042, PALE, boost ? 1.6 : 0.6, boost ? 0.55 : 0.25); }
         f.was.copy(p);
         if (t < last) return true;
         f.end?.(p); drop(f); return false;
