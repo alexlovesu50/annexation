@@ -8,6 +8,7 @@ export interface Weapon {
   rof: number;     // seconds between effective volleys of the formation
   acc: number;     // base hit chance at point-blank
   atRange?: number; // beyond this, the anti-tank weapon is out of reach and only small arms hit (pen 10)
+  far?: number;    // what the lighter weapon penetrates beyond `atRange` (a destroyer's gun; 10 if not said)
 }
 
 export interface WStat {
@@ -36,11 +37,37 @@ export const WSTAT: Partial<Record<UnitType, WStat>> = {
   // ships: speeds in km/h (all three the same, water only), ranges scaled to the 12 km field
   battleship: { speed: [28, 28, 28], armour: [160, 130, 110], weapon: { range: 9000, pen: 220, soft: 0.9, rof: 120, acc: 0.35 }, indirect: { range: 20000, pen: 120 }, spot: 9000, size: 1.5, naval: true, aa: { range: 3000, pk: 0.12 } },
   cruiser:    { speed: [34, 34, 34], armour: [90, 70, 60],    weapon: { range: 7000, pen: 120, soft: 0.9, rof: 120, acc: 0.22 }, spot: 9000, size: 1.2, naval: true, asw: true, aa: { range: 5000, pk: 0.2 } },
-  destroyer:  { speed: [38, 38, 38], armour: [25, 20, 15],    weapon: { range: 5000, pen: 160, soft: 0.9, rof: 150, acc: 0.22, atRange: 2000 }, spot: 7000, size: 0.9, naval: true, asw: true, aa: { range: 3000, pk: 0.12 } },
+  destroyer:  { speed: [38, 38, 38], armour: [25, 20, 15],    weapon: { range: 5000, pen: 160, soft: 0.9, rof: 150, acc: 0.22, atRange: 2000, far: 20 }, spot: 7000, size: 0.9, naval: true, asw: true, aa: { range: 3000, pk: 0.12 } },
   submarine:  { speed: [18, 18, 18], armour: [10, 10, 10],    weapon: { range: 3000, pen: 260, soft: 0.9, rof: 180, acc: 0.32 }, spot: 4000, size: 0.6, naval: true, sub: true },
   carrier:    { speed: [30, 30, 30], armour: [70, 55, 45],    spot: 10000, size: 1.6, naval: true, aa: { range: 4000, pk: 0.15 } },
   transport:  { speed: [22, 22, 22], armour: [5, 5, 5],       spot: 5000, size: 1.3, naval: true },
 };
+
+// ---------- what ships carry beside their guns (naval.ts) ----------
+/** Rounds in a ship's magazine, for the whole battle: anti-ship missiles, cruise missiles against land, SM-2 or SM-6, mines. */
+export interface Magazine { asm?: number; cruise?: number; sam?: number; mine?: number }
+/** `sam`: it can shoot at missiles that pass; `aegis`: it can use SM-2 and SM-6; `ciws`: chance of its fast guns against each of two missiles. */
+export const ARMS: Partial<Record<UnitType, { mag: Magazine; sam?: boolean; aegis?: boolean; ciws?: number }>> = {
+  battleship: { mag: { asm: 6, cruise: 4 }, ciws: 0.45 },
+  cruiser:    { mag: { asm: 6, cruise: 4, sam: 12 }, sam: true, aegis: true, ciws: 0.3 },
+  destroyer:  { mag: { asm: 4, cruise: 2, sam: 8, mine: 1 }, sam: true, aegis: true, ciws: 0.25 },
+  submarine:  { mag: { asm: 2, cruise: 2, mine: 2 } },
+  carrier:    { mag: {}, sam: true, ciws: 0.35 },
+  transport:  { mag: {}, ciws: 0.1 },
+};
+/** Anti-ship missile: two go out at a time, `rest` seconds apart, unless the whole magazine is
+ *  ordered out at once: that swamps the defence, but aimed in haste each hits less often (`rush`). */
+export const ASM = { range: 11000, volley: 2, rest: 900, hit: 0.55, rush: 0.38, pen: 130, soft: 0.9 } as const;
+/** Cruise missile against land: strikes a point, and follows its target there while somebody sees it. */
+export const CRUISE = { volley: 2, hit: 0.8, pen: 90, soft: 0.9, r: 130 } as const;
+/** A minefield is laid up to `reach` metres away; `risk` for each step a moving enemy ship spends in it. */
+export const MINE = { reach: 2500, r: 400, n: 3, risk: 0.1, pen: 160 } as const;
+/** Research of the owner: 0 the ship's own short-range missile, 1 SM-2, 2 SM-6. Metres, chance against a missile, what it
+ *  adds against aircraft, and how many missiles a ship can deal with in one step. */
+export type Tier = 0 | 1 | 2;
+export const SM = [
+  { range: 2500, pk: 0.25, air: 0, channels: 1 }, { range: 6000, pk: 0.5, air: 0.1, channels: 2 }, { range: 10000, pk: 0.65, air: 0.18, channels: 3 },
+] as const;
 
 /** Artillery barrage: everything within this many metres of the aim point is shaken, and may be hit. */
 export const BLAST_R = 250;

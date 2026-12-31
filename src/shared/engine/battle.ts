@@ -3,6 +3,7 @@ import { rememberAttack } from './paths';
 import { MAX_TACTICAL_PIECES, UNITS } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { rand, shuffle } from '../rng';
+import { SHORE } from '../wego/naval';
 import { addSupport, createWego, runRound, satRecon, setOrders, survivors, type Order } from '../wego/sim';
 import { coveredBy, leoOver } from './space';
 import { planOrders, wegoInput } from '../wego/ai';
@@ -238,7 +239,7 @@ export function wegoOrders(s: GameState, pid: string, battleId: string, orders: 
 
 export const SUPPORT_MAX = 4; // units one nation may lend to one battle
 
-/** Units `pid` could lend to a WEGO battle it is not fighting: artillery and battleships next door, aircraft (also from carriers) within flying range. */
+/** Units `pid` could lend to a WEGO battle it is not fighting: artillery and warships next door, aircraft (also from carriers) within flying range. */
 export function supportCandidates(s: GameState, b: Battle, pid: string): Unit[] {
   if (!b.wego || b.stage !== 'fight' || b.result || b.wego.result) return [];
   if ([b.attacker, b.defender].some((o) => o === pid || actorFor(s, b, o) === pid)) return [];
@@ -248,7 +249,7 @@ export function supportCandidates(s: GameState, b: Battle, pid: string): Unit[] 
   if (b.wego.sky) return Object.values(s.units).filter((u) => u.owner === pid && u.type === 'fighter' && !u.battle && !u.raid && (!u.carriedBy || onCarrier(u)) && hexDistance(u.tile, b.tile) <= UNITS.fighter.move);
   return Object.values(s.units).filter((u) => u.owner === pid && !u.battle && (!u.carriedBy || onCarrier(u)) && (
     (u.type === 'artillery' && isLand(u.tile) && hexDistance(u.tile, b.tile) === 1)
-    || (u.type === 'battleship' && isSea(u.tile) && hexDistance(u.tile, b.tile) === 1)   // naval gunfire from offshore
+    || (SHORE.includes(u.type) && isSea(u.tile) && hexDistance(u.tile, b.tile) === 1)   // naval gunfire and cruise missiles from offshore
     || ((u.type === 'fighter' || u.type === 'bomber') && hexDistance(u.tile, b.tile) <= UNITS[u.type].move)));
 }
 
@@ -283,7 +284,7 @@ export function commandSide(s: GameState, b: Battle, pid: string): Side | null {
 }
 
 /** A fighting side's own units that can still join: troops and ships next door march in and enter at the side's edge;
- *  artillery and battleships next door fire in from where they stand; aircraft within range fly strikes. */
+ *  artillery and warships next door fire in from where they stand; aircraft within range fly strikes. */
 export function reinforceCandidates(s: GameState, b: Battle, pid: string): Unit[] {
   if (!b.wego || b.stage !== 'fight' || b.result || b.wego.result) return [];
   const side = commandSide(s, b, pid);
@@ -301,7 +302,7 @@ export function reinforceCandidates(s: GameState, b: Battle, pid: string): Unit[
     if (b.wego!.sky) return u.type === 'fighter' && d <= UNITS.fighter.move;   // only fighters join a fight in the air
     if (dom === 'air') return (u.type === 'fighter' || u.type === 'bomber') && d <= UNITS[u.type].move;
     if (d !== 1) return false;
-    if (u.type === 'battleship') return isSea(u.tile);           // shore bombardment, or a ship joining a sea fight
+    if (land && dom === 'sea') return SHORE.includes(u.type) && isSea(u.tile);   // guns and cruise missiles against the shore
     if (land) return dom === 'land' && isLand(u.tile) && u.type !== 'general';
     return dom === 'sea' && u.type !== 'transport';
   });
@@ -323,8 +324,8 @@ export function wegoReinforce(s: GameState, pid: string, battleId: string, unitI
     const u = s.units[id];
     const load = loadTo(u, b.tile);
     u.battle = b.id;
-    // artillery and battleships shell from next door, aircraft strike: they stay where they are
-    const firesIn = domainOf(u.type) === 'air' || u.type === 'artillery' || (u.type === 'battleship' && land);
+    // artillery and ships fire from next door, aircraft strike: they stay where they are
+    const firesIn = domainOf(u.type) === 'air' || u.type === 'artillery' || (domainOf(u.type) === 'sea' && land);
     if (firesIn) { (b.support ??= []).push({ id, by: owner, side: side! }); fire++; }
     else {
       u.enteredFrom = u.tile; u.tile = b.tile; u.moveUsed = totalMove(u);

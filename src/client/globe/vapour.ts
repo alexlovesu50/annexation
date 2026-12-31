@@ -148,6 +148,11 @@ export class Vapour {
     }
     for (let i = this.many(8 * fine); i--;) this.put(CLOUD, p, any().multiplyScalar(s * rnd(0.3, 0.9)), up, { t: -rnd(0.1, 0.4), s0: s * 0.4, s1: s * rnd(1, 1.5), life: rnd(1.8, 3), tint: SMOKE, drag: 1.4, alpha: 0.5 });
   }
+  /** Water thrown up by something that goes off below it: a white column, and a ring of spray at its foot. */
+  fountain(p: V, up: V, s: number, fine = 1) {
+    for (let i = this.many(13 * fine); i--;) this.put(CLOUD, p.clone().addScaledVector(along(up), s * rnd(0, 0.18)), up.clone().multiplyScalar(s * rnd(2.4, 7.4)).addScaledVector(along(up), s * rnd(0.1, 0.7)), up, { s0: s * 0.2, s1: s * rnd(0.45, 0.85), life: rnd(1, 1.8), tint: SPRAY, drag: 1.2, lift: -s * 5, alpha: 0.92 });
+    for (let i = this.many(8 * fine); i--;) this.put(CLOUD, p, along(up).multiplyScalar(s * rnd(1.4, 2.8)), up, { s0: s * 0.22, s1: s * rnd(0.5, 0.8), life: rnd(0.8, 1.5), tint: SPRAY, drag: 2.6, alpha: 0.6 });
+  }
   /** A shell or bullet strikes: a spurt of sparks and dust. */
   hit(p: V, up: V, s: number, wet = false) {
     this.flash(p, s * 1.6, 0xffc27a, 0.14, 2); this.sparks(p, up, s, 8, 6);

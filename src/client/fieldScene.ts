@@ -29,6 +29,8 @@ export interface FieldScene {
   /** The planning map over the ground: without woods and houses, which would hide its colours. */
   setMap: (on: boolean) => void;
   onFrame: (fn: (dt: number, t: number) => void) => void;
+  /** Something small runs just under the water: its track of bubbles. */
+  trail?: (key: string, x: number, z: number) => void;
   dispose: () => void;
 }
 

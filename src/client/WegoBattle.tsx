@@ -36,12 +36,15 @@ import { UnitIcon } from './icons';
 import { t, t as translate } from './i18n';
 import { say, type M } from './guide/say';
 import { T as UG } from './UnitGuide';
-import { BLAST_R } from '../shared/wego/stats';
+import { BLAST_R, CRUISE, MINE } from '../shared/wego/stats';
 import { FilmBar, type FilmCtl } from './FilmView';
+import { ArmButtons, armHint, hasArm, Magazines, type ArmMode } from './seaArms';
+import { seaFx } from './seaFx';
 
-type Mode = null | 'move' | 'fast' | 'careful' | 'assault' | 'overwatch' | 'fire' | 'smoke';
+type Mode = null | 'move' | 'fast' | 'careful' | 'assault' | 'overwatch' | 'fire' | 'smoke' | ArmMode;
 export const PLAY_S = WEGO_WATCH_S - 1;       // seconds of playback for one 15-minute round
-const MODE_HELP: Record<Exclude<Mode, null>, string> = {
+const isArm = (m: Mode): m is ArmMode => m === 'salvo' || m === 'cruise' || m === 'mine';
+const MODE_HELP: Record<Exclude<Mode, null | ArmMode>, string> = {
   move: 'Click the ground to move there', fast: 'Click the ground: fast move (no firing on the way)', careful: 'Click the ground: careful move (harder to spot, fires on the way)',
   assault: 'Click the ground: advance; infantry charges the last 500 m', overwatch: 'Click the ground: watch that direction and fire first at anything entering it',
   fire: 'Click the target area: shells land early next round and hit everything within 250 m, friend or foe', smoke: 'Click where to lay a smoke screen (blocks sight this round)',
@@ -55,6 +58,9 @@ export function orderLabel(o: Order, w: WBattle) {
     case 'target': { const t = w.units.find((u) => u.id === o.id); return `Target ${t ? UNITS[t.type].name : ''}`; }
     case 'fire': return 'Fire mission';
     case 'smoke': return 'Smoke';
+    case 'salvo': return 'Missile salvo';
+    case 'cruise': return 'Tomahawk';
+    case 'mine': return 'Lay mines';
     case 'dig': return 'Dig in';
     case 'retreat': return 'Retreat';
     default: return 'Hold';
@@ -71,7 +77,7 @@ export const STATE_ICON: Record<WUnit['state'], string> = { ok: '', pinned: 'PIN
 
 /** Lend artillery next door or aircraft in range to one side of a battle you are not fighting. */
 const SUPPORT = {
-  why: ["Artillery next door, or fighters and bombers within range, can join one side. They follow that side's orders until the battle ends, and losses are yours. Up to {n} units.", '이웃 영토의 포병이나 사거리 안의 전투기·폭격기를 한쪽에 보낼 수 있어요. 전투가 끝날 때까지 그쪽 명령을 따르고, 손실은 내 몫이에요. 최대 {n}기까지.', 'Одной из сторон можно помочь артиллерией с соседней территории или самолётами, которым хватает дальности. До конца боя они подчиняются её приказам, а потери несёте вы. Не больше {n}.', '相邻领土的炮兵，或航程内的战斗机和轰炸机，可以支援其中一方。它们在战斗结束前听从该方指挥，损失由你承担。最多 {n} 支。'],
+  why: ["Artillery and warships next door, or fighters and bombers within range, can join one side. They follow that side's orders until the battle ends, and losses are yours. Up to {n} units.", '이웃한 포병과 군함, 사거리 안의 전투기·폭격기를 한쪽에 보낼 수 있어요. 전투가 끝날 때까지 그쪽 명령을 따르고, 손실은 내 몫이에요. 최대 {n}기까지.', 'Одной из сторон можно помочь артиллерией и кораблями с соседней территории или самолётами, которым хватает дальности. До конца боя они подчиняются её приказам, а потери несёте вы. Не больше {n}.', '相邻领土的炮兵和军舰，或航程内的战斗机和轰炸机，可以支援其中一方。它们在战斗结束前听从该方指挥，损失由你承担。最多 {n} 支。'],
   sky: ['Fighters within range can join one side. They follow that side\'s orders until the battle ends, and losses are yours. Up to {n} fighters.', '사거리 안의 전투기를 한쪽에 보탤 수 있어요. 전투가 끝날 때까지 그쪽 명령을 따르고, 손실은 내 몫이에요. 최대 {n}기까지예요.', 'Истребители в радиусе действия могут присоединиться к одной из сторон. До конца боя они выполняют её приказы, потери ваши. Не больше {n}.', '航程内的战斗机可加入一方。战斗结束前听从该方命令，损失由你承担。最多 {n} 架。'],
   att: ['Support {a} (attacker)', '{a} 지원 (공격 측)', 'Поддержать: {a} (атакует)', '支援{a}（进攻方）'], def: ['Support {a} (defender)', '{a} 지원 (방어 측)', 'Поддержать: {a} (обороняется)', '支援{a}（防守方）'],
   lent: ['Lent to {a}:', '{a}에 보낸 지원:', 'Помощь для {a}:', '已支援{a}：'],
@@ -119,7 +125,7 @@ export function ReinforcePanel({ s, b, me }: { s: GameState; b: Battle; me: stri
   const [open, setOpen] = useState(false);
   if (!side || (!cands.length && !sent)) return null;
   const left = REINFORCE_MAX - sent;
-  const fires = (t: string) => t === 'artillery' || t === 'fighter' || t === 'bomber' || (t === 'battleship' && TILES[b.tile].kind !== 'sea');
+  const fires = (t: string) => t === 'artillery' || t === 'fighter' || t === 'bomber' || (UNITS[t as Unit['type']].domain === 'sea' && TILES[b.tile].kind !== 'sea');
   const send = () => act({ t: 'wegoReinforce', battleId: b.id, unitIds: pick }).then((ok) => { if (ok) { setPick([]); setOpen(false); } });
   return (
     <div className="wego-support reinforce">
@@ -129,7 +135,7 @@ export function ReinforcePanel({ s, b, me }: { s: GameState; b: Battle; me: stri
         {left > 0 && cands.length > 0 && <button className="small" onClick={() => setOpen(!open)}>{open ? 'Close' : <>{'Call in'} <span data-notr>({cands.length})</span></>}</button>}
       </div>
       {open && <>
-        {b.wego?.sky ? <small className="muted" data-notr>{say(REIN.sky)}</small> : <small className="muted">{'Troops and ships next door march in and enter at your edge of the field next round. Artillery next door and aircraft in range fire in from where they are.'}</small>}
+        {b.wego?.sky ? <small className="muted" data-notr>{say(REIN.sky)}</small> : <small className="muted">{'Units next door march in and enter at your edge of the field next round. Artillery, warships off the coast and aircraft in range fire in from where they are.'}</small>}
         {cands.map((u) => (
           <label key={u.id} className="wego-support-unit">
             <input type="checkbox" checked={pick.includes(u.id)} disabled={!pick.includes(u.id) && pick.length >= left}
@@ -155,6 +161,7 @@ const FLAG = {
   tip: ['Your aircraft carrier commands this battle: your units steady themselves twice as fast and break half as often, with or without a general.', '항공모함이 이 전투를 지휘해요. 장군이 없어도 내 부대가 두 배 빨리 침착해지고, 무너질 확률이 절반이에요.', 'Боем командует ваш авианосец: войска вдвое быстрее приходят в себя и вдвое реже бегут, даже без генерала.', '你的航空母舰正在指挥此战：即使没有将军，部队恢复镇定也快一倍，溃逃几率减半。'],
 } satisfies Record<string, M>;
 
+const MINE_HIT: M = ['Mine!', '기뢰 폭발', 'Мина!', '触雷'];
 export const WATCH = {
   fog: ['You see both armies in full. The commanders see only what they have spotted.', '양쪽 부대가 모두 보여요. 지휘관들은 자기가 발견한 적만 볼 수 있어요.', 'Вам видны обе армии целиком. Командиры видят только то, что обнаружили сами.', '你能看到双方全部部队，指挥官只能看到各自发现的敌军。'],
   on: ['Watching.', '관전 중이에요.', 'Вы наблюдаете.', '观战中。'], wait: ['Waiting for {a}…', '{a} 기다리는 중…', 'Ждём: {a}…', '正在等待 {a}…'],
@@ -195,12 +202,18 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
   const ctl = useRef<{ replay: () => void; skip: () => void; focus: (id: string) => void; map: (on: boolean) => void } | null>(null);
 
   // apply a ground-click order to the selected units, spread in a small formation
-  const orderAt = (m: Mode, p: [number, number]) => {
+  const orderAt = (m: Mode, p: [number, number], id?: string) => {
     const { w: W, sel: S } = live.current;
     const units = S.map((id) => W.units.find((u) => u.id === id)!).filter(Boolean);
     const next: Record<string, Order> = {};
     units.forEach((u, i) => {
       const st = stat(u);
+      if (isArm(m)) {
+        if (!hasArm(u, m)) return;
+        if (m === 'mine') { const d = Math.hypot(p[0] - u.x, p[1] - u.y), k = Math.min(1, MINE.reach / Math.max(1, d)); next[u.id] = { k: 'mine', at: [Math.round(u.x + (p[0] - u.x) * k), Math.round(u.y + (p[1] - u.y) * k)] }; }
+        else next[u.id] = m === 'salvo' ? { k: 'salvo', id: id! } : { k: 'cruise', at: [Math.round(p[0]), Math.round(p[1])], ...(id ? { id } : {}) };
+        return;
+      }
       const spot: [number, number] = [p[0] + ((i % 3) - 1) * 180 * (units.length > 1 ? 1 : 0), p[1] + Math.floor(i / 3) * 180];
       if (m === 'fire' || m === 'smoke') { if (st.indirect) next[u.id] = { k: m, at: p }; return; }
       if (st.indirect && m !== 'move' && m !== 'fast' && m !== 'careful') return;
@@ -309,7 +322,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     const startPlayback = () => {
       const W = live.current.w;
       if (!Object.keys(W.track).length) return;
-      pb.t = 0; pb.playing = true; pb.next = 0; pb.seen = new Set(); pb.killAt = new Map();
+      arms.clear(); pb.t = 0; pb.playing = true; pb.next = 0; pb.seen = new Set(); pb.killAt = new Map();
       pb.fires = W.events.filter((e) => e.k === 'fire'); pb.salvo = W.pending.flatMap((p) => (p.src ? [p.src] : []));
       for (const e of W.events) if (e.k === 'kill' && e.b) pb.killAt.set(e.b, e.s);
       drawSmokes([]);
@@ -327,6 +340,15 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       const [x, y] = posAt(u, pb.t);
       return toWorld(x, y, lift);
     };
+    /** A place on a unit: `along` its hull in its own lengths, `up` in world units. */
+    const deck = (id: string | undefined, along = 0, up = 0.05) => {
+      const p = unitPos(id, up), r = id && recs.get(id); if (!p || !r) return p;
+      const l = along * 0.32 * UNIT_LENGTH[unitType(id)!], a = r.model.rotation.y; return p.set(p.x + Math.cos(a) * l, p.y, p.z - Math.sin(a) * l);
+    };
+    const arms = seaFx({ fxG, fx: { glow, puff, tracer, ring, tag, step, add }, vapour, deck, type: unitType, events: () => live.current.w.events, floor: (x, z) => Math.max(fs.heightAt(x, z), fs.sea ?? -Infinity), spot: (x, y) => toWorld(x, y, 0.05), track: (key, x, z) => fs.trail?.(key, x, z),
+      colour: (id) => color(live.current.w.units.find((x) => x.id === id)?.owner ?? '') });
+    /** What a weapon of the sea does to the water where it goes off. */
+    const under = (e: WEvent) => e.w === 'torp' || e.w === 'mine' || e.w === 'dc' || e.w === 'asroc';
     const playEvent = (e: WEvent) => {
       const my = live.current.mySide, touch = touchOfEvent(e, live.current.feltBy, (id) => (live.current.w.units.find((x) => x.id === id) ?? live.current.w.air.find((x) => x.id === id))?.side);
       if (touch) setTimeout(() => feel(touch), e.k === 'strike' ? 700 / live.current.speed : 0);   // the bomb takes a moment to fall
@@ -334,7 +356,12 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         case 'fire': {
           const a = unitPos(e.a, 0.1), c = unitPos(e.b, 0.06);
           if (my && e.a) pb.seen.add(e.a); if (my && e.b) pb.seen.add(e.b);
-          if (a && c) { const from = recs.get(e.a!)?.rig; tracer(from?.armed ? from.muzzle(new THREE.Vector3()) : a, c, 0xffd27a); const way = c.clone().sub(a).normalize(), small = unitType(e.a) === 'infantry'; const gun = small ? null : recs.get(e.a!)?.rig;
+          if (a && c && arms.shot(e)) break;
+          if (a && c && UNITS[unitType(e.a)!].domain === 'sea') {   // every turret that bears fires
+            const guns = unitType(e.a) === 'battleship' ? [0.24, 0.13, -0.2] : unitType(e.a) === 'cruiser' ? [0.33, -0.36] : [0.34], side = c.clone().sub(a).setY(0).normalize();
+            guns.forEach((g, i) => { const from = deck(e.a, g, 0.07)!.addScaledVector(side, 0.05); setTimeout(() => { tracer(from, c.clone().add(new THREE.Vector3((i - 1) * 0.04, 0, (i % 2) * 0.05)), 0xffd27a); vapour.muzzle(from, side, UP, unitType(e.a) === 'battleship' ? 0.2 : 0.11); }, (i * 90) / live.current.speed); });
+          }
+          else if (a && c) { const from = recs.get(e.a!)?.rig; tracer(from?.armed ? from.muzzle(new THREE.Vector3()) : a, c, 0xffd27a); const way = c.clone().sub(a).normalize(), small = unitType(e.a) === 'infantry'; const gun = small ? null : recs.get(e.a!)?.rig;
             if (gun?.armed) { const out = gun.muzzle(new THREE.Vector3()), to = c.clone().sub(out).normalize(); vapour.muzzle(out, to, UP, 0.14); }
             else if (small) crew.fire(e.a!, Math.atan2(way.z, way.x)); else vapour.muzzle(a.clone().addScaledVector(way, 0.17), way, UP, 0.14); }
           else if (e.a && unitType(e.a) === 'infantry') { const u = live.current.w.units.find((x) => x.id === e.a)!; crew.fire(e.a, ((posAt(u, pb.t)[2] - 90) * Math.PI) / 180); }
@@ -344,12 +371,22 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
           const c = unitPos(e.b, 0.08);
           if (!c) break;
           crew.shock(e.b!, e.k === 'loss' ? 1 : 0.4);
-          if (e.k === 'loss') { puff(c, 0xff8a3c, 0.16, 0.4, 1); vapour.blast(c, UP, 0.12, 0.5, wet); } else vapour.hit(c, UP, 0.09, wet);
+          if (under(e)) arms.splash(unitPos(e.b, 0)!, e.w === 'mine' || e.w === 'torp' ? 0.2 : 0.1);
+          if (e.k === 'loss' && e.w !== 'dc' && e.w !== 'asroc') { puff(c, 0xff8a3c, 0.16, 0.4, 1); vapour.blast(c, UP, 0.12, 0.5, wet); } else if (e.k === 'hit') vapour.hit(c, UP, 0.09, wet);
           if (e.k === 'loss') { tag(c, `−${DMG}`, '#ff5a43', 1.8, 1.15); jolt(e.b); }
-          else if (heavy(e.a) || armoured(e.b)) tag(c, `0 · ${t('Blocked')}`, '#d9dee6', 1.3, 0.8);
+          else if (heavy(e.a) || armoured(e.b) || e.w) tag(c, `0 · ${t('Blocked')}`, '#d9dee6', 1.3, 0.8);
           break;
         }
-        case 'miss': { if (heavy(e.a)) { const c = unitPos(e.b, 0.08); if (c) tag(c, t('Miss'), '#cfd8e3', 1.4); } break; }
+        case 'miss': {
+          const c = unitPos(e.b, 0.08); if (!c) break;
+          if (heavy(e.a) || e.w === 'asm') tag(c, t('Miss'), '#cfd8e3', 1.4);
+          // shells and missiles that go by throw up water beside the ship
+          if (wet && !under(e) && UNITS[unitType(e.a) ?? 'infantry'].domain === 'sea') arms.splash(unitPos(e.b, 0)!.add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.12))), 0.08, 0.6);
+          break;
+        }
+        case 'launch': if (my && e.a) pb.seen.add(e.a); arms.launch(e); break;
+        case 'lay': arms.lay(e); break;
+        case 'boom': { const c = toWorld(e.x!, e.y!, 0.02); arms.splash(c, 0.26, 1.2); vapour.blast(c, UP, 0.12, 0.4, true); tag(c, say(MINE_HIT), '#ffb0a0', 1.8); jolt(e.b); break; }
         case 'kill': { const c = unitPos(e.b, 0.05); if (c) { const men = unitType(e.b) === 'infantry'; puff(c, 0xff8a3c, men ? 0.2 : 0.4, 0.7, 1.2); vapour.blast(c, UP, men ? 0.13 : 0.24, men ? 0.5 : 1, wet); if (!men) vapour.burn(c, UP, 0.16, 7); tag(c, `−${DMG} ✖ ${t('Destroyed')}`, '#ff3b2f', 2.4, 1.2); jolt(e.b); } break; }
         case 'blast': { ring(e.x!, e.y!, e.r ?? 250, 0xff8a3a); const c = toWorld(e.x!, e.y!, 0.05); puff(c, 0xff9a4c, 0.45, 0.5, 1); vapour.blast(c, UP, 0.3, 1, wet); crew.blast(c.x, c.z, 0.45); break; }
         case 'impact': {
@@ -405,7 +442,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       pts.push([u.x, u.y]);
       drapeLine(pts, 0x7ad7ff);
     };
-    const ORDER_COL: Record<string, number> = { move: 0x6fb6ff, fast: 0x37e0ff, careful: 0x7dff9a, assault: 0xff5a4a, retreat: 0xbbbbbb, fire: 0xffa040, smoke: 0xffffff, target: 0xff5a4a };
+    const ORDER_COL: Record<string, number> = { salvo: 0xff5a4a, cruise: 0xffa040, mine: 0xffd166, move: 0x6fb6ff, fast: 0x37e0ff, careful: 0x7dff9a, assault: 0xff5a4a, retreat: 0xbbbbbb, fire: 0xffa040, smoke: 0xffffff, target: 0xff5a4a };
     const rebuildOrders = () => {
       const { w: W, draft: D, mySide: my } = live.current;
       for (const c of ordersG.children as THREE.Mesh[]) { c.geometry.dispose(); (c.material as THREE.Material).dispose(); } ordersG.clear();
@@ -419,15 +456,22 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         else if (o.k === 'assault') drapeLine(way(o.to), ORDER_COL.assault, !pending);
         else if (o.k === 'overwatch') fan(u, o.bearing, o.arc ?? 120, o.range ?? stat(u).weapon?.range ?? 1000);
         else if (o.k === 'fire' || o.k === 'smoke') { drapeLine([[u.x, u.y], o.at], ORDER_COL[o.k], true); disc(o.at[0], o.at[1], o.k === 'fire' ? BLAST_R : 220, ORDER_COL[o.k]); }
-        else if (o.k === 'target') { const t = W.units.find((x) => x.id === o.id); if (t) drapeLine([[u.x, u.y], [t.x, t.y]], ORDER_COL.target, true); }
+        else if (o.k === 'target' || o.k === 'salvo') { const t = W.units.find((x) => x.id === o.id); if (t) drapeLine([[u.x, u.y], [t.x, t.y]], ORDER_COL.target, o.k === 'target'); }
+        else if (o.k === 'cruise' || o.k === 'mine') { drapeLine([[u.x, u.y], o.at], ORDER_COL[o.k], true); disc(o.at[0], o.at[1], o.k === 'cruise' ? CRUISE.r : MINE.r, ORDER_COL[o.k]); }
         else if (o.k === 'retreat') drapeLine([[u.x, u.y], [u.x, u.y]], ORDER_COL.retreat);
       }
+      // minefields: one's own, and those somebody has run into
+      for (const m of W.mines ?? []) disc(m.x, m.y, m.r, m.side === my ? 0xffd166 : 0xff5a4a, 0.2);
       // pending artillery on its way
       for (const p of W.pending) if (p.side === my) disc(p.at[0], p.at[1], BLAST_R, 0xffa040, 0.18);
     };
 
     // ---- per-frame update ----
-    let uiT = 0, ghostKey = '';
+    let uiT = 0, ghostKey = '', mineKey = ''; const minesG = new THREE.Group(); scene.add(minesG);
+    const layMines = () => {
+      minesG.clear();
+      for (const m of live.current.w.mines ?? []) for (let i = 0; i < 6; i++) { const a = i * 2.4 + m.x, r = m.r * Math.sqrt((i + 0.4) / 6) * 0.9, o = arms.mine(), p = toWorld(m.x + Math.cos(a) * r, m.y + Math.sin(a) * r, 0); o.position.copy(p); o.rotation.y = a; o.userData.at = p.y; minesG.add(o); }
+    };
     const aimFrom = new THREE.Vector3(), overField = (p: THREE.Vector3) => p.y - Math.max(fs.heightAt(p.x, p.z), fs.sea ?? -Infinity);
     fs.onFrame((dt) => {
       const L = live.current, W = L.w, my = L.mySide;
@@ -435,9 +479,10 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       if (pb.playing) {
         pb.t += (dt * STEPS * L.speed) / PLAY_S;
         while (pb.next < W.events.length && W.events[pb.next].s <= pb.t) playEvent(W.events[pb.next++]);
+        arms.update(pb.t);
         // shells that will land in the next round leave the barrel once it is laid
         if (pb.salvo.length && pb.t > STEPS * 0.12) { for (const id of pb.salvo.splice(0)) { const r = recs.get(id); if (r?.g.visible && r.rig?.armed) { const out = r.rig.muzzle(new THREE.Vector3()), to = r.rig.bore(new THREE.Vector3()); puff(out, 0xffc27a, 0.12, 0.25, 1); vapour.muzzle(out, to, UP, 0.2); } } }
-        if (pb.t >= STEPS - 1) { pb.playing = false; pb.t = STEPS; drawSmokes(W.smokes); }
+        if (pb.t >= STEPS - 1) { arms.update(STEPS); arms.clear(); pb.playing = false; pb.t = STEPS; drawSmokes(W.smokes); }
       } else if (!banks.length && W.smokes.length) drawSmokes(W.smokes);
       uiT += dt;
       if (uiT > 0.2) { uiT = 0; setPbUi((p) => (p.playing === pb.playing && Math.abs(p.step - pb.t) < 0.5 ? p : { playing: pb.playing, step: pb.t })); }
@@ -498,7 +543,8 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xff4040, transparent: true, opacity: 0.55 - (W.round - rd) * 0.12, depthTest: false }));
         sp.position.copy(toWorld(x, y, 0.12)); sp.scale.setScalar(0.18); ghostsG.add(sp);
       }
-      const ok = JSON.stringify([L.plan, L.draft, W.round, pb.playing, my, W.units.map((u) => u.state)]);
+      const mk = pb.playing ? mineKey : JSON.stringify(W.mines ?? []); if (mk !== mineKey) { mineKey = mk; layMines(); }
+      const ok = JSON.stringify([W.mines, L.plan, L.draft, W.round, pb.playing, my, W.units.map((u) => u.state)]);
       if (ok !== ordersKey) { ordersKey = ok; rebuildOrders(); }
       step(dt * Math.max(1, L.speed * 0.7));
       vapour.update(dt * Math.max(1, L.speed * 0.7), fs.camera.position);
@@ -534,6 +580,8 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         if (p) orderAtRef.current('move', p);
         return;
       }
+      if (L.mode && isArm(L.mode) && L.mode !== 'mine' && L.canOrder && u && u.side !== L.mySide) { if (L.mode === 'cruise' || (stat(u).naval && !stat(u).sub)) orderAtRef.current(L.mode, [u.x, u.y], u.id); return; }
+      if (L.mode === 'salvo') return;
       if (L.mode && L.canOrder) { const p = fs.pick(e.clientX, e.clientY); if (p) orderAtRef.current(L.mode, p); return; }
       if (u && (!L.mySide || u.side === L.mySide)) setSel((sv) => (e.shiftKey ? (sv.includes(u.id) ? sv.filter((q) => q !== u.id) : [...sv, u.id]) : [u.id]));
       else if (u && L.sel.length && L.canOrder) setDraft((d) => ({ ...d, ...Object.fromEntries(L.sel.filter((q) => stat(L.w.units.find((x) => x.id === q)!).weapon).map((q) => [q, { k: 'target', id: u.id } as Order])) }));
@@ -545,7 +593,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     ctl.current = {
       replay: () => startPlayback(),
       map: (on) => fs.setMap(on),
-      skip: () => { if (pb.playing) { while (pb.next < live.current.w.events.length) pb.next++; pb.t = STEPS; pb.playing = false; drawSmokes(live.current.w.smokes); } },
+      skip: () => { if (pb.playing) { arms.clear(); while (pb.next < live.current.w.events.length) pb.next++; pb.t = STEPS; pb.playing = false; drawSmokes(live.current.w.smokes); } },
       focus: (id) => { const u = live.current.w.units.find((q) => q.id === id); if (u) { const p = toWorld(u.x, u.y); const d = fs.camera.position.clone().sub(fs.controls.target); fs.controls.target.copy(p); fs.camera.position.copy(p).add(d.setLength(Math.min(d.length(), 4))); } },
     };
     if (w.round > 1) startPlayback(); // joined right after a round: show it
@@ -611,7 +659,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
           {mySide && w.recon?.includes(mySide) && <span className="wego-sat" data-tip="Your low-orbit satellite is passing over: enemy units in the open are spotted at the start of each round."><Icon n="satellite" size={12} /> recon pass</span>}
           <span className="wego-str" data-tip={mySide === 'D' ? HELP.strengthSeen : HELP.strength} style={{ color: `color-mix(in srgb, ${color(b.attacker)} 42%, #fff)` }}>{name(b.attacker)} {strength('A')}{mySide === 'D' ? ' seen' : ''}</span>
           <span className="wego-str" data-tip={mySide === 'A' ? HELP.strengthSeen : HELP.strength} style={{ color: `color-mix(in srgb, ${color(b.defender)} 42%, #fff)` }}>{name(b.defender)} {strength('D')}{mySide === 'A' ? ' seen' : ''}</span>
-          {mode && <span className="wego-hint"><span>{MODE_HELP[mode]}</span>{!matchMedia('(pointer: coarse)').matches && <> <span>{'· Esc to cancel'}</span></>}</span>}
+          {mode && <span className="wego-hint">{isArm(mode) ? <span data-notr>{armHint(mode)}</span> : <span>{MODE_HELP[mode]}</span>}{!matchMedia('(pointer: coarse)').matches && <> <span>{'· Esc to cancel'}</span></>}</span>}
         </div>
         {pbUi.playing && <div className="wego-play">
           <span>▶ {`Round ${w.round - 1} / ${MAX_ROUNDS}`}</span>
@@ -638,6 +686,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         {canOrder && selUnits.length > 0 && (
           <div className="wego-orders">
             <div className="muted" style={{ fontSize: 12 }}>{selUnits.length} selected</div>
+            <Magazines units={selUnits} tier={w.sm?.[mySide!] ?? 0} />
             <div className="wego-btns">
               <button className={mode === 'move' ? 'on' : ''} onClick={() => setMode('move')} data-tip={HELP.move}>Move</button>
               <button className={mode === 'fast' ? 'on' : ''} onClick={() => setMode('fast')} data-tip={HELP.fast}>Fast</button>
@@ -646,6 +695,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
               {hasGun && <button className={mode === 'overwatch' ? 'on' : ''} onClick={() => setMode('overwatch')} data-tip={HELP.overwatch}>Overwatch</button>}
               <button onClick={() => orderAll({ k: 'hold' })} data-tip={HELP.hold}>Hold</button>
               {!selUnits.every((u) => stat(u).naval) && <button onClick={() => orderAll({ k: 'dig' })} data-tip={HELP.dig}>Dig in</button>}
+              <ArmButtons units={selUnits} land={TILES[b.tile].kind !== 'sea'} mode={mode} set={setMode} />
               {hasArty && <button className={mode === 'fire' ? 'on' : ''} onClick={() => setMode('fire')} data-tip={HELP.fire}>Fire mission</button>}
               {hasArty && <button className={mode === 'smoke' ? 'on' : ''} onClick={() => setMode('smoke')} data-tip={HELP.smoke}>Smoke</button>}
               <button className="danger" data-tip={HELP.retreat} onClick={() => orderAll({ k: 'retreat' })}>Retreat</button>

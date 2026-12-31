@@ -48,11 +48,13 @@ export function touchOfStrike(e: Pick<Strike, 'leg' | 'stop' | 'kind' | 'result'
   return !hit ? 'tap' : e.kind === 'ASAT' ? 'thud' : e.nuclear ? 'quake' : 'blow';
 }
 /** What an event in a battle is to the side that is watching. `sideOf`: the side of a unit or an aircraft. */
-export function touchOfEvent(e: Pick<WEvent, 'k' | 'a' | 'b'>, my: 'A' | 'D' | null, sideOf: (id?: string) => string | undefined): Touch | null {
+export function touchOfEvent(e: Pick<WEvent, 'k' | 'a' | 'b' | 'n'>, my: 'A' | 'D' | null, sideOf: (id?: string) => string | undefined): Touch | null {
   if (!my) return null;
   switch (e.k) {
     case 'loss': return sideOf(e.b) === my ? 'knock' : null;
     case 'kill': case 'shotdown': return sideOf(e.b) === my ? 'thud' : 'tap';
+    case 'stop': return e.n ? 'tap' : null;
+    case 'boom': return sideOf(e.b) === my ? 'thud' : 'tap';
     case 'strike': case 'bombs': return sideOf(e.a) === my ? 'tap' : 'thud';
     default: return null;
   }

@@ -46,8 +46,8 @@ export const TECH: TechNode[] = [
   { id: 'icbm', name: 'Intercontinental Ballistic Missiles', requires: ['irbm', 'guidance_control'], cost: { dev: 34, iron: 6, oil: 4 }, effect: 'Build ICBMs: strike anywhere on Earth. Only SM-3 ships and THAAD batteries with Hit-to-Kill can stop them.' },
   { id: 'naval_engineering', name: 'Naval Engineering', requires: [], cost: { dev: 14, iron: 4 }, effect: 'Ships cost 10% less money.' },
   { id: 'aegis', name: 'Aegis Combat System', requires: ['naval_engineering', 'radar_3', 'guided_missiles'], cost: { dev: 30, iron: 6, oil: 2 }, effect: 'Your destroyers and cruisers become Aegis ships: their radar spots aircraft over their own and neighbouring tiles.' },
-  { id: 'sm2', name: 'SM-2 Missile', requires: ['aegis'], cost: { dev: 22, iron: 4, oil: 2 }, effect: 'Aegis ships fire SM-2 at aircraft over their own and neighbouring tiles (45% per salvo, 2 salvos a turn).' },
-  { id: 'sm6', name: 'SM-6 Missile', requires: ['sm2', 'computing'], cost: { dev: 26, iron: 5, oil: 3 }, effect: 'Aegis salvos hit 60%, reach two tiles, and stay as deadly against low flights.' },
+  { id: 'sm2', name: 'SM-2 Missile', requires: ['aegis'], cost: { dev: 22, iron: 4, oil: 2 }, effect: 'Aegis ships fire SM-2 at aircraft over their own and neighbouring tiles (45% per salvo, 2 salvos a turn). In battle they stop missiles up to 6 km away: 50% a shot.' },
+  { id: 'sm6', name: 'SM-6 Missile', requires: ['sm2', 'computing'], cost: { dev: 26, iron: 5, oil: 3 }, effect: 'Aegis salvos hit 60%, reach two tiles, and stay as deadly against low flights. In battle they stop missiles up to 10 km away: 65% a shot.' },
   { id: 'sm3', name: 'SM-3 Missile', requires: ['sm6'], cost: { dev: 32, iron: 6, oil: 4 }, effect: 'Aegis ships can shoot down ballistic missiles, conventional or nuclear, passing within two tiles: 40% per ship, two ships at most.' },
   // economy
   { id: 'industrialization', name: 'Industrialization', requires: [], cost: { dev: 15, iron: 4 }, effect: 'Money income +10%.' },

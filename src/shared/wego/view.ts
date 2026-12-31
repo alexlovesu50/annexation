@@ -33,12 +33,13 @@ export function wegoView(w: WBattle, side: WSide | null): WBattle {
   const hid = (id?: string) => !!id && hidden.has(id);
   return {
     ...w,
+    fly: undefined, mines: w.mines?.filter((m) => m.side === side || m.known), ...(w.sm ? { sm: { [side]: w.sm[side] } } : {}),
     ...(w.flagship ? { flagship: w.flagship.filter((x) => x === side) } : {}),
     rng: 0, seed: 0,
     ...(w.report ? { report: { [side]: w.report[side] } } : {}), ...(w.hunt ? { hunt: { [side]: w.hunt[side] } } : {}),
     units, track,
     events: w.events
-      .filter((e) => !(e.k !== 'fire' && hid(e.b)) && !hid(e.a) && !(e.k === 'pace' && lost(e.a!, e.s)))     // what happened to unseen enemies stays unknown
+      .filter((e) => !(e.k === 'lay' && u(w, e.a!)?.side !== side) && !(e.k !== 'fire' && hid(e.b)) && !hid(e.a) && !(e.k === 'pace' && lost(e.a!, e.s)))     // what happened to unseen enemies stays unknown
       .map((e) => (hid(e.b) ? { ...e, b: undefined } : e)),          // fire into the unknown: no target shown
     orders: { A: side === 'A' ? w.orders.A : {}, D: side === 'D' ? w.orders.D : {} },
     pending: w.pending.filter((p) => p.side === side),
@@ -53,7 +54,7 @@ export function wegoView(w: WBattle, side: WSide | null): WBattle {
 /** The whole field, for those who watch and for films: every unit, but nothing of what is planned. */
 export function openView(w: WBattle): WBattle {
   const ids = (side: WSide) => w.units.filter((x) => x.side === side).map((x) => x.id);
-  return { ...w, rng: 0, seed: 0, flagship: undefined, report: undefined, hunt: undefined, units: w.units.map(scrub), orders: { A: {}, D: {} }, pending: [], intel: { A: {}, D: {} }, seen: undefined, visible: { A: ids('D'), D: ids('A') } };
+  return { ...w, rng: 0, seed: 0, flagship: undefined, fly: undefined, mines: w.mines?.filter((m) => m.known), sm: undefined, report: undefined, hunt: undefined, units: w.units.map(scrub), orders: { A: {}, D: {} }, pending: [], intel: { A: {}, D: {} }, seen: undefined, visible: { A: ids('D'), D: ids('A') } };
 }
 
 /** Drop log lines that name a unit the reader has not seen. */
@@ -65,7 +66,7 @@ export function redactLog(log: string[], hidden: Set<string>): string[] {
 const u = (w: WBattle, id: string) => w.units.find((x) => x.id === id)!;
 /** An enemy unit as seen from outside: no orders, path, reload or ambush state. */
 function scrub(x: WUnit): WUnit {
-  return { ...x, order: { k: 'hold' }, path: undefined, pathKey: undefined, cd: 0, ambush: false, msl: undefined, lock: undefined, post: undefined, moving: x.moving, supp: Math.round(x.supp * 2) / 2 };
+  return { ...x, order: { k: 'hold' }, path: undefined, pathKey: undefined, cd: 0, ambush: false, msl: undefined, mag: undefined, mcd: undefined, lock: undefined, post: undefined, moving: x.moving, supp: Math.round(x.supp * 2) / 2 };
 }
 
 /** How a unit moves at step `t` of the replayed round. Battles kept from before it was noted: judged by its way. */

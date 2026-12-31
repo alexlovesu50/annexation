@@ -7,7 +7,9 @@ import {
   MAX_ROUNDS, active, bearing, concealment, createWego, fieldOf, fieldSize, homeEdge, runRound, setOrders, stat, survivors,
   type Order, type WBattle, type WInput, type WSide, type WUnit,
 } from './sim';
-import { LOAD, payload } from './stats';
+import { ARMS, ASM, LOAD, MINE, WORTH, payload, type Tier } from './stats';
+import { stock } from './naval';
+import { has } from '../tech';
 import { planSky } from './sky';
 
 export interface Tactics {
@@ -92,13 +94,32 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
     }
     return best;
   };
+  // ships off the coast: cruise missiles at the best protected unit known, or at the thickest group
+  const ashore = (u: WUnit): Order | null => {
+    if (isSea(b.tile) || !ARMS[u.type]) return null;
+    const m = stock(u), e = known.filter((q) => !stat(q.u).naval && !friendNear(q.x, q.y, 250)).sort((p, q) => (WORTH[q.u.type] ?? 0) * q.u.str - (WORTH[p.u.type] ?? 0) * p.u.str || (p.id < q.id ? -1 : 1))[0];
+    if (m?.cruise && e && u.state === 'ok') return { k: 'cruise', at: [Math.round(e.x), Math.round(e.y)], id: e.id };
+    return stat(u).indirect ? null : { k: 'hold' };
+  };
   const support = (u: WUnit, to: [number, number]): Order => (d2(u, to[0], to[1]) > 300 ? { k: 'move', to, speed: 'normal' } : { k: 'hold' });
 
   // ---- at sea: no cover to use, so it is all about range - close to where our guns outreach theirs and hold there ----
   if (isSea(b.tile)) {
+    // when the other side shoots pairs of missiles down, everybody's at once at the ship worth most: more than it can stop
+    const stopped = b.events.filter((e) => e.k === 'stop' && e.n && b.units.some((u) => u.id === e.b && u.side === side)).length;
+    const packs = mine.filter((u) => u.state === 'ok' && (stock(u)?.asm ?? 0) > 0 && !stat(u).sub), prize = known.filter((e) => stat(e.u).naval && !stat(e.u).sub && b.visible[side].includes(e.id))
+      .sort((p, q) => (WORTH[q.u.type] ?? 0) * q.u.str - (WORTH[p.u.type] ?? 0) * p.u.str || (p.id < q.id ? -1 : 1))[0];
+    const all = prize && stopped > 1 && T.agg >= 0.5 && packs.reduce((q, u) => q + stock(u)!.asm!, 0) >= 4 && packs.every((u) => d2(u, prize.x, prize.y) < ASM.range);
+    // mines across the way the enemy comes
+    const layer = side === 'D' && b.round === 1 ? mine.find((u) => u.state === 'ok' && (stock(u)?.mine ?? 0) > 0) : undefined;
     const aim: [number, number] = groups.length ? [groups[0].x, groups[0].y] : side === 'A' ? b.objective : [S / 2, S / 2];
     for (const u of mine) {
       const st = stat(u), w = st.weapon, e = nearest(u);
+      if (all && packs.includes(u)) { out[u.id] = { k: 'salvo', id: prize.id }; continue; }
+      if (u === layer) {
+        const q = e ?? { x: u.x * 2 - backOff(u.x, u.y, 1500)[0], y: u.y * 2 - backOff(u.x, u.y, 1500)[1] }, d = Math.max(1, d2(u, q.x, q.y)), k = Math.min(MINE.reach, d * 0.6) / d;
+        out[u.id] = { k: 'mine', at: [Math.round(u.x + (q.x - u.x) * k), Math.round(u.y + (q.y - u.y) * k)] }; continue;
+      }
       if (!w) { out[u.id] = support(u, backOff(cx, cy, 1500)); continue; } // carriers and transports keep behind the line
       if (e) {
         const d = d2(u, e.x, e.y), theirs = stat(e.u).weapon, reach = w.atRange ?? w.range, their = theirs ? theirs.atRange ?? theirs.range : 0;
@@ -125,7 +146,8 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
     const preparing = !!obj && arty.length > 0 && b.round <= 1 + T.patience + (b.intel[side] ? 0 : 0) && dObj < 3500 && T.agg < 0.9;
     let smoked = false;
     mine.forEach((u, i) => {
-      const st = stat(u);
+      const st = stat(u), sea = ashore(u);
+      if (sea) { out[u.id] = sea; return; }
       if (st.indirect) {
         // with nothing seen yet, shell the likeliest defensive position near the objective
         const guess = !obj && b.round >= 2 && T.agg >= 0.5 ? coverNear(f, aim[0], aim[1], 10) : undefined;
@@ -171,7 +193,8 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
   const threat = groups.length ? groups.reduce((a, g) => (g.str > a.str ? g : a)) : undefined;
   const entryBearing = { N: 0, E: 90, S: 180, W: 270 }[homeEdge(f, 'A')];
   for (const u of mine) {
-    const st = stat(u), e = nearest(u);
+    const st = stat(u), e = nearest(u), sea = ashore(u);
+    if (sea) { out[u.id] = sea; continue; }
     if (st.indirect) { const at = artyAim(u); out[u.id] = at ? { k: 'fire', at } : { k: 'dig' }; continue; }
     if (!st.weapon) { out[u.id] = st.aura ? support(u, backOff(cx, cy, 300)) : { k: 'dig' }; continue; }
     // get into cover before contact
@@ -221,7 +244,9 @@ export function wegoInput(s: GameState, b: Battle, seed: number, vis = 1): WInpu
   const ids = [...(b.force[b.attacker] ?? []), ...(b.force[b.defender] ?? [])];
   // an aircraft carrier in the next sea is the headquarters of its own side, general or not
   const flag = (o: string) => Object.values(s.units).some((u) => u.type === 'carrier' && u.owner === o && !u.battle && TILES[b.tile].neighbors.includes(u.tile));
+  const sm = (o: string): Tier => { const p = s.players?.find((x) => x.id === o); return !p ? 0 : has(p, 'sm6') ? 2 : has(p, 'sm2') ? 1 : 0; };
   return {
+    sm: { A: sm(b.attacker), D: sm(b.defender) },
     tile: b.tile, from: attackOrigin(s, b), cities: Object.values(s.tiles[b.tile].cities).reduce((a, x) => a + x, 0),
     seed, vis, ...(b.domain === 'air' ? { sky: true } : {}), attacker: b.attacker, defender: b.defender, flagship: [...(flag(b.attacker) ? ['A' as const] : []), ...(flag(b.defender) ? ['D' as const] : [])],
     // aircraft that flew in this turn arrive with what their fuel left room for; those based here are fully armed

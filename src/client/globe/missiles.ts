@@ -5,8 +5,9 @@ import { tint } from './assets';
 import { DARK, OLIVE, Parts, SAND, STEEL, TEAM, type Coat } from './gear';
 import { LAMP } from './lamps';
 
-/** Short, theatre and intercontinental range, one against satellites, and the interceptor of the air defence. */
-export type Shape = 'SRBM' | 'MRBM' | 'ICBM' | 'ASAT' | 'guard';
+/** Short, theatre and intercontinental range, one against satellites, the interceptor of the air defence, and what ships
+ *  fire at ships and at the shore. */
+export type Shape = 'SRBM' | 'MRBM' | 'ICBM' | 'ASAT' | 'guard' | 'skimmer' | 'cruise';
 const SILVER: Coat = [0xc3c8cb, 0.4, 0.55, 'airframe'], WHITE: Coat = [0xd9dbd6, 0.5, 0.2, 'airframe'], FIRE: Coat = [0x4a3a30, LAMP.fire, 1.6, 'paint'], MARK: Coat = [0x333333, LAMP.team, 1.5, 'paint'];
 const TURN = -Math.PI / 2, ROUND = 20;
 
@@ -36,6 +37,15 @@ function build(shape: Shape) {
     const r = 0.046;
     nozzle(-0.45, r); tube(WHITE, -0.45, 0.24, r); collar(DARK, -0.2, 0.012, r * 1.05); collar(DARK, 0.24, 0.012, r * 1.05); marks(0.1, 0.06, r);
     nose(SAND, 0.24, 0.5, r, DARK); fins(STEEL, -0.44, -0.33, r, 0.135, 0.03, 0.07); fins(STEEL, -0.18, 0.02, r, 0.075, -0.05, 0.12, Math.PI / 4);
+    return k.mesh();
+  }
+  if (shape === 'skimmer' || shape === 'cruise') {
+    // a turbojet body on short wings, its air intake under the belly
+    const far = shape === 'cruise', r = far ? 0.05 : 0.062;
+    nozzle(-0.45, r); tube(WHITE, -0.45, 0.3, r); collar(DARK, -0.3, 0.012, r * 1.04); collar(DARK, 0.3, 0.012, r * 1.04); marks(0.16, 0.05, r);
+    nose(far ? SILVER : SAND, 0.3, 0.5, r, DARK); fins(STEEL, -0.43, -0.32, r, 0.12, 0.03, 0.07, Math.PI / 4);
+    if (far) k.box(STEEL, 0.1, 0.01, 0.52, -0.02, 0, 0); else fins(STEEL, -0.12, 0.08, r, 0.15, 0.02, 0.09, Math.PI / 4);
+    k.box(DARK, 0.13, 0.035, 0.05, -0.16, -r, 0);
     return k.mesh();
   }
   if (shape === 'ASAT') {

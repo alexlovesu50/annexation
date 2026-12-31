@@ -12,6 +12,16 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.43 — Weapons of the fleet (2026-12-31)
+- **7.43.0**: Warships fight with everything they carry, not with guns alone. What is left in the magazine lasts for the whole battle.
+  - **Anti-ship missiles** (battleship and cruiser 6, destroyer 4, submarine 2): fired in pairs, once a round, at the enemy ship they hurt most, from up to 11 km; each hits 55% of the time. A new order, *missile salvo*, sends everything left at one ship to swamp its defence, at 38% each.
+  - **Air defence**: cruisers and destroyers shoot at missiles and aircraft by themselves. With SM-2 they reach 6 km (50% a shot against missiles), with SM-6 10 km (65%), as long as their interceptors last (cruiser 12, destroyer 8); without them only a short-range missile (2.5 km, 25%). Fast guns are the last line of every big ship. SM-3 stays what it was: a shield against ballistic missiles on the world map.
+  - **Torpedoes** of submarines and destroyers, **depth charges** within 1.5 km and **anti-submarine rockets** beyond (nearly twice as good as before) take time to arrive.
+  - **Mines** (submarine 2 fields, destroyer 1): laid up to 2.5 km away and seen only by their owner until a ship strikes one.
+  - **Tomahawks** (battleship and cruiser 4, destroyer and submarine 2): two at a time at a place or unit on land, 80% to hit. So cruisers, destroyers and submarines next to a land battle can now support it, as battleships could.
+  - A destroyer's gun now does some harm to other destroyers and lighter ships beyond the reach of its torpedoes.
+  - AI nations use all of this.
+
 ## 7.42 — The charge (2026-12-31)
 - **7.42.0**: Infantry ordered to assault charges over the last stretch.
   - It starts when it sees an enemy within 500 m and ends 150 m from it, where the men stop and fire.

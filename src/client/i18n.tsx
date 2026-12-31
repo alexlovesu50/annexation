@@ -265,6 +265,9 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   // battle log: unit types by name instead of their code
   [/^R(\d+): (\w+) \w+ joins the (attack|defence) in support$/, (_, r, u, x) => `R${r}: ${unitKo(u)} 지원 합류 (${x === 'attack' ? '공격' : '방어'} 측)`],
   [/^R(\d+): (\w+) \w+ (destroyed|routs|left the field|reached the target)$/, (_, r, u, x) => `R${r}: ${unitKo(u)} ${x === 'destroyed' ? '격파' : x === 'routs' ? '패주' : x === 'reached the target' ? '목표 도달' : '전장 이탈'}`],
+  [/^R(\d+): (\w+) \w+ struck a mine$/, (_, r, u) => `R${r}: ${unitKo(u)} 기뢰 접촉`],
+  [/^R(\d+): anti-ship missiles from (\w+) at (\w+) — (?:(\d+) of (\d+) went home|all shot down)$/, (_, r, u, v, h, n) => `R${r}: ${unitKo(u)} 대함 미사일 → ${unitKo(v)}, ${h === undefined ? '모두 요격됨' : `${n}발 중 ${h}발 타격`}`],
+  [/^R(\d+): cruise missiles from (\w+) — (?:(\d+) strength lost at the target|all shot down)$/, (_, r, u, h) => `R${r}: ${unitKo(u)} 토마호크, ${h === undefined ? '모두 요격됨' : `표적 전력 ${h} 손실`}`],
   [/^R(\d+): (\w+) \w+ shot down by (\w+)$/, (_, r, u, g) => `R${r}: ${unitKo(u)} 격추 (${unitKo(g)})`],
   [/^Battle over: the (attacker|defender) withdrew in good order$/, (_, x) => `전투 종료: ${x === 'attacker' ? '공격' : '방어'} 측이 질서 있게 물러났어요`],
   [/^T(\d+)$/, (_, n) => `${n}턴`],
