@@ -1,4 +1,4 @@
-/** The opening: four short scenes over the night side of the Earth, shown once and replayable from the handbook. */
+/** The opening: five short scenes over the night side of the Earth, shown once and replayable from the handbook. */
 import { useEffect, useState } from 'react';
 import type { GameState, Player } from '../../shared/types';
 import { activeHumans } from '../../shared/engine/helpers';

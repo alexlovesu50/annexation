@@ -15,6 +15,7 @@ import { Aides } from './guide/Inauguration';
 import { O } from './guide/office';
 import { HOWTO, SETTING, SETTING_LAND, SETTING_LAND_TEXT, SETTING_TEXT, SETTING_TOUCH, SETTING_TOUCH_NONE, SETTING_TOUCH_TEXT, say } from './guide/say';
 import { keep, useKept } from './guide/state';
+import { MindSettings } from './mind/Mind';
 import { canFeel, setHaptics, useHaptics } from './haptic';
 import { freezeMap } from './globe/pace';
 
@@ -104,6 +105,8 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
             {LANGS.map(([l, name]) => <button key={l} lang={l} className={lang === l ? 'on' : ''} onClick={() => lang !== l && setLang(l)} data-notr>{name}</button>)}
           </Glide>
         </section>
+
+        <MindSettings Switch={Switch} />
 
         {onHelp && (
           <section>

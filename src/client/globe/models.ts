@@ -60,26 +60,42 @@ function drawn(key: string, draw: (c: CanvasRenderingContext2D) => void) {
 }
 const disc = (c: CanvasRenderingContext2D, y: number, r: number, fill: string, line: string, w: number) => { c.beginPath(); c.arc(32, y, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = w; c.stroke(); };
 
-/** `laurel`: the capital of a founding member, between two branches of gold. */
+/** How many cities stand here: a dark plate under a skyline in the nation's colour. Troops are counted on a flag instead (see
+ *  flagBadge), so that the two are told apart by their outline alone. `laurel`: the capital of a founding member. */
 export function badge(n: number | string, color: string, capital = false, laurel = false) {
   return drawn(n + color + capital + laurel, (c) => {
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    if (!capital) { disc(c, 34, 25, '#0b1220', color, 6); c.fillStyle = '#fff'; c.font = '800 32px Inter, sans-serif'; c.fillText(String(n), 32, 36); return; }
-    // the seat of government: the same badge within a fine ring of old gold, a small star set into it
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    if (typeof n === 'string') { disc(c, 34, 25, '#0b1220', color, 6); c.fillStyle = '#fff'; c.font = '800 28px Inter, sans-serif'; c.fillText(n, 32, 36); return; }   // "+3": what found no room
     const gold = c.createLinearGradient(8, 6, 56, 62); gold.addColorStop(0, '#f6e7b8'); gold.addColorStop(0.45, '#c9a254'); gold.addColorStop(0.7, '#a37c35'); gold.addColorStop(1, '#ecd595');
     if (laurel) {
       for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {
         const a = Math.PI / 2 - side * (0.22 + i * 0.36), x = 32 + Math.cos(a) * 26.5, y = 35 + Math.sin(a) * 26.5;
         for (const out of [1, -1]) { c.save(); c.translate(x, y); c.rotate(a - side * (Math.PI / 2 - out * 0.62)); c.beginPath(); c.ellipse(4, 0, 5.4 - i * 0.25, 2.1, 0, 0, Math.PI * 2); c.fillStyle = gold; c.strokeStyle = '#0a0e17'; c.lineWidth = 1.6; c.stroke(); c.fill(); c.restore(); }
       }
-      c.translate(32, 34); c.scale(0.76, 0.76); c.translate(-32, -34);
+      c.translate(32, 35); c.scale(0.72, 0.72); c.translate(-32, -34);
     }
-    c.beginPath(); c.arc(32, 36, 26.6, 0, Math.PI * 2); c.fillStyle = 'rgba(8,11,18,.92)'; c.fill();
-    c.beginPath(); c.arc(32, 36, 25, 0, Math.PI * 2); c.strokeStyle = gold; c.lineWidth = 2.8; c.stroke();
-    disc(c, 36, 19.6, '#0b1220', color, 5);
-    c.fillStyle = '#fbf3dc'; c.font = '700 25px Inter, sans-serif'; c.fillText(String(n), 32, 37.6);
-    const star = (r: number) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.42 : r; c.lineTo(32 + Math.cos(a) * q, 10.5 + Math.sin(a) * q); } c.closePath(); };
-    star(7.4); c.lineJoin = 'round'; c.strokeStyle = '#0a0e17'; c.lineWidth = 4; c.stroke(); c.fillStyle = gold; c.fill();
+    // the skyline: of the capital the middle tower is left out for its star
+    c.beginPath();
+    for (const [x, y, w] of capital ? [[9, 17, 11], [44, 14, 11]] : [[10, 16, 11], [24, 4, 15], [42, 11, 11]]) c.rect(x, y, w, 30 - y);
+    c.strokeStyle = '#0a0e17'; c.lineWidth = 5; c.stroke(); c.fillStyle = color; c.fill();
+    c.beginPath(); c.roundRect(5, 25, 54, 36, 5); c.strokeStyle = '#0a0e17'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#0b1220'; c.fill();
+    c.strokeStyle = capital ? gold : color; c.lineWidth = 4; c.beginPath(); c.roundRect(6, 26, 52, 34, 4); c.stroke();
+    if (capital) { c.strokeStyle = color; c.lineWidth = 2.6; c.beginPath(); c.roundRect(9.6, 29.6, 44.8, 26.8, 2); c.stroke(); }
+    c.fillStyle = capital ? '#fbf3dc' : '#fff'; c.font = `800 ${capital ? 26 : 30}px Inter, sans-serif`; c.fillText(String(n), 32, 44.6);
+    if (!capital) return;
+    c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? 4.2 : 10; c.lineTo(32 + Math.cos(a) * q, 13 + Math.sin(a) * q); } c.closePath();
+    c.strokeStyle = '#0a0e17'; c.lineWidth = 4; c.stroke(); c.fillStyle = gold; c.fill();
+  });
+}
+/** How many units stand here: the colours of the nation on a staff. */
+export function flagBadge(n: number, color: string) {
+  return drawn('flag' + n + color, (c) => {
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(8, 5); c.lineTo(8, 60); c.strokeStyle = '#0a0e17'; c.lineWidth = 9; c.stroke();
+    c.beginPath(); c.moveTo(9, 8); c.lineTo(61, 8); c.lineTo(52, 26); c.lineTo(61, 44); c.lineTo(9, 44); c.closePath();
+    c.strokeStyle = '#0a0e17'; c.lineWidth = 6; c.stroke(); c.fillStyle = color; c.fill(); c.strokeStyle = 'rgba(255,255,255,.92)'; c.lineWidth = 2.2; c.stroke();
+    c.beginPath(); c.moveTo(8, 5); c.lineTo(8, 60); c.strokeStyle = '#f4f1e8'; c.lineWidth = 4; c.stroke();
+    c.font = '800 31px Inter, sans-serif'; c.lineWidth = 6; c.strokeStyle = 'rgba(10,14,23,.9)'; c.strokeText(String(n), 31, 27.4); c.fillStyle = '#fff'; c.fillText(String(n), 31, 27.4);
   });
 }
 

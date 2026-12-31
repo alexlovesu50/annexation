@@ -10,12 +10,13 @@ import { t } from '../i18n';
 import { AIDES } from './aides';
 import { AIM, ANY, O } from './office';
 import { bare, say } from './say';
+import { LetterLine, restLine } from '../mind/Mind';
 import { chapterNow, keep, markGoals, tick, useKept } from './state';
 
 const OPEN = 'annex.elenaOpen';
 export const openBook = () => window.dispatchEvent(new Event('annex:handbook'));
 
-export function ElenaCard({ s, p, go }: { s: GameState; p: Player; go: (g: Go) => void }) {
+export function ElenaCard({ s, p, go, rest = 0 }: { s: GameState; p: Player; go: (g: Go) => void; /** minutes at the game, when a break is due */ rest?: number }) {
   const kept = useKept();
   const [open, setOpen] = useState(() => localStorage.getItem(OPEN) !== '0');
   const [all, setAll] = useState(false);
@@ -40,7 +41,7 @@ export function ElenaCard({ s, p, go }: { s: GameState; p: Player; go: (g: Go) =
   const few = now && !now.done ? 2 : 3, shown = all ? items : items.slice(0, few);   // a lesson and a long report together are too much
   const urgent = (items[0]?.w ?? 0) >= 80;   // people starving or cities falling come before the lesson
   const lesson = now && <ChapterBlock now={now} p={p} go={go} />;
-  const line = items[0]?.text ?? say(T.quiet);
+  const line = rest && !urgent ? restLine(rest) : items[0]?.text ?? say(T.quiet);
   return (
     <div className={'elenacard' + (open ? ' open' : '')} data-notr>
       <button className="ec-head" aria-expanded={open} onClick={toggle}>
@@ -55,6 +56,8 @@ export function ElenaCard({ s, p, go }: { s: GameState; p: Player; go: (g: Go) =
           ? <ul className="ec-items">{shown.map((x, i) => <Line key={x.id} x={shown.slice(0, i).some((y) => y.tip === x.tip) ? { ...x, tip: undefined } : x} go={go} />)}</ul>
           : (!now || now.done) && <p className="ec-quiet">{say(T.quiet)}</p>)}
         {urgent && lesson}
+        {rest > 0 && <p className="ec-rest"><i aria-hidden>🍵</i>{restLine(rest)}</p>}
+        {reports && <LetterLine s={s} p={p} />}
         <div className="ec-foot">
           {items.length > few && <button className="small" onClick={() => setAll(!all)}>{all ? say(S.less) : say(S.more, { n: items.length - few })}</button>}
           {road && <button className="ec-road" onClick={() => go({ tab: 'nation', el: '.section.roads' })}>🏆 {road.text}</button>}

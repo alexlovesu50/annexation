@@ -16,7 +16,7 @@ import { built } from './ready';
 import { breathe, steps } from './steps';
 import { skins } from './skins';
 import { arcPoint, frameAt, lonLatToVec, mapToVec, outlinePoints, pickTile, tileGeoms, tilePoint, tileVec, vecToMap } from './geo';
-import { badge, buildUnit, markBadge, UNIT_LENGTH, type Mark } from './models';
+import { badge, flagBadge, buildUnit, markBadge, UNIT_LENGTH, type Mark } from './models';
 import { realStructure, spinParts } from './assets';
 import type { Gear } from './gear';
 import { buildLandmark, landmarkPlot } from './landmarks';
@@ -250,13 +250,15 @@ export class GlobeScene {
     const key = v.matrixWorld.elements.map((x) => x.toFixed(4)).join() + w + 'x' + h + this.labels.length + '/' + v.projectionMatrix.elements[0].toFixed(3) + v.projectionMatrix.elements[5].toFixed(3);   // the lens changes when the screen is turned or resized
     if (key === this.labelKey) return;
     this.labelKey = key;
+    const far = v.position.length() - 1 > MUSTER;   // from up here one flag for each army says more than the small ones of its parts
+    for (const f of this.flags) f.visible = !far;
     // what stands behind the horizon is not drawn at all
     for (const o of [...this.facilities.children, ...this.units.children, ...this.overhead.children]) {
       const flat = o.userData.flat as number | undefined;
       if (flat === undefined) { o.visible = o.position.dot(v.position) > 0.97; continue; }
       // round signs face the viewer and are never cut by the ground: towards the edge of the globe they draw in, then go
       const r = o.position.length(), away = tmp.copy(v.position).sub(o.position), f = away.dot(o.position) / (r * away.length());
-      o.visible = f > 0.03;
+      o.visible = f > 0.03 && (far || !o.userData.muster);
       o.scale.setScalar(flat * (0.5 + 0.5 * Math.min(1, Math.max(0, f - 0.03) / 0.22)));
     }
     const eye = v.position, p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -588,7 +590,7 @@ export class GlobeScene {
   private *layOut(...[tiles, colors, nukes, plants, view, capitals, pads]: Required<Parameters<GlobeScene['setFacilities']>>) {
     for (const c of [...this.facilities.children]) this.facilities.remove(c);
     const pools = this.pools; this.pools = new Map();
-    this.occupied.clear();
+    this.occupied.clear(); this.towns.clear();
     this.built.clear(); this.under.clear();
     this.labelKey = '';
     this.unitsDirty = true;
@@ -677,6 +679,7 @@ export class GlobeScene {
         obj.userData = { hit, tile: t, reach: r, n: d.n };
         const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position);
         this.facilities.add(obj);
+        if (d.n !== undefined) this.towns.set(t + '|' + owner, { at: g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + 0.002), capital: capitals[t] === owner });
         if (d.n !== undefined) this.sign(badge(d.n, colors[owner] ?? '#888', capitals[t] === owner, view.laurels?.includes(owner)), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit, capitals[t] === owner, view.laurels?.includes(owner));
         const rd = radarOf.get(obj);
         if (rd) {
@@ -702,7 +705,7 @@ export class GlobeScene {
   }
   /** A count that keeps a readable size on screen at any zoom. */
   private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit, capital = false, laurel = false) {
-    b.material = cityBadgeMat(b.material); b.scale.setScalar(capital ? (laurel ? 0.049 : 0.038) : 0.026); if (capital) b.renderOrder = 11; b.position.copy(at);
+    b.material = cityBadgeMat(b.material); b.scale.setScalar(capital ? (laurel ? 0.049 : 0.037) : 0.029); if (capital) b.renderOrder = 11; b.position.copy(at);
     b.userData = { hit, tile, reach: 0.001, flat: b.scale.x }; this.facilities.add(b);
   }
 
@@ -720,6 +723,8 @@ export class GlobeScene {
     this.labelKey = '';
   }
 
+  private flags: THREE.Sprite[] = [];                 // the counts of single kinds of unit
+  private towns = new Map<string, { at: THREE.Vector3; capital: boolean }>();   // "tile|owner": where the plate of its cities stands
   private unitsKey = '';
   private gear: Record<string, Gear | undefined> = {};
   private folk: Record<string, Folk> = {};
@@ -737,7 +742,7 @@ export class GlobeScene {
     for (const l of this.guns) this.looks.set(l.key, l.joints.facing(new THREE.Vector3())); this.guns = [];
     for (const c of [...this.units.children]) this.units.remove(c);
     for (const m of this.movers) this.units.add(m.obj);   // still on their way
-    this.flyers = []; this.bobbers = []; this.afloat = []; this.put.clear(); this.garrison.resettle();
+    this.flags = []; this.flyers = []; this.bobbers = []; this.afloat = []; this.put.clear(); this.garrison.resettle();
     const byTile = new Map<number, Map<string, number>>();
     const where = new Map<string, { u: number; v: number; fx: number; fy: number; n: number }>();
     for (const u of Object.values(this.lastUnits)) {
@@ -819,6 +824,7 @@ export class GlobeScene {
         obj.userData = { tile: t, reach: u.half * size };
         this.units.add(obj);
       });
+      this.muster(t, list, g.at(put[0].x, put[0].y, 1.004));
     }
     for (const m of this.movers) if (UNITS[m.type].domain === 'sea' && m.type !== 'submarine') this.afloat.push(m.obj);
     this.looks.clear(); this.turning = [...this.guns]; this.garrison.settled(); this.reflect();
@@ -843,12 +849,22 @@ export class GlobeScene {
     if (UNITS[type].domain === 'land') { const l = poolOfLight(this.colors[owner] ?? '#888', MODEL * k * UNIT_LENGTH[type] * 0.8); l.position.y = MODEL * 0.01; lie.add(l); }
     if (UNITS[type].domain === 'sea') m.position.y = MODEL * k * (type === 'submarine' ? -0.16 : -0.025);   // in the water, not on it
     if (n > 1) {
-      const b = badge(n, this.colors[owner] ?? '#888');
-      b.scale.setScalar(UNIT_SIZE * 0.85 * k);
+      const b = flagBadge(n, this.colors[owner] ?? '#888');
+      b.scale.setScalar(UNIT_SIZE * 0.95 * k);
       b.position.set(MODEL * (type === 'infantry' ? 0.5 : 0.3) * k * UNIT_LENGTH[type], MODEL * 0.7 * k, 0);
-      g.add(b);
+      g.add(b); this.flags.push(b);
     }
     return g;
+  }
+
+  /** Seen from far off: every army as one flag with the number of its units, beside the plate of its city or where it stands. */
+  private muster(t: number, list: { owner: string; n: number }[], at: THREE.Vector3) {
+    [...new Set(list.map((u) => u.owner))].forEach((owner, i) => {
+      const town = this.towns.get(t + '|' + owner), b = flagBadge(list.reduce((n, u) => n + (u.owner === owner ? u.n : 0), 0), this.colors[owner] ?? '#888');
+      b.material = cityBadgeMat(b.material); b.scale.setScalar(0.024); b.position.copy(town?.at ?? at); b.renderOrder = 11;
+      if (town) b.center.set(town.capital ? -0.72 : -0.5, 0.72); else { b.center.set(0.5 - i * 0.9, 0.5); b.renderOrder = 9; }   // an army in the field never hides a city
+      b.userData = { tile: t, reach: 0.001, flat: b.scale.x, muster: true }; this.units.add(b);
+    });
   }
 
   /** Animate groups of units travelling between tiles. */
@@ -1234,6 +1250,8 @@ function cityBadgeMat(m: THREE.SpriteMaterial) {
   return c;
 }
 
+/** Height above the ground from which the small flags of single units can no longer be read. */
+const MUSTER = 0.42;
 /** How high a howitzer that has an enemy holds its barrel. */
 const HIGH = 0.6;
 const overLand = (p: THREE.Vector3) => p.length() - 1 - rise(p);

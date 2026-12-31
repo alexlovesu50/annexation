@@ -13,6 +13,7 @@ import { getLang, t as tr } from '../i18n';
 import { TabRow } from '../motion';
 import { storyOf } from '../Newspaper';
 import { sectionOf } from '../newsText';
+import { Remains } from '../mind/Mind';
 import { leaveRoom } from '../net';
 import { Carved, Slab, Stone } from '../stone/Stone';
 import { Icon, type IconName } from '../ui-icons';
@@ -126,6 +127,7 @@ function Result({ s, me, look }: { s: GameState; me: string; look: (turn: number
         {w && <dl className="fin-stats">{stats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
         <div className="fin-acts">{(s.chron?.length ?? 0) > 1 && <Stone black onClick={() => look(null)}>{say(T.tabs.recap)}</Stone>}<Stone ruby onClick={leaveRoom}>{say(T.home)}</Stone></div>
       </section>
+      <Remains s={s} me={me} />
       <section className="fin-sec">
         <h2>{say(T.leaders)}</h2>
         <div className="fin-leaders">

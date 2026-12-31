@@ -71,6 +71,7 @@ import { markSeen, wasSeen } from './seen';
 import { NameBadges } from './end/badges';
 import { TUTORIALS, Tutorial, muteTips, playedBefore, replayTutorial, type TutId } from './tutorial';
 import { ElenaCard } from './guide/ElenaCard';
+import { useSitting } from './mind/Mind';
 import { OustedCard } from './guide/Ousted';
 import { ExileCard, GiveBack } from './guide/Exile';
 import { exileDeciding } from '../shared/engine/exile';
@@ -138,6 +139,7 @@ const Handbook = lazy(() => import('./guide/Handbook').then((m) => ({ default: m
 export const prepare = () => { if (localStorage.getItem('annex.view') !== 'flat') warmUp(); };
 export function Game({ s, me }: { s: GameState; me: string }) {
   const p = s.players.find((x) => x.id === me)!;
+  const rest = useSitting(s, p);
   setPriceLevel((p?.fin?.priceLevel ?? 1) * (p ? rushOf(p) : 1));
   const [sel, setSel] = useState<number | null>(null);
   const [ctlOpen, setCtlOpen] = useState(false);   // map options menu (top left of the map)
@@ -534,7 +536,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
             {tab !== 'command' && tab !== 'chat' && <NewsDots key={'w' + tab} box={bodyRef} news={news.filter((x) => x.tab === tab)} open={openNews} />}
             {tab === 'command' && (
               <>
-                {sel === null && (exiled ? <ExileCard s={s} p={p} /> : p.ousted ? <OustedCard s={s} p={p} /> : <ElenaCard s={shown} p={p} go={goFor} />)}
+                {sel === null && (exiled ? <ExileCard s={s} p={p} /> : p.ousted ? <OustedCard s={s} p={p} /> : <ElenaCard s={shown} p={p} go={goFor} rest={rest} />)}
                 {sel === null && <CrisisCards s={s} p={p} />}
                 {/* a fallen nation, or one out of its leader's hands, sees a territory as in a step in which nothing can be bought or moved */}
                 {sel !== null && <TilePanel s={p.alive && !p.ousted ? s : { ...s, phase: 'mil_combat' }} p={p} tile={sel} hit={hit?.tile === sel ? hit : null} selUnits={selUnits} setSelUnits={setSelUnits} raid={raid} setRaid={setRaid} setAim={setAim} onClose={() => { setSel(null); setPendingDest(null); }} />}

@@ -283,11 +283,13 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
             </g>);
           if (owners.length) {
             owners.forEach(([o, n], i) => items.push(
-              <g key={'c' + o} transform={`translate(${t.x - 6 + i * 11},${t.y - 5})`}>
-                {/* a little skyline in the nation's colour, taller with more cities, and the count */}
-                <path d={skyline(n)} fill={colors[o]} stroke="#0b1220" strokeWidth={0.5} />
-                <circle cx={4.5} cy={-5} r={3.6} fill="#0b1220" stroke={colors[o]} strokeWidth={0.9} />
-                <text x={4.5} y={-2.9} fontSize={5} textAnchor="middle" fill="#fff" fontWeight={800}>{n}</text>
+              <g key={'c' + o} transform={`translate(${t.x - (owners.length - 1) * 6.5 + i * 13},${t.y - 3})`}>
+                {/* the plate of a city, as on the globe: its number under a skyline in the nation's colour */}
+                <path d={SKYLINE} fill="#0b1220" stroke="#0b1220" strokeWidth={2} strokeLinejoin="round" />
+                <path d={SKYLINE} style={{ fill: `color-mix(in srgb, ${colors[o]} 62%, #fff)` }} />
+                <rect x={-5.2} y={-5.6} width={10.4} height={7} rx={1} fill="#0b1220" stroke="#0b1220" strokeWidth={2.2} />
+                <rect x={-5.2} y={-5.6} width={10.4} height={7} rx={1} fill="#0b1220" stroke={colors[o]} strokeWidth={0.9} />
+                <text y={0} fontSize={5.6} textAnchor="middle" fill="#fff" fontWeight={800}>{n}</text>
               </g>));
           }
           const res: [string, number, string, string][] = [];
@@ -297,7 +299,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
           if (ts.enrichment) res.push(['U', ts.enrichment, '#facc15', '#111']);
           for (const pl of plants[t.id] ?? []) res.push([pl.kind === 'thermal' ? '🏭' : pl.kind === 'nuclear' ? '☢' : '🌬', 1, colors[pl.owner] ?? '#888', '#fff']);
           res.forEach(([l, n, bg, fg], i) => items.push(
-            <g key={'r' + l + i} transform={`translate(${t.x - (res.length - 1) * 5 + i * 10},${t.y - (owners.length ? 15 : 6)})`}>
+            <g key={'r' + l + i} transform={`translate(${t.x - (res.length - 1) * 5 + i * 10},${t.y - (owners.length ? 19 : 6)})`}>
               <rect x={-4.6} y={-4} width={9.2} height={8} rx={2} fill={bg} stroke="#000" strokeWidth={0.5} />
               <text y={2.6} fontSize={6.2} textAnchor="middle" fill={fg} fontWeight={800}>{l}{n > 1 ? n : ''}</text>
             </g>));
@@ -318,8 +320,10 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
                   <rect width={S} height={S} rx={2.2} fill={colors[o]} stroke="#f8fafc" strokeWidth={0.7} />
                   <use href={`#u-${type}`} x={1} y={1} width={S - 2} height={S - 2} />
                   {n > 1 && <g transform={`translate(${S - 1},${S - 1})`}>
-                    <circle r={3.3} fill="#0b1220" stroke={colors[o]} strokeWidth={0.6} />
-                    <text y={1.9} fontSize={4.8} textAnchor="middle" fill="#fff" fontWeight={800}>{n}</text>
+                    {/* a flag, where cities have a plate under a skyline */}
+                    <path d="M-4.4 4.6V-3.6H5L3.4 -.2 5 3.2H-3.6V4.6Z" fill={colors[o]} stroke="#0b1220" strokeWidth={1.8} strokeLinejoin="round" />
+                    <path d="M-4.4 4.6V-3.6H5L3.4 -.2 5 3.2H-3.6V4.6Z" fill={colors[o]} stroke="#fff" strokeWidth={0.55} strokeLinejoin="round" />
+                    <text y={1.7} fontSize={5} textAnchor="middle" fill="#fff" stroke="#0b1220" strokeWidth={1.1} paintOrder="stroke" fontWeight={800}>{n}</text>
                   </g>}
                   <title>{`${n}× ${UNITS[type as UnitType].name}`}</title>
                 </g>);
@@ -343,9 +347,5 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
   );
 }
 
-/** Skyline silhouette standing on y=4, about 9 wide: more and taller blocks with more cities. */
-function skyline(n: number) {
-  const h = (k: number) => Math.min(13, 3 + n * 0.55) * [0.55, 0.85, 1, 0.7, 0.5][k];
-  const xs = [-4.5, -2.7, -0.9, 0.9, 2.7];
-  return xs.map((x, k) => `M${x} 4V${(4 - h(k)).toFixed(1)}h1.8V4Z`).join('');
-}
+/** Three towers standing on the plate of a city (globe/models.ts: badge). */
+const SKYLINE = 'M-4.4 -5V-7.8H-2.2V-5ZM-1.5 -5V-9.9H1.5V-5ZM2.2 -5V-8.6H4.4V-5Z';

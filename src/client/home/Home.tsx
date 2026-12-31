@@ -13,6 +13,7 @@ import { InstallLink, InstallPanel, InstallRow, invitation, standalone } from '.
 import { Emblem } from '../Intro';
 import { Skeleton } from '../motion';
 import { createRoom, forgetGame, joinRoom, peekGames, resumeGame, savedGames, type GameStatus, type SavedGame } from '../net';
+import { Today } from '../mind/Mind';
 import { PrivacyLink } from '../Safety';
 import { SettingsButton } from '../SettingsPanel';
 import { Stone } from '../stone/Stone';
@@ -41,6 +42,7 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
       <div className="home-tools"><LangToggle /><SettingsButton stone /></div>
       <main className={'home-main' + (going.length ? '' : ' none')} data-notr>
         <p className="home-say">{say(O.homeText)}</p>
+        <Today />
         {going.length > 0 && (
           <section className="rooms" aria-label={say(H.rooms)}>
             <h2>{say(H.rooms)}<span>{going.length}</span></h2>
