@@ -28,7 +28,8 @@ import { holdCount, holdName, holdingsAt, matches, type Hit } from '../holdings'
 const key = (s?: Set<number>) => (s ? [...s].sort((a, b) => a - b).join(',') : '');
 
 /** The globe. If the browser takes its 3D context away for good it is built again, looking at the same place. */
-export function GlobeView(props: MapProps) {
+/** `stage`: whoever films it takes the camera, once the first picture is ready. */
+export function GlobeView(props: MapProps & { stage?: (g: GlobeScene) => void }) {
   const [gen, setGen] = useState(0);
   const eye = useRef<[number, number, number] | null>(null);
   if (!useWarm()) return <Opening />;
@@ -37,7 +38,7 @@ export function GlobeView(props: MapProps) {
 
 const Opening = () => <div className="gameload onmap"><span className="spin" /> {'Loading the map…'}</div>;
 
-function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover, eye, tries, rebuild }: MapProps & { eye: { current: [number, number, number] | null }; tries: number; rebuild: () => void }) {
+function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, onHover, eye, tries, rebuild, stage }: MapProps & { stage?: (g: GlobeScene) => void; eye: { current: [number, number, number] | null }; tries: number; rebuild: () => void }) {
   const [open, setOpen] = useState(false);   // the first picture is ready
   const [satModel, setSatModel] = useState(had.structures);
   const [structModels, setStructModels] = useState(had.structures);   // rebuild facilities once their models have loaded   // redraw satellites once their model has loaded
@@ -61,7 +62,7 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     g.onRepaint = () => setPaint((n) => n + 1);
     g.onDead = rebuild;
     g.setEarth(had.earth);
-    g.open().then(() => { if (scene.current === g) setOpen(true); });
+    g.open().then(() => { if (scene.current === g) { setOpen(true); stage?.(g); } });
     if (import.meta.env.DEV) (window as unknown as { __globe: GlobeScene }).__globe = g; // debugging hook
     return () => { eye.current = g.camera.position.toArray(); g.dispose(); scene.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

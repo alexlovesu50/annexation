@@ -1,6 +1,6 @@
 // The first thing somebody new sees: an account, then a face. Without one a game lives on this device only and no record
 // is kept. Who is signed in never sees it again; a guest is asked once on each device.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { login, register, useAccount } from '../account';
 import { say, type M } from '../guide/say';
 import { t } from '../i18n';
@@ -25,7 +25,7 @@ const W = {
   later: ['You can change all of it later in your profile.', '프로필에서 언제든 바꿀 수 있어요.', 'Всё это можно изменить позже в профиле.', '以后可在个人资料中随时更改。'], start: ['Done', '완료', 'Готово', '完成'],
 } satisfies Record<string, M>;
 
-export function Welcome({ done }: { done: () => void }) {
+export function Welcome({ done, above }: { done: () => void; above?: ReactNode }) {
   const [step, setStep] = useState<'account' | 'me'>('account'), [kind, setKind] = useState<'fresh' | 'back'>('fresh');
   const [id, setId] = useState(''), [pw, setPw] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const [name, setName] = useState(() => localStorage.getItem('annexation-name') ?? '');
@@ -58,6 +58,7 @@ export function Welcome({ done }: { done: () => void }) {
   );
   return (
     <main className="home-main hello" data-notr>
+      {above}
       <form className="col" onSubmit={(e) => { e.preventDefault(); void enter(); }}>
         <Glide className="seg">{(['fresh', 'back'] as const).map((k) => <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => { setKind(k); setErr(''); }}>{say(W[k])}</button>)}</Glide>
         <p>{say(kind === 'fresh' ? W.why : W.hello)}{kind === 'fresh' && games > 0 && <> {say(W.moved, { n: games })}</>}</p>

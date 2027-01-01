@@ -188,7 +188,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
   const [sel, setSel] = useState<string[]>([]);
   const [mode, setMode] = useState<Mode>(null);
   const [gen, setGen] = useState(0);   // the battlefield is built again if the 3D context is lost for good
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useState(film?.speed ?? 1);
   const [pbUi, setPbUi] = useState<{ playing: boolean; step: number }>({ playing: false, step: STEPS });
   const shown = useRef(false);
   useEffect(() => { onPlaying?.(pbUi.playing); if (shown.current && !pbUi.playing) film?.ended(); shown.current = pbUi.playing; }, [pbUi.playing]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -235,6 +235,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     const el = host.current!;
     const fs = createFieldScene(el, field, cond, () => setGen((n) => n + 1));
     const { scene, toWorld } = fs;
+    film?.see?.(fs);
     const unitsG = new THREE.Group(), ordersG = new THREE.Group(), fxG = new THREE.Group(), ghostsG = new THREE.Group();
     ordersG.userData.unmirrored = ghostsG.userData.unmirrored = true;   // orders and plans are not in the world
     fs.atmo.fires = fxG; fxG.userData.glows = true;   // fire, flashes and tracers light the air round them
@@ -267,7 +268,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95, depthWrite: false }));
       ring.position.y = 0.01; ring.visible = false;
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, toneMapped: false }));
-      label.scale.set(0.1, 0.025, 1); label.position.y = 0.3; label.renderOrder = 5;   // constant size on screen, over the woods
+      label.scale.set(0.1, 0.025, 1); label.position.y = 0.3; label.renderOrder = 5; label.visible = !film?.see;   // constant size on screen, over the woods
       const lie = new THREE.Group(); lie.add(model, ring);   // tips with the ground
       g.add(lie, label);
       unitsG.add(g);
@@ -295,7 +296,8 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     };
 
     // ---- effects ----
-    const { glow, puff, tracer, ring, tag, step, add } = fieldFx(toWorld, fxG);
+    const fx = fieldFx(toWorld, fxG), { glow, puff, tracer, step, add } = fx;
+    const bare = !!film?.see, ring: typeof fx.ring = bare ? () => {} : fx.ring, tag: typeof fx.tag = bare ? () => {} : fx.tag;   // in the trailer no signs hang over the field
     const UP = new THREE.Vector3(0, 1, 0), vapour = new Vapour(() => fs.atmo.daylight(), () => scene.fog); scene.add(vapour.mesh); const wet = TILES[b.tile].kind === 'sea'; fs.atmo.smoke = vapour;
     /** The unit that was hit jolts sideways for a moment. */
     const jolt = (id?: string) => {

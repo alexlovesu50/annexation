@@ -20,10 +20,12 @@ import { Stone } from '../stone/Stone';
 import { Icon, type IconName } from '../ui-icons';
 import { Earth } from './Earth';
 import { Profile, Rec } from './Profile';
+import { T } from '../trailer/text';
 import { Welcome, isGuest } from './Welcome';
 import { H, PANELS, type PanelId } from './text';
 
 const Handbook = lazy(() => import('../guide/Handbook').then((m) => ({ default: m.Handbook })));
+const Trailer = lazy(() => import('../trailer/Trailer').then((m) => ({ default: m.Trailer })));
 const DOORS: [PanelId, IconName][] = [['me', 'people'], ['past', 'trophy'], ['learn', 'book']];
 
 export function Home({ begin }: { begin: (f: Flow) => void }) {
@@ -33,6 +35,10 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
   // the /install address leads straight to the install panel
   const [open, setOpen] = useState<PanelId | null>(() => (new URLSearchParams(location.search).has('install') && !standalone() ? 'install' : invited ? 'join' : null));
   const close = () => setOpen(null);
+  // the trailer: from the button, or from a link ending in ?trailer
+  const [watching, watch] = useState(() => new URLSearchParams(location.search).has('trailer'));
+  const seen = (start: boolean) => { watch(false); if (location.search.includes('trailer')) history.replaceState(history.state, '', location.pathname); if (start && !hello) { if (fresh) begin({ to: 'create' }); else setOpen('found'); } };
+  const what = <button type="button" className="home-what" onClick={() => watch(true)}><i aria-hidden>▶</i><b>{say(T.what)}</b><small>{say(T.long)}</small></button>;
   // nobody signed in, and not a guest who said so: first an account and a profile
   const account = useAccount(), [met, setMet] = useState(() => !!account || isGuest());
   useEffect(() => { if (!account && !isGuest()) setMet(false); }, [account]);
@@ -42,12 +48,14 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
   return (
     <div className="home">
-      <Earth />
+      {!watching && <Earth />}
+      {watching && <Suspense fallback={<div className="trailer"><div className="tr-sky" /></div>}><Trailer onDone={seen} /></Suspense>}
       <header className="home-top"><Emblem size={34} /><h1 data-notr>ANNEXATION</h1></header>
       <div className="home-tools"><LangToggle /><SettingsButton stone /></div>
-      {hello && <Welcome done={() => setMet(true)} />}
+      {hello && <Welcome done={() => setMet(true)} above={what} />}
       {!hello && <><main className={'home-main' + (going.length ? '' : ' none')} data-notr>
         <p className="home-say">{say(O.homeText)}</p>
+        {fresh && what}
         <Today />
         {going.length > 0 && (
           <section className="rooms" aria-label={say(H.rooms)}>
@@ -64,7 +72,7 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
       <nav className="home-doors" aria-label={say(H.menu)} data-notr>
         {DOORS.map(([id, icon]) => <button key={id} onClick={() => setOpen(id)}><Icon n={icon} size={17} /><span>{say(PANELS[id])}</span></button>)}
       </nav></>}
-      <footer className="home-foot"><InstallLink more={() => setOpen('install')} /><PrivacyLink /><small data-notr>v{__APP_VERSION__}</small></footer>
+      <footer className="home-foot"><InstallLink more={() => setOpen('install')} />{!hello && !fresh && <button type="button" className="linkish" data-notr onClick={() => watch(true)}>{say(T.what)}</button>}<PrivacyLink /><small data-notr>v{__APP_VERSION__}</small></footer>
       {hello ? null : open === 'learn' ? <Suspense fallback={null}><Handbook onClose={close} /></Suspense> : open && (
         <div className="modal-back" onClick={close}>
           <div className="modal homepanel" role="dialog" aria-label={say(PANELS[open])} onClick={(e) => e.stopPropagation()}>

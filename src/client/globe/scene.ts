@@ -173,7 +173,9 @@ export class GlobeScene {
   private lastUnits: Record<string, Unit> = {};
   private colors: Record<string, string> = {};
   private unitsDirty = false;
-  private fly?: { from: THREE.Vector3; to: THREE.Vector3; dist0: number; dist1: number; t: number; dur: number };
+  private fly?: { from: THREE.Vector3; to: THREE.Vector3; dist0: number; dist1: number; t: number; dur: number; soft?: boolean; lean?: [number, number]; turn?: [number, number] };
+  /** How far the camera leans back from straight down at the least, and the way it looks, in radians from north: a film sets them. */
+  private lean = 0; private turned = 0;
   private raf = 0;
   private clock = new THREE.Clock();
   private time = 0;        // seconds of animation shown (stands still while the map is held)
@@ -421,12 +423,12 @@ export class GlobeScene {
     v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far;
     v.updateProjectionMatrix();
     const tilt = Math.max(0, Math.min(1, (1.6 - dist) / 0.5));
-    const ang = tilt * tilt * 0.95;
+    const ang = Math.max(tilt * tilt * 0.95, this.lean);
     const s = cam.position.clone().normalize();          // ground point we look at
     if (ang < 1e-3) { v.position.copy(cam.position); v.quaternion.copy(cam.quaternion); v.updateMatrixWorld(); return; }
     const north = new THREE.Vector3(0, 1, 0).addScaledVector(s, -s.y);
     if (north.lengthSq() < 1e-6) north.set(0, 0, 1);
-    north.normalize();
+    north.normalize(); if (this.turned) north.applyAxisAngle(s, this.turned);
     const h = dist - 1;
     v.position.copy(s).addScaledVector(s, h * Math.cos(ang)).addScaledVector(north, -h * Math.sin(ang) * 1.0);
     v.up.copy(s);
@@ -597,6 +599,13 @@ export class GlobeScene {
     const to = tileVec(t);
     const d0 = this.camera.position.length();
     this.fly = { from: this.camera.position.clone().normalize(), to, dist0: d0, dist1: dist ?? Math.min(d0, 2.1), t: 0, dur: 1.4 };
+  }
+
+  /** For a film: over to a tile without haste, gently off and gently to rest. */
+  glide(t: number, dist: number, secs: number, o: { lean?: number; turn?: number; town?: string; to?: number } = {}) {
+    const town = o.town && this.towns.get(t + '|' + o.town), to = town ? town.at.clone().normalize() : tileVec(t); if (o.to !== undefined) to.add(tileVec(o.to)).normalize();
+    const high = this.camera.aspect < 1 ? 1.3 : 1;   // a phone held upright sees less to the sides
+    this.fly = { from: this.camera.position.clone().normalize(), to, dist0: this.camera.position.length(), dist1: 1 + (dist - 1) * high, t: 0, dur: secs, soft: true, lean: [this.lean, o.lean ?? 0], turn: [this.turned, o.turn ?? 0] };
   }
 
   zoom(f: number) {
@@ -1159,9 +1168,10 @@ export class GlobeScene {
     if (this.fly) {
       const f = this.fly;
       f.t += dt / f.dur;
-      const e = f.t >= 1 ? 1 : 1 - Math.pow(1 - f.t, 3);
+      const e = f.t >= 1 ? 1 : f.soft ? f.t * f.t * (3 - 2 * f.t) : 1 - Math.pow(1 - f.t, 3);
       const p = arcPoint(f.from, f.to, e, 0).setLength(f.dist0 + (f.dist1 - f.dist0) * e);
       this.camera.position.copy(p);
+      if (f.lean && f.turn) { this.lean = f.lean[0] + (f.lean[1] - f.lean[0]) * e; this.turned = f.turn[0] + (f.turn[1] - f.turn[0]) * e; }
       if (f.t >= 1) this.fly = undefined;
     }
     this.drive(dt);
