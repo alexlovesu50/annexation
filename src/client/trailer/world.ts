@@ -3,6 +3,7 @@
 import { addPlayer, createGame } from '../../shared/engine';
 import { addUnit } from '../../shared/engine/helpers';
 import { TILES } from '../../shared/map';
+import { tileVec } from '../globe/geo';
 import type { Battle, GameState, UnitType } from '../../shared/types';
 import { createWego, runRound, type WBattle } from '../../shared/wego/sim';
 import { applyTasks } from '../../shared/wego/tasks';
@@ -10,7 +11,7 @@ import { applyTasks } from '../../shared/wego/tasks';
 export const HOME = 12, RIVAL = 10;
 const FIELD = 29;   // open farmland: a fight among trees cannot be seen
 const MINE = [HOME, 4, 5], THEIRS = [RIVAL, 6, 8, 9];
-export type Step = 'dawn' | 'town' | 'growth' | 'city' | 'army' | 'launch' | 'ruin' | 'mend1' | 'mend2' | 'mend3' | 'mend4' | 'art1' | 'art2' | 'art3' | 'orbit1' | 'orbit2';
+export type Step = 'gone' | 'dawn' | 'town' | 'growth' | 'city' | 'army' | 'launch' | 'ruin' | 'mend1' | 'mend2' | 'mend3' | 'mend4' | 'art1' | 'art2' | 'art3' | 'orbit1' | 'orbit2';
 const CITIES: Partial<Record<Step, number[]>> = { dawn: [2, 0, 0], town: [3, 1, 1], growth: [5, 2, 2] };
 const MEND: Step[] = ['ruin', 'mend1', 'mend2', 'mend3', 'mend4'];
 
@@ -40,9 +41,27 @@ export function makeWorld(names: [string, string]): Record<Step, GameState> {
   const shot = (s: GameState) => { army(s); s.missileEvents = [{ id: 1, from: RIVAL, to: HOME, owner: 'p2', victim: 'p1', kind: 'MRBM', turn: s.turn, result: 'city' }]; };
   const wonders = (n: number) => (s: GameState) => { s.players[0].works = (['opera', 'arch', 'wheel', 'pagoda'] as const).slice(0, n + 1).map((design, i) => ({ id: 'w' + i, kind: 'architecture', design, tile: HOME, title: '', turn: 6 })); };
   const orbit = (n: number) => (s: GameState) => { s.satellites = ([{ id: 's1', owner: 'p1', kind: 'leo', inc: 58, node: -100, phase: 20, launched: 40 }, { id: 's2', owner: 'p1', kind: 'geo', tile: HOME, launched: 40 }, { id: 's3', owner: 'p1', kind: 'meo', inc: 40, node: -60, phase: 60, launched: 40 }] as GameState['satellites'])!.slice(0, n); };
-  const out = { art1: at('art1', wonders(1)), art2: at('art2', wonders(2)), art3: at('art3', wonders(3)), orbit1: at('orbit1', orbit(1)), orbit2: at('orbit2', orbit(3)), dawn: at('dawn'), town: at('town'), growth: at('growth'), city: at('city'), army: at('army', army), launch: at('launch', shot) } as Record<Step, GameState>;
+  const out = { gone: at('gone', (s) => { s.tiles.forEach((t) => { t.cities = {}; t.sources = { grain: 0, iron: 0, oil: 0 }; }); s.players.forEach((p) => { p.capitalTile = null; p.works = []; }); }), art1: at('art1', wonders(1)), art2: at('art2', wonders(2)), art3: at('art3', wonders(3)), orbit1: at('orbit1', orbit(1)), orbit2: at('orbit2', orbit(3)), dawn: at('dawn'), town: at('town'), growth: at('growth'), city: at('city'), army: at('army', army), launch: at('launch', shot) } as Record<Step, GameState>;
   MEND.forEach((k, i) => { out[k] = at(k, (s) => { shot(s); const t = s.turn; s.tiles[HOME].scar = { hurt: 0.875, from: t, hit: t, worst: 0.875 }; s.turn = t + i * 2; if (i === 4) s.tiles[HOME].scar = { hurt: 0, from: t, hit: t, worst: 0.875 }; }); });
   return out;
+}
+
+/** The world before: every country of it with its own frontier, all in one pale tone (a shade apart, so that each keeps its line). */
+export const OLD: (string | null)[] = (() => {
+  const shade = new Map<string, string>();
+  return TILES.map((t) => { if (t.kind !== 'land') return null; const c = t.name.split(' — ')[0]; if (!shade.has(c)) { const n = shade.size; shade.set(c, '#' + [112 + (n % 6), 128 + (Math.floor(n / 6) % 6), 152 + (Math.floor(n / 36) % 6)].map((x) => x.toString(16)).join('')); } return shade.get(c)!; });
+})();
+/** The last night: one missile, the way the next will come ten years later, and then all the others. */
+export const FIRST = { from: RIVAL, to: HOME, wait: 0.5, dur: 2.9 };
+export function volley(n: number) {
+  const land = TILES.filter((t) => t.kind === 'land'), top = tileVec(HOME), near = land.filter((t) => tileVec(t.id).dot(top) > 0.3), list: { from: number; to: number; wait: number; dur: number }[] = [];
+  let r = 41; const pick = () => near[(r = (r * 1103515245 + 12345) % 2147483648) % near.length].id;
+  for (let i = 0; i < 900 && list.length < n; i++) {
+    const from = pick(), to = pick(), far = tileVec(from).angleTo(tileVec(to));
+    if (far < 0.5 || far > 1.7 || list.some((x) => tileVec(x.to).angleTo(tileVec(to)) < 0.22 || tileVec(x.from).angleTo(tileVec(from)) < 0.12)) continue;
+    list.push({ from, to, wait: 0.05 + (list.length / n) * 1.3, dur: 1.3 + far * 0.5 });
+  }
+  return list;
 }
 
 /** A battle fought out by the rules of the game, as the film of one: the second and the third round. */

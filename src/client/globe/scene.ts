@@ -114,6 +114,9 @@ function levelled(g: Ground, sites: Site[], x: number, y: number, h: number) {
   return v.multiplyScalar((top / low) * h);
 }
 
+/** Night (0 to 1), the lights of cities (1: as usual), ash in the air (0 to 1). */
+export interface Mood { night: number; lamps: number; ash: number }
+export const DAY: Mood = { night: 0, lamps: 1, ash: 0 };
 const strip = (o: THREE.Object3D) => o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
 export class GlobeScene {
   renderer: THREE.WebGLRenderer;
@@ -589,7 +592,35 @@ export class GlobeScene {
     return l;
   }
   /** The colour of each territory's frontier (null: none). */
-  setBorders(colors: (string | null)[]) { this.borders.paint(colors); }
+  setBorders(colors: (string | null)[]) { this.frontier = colors; this.borders.paint(this.relics ?? colors); }
+  private frontier: (string | null)[] = []; private relics: (string | null)[] | null = null;
+  // ---------- for a film: the old world, its last night and the long winter ----------
+  /** Frontiers of a world that is no more, drawn in place of today's (null: today's again). */
+  setRelics(colors: (string | null)[] | null) { this.relics = colors; this.borders.paint(colors ?? this.frontier); }
+  private sky3: { now: Mood; from: Mood; to: Mood; t: number; dur: number } | null = null; private pall?: THREE.Mesh; private due: number[] = [];
+  /** How dark it is, how strong the lights of the old cities are and how thick the ash lies, reached in `secs`. */
+  mood(to: Mood, secs: number) {
+    const now = this.sky3?.now ?? { ...DAY }; this.sky3 = { now: secs > 0 ? now : { ...to }, from: { ...now }, to, t: 0, dur: Math.max(0.001, secs) };
+  }
+  private weather(dt: number, dist: number) {
+    const s = this.sky3; if (!s) return;
+    s.t = Math.min(1, s.t + dt / s.dur); const e = s.t * s.t * (3 - 2 * s.t), m = s.now;
+    for (const k of ['night', 'lamps', 'ash'] as const) m[k] = s.from[k] + (s.to[k] - s.from[k]) * e;
+    const d = 1 - m.night; this.key.intensity = 2.5 * d; this.sky.intensity = 1.05 * d; this.rim.intensity = 0.7 * (0.35 + 0.65 * d); this.scene.environmentIntensity = 0.75 * d;
+    for (const g of [this.ground.m, this.ground.near]) g.emissiveIntensity = 0.3 * m.lamps;
+    const c = this.clouds.material as THREE.MeshLambertMaterial; c.color.setScalar(1 + 1.1 * Math.min(1, m.ash)); this.borders.fade(1 - Math.min(1, m.ash * 1.3));
+    if (m.ash > 0) { this.clouds.visible = true; c.opacity = Math.max(c.opacity, 0.95 * m.ash); }
+    if (!this.pall) { this.pall = new THREE.Mesh(new THREE.SphereGeometry(1.012, 64, 40), new THREE.MeshLambertMaterial({ map: ashTexture(), transparent: true, depthWrite: false })); this.pall.raycast = () => {}; this.scene.add(this.pall); }
+    this.pall.rotation.y += dt * 0.02; this.pall.visible = m.ash > 0.01 && dist > 1.05; (this.pall.material as THREE.MeshLambertMaterial).opacity = 0.93 * m.ash;
+    if (s.t >= 1 && s.to === DAY) this.sky3 = null;
+  }
+  /** Missiles that belong to no one in the game, each with its own fireball. */
+  salvo(list: { from: number; to: number; wait: number; dur: number }[]) {
+    this.volley.add(list.map((x, i) => ({ ...x, key: -1 - i, owner: '', victim: '', kind: 'ICBM' as const, turn: 0, result: 'city', nuclear: true, stop: 1, end: x.dur, tries: [] })), { '': '#ffd9b0' });
+    list.forEach((x, i) => this.due.push(window.setTimeout(() => { if (i < (onTouch() ? 4 : 8)) this.nuke(x.to); else { const p = tileVec(x.to, 1.001); this.fx.flash(p, 9, 0xfff0d0); this.fx.explode(p, 2.4); this.fx.shockwave(p, 0.4, 2, 0xe8dcc6, 0.5); } }, (x.wait + x.dur) * 1000)));
+  }
+  /** Back to the world as it is. */
+  calm() { this.due.forEach(clearTimeout); this.due = []; if (this.sky3) { this.volley.dispose(); this.fx.clear(); } if (this.relics) this.setRelics(null); if (this.sky3 && this.sky3.to !== DAY) this.mood(DAY, 0.4); }
   private hoverT: number | null = null;
   setHover(t: number | null) { if (t === this.hoverT) return; this.hoverT = t; this.hoverLine = this.outline(t, this.hoverLine, 0xffffff, 2); }
   private selT: number | null = null;
@@ -603,8 +634,8 @@ export class GlobeScene {
   }
 
   /** For a film: over to a tile without haste, gently off and gently to rest. */
-  glide(t: number, dist: number, secs: number, o: { lean?: number; turn?: number; town?: string; to?: number } = {}) {
-    const town = o.town && this.towns.get(t + '|' + o.town), to = town ? town.at.clone().normalize() : tileVec(t); if (o.to !== undefined) to.add(tileVec(o.to)).normalize();
+  glide(t: number, dist: number, secs: number, o: { lean?: number; turn?: number; town?: string; to?: number[] } = {}) {
+    const town = o.town && this.towns.get(t + '|' + o.town), to = town ? town.at.clone().normalize() : tileVec(t); if (o.to) { o.to.forEach((x) => to.add(tileVec(x))); to.normalize(); }
     const high = this.camera.aspect < 1 ? 1.3 : 1;   // a phone held upright sees less to the sides
     if (secs <= 0) { this.fly = undefined; this.camera.position.copy(to).setLength(1 + (dist - 1) * high); this.camera.lookAt(0, 0, 0); this.lean = o.lean ?? 0; this.turned = o.turn ?? 0; return; }   // a cut: there at once, whatever is being drawn
     this.fly = { from: this.camera.position.clone().normalize(), to, dist0: this.camera.position.length(), dist1: 1 + (dist - 1) * high, t: 0, dur: secs, soft: true, lean: [this.lean, o.lean ?? 0], turn: [this.turned, o.turn ?? 0] };
@@ -1270,6 +1301,7 @@ export class GlobeScene {
     this.clouds.rotation.y += dt * 0.004;
     const haze = Math.min(0.35, Math.max(0, (dist - 1.35) * 0.4));
     this.clouds.visible = haze > 0; (this.clouds.material as THREE.MeshLambertMaterial).opacity = haze;
+    this.weather(dt, dist);
     this.volley.update(this.view.position);
     // the paths of satellites step back while missiles draw theirs
     const clear = !this.volley.busy;
@@ -1292,7 +1324,7 @@ export class GlobeScene {
     this.unwatchContext();
     this.ro.disconnect();
     this.controls.dispose(); this.steer.dispose();
-    this.volley.dispose(); this.garrison.dispose(); this.life.dispose();
+    this.due.forEach(clearTimeout); this.volley.dispose(); this.garrison.dispose(); this.life.dispose();
     this.mirror.dispose(); this.glow.dispose(); this.space.dispose(); this.frost.dispose(); this.fx.dispose();
     this.renderer.dispose();
     // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever
@@ -1355,6 +1387,21 @@ function glowTexture() {
   return glow;
 }
 
+/** The sky of the long winter: dirty snow clouds from pole to pole, drawn out along the wind. */
+function ashTexture() {
+  const W = 1024, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d', KEPT)!; c.fillStyle = '#6f7276'; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 1500; i++) {
+    const y = Math.random() * H, r = 8 + Math.random() * 34, wide = 2.4 / Math.max(0.3, Math.sin((Math.PI * y) / H)), v = Math.random() < 0.5 ? '44,45,49' : '176,180,186', x0 = Math.random() * W;
+    for (const x of [x0 - W, x0, x0 + W]) {
+      c.save(); c.translate(x, y); c.scale(wide, 1); c.rotate((Math.random() - 0.5) * 0.3);
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(${v},0.2)`); g.addColorStop(1, `rgba(${v},0)`); c.fillStyle = g; c.fillRect(-r, -r, 2 * r, 2 * r); c.restore();
+    }
+  }
+  // plain round the poles, where everything runs together
+  for (const [y, to] of [[0, H * 0.17], [H, H * 0.83]]) { const g = c.createLinearGradient(0, y, 0, to); g.addColorStop(0, '#6f7276'); g.addColorStop(0.45, '#6f7276'); g.addColorStop(1, 'rgba(111,114,118,0)'); c.fillStyle = g; c.fillRect(0, Math.min(y, to), W, Math.abs(to - y)); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
+}
 function cloudTexture() {
   const W = 1024, H = 512;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;

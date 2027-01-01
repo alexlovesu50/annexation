@@ -10,10 +10,10 @@ import type { M } from './say';
 // ---------- the opening ----------
 export const STORY: { title: M; text: M }[] = [
   { title: ['The winter the borders fell', '국경이 무너진 겨울', 'Зима, когда пали границы', '国界崩塌的冬天'],
-    text: ['Ten years ago the old alliances broke apart. Lines that had stood on the map for a century were gone in a single winter.',
-      '10년 전, 오래된 동맹들이 무너졌어요. 백 년 동안 지도를 지키던 국경선이 겨울 한 철 만에 사라졌죠.',
-      'Десять лет назад старые союзы распались. Границы, стоявшие сто лет, исчезли за одну зиму.',
-      '十年前，旧日的同盟土崩瓦解。矗立百年的国界线，在一个冬天里荡然无存。'] },
+    text: ['Ten years ago one broken promise came back as missiles. A long winter wiped out borders and nations, and no one remembers who fired first. Much of what we knew is lost, but the surviving cities are turning their lights back on.',
+      '10년 전, 깨진 약속 하나가 미사일이 되어 돌아왔어요. 긴 겨울이 국경과 나라를 지웠고, 누가 먼저 쏘았는지는 아무도 기억하지 못해요. 기술도 많이 잃었지만, 살아남은 도시들이 다시 불을 켜고 있어요.',
+      'Десять лет назад одно нарушенное слово обернулось ракетами. Долгая зима стёрла границы и страны, и никто не помнит, кто выстрелил первым. Многие знания утрачены, но уцелевшие города снова зажигают огни.',
+      '十年前，一个被违背的承诺化作导弹归来。漫长的冬天抹去了国界与国家，没有人记得是谁先开的火。许多技术已经失传，但幸存的城市正重新亮起灯火。'] },
   { title: ['A map nobody owns', '주인 없는 지도', 'Ничья карта', '无主的地图'],
     text: ['Now {n} nations are drawing the map again. Some will do it with armies, some with money, some with songs and rockets. Nobody knows yet whose age this will be.',
       '이제 {n}개 나라가 지도를 다시 그리려고 해요. 누구는 군대로, 누구는 돈으로, 누구는 노래와 로켓으로요. 누구의 시대가 될지는 아직 아무도 몰라요.',

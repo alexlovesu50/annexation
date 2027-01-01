@@ -1,9 +1,11 @@
 // What the trailer says, in the four languages side by side.
 import type { M } from '../guide/say';
 export const T = {
-  what: ['What is this game?', '어떤 게임인가요?', 'Что это за игра?', '这是什么游戏？'], long: ['1 minute', '1분', '1 минута', '1分钟'],
+  what: ['What is this game?', '어떤 게임인가요?', 'Что это за игра?', '这是什么游戏？'], long: ['Just over a minute', '1분 남짓', 'Чуть больше минуты', '一分多钟'],
   me: ['Your nation', '나의 나라', 'Ваша страна', '我的国家'], other: ['Atlas', '아틀라스', 'Атлас', '阿特拉斯'],
-  dawn: ['Ten years ago, the borders fell.', '10년 전, 국경이 무너졌습니다.', 'Десять лет назад рухнули границы.', '十年前，国界崩塌了。'],
+  promise: ['It began with one broken promise.', '시작은 깨진 약속 하나였습니다.', 'Всё началось с одного нарушенного слова.', '一切始于一个被违背的承诺。'],
+  winter: ['That winter, nations and borders were gone.', '그 겨울, 국경도 나라도 사라졌습니다.', 'В ту зиму исчезли и страны, и границы.', '那个冬天，国家与国界都消失了。'],
+  dawn: ['Ten years on, the lights come back.', '10년 뒤, 다시 불이 켜집니다.', 'Спустя десять лет снова зажигаются огни.', '十年后，灯火重新亮起。'],
   land: ['One nation is now yours.', '이제 한 나라를 당신이 맡습니다.', 'Одна страна теперь ваша.', '如今，一个国家交到你手中。'],
   build: ['Raise its cities,', '도시를 세우고', 'Стройте города,', '建起城市，'],
   rate: ['tame prices with the interest rate,', '금리로 물가를 잡고', 'сдерживайте цены ставкой,', '用利率稳住物价，'],
@@ -14,12 +16,12 @@ export const T = {
   spy: ['and steal what you cannot learn.', '모자란 기술은 몰래 빼내세요.', 'и крадите то, чего не знаете.', '学不到的，就去窃取。'],
   news: ['Not every promise is kept.', '모든 약속이 지켜지지는 않습니다.', 'Не каждое слово держат.', '并非每个承诺都会兑现。'],
   war: ['Then it has to be defended.', '그때는 지켜내야 합니다.', 'Тогда придётся защищаться.', '那时，就必须守住它。'],
-  strike: ['One decision can cost a city.', '결정 하나에 도시가 무너지고', 'Одно решение может стоить города.', '一个决定，就可能毁掉一座城市。'],
-  heal: ['And still, the city rises again.', '그래도 도시는 다시 일어섭니다.', 'И всё же город поднимается снова.', '即便如此，城市仍会重新站起。'],
+  strike: ['History repeats itself.', '역사는 반복됩니다.', 'История повторяется.', '历史总在重演。'],
+  heal: ['But the city rises again.', '하지만 도시는 다시 일어섭니다.', 'Но город поднимается снова.', '但城市会再次站起来。'],
   ways: ['There is more than one way to win.', '이기는 길은 하나가 아닙니다.', 'Победить можно по-разному.', '取胜之道，不止一条。'],
   t1: ['We have iron. You have grain. Shall we?', '우리에겐 철이, 그쪽에는 식량이 있군요. 어떻습니까?', 'У нас железо, у вас зерно. Договоримся?', '我们有铁，你们有粮。如何？'],
   t2: ['Agreed. And nobody crosses the border.', '좋습니다. 대신 서로 국경은 넘지 맙시다.', 'Согласны. И границу никто не переходит.', '成交。但谁也不得越过边界。'],
-  end: ['How will your nation be remembered?', '당신의 나라는 어떻게 기억될까요?', 'Какой запомнят вашу страну?', '你的国家将如何被铭记？'],
+  end: ['How will you write it this time?', '이번 역사는, 어떻게 쓰시겠습니까?', 'Какой вы напишете историю на этот раз?', '这一次，历史由你如何书写？'],
   end2: ['Plays in the browser, with friends or AI nations.', '설치 없이 바로, 친구나 AI 나라와 함께.', 'Прямо в браузере, с друзьями или странами ИИ.', '无需安装，与好友或AI国家同玩。'],
   again: ['Watch again', '다시 보기', 'Ещё раз', '再看一遍'],
   // on the desks

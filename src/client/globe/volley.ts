@@ -85,7 +85,7 @@ export class Volley {
       for (const b of [r.main, ...r.tries.map((x) => x.body)]) {
         if (!b.gone) { left = true; continue; }
         // each path stays a moment, then goes out from where it began
-        const k = (now - b.gone) / 2600, end = b === r.main ? e.stop : 1, out = ((now - b.gone) / 1000 - HOLD) / FADE;
+        const k = (now - b.gone) / 2600, end = b === r.main ? e.stop : 1, out = ((now - b.gone) / 1000 - (e.owner ? HOLD : 0.1)) / (e.owner ? FADE : 1.3);
         b.line.material.uniforms.ahead.value = AHEAD * Math.max(0, 1 - (now - b.gone) / 250);   // it goes no further
         b.line.material.uniforms.tail.value = Math.min(1, Math.max(0, out)) * (end + 0.4); if (out < 1) left = true; else b.line.visible = false;
         if (k < 1) { b.trail.set(end, smooth(k)); left = true; } else b.trail.mesh.visible = false;

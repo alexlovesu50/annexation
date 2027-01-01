@@ -83,7 +83,7 @@ export function* banding() {
 export class Borders {
   readonly group = new THREE.Group();
   private bands: THREE.Mesh;
-  private lines: LineSegments2;
+  private lines: LineSegments2; private shore: LineSegments2;
   private key = '';
   constructor() {
     const inner: number[] = [], coast: number[] = [], seen = new Set<string>(), v = new THREE.Vector3();
@@ -97,9 +97,11 @@ export class Borders {
     this.lines = fatLine(inner, 0x0a1018, 1.3, 0.62); this.lines.renderOrder = 1;
     this.bands = new THREE.Mesh(new THREE.BufferGeometry(), onGround(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })));
     this.bands.renderOrder = 0; this.bands.raycast = () => {}; this.bands.frustumCulled = false;
-    const shore = fatLine(coast, 0x0c2430, 1.2, 0.4); shore.renderOrder = -0.5;
+    const shore = (this.shore = fatLine(coast, 0x0c2430, 1.2, 0.4)); shore.renderOrder = -0.5;
     this.group.add(shore, this.bands, this.lines);
   }
+  /** How clearly they are seen, 0 to 1. */
+  fade(k: number) { this.lines.material.opacity = 0.62 * k; this.shore.material.opacity = 0.4 * k; (this.bands.material as THREE.Material).opacity = k; }
   /** One colour per territory (null: nobody's); sides between equal colours get no band. */
   paint(colors: (string | null)[]) {
     const key = colors.join(); if (key === this.key) return; this.key = key;

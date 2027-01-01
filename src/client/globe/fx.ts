@@ -53,5 +53,7 @@ export class Fx {
       r.m.scale.setScalar(r.size * (0.1 + 0.9 * (1 - (1 - f) * (1 - f)))); r.m.material.opacity = r.strong * (1 - f) * Math.min(1, f / 0.1); return true;
     });
   }
+  /** All smoke and fire gone at once. */
+  clear() { this.vapour.clear(); }
   dispose() { this.vapour.dispose(); for (const r of this.rings) r.m.material.dispose(); this.plane.dispose(); }
 }
