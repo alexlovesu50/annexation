@@ -1,9 +1,10 @@
 // Builds a city: streets and water, houses in the local style, the famous buildings of the place, and the owner's
 // colours on it. Shapes are kept and shared between cities of the same style and size.
 import * as THREE from 'three';
-import { coarse } from '../coarse';
+import { coarser } from '../coarse';
+import { atOnce } from '../steps';
 import { onTouch } from '../pace';
-import { CityKit, cityMats, folded, geometryOf, rng, type Lively, type V3 } from './kit';
+import { CityKit, cityMats, folded, geometryOf, rng, shaped, type Lively, type V3 } from './kit';
 import { CIVIC, dress, market } from './civic';
 import { pave, streets } from './streets';
 import { camp, craters, fateOf, garden, heap, jib, mast, ruin, site } from './ruins';
@@ -25,7 +26,9 @@ const BRIDGES = [-0.45, 0.12, 0.62];
 const step = (n: number) => (n <= 6 ? n : n <= 8 ? 8 : n <= 10 ? 10 : 12);
 
 /** `scar`: what the war has left of it, and how the rebuilding goes. */
-export function buildCity(id: StyleId, n: number, capital: boolean, variant: number, scar: TownScar | null = null) {
+export const buildCity = (...a: Parameters<typeof cityWork>) => atOnce(cityWork(...a));
+/** The same in steps. */
+function* cityWork(id: StyleId, n: number, capital: boolean, variant: number, scar: TownScar | null = null) {
   const st: CityStyle = STYLES[id], r = rng(variant * 977 + id.length * 31 + id.charCodeAt(0) * 7 + 5), k = new CityKit(r);
   const R = cityRadius(n), grow = Math.min(1, (n - 1) / 6), q = 0.66 + 0.34 * grow, up = 1 + Math.max(0, n - 6) * 0.055;   // past its natural size a city grows upwards
   const free: { x: number; z: number; r: number }[] = [];
@@ -44,6 +47,7 @@ export function buildCity(id: StyleId, n: number, capital: boolean, variant: num
   // famous buildings first; everything else keeps clear of them
   for (const [s, from, x, z, room] of st.sights) {
     if (n < from) continue;
+    yield;
     // a wide range or an island may stand on the edge; the rest within the walls
     const X = x * R, Z = z * R;
     const from0 = k.mark().b; k.at(X, Z, () => SIGHTS[s](k), 0, q, 0.008);
@@ -69,7 +73,7 @@ export function buildCity(id: StyleId, n: number, capital: boolean, variant: num
   const square = n > 1 ? 0.062 : 0.048, fair = clear(-0.12 * R, st.water === 'bay' ? R * 0.8 - square - 0.03 : R * 0.6, square + 0.008);
   if (fair) k.at(fair.x, fair.z, () => market(k, square), 0, 1, 0.008);
   if (scar && scar.mood !== 'build' && scar.ruin > 0.2) { k.props = k.props.filter((p) => p.kind !== 'stall' && p.kind !== 'crate'); k.crowds = []; }   // nobody sells anything today; it is the first thing to come back
-  CIVIC.forEach((c, i) => { if (n < c.from) return; const a = 2.2 + i * 2.1 + variant, at = clear(Math.sin(a) * R * 0.5, Math.cos(a) * R * 0.45, c.room); if (at) k.at(at.x, at.z, () => c.draw(k), 0, 1, 0.002); });
+  for (const [i, c] of CIVIC.entries()) { if (n < c.from) continue; yield; const a = 2.2 + i * 2.1 + variant, at = clear(Math.sin(a) * R * 0.5, Math.cos(a) * R * 0.45, c.room); if (at) k.at(at.x, at.z, () => c.draw(k), 0, 1, 0.002); }
   // where the houses stand
   const lots: [number, number, number][] = [];
   if (st.lay === 'grid') {
@@ -88,6 +92,7 @@ export function buildCity(id: StyleId, n: number, capital: boolean, variant: num
   const plumes: V3[] = [], cranes: V3[] = [], tall: V3[] = [];
   const dense = 0.8 + 0.2 * grow, nf = 0.42 + 0.58 * grow;
   for (const [x, z, ry] of lots) {
+    yield;
     const d = Math.hypot(x, z);
     if (d > R * 0.98 - 0.012 || inWater(x, z, st.water === 'bay' ? 0.046 : 0.022) || free.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + 0.026)) continue;
     if (st.water === 'river' && Math.abs(z - river(x)) < 0.105 && BRIDGES.some((b) => Math.abs(x - b * R) < 0.047)) continue;   // the way to a bridge
@@ -115,18 +120,20 @@ export function buildCity(id: StyleId, n: number, capital: boolean, variant: num
   const wood = Math.round((st.trees ?? 0) * (10 + 14 * grow));
   if (st.tree) for (let i = 0; i < wood; i++) { const a = i * 2.4 + 0.7, d = Math.max(R + 0.05, R * (1.05 + r() * 0.08)), x = Math.sin(a) * d, z = Math.cos(a) * d; if (!inWater(x, z, 0.012) && !free.some((f) => Math.hypot(f.x - x, f.z - z) < f.r * 0.8)) k.tree(st.tree, x, z, 0.62 + r() * 0.42); }
   // streets: once round the town, and through the middle of it
+  yield;
   const find = streets(Math.max(R * 1.16, R + 0.05), built, (x, z) => inWater(x, z, 0.004) && !(st.water === 'river' && BRIDGES.some((b) => Math.abs(x - b * R) < 0.0085)));
   const O = R + 0.03, mid = AVENUE / 2 + 0.0395 - AVENUE / 2, on = (a: number): [number, number] => [Math.sin(a) * O, Math.cos(a) * O], ring = find.round(O), arc = ring ? null : find.part(O);
   const ways = n < 2 ? [] : st.lay === 'grid' ? [find.across([mid, O], [mid, -O]), find.across([-O, mid], [O, mid])] : [find.across(on(0.5), on(3.6)), n > 3 ? find.across(on(1.9), on(5.1)) : null];
   const over = (x: number, z: number) => { if (st.water !== 'river') return 0; const t = Math.max(0, Math.min(1, (0.066 - Math.abs(z - river(x))) / 0.026)); return 0.0108 * t * t * (3 - 2 * t); };   // up onto a bridge
   const road = [ring, arc, ...ways].flatMap((p) => (p ? [{ p: p.map(([x, z]): V3 => [x, over(x, z), z]), open: p !== ring }] : []));
   for (const [o, { p, open }] of road.entries()) {
+    yield;
     const side = pave(k, p, 0.0102 + o * 0.0002, 1, open), m = p.length;
     for (let i = 0; i < m; i += 7) { const [u, v, x, z, y] = side[i], s = i % 2 ? 1 : -1; if (y > 0.0125) continue; k.prop('lamp', x + u * s * 0.0135, z + v * s * 0.0135, Math.atan2(-u * s, -v * s), 1, 0.009); }
     if (o === 0 && st.tree) for (let i = 3; i < m; i += 5) { const [u, v, x, z, y] = side[i], out = u * x + v * z > 0 ? 1 : -1; if (y < 0.0125 && !inWater(x + u * out * 0.021, z + v * out * 0.021, 0.008)) k.prop(st.tree === 'pine' || st.tree === 'palm' ? st.tree : 'tree', x + u * out * 0.021, z + v * out * 0.021, i, 1.3); }
   }
-  dress(k);
-  return { body: geometryOf(k.body), own: geometryOf(k.own), close: folded(k.close), triangles: (k.body.pos.length + k.own.pos.length) / 9, small: k.close.pos.length / 9, roads: road, props: k.props, crowds: k.crowds, r: R, cranes, plumes: plumes.filter((_, i) => i % Math.max(1, Math.ceil(plumes.length / 6)) === 0) };
+  yield; dress(k); yield;
+  return { body: yield* shaped(k.body), own: yield* shaped(k.own), close: folded(k.close), triangles: (k.body.pos.length + k.own.pos.length) / 9, small: k.close.pos.length / 9, roads: road, props: k.props, crowds: k.crowds, r: R, cranes, plumes: plumes.filter((_, i) => i % Math.max(1, Math.ceil(plumes.length / 6)) === 0) };
 }
 
 /** Shapes of scarred towns: each is seen for a turn or two only, and given back once no town looks like that any more. */
@@ -139,10 +146,10 @@ export function forgetScars() {
 const shapes = new Map<string, ReturnType<typeof buildCity> & { far: [THREE.BufferGeometry, THREE.BufferGeometry] }>();
 const FAR = onTouch() ? 0.6 : 1.1;
 /** A city of `n` in the style of its territory, in the owner's colour. */
-export function cityModel(style: StyleId, n: number, color: string, capital: boolean, seed: number, scar: TownScar | null = null, anim?: Animated) {
+export function* cityModel(style: StyleId, n: number, color: string, capital: boolean, seed: number, scar: TownScar | null = null, anim?: Animated) {
   const m = step(n), v = seed % VARIANTS, key = `${style}|${m}|${capital ? 1 : 0}|${v}` + (scar ? `|${scar.ruin}${scar.mood}` : '');
   let s = shapes.get(key);
-  if (!s) { const b = buildCity(style, m, capital, v, scar); s = { ...b, far: [coarse(b.body, 46), coarse(b.own, 46)] }; shapes.set(key, s); }
+  if (!s) { const b = yield* cityWork(style, m, capital, v, scar); s = { ...b, far: [yield* coarser(b.body, 46), yield* coarser(b.own, 46)] }; shapes.set(key, s); }
   if (scar) inUse.add(key);
   const g = new THREE.Group(), [body, own] = cityMats(color);
   const near = new THREE.Group(), far = new THREE.Group(), lod = new THREE.LOD();

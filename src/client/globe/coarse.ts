@@ -2,9 +2,12 @@
 // become one, and the triangles that vanish with them are left out.
 import * as THREE from 'three';
 import { inside } from './livery';
+import { atOnce } from './steps';
 import { slid } from './skins';
 
-export function coarse(g: THREE.BufferGeometry, cells: number) {
+export const coarse = (g: THREE.BufferGeometry, cells: number) => atOnce(coarser(g, cells));
+/** The same in steps. */
+export function* coarser(g: THREE.BufferGeometry, cells: number): Generator<unknown, THREE.BufferGeometry> {
   g.computeBoundingBox();
   const box = g.boundingBox!, size = box.getSize(new THREE.Vector3()), step = Math.max(size.x, size.y, size.z, 1e-6) / cells;
   const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, cell = new Int32Array(n), at = new Int32Array(n);
@@ -12,6 +15,7 @@ export function coarse(g: THREE.BufferGeometry, cells: number) {
   const skin = g.attributes.skin, band = g.attributes.band, uv = g.attributes.uv;
   const ids = new Map<number, number>(), sum: number[] = [], corners = new Map<string, number>(), src: number[] = [];
   for (let i = 0; i < n; i++) {
+    if (i % 2000 === 1999) yield;
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     const k = (Math.round((x - box.min.x) / step) * 1024 + Math.round((y - box.min.y) / step)) * 1024 + Math.round((z - box.min.z) / step);
     const own = surf && surf.getX(i) > 5.5 ? -1 - i : k;   // identification lamps are kept whole: from afar they matter most
@@ -27,6 +31,7 @@ export function coarse(g: THREE.BufferGeometry, cells: number) {
   for (const gr of groups) {
     const from = index.length, seen = new Set<string>();
     for (let t = gr.start; t < gr.start + gr.count; t += 3) {
+      if (t % 6000 === 5997) yield;
       const [i, j, k] = [0, 1, 2].map((q) => (idx ? idx.getX(t + q) : t + q)), a = cell[i], b = cell[j], c = cell[k];
       if (a === b || b === c || a === c) continue;
       const key = [a, b, c].sort((x, y) => x - y).join() + ':' + at[i];
@@ -36,6 +41,7 @@ export function coarse(g: THREE.BufferGeometry, cells: number) {
     if (g.groups.length) out.addGroup(from, index.length - from, gr.materialIndex);
   }
   for (const [name, attr] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
+    yield;
     const w = attr.itemSize, arr = new Float32Array(src.length * w);
     src.forEach((i, m) => { for (let q = 0; q < w; q++) arr[m * w + q] = name === 'position' ? sum[cell[i] * 4 + q] / sum[cell[i] * 4 + 3] : attr.getComponent(i, q); });
     out.setAttribute(name, new THREE.BufferAttribute(arr, w));

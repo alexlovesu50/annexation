@@ -1,6 +1,6 @@
 /** The desks of the nation as the trailer passes them: the game's own rate slider, treaty, hall, spy orders and front page,
  *  working by themselves. `t`: seconds since the picture came up. */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SignatureInput, GameState } from '../../shared/types';
 import { TREATIES } from '../../shared/engine/worldrules';
 import { TECH_BY_ID, type TechId } from '../../shared/tech';
@@ -11,7 +11,7 @@ import { SignatureView } from '../TreatyPanel';
 import { Lines } from '../charts';
 import { say } from '../guide/say';
 import { t as tr } from '../i18n';
-import { Check, Odo } from '../motion';
+import { Check } from '../motion';
 import { Icon, type IconName } from '../ui-icons';
 import { T } from './text';
 
@@ -31,7 +31,7 @@ export function Rate({ t }: { t: number }) {
 }
 
 export function Speech({ t, color }: { t: number; color: string }) {
-  return <><div className="tr-hall"><Hall share={0.95} color={color} world={false} seed={41} /></div><Figures list={[['people', say(T.approval), t < 1.5 ? 47 : 63]]} unit="%" /></>;
+  return <><div className="tr-hall"><Hall share={0.95} color={color} world={false} seed={41} /></div><Figures list={[['people', say(T.approval), 47, 63]]} unit="%" secs={2.4} /></>;
 }
 
 /** A name written by hand: loops that lean to the right, and a line under them. */
@@ -69,8 +69,22 @@ export function Spy({ s, t }: { s: GameState; t: number }) {
 const LEARNT: TechId[] = ['computing', 'rocketry', 'guidance_control'];
 export const Learnt = ({ t }: { t: number }) => <div className="tr-figures">{LEARNT.map((id, i) => <span key={id} className={t > 0.5 + i * 0.8 ? '' : 'dim'}><Check ok={t > 0.5 + i * 0.8} /><small>{tr(TECH_BY_ID[id].name)}</small></span>)}</div>;
 
-export const Figures = ({ list, unit = '' }: { list: [IconName, string, number][]; unit?: string }) =>
-  <div className="tr-figures">{list.map(([n, name, v]) => <span key={n}><Icon n={n} size={20} />{name && <small>{name}</small>}<b><Odo value={v} />{unit}</b></span>)}</div>;
+/** A figure that climbs in one go, a little in every frame, in room enough for its last value. */
+function Climb({ from, to, secs }: { from: number; to: number; secs: number }) {
+  const el = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let raf = 0, was = 0, t = -0.4;
+    const tick = (ms: number) => {
+      t += was ? Math.min(0.1, (ms - was) / 1000) : 0; was = ms;
+      const u = part(t, 0, secs); if (el.current) el.current.textContent = String(Math.round(from + (to - from) * u * (1.5 - 0.5 * u * u)));   // off at once, gently to rest
+      if (u < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+  }, [from, to, secs]);
+  return <span ref={el} style={{ minWidth: String(to).length + 'ch' }}>{from}</span>;
+}
+export const Figures = ({ list, unit = '', secs = 3.4 }: { list: [IconName, string, number, number][]; unit?: string; secs?: number }) =>
+  <div className="tr-figures">{list.map(([n, name, from, to]) => <span key={n}><Icon n={n} size={20} />{name && <small>{name}</small>}<b><Climb from={from} to={to} secs={secs} />{unit}</b></span>)}</div>;
 
 export const Front = () => (
   <div className="tr-paper tr-front"><div className="paper"><article className="fp lean-left">

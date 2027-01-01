@@ -30,7 +30,7 @@ const SHOTS: { id: Shot; sec: number; tab?: Desk; say: M; world: [number, Step][
   { id: 'land', sec: 3.2, say: T.land, world: [[0, 'dawn']] },
   { id: 'build', sec: 4.6, tab: ['order', 'Command'], say: T.build, world: [[0.2, 'town'], [1.5, 'growth'], [2.9, 'city']] },
   { id: 'rate', sec: 4.2, tab: ['dev', 'Economy'], say: T.rate, world: [[0, 'city']] },
-  { id: 'speech', sec: 4, tab: ['nation', 'Nation'], say: T.speech, world: [[0, 'city']] },
+  { id: 'speech', sec: 4, tab: ['nation', 'Nation'], say: T.speech, world: [[0, 'city'], [0.6, 'art3'], [2.4, 'city']] },   // the hall hides the globe: time to make the landmarks
   { id: 'talk', sec: 7, tab: ['globe', 'Foreign Affairs'], say: T.talk, world: [[0, 'city']] },
   { id: 'culture', sec: 4, tab: ['nation', 'Nation'], say: T.culture, world: [[0, 'city'], [0.5, 'art1'], [1.4, 'art2'], [2.3, 'art3']] },
   { id: 'science', sec: 4, tab: ['science', 'Research & development'], say: T.science, world: [[0, 'art3'], [0.3, 'orbit1'], [1.6, 'orbit2']] },
@@ -44,7 +44,6 @@ const SHOTS: { id: Shot; sec: number; tab?: Desk; say: M; world: [number, Step][
 ];
 const LENGTH = SHOTS.slice(0, -1).reduce((n, x) => n + x.sec, 0), BEFORE = SHOTS.map((_, i) => SHOTS.slice(0, i).reduce((n, x) => n + x.sec, 0));
 const FAIR: Conditions = { hour: 15, sky: 'clear', lat: 46 }, NONE = new Set<number>(), TALK: [number, 'p1' | 'p2', M][] = [[0.3, 'p2', T.t1], [1.7, 'p1', T.t2]], SIGN = 3.2;
-const FIGURES: Partial<Record<Step, [number, number, number]>> = { dawn: [40, 8, 2], town: [64, 15, 5], growth: [118, 31, 9] };
 
 export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
   const [i, setI] = useState(0), [t, setT] = useState(0), shot = SHOTS[i], last = i === SHOTS.length - 1;
@@ -69,7 +68,7 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
       at.current += dt;
       const f = field.current;
       if (f && SHOTS[k].id === 'war') {   // round the fight, slowly nearer
-        const q = Math.min(1, at.current / SHOTS[k].sec), a = Math.PI * (0.62 + q * 0.34), r = 2.9 - q * 0.9, tall = f.camera.aspect < 1 ? 1.1 : 1;
+        const q = Math.min(1, at.current / SHOTS[k].sec), a = Math.PI * (0.78 + q * 0.3), r = 2.9 - q * 0.9, tall = f.camera.aspect < 1 ? 1.1 : 1;
         const c = f.toWorld(...film.middle); f.controls.target.copy(c); f.camera.position.set(c.x + Math.cos(a) * r * tall, c.y + (1.15 - q * 0.45) * tall, c.z + Math.sin(a) * r * tall);
       }
       if (at.current >= SHOTS[k].sec && k < SHOTS.length - 1) { go(k + 1); return; }
@@ -111,7 +110,6 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
     const drawn = () => { if (f.renderer.info.render.frame > 2) { field.current = f; setBattle(true); } else if (f.renderer.domElement.isConnected) setTimeout(drawn, 60); };
     setTimeout(drawn, 60);
   }, []);
-  const [dev, grain, towns] = FIGURES[step] ?? [206, 58, 14];
   const rounds = film.rounds, k = Math.min(fought, rounds.length - 1);
   const open = useCallback((g: GlobeScene) => { globe.current = g; setReady(true); }, []);
   const map = useMemo(() => <GlobeView s={s} me="" selected={null} highlight={NONE} attackable={NONE} mode="political" onTile={() => {}} stage={open} />, [s, open]);   // drawn anew only when the world changes, not with every tick
@@ -125,11 +123,11 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
           film={{ i: k, n: rounds.length, first: 2, ground: true, running: shot.id === 'war', go: () => {}, run: () => {}, ended: () => setFought((n) => n + 1), me: '', see, speed: 1.6 }} />
       </div>}
       <div className={'tr-shade' + (desk ? ' deep' : '')} />
-      {shot.id === 'build' && <Figures list={[['city', '', towns], ['dev', '', dev], ['grain', '', grain]]} />}
+      {shot.id === 'build' && <Figures list={[['city', '', 2, 14], ['dev', '', 40, 206], ['grain', '', 8, 58]]} />}
       {shot.id === 'rate' && <Rate t={t} />}
       {shot.id === 'speech' && <Speech t={t} color={s.players[0].color} />}
       {shot.id === 'talk' && (t < SIGN ? <div className="tr-talk">{TALK.filter(([from]) => t >= from).map(([from, who, m]) => { const p = s.players.find((x) => x.id === who)!; return <p key={from} className={who === 'p1' ? 'mine' : ''}><b style={{ color: `color-mix(in srgb, ${p.color} 55%, #fff)` }}>{p.name}</b>{say(m)}</p>; })}</div> : <Treaty s={s} t={t - SIGN} />)}
-      {shot.id === 'culture' && <Figures list={[['art', say(T.culture2), step === 'city' ? 40 : step === 'art1' ? 65 : step === 'art2' ? 95 : 130]]} />}
+      {shot.id === 'culture' && <Figures list={[['art', say(T.culture2), 40, 130]]} />}
       {shot.id === 'science' && <Learnt t={t} />}
       {shot.id === 'spy' && <Spy s={s} t={t} />}
       {shot.id === 'news' && <Front />}

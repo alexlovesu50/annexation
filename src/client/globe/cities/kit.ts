@@ -247,13 +247,15 @@ function madeOf(r: number, g: number, b: number, ny: number, win: number, wild: 
   if (lo > 0.6) return ['paint', 4];                                               // plaster
   return b >= r ? ['ribbed', 9] : ['ashlar', 11];
 }
-export function geometryOf(b: Buf) {
+export const geometryOf = (b: Buf) => atOnce(shaped(b));
+/** The same in steps. */
+export function* shaped(b: Buf): Generator<unknown, THREE.BufferGeometry> {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-  g.setAttribute('skin', new THREE.BufferAttribute(atOnce(skinned(b)), 4));
+  g.setAttribute('skin', new THREE.BufferAttribute(yield* skinned(b), 4));
   g.computeBoundingSphere();
   return g;
 }

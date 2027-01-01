@@ -114,6 +114,7 @@ function levelled(g: Ground, sites: Site[], x: number, y: number, h: number) {
   return v.multiplyScalar((top / low) * h);
 }
 
+const strip = (o: THREE.Object3D) => o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
 export class GlobeScene {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -629,20 +630,14 @@ export class GlobeScene {
     if (key === this.facKey) return;
     this.facKey = key;
     const job = this.layOut(tiles, colors, nukes, plants, view, capitals, pads);
-    if (this.opening) this.job = job; else for (const _ of job);
+    this.job?.return(undefined); this.job = job;   // see loop: a little in every frame
   }
   private job: Generator | null = null;
-  /** Puts everything up, in steps. */
+  /** Puts everything up, in steps. What stands stays as it is until all of the new is made, and then they change places at once: no frame has to wait for it. */
   private *layOut(...[tiles, colors, nukes, plants, view, capitals, pads]: Required<Parameters<GlobeScene['setFacilities']>>) {
-    for (const c of [...this.facilities.children]) this.facilities.remove(c);
-    const pools = this.pools; this.pools = new Map();
-    this.occupied.clear(); this.towns.clear();
-    this.built.clear(); this.under.clear();
-    this.labelKey = '';
-    this.unitsDirty = true;
-    this.facAnim = emptyAnim();
-    this.radarRigs = [];
-    const a = this.facAnim, haunts: Haunt[] = [];
+    const up: THREE.Object3D[] = [], pools: GlobeScene['pools'] = new Map(), occupied: GlobeScene['occupied'] = new Map(), towns: GlobeScene['towns'] = new Map(), built: GlobeScene['built'] = new Map(), under: GlobeScene['under'] = new Map();
+    const a = emptyAnim(), rigs: RadarRig[] = [], haunts: Haunt[] = []; let done = false;
+    try {
     const radarOf = new Map<THREE.Object3D, { site: RadarSite; dish: THREE.Object3D | null }>();
     for (const [t, ts] of tiles.entries()) {
       yield;
@@ -680,7 +675,7 @@ export class GlobeScene {
       // cities as skylines, the count floating above
       for (const [i, [o, n]] of owners.entries()) {
         yield;
-        const sky = cityModel(styleOf(TILES[t].name), n, colors[o] ?? '#888', capitals[t] === o, t * 7 + i, view.scars?.[t] ?? null, a);
+        const sky = yield* cityModel(styleOf(TILES[t].name), n, colors[o] ?? '#888', capitals[t] === o, t * 7 + i, view.scars?.[t] ?? null, a);
         sky.scale.multiplyScalar(UNIT_SIZE * 2.3 * k);
         todo.push({ obj: sky, hit: { kind: 'city', owner: o }, owner: o, r: UNIT_SIZE * 2.3 * k * cityRoom(n), n });
         yield;
@@ -726,38 +721,44 @@ export class GlobeScene {
         }
         const l = stood.get(owner), disc: Site = { x: p.x, y: p.y, r, level: top > low ? top : undefined, rim: r * RIM * 1.4, ground: TILES[t].kind === 'sea' ? undefined : groundUnder(obj) ?? obj.userData.ground ?? C.meadow }; if (l) l.push(disc); else stood.set(owner, [disc]);
         obj.userData = { hit, tile: t, reach: r, n: d.n };
-        const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, obj.position);
-        this.facilities.add(obj);
-        if (d.n !== undefined) this.towns.set(t + '|' + owner, { at: g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + 0.002 + top - low), capital: capitals[t] === owner });
-        if (d.n !== undefined) this.sign(badge(d.n, colors[owner] ?? '#888', capitals[t] === owner, view.laurels?.includes(owner)), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + top - low + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit, capitals[t] === owner, view.laurels?.includes(owner));
+        const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!built.has(id)) built.set(id, obj.position);
+        up.push(obj);
+        if (d.n !== undefined) towns.set(t + '|' + owner, { at: g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + 0.002 + top - low), capital: capitals[t] === owner });
+        if (d.n !== undefined) this.sign(up, badge(d.n, colors[owner] ?? '#888', capitals[t] === owner, view.laurels?.includes(owner)), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + top - low + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit, capitals[t] === owner, view.laurels?.includes(owner));
         const rd = radarOf.get(obj);
         if (rd) {
           const [mx, my] = vecToMap(pos), { rig, beam } = rigRadar(obj, rd.dish, mx, my, rd.site, view.radarTier, rd.site.owner === view.me);
-          this.radarRigs.push(rig);
-          if (beam) this.facilities.add(beam);
+          rigs.push(rig);
+          if (beam) up.push(beam);
         }
       });
       // what found no room is counted beside the city: "+3"
       for (const [o, l] of left) {
         const by = stood.get(o)?.[0] ?? [...stood.values()][0]?.[0]; if (!by) continue;
-        for (const d of l) { const id = `${t}:${d.hit.kind}:${d.hit.design ?? ''}`; if (!this.built.has(id)) this.built.set(id, g.at(by.x, by.y, LIFT)); }
-        this.sign(badge('+' + l.length, colors[o] ?? '#888'), g.at(by.x + by.r * 0.8, by.y - by.r * 0.8, LIFT + 0.002), t, l[0].hit);
+        for (const d of l) { const id = `${t}:${d.hit.kind}:${d.hit.design ?? ''}`; if (!built.has(id)) built.set(id, g.at(by.x, by.y, LIFT)); }
+        this.sign(up, badge('+' + l.length, colors[o] ?? '#888'), g.at(by.x + by.r * 0.8, by.y - by.r * 0.8, LIFT + 0.002), t, l[0].hit);
       }
       const every = [...stood.values()].flat(), sloping = every.some((s) => s.level);
       for (const [o, l] of stood) {
-        const col = colors[o] ?? accent, id = t + col + JSON.stringify(sloping ? [l, every] : l), p = pools.get(id) ?? pool(l, col, (x, y, h) => levelled(g, every, x, y, LIFT + h), POOL, sloping ? (x, y) => Math.min(1, (levelled(g, every, x, y, 1).length() - g.at(x, y).length()) / 0.0003) : undefined);
-        pools.delete(id); this.pools.set(id, p); this.facilities.add(p);
+        const col = colors[o] ?? accent, id = t + col + JSON.stringify(sloping ? [l, every] : l), p = this.pools.get(id) ?? pool(l, col, (x, y, h) => levelled(g, every, x, y, LIFT + h), POOL, sloping ? (x, y) => Math.min(1, (levelled(g, every, x, y, 1).length() - g.at(x, y).length()) / 0.0003) : undefined);
+        pools.set(id, p); up.push(p);
       }
       const l = every;
-      this.occupied.set(t, l); this.under.set(t, g.at(l[0].x, Math.min(...l.map((d) => d.y - d.r * 1.1)), LIFT));
+      occupied.set(t, l); under.set(t, g.at(l[0].x, Math.min(...l.map((d) => d.y - d.r * 1.1)), LIFT));
     }
-    for (const p of pools.values()) p.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    yield;
+    const gone = this.pools; done = true;
+    this.facilities.clear(); this.facilities.add(...up);
+    this.pools = pools; this.occupied = occupied; this.towns = towns; this.built = built; this.under = under; this.facAnim = a; this.radarRigs = rigs;
+    this.labelKey = ''; this.unitsDirty = true;
+    for (const [id, p] of gone) if (!pools.has(id)) strip(p);
     this.facilities.updateMatrixWorld(true); this.life.settle(haunts); forgetScars();
+    } finally { if (!done) for (const [id, p] of pools) if (!this.pools.has(id)) strip(p); }   // given up for something newer
   }
   /** A count that keeps a readable size on screen at any zoom. */
-  private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit, capital = false, laurel = false) {
+  private sign(up: THREE.Object3D[], b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit, capital = false, laurel = false) {
     b.material = cityBadgeMat(b.material); b.scale.setScalar(capital ? (laurel ? 0.049 : 0.037) : 0.029); if (capital) b.renderOrder = 11; b.position.copy(at);
-    b.userData = { hit, tile, reach: 0.001, flat: b.scale.x }; this.facilities.add(b);
+    b.userData = { hit, tile, reach: 0.001, flat: b.scale.x }; up.push(b);
   }
 
   /** Small round signs of a steady size, each where its territory has room beside the buildings and units. */
@@ -1154,6 +1155,7 @@ export class GlobeScene {
     if (this.opening) return;
     this.raf = requestAnimationFrame(this.loop);
     const now = performance.now();
+    if (this.job) { const job = this.job; while (performance.now() - now < 5) if (job.next().done) { if (this.job === job) this.job = null; break; } }
     const moving = now < this.lively || !!this.fly || this.movers.length > 0 || this.shots.length > 0 || this.volley.busy;
     if (this.drawn && (mapFrozen() || skipFrame(now, this.drawn, moving))) return;
     if (this.sharp.frame(now - this.drawn, moving)) { this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.sharp.ratio)); try { localStorage.setItem('annex.sharp', String(this.sharp.level)); } catch { /* private mode */ } }
