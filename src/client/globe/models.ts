@@ -58,14 +58,14 @@ function drawn(key: string, draw: (c: CanvasRenderingContext2D) => void) {
   s.renderOrder = 10;
   return s;
 }
-const disc = (c: CanvasRenderingContext2D, y: number, r: number, fill: string, line: string, w: number) => { c.beginPath(); c.arc(32, y, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = w; c.stroke(); };
+const disc = (c: CanvasRenderingContext2D, y: number, r: number, fill: string, line: string | CanvasGradient, w: number) => { c.beginPath(); c.arc(32, y, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = w; c.stroke(); };
 
-/** How many cities stand here: a dark plate under a skyline in the nation's colour. Troops are counted on a flag instead (see
- *  flagBadge), so that the two are told apart by their outline alone. `laurel`: the capital of a founding member. */
+/** How many cities stand here: a dark coin with a rim in the nation's colour. Troops are counted on a flag instead (see
+ *  flagBadge), so that the two are told apart by their outline alone: round is a city, square is an army. `laurel`: the capital of a founding member. */
 export function badge(n: number | string, color: string, capital = false, laurel = false) {
   return drawn(n + color + capital + laurel, (c) => {
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    if (typeof n === 'string') { disc(c, 34, 25, '#0b1220', color, 6); c.fillStyle = '#fff'; c.font = '800 28px Inter, sans-serif'; c.fillText(n, 32, 36); return; }   // "+3": what found no room
+    if (typeof n === 'string') { c.font = '800 34px Inter, sans-serif'; c.strokeStyle = '#0a0e17'; c.lineWidth = 9; c.strokeText(n, 32, 34); c.fillStyle = '#fff'; c.fillStyle = `color-mix(in srgb, ${color} 45%, #fff)`; c.fillText(n, 32, 34); return; }   // "+3": what found no room, with no coin: it is no city
     const gold = c.createLinearGradient(8, 6, 56, 62); gold.addColorStop(0, '#f6e7b8'); gold.addColorStop(0.45, '#c9a254'); gold.addColorStop(0.7, '#a37c35'); gold.addColorStop(1, '#ecd595');
     if (laurel) {
       for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {
@@ -74,14 +74,10 @@ export function badge(n: number | string, color: string, capital = false, laurel
       }
       c.translate(32, 35); c.scale(0.72, 0.72); c.translate(-32, -34);
     }
-    // the skyline: of the capital the middle tower is left out for its star
-    c.beginPath();
-    for (const [x, y, w] of capital ? [[9, 17, 11], [44, 14, 11]] : [[10, 16, 11], [24, 4, 15], [42, 11, 11]]) c.rect(x, y, w, 30 - y);
-    c.strokeStyle = '#0a0e17'; c.lineWidth = 5; c.stroke(); c.fillStyle = color; c.fill();
-    c.beginPath(); c.roundRect(5, 25, 54, 36, 5); c.strokeStyle = '#0a0e17'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#0b1220'; c.fill();
-    c.strokeStyle = capital ? gold : color; c.lineWidth = 4; c.beginPath(); c.roundRect(6, 26, 52, 34, 4); c.stroke();
-    if (capital) { c.strokeStyle = color; c.lineWidth = 2.6; c.beginPath(); c.roundRect(9.6, 29.6, 44.8, 26.8, 2); c.stroke(); }
-    c.fillStyle = capital ? '#fbf3dc' : '#fff'; c.font = `800 ${capital ? 26 : 30}px Inter, sans-serif`; c.fillText(String(n), 32, 44.6);
+    const y = capital ? 37 : 33, r = capital ? 21.5 : 24;
+    disc(c, y, r + 4.6, '#0a0e17', '#0a0e17', 1); disc(c, y, r, '#0b1220', capital ? gold : color, capital ? 4 : 5.4);
+    if (capital) { c.strokeStyle = color; c.lineWidth = 3; c.beginPath(); c.arc(32, y, r - 3.8, 0, Math.PI * 2); c.stroke(); }
+    c.fillStyle = capital ? '#fbf3dc' : '#fff'; c.font = `800 ${(capital ? 26 : 31) - (n > 9 ? 4 : 0)}px Inter, sans-serif`; c.fillText(String(n), 32, y + 1.6);
     if (!capital) return;
     c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? 4.2 : 10; c.lineTo(32 + Math.cos(a) * q, 13 + Math.sin(a) * q); } c.closePath();
     c.strokeStyle = '#0a0e17'; c.lineWidth = 4; c.stroke(); c.fillStyle = gold; c.fill();

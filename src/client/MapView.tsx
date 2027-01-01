@@ -284,12 +284,10 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
           if (owners.length) {
             owners.forEach(([o, n], i) => items.push(
               <g key={'c' + o} transform={`translate(${t.x - (owners.length - 1) * 6.5 + i * 13},${t.y - 3})`}>
-                {/* the plate of a city, as on the globe: its number under a skyline in the nation's colour */}
-                <path d={SKYLINE} fill="#0b1220" stroke="#0b1220" strokeWidth={2} strokeLinejoin="round" />
-                <path d={SKYLINE} style={{ fill: `color-mix(in srgb, ${colors[o]} 62%, #fff)` }} />
-                <rect x={-5.2} y={-5.6} width={10.4} height={7} rx={1} fill="#0b1220" stroke="#0b1220" strokeWidth={2.2} />
-                <rect x={-5.2} y={-5.6} width={10.4} height={7} rx={1} fill="#0b1220" stroke={colors[o]} strokeWidth={0.9} />
-                <text y={0} fontSize={5.6} textAnchor="middle" fill="#fff" fontWeight={800}>{n}</text>
+                {/* the coin of a city, as on the globe: round, where troops have a square chip and a flag */}
+                <circle cy={-3.2} r={6.6} fill="#0b1220" />
+                <circle cy={-3.2} r={5.6} fill="#0b1220" stroke={colors[o]} strokeWidth={1.3} />
+                <text y={-0.9} fontSize={n > 9 ? 5.6 : 6.6} textAnchor="middle" fill="#fff" fontWeight={800}>{n}</text>
               </g>));
           }
           const res: [string, number, string, string][] = [];
@@ -320,7 +318,7 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
                   <rect width={S} height={S} rx={2.2} fill={colors[o]} stroke="#f8fafc" strokeWidth={0.7} />
                   <use href={`#u-${type}`} x={1} y={1} width={S - 2} height={S - 2} />
                   {n > 1 && <g transform={`translate(${S - 1},${S - 1})`}>
-                    {/* a flag, where cities have a plate under a skyline */}
+                    {/* a flag, where cities have a coin */}
                     <path d="M-4.4 4.6V-3.6H5L3.4 -.2 5 3.2H-3.6V4.6Z" fill={colors[o]} stroke="#0b1220" strokeWidth={1.8} strokeLinejoin="round" />
                     <path d="M-4.4 4.6V-3.6H5L3.4 -.2 5 3.2H-3.6V4.6Z" fill={colors[o]} stroke="#fff" strokeWidth={0.55} strokeLinejoin="round" />
                     <text y={1.7} fontSize={5} textAnchor="middle" fill="#fff" stroke="#0b1220" strokeWidth={1.1} paintOrder="stroke" fontWeight={800}>{n}</text>
@@ -347,5 +345,3 @@ export function MapView({ s, me, selected, highlight, attackable, boosted, mode,
   );
 }
 
-/** Three towers standing on the plate of a city (globe/models.ts: badge). */
-const SKYLINE = 'M-4.4 -5V-7.8H-2.2V-5ZM-1.5 -5V-9.9H1.5V-5ZM2.2 -5V-8.6H4.4V-5Z';

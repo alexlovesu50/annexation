@@ -42,6 +42,7 @@ import { JOINTS } from './limbs';
 import { Garrison } from '../soldiers/garrison';
 import { ease, rolled, Steer } from '../steer';
 import { C, piece, plot, roomUnder, groundUnder } from './look';
+import { park } from './park';
 import { daylight, skyOver } from './finish';
 import { circuit, pose, type Flight } from './flight';
 import type { LandmarkId } from '../../shared/landmarks';
@@ -693,8 +694,16 @@ export class GlobeScene {
         radarOf.set(m, { site: r, dish: spinParts(m)[0]?.obj ?? null });
         put({ kind: 'radar', owner: r.owner }, m);
       }
-      // nuclear missiles deployed here (not at sea, not in flight) stand on their launch trucks
-      for (const n of nukes) if (n.tile === t && !n.onSub && !n.launched) { const col = colors[n.owner] ?? accent, len = n.kind === 'ICBM' ? 1.25 : 1.05, m = realStructure('mrbm_launcher', col, len); if (m) put({ kind: n.nuclear ? 'warhead' : 'missile', owner: n.owner }, set(m, piece('plot:launcher' + len, col, (q) => { plot(q, len * 0.52, 0x8a8468); }))); }
+      // missiles deployed here (not at sea, not in flight) stand on their launch trucks: one site for each nation, with a truck more for every missile
+      const ready = nukes.filter((n) => n.tile === t && !n.onSub && !n.launched);
+      for (const o of new Set(ready.map((n) => n.owner))) {
+        const col = colors[o] ?? accent, l = ready.filter((n) => n.owner === o), { at, size, room } = park(l.length), on = new THREE.Group(); let some = false;
+        l.slice(0, at.length).forEach((n, i) => {
+          const m = realStructure('mrbm_launcher', col, (n.kind === 'ICBM' ? 1.15 : 1) * size); if (!m) return; some = true;
+          m.position.set(at[i][0], 0.008, at[i][1]); m.userData = { ...m.userData, tile: t, hit: { kind: n.nuclear ? 'warhead' : 'missile', owner: o } satisfies Hit }; on.add(m);
+        });
+        if (some) { on.add(piece('plot:launcher' + room, col, (q) => { plot(q, room, 0x8a8468); })); on.userData.arms = { lone: l.length === 1, kinds: [...new Set(l.map((n) => (n.nuclear ? 'warhead' : 'missile')))] }; put({ kind: l[0].nuclear ? 'warhead' : 'missile', owner: o }, on); }
+      }
       // the nation's power plants, spread over its city territories (one of each kind per territory at most)
       for (const pl of plants[t] ?? []) {
         const col = colors[pl.owner] ?? accent;
@@ -743,16 +752,16 @@ export class GlobeScene {
         const pos = g.at(p.x, p.y), { east } = frameAt(pos), { obj, hit, owner } = d, r = d.r * size;
         obj.scale.multiplyScalar(size);
         // on a slope a building site is made level, at the height of its highest ground (the ground under it follows, below)
-        const truck = hit.kind === 'missile' || hit.kind === 'warhead', low = pos.length(), top = truck || TILES[t].kind === 'sea' ? low : highest(g, p, r);
+        const arms = obj.userData.arms as { lone: boolean; kinds: string[] } | undefined, truck = !!arms?.lone, low = pos.length(), top = truck || TILES[t].kind === 'sea' ? low : highest(g, p, r);
         orient(obj, pos.setLength(top).multiplyScalar(LIFT + POOL), east);
         for (const [o, l] of livesOf(obj)) haunts.push({ at: o, life: l, faces: this.faces(owner, t) });
-        if (truck) {   // a launch truck is no building: it tips with the ground
+        if (truck) {   // a single launch truck is no building: it tips with the ground
           const whole = new THREE.Group(), base = obj.quaternion.clone(), up = pos.clone().normalize(), o = obj.clone(false); o.clear(); o.add(whole); settle(o, 'sam', r);
           obj.position.addScaledVector(up, whole.position.y); obj.quaternion.copy(base).multiply(whole.quaternion);
         }
         const l = stood.get(owner), disc: Site = { x: p.x, y: p.y, r, level: top > low ? top : undefined, rim: r * RIM * 1.4, ground: TILES[t].kind === 'sea' ? undefined : groundUnder(obj) ?? obj.userData.ground ?? C.meadow }; if (l) l.push(disc); else stood.set(owner, [disc]);
         obj.userData = { hit, tile: t, reach: r, n: d.n };
-        const id = `${t}:${hit.kind}:${hit.design ?? ''}`; if (!built.has(id)) built.set(id, obj.position);
+        for (const kind of arms?.kinds ?? [hit.kind]) { const id = `${t}:${kind}:${hit.design ?? ''}`; if (!built.has(id)) built.set(id, obj.position); }
         up.push(obj);
         if (d.n !== undefined) towns.set(t + '|' + owner, { at: g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + 0.002 + top - low), capital: capitals[t] === owner });
         if (d.n !== undefined) this.sign(up, badge(d.n, colors[owner] ?? '#888', capitals[t] === owner, view.laurels?.includes(owner)), g.at(p.x + r * 0.3, p.y + r * 0.3, LIFT + top - low + UNIT_SIZE * 2.3 * k * size * (0.2 + d.n * 0.02)), t, hit, capitals[t] === owner, view.laurels?.includes(owner));
@@ -766,7 +775,7 @@ export class GlobeScene {
       // what found no room is counted beside the city: "+3"
       for (const [o, l] of left) {
         const by = stood.get(o)?.[0] ?? [...stood.values()][0]?.[0]; if (!by) continue;
-        for (const d of l) { const id = `${t}:${d.hit.kind}:${d.hit.design ?? ''}`; if (!built.has(id)) built.set(id, g.at(by.x, by.y, LIFT)); }
+        for (const d of l) for (const kind of (d.obj.userData.arms?.kinds as string[] | undefined) ?? [d.hit.kind]) { const id = `${t}:${kind}:${d.hit.design ?? ''}`; if (!built.has(id)) built.set(id, g.at(by.x, by.y, LIFT)); }
         this.sign(up, badge('+' + l.length, colors[o] ?? '#888'), g.at(by.x + by.r * 0.8, by.y - by.r * 0.8, LIFT + 0.002), t, l[0].hit);
       }
       const every = [...stood.values()].flat(), sloping = every.some((s) => s.level);
