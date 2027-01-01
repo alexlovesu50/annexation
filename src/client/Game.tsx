@@ -75,6 +75,7 @@ import { OustedCard } from './guide/Ousted';
 import { ExileCard, GiveBack } from './guide/Exile';
 import { exileDeciding } from '../shared/engine/exile';
 import { Story } from './guide/Story';
+import { Tour } from './guide/Tour';
 import { keep, useKept } from './guide/state';
 import type { Go } from './guide/brief';
 import { useBack } from './back';
@@ -389,6 +390,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => { const h = () => setEnding(true); window.addEventListener('annex:finale', h); return () => window.removeEventListener('annex:finale', h); }, []);
   useEffect(() => { const h = () => setBook(true); window.addEventListener('annex:handbook', h); return () => window.removeEventListener('annex:handbook', h); }, []);
   const kept = useKept(), opening = !kept.story && (s.phase.startsWith('setup') || s.turn <= 1) && s.phase !== 'gameover';
+  // what is where on the screen: before the first turn, and again from the handbook
+  const [again, setAgain] = useState(false), touring = again || (!opening && !kept.tour && (s.phase.startsWith('setup') || s.turn < 1 || (s.turn === 1 && s.phase.startsWith('econ'))) && !openBattle);
+  useEffect(() => { const h = () => setAgain(true); window.addEventListener('annex:tour', h); return () => window.removeEventListener('annex:tour', h); }, []);
   const toastFrom = useRef<number | null>(null), shown = useStaged(s, me), notes = useMemo(() => noticesOf(shown.chat, { id: me, name: p.name }), [shown.chat, me, p.name]);   // what a missile does is seen, and told, when it gets there
   useEffect(() => {
     const lastId = shown.chat.at(-1)?.id ?? 0;
@@ -562,11 +566,11 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       {unitGuide && <UnitGuide start={unitGuide.start} color={p.color} onClose={() => setUnitGuide(null)} />}
       {book && <Suspense fallback={null}><Handbook s={s} p={p} go={goFor} onClose={() => setBook(false)} /></Suspense>}
       {ending && <Suspense fallback={null}><Finale s={s} me={me} onClose={() => setEnding(false)} /></Suspense>}
-      {opening && <Story s={s} p={p} onDone={(guide) => { if (guide === false) muteTips(); keep({ story: true, guide: guide ?? !playedBefore() ? 'on' : 'over' }); }} />}
-      <Tutorial id="welcome" />
-      {s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}
+      {opening && <Story s={s} p={p} onDone={(guide) => { if (guide === false) muteTips(); keep({ story: true, ...(guide === false ? { tour: true } : {}), guide: guide ?? !playedBefore() ? 'on' : 'over' }); }} />}
+      {touring && !opening && <Tour onDone={() => { setAgain(false); keep({ tour: true }); }} />}
+      {!touring && !opening && s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}
       {s.negotiation?.endsAt && <Tutorial id="negotiation" />}
-      {(tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'military' || tab === 'intel' || tab === 'economy' || tab === 'science' || tab === 'assembly') && <Tutorial id={tab} />}
+      {!touring && (tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'military' || tab === 'intel' || tab === 'economy' || tab === 'science' || tab === 'assembly') && <Tutorial id={tab} />}
       {terrainTile !== null && !battleToShow && !film && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
       {battleToShow && <BattleView s={s} me={p.ousted ? '' : me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
       {film && !battleToShow && <FilmView key={film} s={s} me={me} id={film} onClose={() => setFilm(null)} />}
@@ -675,7 +679,7 @@ function useReadFor(text: string, ms: number, never: boolean, once: boolean) {
     setDone('');
     let left = ms;
     const id = setInterval(() => {
-      if (document.hidden || document.querySelector('.toastcard, .intro, .story, .bscreen, .modal-back, .tut')) return;
+      if (document.hidden || document.querySelector('.toastcard, .intro, .story, .bscreen, .modal-back, .tut, .tour')) return;
       left -= 250;
       if (left <= 0) { clearInterval(id); if (once) markSeen(text); setDone(text); }
     }, 250);

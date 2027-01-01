@@ -20,6 +20,7 @@ import { Stone } from '../stone/Stone';
 import { Icon, type IconName } from '../ui-icons';
 import { Earth } from './Earth';
 import { Profile, Rec } from './Profile';
+import { Welcome, isGuest } from './Welcome';
 import { H, PANELS, type PanelId } from './text';
 
 const Handbook = lazy(() => import('../guide/Handbook').then((m) => ({ default: m.Handbook })));
@@ -32,6 +33,10 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
   // the /install address leads straight to the install panel
   const [open, setOpen] = useState<PanelId | null>(() => (new URLSearchParams(location.search).has('install') && !standalone() ? 'install' : invited ? 'join' : null));
   const close = () => setOpen(null);
+  // nobody signed in, and not a guest who said so: first an account and a profile
+  const account = useAccount(), [met, setMet] = useState(() => !!account || isGuest());
+  useEffect(() => { if (!account && !isGuest()) setMet(false); }, [account]);
+  const hello = !met && open !== 'install';
   useBack(!!open && open !== 'learn', close);
   useBackTrap(!!open, () => {});
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
@@ -40,7 +45,8 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
       <Earth />
       <header className="home-top"><Emblem size={34} /><h1 data-notr>ANNEXATION</h1></header>
       <div className="home-tools"><LangToggle /><SettingsButton stone /></div>
-      <main className={'home-main' + (going.length ? '' : ' none')} data-notr>
+      {hello && <Welcome done={() => setMet(true)} />}
+      {!hello && <><main className={'home-main' + (going.length ? '' : ' none')} data-notr>
         <p className="home-say">{say(O.homeText)}</p>
         <Today />
         {going.length > 0 && (
@@ -57,9 +63,9 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
       </main>
       <nav className="home-doors" aria-label={say(H.menu)} data-notr>
         {DOORS.map(([id, icon]) => <button key={id} onClick={() => setOpen(id)}><Icon n={icon} size={17} /><span>{say(PANELS[id])}</span></button>)}
-      </nav>
+      </nav></>}
       <footer className="home-foot"><InstallLink more={() => setOpen('install')} /><PrivacyLink /><small data-notr>v{__APP_VERSION__}</small></footer>
-      {open === 'learn' ? <Suspense fallback={null}><Handbook onClose={close} /></Suspense> : open && (
+      {hello ? null : open === 'learn' ? <Suspense fallback={null}><Handbook onClose={close} /></Suspense> : open && (
         <div className="modal-back" onClick={close}>
           <div className="modal homepanel" role="dialog" aria-label={say(PANELS[open])} onClick={(e) => e.stopPropagation()}>
             <div className="row"><h3 className="grow" data-notr>{say(PANELS[open])}</h3><button className="small" onClick={close} aria-label="Close">✕</button></div>

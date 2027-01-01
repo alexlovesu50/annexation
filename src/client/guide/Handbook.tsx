@@ -12,6 +12,7 @@ import { stepOf } from '../Pebbles';
 import { Icon } from '../ui-icons';
 import { Portrait } from './Portrait';
 import { Story } from './Story';
+import { TOUR, startTour } from './Tour';
 import { B, TIMES, TROUBLES, TURN, WINS, type Act, type Page } from './bookText';
 import type { Go } from './brief';
 import { S } from './chapters';
@@ -68,6 +69,7 @@ export function Handbook({ s, p, go, onClose }: { s?: GameState; p?: Player; go?
         </div>
         <div className="bk-foot">
           <button className="small" onClick={() => setStory(true)}>🎬 {say(B.replay)}</button>
+          {playing && <button className="small" onClick={() => { onClose(); setTimeout(startTour, 60); }}>{say(TOUR.open)}</button>}
           {playing && <button className="small" onClick={() => { keep({ guide: 'on', game: undefined, done: [] }); onClose(); }}>🎓 {say(B.again)}</button>}
         </div>
       </div>

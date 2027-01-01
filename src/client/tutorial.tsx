@@ -11,11 +11,6 @@ export const TUTORIALS = {
     'Add AI nations with "Add AI" and pick each one\'s personality. Friends can join with the room code.',
     'Pick a scenario for how the world begins. Every number can be changed under Detailed settings.',
     'Press Start game at the bottom when everyone is in.'] },
-  welcome: { prio: 0, title: 'Welcome to Annexation', steps: [
-    'Drag to turn the globe, scroll or pinch to zoom. Tap a territory to see its terrain, resources, cities and units.',
-    'The top bar shows your resources. Hover or tap a chip to learn what it is for. "?" replays these tips.',
-    'Each turn has an economic phase (collect, pay upkeep, buy) and a military phase (move, fight). Most steps end when every player presses Ready.',
-    'The side panel: Command for what to do now, then Nation, Economy, Military, Foreign Affairs and News. The handbook in the settings explains every step.'] },
   setup_capitals: { prio: 0, title: 'Choose your capital', steps: [
     'Pick a highlighted territory for your capital. It is where your nation starts.',
     'Your buying range spreads from the capital, so pick land near resources (switch to Terrain view to see them).'] },

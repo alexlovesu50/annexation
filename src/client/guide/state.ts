@@ -7,7 +7,7 @@ import type { AideId } from './aides';
 import type { Posted } from '../mind/letters';
 import type { PathId } from '../../shared/paths';
 
-interface Kept { story?: boolean; guide?: 'on' | 'over'; game?: string; done?: string[]; brief?: boolean; said?: Said; aide?: AideId; aim?: PathId; office?: boolean; letter?: Posted; letterOpen?: boolean }
+interface Kept { story?: boolean; tour?: boolean; guide?: 'on' | 'over'; game?: string; done?: string[]; brief?: boolean; said?: Said; aide?: AideId; aim?: PathId; office?: boolean; letter?: Posted; letterOpen?: boolean }
 const KEY = 'annex.elena';
 let kept: Kept = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Kept; } catch { return {}; } })();
 const subs = new Set<() => void>();
