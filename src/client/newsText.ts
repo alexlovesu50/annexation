@@ -114,6 +114,7 @@ export function factOf(it: NewsItem, c: FactCtx): string {
     case 'bonds': return say(`${A} sold bonds worth ${n} at ${m}% interest.`, `${A} 정부가 연 ${m}% 금리로 ${n} 규모의 국채를 발행했다.`);
     case 'uprising': return tag === 'crushed' ? say(`People in ${P} rose for ${A}. The garrison of ${B} put the rising down.`, `${P} 주민들이 ${J(A, '을', '를')} 되찾겠다며 일어섰으나 ${B} 주둔군이 진압했다.`)
       : say(`People in ${P} drove out the authorities of ${B}. The flag of ${A} flies there again.`, `${P} 주민들이 봉기해 ${B} 당국을 몰아냈다. 그곳에 다시 ${A} 국기가 걸렸다.`);
+    case 'rebuilt': return say(`The last scaffolding is down and the lights are on again in ${P}. Where it was hit worst there is now a garden.`, `${P}에서 마지막 비계가 내려지고 다시 불이 켜졌다. 가장 크게 무너졌던 자리에는 정원이 들어섰다.`);
     case 'interim': return say(`The government of ${A} has moved to ${P} and says it will fight on from there.`, `${A} 정부가 ${J(P, '으로', '로')} 옮겨 그곳에서 싸움을 이어 가겠다고 밝혔다.`);
     case 'exile_home': return say(`The exiled government of ${A} has returned. ${P} is its new capital.`, `해외에 있던 ${A} 정부가 돌아왔다. 새 수도는 ${P}이다.`);
     case 'exile_voice': return say(`The exiled government of ${A} accused ${B} before the world of occupying its homeland.`, `${A} 망명정부가 고국을 점령한 ${J(B, '을', '를')} 국제사회에 고발했다.`);

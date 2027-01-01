@@ -14,6 +14,7 @@ import { checkNotBound } from './treaties';
 import { adjustRelation, inForce } from './worldrules';
 import { flight, news, soleCityOwner } from './helpers';
 import { irradiated, jammed } from './blast';
+import { scar } from './scars';
 import { warheadReady } from './warhead';
 
 export const MISSILES: Record<MissileKind, { name: string; range: number; tech: TechId; cost: { dev: number; iron: number; oil: number }; kills: number; devHit: number }> = {
@@ -176,11 +177,13 @@ export function fireMissile(s: GameState, pid: string, missileId: string, target
   const spec = MISSILES[kind];
   const ts = s.tiles[target];
   if (aim === 'units') {
+    scar(s, target, 0.125);
     const hit = unitsAt(s, target, victim!).filter((u) => u.type !== 'submarine').sort((a, b) => worth(b) - worth(a)).slice(0, spec.kills);
     for (const u of hit) removeUnit(s, u.id, `struck by an ${kind}`);
     ev.result = hit.length ? hit.map((u) => UNITS[u.type].name).join(', ') : 'no units';
     log(s, `🚀 ${me}'s ${kind} struck ${where}: ${hit.length ? `${them} lost ${ev.result}` : 'it hit nothing'}.`);
   } else {
+    scar(s, target, aim === 'dev' ? 0.375 : 0.125);
     ev.result = strikeFacility(s, target, victim!, aim as RaidTarget, spec.devHit);
     log(s, `🚀 ${me}'s ${kind} struck ${where}: ${ev.result}.`);
   }

@@ -14,6 +14,7 @@ import {
   money, pay, priceOf, removeUnit, soleCityOwner, systemChat, totalCities, unfriendlyOwners, unitsAt, upkeepOf, payUpkeep, welcomes, withinCapitalReach,
 } from './helpers';
 import { missileAlarm } from './arsenal';
+import { healScars, scar } from './scars';
 import { clearBlast, irradiated, outputShare, stun } from './blast';
 import { unitCost } from '../tech';
 import { CULTURAL_COST, canBuildCultural, devMultiplier, financeTurn, finOf, grainMultiplier, ironMultiplier, researchTurn } from './finance';
@@ -45,6 +46,7 @@ export function startEconomicPhase(s: GameState, first = false) {
     stun(s, u);
   }
   clearBlast(s);
+  healScars(s);
   for (const p of s.players) { p.capitalMovedThisTurn = false; p.upkeepPaid = false; }
   annexCities(s);
   collectResources(s, first);
@@ -199,6 +201,7 @@ export function raze(s: GameState, pid: string, tile: number) {
   const victim = cityOwners(s, tile).find((o) => o !== pid && !welcomes(s, o, pid, tile));
   check(victim, 'No enemy city to raze');
   ts.cities[victim] -= 1;
+  scar(s, tile, 0.5);
   ts.razedThisTurn[pid] = (ts.razedThisTurn[pid] ?? 0) + 1;
   log(s, `${getPlayer(s, pid).name} razed a city of ${getPlayer(s, victim).name} in ${TILES[tile].name}.`);
 }

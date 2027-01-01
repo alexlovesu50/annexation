@@ -6,13 +6,14 @@ import type { CityKit, V3 } from './cities/kit';
 import { C, piece, plot } from './look';
 
 /** Where smoke or steam rises, seen from near by: how large its puffs grow, how many a second, how thick. */
-export interface Vent { obj: THREE.Object3D; steam: boolean; size: number; rate: number; thick: number; due: number }
+export interface Vent { obj: THREE.Object3D; steam: boolean; size: number; rate: number; thick: number; due: number; /** a town on fire: seen from high up too */ far?: boolean }
 export interface Animated {
   rock: { obj: THREE.Object3D; amp: number; speed: number; ph: number }[];   // rotate.z = sin(t·speed+ph)·amp
   spin: { obj: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number; /** it turns with the wind, now faster, now slower */ wind?: boolean }[];
   smoke: Vent[];
+  /** arms of cranes: they swing to and fro and rest in between */ swing: { obj: THREE.Object3D; from: number; ph: number }[];
 }
-export const emptyAnim = (): Animated => ({ rock: [], spin: [], smoke: [] });
+export const emptyAnim = (): Animated => ({ rock: [], spin: [], smoke: [], swing: [] });
 
 const put = (g: THREE.Object3D, o: THREE.Object3D, x: number, y: number, z: number) => { o.position.set(x, y, z); g.add(o); return o; };
 const vent = (g: THREE.Object3D, a: Animated, x: number, y: number, z: number, steam: boolean, size: number, rate: number, thick = 0.4) => { a.smoke.push({ obj: put(g, new THREE.Object3D(), x, y, z), steam, size, rate, thick, due: Math.random() / rate }); };

@@ -45,12 +45,13 @@ import { C, piece, plot, roomUnder, groundUnder } from './look';
 import { daylight, skyOver } from './finish';
 import { circuit, pose, type Flight } from './flight';
 import type { LandmarkId } from '../../shared/landmarks';
+import type { TownScar } from '../../shared/engine/scars';
 import { animateRadars, rigRadar, type RadarRig } from './radar';
 import { Fx } from './fx';
 import { airbase, bunker, emptyAnim, enrichment, farm, fishery, launchPad, mine, nuclearPlant, pumpjack, radar, renewablePlant, rig, thermalPlant, type Animated } from './facilities';
 import type { EarthImages } from './assets';
 import type { Hit } from '../holdings';
-import { cityModel, cityRoom, styleOf } from './cities';
+import { cityModel, cityRoom, forgetScars, styleOf } from './cities';
 import { Life, livesOf, type Haunt } from './life';
 import { PALE, SMOKE } from './vapour';
 import { TEX_H, TEX_W } from './paint';
@@ -599,7 +600,7 @@ export class GlobeScene {
   /** The landmarks standing on the map (great works of architecture). Call before setFacilities. */
   setLandmarks(m: Record<number, { owner: string; design: LandmarkId }[]>) { this.marks = m; }
 
-  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: (Nuke & { nuclear?: boolean })[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number; laurels?: string[] } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}, pads: Record<number, string> = {}) {
+  setFacilities(tiles: TileState[], colors: Record<string, string>, nukes: (Nuke & { nuclear?: boolean })[] = [], plants: Record<number, { kind: PlantKind; owner: string }[]> = {}, view: { me: string | null; radarTier: number; laurels?: string[]; /** towns the war has reached, by territory */ scars?: Record<number, TownScar> } = { me: null, radarTier: 0 }, capitals: Record<number, string> = {}, pads: Record<number, string> = {}) {
     const key = JSON.stringify([this.marks, tiles.map((t) => [t.cultural, t.marine, t.sources, t.enrichment, t.airbases, (t.radars ?? []).map((r) => [r.owner, r.emitting, r.mode, r.facing]), t.bunkers, t.cities]), nukes.map((n) => [n.id, n.tile, n.onSub, n.launched]), plants, view, capitals, colors, pads]);
     if (key === this.facKey) return;
     this.facKey = key;
@@ -655,7 +656,7 @@ export class GlobeScene {
       // cities as skylines, the count floating above
       for (const [i, [o, n]] of owners.entries()) {
         yield;
-        const sky = cityModel(styleOf(TILES[t].name), n, colors[o] ?? '#888', capitals[t] === o, t * 7 + i);
+        const sky = cityModel(styleOf(TILES[t].name), n, colors[o] ?? '#888', capitals[t] === o, t * 7 + i, view.scars?.[t] ?? null, a);
         sky.scale.multiplyScalar(UNIT_SIZE * 2.3 * k);
         todo.push({ obj: sky, hit: { kind: 'city', owner: o }, owner: o, r: UNIT_SIZE * 2.3 * k * cityRoom(n), n });
         yield;
@@ -727,7 +728,7 @@ export class GlobeScene {
       this.occupied.set(t, l); this.under.set(t, g.at(l[0].x, Math.min(...l.map((d) => d.y - d.r * 1.1)), LIFT));
     }
     for (const p of pools.values()) p.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-    this.facilities.updateMatrixWorld(true); this.life.settle(haunts);
+    this.facilities.updateMatrixWorld(true); this.life.settle(haunts); forgetScars();
   }
   /** A count that keeps a readable size on screen at any zoom. */
   private sign(b: THREE.Sprite, at: THREE.Vector3, tile: number, hit: Hit, capital = false, laurel = false) {
@@ -1210,15 +1211,18 @@ export class GlobeScene {
     // what turns, smokes and moves about is worked out only where it can be seen
     if (dist < 1.9) {
       for (const r of this.facAnim.rock) r.obj.rotation.z = Math.sin(time * r.speed + r.ph) * r.amp;
+      for (const c of this.facAnim.swing) { const u = Math.sin(time * 0.16 + c.ph); c.obj.rotation.y = c.from + 1.5 * (u - Math.sin(u * Math.PI * 2) / (Math.PI * 2)); }
       this.facAnim.spin.forEach((sp, i) => { sp.obj.rotation[sp.axis] += dt * sp.speed * (sp.wind ? 0.85 + 0.3 * Math.sin(time * 0.23 + i * 1.9) + 0.14 * Math.sin(time * 0.71 + i) : 1); });
     }
     animateRadars(this.radarRigs, dt);
     this.life.update(time, dist, this.aim.copy(this.camera.position).normalize());
-    if (this.life.live > 0.05) for (const v of this.facAnim.smoke) {
+    const low = this.life.live > 0.05;
+    if (low || dist < 1.9) for (const v of this.facAnim.smoke) {
+      if (!low && !v.far) continue;
       if ((v.due -= dt) > 0) continue;
       v.due = (onTouch() ? 2 : 1) / v.rate * (0.7 + Math.random() * 0.6);
       const p = this.puff.setFromMatrixPosition(v.obj.matrixWorld); if (p.distanceTo(this.aim) > Math.max(0.05, (dist - 1) * 0.9)) continue;
-      this.fx.vapour.smoke(p, p.clone().normalize(), v.size * this.size3.setFromMatrixColumn(v.obj.matrixWorld, 0).length(), v.steam ? PALE : SMOKE, 5, v.thick * this.life.live);
+      this.fx.vapour.smoke(p, p.clone().normalize(), v.size * this.size3.setFromMatrixColumn(v.obj.matrixWorld, 0).length(), v.steam ? PALE : SMOKE, 5, v.thick * (v.far ? Math.max(0.7, this.life.live) : this.life.live));
     }
     for (const b of this.bobbers) b.obj.position.copy(b.base).addScaledVector(b.up, Math.sin(time * 2 + b.ph) * 0.0003);
 

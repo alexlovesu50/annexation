@@ -3,6 +3,7 @@
 import { BLAST, MOVE_CAP, UNITS } from '../data';
 import { tilesWithin } from '../map';
 import type { GameState, Unit } from '../types';
+import { scar } from './scars';
 
 const of = (s: GameState, t: number) => s.tiles[t]?.fallout;
 /** Turns left, counting this one (0: none). */
@@ -28,7 +29,7 @@ export function spreadBlast(s: GameState, tile: number) {
   let hot = 0;
   for (const [t, d] of tilesWithin(tile, BLAST.length - 1)) {
     const b = BLAST[d], f = (s.tiles[t].fallout ??= { hot: 0, rebuilt: 0, emp: 0 });
-    if (b.hot) { f.hot = Math.max(f.hot, s.turn + b.hot); f.rebuilt = Math.max(f.rebuilt, s.turn + b.hot + b.rebuild); hot++; }
+    if (b.hot) { f.hot = Math.max(f.hot, s.turn + b.hot); f.rebuilt = Math.max(f.rebuilt, s.turn + b.hot + b.rebuild); hot++; scar(s, t, d === 0 ? 1 : 0.5, 1, f.hot); }
     f.emp = Math.max(f.emp, s.turn + b.emp);
     if (d === 0) f.zero = (f.zero ?? 0) + 1;
   }

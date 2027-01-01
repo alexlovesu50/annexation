@@ -15,7 +15,7 @@ export const STANDINGS: { id: StandingKey; w: number }[] = [
 ];
 /** How much a piece of news matters when a game is told again. Anything not listed is left out. */
 export const STORY: Record<string, number> = {
-  nuke_strike: 12, fallen: 11, exile_home: 10, interim: 8, uprising: 7, liberated: 7, censure: 9, nuke_test: 8, default: 8, referendum: 7, court_ruling: 6, court_defied: 6, council: 6, path: 6, battle: 6, treaty: 6, crisis: 5, election: 4, missile_dev: 4, spy_caught: 4, cyber_caught: 4,
+  nuke_strike: 12, fallen: 11, exile_home: 10, interim: 8, uprising: 7, liberated: 7, rebuilt: 5, censure: 9, nuke_test: 8, default: 8, referendum: 7, court_ruling: 6, court_defied: 6, council: 6, path: 6, battle: 6, treaty: 6, crisis: 5, election: 4, missile_dev: 4, spy_caught: 4, cyber_caught: 4,
   launch: 4, protest: 4, mobilise: 3, sabotage: 3, bond_dump: 4, blackout: 3, visit: 2, speech: 2, pledge: 2, tariff: 2, launch_fail: 2, tech_theft: 2, hunger: 2,
 };
 const people = (s: GameState) => s.players.filter((p) => !p.isIndependent);

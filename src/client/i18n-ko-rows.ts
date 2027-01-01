@@ -838,6 +838,8 @@ export const ROWS: Row[] = [
   ["Rebuilding", "재건"],
   ["then half output for {#n} turns", "그 뒤 {#n}턴 동안 생산 절반"],
   ["half output for {#n} turns", "{#n}턴 동안 생산 절반"],
+  ["The town", "도시 재건"],
+  ["{#n}% stands, whole again in {#m} turns", "{#n}% 복구, {#m}턴 뒤 완전 회복"],
   ["EMP", "EMP"],
   ["radars, air defence, airbases, missiles and vehicles are dead for {#n} turns", "{#n}턴 동안 레이더·방공·공군기지·미사일·차량 마비"],
   ["Fire a nuclear {K} at {P}? This cannot be undone.", "{P}에 핵 {K}을(를) 발사할까요? 되돌릴 수 없어요."],

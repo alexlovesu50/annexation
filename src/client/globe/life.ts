@@ -221,7 +221,7 @@ export class Life {
       for (const p of life.props) stand(p, p.kind, p.kind === 'car' ? any(PAINT) : p.kind === 'stall' ? any(TENT) : any(LEAF));
       // traffic: on the right, each lane at a pace of its own
       life.roads.forEach((road, q) => {
-        const way = wayOf(road), yard = life.s !== 1, gap = (yard ? 0.75 : this.light ? 0.3 : 0.13);
+        const way = wayOf(road), yard = life.s !== 1, gap = (yard ? 0.75 : this.light ? 0.3 : 0.13) / (life.traffic ?? 1);
         for (const side of road.open ? [1] : [1, -1]) {
           const n = Math.max(1, Math.floor(way.long / gap)), speed = (0.026 + r() * 0.012) * life.s * side, first = r() * way.long;
           for (let i = 0; i < n; i++) { const kind = yard ? (i % 3 ? 'car' : 'truck') : r() < 0.13 ? 'truck' : 'car', slot = this.put(kind, base, any(PAINT)); if (slot >= 0) this.riders.push({ kind, way, from: first + ((i + r() * 0.5) * way.long) / n, speed, off: 0.0046 * life.s, size: life.s, base, slot, beat: 0 }); }

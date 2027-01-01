@@ -9,6 +9,7 @@ import { frontiers, paintBase, paintMap } from './paint';
 import { forecastSky } from '../../shared/wego/conditions';
 import { coveredBy, observedTiles, orbitClock } from '../../shared/engine/space';
 import { hotTurns } from '../../shared/engine/blast';
+import { scarOf } from '../../shared/engine/scars';
 import { CAPITAL, say } from '../guide/say';
 import { landmarkMap, landmarksOf } from '../../shared/landmarks';
 import { loadEarth, loadStructure, loadUnitModels } from './assets';
@@ -248,12 +249,12 @@ function Globe({ s, me, selected, highlight, attackable, boosted, mode, onTile, 
     g.setLandmarks(landmarkMap(s));
     g.setFacilities(s.tiles, colors, [...Object.values(s.nukes ?? {}).map((n) => ({ ...n, nuclear: true })), ...Object.values(s.missiles ?? {}).map((m) => ({ id: m.id, owner: m.owner, tile: m.tile, kind: (m.kind === 'ICBM' ? 'ICBM' : 'MRBM') as 'ICBM' | 'MRBM' }))],
       plantSites(s),
-      { me: me ?? null, radarTier: s.players.find((pl) => pl.id === me)?.tech?.radar ?? 0, laurels: s.players.filter((pl) => pl.founder).map((pl) => pl.id) },
+      { me: me ?? null, radarTier: s.players.find((pl) => pl.id === me)?.tech?.radar ?? 0, laurels: s.players.filter((pl) => pl.founder).map((pl) => pl.id), scars: Object.fromEntries(s.tiles.flatMap((ts, t) => { const c = ts.scar ? scarOf(s, t) : null; return c ? [[t, c]] : []; })) },
       Object.fromEntries(s.players.filter((pl) => pl.capitalTile != null).map((pl) => [pl.capitalTile, pl.id])),
       Object.fromEntries(s.players.flatMap((pl) => { const t = padOf(s, pl); return t === null ? [] : [[t, pl.id]]; })));
     g.setBattles(new Set(live.map((b) => b.tile)));
     prev.current = { units: s.units, cities, battles: battleIds };
-  }, [s.units, s.players, s.tiles, s.battles, s.phase, me, s.nukes, s.missiles, structModels]);
+  }, [s.units, s.players, s.tiles, s.battles, s.phase, s.turn, me, s.nukes, s.missiles, structModels]);
 
   // satellites
   useEffect(() => {

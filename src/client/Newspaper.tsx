@@ -262,6 +262,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
       if (them) return down ? pick(c, { h: `Order restored in ${P}` }, { h: `${P} 소요 진압, 질서 회복` }) : pick(c, { h: `We lost ${P} to a rising` }, { h: `${P} 봉기로 통제권 상실` });
       return down ? pick(c, { h: `Rising against ${B} fails in ${P}` }, { h: `${P} 반${B} 봉기 실패` }) : pick(c, { h: `${P} rises against ${B}` }, { h: `${P}, ${B}에 맞서 봉기` });
     }
+    case 'rebuilt': return us ? pick(c, { h: `${P} stands again`, d: 'We built it back, house by house.' }, { h: `${P}, 다시 일어서다`, d: '집 한 채씩, 우리 손으로 다시 지었다.' }) : pick(c, { h: `${P} rises from the ruins` }, { h: `${P}, 폐허를 딛고 재건` });
     case 'interim': return us ? pick(c, { h: `We fight on from ${P}` }, { h: `임시수도 ${P}, 끝까지 싸운다` }) : pick(c, { h: `${A} moves its capital to ${P}` }, { h: `${A}, ${P}에 임시수도` });
     case 'exile_home': return us ? pick(c, { h: 'We are home', d: `${P} is the new capital.` }, { h: '돌아왔다', d: `새 수도는 ${P}.` }) : pick(c, { h: `${A} is back`, d: `Its government has come home to ${P}.` }, { h: `${A}, 다시 일어서다`, d: `망명정부가 ${P}에 돌아왔다.` });
     case 'exile_voice': return them ? pick(c, { h: `Exiles of ${A} slander us abroad` }, { h: `${A} 망명 세력, 해외서 우리를 비방` }) : pick(c, { h: `Exiles of ${A} accuse ${B}` }, { h: `${A} 망명정부, ${B} 고발` });
@@ -294,7 +295,7 @@ function write(c: Ctx, it: NewsItem, ang: Angle): H {
   return pick(c, { h: `${A}: ${it.kind}` }, { h: `${A}: ${it.kind}` });
 }
 
-const WEIGHT: Record<string, number> = { bond_dump: 5, exile_home: 9, uprising: 7, interim: 7, liberated: 7, exile_voice: 4, path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, comeback: 5, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
+const WEIGHT: Record<string, number> = { bond_dump: 5, exile_home: 9, uprising: 7, rebuilt: 6, interim: 7, liberated: 7, exile_voice: 4, path: 7, court_ruling: 7, court_defied: 7, court_filed: 5, court_complied: 4, default: 9, election: 7, comeback: 5, battle: 6, crisis: 6, blackout: 6, referendum: 6, spy_caught: 5, cyber_caught: 5, protest: 5, cyber: 4,
   speech: 3, visit: 3, pledge: 4, treaty: 4, tariff: 4, taxes: 4, gdp: 3, inflation: 3, launch: 3, hunger: 4, mobilise: 4, oil_price: 4, tech_theft: 4, sabotage: 4, trade: 2, migration: 2, bonds: 2, crisis_choice: 2, launch_fail: 2, nuke_test: 8, nuke_strike: 12, fallen: 11, censure: 9, missile_dev: 5, immigration: 2, censorship: 3, frenzy: 3, council: 5, reserve: 8 };
 
 /** A story as nobody's paper would tell it: the recap at the end of a game. */

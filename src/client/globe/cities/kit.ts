@@ -32,7 +32,7 @@ const METAL = new Set([0xaab4bf, 0x7d8894, 0xe6bb4a, 0xb8c0c8, 0xc3c9d2, 0xaab3b
 export interface Small { shape: THREE.BufferGeometry | null; make: () => Generator<unknown, THREE.BufferGeometry> }
 /** What a site has to show from near by: small parts (made when first seen), the shapes that cast shade round their feet, and what moves there. */
 export interface Road { p: V3[]; open: boolean }
-export interface Lively { small: Small | null; shapes: THREE.BufferGeometry[]; room: number; /** first the one that runs round it, if any, then streets from end to end */ roads: Road[]; props: Prop[]; crowds: Crowd[]; /** how large people and cars are drawn here */ s: number }
+export interface Lively { small: Small | null; shapes: THREE.BufferGeometry[]; room: number; /** first the one that runs round it, if any, then streets from end to end */ roads: Road[]; props: Prop[]; crowds: Crowd[]; /** how large people and cars are drawn here */ s: number; /** share of the usual traffic (1 if not given) */ traffic?: number }
 export interface Frame { x: number; y: number; z: number; c: number; s: number; k: number }
 class Buf { pos: number[] = []; nor: number[] = []; col: number[] = []; uv: number[] = []; wild: boolean[] = []; }
 
@@ -46,6 +46,16 @@ export class CityKit {
   private to = this.body;
   /** Every block with windows, in its own frame: what its roof and ground floor get (civic.ts). */
   blocks: { m: Frame; w: number; h: number; d: number }[] = [];
+  /** Everything drawn so far; `back` takes away what came after. */
+  mark() { const len = (b: Buf) => b.wild.length; return { b: len(this.body), o: len(this.own), c: len(this.close), blocks: this.blocks.length, props: this.props.length, crowds: this.crowds.length }; }
+  back(to: ReturnType<CityKit['mark']>) {
+    for (const [b, n] of [[this.body, to.b], [this.own, to.o], [this.close, to.c]] as const) { b.pos.length = b.nor.length = b.col.length = n * 3; b.uv.length = n * 2; b.wild.length = n; }
+    this.blocks.length = to.blocks; this.props.length = to.props; this.crowds.length = to.crowds;
+  }
+  /** How high the body reaches from that mark on. */
+  height(from: number) { let y = 0; for (let i = from * 3 + 1; i < this.body.pos.length; i += 3) y = Math.max(y, this.body.pos[i]); return y; }
+  /** Smoke and fire have been over it. */
+  soot(from: number, q: number) { const c = this.body.col; for (let i = from * 3; i < c.length; i++) c[i] *= q; }
   within(m: Frame, f: () => void) { const was = this.m; this.m = m; f(); this.m = was; return this; }
   private m: Frame = { x: 0, y: 0, z: 0, c: 1, s: 0, k: 1 };
   /** Up to this height a model stands in the shade of its neighbours (near 0 for a part that hangs in the air). */

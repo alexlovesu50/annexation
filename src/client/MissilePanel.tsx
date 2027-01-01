@@ -9,6 +9,7 @@ import { has, TECH_BY_ID } from '../shared/tech';
 import { MISSILES, MISSILE_KINDS, MISSILE_STOCK_MAX, MISSILES_PER_TILE, missileVictims, missilesOf, noWarhead, nuclearCost } from '../shared/engine/missiles';
 import { RAID_LABEL, raidTargetsAt, unitsAt, ownCities } from '../shared/engine/helpers';
 import { MISSILE_ANGER, nationsInRange } from '../shared/engine/arsenal';
+import { healTurns, ruined } from '../shared/engine/scars';
 import { empTurns, hotTurns, irradiated, jammed, rebuildTurns } from '../shared/engine/blast';
 import { warheadOf } from '../shared/engine/warhead';
 import { useState, type ReactNode } from 'react';
@@ -150,11 +151,13 @@ export function MissileBuy({ s, p, tile }: { s: GameState; p: Player; tile: numb
 /** What a nuclear explosion left on a territory, and for how long. */
 export function BlastNote({ s, tile }: { s: GameState; tile: number }) {
   const hot = hotTurns(s, tile), all = rebuildTurns(s, tile), emp = empTurns(s, tile);
-  if (!hot && !all && !emp) return null;
+  const town = Math.round((1 - ruined(s, tile)) * 100), left = healTurns(s, tile);
+  if (!hot && !all && !emp && !left) return null;
   return (
     <div className="blastnote">
       {hot > 0 && <span><b>☢ {'Radiation'}</b> {`no production or building for ${hot} turns`}</span>}
       {all > hot && <span><b>🏗 {'Rebuilding'}</b> {hot ? `then half output for ${all - hot} turns` : `half output for ${all} turns`}</span>}
+      {left > 0 && <span><b><Icon n="city" size={13} /> {'The town'}</b> {`${town}% stands, whole again in ${left} turns`}</span>}
       {emp > 0 && <span><b>⚡ {'EMP'}</b> {`radars, air defence, airbases, missiles and vehicles are dead for ${emp} turns`}</span>}
     </div>
   );

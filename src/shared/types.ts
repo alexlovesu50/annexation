@@ -148,6 +148,8 @@ export interface TileState {
   marine?: { owner: string; kind: MarineKind }[]; // fishing fleets and oil rigs (sea territories)
   /** after a nuclear explosion: last turn of radiation, of rebuilding and of the pulse; explosions right here */
   fallout?: { hot: number; rebuilt: number; emp: number; zero?: number };
+  /** what war did to the town (for the eye only, see engine/scars): share in ruins after the last hit, the last turn nobody could rebuild, the turn of the hit, the worst there was */
+  scar?: { hurt: number; from: number; hit: number; worst: number };
   sorties?: Record<string, number>;   // owner -> interceptor sorties flown from this tile this turn
 }
 

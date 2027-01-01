@@ -16,6 +16,7 @@ import {
 } from './helpers';
 import { news, systemChat } from './helpers';
 import { deed } from './annals';
+import { scar } from './scars';
 import { lastShot, shoot } from './film';
 import { allLegalMoves, applyTMove, autoPlacement, generalCircle, inGeneralCircle, sideRows } from './tactical';
 import { afterCombat } from './military';
@@ -623,6 +624,7 @@ function finishBattle(s: GameState, b: Battle, winnerSide: Side, reason: string)
   news(s, { kind: 'battle', a: winner, b: loser, tile: b.tile, tone: 1, tag: b.domain === 'air' ? 'air' : b.attacker === winner ? 'attack' : 'defence' });
   for (const o of [winner, loser]) for (const id of b.force[o] ?? []) if (s.units[id]) s.units[id].fought = true;
 
+  if (b.domain === 'land') scar(s, b.tile, 0.375);   // the town they fought for
   if (b.domain === 'air') {
     if (b.raid && winner === b.raid.owner) executeRaid(s, b.tile, b.raid.owner, b.raid.target, b.raid.victim, b.wego && new Set(b.wego.units.filter((u) => u.through).map((u) => u.id)));
   } else {
@@ -731,7 +733,9 @@ function executeRaid(s: GameState, tile: number, owner: string, target: RaidTarg
     const cap = 2 * (ts.cities[victim] ?? 0);
     const loss = Math.min(cap, Math.round(bombs * 8));
     getPlayer(s, victim).pendingDevLoss += loss;
+    scar(s, tile, 0.25 + 0.375 * (cap ? loss / cap : 0));
     log(s, `${who}'s bombers struck ${where}: ${nameOf(s, victim)} loses ${loss} money next turn.`);
   }
+  if (n > 0 && target !== 'dev') scar(s, tile, 0.125);
   for (const u of bombers) u.fought = true;
 }
