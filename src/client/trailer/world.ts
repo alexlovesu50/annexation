@@ -10,7 +10,7 @@ import { applyTasks } from '../../shared/wego/tasks';
 export const HOME = 12, RIVAL = 10;
 const FIELD = 29;   // open farmland: a fight among trees cannot be seen
 const MINE = [HOME, 4, 5], THEIRS = [RIVAL, 6, 8, 9];
-export type Step = 'dawn' | 'town' | 'growth' | 'city' | 'army' | 'launch' | 'ruin' | 'mend1' | 'mend2' | 'mend3' | 'mend4';
+export type Step = 'dawn' | 'town' | 'growth' | 'city' | 'army' | 'launch' | 'ruin' | 'mend1' | 'mend2' | 'mend3' | 'mend4' | 'art1' | 'art2' | 'art3' | 'orbit1' | 'orbit2';
 const CITIES: Partial<Record<Step, number[]>> = { dawn: [2, 0, 0], town: [3, 1, 1], growth: [5, 2, 2] };
 const MEND: Step[] = ['ruin', 'mend1', 'mend2', 'mend3', 'mend4'];
 
@@ -31,13 +31,16 @@ export function makeWorld(names: [string, string]): Record<Step, GameState> {
     const s = structuredClone(base), c = CITIES[step] ?? [8, 4, 2];
     MINE.forEach((t, i) => { s.tiles[t].cities = c[i] ? { p1: c[i] } : {}; });
     if (step !== 'dawn') { s.tiles[HOME].sources = { grain: 2, iron: 1, oil: 0 }; s.tiles[4].sources = { grain: 0, iron: step === 'town' ? 1 : 2, oil: 0 }; s.tiles[5].sources = { grain: 1, iron: 0, oil: 1 }; }
-    if (!CITIES[step]) s.players[0].works = [{ kind: 'architecture', design: 'needle', tile: HOME, name: '', turn: 6 }] as unknown as GameState['players'][0]['works'];
+    if (!CITIES[step]) s.players[0].works = [{ kind: 'architecture', design: 'opera', tile: HOME, id: 'w0', title: '', turn: 6 }];
+    s.players[0].intel = { nets: { p2: 3 }, cyber: 2 }; s.players[0].research = ['electromagnetism', 'computing']; s.players[1].research = ['electromagnetism', 'computing', 'rocketry', 'metallurgy'];
     change?.(s);
     return s;
   };
   const army = (s: GameState) => { for (const t of ['tank', 'tank', 'tank', 'artillery', 'infantry'] as UnitType[]) addUnit(s, t, 'p2', RIVAL); };
   const shot = (s: GameState) => { army(s); s.missileEvents = [{ id: 1, from: RIVAL, to: HOME, owner: 'p2', victim: 'p1', kind: 'MRBM', turn: s.turn, result: 'city' }]; };
-  const out = { dawn: at('dawn'), town: at('town'), growth: at('growth'), city: at('city'), army: at('army', army), launch: at('launch', shot) } as Record<Step, GameState>;
+  const wonders = (n: number) => (s: GameState) => { s.players[0].works = (['opera', 'arch', 'wheel', 'pagoda'] as const).slice(0, n + 1).map((design, i) => ({ id: 'w' + i, kind: 'architecture', design, tile: HOME, title: '', turn: 6 })); };
+  const orbit = (n: number) => (s: GameState) => { s.satellites = ([{ id: 's1', owner: 'p1', kind: 'leo', inc: 58, node: -100, phase: 20, launched: 40 }, { id: 's2', owner: 'p1', kind: 'geo', tile: HOME, launched: 40 }, { id: 's3', owner: 'p1', kind: 'meo', inc: 40, node: -60, phase: 60, launched: 40 }] as GameState['satellites'])!.slice(0, n); };
+  const out = { art1: at('art1', wonders(1)), art2: at('art2', wonders(2)), art3: at('art3', wonders(3)), orbit1: at('orbit1', orbit(1)), orbit2: at('orbit2', orbit(3)), dawn: at('dawn'), town: at('town'), growth: at('growth'), city: at('city'), army: at('army', army), launch: at('launch', shot) } as Record<Step, GameState>;
   MEND.forEach((k, i) => { out[k] = at(k, (s) => { shot(s); const t = s.turn; s.tiles[HOME].scar = { hurt: 0.875, from: t, hit: t, worst: 0.875 }; s.turn = t + i * 2; if (i === 4) s.tiles[HOME].scar = { hurt: 0, from: t, hit: t, worst: 0.875 }; }); });
   return out;
 }

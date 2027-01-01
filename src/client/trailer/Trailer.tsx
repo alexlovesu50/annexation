@@ -1,4 +1,4 @@
-/** What the game is, in three quarters of a minute: the game's own globe and battlefield, a camera that moves by itself and
+/** What the game is, in a minute: the game's own globe and battlefield, a camera that moves by itself and
  *  a line of text at a time. Time passes only while the picture is drawn, so nothing is missed in a hidden tab; a tap goes on. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -13,26 +13,37 @@ import { S } from '../guide/chapters';
 import { say, type M } from '../guide/say';
 import { H } from '../home/text';
 import { Emblem } from '../Intro';
-import { Odo } from '../motion';
+import { t as tr } from '../i18n';
 import { setScene } from '../music';
 import { Slab, Stone } from '../stone/Stone';
+import type { IconName } from '../ui-icons';
 import { Icon } from '../ui-icons';
+import { Figures, Front, Learnt, Rate, Speech, Spy, Treaty, Ways } from './Desk';
 import { T } from './text';
 import { HOME, RIVAL, makeBattle, makeWorld, type Step } from './world';
 
-type Shot = 'dawn' | 'land' | 'build' | 'talk' | 'war' | 'strike' | 'heal' | 'end';
+type Shot = 'dawn' | 'land' | 'build' | 'rate' | 'speech' | 'talk' | 'culture' | 'science' | 'spy' | 'news' | 'war' | 'strike' | 'heal' | 'ways' | 'end';
+type Desk = [IconName, string];   // the tab it is done in, as the game calls it
 /** How long each part takes, in seconds, and what changes in the world while it runs. */
-const SHOTS: { id: Shot; sec: number; say: M; sub?: M; world: [number, Step][] }[] = [
-  { id: 'dawn', sec: 4.6, say: T.dawn, sub: T.dawn2, world: [[0, 'dawn']] },
-  { id: 'land', sec: 5, say: T.land, world: [[0, 'dawn']] },
-  { id: 'build', sec: 6.4, say: T.build, world: [[0.4, 'town'], [2.2, 'growth'], [4, 'city']] },
-  { id: 'talk', sec: 7, say: T.talk, world: [[0, 'city'], [5.2, 'army']] },
-  { id: 'war', sec: 8.6, say: T.war, world: [[0, 'army']] },
-  { id: 'strike', sec: 7.6, say: T.strike, world: [[0.5, 'launch'], [6, 'ruin']] },
-  { id: 'heal', sec: 7.4, say: T.heal, world: [[0, 'ruin'], [1.6, 'mend1'], [2.9, 'mend2'], [4.2, 'mend3'], [5.5, 'mend4']] },
+const SHOTS: { id: Shot; sec: number; tab?: Desk; say: M; world: [number, Step][] }[] = [
+  { id: 'dawn', sec: 2.7, say: T.dawn, world: [[0, 'dawn']] },
+  { id: 'land', sec: 3.2, say: T.land, world: [[0, 'dawn']] },
+  { id: 'build', sec: 4.6, tab: ['order', 'Command'], say: T.build, world: [[0.2, 'town'], [1.5, 'growth'], [2.9, 'city']] },
+  { id: 'rate', sec: 4.2, tab: ['dev', 'Economy'], say: T.rate, world: [[0, 'city']] },
+  { id: 'speech', sec: 4, tab: ['nation', 'Nation'], say: T.speech, world: [[0, 'city']] },
+  { id: 'talk', sec: 7, tab: ['globe', 'Foreign Affairs'], say: T.talk, world: [[0, 'city']] },
+  { id: 'culture', sec: 4, tab: ['nation', 'Nation'], say: T.culture, world: [[0, 'city'], [0.5, 'art1'], [1.4, 'art2'], [2.3, 'art3']] },
+  { id: 'science', sec: 4, tab: ['science', 'Research & development'], say: T.science, world: [[0, 'art3'], [0.3, 'orbit1'], [1.6, 'orbit2']] },
+  { id: 'spy', sec: 4.4, tab: ['eye', 'Intel'], say: T.spy, world: [[0, 'city']] },
+  { id: 'news', sec: 3, tab: ['chat', 'News'], say: T.news, world: [[0, 'army']] },
+  { id: 'war', sec: 5.6, tab: ['shield', 'Military'], say: T.war, world: [[0, 'army']] },
+  { id: 'strike', sec: 6.8, say: T.strike, world: [[0.3, 'launch'], [5.7, 'ruin']] },
+  { id: 'heal', sec: 5.4, say: T.heal, world: [[0, 'ruin'], [1, 'mend1'], [2, 'mend2'], [3, 'mend3'], [4, 'mend4']] },
+  { id: 'ways', sec: 4.8, say: T.ways, world: [[0, 'mend4']] },
   { id: 'end', sec: 3, say: T.end, world: [[0, 'mend4']] },
 ];
-const FAIR: Conditions = { hour: 15, sky: 'clear', lat: 46 }, NONE = new Set<number>(), TALK: [number, 'p1' | 'p2', M][] = [[0.7, 'p2', T.t1], [2.5, 'p1', T.t2], [4, 'p2', T.t3]];
+const LENGTH = SHOTS.slice(0, -1).reduce((n, x) => n + x.sec, 0), BEFORE = SHOTS.map((_, i) => SHOTS.slice(0, i).reduce((n, x) => n + x.sec, 0));
+const FAIR: Conditions = { hour: 15, sky: 'clear', lat: 46 }, NONE = new Set<number>(), TALK: [number, 'p1' | 'p2', M][] = [[0.3, 'p2', T.t1], [1.7, 'p1', T.t2]], SIGN = 3.2;
 const FIGURES: Partial<Record<Step, [number, number, number]>> = { dawn: [40, 8, 2], town: [64, 15, 5], growth: [118, 31, 9] };
 
 export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
@@ -43,7 +54,7 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
   const go = useCallback((k: number) => { at.current = 0; setT(0); setI(Math.min(SHOTS.length - 1, k)); }, []);
   const at = useRef(0), now = useRef({ i, ready }); now.current = { i, ready };
   const [battle, setBattle] = useState(false);   // the battlefield stands and is being filmed
-  useEffect(() => { if (shot.id !== 'war') { setBattle(false); field.current = null; } setFought(0); }, [shot.id]);
+  useEffect(() => { if (shot.id !== 'war' && shot.id !== 'news') { setBattle(false); field.current = null; setFought(0); } }, [shot.id]);
 
   // the clock: it waits for the title of the app, for the globe and for the battlefield
   useEffect(() => {
@@ -69,22 +80,24 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
   }, [go, film]);
 
   // the songs of the game: one for peace, one for war
-  const fighting = shot.id === 'war' || shot.id === 'strike';
+  const fighting = shot.id === 'news' || shot.id === 'war' || shot.id === 'strike', field3d = shot.id === 'war';
   useEffect(() => { setScene(fighting ? 'battle' : 'home'); }, [fighting]);
   useEffect(() => () => setScene('home'), []);
   // one picture at a time: the globe rests while the battlefield covers it
-  useEffect(() => { if (battle) return freezeMap(); }, [battle]);
+  useEffect(() => { if ((battle && field3d) || shot.id === 'speech') return freezeMap(); }, [battle, field3d, shot.id]);
 
   // the camera over the globe
   useEffect(() => {
     const g = globe.current; if (!g) return;
-    if (shot.id === 'dawn') g.glide(HOME, 3.1, 9);
-    if (shot.id === 'land') g.glide(HOME, 1.2, 5, { lean: 0.35, town: 'p1' });
-    if (shot.id === 'build') g.glide(HOME, 1.062, 6, { lean: 0.98, turn: 0.5, town: 'p1' });
-    if (shot.id === 'talk') g.glide(RIVAL, 1.085, 5, { lean: 0.92, turn: 0.35, town: 'p2' });
-    if (shot.id === 'strike') { g.glide(HOME, 1.1, 0, { lean: 0.95, turn: 0.95, town: 'p1' }); g.glide(HOME, 1.075, 6.5, { lean: 0.98, turn: 0.7, town: 'p1' }); }
-    if (shot.id === 'heal') g.glide(HOME, 1.058, 7, { lean: 1, turn: 0.45, town: 'p1' });
-    if (shot.id === 'end') g.glide(HOME, 3.3, 8);
+    const at = (x: Shot, f: () => void) => { if (shot.id === x) f(); };
+    at('dawn', () => g.glide(HOME, 2.7, 4)); at('land', () => g.glide(HOME, 1.2, 3.4, { lean: 0.35, town: 'p1' }));
+    at('build', () => g.glide(HOME, 1.062, 4.4, { lean: 0.98, turn: 0.5, town: 'p1' })); at('rate', () => g.glide(HOME, 1.11, 6, { lean: 0.8, turn: 0.95, town: 'p1' }));
+    at('talk', () => { g.glide(RIVAL, 1.12, 0, { lean: 0.9, turn: -0.2, town: 'p2' }); g.glide(RIVAL, 1.085, 7.5, { lean: 0.94, turn: 0.35, town: 'p2' }); });
+    at('culture', () => { g.glide(HOME, 1.15, 0, { lean: 0.8, turn: -0.6, town: 'p1' }); g.glide(HOME, 1.115, 4.6, { lean: 0.88, turn: 0.1, town: 'p1' }); });
+    at('science', () => g.glide(HOME, 2.3, 4.2, { lean: 0.5, turn: -0.4 }));
+    at('spy', () => { g.glide(RIVAL, 1.13, 0, { lean: 0.9, turn: 0.9, town: 'p2' }); g.glide(RIVAL, 1.09, 6, { lean: 0.96, turn: 0.5, town: 'p2' }); });
+    at('strike', () => { g.glide(HOME, 1.1, 0, { lean: 0.95, turn: 0.95, town: 'p1' }); g.glide(HOME, 1.075, 6.5, { lean: 0.98, turn: 0.7, town: 'p1' }); });
+    at('heal', () => g.glide(HOME, 1.058, 5.6, { lean: 1, turn: 0.45, town: 'p1' })); at('ways', () => g.glide(HOME, 2.9, 7));
   }, [shot.id, ready]);
 
   const close = () => onDone(false), next = () => { if (!last) go(i + 1); };
@@ -100,25 +113,33 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
   }, []);
   const [dev, grain, towns] = FIGURES[step] ?? [206, 58, 14];
   const rounds = film.rounds, k = Math.min(fought, rounds.length - 1);
+  const open = useCallback((g: GlobeScene) => { globe.current = g; setReady(true); }, []);
+  const map = useMemo(() => <GlobeView s={s} me="" selected={null} highlight={NONE} attackable={NONE} mode="political" onTile={() => {}} stage={open} />, [s, open]);   // drawn anew only when the world changes, not with every tick
+  const desk = ['rate', 'talk', 'spy', 'news', 'ways'].includes(shot.id);
   return createPortal(
     <div className={'trailer at-' + shot.id} role="dialog" aria-modal aria-label={say(T.what)} data-notr onClick={next}>
       {i < 2 && <div className="tr-sky" />}
-      <div className={'tr-globe' + (ready && i > 0 && shot.id !== 'war' ? ' on' : '')}>
-        <GlobeView s={s} me="" selected={null} highlight={NONE} attackable={NONE} mode="political" onTile={() => {}} stage={(g) => { globe.current = g; setReady(true); }} />
-      </div>
-      {shot.id === 'war' && <div className={'tr-field' + (battle ? ' on' : '')}>
+      <div className={'tr-globe' + (ready && shot.id !== 'war' && shot.id !== 'speech' ? ' on' : '')}>{map}</div>
+      {(shot.id === 'news' || shot.id === 'war') && <div className={'tr-field' + (battle && shot.id === 'war' ? ' on' : '')}>
         <WegoBattle s={world.army} b={{ ...film.b, wego: rounds[k] }} me="" filmed={FAIR}
-          film={{ i: k, n: rounds.length, first: 2, ground: true, running: true, go: () => {}, run: () => {}, ended: () => setFought((n) => n + 1), me: '', see, speed: 1.6 }} />
+          film={{ i: k, n: rounds.length, first: 2, ground: true, running: shot.id === 'war', go: () => {}, run: () => {}, ended: () => setFought((n) => n + 1), me: '', see, speed: 1.6 }} />
       </div>}
-      <div className="tr-shade" />
-      {shot.id === 'build' && <div className="tr-figures">{([['city', towns], ['dev', dev], ['grain', grain]] as const).map(([n, v]) => <span key={n}><Icon n={n} size={20} /><b><Odo value={v} /></b></span>)}</div>}
-      {shot.id === 'talk' && <div className="tr-talk">{TALK.filter(([from]) => t >= from).map(([from, who, m]) => { const p = s.players.find((x) => x.id === who)!; return <p key={from} className={who === 'p1' ? 'mine' : ''}><b style={{ color: `color-mix(in srgb, ${p.color} 55%, #fff)` }}>{p.name}</b>{say(m)}</p>; })}</div>}
+      <div className={'tr-shade' + (desk ? ' deep' : '')} />
+      {shot.id === 'build' && <Figures list={[['city', '', towns], ['dev', '', dev], ['grain', '', grain]]} />}
+      {shot.id === 'rate' && <Rate t={t} />}
+      {shot.id === 'speech' && <Speech t={t} color={s.players[0].color} />}
+      {shot.id === 'talk' && (t < SIGN ? <div className="tr-talk">{TALK.filter(([from]) => t >= from).map(([from, who, m]) => { const p = s.players.find((x) => x.id === who)!; return <p key={from} className={who === 'p1' ? 'mine' : ''}><b style={{ color: `color-mix(in srgb, ${p.color} 55%, #fff)` }}>{p.name}</b>{say(m)}</p>; })}</div> : <Treaty s={s} t={t - SIGN} />)}
+      {shot.id === 'culture' && <Figures list={[['art', say(T.culture2), step === 'city' ? 40 : step === 'art1' ? 65 : step === 'art2' ? 95 : 130]]} />}
+      {shot.id === 'science' && <Learnt t={t} />}
+      {shot.id === 'spy' && <Spy s={s} t={t} />}
+      {shot.id === 'news' && <Front />}
+      {shot.id === 'ways' && <Ways t={t} />}
       {last ? <div className="tr-end">
         <Emblem size={74} /><h2>ANNEXATION</h2><p>{say(shot.say)}</p><small>{say(T.end2)}</small>
         <Stone onClick={(e) => { e.stopPropagation(); onDone(true); }}>{say(H.office)}</Stone>
         <button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); go(0); }}>{say(T.again)}</button>
-      </div> : <div className="tr-say" key={shot.id}><h2>{say(shot.say)}</h2>{shot.sub && <p>{say(shot.sub)}</p>}</div>}
+      </div> : <div className="tr-say" key={shot.id}>{shot.tab && <span><Icon n={shot.tab[0]} size={17} />{tr(shot.tab[1])}</span>}<h2>{say(shot.say)}</h2></div>}
       <Slab className="tr-close" onClick={(e) => { e.stopPropagation(); close(); }}>{say(last ? S.close : S.skip)}</Slab>
-      {!last && <div className="tr-line" aria-hidden>{SHOTS.slice(0, -1).map((x, n) => <i key={x.id}><b style={{ transform: `scaleX(${n < i ? 1 : n > i ? 0 : Math.min(1, t / x.sec)})` }} /></i>)}</div>}
+      {!last && <div className="tr-line" aria-hidden><b style={{ transform: `scaleX(${Math.min(1, (BEFORE[i] + Math.min(t, shot.sec)) / LENGTH)})` }} /></div>}
     </div>, document.body);
 }
