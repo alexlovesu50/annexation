@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
-import { CUT, HIT, PENS, SHOTS_AT, SIGN, begins } from '../../../src/client/trailer/cut';
+import { CUT, HIT, PENS, SHOTS_AT, SIGN, SKIP, begins } from '../../../src/client/trailer/cut';
 import { FIRST, volley } from '../../../src/client/trailer/world';
 const need = createRequire(import.meta.url), { SR, TAU, random, clamp, smooth, noise, filter, wander, space, place } = need('../land/kit.cjs'), { write } = need('../score/wav.cjs');
 const dir = process.argv[2], r = random(2027), LONG = 106, N = LONG * SR;
@@ -94,16 +94,16 @@ const bell = () => { const f = 131; return make(5.5, (t) => [[0.5, 1, 2.4], [1, 
 const swell = (secs: number) => filter(make(secs, (t) => (r() * 2 - 1) * (t / secs) ** 3.2 * smooth((secs - t) / 0.02)), 'bp', 1500, 0.5, false);   // air drawn in before a blow
 
 // ---- the songs ----
-const theme = wav('triumph-title.f32'), clash = wav('ah-ah-ah.f32'), at = (id: Parameters<typeof begins>[0], q = 0) => begins(id) + q;
+const theme = wav('triumph-title.f32'), clash = wav('ah-ah-ah.f32'), at = (id: Parameters<typeof begins>[0], q = 0) => SKIP + begins(id) + q;
 const first = at('promise', FIRST.wait + FIRST.dur), hit = at('strike', HIT);
 song(theme, 0, 0.15, first - 0.15, (q) => 1.25 * smooth(q / 0.2), () => 2600);                              // the old world has the same song, heard through a door; the first missile cuts it off
 song(clash, 163.17, at('fire', 0.2), 5.4, (q) => 0.62 * smooth(q / 0.1) * (1 - smooth((q - 3.1) / 2.2)), (q) => 9000 * 0.022 ** smooth((q - 2.6) / 1.6) + 60);
 song(theme, 0.05, at('speech'), at('news') - at('speech'), (q) => 1.12 - 0.12 * smooth(q / 6));              // and begins again, and grows with the towns
-song(clash, 147.16 - (at('war') - at('news')), at('news', 0.06), hit - at('news', 0.06), () => 0.76);         // it holds its breath over the front page and breaks out on the field
+song(clash, 151.147, at('news'), hit - at('news'), () => 0.76);         // it breaks out at once with the front page, on the first beat after its last hush, and does not let go until the city is hit
 song(theme, 109.41 - (at('ways') - hit - 0.9), hit + 0.9, 124.3 - 109.41 + at('ways') - hit - 0.9, (q) => 1.05 * smooth(q / 1.2));   // its own ending, with its great chord where the ways to win come up
 // ---- the sounds ----
 put(rocket(FIRST.dur + FIRST.wait, false), 0.45, 0.34, -0.45, 0.3); put(swell(0.9), first - 0.9, 0.5);
-put(siren(5.4), at('promise', 2.1), 0.1, 0.35, 0.5);
+put(siren(5.4), at('promise', 0.4), 0.1, 0.35, 0.5);
 put(boom(0.75, 0.12), first, 0.66, 0.08, 0.3);
 volley(20).forEach((v, i) => { const t = at('fire', v.wait + v.dur); if (i % 2 === 0) put(rocket(1.5, false), at('fire', v.wait), 0.13, r.of(-0.8, 0.8), 0.2); put(boom(r.of(0.3, 0.8), r.of(0.35, 0.9)), t, r.of(0.16, 0.34), r.of(-0.85, 0.85), 0.35); });
 put(wind(6), at('winter', -0.1), 0.95, -0.15, 0.1); put(wind(5.4), at('winter', 0.5), 0.6, 0.5, 0.1); put(bell(), at('winter', 1.5), 0.3, 0.15, 0.7, 'hall');
@@ -126,7 +126,7 @@ put(boom(0.16, 0.05), SHOTS_AT.gun[0], 0.8, 0, 0.3); put(boom(0.2, 0.3), SHOTS_A
 for (let i = 0; i < 4; i++) put(filter(make(0.12, (t) => (r() * 2 - 1) * Math.exp(-t / 0.011)), 'bp', 1500, 0.6, false), SHOTS_AT.rifle[0] + i * 0.105, 2.2, 0, 0.3);
 
 // the song gives way to a blow and comes back
-const duck = new Float32Array(N).fill(1); for (const [t, k, s] of [[first, 0.2, 2], [hit, 0.1, 2.2], [at('news', 0.12), 0.45, 0.5]]) for (let i = 0; i < s * SR; i++) { const o = Math.round(t * SR) + i; duck[o] = Math.min(duck[o], k + (1 - k) * smooth(i / s / SR)); }
+const duck = new Float32Array(N).fill(1); for (const [t, k, s] of [[first, 0.2, 2], [hit, 0.1, 2.2], [at('news', 0.12), 0.8, 0.4]]) for (let i = 0; i < s * SR; i++) { const o = Math.round(t * SR) + i; duck[o] = Math.min(duck[o], k + (1 - k) * smooth(i / s / SR)); }
 const rooms = { hall: [random(5), random(6)].map((q) => place(q, { secs: 2.4, early: 14, first: 0.012, last: 0.09, tail: 0.5, dark: 0.45 })), field: [random(7), random(8)].map((q) => place(q, { secs: 3, early: 5, first: 0.05, last: 0.35, tail: 0.5, dark: 0.16 })) };
 const out = [0, 1].map((ch) => { const h = space(sends.hall, rooms.hall[ch], true), f = space(sends.field, rooms.field[ch], true); return make(LONG, (_, i) => { const v = (music[ch][i] * duck[i] + dry[ch][i] + (h[i] + f[i]) * 0.9) * 0.9, m = Math.abs(v); return m < 0.6 ? v : Math.sign(v) * (0.6 + 0.35 * Math.tanh((m - 0.6) / 0.35)); }); });
 write(path.join(dir, 'trailer.wav'), out[0], out[1], SR);

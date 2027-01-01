@@ -19,7 +19,7 @@ export const PAINT: Record<Part, [number, number, number]> = {
   // a ship: the deck is rough and dull, the hull painted steel, the upper works smoother, the turrets bare dark steel, and what the sea washes is wet
   deck: [0x666a69, 0.94, 0.06], turret: [0x59646c, 0.34, 0.84], hull: [0x8b979f, 0.52, 0.56], antifoul: [0x6d3027, 0.3, 0.15], boot: [0x24282c, 0.24, 0.35], super: [0x9aa5ac, 0.4, 0.62], white: [0xb9bdb6, 0.5, 0.35],
   solar: [0x1d2f5c, 0.15, 0.7], gold: [0xd0a548, 0.28, 0.95], helmet: [0x4f5638, 0.8, 0.05], boots: [0x3a2f26, 0.85, 0], under: [0xa3adb3, 0.42, 0.55], nozzle: [0x4a4642, 0.32, 0.95], fire: [0x4a3a30, LAMP.fire, 0.9], window: [0x22333d, LAMP.warm, 0.3],
-  stone: [0xc9c0ab, 0.9, 0], slate: [0x5e6972, 0.7, 0.05], brick: [0x8f5a41, 0.9, 0], shell: [0xe9e6dc, 0.35, 0.05], cloth: [0x5f6549, 0.95, 0], skin: [0xb98a68, 0.46, 0],
+  stone: [0xc9c0ab, 0.9, 0], slate: [0x5e6972, 0.7, 0.05], brick: [0x8f5a41, 0.9, 0], shell: [0xe9e6dc, 0.35, 0.05], cloth: [0x5f6549, 0.95, 0], skin: [0xb98a68, 0.64, 0],
   hair: [0x2a221d, 0.7, 0], eye: [0x8f8276, 0.14, 0], rifle: [0x33363a, 0.42, 0.45], tube: [0x545c3e, 0.55, 0.2], web: [0x6a6448, 0.95, 0], leather: [0x4b3222, 0.45, 0], tablet: [0x26292d, 0.3, 0.3], peak: [0x17181b, 0.16, 0.1],
 };
 

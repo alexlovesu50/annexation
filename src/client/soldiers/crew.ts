@@ -2,7 +2,7 @@
 // them; here each finds his place on the ground.
 import * as THREE from 'three';
 import { Bodies } from './bodies';
-import { Squad, type Drive, type Man } from './fsm';
+import { Squad, sizeOf, type Drive, type Man } from './fsm';
 import { lying } from './poses';
 
 interface Unit { squad: Squad; drive: Drive; color: string; seats: number[]; tones: number[]; shown: boolean }
@@ -40,11 +40,11 @@ export class Crew {
   /** From a man's own frame to the field. */
   private frame = new THREE.Matrix4(); private X = new THREE.Vector3(); private Y = new THREE.Vector3(); private Z = new THREE.Vector3();
   private seatOf(m: Man, ahead: number, right: number, flat: number) {
-    const c = Math.cos(m.heading), s = Math.sin(m.heading), a = ahead * flat, r = right * flat, T = this.tall;
+    const c = Math.cos(m.heading), s = Math.sin(m.heading), a = ahead * flat, r = right * flat, T = this.tall * sizeOf(m);
     this.X.set(c, a, s).normalize(); this.Z.set(-s, r, c); this.Y.crossVectors(this.Z, this.X).normalize(); this.Z.crossVectors(this.X, this.Y);
     this.frame.makeBasis(this.X, this.Y, this.Z); const e = this.frame.elements; for (let i = 0; i < 11; i++) e[i] *= T; e[12] = m.x; e[13] = this.ground(m.x, m.z); e[14] = m.z; return this.frame;
   }
-  private out(m: Man, v: readonly number[]) { const c = Math.cos(m.heading), s = Math.sin(m.heading), T = this.tall; return new THREE.Vector3(m.x + (c * v[0] - s * v[2]) * T, this.ground(m.x, m.z) + v[1] * T, m.z + (s * v[0] + c * v[2]) * T); }
+  private out(m: Man, v: readonly number[]) { const c = Math.cos(m.heading), s = Math.sin(m.heading), T = this.tall * sizeOf(m); return new THREE.Vector3(m.x + (c * v[0] - s * v[2]) * T, this.ground(m.x, m.z) + v[1] * T, m.z + (s * v[0] + c * v[2]) * T); }
 
   private turn = 0; private view = new THREE.Frustum(); private pv = new THREE.Matrix4(); private ball = new THREE.Sphere();
   /** Lets `dt` seconds pass and lays everything out for a screen `high` points high. */

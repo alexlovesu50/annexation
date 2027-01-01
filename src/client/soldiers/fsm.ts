@@ -48,7 +48,7 @@ export interface Man {
   /** Where he is in his stride (0…1), and how long the stride is, in heights. */
   phase: number; stride: number;
   /** Looking about: where his eyes are, where they go next, and when. */
-  look: number; lookTo: number; lookAt: number;
+  look: number; lookTo: number; lookAt: number; /** the trunk and the rifle, which follow the head late */ trail: number;
   /** Shots to come, when the next is due, the kick of the last, and until when he counts as fighting. */
   rounds: number; shotAt: number; kick: number; hot: number; target: number | null;
   shaken: number; breath: number;
@@ -56,6 +56,8 @@ export interface Man {
   gone: boolean;
 }
 
+/** How tall a man is against the others: five in a hundred more or less. */
+export const sizeOf = (m: Pick<Man, 'own'>) => 0.95 + 0.1 * ((m.own * 7.31) % 1);
 /** Repeatable chance, so that two screens show the same men. */
 const chance = (n: number) => { let t = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); t = Math.imul(t ^ (t >>> 12), 0x297a2d39); return ((t ^ (t >>> 15)) >>> 0) / 4294967296; };
 const near = (from: number, to: number, by: number) => (from < to ? Math.min(to, from + by) : Math.max(to, from - by));
@@ -82,7 +84,7 @@ export class Squad {
     const order: Order = { move: 'hold', cover: 0, pinned: false };
     this.men = Array.from({ length: size }, (_, i) => { const own = chance(seed * 31 + i * 7 + 1); return {
       i, own, x: 0, z: 0, vx: 0, vz: 0, heading: 0, tactic: 'alert', order, next: null, stance: KNEEL, walk: 0, run: 0, stoop: 0, aim: 1, pin: 0, fall: 0,
-      phase: own, stride: 0.5, look: 0, lookTo: 0, lookAt: own * 3, rounds: 0, shotAt: 0, kick: 0, hot: -9, target: null, shaken: 0, breath: own * TAU, gone: false,
+      phase: own, stride: 0.5, look: 0, lookTo: 0, lookAt: own * 3, trail: 0, rounds: 0, shotAt: 0, kick: 0, hot: -9, target: null, shaken: 0, breath: own * TAU, gone: false,
     }; });
   }
   private dice() { return chance(this.seed + ++this.count * 101); }
@@ -174,12 +176,12 @@ export class Squad {
     m.heading += Math.max(-dt * 5, Math.min(dt * 5, turnTo(m.heading, want)));
     if (now >= m.lookAt) { m.lookTo = m.tactic === 'alert' || m.tactic === 'cover' || m.tactic === 'march' ? (this.dice() - 0.5) * 1.5 : 0; m.lookAt = now + 1.2 + this.dice() * 2.8; }
     if (m.tactic === 'combat' || m.tactic === 'charge' || m.tactic === 'suppressed') m.lookTo = 0;
-    m.look += (m.lookTo - m.look) * (1 - Math.exp(-dt * 3.4));
+    m.look += (m.lookTo - m.look) * (1 - Math.exp(-dt * 3.4)); m.trail += (m.look - m.trail) * (1 - Math.exp(-dt * 1.5));
 
     m.aim = near(m.aim, (going && (m.hot < now || m.tactic === 'charge')) || (m.tactic === 'alert' && m.order.ease && goal === STAND) ? 0 : 1, dt / 0.3);   // a charging man fires from the hip
     m.pin = near(m.pin, m.tactic === 'suppressed' ? 1 : 0, dt / (m.pin > 0.5 && m.tactic !== 'suppressed' ? 0.6 : 0.28));
     m.fall = near(m.fall, m.tactic === 'down' ? 1 : 0, dt / 0.7);
-    m.breath += dt * (1.5 + m.run * 3 + m.pin * 2.2);
+    m.breath += dt * (1.75 + m.run * 3 + m.pin * 2.2) * (0.9 + 0.2 * m.own);   // three and a half seconds for a breath, each at his own pace
     m.kick *= Math.exp(-dt * 13);
     if (m.rounds > 0 && now >= m.shotAt) {
       if (m.tactic === 'suppressed' || m.tactic === 'down') m.rounds = 0;

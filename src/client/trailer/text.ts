@@ -21,7 +21,6 @@ export const T = {
   t1: ['We have iron. You have grain. Shall we?', '우리에겐 철이, 그쪽에는 식량이 있군요. 어떻습니까?', 'У нас железо, у вас зерно. Договоримся?', '我们有铁，你们有粮。如何？'],
   t2: ['Agreed. And nobody crosses the border.', '좋습니다. 대신 서로 국경은 넘지 맙시다.', 'Согласны. И границу никто не переходит.', '成交。但谁也不得越过边界。'],
   end: ['How will you write it this time?', '이번 역사는, 어떻게 쓰시겠습니까?', 'Какой вы напишете историю на этот раз?', '这一次，历史由你如何书写？'],
-  end2: ['Plays in the browser, with friends or AI nations.', '설치 없이 바로, 친구나 AI 나라와 함께.', 'Прямо в браузере, с друзьями или странами ИИ.', '无需安装，与好友或AI国家同玩。'],
   again: ['Watch again', '다시 보기', 'Ещё раз', '再看一遍'],
   // on the desks
   rateName: ['Interest rate', '기준금리', 'Ключевая ставка', '基准利率'], rateShort: ['Rate', '금리', 'Ставка', '利率'], prices: ['Prices', '물가', 'Цены', '物价'],

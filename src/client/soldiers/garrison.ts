@@ -3,7 +3,7 @@
 // y up, z right); only men near enough to be made out move at all, the others keep the pose they have.
 import * as THREE from 'three';
 import { Bodies } from './bodies';
-import { Squad, type Drive, type Man } from './fsm';
+import { Squad, sizeOf, type Drive, type Man } from './fsm';
 import { onTouch } from '../globe/pace';
 import { lying } from './poses';
 
@@ -66,7 +66,7 @@ export class Garrison {
     return s;
   }
   private lay(p: Post, m: Man, s: Post['spots'][number]) {
-    const c = Math.cos(m.heading), i = Math.sin(m.heading), f = lying(), T = p.tall;
+    const c = Math.cos(m.heading), i = Math.sin(m.heading), f = lying(), T = p.tall * sizeOf(m);
     this.X.set(0, 0, 0).addScaledVector(this.e, c).addScaledVector(this.s, i).addScaledVector(this.u, s.ahead * f).normalize(); this.Z.set(0, 0, 0).addScaledVector(this.e, -i).addScaledVector(this.s, c).addScaledVector(this.u, s.right * f);
     this.Y.crossVectors(this.Z, this.X).normalize(); this.Z.crossVectors(this.X, this.Y); s.at.makeBasis(this.X, this.Y, this.Z); const e = s.at.elements; for (let k = 0; k < 11; k++) e[k] *= T;
     this.v.copy(p.frame.position).addScaledVector(this.e, s.x).addScaledVector(this.s, s.z).addScaledVector(this.u, s.y); e[12] = this.v.x; e[13] = this.v.y; e[14] = this.v.z; s.h = m.heading;

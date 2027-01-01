@@ -1,11 +1,11 @@
 /** The speaker's platform: the player gives the speech in person, into the microphone and, if they like, the camera.
  *  Sound and picture stay on this device: only a score goes to the game, and nothing is recorded. Afterwards the hall answers: no marks, only how many stand up.
  *  Whoever cannot or would rather not speak puts the same thing in writing, for less effect. */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GameState, Player, PledgeKind, SpeechStage, SpeechTheme } from '../shared/types';
 import { PLEDGES, STATEMENT_MAX, THEMES, contentOf, moods, pledgeBlock, pledgeWorth, speechBlock, speechScore, statementWorth, wanted } from '../shared/engine/leader';
-import { act } from './net';
+import { act, leadsAsWoman } from './net';
 import { useBack } from './back';
 import { Glide } from './motion';
 import { hush, musicPrefs } from './music';
@@ -87,6 +87,7 @@ export function Podium({ s, p, onClose, writing }: { s: GameState; p: Player; on
   const [line, setLine] = useState(0);
   const mic = useRef<Mic | null>(null), heard = useRef<Sample[]>([]), alive = useRef(true), taps = useRef(0);
   const video = useRef<HTMLVideoElement>(null), level = useRef<HTMLDivElement>(null), clock = useRef<HTMLSpanElement>(null);
+  const voice = useRef(0), voiceNow = useCallback(() => voice.current, []);   // the leader in the picture moves as loudly as the player speaks
   const me = bare(p.name), vow = stage === 'home' && promise ? promise : undefined, script = [HELLO[stage], ...LINES[stage][theme], ...(vow ? [VOW[vow]] : []), BYE[stage]], paper = text ?? draftOf(stage, theme);
   const off = () => { mic.current?.stop(); mic.current = null; hush(false); };
   const leave = () => { off(); onClose(); };
@@ -132,6 +133,7 @@ export function Podium({ s, p, onClose, writing }: { s: GameState; p: Player; on
       const on = heard.current.length > 10 && speaking(x.db, floorOf(heard.current.slice(-400)));
       if (on) { said += n; rest = 0; } else rest += n;
       if (said >= RATE * 1.6 && rest >= RATE * 0.45) { said = 0; setLine((l) => Math.min(l + 1, lines.current)); }
+      voice.current = on ? Math.max(0.15, Math.min(1, (x.db + 50) / 34)) : 0;
       if (level.current) level.current.style.clipPath = `inset(0 ${(100 - Math.max(2, Math.min(100, (x.db + 60) / 0.48))).toFixed(1)}% 0 0)`;
       const t = Math.floor((now - begun) / 1000);
       if (clock.current) clock.current.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -154,7 +156,7 @@ export function Podium({ s, p, onClose, writing }: { s: GameState; p: Player; on
         <div className="ug-head"><h3 className="grow">{say(pen ? T.write : T.title)}</h3><button className="small" onClick={leave} aria-label={say(T.close)}>✕</button></div>
         <div className="pd-body">
           {!pen && <div className={`pd-screen${live ? ' on' : ''}`} style={{ '--nation': p.color } as React.CSSProperties}>
-            {step.k === 'done' ? <Hall share={step.share} color={p.color} skin={SKINS[folkOf(p).own]} world={stage === 'world'} seed={s.turn * 97 + theme.length} /> : <Hall waiting share={0} color={p.color} skin={SKINS[folkOf(p).own]} world={stage === 'world'} seed={s.turn * 97 + 5} />}
+            <Hall mode={step.k === 'done' ? 'thanks' : live ? 'speaking' : 'waiting'} share={step.k === 'done' ? step.share : 0} voice={voiceNow} hold={live && camera} color={p.color} skin={SKINS[folkOf(p).own]} woman={leadsAsWoman(s.id, p.id)} world={stage === 'world'} seed={s.turn * 97 + 5} />
             {live && camera && <video ref={video} muted playsInline autoPlay />}
             {live && <span className="pd-live"><i />{say(T.live)} <span ref={clock}>0:00</span></span>}
             {step.k !== 'done' && <div className="pd-band"><b>{me}</b><span>{say(stage === 'home' ? T.home : T.world)} · {say(THEME[theme].name)}</span></div>}

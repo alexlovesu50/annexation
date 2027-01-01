@@ -7,6 +7,8 @@ import { shading } from '../globe/look';
 import { LAMP } from '../globe/lamps';
 import { MADE, PAINT, type Part } from '../globe/paintParts';
 import { axisOf, onSkin } from '../globe/skins';
+import { face } from '../hall/person';
+import { CHIN, HEAD } from '../hall/rig';
 import { B, BIND } from './poses';
 
 type V = readonly [number, number, number];
@@ -14,12 +16,12 @@ type V = readonly [number, number, number];
 type Ring = [y: number, x: number, z: number, thickX: number, thickZ: number, first: number, second?: number, share?: number];
 
 class Tailor {
-  pos: number[] = []; nor: number[] = []; idx: number[] = []; joint: number[] = []; part: Part[] = []; own: number[] = [];
+  pos: number[] = []; nor: number[] = []; idx: number[] = []; joint: number[] = []; part: Part[] = []; own: number[] = []; /** light that a corner keeps in the hollows of a face */ dim: number[] = [];
   constructor(readonly seg: number) {}
   /** `own`: 1 in the nation's colour. */
   add(g: THREE.BufferGeometry, part: Part, bone: number | ((x: number, y: number, z: number) => [number, number, number]), own = 0) {
-    const base = this.pos.length / 3, p = g.attributes.position, n = g.attributes.normal, i0 = g.index;
-    for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)] as [number, number, number]; this.pos.push(...v); this.nor.push(n.getX(i), n.getY(i), n.getZ(i)); this.joint.push(...(typeof bone === 'number' ? [bone, bone, 0] : bone(...v))); }
+    const base = this.pos.length / 3, p = g.attributes.position, n = g.attributes.normal, i0 = g.index, dim = g.attributes.dim;
+    for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)] as [number, number, number]; this.pos.push(...v); this.nor.push(n.getX(i), n.getY(i), n.getZ(i)); this.dim.push(dim ? dim.getX(i) : 1); this.joint.push(...(typeof bone === 'number' ? [bone, bone, 0] : bone(...v))); }
     const count = i0 ? i0.count : p.count; for (let i = 0; i < count; i++) this.idx.push(base + (i0 ? i0.getX(i) : i));
     for (let t = 0; t < count / 3; t++) { this.part.push(part); this.own.push(own); }
     g.dispose();
@@ -42,6 +44,13 @@ class Tailor {
     const g = this.seg < 12 ? new THREE.BoxGeometry(...size) : new RoundedBoxGeometry(...size, 1, Math.min(...size) * round);
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), new THREE.Vector3(1, 1, 1))); this.add(g, part, bone, own);
   }
+  /** A face with brow, sockets, nose, cheekbones and jaw, the same that the leader has (hall/person.ts), up to under the helmet. */
+  face(low: number, tall: number, ahead: number, bone: number) {
+    const nu = 30, nv = 24, P: number[] = [], D: number[] = [], I: number[] = [], k = tall / HEAD;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i < nu; i++) { const u = (i / nu - 0.5) * Math.PI * 2, c = face(u - 0.5 * Math.sin(u), (j / nv) * 0.8); P.push(c.at[2] * k + ahead, low + (c.at[1] - CHIN) * k, c.at[0] * k); D.push(c.c![0] * (1 - 0.35 * (1 - c.c![0]))); }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * nu + i, b = j * nu + ((i + 1) % nu); I.push(a, a + nu, b, b, a + nu, b + nu); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('dim', new THREE.Float32BufferAttribute(D, 1)); g.setIndex(I); g.computeVertexNormals(); this.add(g, 'skin', bone);
+  }
   /** A round bar from `a` to `b`. */
   bar(a: V, b: V, r0: number, r1: number, part: Part, bone: number, sides = Math.max(5, this.seg - 3)) {
     const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), g = new THREE.CylinderGeometry(r1, r0, d.length(), sides);
@@ -61,6 +70,8 @@ export function* soldier(fine: 0 | 1 | 2 | 3): Generator<void, THREE.BufferGeome
   t.sleeve([[0.455, 0, 0, 0.05, 0.062, B.hips], [0.485, 0, 0, 0.068, 0.088, B.hips], [0.53, 0, 0, 0.071, 0.092, B.hips], [0.58, 0.003, 0, 0.063, 0.082, B.hips, B.waist, 0.5], [0.635, 0.004, 0, 0.066, 0.084, B.waist],
     [0.69, 0.004, 0, 0.073, 0.095, B.waist, B.chest, 0.5], [0.75, 0.002, 0, 0.074, 0.105, B.chest], [0.795, -0.004, 0, 0.062, 0.1, B.chest], [0.825, -0.004, 0, 0.042, 0.06, B.chest], [0.842, 0, 0, 0.034, 0.036, B.chest, B.head, 0.4]], 'cloth');
   if (!far) t.sleeve([[0.822, 0, 0, 0.034, 0.036, B.chest], [0.85, 0.004, 0, 0.03, 0.031, B.chest, B.head, 0.5], [0.875, 0.008, 0, 0.032, 0.032, B.head]], 'skin');
+  // the collar, turned up, with an edge that can be seen
+  if (near) t.sleeve([[0.812, -0.002, 0, 0.05, 0.056, B.chest], [0.846, 0.001, 0, 0.042, 0.045, B.chest], [0.85, 0.001, 0, 0.0405, 0.0435, B.chest], [0.848, 0.001, 0, 0.036, 0.038, B.chest]], 'cloth');
   // armour vest over it, belt, pouches, pack
   if (!dot) t.sleeve([[0.612, 0.004, 0, 0.077, 0.095, B.waist], [0.66, 0.004, 0, 0.084, 0.1, B.waist, B.chest, 0.3], [0.72, 0.004, 0, 0.089, 0.107, B.chest], [0.77, 0.001, 0, 0.082, 0.1, B.chest], [0.807, -0.003, 0, 0.062, 0.076, B.chest]], 'web');
   if (!far) {
@@ -85,6 +96,7 @@ export function* soldier(fine: 0 | 1 | 2 | 3): Generator<void, THREE.BufferGeome
     const z = H * s, leg = (y: number, tx: number, tz: number, a: number, b?: number, w?: number, x = 0): Ring => [y, x, z, tx, tz, a, b, w];
     t.sleeve([leg(0.535, 0.058, 0.04, B.hips), leg(0.495, 0.064, 0.05, B.hips, thigh, 0.5), leg(0.45, 0.061, 0.052, thigh), leg(0.38, 0.053, 0.047, thigh), leg(knee + 0.035, 0.044, 0.041, thigh), leg(knee, 0.044, 0.04, thigh, shin, 0.5, 0.003), leg(knee - 0.035, 0.042, 0.038, shin), leg(0.19, 0.044, 0.039, shin, shin, 0, -0.006), leg(0.13, 0.037, 0.034, shin), leg(0.105, 0.034, 0.032, shin)], 'cloth');
     if (!far) t.box([0.036, knee - 0.002, z], [0.026, 0.066, 0.056], 'rubber', shin, [0, 0, 0], 0.42);
+    if (near) t.sleeve([leg(0.128, 0.038, 0.035, shin), leg(0.113, 0.042, 0.039, shin), leg(0.1, 0.04, 0.037, shin), leg(0.098, 0.034, 0.032, shin)], 'cloth');   // trousers gathered over the boots
     if (near) t.box([0.004, 0.42, z + 0.054 * s], [0.055, 0.075, 0.022], 'web', thigh);
     // boots
     if (!dot) t.sleeve([leg(0.135, 0.033, 0.031, shin), leg(0.09, 0.03, 0.028, shin), leg(0.055, 0.032, 0.028, shin, foot, 0.7), leg(0.03, 0.034, 0.028, foot)], 'boots');
@@ -92,9 +104,9 @@ export function* soldier(fine: 0 | 1 | 2 | 3): Generator<void, THREE.BufferGeome
   }
   yield;
   // head: a jaw that narrows, a nose, ears under the straps; then the helmet
-  const h = 0.91; t.ball([0.008, h, 0], [0.05, 0.062, 0.042], 'skin', B.head, 0, Math.PI, 0, (v) => { if (v.y < 0) { v.z *= 1 + v.y * 0.32; v.x += (v.x > 0 ? 0.13 : 0.1) * -v.y; } });
+  const h = 0.91; if (near) t.face(h - 0.063, 0.127, 0.008, B.head); else t.ball([0.008, h, 0], [0.05, 0.062, 0.042], 'skin', B.head, 0, Math.PI, 0, (v) => { if (v.y < 0) { v.z *= 1 + v.y * 0.32; v.x += (v.x > 0 ? 0.13 : 0.1) * -v.y; } });
   if (!far) {
-    t.box([0.059, h - 0.012, 0], [0.018, 0.024, 0.013], 'skin', B.head, [0, 0, 0.35], 0.45); for (const s of [-1, 1]) t.box([0.004, h - 0.006, 0.0425 * s], [0.018, 0.028, 0.009], 'skin', B.head, [0, 0, 0], 0.45);
+    if (!near) t.box([0.059, h - 0.012, 0], [0.018, 0.024, 0.013], 'skin', B.head, [0, 0, 0.35], 0.45); for (const s of [-1, 1]) t.box([0.004, h - 0.006, 0.0425 * s], [0.018, 0.028, 0.009], 'skin', B.head, [0, 0, 0], 0.45);
     if (near) for (const s of [-1, 1]) t.bar([0.018, h + 0.01, 0.046 * s], [0.036, h - 0.058, 0.014 * s], 0.0034, 0.0034, 'web', B.head, 4);
   }
   t.ball([-0.004, h + 0.022, 0], far ? [0.08, 0.076, 0.072] : [0.069, 0.065, 0.06], 'helmet', B.head, 0, 1.62, 1, (v) => { if (v.y < 0.35 && v.x < 0.4) v.y -= 0.24 * Math.min(1, (0.35 - v.y) / 0.35) * Math.min(1, (0.4 - v.x) / 0.5); });
@@ -114,7 +126,7 @@ export function* soldier(fine: 0 | 1 | 2 | 3): Generator<void, THREE.BufferGeome
   const corner = (i: number, part: Part, own: number, side: number) => {
     const key = `${i},${part},${side}`; let k = known.get(key);
     if (k === undefined) {
-      known.set(key, (k = out.position.length / 3)); const p = i * 3, bare = part === 'skin', lit = bare ? 0.55 + 0.45 * light[i] : 0.34 + 0.72 * light[i], v = lit * (0.94 + 0.1 * nor[p + 1]), [on, m] = MADE[part];
+      known.set(key, (k = out.position.length / 3)); const p = i * 3, bare = part === 'skin', lit = bare ? 0.55 + 0.45 * light[i] : 0.34 + 0.72 * light[i], v = lit * t.dim[i] * (0.94 + 0.1 * nor[p + 1]), [on, m] = MADE[part];
       out.position.push(pos[p], pos[p + 1], pos[p + 2]); out.normal.push(nor[p], nor[p + 1], nor[p + 2]); out.joint.push(t.joint[p], t.joint[p + 1], t.joint[p + 2]);
       col.set(PAINT[part][0]).multiplyScalar(v); out.color.push(col.r, col.g, col.b); out.surf.push(PAINT[part][1], bare ? 0.12 : PAINT[part][2]);
       out.band.push(...(bare ? [1, 1, 1, 8 + v / 2] : own || part === 'helmet' ? [1, 1, 1, v / 2] : [0, 0, 0, 0])); out.skin.push(...onSkin(pos.subarray(p, p + 3), side, on, m * 0.75));

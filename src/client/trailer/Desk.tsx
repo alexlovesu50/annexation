@@ -30,8 +30,10 @@ export function Rate({ t }: { t: number }) {
     </div>);
 }
 
-export function Speech({ t, color }: { t: number; color: string }) {
-  return <><div className="tr-hall"><Hall share={0.95} color={color} world={false} seed={41} /></div><Figures list={[['people', say(T.approval), 31, 68]]} unit="%" secs={2.4} /></>;
+/** `hold`: behind the scenes, made ready while the part before it runs. */
+export function Speech({ color, hold, ready }: { color: string; hold: boolean; ready: () => void }) {
+  const [woman] = useState(() => Math.random() < 0.5);   // as often a woman as a man
+  return <><div className={'tr-hall' + (hold ? ' off' : '')}><Hall mode="thanks" share={0.95} color={color} world={false} woman={woman} seed={41} secs={4.4} hold={hold} ready={ready} /></div>{!hold && <Figures list={[['people', say(T.approval), 31, 68]]} unit="%" secs={2.4} />}</>;
 }
 
 /** A name written by hand: loops that lean to the right, and a line under them. */

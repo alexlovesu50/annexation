@@ -19,7 +19,7 @@ import { Slab, Stone } from '../stone/Stone';
 import type { IconName } from '../ui-icons';
 import { Icon } from '../ui-icons';
 import { Figures, Front, Learnt, Rate, Speech, Spy, Treaty, Ways } from './Desk';
-import { CUT, HIT, SHOTS_AT, SIGN, begins, type Shot } from './cut';
+import { CUT, HIT, SHOTS_AT, SIGN, SKIP, begins, type Shot } from './cut';
 import { T } from './text';
 import { FIRST, HOME, OLD, RIVAL, makeBattle, volley, makeWorld, type Step } from './world';
 
@@ -57,6 +57,8 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
   const globe = useRef<GlobeScene | null>(null), field = useRef<FieldScene | null>(null), [ready, setReady] = useState(false), [fought, setFought] = useState(0);
   const go = useCallback((k: number) => { at.current = 0; setT(0); setI(Math.min(SHOTS.length - 1, k)); }, []);
   const tape = useRef<Soundtrack | null>(null), at = useRef(0), now = useRef({ i, ready }); now.current = { i, ready };
+  const house = useRef(false), seated = useCallback(() => { house.current = true; }, []);   // the hall is full and lit
+  useEffect(() => { if (shot.id !== 'winter' && shot.id !== 'speech') house.current = false; }, [shot.id]);
   const [battle, setBattle] = useState(false);   // the battlefield stands and is being filmed
   useEffect(() => { if (shot.id !== 'war' && shot.id !== 'news') { setBattle(false); field.current = null; setFought(0); } }, [shot.id]);
 
@@ -67,10 +69,10 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.8, (ms - was) / 1000), { i: k, ready: open } = now.current; was = ms;
       if (document.querySelector('.intro')) return;
-      const stuck = (k === 0 && at.current > 0.3 && !open) || (SHOTS[k].id === 'war' && at.current > 0.9 && !field.current);
+      const stuck = (k === 0 && at.current > 0.3 && !open) || (SHOTS[k].id === 'war' && at.current > 0.9 && !field.current) || (SHOTS[k].id === 'speech' && at.current > 0.1 && held < 8 && !house.current);
       held = stuck ? held + dt : 0;
       if (stuck && held < 25) return;
-      at.current += dt; if (k || open) tape.current?.at(begins(SHOTS[k].id) + at.current);
+      at.current += dt; if (k || open) tape.current?.at(SKIP + begins(SHOTS[k].id) + at.current);
       const f = field.current;
       if (f && SHOTS[k].id === 'war') {   // round the fight, slowly nearer
         const q = Math.min(1, at.current / SHOTS[k].sec), a = Math.PI * (0.78 + q * 0.3), r = 2.9 - q * 0.9, tall = f.camera.aspect < 1 ? 1.1 : 1;
@@ -139,7 +141,7 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
       <div className={'tr-shade' + (desk ? ' deep' : '')} />
       {shot.id === 'build' && <Figures list={[['city', '', 2, 14], ['dev', '', 40, 206], ['grain', '', 8, 58]]} />}
       {shot.id === 'rate' && <Rate t={t} />}
-      {shot.id === 'speech' && <Speech t={t} color={s.players[0].color} />}
+      {(shot.id === 'winter' || shot.id === 'speech') && <Speech key="hall" color={s.players[0].color} hold={shot.id === 'winter'} ready={seated} />}
       {shot.id === 'talk' && (t < SIGN ? <div className="tr-talk">{TALK.filter(([from]) => t >= from).map(([from, who, m]) => { const p = s.players.find((x) => x.id === who)!; return <p key={from} className={who === 'p1' ? 'mine' : ''}><b style={{ color: `color-mix(in srgb, ${p.color} 55%, #fff)` }}>{p.name}</b>{say(m)}</p>; })}</div> : <Treaty s={s} t={t - SIGN} />)}
       {shot.id === 'culture' && <Figures list={[['art', say(T.culture2), 40, 130]]} />}
       {shot.id === 'science' && <Learnt t={t} />}
@@ -147,10 +149,10 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
       {shot.id === 'news' && <Front />}
       {shot.id === 'ways' && <Ways t={t} />}
       {last ? <div className="tr-end">
-        <Emblem size={74} /><h2>ANNEXATION</h2><p>{say(T.end)}</p><small>{say(T.end2)}</small>
+        <Emblem size={74} /><h2>ANNEXATION</h2><p>{say(T.end)}</p>
         <Stone onClick={(e) => { e.stopPropagation(); onDone(true); }}>{say(H.office)}</Stone>
         <button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); go(0); }}>{say(T.again)}</button>
-      </div> : shot.say && <div className="tr-say" key={shot.say[0]}>{shot.tab && <span><Icon n={shot.tab[0]} size={17} />{tr(shot.tab[1])}</span>}<h2>{say(shot.say)}</h2></div>}
+      </div> : shot.say && (i > 0 || ready) && <div className="tr-say" key={shot.say[0]}>{shot.tab && <span><Icon n={shot.tab[0]} size={17} />{tr(shot.tab[1])}</span>}<h2>{say(shot.say)}</h2></div>}
       <Slab className="tr-close" onClick={(e) => { e.stopPropagation(); close(); }}>{say(last ? S.close : S.skip)}</Slab>
       {!last && <div className="tr-line" aria-hidden><b style={{ transform: `scaleX(${Math.min(1, (BEFORE[i] + Math.min(t, shot.sec)) / LENGTH)})` }} /></div>}
     </div>, document.body);

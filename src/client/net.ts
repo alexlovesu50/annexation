@@ -191,6 +191,14 @@ const SKIN = 'annexation-skin';
 export const mySkin = () => { try { return skinOf(JSON.parse(localStorage.getItem(SKIN) ?? 'null')); } catch { return undefined; } };
 export function keepSkin(x: number | undefined) { try { if (x === undefined) localStorage.removeItem(SKIN); else localStorage.setItem(SKIN, String(x)); } catch { /* private mode */ } }
 
+/** Whether your leader is a woman or a man, kept on this device; undefined: every game has its own. Seen in the speech hall. */
+const LEADER = 'annexation-leader';
+export type Sex = 'woman' | 'man';
+export const myLeader = (): Sex | undefined => { try { const x = localStorage.getItem(LEADER); return x === 'woman' || x === 'man' ? x : undefined; } catch { return undefined; } };
+export function keepLeader(x: Sex | undefined) { try { if (x) localStorage.setItem(LEADER, x); else localStorage.removeItem(LEADER); } catch { /* private mode */ } }
+/** The leader of this nation in this game. */
+export const leadsAsWoman = (game: string, id: string) => { const x = myLeader(); if (x) return x === 'woman'; let h = 7; for (const c of game + id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ((h >>> 5) ^ h) % 2 === 0; };
+
 /** The nation colour you like best, kept on this device; blue until you choose. */
 const COLOR = 'annexation-color';
 export const myColor = () => { try { const c = localStorage.getItem(COLOR) ?? ''; return PLAYER_COLORS.includes(c) ? c : PLAYER_COLORS[0]; } catch { return PLAYER_COLORS[0]; } };

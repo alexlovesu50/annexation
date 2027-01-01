@@ -52,7 +52,7 @@ export const OLD: (string | null)[] = (() => {
   return TILES.map((t) => { if (t.kind !== 'land') return null; const c = t.name.split(' — ')[0]; if (!shade.has(c)) { const n = shade.size; shade.set(c, '#' + [112 + (n % 6), 128 + (Math.floor(n / 6) % 6), 152 + (Math.floor(n / 36) % 6)].map((x) => x.toString(16)).join('')); } return shade.get(c)!; });
 })();
 /** The last night: one missile, the way the next will come ten years later, and then all the others. */
-export const FIRST = { from: RIVAL, to: HOME, wait: 0.5, dur: 2.9 };
+export const FIRST = { from: RIVAL, to: HOME, wait: 0.1, dur: 1.6 };
 export function volley(n: number) {
   const land = TILES.filter((t) => t.kind === 'land'), top = tileVec(HOME), near = land.filter((t) => tileVec(t.id).dot(top) > 0.3), list: { from: number; to: number; wait: number; dur: number }[] = [];
   let r = 41; const pick = () => near[(r = (r * 1103515245 + 12345) % 2147483648) % near.length].id;

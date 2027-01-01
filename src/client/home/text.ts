@@ -30,6 +30,7 @@ export const H = {
   colorText: ['Used in every new game. If a friend already has it, you get the next free one.', '새 게임마다 이 색으로 시작해요. 친구가 먼저 골랐다면 남은 색을 받아요.', 'Используется в каждой новой игре. Если его уже занял друг, вы получите следующий свободный.', '每局新游戏都会使用这个颜色。如果朋友已经选了，你会得到下一个空闲的颜色。'],
   colorGame: ['Changes this game only, for everyone in it. An AI nation swaps with you.', '이 게임에서만, 모두의 화면에서 바뀌어요. AI가 쓰던 색이면 서로 맞바꿔요.', 'Меняется только в этой игре, но у всех игроков. Если цвет занят ИИ, вы поменяетесь.', '只改变这一局，所有玩家都会看到。如果是 AI 正在用的颜色，会与你互换。'],
   taken: ['{c} (taken)', '{c} (이미 쓰는 중)', '{c} (занят)', '{c}（已被使用）'],
+  leader: ['Your leader', '내 지도자', 'Ваш лидер', '你的领袖'], woman: ['Woman', '여성', 'Женщина', '女性'], man: ['Man', '남성', 'Мужчина', '男性'],
   skin: ["Your leader's skin", '내 지도자의 피부색', 'Цвет кожи вашего лидера', '领袖的肤色'], skinAuto: ['Any', '상관없음', 'Любой', '不限'], skinN: ['Skin {n} of {m}', '피부색 {n}/{m}', 'Оттенок {n} из {m}', '肤色 {n}/{m}'],
   skinText: ['Your generals and soldiers take after you. The more open your borders, the more of them come from elsewhere.', '내 장군과 병사들이 나를 닮아요. 국경을 활짝 열수록 여러 나라 출신이 섞여요.', 'Ваши генералы и солдаты похожи на вас. Чем открытее границы, тем больше среди них выходцев из других стран.', '你的将军和士兵会像你。边境越开放，来自各地的人就越多。'],
   turns: ['{n} turns', '{n}턴', 'ходов: {n}', '{n}回合'],

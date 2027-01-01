@@ -93,7 +93,9 @@ export function mixed(m: Man): Pose {
   // breath, eyes that wander along the front with the rifle a little behind them, and the kick of a shot
   const live = 1 - smooth(m.fall), calm = live * (1 - 0.6 * down), b = Math.sin(m.breath);
   at[K.chest] += b * (0.012 + 0.02 * run) * live; at[K.gy] += b * 0.0022 * live; at[K.gp] += b * 0.007 * calm; at[K.y] += b * 0.0012 * live;
-  const eyes = m.look * calm * (1 - 0.35 * smooth(s - 2)); at[K.look] += eyes; at[K.twist] += eyes * 0.24; at[K.gw] += eyes * 0.3; at[K.nod] += Math.sin(m.breath * 0.37 + m.own * 9) * 0.03 * calm;
+  const eyes = m.look * calm * (1 - 0.35 * smooth(s - 2)), late = m.trail * calm * (1 - 0.35 * smooth(s - 2)); at[K.look] += eyes; at[K.twist] += late * 0.3; at[K.gw] += late * 0.3; at[K.nod] += Math.sin(m.breath * 0.37 + m.own * 9) * 0.03 * calm;
+  // at rest the weight goes from one foot to the other
+  const shift = Math.sin(m.breath * 0.46 + m.own * 6) * live * (1 - at[K.flat]) * (1 - walk) * (0.35 + 0.65 * up); at[K.z] += 0.012 * shift; at[K.tip] += 0.035 * shift; at[K.y] -= 0.003 * Math.abs(shift);
   if (down > 0 && live > 0) at[K.nod] += Math.sin(m.breath * 5) * 0.025 * down;
   const kick = m.kick * live; at[K.gx] -= 0.022 * kick; at[K.gp] += 0.05 * kick; at[K.gy] += 0.004 * kick; at[K.chest] -= 0.05 * kick * (1 - 0.6 * at[K.flat]); at[K.nod] -= 0.03 * kick;
   // no two men stand quite alike
