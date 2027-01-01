@@ -29,7 +29,7 @@ export function useDraft(b: Battle, canOrder: boolean) {
 export function useTasks(b: Battle, side: WSide | null, canOrder: boolean, draft: Draft, setDraft: (f: (d: Draft) => Draft) => void) {
   const w = b.wego!, [said, setSaid] = useState<Record<string, Task>>({});
   useEffect(() => { setSaid({}); }, [w.round]);
-  const task = (u: WUnit) => (draft[u.id] ? null : said[u.id] ?? taskOf(u));
+  const task = (u: WUnit) => (draft[u.id] ? null : said[u.id] ?? taskOf(w, u));
   const planned = useMemo<Draft>(() => (side && !w.result ? { ...taskOrders(w, side, task), ...w.orders[side], ...(canOrder ? Object.fromEntries(Object.entries(taskOrders(w, side, (u) => (draft[u.id] ? null : said[u.id] ?? null)))) : {}), ...draft } : draft), [w, side, canOrder, said, draft]); // eslint-disable-line react-hooks/exhaustive-deps
   const give = (ids: string[], k: Task) => {
     const now = Object.fromEntries(ids.map((id) => [id, k]));

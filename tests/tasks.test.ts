@@ -41,6 +41,10 @@ describe('telling units in one word what to do', () => {
     applyTasks(b); expect(b.orders.A.A0.k).not.toBe('hold');
   });
   it('tells the other side nothing', () => { const b = createWego(field()); setTasks(b, 'A', { A0: 'flank' }); b.visible.D = ['A0']; expect(wegoView(b, 'D').units.find((u) => u.id === 'A0')!.task).toBeUndefined(); expect(wegoView(b, 'A').units.find((u) => u.id === 'A0')!.task).toBe('flank'); });
+  it('sends up those who defend the sky against the bombers when nobody gives an order', () => {
+    const b = createWego({ tile, seed: 3, sky: true, attacker: 'A', defender: 'D', units: [...force('A', ['bomber', 'fighter']), ...force('D', ['fighter', 'fighter', 'fighter'])].map(({ id, owner, type }) => ({ id, owner, type })) } as WInput);
+    applyTasks(b); expect(Object.values(b.orders.D)).toContainEqual({ k: 'target', id: 'A0' });
+  });
   it('knows a way for every task, for guns, ships and aircraft too', () => {
     const sea = TILES.findIndex((t) => t.kind === 'sea'), set: [WInput, Task[]][] = [[field(), ['attack', 'flank', 'defend', 'scout', 'back', 'leave']], [{ ...field(1, ['destroyer', 'cruiser', 'carrier'], ['destroyer', 'submarine']), tile: sea, units: [...force('A', ['destroyer', 'cruiser', 'carrier']), ...force('D', ['destroyer', 'submarine']).map(({ id, owner, type }) => ({ id, owner, type }))] }, ['attack', 'flank', 'defend', 'scout', 'back', 'leave']],
       [{ tile, seed: 1, sky: true, attacker: 'A', defender: 'D', units: [...force('A', ['bomber', 'fighter']), ...force('D', ['fighter']).map(({ id, owner, type }) => ({ id, owner, type }))] } as WInput, ['attack', 'defend', 'back', 'leave']]];

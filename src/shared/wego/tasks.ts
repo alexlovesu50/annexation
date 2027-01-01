@@ -13,11 +13,12 @@ const PUSH: Tactics = { agg: 0.8, retreatAt: 0, overwatch: 0.3, patience: 0, cou
 const STAND: Tactics = { agg: 0.4, retreatAt: 0, overwatch: 0.7, patience: 1, counter: 0.2, smoke: false };
 const IN = { N: [0, 1], S: [0, -1], E: [-1, 0], W: [1, 0] } as const;   // from our edge into the field
 
-/** What a unit does that was told nothing: the attacker attacks, the defender defends. */
-export const taskOf = (u: WUnit): Task | null => (u.task === undefined ? (u.side === 'A' ? 'attack' : 'defend') : u.task);
+/** What a unit does that was told nothing: the attacker attacks, the defender defends. In the air both engage: who only
+ * circles lets the bombers through. */
+export const taskOf = (b: WBattle, u: WUnit): Task | null => (u.task === undefined ? (u.side === 'A' || b.sky ? 'attack' : 'defend') : u.task);
 
 /** Orders for every unit of a side that has a task. Used to show the way on the screen and, when the round starts, for real. */
-export function taskOrders(b: WBattle, side: WSide, tasks: (u: WUnit) => Task | null = taskOf): Record<string, Order> {
+export function taskOrders(b: WBattle, side: WSide, tasks: (u: WUnit) => Task | null = (u) => taskOf(b, u)): Record<string, Order> {
   const mine = b.units.filter((u) => u.side === side && active(u)), out: Record<string, Order> = {};
   const wanted = new Map(mine.map((u) => [u.id, tasks(u)] as const)), is = (...k: Task[]) => mine.some((u) => k.includes(wanted.get(u.id)!));
   if (b.sky) {
@@ -98,7 +99,7 @@ export function setTasks(b: WBattle, side: WSide, tasks: Record<string, Task>) {
 /** The round starts: every unit with a task and no order of its own gets its orders. */
 export function applyTasks(b: WBattle) {
   for (const side of ['A', 'D'] as WSide[]) {
-    const todo = b.units.filter((u) => u.side === side && active(u) && !b.orders[side][u.id] && taskOf(u));
+    const todo = b.units.filter((u) => u.side === side && active(u) && !b.orders[side][u.id] && taskOf(b, u));
     if (!todo.length) continue;
     const all = taskOrders(b, side);
     setOrders(b, side, Object.fromEntries(todo.filter((u) => all[u.id]).map((u) => [u.id, all[u.id]])));

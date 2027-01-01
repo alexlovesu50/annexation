@@ -46,7 +46,7 @@ export function Inauguration({ flow, onDone }: { flow: Flow; onDone: () => void 
     const ok = flow.to === 'join' ? await joinRoom(flow.room, named) : await createRoom(named);
     if (!ok) return setBusy(false);
     if (!guide && !playedBefore()) muteTips();
-    keep({ story: true, office: true, guide: guide ? 'on' : 'over' });
+    keep({ story: true, office: true, guide: guide ? 'on' : 'over', ...(!guide && !playedBefore() ? { tour: true } : {}) });
     if (flow.to === 'create') {
       const set = await act({ t: 'updateSettings', settings: structuredClone(SCENARIOS[scene].settings) });
       if (solo && set && await act({ t: 'addBot' }) && await act({ t: 'addBot' })) await act({ t: 'startGame' });
