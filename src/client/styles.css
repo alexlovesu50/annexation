@@ -247,6 +247,8 @@ h1, h2, h3 { margin: 0; }
 .wego-ready { display: flex; flex-direction: column; gap: 6px; }
 .wego-ready button { padding: 10px; font-size: 15px; }
 .wego-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.wego-tasks { display: grid; gap: 7px; } .wego-who { font-size: 13.5px; } .wego-who span { color: #ffe3ab; } .wego-kinds { display: flex; flex-wrap: wrap; gap: 6px; } .wego-kinds button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 10px; font-size: 13px; }
+.wego-btns.tasks.four { grid-template-columns: repeat(2, 1fr); } .wego-hand summary { cursor: pointer; font-size: 12.5px; color: var(--muted); padding: 5px 0; } .wego-hand > div { display: grid; gap: 7px; padding-top: 4px; }
 .wego-btns button { font-size: 12px; padding: 6px 4px; }
 .wego-btns button.on { outline: 2px solid #f2b632; }
 .wego-btns button.danger { color: #fff; }

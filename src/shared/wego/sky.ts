@@ -297,12 +297,12 @@ function verdict(b: WBattle): WBattle['result'] {
 
 // ---------- the AI in the air ----------
 const NERVE: Record<BotStyle, number> = { neutral: 0.5, merchant: 0.3, opportunist: 0.45, expansionist: 0.7, dictator: 0.95 };   // how much it will lose for the target
-export function planSky(b: WBattle, side: WSide, style: BotStyle = 'neutral'): Record<string, Order> {
+export function planSky(b: WBattle, side: WSide, style: BotStyle = 'neutral', stay = false): Record<string, Order> {
   const mine = b.units.filter((u) => u.side === side && active(u)), foes = foesOf(b, side), out: Record<string, Order> = {}, nerve = NERVE[style];
   const guns = foes.filter((u) => u.type === 'fighter'), bombers = foes.filter((u) => u.type === 'bomber'), hp = (l: WUnit[]) => l.reduce((a, u) => a + u.str, 0);
   const fighters = mine.filter((u) => u.type === 'fighter'), carried = mine.filter((u) => u.type === 'bomber');
   // a lost cause: save the aircraft
-  if (hp(fighters) + hp(carried) * 0.3 < hp(guns) * (0.5 - nerve * 0.5) && hp(mine) < b.start[side] * 0.5 && !(side === 'A' && carried.some((u) => Math.hypot(u.x - b.objective[0], u.y - b.objective[1]) < 2200))) {
+  if (!stay && hp(fighters) + hp(carried) * 0.3 < hp(guns) * (0.5 - nerve * 0.5) && hp(mine) < b.start[side] * 0.5 && !(side === 'A' && carried.some((u) => Math.hypot(u.x - b.objective[0], u.y - b.objective[1]) < 2200))) {
     for (const u of mine) out[u.id] = { k: 'retreat' };
     return out;
   }

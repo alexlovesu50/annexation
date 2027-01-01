@@ -4,7 +4,8 @@ import { MAX_TACTICAL_PIECES, UNITS } from '../data';
 import { TILES, hexDistance, isLand, isSea } from '../map';
 import { rand, shuffle } from '../rng';
 import { SHORE } from '../wego/naval';
-import { addSupport, createWego, runRound, satRecon, setOrders, survivors, type Order } from '../wego/sim';
+import { addSupport, createWego, runRound, satRecon, setOrders, survivors, type Order, type Task } from '../wego/sim';
+import { applyTasks, setTasks } from '../wego/tasks';
 import { coveredBy, leoOver } from './space';
 import { planOrders, wegoInput } from '../wego/ai';
 import { payload } from '../wego/stats';
@@ -225,13 +226,15 @@ export function wegoAuto(s: GameState, pid: string, battleId: string, on: boolea
   if (b.wegoReady!.includes(b.attacker) && b.wegoReady!.includes(b.defender)) playWegoRound(s, b);
 }
 
-export function wegoOrders(s: GameState, pid: string, battleId: string, orders: Record<string, Order>, ready: boolean) {
+export function wegoOrders(s: GameState, pid: string, battleId: string, orders: Record<string, Order>, ready: boolean, tasks: Record<string, Task> = {}) {
   const b = getBattle(s, battleId);
   check(b.wego && b.stage === 'fight' && !b.result, 'No battle to give orders in');
   const owner = [b.attacker, b.defender].find((o) => actorFor(s, b, o) === pid && !b.wegoReady!.includes(o));
   check(owner, 'Your orders for this round are already in');
   const side: Side = owner === b.attacker ? 'A' : 'D';
   setOrders(b.wego!, side, orders);
+  for (const id of Object.keys(orders)) { const u = b.wego!.units.find((x) => x.id === id && x.side === side); if (u) u.task = null; }   // led by hand from now on
+  setTasks(b.wego!, side, tasks);
   if (!ready) return;
   b.wegoReady!.push(owner);
   if (!b.wegoReady!.includes(b.attacker) || !b.wegoReady!.includes(b.defender)) return;
@@ -424,6 +427,7 @@ function playWegoRound(s: GameState, b: Battle) {
   b.wegoAutoAt = undefined;
   const w = b.wego!;
   const before = w.log.length;
+  applyTasks(w);
   runRound(w);
   for (const l of w.log.slice(before)) b.log.push(l);
   shoot(s, b);

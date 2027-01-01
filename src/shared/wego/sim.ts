@@ -35,6 +35,9 @@ export type Order =
   | { k: 'evade'; alt?: Level }
   | { k: 'bomb'; alt?: Level };
 
+/** What a unit is told to do in one word (see tasks.ts). */
+export type Task = 'attack' | 'flank' | 'defend' | 'scout' | 'back' | 'leave';
+
 export type WState = 'ok' | 'pinned' | 'routed' | 'gone' | 'dead';
 
 export interface WUnit {
@@ -46,6 +49,7 @@ export interface WUnit {
   state: WState;
   dug: number;                   // entrenchment levels, +12% cover each
   order: Order;
+  task?: Task | null;             // null: led by hand; missing: nobody has said anything yet
   path?: number[];               // remaining cells to walk
   pathKey?: string;
   moving: Speed | null;

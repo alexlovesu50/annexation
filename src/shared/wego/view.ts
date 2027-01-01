@@ -66,7 +66,7 @@ export function redactLog(log: string[], hidden: Set<string>): string[] {
 const u = (w: WBattle, id: string) => w.units.find((x) => x.id === id)!;
 /** An enemy unit as seen from outside: no orders, path, reload or ambush state. */
 function scrub(x: WUnit): WUnit {
-  return { ...x, order: { k: 'hold' }, path: undefined, pathKey: undefined, cd: 0, ambush: false, msl: undefined, mag: undefined, mcd: undefined, lock: undefined, brk: undefined, post: undefined, moving: x.moving, supp: Math.round(x.supp * 2) / 2 };
+  return { ...x, order: { k: 'hold' }, task: undefined, path: undefined, pathKey: undefined, cd: 0, ambush: false, msl: undefined, mag: undefined, mcd: undefined, lock: undefined, brk: undefined, post: undefined, moving: x.moving, supp: Math.round(x.supp * 2) / 2 };
 }
 
 /** How a unit moves at step `t` of the replayed round. Battles kept from before it was noted: judged by its way. */

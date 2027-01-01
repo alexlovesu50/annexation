@@ -113,13 +113,14 @@ export function Plans({ s, p }: { s: GameState; p: Player }) {
 
 const OP_ORDER: SpyOp[] = ['network', 'watch', 'steal_tech', 'hinder', 'sabotage', 'meddle', 'cyber_bank', 'cyber_grid', 'cyber_air'];
 /** The operations that can be ordered against one nation: a row opens into its three ways and the two moments. */
-export function OpsPanel({ s, p, t, open, setOpen }: { s: GameState; p: Player; t: Player; open: SpyOp | null; setOpen: (op: SpyOp | null) => void }) {
+export function OpsPanel({ s, p, t, open, setOpen, picker }: { s: GameState; p: Player; t: Player; open: SpyOp | null; setOpen: (op: SpyOp | null) => void; picker: React.ReactNode }) {
   const [style, setStyle] = useState<SpyStyle>('normal');
   const i = p.intel, used = i?.opsTurn === s.turn ? i.opsCount ?? 0 : 0, buying = s.phase === 'econ_purchase';
   return (
     <div className="section intel" data-notr>
-      <h3><Icon n="eye" size={14} />{say(T.order)} · <span style={tint(t)}>{bare(t.name)}</span> <small className="muted">{say(T.used, { a: used, b: opsPerTurn(p) })}</small></h3>
+      <h3><Icon n="eye" size={14} />{say(T.order)} <small className="muted">{say(T.used, { a: used, b: opsPerTurn(p) })}</small></h3>
       <Info text="Plant agents in a nation first (a network of up to 3): the more there are, the likelier every operation is to work. Preparing an operation for a turn or two adds 15 or 25 points, but the other side may notice and set its guards. The chance shown does not know what they guard. Whoever is caught loses goodwill and an agent." />
+      {picker}
       <div className="oplist">{OP_ORDER.map((op) => {
         const spec = OPS[op], now = opBlock(s, p, t, op), later = canPrepare(op) ? opBlock(s, p, t, op, 'prepare') : null, how = hasStyle(op) ? style : 'normal', poor = p.res.dev < spec.dev * priceOf(p);
         const shut = !!now && (!canPrepare(op) || !!later), up = open === op, at = (k: number) => PC(opChance(p, t, op, k)), cost = { dev: spec.dev };

@@ -1,5 +1,6 @@
 // The intelligence tab: everything we have learnt about the others in one place, whoever brought it home: agents,
-// hackers, satellites or our own troops. One file per nation, then the operations that can be ordered, then the log.
+// hackers, satellites or our own troops. One page to scroll through, every part under a heading of its own (the row on top
+// leads to each): the files, where a nation is chosen, what was done so far, what to do next, and our own guards.
 import { UnitIcon } from './icons';
 import { useEffect, useState } from 'react';
 import { TILES } from '../shared/map';
@@ -11,12 +12,13 @@ import { OPS } from '../shared/engine/intel';
 import { satCoverage } from '../shared/engine/space';
 import { relationOf } from '../shared/engine/worldrules';
 import { L, getLang, placeName, t as tr } from './i18n';
-import { Check, Glide } from './motion';
+import { Check } from './motion';
+import { Icon } from './ui-icons';
 import { Dossier } from './SocietyPanels';
 import { Counter, Ideas, OpsPanel, Plans, type Picked } from './SpyDesk';
 
 const fly = (t: number) => window.dispatchEvent(new CustomEvent('annex:flyto', { detail: t }));
-/** Sent here to order an operation (Roads to victory): the operations open, against that nation. */
+/** Sent here to order an operation (Roads to victory): they open against that nation. */
 let sent: { nation?: string } | null = null;
 if (typeof window !== 'undefined') window.addEventListener('annex:gofor', (e) => { const d = (e as CustomEvent<{ el?: string; nation?: string }>).detail; sent = ['.section.intel', '.section.guard', '.section.plans'].includes(d?.el ?? '') ? { nation: d.nation } : null; });
 type Op = NonNullable<NonNullable<Player['intel']>['ops']>[number];
@@ -29,11 +31,11 @@ export function IntelTab({ s, p }: { s: GameState; p: Player }) {
   const newest = [...ops].reverse().find((o) => !o.by)?.target;
   const t = others.find((x) => x.id === pick) ?? others.find((x) => x.id === newest) ?? others[0];
   const [all, setAll] = useState(false);
-  const [view, setView] = useState<'file' | 'ops' | 'log'>(sent ? 'ops' : 'file');
-  useEffect(() => { const open = () => { if (sent) { setView('ops'); if (sent.nation) setPick(sent.nation); } sent = null; }; open(); window.addEventListener('annex:gofor', open); return () => window.removeEventListener('annex:gofor', open); }, []);
+  const [whole, setWhole] = useState(false);
+  useEffect(() => { const open = () => { if (sent?.nation) setPick(sent.nation); sent = null; }; open(); window.addEventListener('annex:gofor', open); return () => window.removeEventListener('annex:gofor', open); }, []);
   const [openOp, setOpenOp] = useState<SpyOp | null>(null);
   const pickIdea = (x: Picked) => {
-    setPick(x.nation); setView('ops'); setOpenOp(x.op);
+    setPick(x.nation); setOpenOp(x.op);
     setTimeout(() => document.querySelector(`.oprow[data-op=${x.op}]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
   };
   if (!t) return <div className="muted">{L('There is nobody left to spy on.', '첩보 대상이 남아 있지 않아요.')}</div>;
@@ -89,6 +91,11 @@ export function IntelTab({ s, p }: { s: GameState; p: Player }) {
   const log = ops.slice().reverse(), rel = Math.round(relationOf(s, p.id, t.id));
   const nets = others.reduce((a, x) => a + net(x.id), 0);
 
+  const picker = (
+    <div className="it-pick" role="group">{others.map((x) => (
+        <button key={x.id} aria-pressed={x.id === t.id} className={'small' + (x.id === t.id ? ' on' : '')} onClick={() => { setPick(x.id); setAll(false); }}>
+          <span className="swatch" style={{ background: x.color }} />{x.name}<span className="dots" aria-label={L(`Agent network ${net(x.id)} of 3`, `요원망 3 중 ${net(x.id)}`)}>{'●'.repeat(net(x.id))}{'○'.repeat(3 - net(x.id))}</span></button>))}</div>);
+
   return (
     <div className="inteltab">
       <div className="it-sum" data-notr>
@@ -97,16 +104,10 @@ export function IntelTab({ s, p }: { s: GameState; p: Player }) {
         <div><b>{sats.length}</b><span>{L('Satellites', '위성')}</span></div>
         <div><b>{i?.cyber ?? 0}/3</b><span>{L('Cyber defence', '사이버 방어')}</span></div>
       </div>
-      <div className="it-pick" data-notr>{others.map((x) => (
-        <button key={x.id} className={'small' + (x.id === t.id ? ' on' : '')} onClick={() => { setPick(x.id); setAll(false); }}>
-          <span className="swatch" style={{ background: x.color }} />{x.name}<span className="dots" aria-label={L(`Agent network ${net(x.id)} of 3`, `요원망 3 중 ${net(x.id)}`)}>{'●'.repeat(net(x.id))}{'○'.repeat(3 - net(x.id))}</span></button>))}</div>
-
-      <Glide className="subtabs">{([['file', L('What we know', '파악한 정보')], ['ops', L('Operations', '작전')], ['log', L('History', '기록')]] as const).map(([k, label]) => (
-        <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)} data-notr>{label}</button>))}</Glide>
-
-      {view === 'file' && <Dossier s={s} p={p} nation={t.id} />}
-      {view === 'file' && <div className="section it-file" data-notr>
-        <h3><span className="swatch" style={{ background: t.color }} />{L(`File: ${t.name}`, `${t.name} 파일`)}</h3>
+      <Dossier s={s} p={p} nation={t.id} />
+      <div className="section it-file" data-notr>
+        <h3><Icon n="nation" size={14} />{L('Nation files', '나라별 파일')}</h3>
+        {picker}
         <div className="it-src">
           <span className={net(t.id) ? 'on' : ''}>{L('Agents', '요원')} {net(t.id)}/3{watching ? L(`, watching until T${watchUntil}`, `, ${watchUntil}턴까지 감시`) : ''}</span>
           <span className={land.some((k) => satTiles.has(k)) ? 'on' : ''}>{L('Satellite', '위성')} {land.filter((k) => satTiles.has(k)).length}/{land.length}{L(' territories', '곳')}</span>
@@ -126,14 +127,20 @@ export function IntelTab({ s, p }: { s: GameState; p: Player }) {
           {!!report.got!.where?.length && <p className="muted">{L('Mostly in ', '주요 위치: ')}{report.got!.where.slice(0, 3).map(([k, n]) => `${place(k)} (${n})`).join(', ')}</p>}</>}
 
         <h4>{L('Operations against them', '우리가 벌인 작전')}</h4>
-        {found.length ? <ul className="it-log">{found.slice(0, 8).map((o, k) => <Line key={k} o={o} />)}</ul> : <p className="muted">{L('None yet.', '아직 없어요.')}</p>}
+        {found.length ? <ul className="it-log">{found.slice(0, 4).map((o, k) => <Line key={k} o={o} />)}</ul> : <p className="muted">{L('None yet.', '아직 없어요.')}</p>}
         {hits.length > 0 && <><h4>{L('Caught spying on us', '우리를 노리다 적발')}</h4><ul className="it-log">{hits.slice(0, 5).map((o, k) => <Line key={k} o={o} />)}</ul></>}
-      </div>}
+      </div>
 
-      {view === 'ops' && <><Plans s={s} p={p} /><Ideas s={s} p={p} pick={pickIdea} /><OpsPanel s={s} p={p} t={t} open={openOp} setOpen={setOpenOp} /><Counter s={s} p={p} /></>}
-      {view === 'file' && !found.length && <Ideas s={s} p={p} only={t.id} most={2} pick={pickIdea} />}
-      {view === 'log' && !log.length && <Ideas s={s} p={p} pick={pickIdea} />}
-      {view === 'log' && <div className="section" data-notr>{log.length > 0 ? <ul className="it-log">{log.map((o, k) => <Line key={k} o={o} who />)}</ul> : <p className="muted">{L('No operations yet.', '아직 벌인 작전이 없어요.')}</p>}</div>}
+      <div className="section it-hist" data-notr>
+        <h3><Icon n="log" size={14} />{L('History', '기록')}{log.length > 0 && <small className="muted"> {log.length}</small>}</h3>
+        {log.length > 0 ? <ul className="it-log">{(whole ? log : log.slice(0, 5)).map((o, k) => <Line key={k} o={o} who />)}</ul> : <p className="muted">{L('No operations yet.', '아직 벌인 작전이 없어요.')}</p>}
+        {log.length > 5 && <button className="small it-more" onClick={() => setWhole((x) => !x)}>{whole ? L('Show fewer', '접기') : L(`Show all ${log.length}`, `${log.length}건 모두 보기`)}</button>}
+      </div>
+
+      <Plans s={s} p={p} />
+      <Ideas s={s} p={p} pick={pickIdea} />
+      <OpsPanel s={s} p={p} t={t} open={openOp} setOpen={setOpenOp} picker={picker} />
+      <Counter s={s} p={p} />
     </div>
   );
 }

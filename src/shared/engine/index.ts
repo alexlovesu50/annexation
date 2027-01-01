@@ -113,7 +113,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'battleSetup': return battleSetup(s, pid, a.battleId, a.placement);
     case 'battleMove': return battleMove(s, pid, a.battleId, a.move);
     case 'battlePass': return battlePass(s, pid, a.battleId);
-    case 'wegoOrders': return wegoOrders(s, pid, a.battleId, a.orders, a.ready);
+    case 'wegoOrders': return wegoOrders(s, pid, a.battleId, a.orders, a.ready, a.tasks);
     case 'researchSpace': return researchSpace(s, pid);
     case 'research': requireAlive(s, pid); return research(s, pid, a.tech);
     case 'cancelResearch': requireAlive(s, pid); return cancelResearch(s, pid, a.tech);

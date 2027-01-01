@@ -27,7 +27,7 @@ import { drapedLight } from './globe/marks';
 import { fieldFx } from './fieldFx';
 import { Flights } from './flights';
 import { onTouch } from './globe/pace';
-import { ReadyBox, useClock, useDraft } from './battlePlan';
+import { ReadyBox, TaskBar, taskName, useClock, useDraft, useTasks } from './battlePlan';
 import { missile } from './globe/missiles';
 import { PALE, SPRAY, Vapour } from './globe/vapour';
 import { act } from './net';
@@ -198,8 +198,9 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
   const [spot, setSpot] = useState<[number, number] | null>(null);   // the place looked at on it
   const canOrder = !!command && !ready && !over;
   const [draft, setDraft] = useDraft(b, canOrder);
-  const live = useRef({ w, draft, sel, mode, mySide, feltBy, speed, canOrder: false, plan });
-  live.current = { w, draft, sel, mode, mySide, feltBy, speed, canOrder, plan };
+  const tasks = useTasks(b, command, canOrder, draft, setDraft), planned = tasks.planned;
+  const live = useRef({ w, draft: planned, sel, mode, mySide, feltBy, speed, canOrder: false, plan });
+  live.current = { w, draft: planned, sel, mode, mySide, feltBy, speed, canOrder, plan };
   useEffect(() => { setMode(null); }, [w.round]);
   const clock = useClock(s, b, over), { left } = clock;
   const ctl = useRef<{ replay: () => void; skip: () => void; focus: (id: string) => void; map: (on: boolean) => void } | null>(null);
@@ -413,17 +414,12 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         v.push(toWorld(pts[k][0] + (pts[k + 1][0] - pts[k][0]) * t, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * t, 0.04));
       }
       v.push(toWorld(pts[pts.length - 1][0], pts[pts.length - 1][1], 0.04));
-      // over the bright colours of the planning map a hair line would be lost
-      if (live.current.plan) {
-        const p = v.slice(1).flatMap((b, i) => (dashed && i % 2 ? [] : [...v[i].toArray(), ...b.toArray()]));
-        for (const [c, w, o] of [[0x0a0e14, 6, 0.75], [col, 3, 1]] as const) { const l = fatLine(p, c, w, o); (l.material as THREE.Material).depthTest = false; l.renderOrder = 4; ordersG.add(l); }
-        return;
-      }
-      const geo = new THREE.BufferGeometry().setFromPoints(v);
-      const m = dashed ? new THREE.LineDashedMaterial({ color: col, dashSize: 0.06, gapSize: 0.04, depthTest: false, transparent: true }) : new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.9 });
-      const l = new THREE.Line(geo, m); l.renderOrder = 4;
-      if (dashed) l.computeLineDistances();
-      ordersG.add(l);
+      // a hair line would be lost on sand, snow and the planning map: a coloured line on a dark one, with a head where it ends
+      const p = v.slice(1).flatMap((b, i) => (dashed && i % 2 ? [] : [...v[i].toArray(), ...b.toArray()]));
+      const z = pts[pts.length - 1], y = pts[pts.length - 2], len = Math.hypot(z[0] - y[0], z[1] - y[1]);
+      if (len > 200 && !dashed) { const a = Math.atan2(z[1] - y[1], z[0] - y[0]), e = toWorld(z[0], z[1], 0.04); for (const s of [2.6, -2.6]) p.push(...e.toArray(), ...toWorld(z[0] + Math.cos(a + s) * 170, z[1] + Math.sin(a + s) * 170, 0.04).toArray()); }
+      const thick = live.current.plan ? 1 : 0.8;
+      for (const [c, w, o] of [[0x0a0e14, 6, 0.6], [col, 3, 1]] as const) { const l = fatLine(p, c, w * thick, o); (l.material as THREE.Material).depthTest = false; l.renderOrder = 4; ordersG.add(l); }
     };
     const disc = (x: number, y: number, r: number, col: number, op = 0.25) => {
       const g = new THREE.CircleGeometry(r / 1000, 32); g.rotateX(-Math.PI / 2);
@@ -597,7 +593,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       if (L.mode && isArm(L.mode) && L.mode !== 'mine' && L.canOrder && u && u.side !== L.mySide) { if (L.mode === 'cruise' || (stat(u).naval && !stat(u).sub)) orderAtRef.current(L.mode, [u.x, u.y], u.id); return; }
       if (L.mode === 'salvo') return;
       if (L.mode && L.canOrder) { const p = fs.pick(e.clientX, e.clientY); if (p) orderAtRef.current(L.mode, p); return; }
-      if (u && (!L.mySide || u.side === L.mySide)) setSel((sv) => (e.shiftKey ? (sv.includes(u.id) ? sv.filter((q) => q !== u.id) : [...sv, u.id]) : [u.id]));
+      if (u && (!L.mySide || u.side === L.mySide)) setSel((sv) => (e.shiftKey || e.pointerType === 'touch' ? (sv.includes(u.id) ? sv.filter((q) => q !== u.id) : [...sv, u.id]) : [u.id]));
       else if (u && L.sel.length && L.canOrder) setDraft((d) => ({ ...d, ...Object.fromEntries(L.sel.filter((q) => stat(L.w.units.find((x) => x.id === q)!).weapon).map((q) => [q, { k: 'target', id: u.id } as Order])) }));
       else if (!e.shiftKey) setSel([]);
     };
@@ -638,11 +634,11 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     const going = mode === 'move' || mode === 'fast' || mode === 'careful' || mode === 'assault' ? mode : null;
     const times = sel.slice(0, 4).flatMap((id) => {
       const u = w.units.find((x) => x.id === id); if (!u || !active(u)) return [];
-      const o = draft[id] ?? u.order, to = going && spot ? spot : o.k === 'move' || o.k === 'assault' ? o.to : null; if (!to) return [];
+      const o = planned[id] ?? u.order, to = going && spot ? spot : o.k === 'move' || o.k === 'assault' ? o.to : null; if (!to) return [];
       return [wayOf(field, u, to, (going && spot ? (going === 'fast' || going === 'careful' ? going : 'normal') : o.k === 'move' ? o.speed : 'normal') ?? 'normal')?.time ?? null];
     });
     return !times.length ? undefined : times.some((x) => x === null) ? null : Math.max(...(times as number[]));
-  }, [plan, sel, mode, spot, draft, w, field]);
+  }, [plan, sel, mode, spot, planned, w, field]);
   const lead = selUnits[0] ?? my.find((u) => active(u)) ?? my[0];
   const hasArty = selUnits.some((u) => stat(u).indirect), hasGun = selUnits.some((u) => stat(u).weapon);
   const fr = (u: WUnit) => frameOf(w, u, pbUi.step, pbUi.playing);
@@ -652,12 +648,9 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
   const waitingFor = [b.attacker, b.defender].filter((o) => !b.wegoReady?.includes(o)).map(name);
   const roundShown = over || film ? w.round - 1 : Math.min(w.round, MAX_ROUNDS);
   const rep = mySide && !over && !film && !pbUi.playing ? w.report?.[mySide] : undefined;
-  /** Everybody who can fight goes to look, spread over the circle. */
-  const search = () => {
-    const go = my.filter((u) => (u.state === 'ok' || u.state === 'pinned') && stat(u).weapon && !stat(u).naval);
-    setDraft((d) => ({ ...d, ...Object.fromEntries(go.map((u, i) => { const a = i * 2.4, r = go.length > 1 ? rep![2] * 0.6 * Math.sqrt((i + 0.5) / go.length) : 0; return [u.id, { k: 'move', to: [Math.max(150, Math.min(11850, Math.round(rep![0] + Math.sin(a) * r))), Math.max(150, Math.min(11850, Math.round(rep![1] + Math.cos(a) * r)))], speed: 'normal' } as Order]; })) }));
-  };
-  const sendReady = () => { act({ t: 'wegoOrders', battleId: b.id, orders: draft, ready: true }).then((ok) => { if (ok) { setDraft({}); setMode(null); } }); };
+  const f0 = (u: WUnit) => u.state === 'ok' || u.state === 'pinned';
+  const search = () => tasks.give(my.filter((u) => f0(u) && stat(u).weapon && !stat(u).naval).map((u) => u.id), 'scout');
+  const sendReady = () => { act({ t: 'wegoOrders', battleId: b.id, orders: draft, tasks: tasks.said, ready: true }).then((ok) => { if (ok) { setDraft({}); setMode(null); } }); };
   const hh = `${String(Math.floor(cond.hour)).padStart(2, '0')}:${String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0')}`;
 
   return (
@@ -688,18 +681,10 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
       <aside className="wego-side col">
         {film && <FilmBar f={film} again={() => ctl.current?.replay()} />}
         {myOwner && !over && (
-          <ReadyBox b={b} owner={myOwner} playing={pbUi.playing} waitingFor={waitingFor} clock={clock} send={sendReady}>
-            <small className="muted">{matchMedia('(pointer: coarse)').matches ? 'Tap a unit, pick an order, then tap the ground.' : 'Click a unit, pick an order, click the ground. Right-click: move / target. Shift-click: select more.'}</small>
-          </ReadyBox>
+          <ReadyBox b={b} owner={myOwner} playing={pbUi.playing} waitingFor={waitingFor} clock={clock} send={sendReady} />
         )}
-        {!command && !over && !film && <span className="muted" data-notr>{lent ? say(WATCH.lent, { a: name(lent === 'A' ? b.attacker : b.defender) }) : say(WATCH.on)} {waitingFor.length > 0 && say(WATCH.wait, { a: waitingFor.join(', ') })}{!lent && <small className="wego-fog">{say(WATCH.fog)}</small>}</span>}
-        {!command && !over && !film && <SupportPanel s={s} b={b} me={me} name={name} />}
-        {command && !over && <ReinforcePanel s={s} b={b} me={me} />}
-        {w.round > 1 && !pbUi.playing && !film && <button className="small" onClick={() => ctl.current?.replay()}>⟲ Replay round {w.round - 1}</button>}
-        {rep && <div className="wego-scout" data-notr><b>{say(SCOUT.title)}</b><small>{say(command === 'A' ? SCOUT.go : SCOUT.wait)}</small>{canOrder && command === 'A' && <button className="small" onClick={search}>{say(SCOUT.search)}</button>}</div>}
-        {canOrder && selUnits.length > 0 && (
-          <div className="wego-orders">
-            <div className="muted" style={{ fontSize: 12 }}>{selUnits.length} selected</div>
+        {canOrder && !pbUi.playing && (
+          <TaskBar units={my} sel={sel} setSel={setSel} plan={tasks}>
             <Magazines units={selUnits} tier={w.sm?.[mySide!] ?? 0} />
             <div className="wego-btns">
               <button className={mode === 'move' ? 'on' : ''} onClick={() => setMode('move')} data-tip={HELP.move}>Move</button>
@@ -714,21 +699,26 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
               {hasArty && <button className={mode === 'smoke' ? 'on' : ''} onClick={() => setMode('smoke')} data-tip={HELP.smoke}>Smoke</button>}
               <button className="danger" data-tip={HELP.retreat} onClick={() => orderAll({ k: 'retreat' })}>Retreat</button>
             </div>
-          </div>
+          </TaskBar>
         )}
+        {!command && !over && !film && <span className="muted" data-notr>{lent ? say(WATCH.lent, { a: name(lent === 'A' ? b.attacker : b.defender) }) : say(WATCH.on)} {waitingFor.length > 0 && say(WATCH.wait, { a: waitingFor.join(', ') })}{!lent && <small className="wego-fog">{say(WATCH.fog)}</small>}</span>}
+        {!command && !over && !film && <SupportPanel s={s} b={b} me={me} name={name} />}
+        {command && !over && <ReinforcePanel s={s} b={b} me={me} />}
+        {w.round > 1 && !pbUi.playing && !film && <button className="small" onClick={() => ctl.current?.replay()}>⟲ Replay round {w.round - 1}</button>}
+        {rep && <div className="wego-scout" data-notr><b>{say(SCOUT.title)}</b><small>{say(command === 'A' ? SCOUT.go : SCOUT.wait)}</small>{canOrder && command === 'A' && <button className="small" onClick={search}>{say(SCOUT.search)}</button>}</div>}
         {mySide && (
           <div className="wego-units">
             {my.map((u) => {
-              const o = draft[u.id] ?? u.order;
+              const o = planned[u.id] ?? u.order, k = f0(u) ? tasks.task(u) : null;
               const f = fr(u);
               return (
                 <div key={u.id} className={'wego-unit' + (sel.includes(u.id) ? ' sel' : '') + (f.state === 'dead' || f.state === 'gone' ? ' out' : '')}
-                  onClick={(e) => setSel((sv) => (e.shiftKey ? (sv.includes(u.id) ? sv.filter((q) => q !== u.id) : [...sv, u.id]) : [u.id]))}
+                  onClick={() => setSel((sv) => (sv.includes(u.id) ? sv.filter((q) => q !== u.id) : [...sv, u.id]))}
                   onDoubleClick={() => ctl.current?.focus(u.id)}>
                   <span className="hpbar" data-notr title={`HP ${hpOf(f.str)}`}><i style={{ width: `${hpOf(f.str)}%`, background: hpOf(f.str) > 60 ? '#1f7f42' : hpOf(f.str) > 30 ? '#8f6206' : '#c0281c' }} /><small>{hpOf(f.str)}</small></span>
                   <UnitIcon type={u.type} size={24} color={s.players.find((x) => x.id === me)?.color} />
                   <b>{UNITS[u.type].name}</b>
-                  <small className={f.state === 'ok' ? 'muted' : 'warn'}>{STATE_ICON[f.state] || orderLabel(o, w)}{draft[u.id] ? ' •' : ''}{u.dug ? ` ⛏${u.dug}` : ''}</small>
+                  <small className={f.state === 'ok' ? 'muted' : 'warn'}>{STATE_ICON[f.state] || (k && command ? <span data-notr>{taskName(k)}</span> : orderLabel(o, w))}{draft[u.id] ? ' •' : ''}{u.dug ? ` ⛏${u.dug}` : ''}</small>
                 </div>
               );
             })}

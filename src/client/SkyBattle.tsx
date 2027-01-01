@@ -17,7 +17,7 @@ import { cloudBank, wordSprite } from './skyClouds';
 import { Contrails } from './contrail';
 import { Tracers, airMark, wreck as fallDown } from './airFx';
 import { t as tr } from './i18n';
-import { ReadyBox, useClock, useDraft } from './battlePlan';
+import { ReadyBox, TaskBar, useClock, useDraft, useTasks } from './battlePlan';
 import { DMG, FOE, PLAY_S, ReinforcePanel, SupportPanel, WATCH, hpOf } from './WegoBattle';
 import { buildUnit } from './globe/models';
 import { loadUnitModels } from './globe/assets';
@@ -88,8 +88,9 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
   useEffect(() => { onPlaying?.(pbUi.playing); if (shown.current && !pbUi.playing) film?.ended(); shown.current = pbUi.playing; }, [pbUi.playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const host = useRef<HTMLDivElement>(null);
   const field = useMemo(() => generateBattlefield(b.tile, { from: w.from, cities: w.cities }), [b.id, b.tile]); // eslint-disable-line react-hooks/exhaustive-deps
-  const live = useRef({ w, draft, sel, mode, mySide, feltBy, speed, canOrder, lvl });
-  live.current = { w, draft, sel, mode, mySide, feltBy, speed, canOrder, lvl };
+  const tasks = useTasks(b, command, canOrder, draft, setDraft), planned = tasks.planned;
+  const live = useRef({ w, draft: planned, sel, mode, mySide, feltBy, speed, canOrder, lvl });
+  live.current = { w, draft: planned, sel, mode, mySide, feltBy, speed, canOrder, lvl };
   const ctl = useRef<{ replay: () => void; skip: () => void; focus: (id: string) => void; follow: () => void } | null>(null);
 
   const give = (make: (u: WUnit, i: number, n: number) => Order | null) => {
@@ -380,13 +381,13 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
   const bombers = w.units.filter((u) => u.type === 'bomber' && u.side === 'A'), flying = bombers.filter(aliveNow).length, hit = pbUi.playing ? w.events.filter((e) => e.k === 'bombs' && e.s <= pbUi.step).length + bombers.filter((u) => u.through && w.before?.[u.id]?.[1] === 'gone').length : bombers.filter((u) => u.through).length;
   const shownOver = over && !pbUi.playing, logShown = pbUi.playing ? w.log.filter((l) => !l.startsWith(`R${w.round - 1}:`) && !l.startsWith('Battle over')) : w.log;
   const waitingFor = [b.attacker, b.defender].filter((o) => !b.wegoReady?.includes(o)).map(name), roundShown = over || film ? w.round - 1 : Math.min(w.round, MAX_ROUNDS);
-  const orderOf = (u: WUnit) => draft[u.id] ?? u.order, orderName = (u: WUnit) => { const o = orderOf(u); return say(T[o.k as 'fly'] ?? T.hold); };
+  const orderOf = (u: WUnit) => planned[u.id] ?? u.order, orderName = (u: WUnit) => { const o = orderOf(u); return say(T[o.k as 'fly'] ?? T.hold); };
   const state = (u: WUnit) => { const f = fr(u); return f.state === 'dead' ? say(T.down) : f.state === 'gone' ? say(u.through ? T.through : T.left) : null; };
   const fighters = chosen.some((u) => u.type === 'fighter'), heavies = chosen.some((u) => u.type === 'bomber');
   const canLevel = mode === 'fly' || chosen.some((u) => hasLevel(orderOf(u))), first = chosen[0], fo = first && orderOf(first);
   const levelNow: Level | null = !first ? null : lvl ?? (fo && hasLevel(fo) && fo.alt !== undefined ? fo.alt : levelOf(first.alt!));
-  const setLevel = (l: Level) => { setLvl(l); if (mode !== 'fly') setDraft((d) => ({ ...d, ...Object.fromEntries(chosen.map((u) => [u.id, d[u.id] ?? u.order] as const).filter(([, o]) => hasLevel(o)).map(([id, o]) => [id, { ...o, alt: l } as Order])) })); };
-  const send = () => { act({ t: 'wegoOrders', battleId: b.id, orders: draft, ready: true }).then((ok) => { if (ok) { setDraft({}); setMode(null); } }); };
+  const setLevel = (l: Level) => { setLvl(l); if (mode !== 'fly') setDraft((d) => ({ ...d, ...Object.fromEntries(chosen.map((u) => [u.id, d[u.id] ?? orderOf(u)] as const).filter(([, o]) => hasLevel(o)).map(([id, o]) => [id, { ...o, alt: l } as Order])) })); };
+  const send = () => { act({ t: 'wegoOrders', battleId: b.id, orders: draft, tasks: tasks.said, ready: true }).then((ok) => { if (ok) { setDraft({}); setMode(null); } }); };
   const hh = `${String(Math.floor(cond.hour)).padStart(2, '0')}:${String(Math.floor((cond.hour % 1) * 60)).padStart(2, '0')}`;
   const Btn = ({ m, tip, on, go }: { m: M; tip: M; on?: boolean; go: () => void }) => <button className={on ? 'on' : ''} aria-pressed={on} data-tip={say(tip)} onClick={go}>{say(m)}</button>;
 
@@ -413,11 +414,10 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
       </div>
       <aside className="wego-side col">
         {film && <FilmBar f={film} again={() => ctl.current?.replay()} />}
-        {myOwner && !over && <ReadyBox b={b} owner={myOwner} playing={pbUi.playing} waitingFor={waitingFor} clock={clock} send={send}>{!chosen.length && <small className="muted" data-notr>{say(T.how)}</small>}</ReadyBox>}
+        {myOwner && !over && <ReadyBox b={b} owner={myOwner} playing={pbUi.playing} waitingFor={waitingFor} clock={clock} send={send} />}
         {!command && !over && !film && <span className="muted" data-notr>{lent ? say(WATCH.lent, { a: name(lent === 'A' ? b.attacker : b.defender) }) : say(WATCH.on)} {waitingFor.length > 0 && say(WATCH.wait, { a: waitingFor.join(', ') })}</span>}
-        {canOrder && chosen.length > 0 && !pbUi.playing && (
-          <div className="wego-orders" data-notr>
-            <div className="muted" style={{ fontSize: 12 }}>{chosen.length > 1 ? say(T.pick, { n: chosen.length }) : ''}</div>
+        {canOrder && !pbUi.playing && (
+          <TaskBar units={mine} sel={sel} setSel={setSel} plan={tasks} sky>
             <div className="wego-btns">
               {heavies && mySide === 'A' && <Btn m={T.bomb} tip={T.bombTip} on={fo?.k === 'bomb'} go={() => give((u) => (u.type === 'bomber' ? { k: 'bomb', alt: at(u) } : null))} />}
               {fighters && <Btn m={T.target} tip={T.targetTip} on={mode === 'target' || (!mode && fo?.k === 'target')} go={() => setMode('target')} />}
@@ -429,14 +429,14 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
             </div>
             <div className="sky-level" role="group" aria-label={say(T.height)} data-tip={say(canLevel ? T.heightTip : T.heightNo)}><small>{say(T.height)}</small>
               {([0, 1, 2] as Level[]).map((l) => <button key={l} className={'small' + (canLevel && levelNow === l ? ' on' : '')} disabled={!canLevel} aria-pressed={canLevel && levelNow === l} onClick={() => setLevel(l)}>{say(LEVEL_NAME[l])}</button>)}</div>
-          </div>
+          </TaskBar>
         )}
         {bombers.length > 0 && !over && <div className="sky-goal" data-notr><b>{say(mySide === 'A' ? T.goalA : mySide === 'D' ? T.goalD : T.goalN)}</b><small>{say(T.bombers, { n: flying, t: hit })}</small></div>}
         {mySide && (
           <div className="wego-units" data-notr>
             {mine.map((u) => { const f = fr(u), gone = state(u); return (
               <div key={u.id} className={'wego-unit' + (sel.includes(u.id) ? ' sel' : '') + (gone ? ' out' : '')}
-                onClick={(e) => { if (gone) return; setLvl(null); if (mode === 'escort' && canOrder && !sel.includes(u.id)) { onUnit(u.id); return; } setMode(null); setSel((v) => (e.shiftKey ? (v.includes(u.id) ? v.filter((q) => q !== u.id) : [...v, u.id]) : [u.id])); }} onDoubleClick={() => ctl.current?.focus(u.id)}>
+                onClick={() => { if (gone) return; setLvl(null); if (mode === 'escort' && canOrder && !sel.includes(u.id)) { onUnit(u.id); return; } setMode(null); setSel((v) => (v.includes(u.id) ? v.filter((q) => q !== u.id) : [...v, u.id])); }} onDoubleClick={() => ctl.current?.focus(u.id)}>
                 <span className="hpbar" title={`HP ${hpOf(f.str)}`}><i style={{ width: `${hpOf(f.str)}%`, background: hpOf(f.str) > 60 ? '#1f7f42' : hpOf(f.str) > 30 ? '#8f6206' : '#c0281c' }} /><small>{hpOf(f.str)}</small></span>
                 <UnitIcon type={u.type} size={24} color={color(u.owner)} />
                 <b>{tr(UNITS[u.type].name)}</b>

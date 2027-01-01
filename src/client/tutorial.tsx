@@ -67,7 +67,7 @@ export const TUTORIALS = {
     'Offer peace and wait for the answer, or press Fight! to start the battle at once. After about 30 seconds without a deal, the battle begins.'] },
   battle_wego: { prio: 3, title: 'Land battle', steps: [
     'Battles are fought on the real terrain, in at most 8 rounds. You have 30 seconds to give orders, then both sides act at the same time.',
-    'Select a unit, pick an order (Move, Fast, Careful, Assault, Overwatch, Hold, Dig in), then tap the map. Hover an order for details.',
+    'Choose units, or nobody for all of them, then one task: Attack, Flank, Hold the line, Scout, Fall back or Retreat. Your staff finds the way and the targets, and the task holds until you change it.',
     'Artillery can fire or lay smoke on a point. You only see what your troops can see.',
     'Press Ready to play the round early. When the time runs out it starts anyway, and units keep their last orders. Retreat pulls everyone back to your edge.'] },
   battle_air: { prio: 3, title: 'Air battle', steps: [

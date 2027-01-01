@@ -1,7 +1,7 @@
 import type { Badge, PlayerCard, Traits } from './character';
 import type { PathId } from './paths';
 import type { TechId } from './tech';
-import type { Order, WBattle } from './wego/sim';
+import type { Order, Task, WBattle } from './wego/sim';
 import type { Conditions } from './wego/conditions';
 // Core data model for Annexation 6.4.0 (online edition).
 
@@ -764,7 +764,7 @@ export type Action =
   | { t: 'battlePass'; battleId: string }
   | { t: 'battleRetreat'; battleId: string }
   | { t: 'battleSkipFollowUp'; battleId: string }
-  | { t: 'wegoOrders'; battleId: string; orders: Record<string, Order>; ready: boolean }
+  | { t: 'wegoOrders'; battleId: string; orders: Record<string, Order>; tasks?: Record<string, Task>; ready: boolean }
   | { t: 'wegoSupport'; battleId: string; unitIds: string[]; side: Side }
   | { t: 'wegoReinforce'; battleId: string; unitIds: string[] }
   | { t: 'wegoAuto'; battleId: string; on: boolean }

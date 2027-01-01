@@ -32,7 +32,7 @@ const d2 = (a: { x: number; y: number }, x: number, y: number) => Math.hypot(a.x
 type Known = { id: string; x: number; y: number; u: WUnit };
 
 /** Best covered cell (forest, town, rock), preferring higher ground, within `r` cells, or undefined. */
-function coverNear(f: Battlefield, x: number, y: number, r: number): [number, number] | undefined {
+export function coverNear(f: Battlefield, x: number, y: number, r: number): [number, number] | undefined {
   const ci = Math.floor(x / f.cell), cj = Math.floor(y / f.cell);
   let best: [number, number] | undefined, bs = -Infinity;
   const h0 = f.height[Math.max(0, Math.min(f.n - 1, cj)) * f.n + Math.max(0, Math.min(f.n - 1, ci))];
@@ -57,9 +57,9 @@ function clusters(known: Known[]) {
   return out;
 }
 
-export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral'): Record<string, Order> {
+export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral', told?: { role: WSide; tactics: Tactics }): Record<string, Order> {
   if (b.sky) return planSky(b, side, style);
-  const T = TACTICS[style], f = fieldOf(b), S = fieldSize(f);
+  const T = told?.tactics ?? TACTICS[style], role = told?.role ?? side, f = fieldOf(b), S = fieldSize(f);
   const mine = b.units.filter((u) => u.side === side && active(u));
   const out: Record<string, Order> = {};
   if (!mine.length) return out;
@@ -72,7 +72,7 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
   const enemyStr = b.units.filter((u) => u.side !== side && active(u)).reduce((a, u) => a + u.str, 0);
 
   // break off when badly beaten (a defender only when also clearly outnumbered)
-  if (strength < T.retreatAt && (side === 'A' || enemyStr > myStr * 2)) {
+  if (!told && strength < T.retreatAt && (side === 'A' || enemyStr > myStr * 2)) {
     for (const u of mine) out[u.id] = { k: 'retreat' };
     return out;
   }
@@ -111,8 +111,8 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
       .sort((p, q) => (WORTH[q.u.type] ?? 0) * q.u.str - (WORTH[p.u.type] ?? 0) * p.u.str || (p.id < q.id ? -1 : 1))[0];
     const all = prize && stopped > 1 && T.agg >= 0.5 && packs.reduce((q, u) => q + stock(u)!.asm!, 0) >= 4 && packs.every((u) => d2(u, prize.x, prize.y) < ASM.range);
     // mines across the way the enemy comes
-    const layer = side === 'D' && b.round === 1 ? mine.find((u) => u.state === 'ok' && (stock(u)?.mine ?? 0) > 0) : undefined;
-    const aim: [number, number] = groups.length ? [groups[0].x, groups[0].y] : side === 'A' ? b.objective : [S / 2, S / 2];
+    const layer = role === 'D' && b.round === 1 ? mine.find((u) => u.state === 'ok' && (stock(u)?.mine ?? 0) > 0) : undefined;
+    const aim: [number, number] = groups.length ? [groups[0].x, groups[0].y] : role === 'A' ? b.objective : [S / 2, S / 2];
     for (const u of mine) {
       const st = stat(u), w = st.weapon, e = nearest(u);
       if (all && packs.includes(u)) { out[u.id] = { k: 'salvo', id: prize.id }; continue; }
@@ -125,16 +125,16 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
         const d = d2(u, e.x, e.y), theirs = stat(e.u).weapon, reach = w.atRange ?? w.range, their = theirs ? theirs.atRange ?? theirs.range : 0;
         // longer guns and the faster ship: open the distance; otherwise press in to our stand-off and fire
         if (reach > their * 1.3 && d < their * 1.1 && u.str >= 2 && st.speed[1] > stat(e.u).speed[1]) { out[u.id] = { k: 'move', to: backOff(u.x, u.y, 1500), speed: 'fast' }; continue; }
-        if (side === 'D' && d > reach * 1.2 && T.counter < 0.3 && d2(u, b.objective[0], b.objective[1]) < 2500) { out[u.id] = { k: 'overwatch', bearing: Math.round(bearing(u.x, u.y, e.x, e.y)), arc: 180 }; continue; }
+        if (role === 'D' && d > reach * 1.2 && T.counter < 0.3 && d2(u, b.objective[0], b.objective[1]) < 2500) { out[u.id] = { k: 'overwatch', bearing: Math.round(bearing(u.x, u.y, e.x, e.y)), arc: 180 }; continue; }
         out[u.id] = { k: 'assault', to: [Math.round(e.x), Math.round(e.y)] };
         continue;
       }
-      out[u.id] = side === 'A' ? { k: 'assault', to: [Math.round(aim[0]), Math.round(aim[1])] } : { k: 'overwatch', bearing: { N: 0, E: 90, S: 180, W: 270 }[homeEdge(f, 'A')], arc: 200 };
+      out[u.id] = role === 'A' ? { k: 'assault', to: [Math.round(aim[0]), Math.round(aim[1])] } : { k: 'overwatch', bearing: { N: 0, E: 90, S: 180, W: 270 }[homeEdge(f, side === 'A' ? 'D' : 'A')], arc: 200 };
     }
     return out;
   }
 
-  if (side === 'A') {
+  if (role === 'A') {
     // objective: the group that is closest and weakest relative to our strength (concentration of force)
     const obj = groups.length
       ? groups.reduce((a, g) => ((d2({ x: cx, y: cy }, g.x, g.y) / 1000 + g.str * (1.2 - T.agg)) < (d2({ x: cx, y: cy }, a.x, a.y) / 1000 + a.str * (1.2 - T.agg)) ? g : a))
@@ -191,7 +191,7 @@ export function planOrders(b: WBattle, side: WSide, style: BotStyle = 'neutral')
 
   // ---- defender ----
   const threat = groups.length ? groups.reduce((a, g) => (g.str > a.str ? g : a)) : undefined;
-  const entryBearing = { N: 0, E: 90, S: 180, W: 270 }[homeEdge(f, 'A')];
+  const entryBearing = { N: 0, E: 90, S: 180, W: 270 }[homeEdge(f, side === 'A' ? 'D' : 'A')];
   for (const u of mine) {
     const st = stat(u), e = nearest(u), sea = ashore(u);
     if (sea) { out[u.id] = sea; continue; }

@@ -138,7 +138,7 @@ html:root .modal.settings > .linkish { align-self: flex-start; margin: 14px 0 5p
 /* ---- battles: the field, and beside it (on a phone under it) the same sheet ---- */
 html:root .bscreen button:not(.primary, .danger, .linkish, .stone) { border-color: transparent; box-shadow: none; border-radius: 10px; } html:root .bscreen :is(.wego-side, .wego-play, .bhead, .bcenter:not(.wide)) button:not(.primary, .danger, .linkish, .stone, .on) { background: var(--press); } html:root .bscreen :is(.wego-side, .wego-play, .bhead, .bcenter:not(.wide)) button:not(.primary, .danger, .linkish, .stone, .on, :disabled):hover { background: var(--press-on); }
 html:root .bscreen button.danger { border-color: transparent; border-radius: 10px; background: rgba(214, 74, 62, .24); color: #ffb5aa; box-shadow: none; } html:root .bscreen button.danger:hover:not(:disabled) { background: rgba(214, 74, 62, .38); }
-html:root .bscreen :is(.wego-btns, .sky-level, .film-rounds) button.on { outline: 0; background: rgba(217, 180, 91, .28); color: #ffe3ab; } html:root .bscreen .wego-btns { gap: 6px; } html:root .bscreen .wego-btns button { min-height: 38px; font-size: 13px; }
+html:root .bscreen :is(.wego-btns, .wego-kinds, .sky-level, .film-rounds) button.on { outline: 0; background: rgba(217, 180, 91, .28); color: #ffe3ab; } html:root .bscreen .wego-btns { gap: 6px; } html:root .bscreen .wego-btns button { min-height: 38px; font-size: 13px; } html:root .bscreen .wego-btns.tasks button { min-height: 44px; font-size: 14px; }
 /* what lies over the field keeps a ground, for it is read against sand, sea and sky, but no frame */
 html:root .bscreen :is(.wego-top, .wego-play, .bfield-info, .bfield-sky, .terrkey, .wego-terrain, .wego-over) { border-color: transparent; box-shadow: 0 2px 10px rgba(2, 6, 16, .35); border-radius: 12px; }
 html:root .bscreen .wego-top .wego-clock, html:root .bscreen .wego-sat { padding: 0; border-radius: 0; background: none; } html:root .bscreen .wego-top .wego-clock { font-weight: 700; }
@@ -146,7 +146,7 @@ html:root .bscreen .wego-top .wego-clock, html:root .bscreen .wego-sat { padding
 html:root .bscreen .wego-side { gap: 0; padding-inline: 2px; } html:root .bscreen .wego-side > * { flex: none; margin: 0; } html:root .bscreen .wego-side > :is(.muted, button) { margin: 10px 0; }
 html:root .bscreen .wego-side > .wego-ready { padding-bottom: 13px; } html:root .bscreen .wego-ready button.primary { border-radius: 12px; }
 html:root .bscreen .wego-side > .filmbar { padding: 4px 0 13px; border: 0; border-radius: 0; background: none; box-shadow: none; }
-html:root .bscreen .wego-side > :is(.wego-support, .wego-orders, .wego-units, .wego-events) { padding: 13px 0; border: 0; border-top: 1px solid var(--hair); border-radius: 0; background: none; }
+html:root .bscreen .wego-side > :is(.wego-support, .wego-tasks, .wego-orders, .wego-units, .wego-events) { padding: 13px 0; border: 0; border-top: 1px solid var(--hair); border-radius: 0; background: none; }
 html:root .bscreen .wego-support { padding-left: 25px !important; gap: 8px; } html:root .bscreen .wego-support > :first-child { margin-left: -25px; font-size: 15px; color: #f1f4f9; } html:root .bscreen .wego-support > .row:first-child b { font-size: 15px; }
 html:root .bscreen .rf-kind { padding: 0; background: none; font-size: 12px; }
 html:root .bscreen :is(.wego-scout, .sky-goal) { margin: 0 0 13px; padding: 1px 0 1px 12px; border: 0; border-left: 2px solid #ffb74d; border-radius: 0; background: none; }

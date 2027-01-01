@@ -12,6 +12,14 @@ Changes that only touch the look, sound, screens, performance, accounts or hosti
 Security updates have a date of their own (`securityPatch` in package.json), shown in small print in the game settings. They do not change the game version.
 - **2026-12-23**: Malformed messages can no longer stop the server; made-up seat tokens are refused; rivals' hidden units, spying, research and dice are no longer sent to other players; limits on floods, password guessing and room-code guessing; longer room codes; the host can send people out of the lobby; updated network libraries.
 
+## 7.45 — Everybody at once (2027-01-01)
+- **7.45.0**: Nobody waits for a turn to move any more, and a battle is led in a few words.
+  - **Move phase**: all nations move at the same time, each as many units to as many places as it likes. The step ends when everybody is ready; who has nothing to move is ready at once. Oil (1 each) now only buys +2 movement; going to another place costs nothing.
+  - **Attacked after being ready**: that nation is called back and has 30 seconds to answer, then it counts as ready again.
+  - AI nations wait up to 15 seconds for the people to make their moves first.
+  - **Battles**: choose units (or nobody, for all of them) and one task: *attack, flank, hold the line, scout, fall back* or *retreat*; in the air *engage, patrol, evade* or *break off*. The staff works out each unit's way and target every round from what its side can see. The task holds until it is changed. Orders by hand are still there and come first.
+  - Units that were told nothing no longer stand about: attackers attack, defenders hold the line.
+
 ## 7.44 — Aircraft that fly (2026-12-31)
 - **7.44.0**: Aircraft fly like aircraft, and meet each other.
   - **Interception**: when both sides have aircraft over a battle on land or at sea, each fighter goes for an enemy one first, bombers before fighters: 30% a round to bring down a bomber, 20% a fighter. At sea that takes the place of its first of three attacks.
