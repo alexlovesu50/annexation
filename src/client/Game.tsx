@@ -738,7 +738,7 @@ function PhasePanel({ s, p, placing, setPlacing, setOpenBattle, icbmTargets, set
       {s.battles.length === 0 && <span className="muted">None</span>}
       {s.battles.map((b) => (
         <div key={b.id} className="row" style={{ fontSize: 13 }}>
-          <span className="grow">⚔ {TILES[b.tile].name} <span className="muted" data-notr><Icon n={b.domain} size={12} /> {b.result ? say(FOUGHT.won, { a: s.players.find((x) => x.id === b.result!.winner)?.name ?? '' }) : say(FOUGHT[b.stage])}</span></span>
+          <span className="grow">⚔ {TILES[b.tile].name} <span className="muted" data-notr><Icon n={b.domain} size={12} /> {b.result ? say(FOUGHT.won, { a: s.players.find((x) => x.id === b.result!.winner)?.name ?? '' }) : say(b.stage === 'peace' && s.phase === 'mil_move' ? WAR.soon : FOUGHT[b.stage])}</span></span>
           {b.stage === 'done' ? s.films?.filter((f) => f.battle === b.id).slice(-1).map((f) => <button key={f.id} className="small" onClick={() => openFilm(f.id)} data-notr>⟲ {say(WAR.past)}</button>)
           : <button className="small" onClick={() => setOpenBattle(b.id)} title={supportCandidates(s, b, p.id).length ? 'You have artillery or aircraft that can join this battle' : undefined}>{needsMe(s, b, p.id) ? 'Your move' : supportCandidates(s, b, p.id).length ? 'Support?' : 'View'}</button>}
         </div>))}
