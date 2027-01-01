@@ -1,16 +1,21 @@
 // Things cut out of stone. Stone: a button for the solemn moments (taking office, opening the game), white marble with
 // gilded letters, or black for the lesser choice. Slab: a small polished one. Ruby is the way out, back to the lobby.
-// Carved: a slab with an inscription, no button. Each is plain until its picture is ready, and wherever it cannot be drawn.
+// Carved: a slab with an inscription, no button. Each rises into view once its picture is ready; the plain one is seen only
+// where no picture can be drawn. The state stands in data- attributes, which React leaves alone when a class changes.
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { getLang } from '../i18n';
 import type { Cut } from './carve';
+
+// the workshop is fetched early, so that the first button need not wait for it
+if (typeof window !== 'undefined') setTimeout(() => void import('./carve').catch(() => { /* asked for again when needed */ }), 0);
 
 /** Draws `block` as stone with `label` cut in, again whenever its words or its size change. `own`: words a player wrote. */
 function useStone(block: RefObject<HTMLElement | null>, label: RefObject<HTMLElement | null>, picture: RefObject<HTMLCanvasElement | null>, words: string, cut: Cut, own = '') {
   const { tone, fine, large, cracked } = cut;
   useLayoutEffect(() => {
-    let gone = false, size = '', release = () => {}, watch: ResizeObserver | undefined;
-    void import('./carve').then(async ({ carve, hold, letters, ownLetters }) => {
+    let gone = false, size = '', release = () => {}, watch: ResizeObserver | undefined, again = 0, tries = 0, seen = () => {};
+    const plain = (b = block.current) => { if (b && !gone && b.dataset.cut === undefined) b.dataset.plain = ''; }, late = window.setTimeout(plain, 6000);
+    void import('./carve').then(async ({ carve, hold, letters, ownLetters, there }) => {
       const script = Promise.all([words ? letters(words) : '', own ? ownLetters(own) : '']).then(([a, b]) => ((words && !a) || (own && !b) ? '' : [a, b].filter(Boolean).join(', ')));
       let face = await Promise.race([script, new Promise<string>((r) => setTimeout(() => r(''), 2500))]);
       const b = block.current, l = label.current;
@@ -20,15 +25,21 @@ function useStone(block: RefObject<HTMLElement | null>, label: RefObject<HTMLEle
       const draw = () => {
         const now = `${b.offsetWidth}x${b.offsetHeight}`;
         if (gone || now === size || !b.offsetWidth) return;
-        b.classList.add('cut');                    // the cut letters have their own size: measure with them on
+        delete b.dataset.plain;                    // the cut letters have their own size: measure with them on
         size = `${b.offsetWidth}x${b.offsetHeight}`;
-        if (!carve(b, l, picture.current!, { tone, fine, large, cracked })) b.classList.remove('cut');
+        if (carve(b, l, picture.current!, { tone, fine, large, cracked })) { b.dataset.cut = ''; tries = 0; return; }
+        // the graphics card may only be busy, or have been taken away for a moment: try twice more
+        if (tries++ < 2) { clearTimeout(again); again = window.setTimeout(() => { size = ''; draw(); }, tries * 700); if (tries === 1) return; }
+        delete b.dataset.cut; plain(b);
       };
       draw(); watch = new ResizeObserver(draw); watch.observe(b);
+      // a phone that had the app in the background may come back with the pictures wiped
+      seen = () => { if (!document.hidden && b.dataset.cut !== undefined && !there(picture.current)) { size = ''; draw(); } };
+      document.addEventListener('visibilitychange', seen); window.addEventListener('pageshow', seen);
       if (!(words || own) || face || !(face = await script) || gone) return;
       l.style.fontFamily = `${face}, serif`; size = ''; draw();      // the letters came late: cut it again
-    }).catch(() => { /* the plain one stays */ });
-    return () => { gone = true; watch?.disconnect(); release(); };
+    }).catch(() => plain());
+    return () => { gone = true; clearTimeout(late); clearTimeout(again); document.removeEventListener('visibilitychange', seen); window.removeEventListener('pageshow', seen); watch?.disconnect(); release(); };
   }, [words, own, tone, fine, large, cracked]);
 }
 

@@ -154,6 +154,11 @@ function strokes(label: HTMLElement, box: DOMRect, zoom: number, S: number[], fi
   return { px, w: t.width, h: t.height, at: [x0, y0, x1 - x0, y1 - y0] };
 }
 
+/** Pictures are kept in plain memory: what lies on the graphics card can be gone when the app comes back to the front. */
+const KEPT: CanvasRenderingContext2DSettings = { willReadFrequently: true };
+/** Whether a picture really holds a block, and not nothing. */
+export const there = (x: HTMLCanvasElement | null) => !!x && x.width > 1 && x.getContext('2d', KEPT)!.getImageData(x.width >> 1, Math.round(x.height * 0.5), 1, 1).data[3] > 200;
+
 /** Puts the picture of the button on `to`. False: this device cannot, the button stays as it was. */
 export interface Cut { tone: 'white' | 'black' | 'ruby'; /** sawn and polished, not broken */ fine?: boolean; /** a slab of some size: deeper letters, wider veins */ large?: boolean; /** two corners split off */ cracked?: boolean }
 export function carve(button: HTMLElement, label: HTMLElement, to: HTMLCanvasElement, { tone, fine = false, large = false, cracked = false }: Cut): boolean {
@@ -191,13 +196,13 @@ export function carve(button: HTMLElement, label: HTMLElement, to: HTMLCanvasEle
     cv.width = Math.round(S[0] * dpr); cv.height = Math.round(S[1] * dpr);
     pass(s.film, null, cv.width, cv.height, [['C', C], ['H', A]], { ...all, F: dpr });
     const bad = gl.getError() || gl.isContextLost();
-    pic = document.createElement('canvas'); pic.width = cv.width; pic.height = cv.height; pic.getContext('2d')!.drawImage(cv, 0, 0);
+    pic = document.createElement('canvas'); pic.width = cv.width; pic.height = cv.height; pic.getContext('2d', KEPT)!.drawImage(cv, 0, 0);
     for (const x of [T, A, C]) gl.deleteTexture(x);
     gl.deleteFramebuffer(frame); cv.width = cv.height = 1;
-    if (bad) return false;
+    if (bad || !there(pic)) { shop = undefined; return false; }
     done.set(key, pic); if (done.size > 40) done.delete(done.keys().next().value!);
   }
-  to.width = pic.width; to.height = pic.height; to.getContext('2d')!.drawImage(pic, 0, 0);
+  to.width = pic.width; to.height = pic.height; to.getContext('2d', KEPT)!.drawImage(pic, 0, 0);
   Object.assign(to.style, { left: `${-ROOM}px`, top: `${-ROOM}px`, width: `${S[0]}px`, height: `${S[1]}px` });
   return true;
 }

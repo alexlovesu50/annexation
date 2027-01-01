@@ -2,7 +2,7 @@
 // Odometer numbers, decoding text, a toast stack, hold-to-confirm, a gliding tab pill, buttons that fill
 // with progress, menus that grow from where you clicked, skeleton → content, drawn checkmarks, rows that
 // collapse when removed, avatars that fan out, magnetic buttons and a circular wipe between map views.
-import { startTransition, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { holdMap } from './globe/pace';
 import { flushSync } from 'react-dom';
 import { t, useLang } from './i18n';
@@ -10,25 +10,27 @@ import { t, useLang } from './i18n';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- 1. number odometer ----------
-/** A number whose digits roll to their new value; briefly tinted green going up, red going down. */
+/** A number whose digits roll to their new value; briefly tinted green going up, red going down. At rest it is plain text:
+ *  strips of digits left standing were drawn askew on some phones. */
 export function Odo({ value, format = String }: { value: number; format?: (n: number) => string }) {
   const text = format(value);
-  const prev = useRef(value);
-  const [dir, setDir] = useState<'' | 'up' | 'down'>('');
-  useEffect(() => {
-    if (value === prev.current) return;
-    setDir(value > prev.current ? 'up' : 'down');
-    prev.current = value;
-    const id = setTimeout(() => setDir(''), 900);
-    return () => clearTimeout(id);
-  }, [value]);
-  const chars = [...text];
+  const prev = useRef({ value, text });
+  const [roll, setRoll] = useState<{ from: string; dir: 'up' | 'down'; n: number } | null>(null);
+  useLayoutEffect(() => {
+    const was = prev.current; prev.current = { value, text };
+    if (value === was.value) return;
+    setRoll((r) => ({ from: was.text, dir: value > was.value ? 'up' : 'down', n: (r?.n ?? 0) + 1 }));
+    const id = setTimeout(() => setRoll(null), 900);
+    return () => { clearTimeout(id); setRoll(null); };
+  }, [value, text]);
+  if (!roll) return <span className="odo" data-notr="">{text}</span>;
+  const chars = [...text], old = [...roll.from];
   return (
-    <span className={'odo ' + dir} aria-label={text} data-notr="">
+    <span className={'odo ' + roll.dir} aria-label={text} data-notr="">
       {chars.map((c, i) => {
-        const key = chars.length - i;   // columns keep their place counted from the right
-        return /\d/.test(c)
-          ? <span key={key} className="odo-d" aria-hidden><span className="odo-s" style={{ transform: `translateY(${-Number(c)}em)` }}>{'0123456789'.split('').map((d) => <span key={d}>{d}</span>)}</span></span>
+        const key = `${roll.n}.${chars.length - i}`, from = old[old.length - chars.length + i] ?? '0';   // columns keep their place counted from the right
+        return /\d/.test(c) && c !== from && /\d/.test(from)
+          ? <span key={key} className="odo-d" aria-hidden><span className="odo-s" style={{ transform: `translateY(${-Number(c)}em)`, '--from': `${-Number(from)}em` } as CSSProperties}>{'0123456789'.split('').map((d) => <span key={d}>{d}</span>)}</span></span>
           : <span key={key + c} className="odo-c" aria-hidden>{c}</span>;
       })}
     </span>
