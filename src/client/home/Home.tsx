@@ -7,6 +7,7 @@ import type { Flow } from '../guide/Inauguration';
 import { O } from '../guide/office';
 import { ENDING, FINISHED, LOOKBACK, bare, say } from '../guide/say';
 import { useKept } from '../guide/state';
+import { useBackFromGoogle } from '../google';
 import { why } from '../help';
 import { LangToggle, getLang } from '../i18n';
 import { InstallLink, InstallPanel, InstallRow, invitation, standalone } from '../InstallApp';
@@ -38,10 +39,16 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
   // the trailer: from the button, or from a link ending in ?trailer
   const [watching, watch] = useState(() => new URLSearchParams(location.search).has('trailer'));
   const seen = (start: boolean) => { watch(false); if (location.search.includes('trailer')) history.replaceState(history.state, '', location.pathname); if (start && !hello) { if (fresh) begin({ to: 'create' }); else setOpen('found'); } };
+  // the globe is made ready meanwhile, in small steps: whoever looks at the trailer or opens a game does not wait for it (unless data is to be saved)
+  useEffect(() => {
+    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const id = setTimeout(() => { void import('../globe/warm').then((m) => m.warmUp()).catch(() => {}); void import('../trailer/Trailer').catch(() => {}); }, 1200); return () => clearTimeout(id);
+  }, []);
   const what = <button type="button" className="home-what" onClick={() => watch(true)}><i aria-hidden>▶</i><b>{say(T.what)}</b><small>{say(T.long)}</small></button>;
   // nobody signed in, and not a guest who said so: first an account and a profile
   const account = useAccount(), [met, setMet] = useState(() => !!account || isGuest());
   useEffect(() => { if (!account && !isGuest()) setMet(false); }, [account]);
+  const google = useBackFromGoogle(); useEffect(() => { if (google.k === 'new') { setMet(false); setOpen(null); } }, [google.k]);   // a guest who came in with Google and has no ID yet
   const hello = !met && open !== 'install';
   useBack(!!open && open !== 'learn', close);
   useBackTrap(!!open, () => {});

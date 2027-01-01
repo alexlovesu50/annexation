@@ -20,6 +20,7 @@ import { TILES } from '../shared/map';
 import { OLD_RED, RED } from '../shared/data';
 import { skinOf } from '../shared/people';
 import { createAccounts } from './accounts';
+import { createGoogle } from './google';
 import { createStore } from './store';
 import { createFilms } from './films';
 import { withCard } from './card';
@@ -60,7 +61,7 @@ load();
 const store = createStore(DATA_FILE, rooms);
 // a new version going up stops this one: nothing played in the last seconds is lost
 for (const sig of ['SIGTERM', 'SIGINT'] as const) process.once(sig, () => { try { store.flushNow(); } catch (e) { console.error('Could not save the rooms', e); } process.exit(0); });
-const accounts = createAccounts(join(DATA_DIR, 'accounts.json'));
+const accounts = createAccounts(join(DATA_DIR, 'accounts.json')), google = createGoogle(process.env.GOOGLE_CLIENT_ID?.trim());
 const films = createFilms(join(DATA_DIR, 'films'), rooms);
 camera.shoot = films.shoot; camera.drop = films.drop;
 const reports = createReports(join(DATA_DIR, 'reports.json'));
@@ -73,6 +74,7 @@ app.use((_req, res, next) => {
   next();
 });
 app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size, build: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }));   // build: which commit is live
+app.get('/api/signin', (_req, res) => void res.set('Cache-Control', 'no-store').json({ google: google.id ?? null }));   // which ways in there are
 // the operator's page, with the accounts and the reports (public/admin.html); closed unless ANNEX_ADMIN_KEY is set on the server
 const badKeys = createLimiter(10, 10 * 60_000);
 app.post('/api/admin', express.json({ limit: '4kb' }), (req, res) => {
@@ -229,7 +231,7 @@ function bind(sock: Socket, roomId: string, pid: string) {
 }
 
 // how much one address may ask for; a household or classroom behind one address still fits comfortably
-const roomsPer = createLimiter(20, 10 * 60_000), accountsPer = createLimiter(10, 60 * 60_000), badCodes = createLimiter(20, 10 * 60_000);
+const roomsPer = createLimiter(20, 10 * 60_000), accountsPer = createLimiter(10, 60 * 60_000), badCodes = createLimiter(20, 10 * 60_000), googlePer = createLimiter(20, 10 * 60_000);
 const MAX_ROOMS = 400, MAX_SOCKETS_PER_IP = 60;
 const socketsBy = new Map<string, number>();
 /** Addresses the host has removed, per room. Kept in memory only, never saved. */
@@ -274,13 +276,28 @@ io.on('connection', (sock) => {
   on('auth:skin', 2, (a, ack) => ack(accounts.setSkin(a.token, a.skin)));
   on('auth:persona', 2, (a, ack) => ack(accounts.setPersona(a.token, a.persona)));
   on('auth:logout', 2, (a) => accounts.logout(a.token));
-  on('auth:delete', 20, (a, ack) => {
-    const key = accounts.keyOf(a.token), r = accounts.remove(a.token, a.password, who);
+  /** With a note from Google (google.ts): goes on once it has been checked. */
+  const withGoogle = (a: Record<string, unknown>, ack: (r: unknown) => void, go: (g: string) => void) => {
+    if (!googlePer.take(who)) return ack({ ok: false, error: 'Too many tries. Wait 10 minutes.' });
+    google.check(a.credential, a.nonce).then((g) => (g ? go(g) : ack({ ok: false, error: 'Google sign-in did not work. Try again.' }))).catch((e) => { console.error('auth:google failed:', e); ack({ ok: false, error: 'Bad request' }); });
+  };
+  on('auth:google', 20, (a, ack) => withGoogle(a, ack, (g) => ack(accounts.google(g, a.games) ?? { ok: true, ticket: google.ticket(g) })));
+  on('auth:google-new', 20, (a, ack) => {
+    const g = google.holder(a.ticket); if (!g) return ack({ ok: false, error: 'That took too long. Sign in with Google again.' });
+    if (!accountsPer.take(who)) return ack({ ok: false, error: 'Too many tries. Wait 10 minutes.' });
+    const r = accounts.registerGoogle(g, a.name, a.games); if (r.ok) google.spend(a.ticket); ack(r);
+  });
+  on('auth:google-link', 20, (a, ack) => withGoogle(a, ack, (g) => ack(accounts.linkGoogle(a.token, g))));
+  on('auth:google-unlink', 5, (a, ack) => ack(accounts.unlinkGoogle(a.token)));
+  on('auth:google-delete', 20, (a, ack) => withGoogle(a, ack, (g) => erase(a, ack, g)));
+  on('auth:delete', 20, (a, ack) => erase(a, ack));
+  const erase = (a: Record<string, unknown>, ack: (r: unknown) => void, g?: string) => {
+    const key = accounts.keyOf(a.token), r = accounts.remove(a.token, a.password, who, g);
     // games older than the account's list may still show how they play
     if (r.ok) for (const room of rooms.values()) for (const [pid, k] of Object.entries(room.users ?? {})) if (k === key) { delete room.users![pid]; showCard(room, pid); room.state.version++; broadcast(room.state.id, true); }
     if (r.ok) for (const g of r.games) { try { eraseSeat(g.roomId, g.token); } catch (e) { console.error(`Could not clear a seat in room ${g.roomId}:`, e); } }
     ack(r.ok ? { ok: true } : r);
-  });
+  };
 
   on('create', 10, (a, ack) => {
     if (rooms.size >= MAX_ROOMS || !roomsPer.take(who)) return ack({ ok: false, error: 'Too many new games right now. Try again later.' });

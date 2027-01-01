@@ -1,7 +1,8 @@
 // The first thing somebody new sees: an account, then a face. Without one a game lives on this device only and no record
 // is kept. Who is signed in never sees it again; a guest is asked once on each device.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { login, register, useAccount } from '../account';
+import { GoogleIn, chooseId, settle, useBackFromGoogle } from '../google';
 import { say, type M } from '../guide/say';
 import { t } from '../i18n';
 import { Glide } from '../motion';
@@ -21,6 +22,8 @@ const W = {
   pw: ['Password', '비밀번호', 'Пароль', '密码'], pwHow: ['At least 8 characters', '8자 이상', 'Не меньше 8 символов', '至少8个字符'],
   next: ['Next', '다음', 'Далее', '下一步'], guest: ['Play as a guest', '게스트로 하기', 'Играть как гость', '以游客身份游玩'],
   guestWhy: ['Games stay on this device only.', '게임이 이 기기에만 남아요.', 'Игры останутся только на этом устройстве.', '游戏仅保存在本设备上。'],
+  pick: ['Choose an ID', '아이디 정하기', 'Выберите ID', '选择账号'], pickWhy: ['From now on you sign in with Google. Nobody in the game sees your Google account.', '앞으로는 Google로 로그인하면 돼요. Google 계정은 게임 안의 누구에게도 보이지 않아요.', 'Теперь вы входите через Google. Ваш аккаунт Google в игре никто не видит.', '以后用 Google 登录即可。游戏中没有人能看到你的 Google 账户。'],
+  cancel: ['Back', '뒤로', 'Назад', '返回'],
   me: ['Your profile', '내 프로필', 'Ваш профиль', '我的资料'], name: ['Name in the game', '게임에서 쓸 이름', 'Имя в игре', '游戏中的名字'],
   later: ['You can change all of it later in your profile.', '프로필에서 언제든 바꿀 수 있어요.', 'Всё это можно изменить позже в профиле.', '以后可在个人资料中随时更改。'], start: ['Done', '완료', 'Готово', '完成'],
 } satisfies Record<string, M>;
@@ -30,6 +33,14 @@ export function Welcome({ done, above }: { done: () => void; above?: ReactNode }
   const [id, setId] = useState(''), [pw, setPw] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const [name, setName] = useState(() => localStorage.getItem('annexation-name') ?? '');
   const account = useAccount(), games = savedGames().length;
+  // back from Google: known already, or new and in need of an ID
+  const google = useBackFromGoogle();
+  useEffect(() => { if (google.k === 'done') { settle(); done(); } }, [google.k]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = async (ticket: string) => {
+    if (busy || !id.trim()) return; setBusy(true); setErr('');
+    const bad = await chooseId(ticket, id.trim()); setBusy(false);
+    if (bad) { setErr(bad); return; } setName((n) => n || id.trim()); setStep('me'); settle();
+  };
   const enter = async () => {
     if (busy || !id.trim() || !pw) return;
     setBusy(true); setErr('');
@@ -56,12 +67,24 @@ export function Welcome({ done, above }: { done: () => void; above?: ReactNode }
       </form>
     </main>
   );
+  if (google.k === 'new') return (
+    <main className="home-main hello" data-notr>
+      <form className="col" onSubmit={(e) => { e.preventDefault(); void choose(google.ticket); }}>
+        <h2>{say(W.pick)}</h2><p>{say(W.pickWhy)}</p>
+        <label><span>{say(W.id)}<small>{say(W.idHow)}</small></span><input autoCapitalize="none" spellCheck={false} autoFocus value={id} onChange={(e) => setId(e.target.value)} maxLength={20} /></label>
+        {err && <div className="warnv" role="alert">{t(err)}</div>}
+        <Stone type="submit" disabled={busy || !id.trim()} data-why={t(busy ? 'Working…' : 'Enter your ID and password')}>{say(W.next)}</Stone>
+      </form>
+      <button type="button" className="hello-guest" onClick={() => { setErr(''); settle(); }}><b>{say(W.cancel)}</b></button>
+    </main>
+  );
   return (
     <main className="home-main hello" data-notr>
       {above}
       <form className="col" onSubmit={(e) => { e.preventDefault(); void enter(); }}>
         <Glide className="seg">{(['fresh', 'back'] as const).map((k) => <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => { setKind(k); setErr(''); }}>{say(W[k])}</button>)}</Glide>
         <p>{say(kind === 'fresh' ? W.why : W.hello)}{kind === 'fresh' && games > 0 && <> {say(W.moved, { n: games })}</>}</p>
+        <GoogleIn />
         <label><span>{say(W.id)}{kind === 'fresh' && <small>{say(W.idHow)}</small>}</span><input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={id} onChange={(e) => setId(e.target.value)} maxLength={20} /></label>
         <label><span>{say(W.pw)}{kind === 'fresh' && <small>{say(W.pwHow)}</small>}</span><input name="password" type="password" autoComplete={kind === 'fresh' ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} maxLength={200} /></label>
         {err && <div className="warnv" role="alert">{t(err)}</div>}

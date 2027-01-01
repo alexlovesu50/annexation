@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { characterOf, type GameRecord } from '../../shared/character';
 import { AGES, ETHNICITIES, GENDERS, NATIONS, type Persona } from '../../shared/persona';
-import { describeMe, isKept, keepInAccount, login, logout, myBadges, myCard, myFounder, myHonor, myLast, myPersona, mySince, register, useAccount } from '../account';
+import { describeMe, isKept, keepInAccount, login, logout, myBadges, myCard, myFounder, myHonor, myLast, myPersona, mySince, myWays, register, useAccount } from '../account';
 import { BADGE, CHARACTER, Medal, NameBadges, OwnBadges, TraitBars } from '../end/badges';
 import { say, type M } from '../guide/say';
 import { why } from '../help';
@@ -11,6 +11,7 @@ import { pushToast, useGlide } from '../motion';
 import { DeleteAccount } from '../Safety';
 import { Carved, Slab } from '../stone/Stone';
 import { ColorPicker } from './ColorPicker';
+import { GoogleIn, GoogleLink } from '../google';
 import { SkinPicker } from './SkinPicker';
 import { AGE, ETHNICITY, GENDER, H } from './text';
 
@@ -49,7 +50,7 @@ function Record({ name }: { name: string }) {
         {badges.length > 0 && <section><h4>{say(H.badges)}</h4><ul className="cc-list">{badges.map(([id, n]) => <li key={id}><Medal id={id} size={26} /><span>{say(BADGE[id].name)}</span>{n > 1 && <small className="muted">×{n}</small>}</li>)}</ul></section>}
         {last.length > 0 && <section><h4>{say(H.latest)}</h4><ul className="record">{last.map((r) => <Rec key={r.roomId + r.at} r={r} />)}</ul></section>}
       </>}
-      <div className="prof-acct row"><Slab onClick={logout}>{say(H.signOut)}</Slab><DeleteAccount /></div>
+      <div className="prof-acct row"><Slab onClick={logout}>{say(H.signOut)}</Slab><GoogleLink on={myWays().google} only={myWays().nopw} /><DeleteAccount /></div>
     </div>
   );
 }
@@ -104,6 +105,7 @@ function SignIn() {
   return (
     <form className="col" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); go(login); }}>
       <p className="muted" style={{ margin: 0 }}>Playing as a guest. Sign in to keep your games on any device.</p>
+      <GoogleIn />
       <div className="row" style={{ gap: 8 }}>
         <input placeholder="ID" autoComplete="username" value={id} onChange={(e) => setId(e.target.value)} maxLength={20} style={{ flex: 1 }} />
         <input placeholder="Password" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} maxLength={200} style={{ flex: 1 }} />

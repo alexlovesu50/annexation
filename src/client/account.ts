@@ -5,7 +5,7 @@ import type { BadgeId, GameRecord, PlayerCard } from '../shared/character';
 import { personaOf, type Persona } from '../shared/persona';
 import { keepSkin, mySkin, onGamesChanged, savedGames, setSavedGames, socket, type SavedGame } from './net';
 
-interface Me { name: string; games: SavedGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number; honor?: true; skin?: number; since?: number; badges?: Partial<Record<BadgeId, number>>; persona?: Persona }
+interface Me { name: string; games: SavedGame[]; card?: PlayerCard; last?: GameRecord[]; founder?: number; honor?: true; skin?: number; since?: number; badges?: Partial<Record<BadgeId, number>>; persona?: Persona; google?: true; nopw?: true }
 type AuthResult = { ok: true; token?: string; me: Me } | { ok: false; error: string };
 const KEY = 'annexation-account', PERSONA = 'annexation-persona';
 
@@ -14,6 +14,7 @@ let card: PlayerCard | undefined;   // how this person has played so far
 let last: GameRecord[] | undefined;  // how their latest games ended
 let founder: number | undefined;    // their founding member number
 let honor: true | undefined;        // whether they wear the honorary badge
+let ways = { google: false, nopw: false };   // whether Google opens the account, and whether only Google does
 let since: number | undefined;      // when the account was opened
 let badges: Me['badges'];           // every badge they earned, and how often
 /** What they say of themself: on this device, and in the account only if they asked for it (`kept`). */
@@ -50,7 +51,7 @@ export function describeMe(x: Persona) {
 export function keepInAccount(on: boolean) { kept = on && !!account && persona.age !== 'u14'; sendPersona(); changed(); }
 /** What the server knows of the person who signed in. */
 function take(m: Me, token: string) {
-  card = m.card; last = m.last; founder = m.founder; honor = m.honor; since = m.since; badges = m.badges;
+  card = m.card; last = m.last; founder = m.founder; honor = m.honor; since = m.since; badges = m.badges; ways = { google: !!m.google, nopw: !!m.nopw };
   kept = !!m.persona; if (m.persona) keepPersona(personaOf(m.persona) ?? {});
   takeSkin(m, token);
 }
@@ -83,12 +84,20 @@ export async function deleteAccount(password: string): Promise<{ ok: boolean; er
   if (!account) return { ok: false, error: 'Signed out' };
   const r = await call('auth:delete', { token: account.token, password }) as { ok: boolean; error?: string };
   if (!r.ok) return r;
+  forgetAccount(); return r;
+}
+/** The account is gone: so is what this device knew of it. */
+export function forgetAccount() {
   try { localStorage.removeItem('annexation-name'); keepSkin(undefined); keepPersona({}); } catch { /* private mode */ }
   setSavedGames([]);
   try { localStorage.removeItem('annexation-session'); sessionStorage.removeItem('annexation-session'); } catch { /* private mode */ }
   store(null);
-  return r;
 }
+// for google.tsx
+export { savedGames, socket };
+export const linkedWith = () => ({ token: account?.token });
+export function takeGoogle(m: Me, token?: string) { if (token) signedIn({ ok: true, me: m }, token); else if (account) { take(m, account.token); changed(); } }
+export const myWays = () => ways;
 
 // keep the server's list up to date whenever this device's list changes
 onGamesChanged((games) => { if (account) socket.emit('auth:games', { token: account.token, games }, () => {}); });

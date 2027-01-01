@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GameState, Player } from '../shared/types';
-import { deleteAccount, useAccount } from './account';
+import { deleteAccount, myWays, useAccount } from './account';
+import { deleteWithGoogle } from './google';
 import { useBack } from './back';
 import { L, getLang } from './i18n';
 import { pushToast } from './motion';
@@ -88,7 +89,9 @@ export function DeleteAccount({ onDone }: { onDone?: () => void }) {
   const [busy, setBusy] = useState(false);
   if (!account) return null;
   if (!open) return <button type="button" className="linkish" data-notr onClick={() => setOpen(true)}>{L('Delete account', '계정 삭제')}</button>;
+  const google = myWays().nopw;   // no password to ask for: Google asks who is there
   const go = async () => {
+    if (google) { setBusy(true); deleteWithGoogle(); return; }
     setBusy(true); setErr('');
     const r = await deleteAccount(pw);
     setBusy(false); setPw('');
@@ -97,7 +100,7 @@ export function DeleteAccount({ onDone }: { onDone?: () => void }) {
     onDone?.();
   };
   return (
-    <form className="delacct" data-notr onSubmit={(e) => { e.preventDefault(); if (pw && !busy) go(); }}>
+    <form className="delacct" data-notr onSubmit={(e) => { e.preventDefault(); if ((pw || google) && !busy) go(); }}>
       <b>{L(`Delete the account ${account.name}?`, `${account.name} 계정을 삭제할까요?`)}</b>
       <ul>
         <li>{L('Your ID, password and list of games are deleted at once and cannot be brought back.', 'ID, 비밀번호, 게임 목록이 바로 지워지고 되돌릴 수 없어요.')}</li>
@@ -105,12 +108,12 @@ export function DeleteAccount({ onDone }: { onDone?: () => void }) {
         <li>{L('In games with other people your name and messages are removed, and an AI plays on for you.', '다른 사람과 하던 게임에서는 내 이름과 메시지가 지워지고, AI가 대신 이어서 해요.')}</li>
       </ul>
       <input type="text" autoComplete="username" value={account.name} readOnly hidden />
-      <input type="password" autoComplete="current-password" placeholder={L('Password', '비밀번호')} value={pw} onChange={(e) => setPw(e.target.value)} maxLength={200} autoFocus />
+      {google ? <p className="muted">{L('Google asks who you are, then the account is deleted.', 'Google에서 본인 확인을 하면 바로 삭제돼요.')}</p> : <input type="password" autoComplete="current-password" placeholder={L('Password', '비밀번호')} value={pw} onChange={(e) => setPw(e.target.value)} maxLength={200} autoFocus />}
       {err && <div className="warnv" style={{ fontSize: 13 }}>{err}</div>}
       <div className="row" style={{ gap: 8 }}>
         <button type="button" onClick={() => { setOpen(false); setPw(''); setErr(''); }}>{L('Keep it', '그만두기')}</button>
         <span className="grow" />
-        <button type="submit" className="danger" disabled={busy || !pw} data-why={L('Enter your password', '비밀번호를 입력해 주세요')}>{L('Delete for good', '영구 삭제')}</button>
+        <button type="submit" className="danger" disabled={busy || (!pw && !google)} data-why={L('Enter your password', '비밀번호를 입력해 주세요')}>{L('Delete for good', '영구 삭제')}</button>
       </div>
     </form>
   );
