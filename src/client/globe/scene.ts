@@ -261,6 +261,21 @@ export class GlobeScene {
       if (near) el.style.transform = `translate(${((p.x + 1) / 2 * w).toFixed(1)}px, ${((1 - p.y) / 2 * h).toFixed(1)}px) translate(-50%, -100%)`;
     }
   }
+  /** The flag of an army gives way to those of its parts as soon as they can be read, which is earlier where the units are large. */
+  private placeFlags(h: number) {
+    const eye = this.view.position, c = (this.view.projectionMatrix.elements[5] * h) / 2;
+    let turned = false;
+    for (const [t, [at, unit]] of this.parts) {
+      const was = this.closeUp.has(t), now = (unit * c) / at.distanceTo(eye) > (was ? FLAG_PX * 0.88 : FLAG_PX);
+      if (was !== now) { turned = true; if (now) this.closeUp.add(t); else this.closeUp.delete(t); }
+    }
+    for (const { b, size, obj, tile } of this.flags) {
+      if (!(b.visible = tile === undefined || this.closeUp.has(tile))) continue;
+      const s = Math.max(size, (FLAG_MIN * obj.position.distanceTo(eye)) / c);   // never too small to read; it grows upwards
+      b.scale.setScalar(s); b.center.y = size / 2 / s;
+    }
+    if (turned) this.labelKey = '';
+  }
   private placeLabels() {
     const v = this.view, w = this.host.clientWidth, h = this.host.clientHeight;
     this.placePins();
@@ -269,18 +284,17 @@ export class GlobeScene {
       if (at.dot(p.copy(v.position).sub(at)) <= 0.03 || p.copy(at).project(v).z >= 1) return null;
       return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h];
     });
+    this.placeFlags(h);
     const key = v.matrixWorld.elements.map((x) => x.toFixed(4)).join() + w + 'x' + h + this.labels.length + '/' + v.projectionMatrix.elements[0].toFixed(3) + v.projectionMatrix.elements[5].toFixed(3);   // the lens changes when the screen is turned or resized
     if (key === this.labelKey) return;
     this.labelKey = key;
-    const far = v.position.length() - 1 > MUSTER;   // from up here one flag for each army says more than the small ones of its parts
-    for (const f of this.flags) f.visible = !far;
     // what stands behind the horizon is not drawn at all
     for (const o of [...this.facilities.children, ...this.units.children, ...this.overhead.children]) {
       const flat = o.userData.flat as number | undefined;
       if (flat === undefined) { o.visible = o.position.dot(v.position) > 0.97; continue; }
       // round signs face the viewer and are never cut by the ground: towards the edge of the globe they draw in, then go
       const r = o.position.length(), away = tmp.copy(v.position).sub(o.position), f = away.dot(o.position) / (r * away.length());
-      o.visible = f > 0.03 && (far || !o.userData.muster);
+      o.visible = f > 0.03 && !(o.userData.muster && this.closeUp.has(o.userData.tile));
       o.scale.setScalar(flat * (0.5 + 0.5 * Math.min(1, Math.max(0, f - 0.03) / 0.22)));
     }
     const eye = v.position, p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -750,7 +764,9 @@ export class GlobeScene {
     this.labelKey = '';
   }
 
-  private flags: THREE.Sprite[] = [];                 // the counts of single kinds of unit
+  private flags: { b: THREE.Sprite; size: number; obj: THREE.Object3D; tile?: number }[] = [];   // the counts of single kinds of unit; without a tile: on the move
+  private parts = new Map<number, [THREE.Vector3, number]>();   // territories with units: where, and how large a flag of one kind is there
+  private closeUp = new Set<number>();                // those seen from near enough for the flags of single kinds
   private towns = new Map<string, { at: THREE.Vector3; capital: boolean }>();   // "tile|owner": where the plate of its cities stands
   private unitsKey = '';
   private gear: Record<string, Gear | undefined> = {};
@@ -769,7 +785,7 @@ export class GlobeScene {
     for (const l of this.guns) this.looks.set(l.key, l.joints.facing(new THREE.Vector3())); this.guns = [];
     for (const c of [...this.units.children]) this.units.remove(c);
     for (const m of this.movers) this.units.add(m.obj);   // still on their way
-    this.flags = []; this.flyers = []; this.bobbers = []; this.afloat = []; this.put.clear(); this.garrison.resettle();
+    this.flags = this.flags.filter((f) => f.tile === undefined && this.movers.some((m) => m.obj === f.obj)); this.parts.clear(); this.flyers = []; this.bobbers = []; this.afloat = []; this.put.clear(); this.garrison.resettle();
     const byTile = new Map<number, Map<string, number>>();
     const where = new Map<string, { u: number; v: number; fx: number; fy: number; n: number }>();
     for (const u of Object.values(this.lastUnits)) {
@@ -818,14 +834,14 @@ export class GlobeScene {
         fit = place(g.room, list, taken, o);
       }
       this.stands.set(t, { same, list, fit });
-      const put: Disc[] = []; this.put.set(t, put);
+      const put: Disc[] = []; this.put.set(t, put); this.parts.set(t, [tileVec(t), UNIT_SIZE * 0.95 * k * fit.size]);
       list.forEach((u, i) => {
         let p = fit.at[i], size = fit.size;
         if (!p) { const h = heart(g.room, [...taken, ...put]); p = h; size = Math.max(0.12, Math.min(size, h.r / u.half)); }
         const bow = p.bow ?? (u.bow && { x: u.bow.x * size, y: u.bow.y * size });
         put.push(...discsOf({ x: p.x, y: p.y, r: u.r * size, bow }));
         const pos = g.at(p.x, p.y), { up, east, north } = frameAt(pos), fwd = bow ? east.clone().multiplyScalar(bow.x).addScaledVector(north, bow.y).normalize() : Math.hypot(u.fx, u.fy) > 1e-3 ? east.clone().multiplyScalar(u.fx).addScaledVector(north, u.fy).normalize() : east;
-        const obj = this.makeUnit(u.type, u.owner, u.n, k * size, t), domain = UNITS[u.type].domain;
+        const obj = this.makeUnit(u.type, u.owner, u.n, k * size, t, true), domain = UNITS[u.type].domain;
         if (domain === 'air') {
           const big = u.type === 'bomber', span = u.r * size * 0.6, fight = this.battleRings.has(t), foe = this.alert[t + '|' + u.owner], ph = ((t * 7 + i * 3) % 10) / 10;
           const mid = fight ? heart(g.room) : null, way = foe === undefined || foe === t ? undefined : g.flat(tileVec(foe));
@@ -868,7 +884,7 @@ export class GlobeScene {
   private reflect() { this.mirror.set([...this.afloat, ...this.facilities.children.filter((o) => o.userData.hit && TILES[o.userData.tile as number]?.kind === 'sea' && !(o as THREE.Sprite).isSprite)]); }
 
   private faces(owner: string, tile: number) { return facesOf(this.folk[owner] ?? folkOf({ color: this.colors[owner] ?? '' }), owner + tile); }
-  private makeUnit(type: UnitType, owner: string, n: number, k: number, tile: number) {
+  private makeUnit(type: UnitType, owner: string, n: number, k: number, tile: number, stays = false) {
     const g = new THREE.Group(), lie = new THREE.Group(); g.add(lie);   // what tips with the ground (see settle)
     const m = type === 'infantry' ? new THREE.Group() : buildUnit(type, this.colors[owner] ?? '#888', this.gear[type + '|' + owner], this.faces(owner, tile), true);   // infantry: see garrison
     m.scale.setScalar(MODEL * k);
@@ -879,7 +895,7 @@ export class GlobeScene {
       const b = flagBadge(n, this.colors[owner] ?? '#888');
       b.scale.setScalar(UNIT_SIZE * 0.95 * k);
       b.position.set(MODEL * (type === 'infantry' ? 0.5 : 0.3) * k * UNIT_LENGTH[type], MODEL * 0.7 * k, 0);
-      g.add(b); this.flags.push(b);
+      g.add(b); this.flags.push({ b, size: b.scale.x, obj: g, tile: stays ? tile : undefined });
     }
     return g;
   }
@@ -1246,6 +1262,7 @@ export class GlobeScene {
     const clear = !this.volley.busy;
     for (const c of this.sats.children) if (c.userData.way) c.visible = clear;
     this.fx.update(dt, this.view.position);
+    this.view.updateMatrixWorld(); this.placeLabels();   // before the picture is drawn: what has just been set up anew must not flash up
     this.mirror.draw(this.renderer, this.view, dist, { key: this.key, sky: this.sky, scene: this.scene });
     shine.lamps.value = 0.7; shine.marks.value = 0.85 * breath(time); gradeTo(GLOBE);
     this.haze.light(this.view.position, this.sunward);
@@ -1253,7 +1270,6 @@ export class GlobeScene {
     this.renderer.render(this.scene, this.view);
     this.glow.draw(this.renderer, this.scene, this.view, 0.55);
     this.frost.draw(this.renderer, now);
-    this.placeLabels();
   };
 
   dispose() {
@@ -1286,8 +1302,8 @@ function cityBadgeMat(m: THREE.SpriteMaterial) {
   return c;
 }
 
-/** Height above the ground from which the small flags of single units can no longer be read. */
-const MUSTER = 0.42;
+/** The flags of single kinds of unit show from this size on the screen, and are never drawn smaller than that. */
+const FLAG_PX = 18, FLAG_MIN = 21;
 /** How high a howitzer that has an enemy holds its barrel. */
 const HIGH = 0.6;
 const overLand = (p: THREE.Vector3) => p.length() - 1 - rise(p);
