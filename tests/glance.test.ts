@@ -15,8 +15,8 @@ describe('a room in the list on the home screen', () => {
     const with_ = (x: object, ready = false) => glance({ ...s, ...x, players: s.players.map((p) => ({ ...p, ready })) }, 'p1').due;
     expect(with_({ phase: 'econ_purchase' })).toBe(true);
     expect(with_({ phase: 'econ_purchase' }, true)).toBe(false);
-    expect(with_({ phase: 'mil_move', moveCursor: 'p1' }, true)).toBe(true);
-    expect(with_({ phase: 'mil_move', moveCursor: 'p2' })).toBe(false);
+    expect(with_({ phase: 'mil_move' })).toBe(true);
+    expect(with_({ phase: 'mil_move' }, true)).toBe(false);
     expect(with_({ phase: 'lobby' })).toBe(false);
     expect(with_({ phase: 'gameover' })).toBe(false);
   });

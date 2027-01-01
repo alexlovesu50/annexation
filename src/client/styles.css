@@ -784,7 +784,7 @@ button.primary { background-origin: border-box; background-clip: border-box; }
 .mainact > * { flex: 1 1 0; min-width: 0 !important; }
 .mainact > button { min-height: 34px; padding: 2px 8px; overflow: hidden; text-overflow: ellipsis; border-radius: 999px; white-space: normal; line-height: 1.1; }
 /* two buttons in the bar (layout check, own turn to move): they need more of it, and the name beside them keeps its place */
-.pstage:has(.mainact > button + button) { gap: 6px; } .pstage .mainact:has(> button + button):not(:has(.handon)) { flex: 1 1 0; } .pstage:has(.mainact > button + button):not(:has(.handon)) .stinfo { flex: none; } .mainact:not(:has(.handon)) > button:not(:only-child) { flex: 1 1 auto; padding-inline: 5px; font-size: 13px; }
+.pstage:has(.mainact > button + button) { gap: 6px; } .pstage .mainact:has(> button + button) { flex: 1 1 0; } .pstage:has(.mainact > button + button) .stinfo { flex: none; } .mainact > button:not(:only-child) { flex: 1 1 auto; padding-inline: 5px; font-size: 13px; }
 html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-out infinite; }   /* a bar this wide should glow, not tilt */
 .two { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; max-width: 100%; line-height: 1.15; }
 .two small { font-size: 11px; font-weight: 500; opacity: .92; white-space: nowrap; }
@@ -807,7 +807,7 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .pstage { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 4px 0 14px; box-sizing: border-box; animation: stageIn .35s .22s ease both; }
 @keyframes stageIn { from { opacity: 0; transform: translateX(-6px); } }
 .stinfo { display: flex; flex-direction: column; justify-content: center; gap: 3px; flex: 1 1 42%; min-width: max-content; cursor: help; }   /* never narrower than the step's name and the seats; the line under them is cut instead */
-.mainact:has(.handon) > button { padding-inline: 6px; } .mainact:has(.handon) .handon { flex-grow: 1.15; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: rgba(255, 255, 255, .06); }
+
 .pstage:not(:has(.mainact)) .stinfo { align-items: center; padding-right: 10px; } .pstage:not(:has(.mainact)) .stinfo small { text-align: center; }
 .stname { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 1; } .stname b { font-size: 14px; color: var(--accent); white-space: nowrap; }
 .stinfo small { font-size: 11px; line-height: 1.15; color: var(--muted, #94a3b8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 0; min-width: 100%; }
@@ -842,7 +842,7 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
   .pebbles { gap: 6px; } .pebble { flex-basis: 11px; }
   .topbar > .res { order: 3; flex: 1 1 100%; }
   .topbar > button.small, .topbar > button.small[aria-label] { flex: 0 0 36px; min-width: 0; padding: 4px 0; }
-  .pstage { gap: 6px; padding-left: 12px; } .mainact { flex-basis: 56%; } .stinfo { flex-basis: 44%; } .pstage:has(.handon) .mainact { flex-basis: 67%; } .pstage:has(.handon) .stinfo { flex-basis: 33%; }
+  .pstage { gap: 6px; padding-left: 12px; } .mainact { flex-basis: 56%; } .stinfo { flex-basis: 44%; }
 }
 @media (max-width: 360px) { .topbar { gap: 4px; } .topbar > button.small, .topbar > button.small[aria-label] { flex-basis: 32px; } .mainact > button { padding: 2px 4px; font-size: 12px; } .pebbles { gap: 4px; } .pebble { flex-basis: 8px; height: 9px; } .pstage { padding-left: 9px; } .two b { font-size: 12px; } .two small { font-size: 9px; } }
 /* the seas (SeaPanel.tsx) */
@@ -1489,7 +1489,7 @@ input, textarea, [contenteditable], .msgs, .paper, code { user-select: text; -we
 /* a full table (6 to 8 nations) on a phone: smaller dots, a little more room for them */
 @media (max-width: 600px) {
   .pseats:has(i:nth-child(6)) { gap: 1px; } .pseats:has(i:nth-child(6)) i { width: 7px; height: 7px; border-width: 1.5px; } .pseats:has(i:nth-child(6)) em { left: -2.5px; top: -2.5px; width: 12px; height: 12px; transform: translateX(calc(var(--at) * 8px)); }
-  .pstage:has(i:nth-child(6)) .stname { gap: 5px; } .pstage:has(.handon):has(.pseats i:nth-child(6)) .mainact { flex-basis: 58%; } .pstage:has(.handon):has(.pseats i:nth-child(6)) .stinfo { flex-basis: 42%; }
+  .pstage:has(i:nth-child(6)) .stname { gap: 5px; }
 }
 
 /* touch screens: frosting a moving map costs a phone most of its frame, so nothing is blurred there */
@@ -1546,7 +1546,7 @@ select.langpick { width: auto; flex: none; padding: 6px 8px; font-size: 13px; }
 .wm-pull { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .wm-pull > span { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; min-width: 0; padding: 7px 9px; border-radius: 8px; background: rgba(255,255,255,.05); } .wm-pull small { font-size: 12px; line-height: 1.25; color: var(--muted); } .wm-pull b { font-size: 16px; } .wm-pull em { font-style: normal; font-size: 12px; color: var(--muted); } .wm-pull .trust { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 10px; } .wm-pull .trust em { margin-left: auto; text-align: right; } .wm-pull .low b { color: #ff8a84; }
 .accord { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 6px; margin: 4px 0; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.05); font-size: 13px; } .accord small { font-size: 12.5px; color: var(--muted); line-height: 1.45; } .accord ul { margin: 3px 0 0; padding-left: 16px; line-height: 1.45; } .accord.ballotwhy > div:nth-child(2) { color: var(--muted); } .res-row .accord-in { flex-basis: 100%; color: var(--muted); font-size: 12px; } .res-row:has(.accord-in) { flex-wrap: wrap; }
 .ballot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(max-content, 1fr); gap: 6px; } .ballot input { grid-column: 1 / -1; min-width: 0; width: 100%; box-sizing: border-box; } .ballot button { padding-inline: 4px; }
-@media (max-width: 760px) { :root:lang(ru) .stname { gap: 6px; } :root:lang(ru) .stname b { font-size: 12.5px; letter-spacing: -.02em; } :root:lang(ru) .pstage:has(.handon) .stname b { font-size: 11px; } :root:lang(ru) .mainact > button:not(:only-child) { font-size: 11.5px; letter-spacing: -.02em; } }
+@media (max-width: 760px) { :root:lang(ru) .stname { gap: 6px; } :root:lang(ru) .stname b { font-size: 12.5px; letter-spacing: -.02em; } :root:lang(ru) .mainact > button:not(:only-child) { font-size: 11.5px; letter-spacing: -.02em; } }
 /* phones: the emblem and the buttons share the first line, the name gets the full width below */
 @media (max-width: 560px) { .home-head { position: relative; display: block; } .home-tools { position: absolute; right: 0; top: 0; } .home-head .title-emblem { display: block; } select.langpick { max-width: 104px; } }
 /* a passing hint and a notice share the top of the map: the notice first, the hint after it */
@@ -1878,8 +1878,7 @@ small { font-size: max(11px, .87em); }
 .ug-open { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; }
 .pathhead b i { font-style: normal; }
 /* phones, handing the move on: two buttons say it is your move, so the seats take the line of the words */
-@media (max-width: 760px) { .pstage:has(.handon) .stinfo { flex: 0 0 auto; min-width: 0; } .pstage:has(.handon) .stname { flex-direction: column; align-items: flex-start; gap: 5px; } .pstage:has(.handon) .stinfo small { display: none; } .pstage:has(.handon) .mainact { flex: 1 1 0; } .pstage:has(.handon) { padding-left: 11px; } }
-@media (max-width: 760px) { .pebbles:has(.handon) { gap: 3px; } .pebbles:has(.handon) .pebble:not(.on) { flex-basis: 15px; height: 15px; } .pebbles:has(.handon) .pebble:not(.on) .ico { width: 9px; height: 9px; } .pstage .two small { font-size: 10.5px; letter-spacing: -.01em; } .mainact:has(.handon) > button { padding-inline: 4px; } }
+@media (max-width: 760px) { .pstage .two small { font-size: 10.5px; letter-spacing: -.01em; } }
 
 /* a phone on its side: the panel stands beside the map, as on a laptop; everything a little lower */
 @media (min-width: 621px) and (max-height: 520px) {
@@ -1910,7 +1909,6 @@ details.more:not([open]) { gap: 0; }
 .theyhold { flex-wrap: wrap; gap: 4px 9px; font-size: 12px; } .theyhold > * { white-space: nowrap; }
 .fp-ad i { font-size: 11px; } .seg.airpolicy button { line-height: 1.25; } th { text-wrap: balance; }
 .it-spots small { line-height: 1.4; } .kv, .hbars { line-height: 1.4; }
-@media (max-width: 1340px) { :root:lang(ru) .pstage:has(.handon) .stname { flex-direction: column; align-items: flex-start; gap: 5px; } :root:lang(ru) .pstage:has(.handon) .stinfo small { display: none; } :root:lang(ru) .pstage:has(.handon) .stinfo { flex: 0 0 auto; } }
 .popstats > span { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 7px; } .popstats .ps-chips { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; }
 .ctl-links { display: flex; flex-wrap: wrap; gap: 6px 14px; } .ctl-links > * { white-space: nowrap; flex: none; }
 .cr-legend { line-height: 1.6; }

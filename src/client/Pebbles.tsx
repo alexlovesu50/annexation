@@ -3,10 +3,8 @@
 // changes the stage closes into its pebble and the next one opens. During setup the row shows the setup steps.
 import type { ReactNode } from 'react';
 import type { GameState, Phase, Player } from '../shared/types';
-import { activeHumans, nextSeat } from '../shared/engine/helpers';
-import { act } from './net';
+import { activeHumans } from '../shared/engine/helpers';
 import { L } from './i18n';
-import { HELP } from './help';
 import { OUT } from './guide/Ousted';
 import { EX } from './guide/Exile';
 import { exileDeciding } from '../shared/engine/exile';
@@ -21,7 +19,7 @@ export const STEPS: Step[] = [
   { phases: ['econ_reconstitute'], icon: 'collect', label: 'Collect', tip: 'Start of the turn: every nation collects money and resources from its cities. Infantry in enemy cities annex them; you may raze a city instead. Usually nothing to do: the game skips it.' },
   { phases: ['econ_upkeep'], icon: 'upkeep', label: 'Upkeep', tip: 'Your army costs money every turn. It is paid automatically if you can afford it; otherwise disband units first. Units that fought last turn also used up grain, iron or oil.' },
   { phases: ['econ_purchase'], icon: 'build', label: 'Buy', tip: 'Buy units, cities, wells and mines on your city tiles, research technology and trade.' },
-  { phases: ['mil_move'], icon: 'move', label: 'Move', tip: 'Players take turns moving units and attacking, in rounds, until everyone passes.' },
+  { phases: ['mil_move'], icon: 'move', label: 'Move', tip: 'All nations move and attack at the same time. The step ends when everyone is ready.' },
   { phases: ['mil_combat', 'mil_aftermove'], icon: 'battle', label: 'Battle', tip: 'Every attacked territory is fought out as a battle.' },
   { phases: ['mil_noncombat'], icon: 'regroup', label: 'Regroup', tip: 'Units that did not fight may still move; aircraft must land. Then a new turn starts.' },
 ];
@@ -52,11 +50,7 @@ function whoActs(s: GameState, me: Player): { seats: { p: Player; done: boolean 
     ({ seats: seats(done, order), now: id, mine: id === me.id, text: id === me.id ? todo : L(`${short(of(id))} ${verb[0]}`, `${short(of(id))} ${verb[1]}`) });
   if (s.icbm) { const id = s.icbm.order[s.icbm.cursor]; return cur(id, all, ['answers the ICBM', 'ICBM 대응 중'], L('Answer the ICBM', 'ICBM에 대응하세요'), () => false); }
   switch (s.phase) {
-    case 'mil_move': {
-      const order: Player[] = [];
-      for (let id = s.firstMover ?? s.moveCursor!, k = 0; k < s.players.length; id = nextSeat(s, id, 1), k++) { const p = of(id); if (!p || order.includes(p)) break; if (p.alive) order.push(p); }
-      return cur(s.moveCursor!, order, ['is moving', '이동 중'], L('Your move', '내 이동 차례'), (p) => !!p.doneMoving);
-    }
+    case 'mil_move': { const w = together((p) => p.ready, L('Move your units', '유닛을 움직이세요')); return w.mine && me.recalled ? { ...w, text: L('Attacked: 30 s to answer', '공격받음: 30초 안에 대응') } : w; }
     case 'mil_combat': case 'mil_aftermove': {
       const open = s.battles.filter((b) => b.stage !== 'done'), busy = (p: Player) => open.some((b) => b.attacker === p.id || b.defender === p.id);
       return { seats: seats((p) => !busy(p)), now: null, mine: busy(me), text: busy(me) ? L('Fight your battle', '내 전투를 치르세요') : open.length ? L(`${open.length} battle${open.length > 1 ? 's' : ''} left`, `남은 전투 ${open.length}개`) : L('One moment…', '잠시만요…') };
@@ -103,34 +97,5 @@ export function Pebbles({ s, p, children }: { s: GameState; p: Player; children?
         ))}
       </ol>
     </div>
-  );
-}
-
-/** Who gets the move after `from`, leaving out nations that are finished for this turn (null: nobody else is left). */
-function nextMover(s: GameState, from: string): Player | null {
-  for (let id = nextSeat(s, from, 1), k = 0; id !== from && k < s.players.length; id = nextSeat(s, id, 1), k++) {
-    const p = s.players.find((x) => x.id === id);
-    if (p?.alive && !p.doneMoving) return p;
-  }
-  return null;
-}
-
-/** Moving goes round the table. The buttons say to whom the move goes, so that handing it on is not mistaken for
- *  giving up the whole turn. */
-export function MoveButtons({ s, p }: { s: GameState; p: Player }) {
-  const mine = s.moveCursor === p.id && !s.icbm, next = nextMover(s, p.id);
-  // nobody has moved since the last full round: handing on now closes the step for everyone
-  const last = mine && s.movesThisTurn === 0 && s.passesInRow + 1 >= activeHumans(s).length;
-  return (
-    <>
-      {!p.doneMoving && mine && next && !last && (
-        <button className="handon" data-tip={HELP.endTurn} onClick={() => act({ t: 'endMoveTurn' })}>
-          <span className="two" data-notr=""><small>{L('Hand move to', '순서 넘기기')}</small><b><i style={{ background: next.color }} /><span>{short(next)}</span> ›</b></span>
-        </button>)}
-      <button className={(p.doneMoving ? 'on' : 'primary ready pulse') + ' magnet'} data-tip={p.doneMoving ? 'Click to take back: you move again when your turn comes round.' : HELP.doneMoving}
-        onClick={() => act({ t: 'doneMoving', done: !p.doneMoving })}>
-        <span className="two" data-notr=""><small>{p.doneMoving ? L('Finished moving', '내 이동 끝냄') : L('This turn', '이번 턴')}</small><b>{p.doneMoving ? L('Undo', '취소') : L('Finish ✓', '이동 끝 ✓')}</b></span>
-      </button>
-    </>
   );
 }

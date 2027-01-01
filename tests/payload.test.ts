@@ -8,7 +8,7 @@ import { loadTo } from '../src/shared/engine/battle';
 import { LOAD, payload } from '../src/shared/wego/stats';
 import { damage } from '../src/shared/wego/matchup';
 import { createWego, runRound, setOrders } from '../src/shared/wego/sim';
-import { setupTwoPlayer } from './helpers';
+import { setupTwoPlayer, endMoves } from './helpers';
 
 function act(s: GameState, pid: string, a: Action): GameState {
   const r = applyAction(s, pid, a);
@@ -28,7 +28,7 @@ describe('bombs or fuel', () => {
     const raid = (flown: number) => {
       let s = setupTwoPlayer();
       s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true });
-      const me = s.moveCursor!, foe = me === 'p1' ? 'p2' : 'p1';
+      const me = 'p1' as string, foe = me === 'p1' ? 'p2' : 'p1';
       const target = s.tiles.findIndex((t) => (t.cities[foe] ?? 0) > 0), from = TILES[target].neighbors[0];
       for (const u of Object.values(s.units)) if (u.owner === foe) delete s.units[u.id];
       s.tiles[target].cities = { [foe]: 6 };
@@ -36,7 +36,7 @@ describe('bombs or fuel', () => {
       for (const u of planes) { u.moveUsed = flown; u.moveBonus = 6; }
       const before = s.players.find((p) => p.id === foe)!.pendingDevLoss;
       s = act(s, me, { t: 'move', unitIds: planes.map((u) => u.id), dest: target, raid: 'dev' });
-      for (let g = 0; g < 8 && s.phase === 'mil_move'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
+      s = endMoves(s);
       return s.players.find((p) => p.id === foe)!.pendingDevLoss - before;
     };
     expect(raid(0)).toBe(12);      // two full loads would be 16: capped at 2 a city

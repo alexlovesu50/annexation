@@ -147,7 +147,7 @@ function resist(s: GameState, p: Player, tile: number) {
 /** On its feet again, in the middle of a Buy step. */
 function seat(p: Player, tile: number) {
   p.alive = true; p.capitalTile = tile; p.capitalGeneral = null; p.exile = undefined; p.peak = undefined;
-  p.upkeepPaid = true; p.ready = false; p.pendingDevLoss = 0; p.doneMoving = false;
+  p.upkeepPaid = true; p.ready = false; p.pendingDevLoss = 0;
 }
 function interim(s: GameState, p: Player, tile: number) {
   const by = p.exile!.by, q = societyOf(p);

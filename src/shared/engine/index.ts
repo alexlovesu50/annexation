@@ -20,7 +20,7 @@ import { creditSupport, quantitativeEasing, divest, invest, issueBonds, setBondB
 import { dumpBonds, holdFestival } from './comeback';
 import { deploy } from './deploy';
 import { buy, disband, fixCapital, raze, buildWell, setSubphase, startEconomicPhase } from './economy';
-import { capitalToGeneral, endMoveTurn, setDoneMoving, endNonCombat, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
+import { capitalToGeneral, endMovement, endNonCombat, recallTick, recallsDue, loadCargo, moveUnits, sackCapital, startMilitaryPhase, unloadCargo } from './military';
 import { battleMove, battlePass, battlePeace, battleRetreat, battleSetup, battleSkipFollowUp, wegoAuto, wegoOrders, wegoReinforce, wegoSupport, wegoTick, battlesDue } from './battle';
 import { redactLog, wegoView } from '../wego/view';
 import { aimSatellite, coveredBy, launchAsat, buildLaunchPad, launchSatellite, testLaunch, observedTiles, researchSpace } from './space';
@@ -184,8 +184,6 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
     case 'move': return moveUnits(s, pid, a.unitIds, a.dest, a.raid, a.altitude);
     case 'load': return loadCargo(s, pid, a.cargo, a.carrier);
     case 'unload': return unloadCargo(s, pid, a.cargo);
-    case 'endMoveTurn': return endMoveTurn(s, pid);
-    case 'doneMoving': requireAlive(s, pid); return setDoneMoving(s, pid, !!a.done);
     case 'sack': return sackCapital(s, pid, a.unitId);
     case 'capitalToGeneral': return capitalToGeneral(s, pid, a.generalId);
     case 'launchNuke': return launchNuke(s, pid, a.nukeId, a.target);
@@ -204,7 +202,7 @@ function dispatch(s: GameState, pid: string, a: Action, now: number) {
   }
 }
 
-const SIMULTANEOUS = new Set(['econ_reconstitute', 'econ_upkeep', 'econ_purchase', 'mil_noncombat']);
+const SIMULTANEOUS = new Set(['econ_reconstitute', 'econ_upkeep', 'econ_purchase', 'mil_move', 'mil_noncombat']);
 
 function setReady(s: GameState, pid: string, ready: boolean, now: number) {
   const p = getPlayer(s, pid);
@@ -219,6 +217,7 @@ function setReady(s: GameState, pid: string, ready: boolean, now: number) {
     check(payUpkeep(s, p), `Upkeep is ${due} money — disband units first`);
   }
   p.ready = ready;
+  if (ready) p.recalled = p.recallDue = undefined;
   void now;
 }
 
@@ -229,11 +228,12 @@ export function tryAdvance(s: GameState, now = Date.now()) {
   for (let guard = 0; guard < 10; guard++) {
     if (!SIMULTANEOUS.has(s.phase)) return;
     if (negotiationActive(s, now)) return;
-    if (!allReady(s)) return;
+    if (!allReady(s) || s.icbm) return;
     switch (s.phase) {
       case 'econ_reconstitute': setSubphase(s, 'econ_upkeep'); break;
       case 'econ_upkeep': setSubphase(s, 'econ_purchase'); break;
       case 'econ_purchase': resolveIndependentGifts(s); resolveAssembly(s); startMilitaryPhase(s); break;
+      case 'mil_move': endMovement(s); break;
       case 'mil_noncombat': endNonCombat(s); break;
       default: return;
     }
@@ -244,14 +244,16 @@ export function tryAdvance(s: GameState, now = Date.now()) {
 export function tick(state: GameState, now: number): GameState | null {
   const talk = !!state.negotiation?.endsAt && state.negotiation.endsAt <= now;
   const wego = battlesDue(state, now);
-  const on = SIMULTANEOUS.has(state.phase) && !negotiationActive(state, now) && allReady(state);   // the last one waited for has gone
-  if (!talk && !wego && !on) return null;
+  const on = SIMULTANEOUS.has(state.phase) && !state.icbm && !negotiationActive(state, now) && allReady(state);   // the last one waited for has gone
+  const answer = recallsDue(state, now);
+  if (!talk && !wego && !on && !answer) return null;
   const s = structuredClone(state);
   if (talk) {
     s.negotiation = null;
     s.chat.push({ id: (s.chat.at(-1)?.id ?? 0) + 1, from: 'system', to: null, text: 'Negotiation time is over.', at: now });
   }
   if (wego) wegoTick(s, now);
+  if (answer) recallTick(s, now);
   tryAdvance(s, now);
   s.version++;
   return s;

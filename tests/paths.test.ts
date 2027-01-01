@@ -12,8 +12,7 @@ import { setupTwoPlayer } from './helpers';
 
 const until = (s: GameState, stop: (s: GameState) => boolean) => {
   for (let g = 0; g < 80 && !stop(s); g++) for (const p of ['p1', 'p2']) if (!stop(s)) {
-    let r = applyAction(s, p, { t: 'setReady', ready: true });
-    if (!r.ok) r = applyAction(s, p, { t: 'endMoveTurn' } as Action);
+    const r = applyAction(s, p, { t: 'setReady', ready: true });
     if (r.ok) s = r.state;
   }
   return s;

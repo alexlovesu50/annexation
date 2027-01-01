@@ -12,7 +12,7 @@ import { createFilms } from '../src/server/films';
 import { addUnit } from '../src/shared/engine/helpers';
 import { TILES } from '../src/shared/map';
 import type { Action, Battle, FilmFrame, GameState } from '../src/shared/types';
-import { setupTwoPlayer } from './helpers';
+import { setupTwoPlayer, endMoves } from './helpers';
 
 const act = (s: GameState, pid: string, a: Action) => { const r = applyAction(s, pid, a); if (!r.ok) throw new Error(`${a.t}: ${r.error}`); return r.state; };
 afterEach(() => { camera.shoot = camera.drop = undefined; });
@@ -21,11 +21,11 @@ afterEach(() => { camera.shoot = camera.drop = undefined; });
 function atWar() {
   let s = setupTwoPlayer();
   s = act(act(s, 'p1', { t: 'setReady', ready: true }), 'p2', { t: 'setReady', ready: true });
-  const mine = Object.values(s.units).find((u) => u.owner === s.moveCursor && u.type === 'infantry')!, foe = mine.owner === 'p1' ? 'p2' : 'p1';
+  const mine = Object.values(s.units).find((u) => u.owner === 'p1' && u.type === 'infantry')!, foe = mine.owner === 'p1' ? 'p2' : 'p1';
   const nb = TILES[mine.tile].neighbors.find((n) => TILES[n].kind === 'land')!;
   Object.values(s.units).find((u) => u.owner === foe && u.type === 'infantry')!.tile = nb;
   s = act(s, mine.owner, { t: 'move', unitIds: [mine.id], dest: nb });
-  for (let g = 0; g < 6 && s.phase === 'mil_move'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
+  s = endMoves(s);
   return s;
 }
 

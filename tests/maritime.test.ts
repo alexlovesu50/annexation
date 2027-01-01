@@ -55,9 +55,9 @@ describe('radar and SAM technology', () => {
 describe('movement per turn', () => {
   it('oil cannot push a unit past what it can cover in a quarter', () => {
     const s = play(3, 'mil_move');
-    const me = s.moveCursor!;
+    const me = 'p1' as string;
     s.players.find((p) => p.id === me)!.res.oil = 999;
-    const inf = Object.values(s.units).find((u) => u.owner === me && u.type === 'infantry')!;
+    const inf = Object.values(s.units).find((u) => u.owner === me && u.type === 'infantry' && !u.moveUsed && u.stance !== 'entrenched')!;
     expect(reachLeft(inf)).toBe(MOVE_CAP.infantry);
     // a land tile farther than the cap by land
     const far = TILES.find((t) => { const p = t.kind === 'land' ? findPath(s, inf, t.id) : null; return p && !p.unloadAll && p.cost > MOVE_CAP.infantry; });

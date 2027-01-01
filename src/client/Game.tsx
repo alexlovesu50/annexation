@@ -58,11 +58,10 @@ import { PowerPanel, nationPower } from './PowerPanel';
 import { recordPower } from './charts';
 import { SeaLanes, SeaTile } from './SeaPanel';
 import { ReferendumInbox, ReferendumTile } from './ReferendumPanel';
-import { StepNote } from './Pebbles';
+import { Pebbles, StepNote } from './Pebbles';
 import { TradeOffer } from './TradeOffer';
 import { Tariffs } from './Tariffs';
 import { RESERVE_TURNS, foodNeed, foodReserveTarget } from '../shared/engine/food';
-import { MoveButtons, Pebbles } from './Pebbles';
 import { NOTICES, NoticeCenter } from './NoticeCenter';
 import { loadRead, lookedAt, noticesOf, saveRead, waitingNotices, type Notice, type Read } from './notices';
 import { asksOn, NewsDots } from './Waiting';
@@ -251,7 +250,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
     && needsMe(s, b, me));
   useEffect(() => { if (myBattle && openBattle === null) { setFilm(null); setOpenBattle(myBattle.id); } }, [myBattle?.id, myBattle?.stage, myBattle?.turn]); // eslint-disable-line
 
-  const canMoveNow = !p.ousted && ((s.phase === 'mil_move' && s.moveCursor === me && !s.icbm) || (s.phase === 'mil_noncombat' && p.alive));
+  const canMoveNow = !p.ousted && ((s.phase === 'mil_move' && !p.ready && !s.icbm) || (s.phase === 'mil_noncombat' && p.alive));
   const movers = [...selUnits].map((id) => s.units[id]).filter(Boolean) as Unit[];
   const reach = useMemo(() => {
     const ok = new Set<number>(), atk = new Set<number>(), boosted = new Set<number>();
@@ -334,9 +333,9 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useBack(terrainTile !== null, () => setTerrainTile(null));
   useBack(openBattle !== null, () => setOpenBattle(null));
   useBack(film !== null, () => setFilm(null));
-  useEffect(() => { setPendingDest(null); }, [selUnits, s.phase, s.moveCursor]);
+  useEffect(() => { setPendingDest(null); }, [selUnits, s.phase]);
   const oilFor = (t: number) => {
-    let oil = s.phase === 'mil_move' && s.movesThisTurn > 0 ? 1 : 0;
+    let oil = 0;
     for (const u of movers) {
       if (u.carriedBy && selUnits.has(u.carriedBy)) continue;
       const path = u.tile === t ? null : reachOf(s, u).get(t) ?? null;
@@ -586,7 +585,7 @@ function needsMe(s: GameState, b: GameState['battles'][number], me: string) {
 }
 
 function TopBar({ s, p }: { s: GameState; p: Player }) {
-  const simultaneous = ['econ_reconstitute', 'econ_upkeep', 'econ_purchase', 'mil_noncombat'].includes(s.phase);
+  const simultaneous = ['econ_reconstitute', 'econ_upkeep', 'econ_purchase', 'mil_move', 'mil_noncombat'].includes(s.phase);
   const neg = s.negotiation;
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
@@ -619,8 +618,6 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
           <ProgressButton active={p.ready} progress={readyN / Math.max(1, totalN)} className={p.ready ? '' : 'primary ready pulse magnet' + (lastOne ? ' urgent' : '')}
             tip={p.ready ? 'Click to take back your Ready.' : lastOne ? HELP.readyNow : HELP.ready} onClick={() => act({ t: 'setReady', ready: !p.ready })}
             label="Ready ✓" activeLabel="Ready · undo" />
-        ) : s.phase === 'mil_move' && p.alive ? (
-          <MoveButtons s={s} p={p} />
         ) : s.phase === 'setup_resources' && s.hostId === p.id ? (
           <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary ready magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
         ) : s.phase === 'setup_units' && Object.values(s.unitPool[p.id] ?? {}).some((n) => (n ?? 0) > 0) ? (
@@ -660,7 +657,7 @@ function Banner({ s, me, placing, aim }: { s: GameState; me: string; placing: Un
     const cur = s.cityPlacementOrder[s.cityPlacementCursor % s.cityPlacementOrder.length];
     text = cur === me ? `Place your next ${s.stacksToPlace[me][0]} cities on any free territory.` : '';
   } else if (s.phase === 'setup_units') text = placing ? `Click your city tile (sea units: adjacent sea) to place ${UNITS[placing].name}.` : 'Choose a unit type in the Command panel, or auto-place.';
-  else if (s.phase === 'mil_move') text = s.moveCursor === me && !s.players.find((x) => x.id === me)?.ousted ? 'Your move: select units, click a destination. Extra destinations cost 1 oil.' : '';
+  else if (s.phase === 'mil_move') { const x = s.players.find((q) => q.id === me); text = !x?.alive || x.ousted ? '' : x.ready ? '' : x.recalled ? 'You are under attack: you have 30 seconds to answer.' : 'Select units, then tap a destination. Everybody moves at the same time.'; }
   // a hint about the step fades after a few seconds that could really be read, and the ones that come back every turn
   // are shown once; what still needs an answer stays
   const stays = !!aim || !!s.icbm || s.phase === 'gameover';
@@ -902,7 +899,7 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
           {nukes.length > 0 && nukes.map((n) => (
             <div key={n.id} className="row msl-row">
               <span className="grow">☢ {n.kind} · {name(n.owner)}{n.onSub ? ' (on sub)' : ''}{n.launched ? ' · in flight' : ''}</span>
-              {n.owner === p.id && !n.launched && (s.phase === 'mil_move' && s.moveCursor === p.id || s.phase === 'mil_noncombat') && !s.icbm && (
+              {n.owner === p.id && !n.launched && (s.phase === 'mil_move' && !p.ready || s.phase === 'mil_noncombat') && !s.icbm && (
                 n.kind !== 'ICBM' ? <button className="small danger" disabled={!n.onSub && jammed(s, tile)} data-why="The pulse has knocked out the launchers here" onClick={() => setAim({ kind: 'nuke', nukeId: n.id })}>Fire</button>
                   : <HoldButton ms={1400} tip="Launch this ICBM. Other nations may respond." onConfirm={() => act({ t: 'launchICBMs', nukeIds: [n.id] })}>Launch</HoldButton>)}
               {n.owner === p.id && s.phase === 'mil_noncombat' && !n.onSub && <button className="small" onClick={() => setAim({ kind: 'nukeMove', nukeId: n.id })}>Move</button>}
@@ -921,7 +918,7 @@ function UnitActions({ s, p, tile, sel, raid, setRaid }: { s: GameState; p: Play
   const ids = sel.map((u) => u.id);
   const buttons: JSX.Element[] = [];
   if (s.phase.startsWith('econ_')) buttons.push(<HoldButton key="d" tip={`Disband ${ids.length} units.`} onConfirm={() => act({ t: 'disband', unitIds: ids })}>Disband</HoldButton>);
-  const myTurn = s.phase === 'mil_move' && s.moveCursor === p.id;
+  const myTurn = s.phase === 'mil_move' && !p.ready;
   if (myTurn || s.phase === 'mil_noncombat') {
     const planes = sel.filter((u) => u.type === 'fighter' || u.type === 'bomber');
     const troops = sel.filter((u) => UNITS[u.type].domain === 'land' && !u.carriedBy);
@@ -936,7 +933,7 @@ function UnitActions({ s, p, tile, sel, raid, setRaid }: { s: GameState; p: Play
     const inf = sel.find((u) => u.type === 'infantry');
     if (inf && s.players.some((x) => x.capitalTile === tile && x.id !== p.id && !x.isIndependent)) buttons.push(<button key="s" className="small danger" onClick={() => act({ t: 'sack', unitId: inf.id })}>Sack capital</button>);
     const gen = sel.find((u) => u.type === 'general');
-    if (gen && p.capitalTile === tile && s.movesThisTurn === 0) buttons.push(<button key="g" className="small" onClick={() => { if (confirm('Move your capital onto this general? You may only move the general this turn.')) act({ t: 'capitalToGeneral', generalId: gen.id }); }}>Capital → general</button>);
+    if (gen && p.capitalTile === tile && !p.moved) buttons.push(<button key="g" className="small" onClick={() => { if (confirm('Move your capital onto this general? You may only move the general this turn.')) act({ t: 'capitalToGeneral', generalId: gen.id }); }}>Capital → general</button>);
   }
   if ((myTurn || s.phase === 'mil_noncombat') && !raid) buttons.push(<span key="h" className="muted" style={{ fontSize: 12 }}>Click a green (move) or red (attack) tile.</span>);
   return <div className="row">{buttons}</div>;

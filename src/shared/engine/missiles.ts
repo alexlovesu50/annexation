@@ -116,7 +116,7 @@ export function missileVictims(s: GameState, pid: string, target: number) {
 }
 
 function canFire(s: GameState, pid: string) {
-  if (s.phase === 'mil_move') return s.moveCursor === pid;
+  if (s.phase === 'mil_move') return !getPlayer(s, pid).ready;
   return s.phase === 'mil_noncombat';
 }
 
@@ -156,7 +156,7 @@ const worth = (u: Unit) => UNITS[u.type].cost.dev ?? 0;
 
 export function fireMissile(s: GameState, pid: string, missileId: string, target: number, aim: MissileAim, victimId?: string) {
   check(!s.icbm, 'A nuclear exchange is underway');
-  check(canFire(s, pid), 'Fire missiles during your military turn');
+  check(canFire(s, pid), 'Missiles are fired in the Move and Regroup steps, before you are ready');
   const m = s.missiles?.[missileId];
   check(m && m.owner === pid, 'Choose one of your missiles');
   check(TILES[target], 'Bad target');

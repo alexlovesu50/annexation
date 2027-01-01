@@ -8,6 +8,7 @@ import { TILES } from '../src/shared/map';
 import { airRoute, bearing, distKm } from '../src/shared/engine/airdefense';
 import { canKill } from '../src/shared/engine/tactical';
 import { addUnit } from '../src/shared/engine/helpers';
+import { endMoves } from './helpers';
 import type { Action, GameState, TPiece } from '../src/shared/types';
 
 function must(s: GameState, pid: string, a: Action): GameState {
@@ -53,8 +54,7 @@ function defendedScenario(seed: number, policy: 'free' | 'tight' | 'hold' = 'tig
   let from = cap;
   for (let k = 0; k < 3; k++) from = TILES[from].neighbors.find((n) => !airRoute(n, cap).length || airRoute(n, cap).length > k) ?? from;
   const planes = [addUnit(s, 'bomber', att.id, from), addUnit(s, 'bomber', att.id, from), addUnit(s, 'fighter', att.id, from)];
-  s.moveCursor = att.id;
-  s.movesThisTurn = 0;
+  att.ready = false;
   att.res.oil = 50;
   return { s, cap, planes, from };
 }
@@ -155,7 +155,7 @@ describe('facility strikes', () => {
     let after = must(s, 'p1', { t: 'move', unitIds: planes.slice(0, 2).map((u) => u.id), dest: cap, raid: 'oil' });
     expect(after.raids.at(-1)?.target).toBe('oil');
     // end the movement step: the raid resolves before battles
-    for (let g = 0; g < 8 && after.phase === 'mil_move'; g++) after = must(after, after.moveCursor!, { t: 'endMoveTurn' });
+    after = endMoves(after);
     expect(after.tiles[cap].sources.oil).toBeLessThan(2);
     expect(after.log.some((l) => /destroyed \d oil well/.test(l))).toBe(true);
     expect(after.players.find((p) => p.id === 'ai1')!.attackedBy?.p1).toBe(after.turn);   // a trading neutral may now strike back
@@ -170,7 +170,7 @@ describe('facility strikes', () => {
       for (const u of guns.slice(1)) delete s.units[u.id];
       for (let k = 0; k < (seed % 2 ? 4 : 0); k++) addUnit(s, 'fighter', 'ai1', cap);
       let after = must(s, 'p1', { t: 'move', unitIds: planes.map((u) => u.id), dest: cap, raid: 'oil' }), now = 1_000_000;
-      for (let g = 0; g < 8 && after.phase === 'mil_move'; g++) after = must(after, after.moveCursor!, { t: 'endMoveTurn' });
+      after = endMoves(after);
       const id = after.battles.find((b) => b.domain === 'air')?.id; if (!id) continue;
       expect(after.battles.find((b) => b.id === id)!.wego?.sky).toBe(true);
       let last = after.battles.find((b) => b.id === id)!;

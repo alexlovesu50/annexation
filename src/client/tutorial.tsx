@@ -33,9 +33,9 @@ export const TUTORIALS = {
     'On resource-rich land you can build oil wells, iron mines or farmland to raise production.',
     'Trade resources with other nations under Foreign Affairs → Trade. Press Ready when done.'] },
   mil_move: { prio: 0, title: 'Military movement', steps: [
-    'Players move in turns. On your turn, select units on a territory, then tap a green tile to move or a red tile to attack.',
-    'Each extra destination costs 1 oil. Press End turn (or Pass) to hand over.',
-    'Rounds repeat until everyone passes. "Done for this phase" passes for you automatically.'] },
+    'All nations move at the same time. Select units on a territory, then tap a green tile to move or a red tile to attack.',
+    'Going farther than usual costs 1 oil for every 2 steps. Press Ready when you have finished moving.',
+    'The step ends when everyone is ready. If you are attacked after that, you get 30 seconds to answer.'] },
   mil_noncombat: { prio: 0, title: 'Regroup', steps: [
     'After battles, move units that did not fight and land your aircraft. Press Ready when done.'] },
   mil_combat: { prio: 0, title: 'Battles', steps: [

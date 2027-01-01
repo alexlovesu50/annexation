@@ -10,6 +10,6 @@ export function glance(s: GameState, pid: string): Glance {
   const nations = s.players.filter((p) => !p.isIndependent).map((p): GlanceNation => ({
     name: p.name, color: p.color, lands: lands[p.id] ?? 0, ...(p.id === pid && { you: true as const }), ...(p.isBot && { bot: true as const }), ...(!p.alive && s.phase !== 'lobby' && { fallen: true as const }) }));
   const due = !!me?.alive && s.phase !== 'lobby' && s.phase !== 'gameover'
-    && (s.phase === 'mil_move' ? s.moveCursor === pid : s.phase === 'setup_cities' ? s.cityPlacementOrder[s.cityPlacementCursor] === pid : !me.ready);
+    && (s.phase === 'setup_cities' ? s.cityPlacementOrder[s.cityPlacementCursor] === pid : !me.ready);
   return { phase: s.phase, turn: s.turn, alive: me?.alive ?? false, name: me?.name, nations: [...nations.filter((n) => n.you), ...nations.filter((n) => !n.you)], due, recap: !!s.finale, winner: s.winner ? s.players.find((p) => p.id === s.winner)?.name : undefined };
 }

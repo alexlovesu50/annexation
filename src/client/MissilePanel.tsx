@@ -18,7 +18,7 @@ import { Cost, canAfford } from './help';
 import { Glide, HoldButton } from './motion';
 import { ResearchLink } from './research';
 
-const canFireNow = (s: GameState, me: string) => !s.icbm && ((s.phase === 'mil_move' && s.moveCursor === me) || s.phase === 'mil_noncombat');
+const canFireNow = (s: GameState, me: string) => !s.icbm && ((s.phase === 'mil_move' && !s.players.find((p) => p.id === me)?.ready) || s.phase === 'mil_noncombat');
 const range = (k: MissileKind) => (MISSILES[k].range >= 99 ? '∞' : String(MISSILES[k].range));
 export const aimMissile = (id: string) => window.dispatchEvent(new CustomEvent('annex:missileAim', { detail: id }));
 const aimNuke = (id: string) => window.dispatchEvent(new CustomEvent('annex:nukeAim', { detail: id }));

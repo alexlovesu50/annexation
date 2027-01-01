@@ -48,3 +48,9 @@ export function setupTwoPlayer(): GameState {
   return s;
 }
 
+
+/** Everybody is ready with moving: on to the battles. */
+export function endMoves(s: GameState): GameState {
+  for (let g = 0; g < 3 && s.phase === 'mil_move'; g++) for (const p of s.players) if (s.phase === 'mil_move' && p.alive && !p.isIndependent && !s.players.find((x) => x.id === p.id)!.ready) s = act(s, p.id, { t: 'setReady', ready: true });
+  return s;
+}

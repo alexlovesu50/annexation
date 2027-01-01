@@ -4,7 +4,7 @@ import { TILES } from '../src/shared/map';
 import type { Action, GameState } from '../src/shared/types';
 import { addUnit } from '../src/shared/engine/helpers';
 import { REINFORCE_MAX, reinforceCandidates } from '../src/shared/engine/battle';
-import { setupTwoPlayer } from './helpers';
+import { setupTwoPlayer, endMoves } from './helpers';
 
 function act(s: GameState, pid: string, a: Action): GameState {
   const r = applyAction(s, pid, a);
@@ -16,13 +16,13 @@ function act(s: GameState, pid: string, a: Action): GameState {
 function battle() {
   let s = setupTwoPlayer();
   s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true });
-  const mine = Object.values(s.units).find((u) => u.owner === s.moveCursor && u.type === 'infantry')!;
-  const enemyId = s.moveCursor === 'p1' ? 'p2' : 'p1';
+  const mine = Object.values(s.units).find((u) => u.owner === 'p1' && u.type === 'infantry')!;
+  const enemyId = 'p2';
   const nb = TILES[mine.tile].neighbors.find((n) => TILES[n].kind === 'land')!;
   const theirs = Object.values(s.units).find((u) => u.owner === enemyId && u.type === 'infantry')!;
   s.units[theirs.id].tile = nb;
   s = act(s, mine.owner, { t: 'move', unitIds: [mine.id], dest: nb });
-  for (let g = 0; g < 6 && s.phase === 'mil_move'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
+  s = endMoves(s);
   s = act(s, s.battles[0].attacker, { t: 'battlePeace', battleId: s.battles[0].id, agree: false });
   return s;
 }

@@ -4,7 +4,7 @@ import { TILES } from '../src/shared/map';
 import type { Action, Battle, GameState, StarterKit, TPiece } from '../src/shared/types';
 import { allLegalMoves, autoPlacement, boardOf, canKill, legalMovesFor } from '../src/shared/engine/tactical';
 import { addUnit } from '../src/shared/engine/helpers';
-import { setupTwoPlayer, smallKit } from './helpers';
+import { setupTwoPlayer, smallKit, endMoves } from './helpers';
 
 function act(s: GameState, pid: string, a: Action): GameState {
   const r = applyAction(s, pid, a);
@@ -49,8 +49,8 @@ describe('game flow', () => {
     for (const ph of [0]) { void ph; s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
     expect(s.phase).toBe('mil_move');
     // teleport a p2 infantry next to a p1 infantry to set up a fight
-    const mine = Object.values(s.units).find((u) => u.owner === s.moveCursor && u.type === 'infantry')!;
-    const enemyId = s.moveCursor === 'p1' ? 'p2' : 'p1';
+    const mine = Object.values(s.units).find((u) => u.owner === 'p1' && u.type === 'infantry')!;
+    const enemyId = 'p2';
     const nb = TILES[mine.tile].neighbors.find((n) => TILES[n].kind === 'land')!;
     const theirs = Object.values(s.units).find((u) => u.owner === enemyId && u.type === 'infantry')!;
     s.units[theirs.id].tile = nb;
@@ -58,7 +58,7 @@ describe('game flow', () => {
     expect(s.battles).toHaveLength(1);
     expect(s.units[mine.id].battle).toBeTruthy();
     // both players pass until combat
-    for (let g = 0; g < 6 && s.phase === 'mil_move'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
+    s = endMoves(s);
     expect(s.phase).toBe('mil_combat');
     const b = s.battles[0];
     s = act(s, b.attacker, { t: 'battlePeace', battleId: b.id, agree: false });
@@ -75,13 +75,13 @@ describe('game flow', () => {
   it('fights a land battle with simultaneous orders (realism v2)', () => {
     let s = setupTwoPlayer();
     for (let i = 0; i < 1; i++) { s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
-    const mine = Object.values(s.units).find((u) => u.owner === s.moveCursor && u.type === 'infantry')!;
-    const enemyId = s.moveCursor === 'p1' ? 'p2' : 'p1';
+    const mine = Object.values(s.units).find((u) => u.owner === 'p1' && u.type === 'infantry')!;
+    const enemyId = 'p2';
     const nb = TILES[mine.tile].neighbors.find((n) => TILES[n].kind === 'land')!;
     const theirs = Object.values(s.units).find((u) => u.owner === enemyId && u.type === 'infantry')!;
     s.units[theirs.id].tile = nb;
     s = act(s, mine.owner, { t: 'move', unitIds: [mine.id], dest: nb });
-    for (let g = 0; g < 6 && s.phase === 'mil_move'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
+    s = endMoves(s);
     const b0 = s.battles[0];
     s = act(s, b0.attacker, { t: 'battlePeace', battleId: b0.id, agree: false });
     let b = s.battles[0];
@@ -131,7 +131,7 @@ describe('game flow', () => {
     addUnit(s, 'infantry', 'p1', target);
     // jump to the end of the turn
     for (let i = 0; i < 1; i++) { s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
-    for (let g = 0; g < 6 && s.phase === 'mil_move'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
+    s = endMoves(s);
     if (s.phase === 'mil_combat') return; // random collision, skip
     s = act(s, 'p1', { t: 'setReady', ready: true });
     s = act(s, 'p2', { t: 'setReady', ready: true });
@@ -242,22 +242,26 @@ describe('tactical rules', () => {
   });
 });
 
-describe('done for this phase', () => {
-  it('a player who is done passes automatically on later rounds', () => {
-    let s = setupTwoPlayer();
-    for (const ph of [0]) { void ph; s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true }); }
-    expect(s.phase).toBe('mil_move');
-    const first = s.moveCursor!, other = first === 'p1' ? 'p2' : 'p1';
-    // the other player marks done while waiting; the first mover moves a unit, so another round would follow
-    s = act(s, other, { t: 'doneMoving', done: true });
-    const u = Object.values(s.units).find((x) => x.owner === first && x.type === 'infantry' && !x.carriedBy)!;
-    const dest = TILES[u.tile].neighbors.find((n) => TILES[n].kind === 'land' && Object.keys(s.tiles[n].cities).every((o) => o === first))!;
-    s = act(s, first, { t: 'move', unitIds: [u.id], dest });
-    s = act(s, first, { t: 'endMoveTurn' });
-    // other auto-passed; back to first, who passes; other auto-passes again and the phase ends
-    expect(s.moveCursor).toBe(first);
-    s = act(s, first, { t: 'endMoveTurn' });
-    expect(s.phase).not.toBe('mil_move');
+describe('moving at the same time', () => {
+  const start = () => { let s = setupTwoPlayer(); s = act(s, 'p1', { t: 'setReady', ready: true }); return act(s, 'p2', { t: 'setReady', ready: true }); };
+  const step = (s: GameState, o: string) => { const u = Object.values(s.units).find((x) => x.owner === o && x.type === 'infantry' && !x.carriedBy)!; return { u, dest: TILES[u.tile].neighbors.find((n) => TILES[n].kind === 'land' && Object.keys(s.tiles[n].cities).every((c) => c === o))! }; };
+  it('lets everybody move in any order, to any number of places, until all are ready', () => {
+    let s = start(); expect(s.phase).toBe('mil_move');
+    const oil = s.players[1].res.oil;
+    for (const o of ['p2', 'p1', 'p2']) { const { u, dest } = step(s, o); if (Object.values(s.units).filter((x) => x.id === u.id && x.moveUsed > 0).length) continue; s = act(s, o, { t: 'move', unitIds: [u.id], dest }); }
+    expect(s.players[1].res.oil).toBe(oil);
+    s = act(s, 'p1', { t: 'setReady', ready: true }); expect(s.phase).toBe('mil_move');
+    const { u, dest } = step(s, 'p1'); expect(applyAction(s, 'p1', { t: 'move', unitIds: [u.id], dest }).ok).toBe(false);   // who is ready has to take it back first
+    expect(endMoves(s).phase).not.toBe('mil_move');
+  });
+  it('calls back a nation attacked after it was ready, for 30 seconds', () => {
+    let s = start(); const mine = Object.values(s.units).find((u) => u.owner === 'p1' && u.type === 'infantry')!, nb = TILES[mine.tile].neighbors.find((n) => TILES[n].kind === 'land')!;
+    s.units[Object.values(s.units).find((u) => u.owner === 'p2' && u.type === 'infantry')!.id].tile = nb;
+    s = act(s, 'p2', { t: 'setReady', ready: true }); s = act(s, 'p1', { t: 'move', unitIds: [mine.id], dest: nb });
+    expect(s.players[1]).toMatchObject({ ready: false, recalled: true });
+    s = act(s, 'p1', { t: 'setReady', ready: true }); expect(s.phase).toBe('mil_move');
+    s = tick(s, 1000)!; expect(s.players[1].recallDue).toBe(31000); expect(tick(s, 20000)).toBeNull();
+    expect(tick(s, 31000)!.phase).toBe('mil_combat');
   });
 });
 

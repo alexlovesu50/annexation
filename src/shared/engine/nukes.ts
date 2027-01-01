@@ -13,14 +13,14 @@ import { MISSILES, samIntercept, underAttack } from './missiles';
 import { adjustRelation } from './worldrules';
 
 function canFire(s: GameState, pid: string) {
-  if (s.phase === 'mil_move') return s.moveCursor === pid;
+  if (s.phase === 'mil_move') return !getPlayer(s, pid).ready;
   return s.phase === 'mil_noncombat';
 }
 
 /** Every kind but the ICBM flies straight to its target. */
 export function launchNuke(s: GameState, pid: string, nukeId: string, target: number) {
   check(!s.icbm, 'An ICBM exchange is underway');
-  check(canFire(s, pid), 'Fire nuclear weapons during your military turn');
+  check(canFire(s, pid), 'Nuclear weapons are fired in the Move and Regroup steps, before you are ready');
   const n = s.nukes[nukeId];
   check(n && n.owner === pid && n.kind !== 'ICBM' && !n.launched, 'Choose one of your missiles');
   check(n.onSub || !jammed(s, n.tile), 'The pulse has knocked out the launchers here');
@@ -39,7 +39,7 @@ export function launchNuke(s: GameState, pid: string, nukeId: string, target: nu
 
 export function launchICBMs(s: GameState, pid: string, nukeIds: string[]) {
   check(!s.icbm, 'An ICBM exchange is underway');
-  check(canFire(s, pid), 'Fire nuclear weapons during your military turn');
+  check(canFire(s, pid), 'Nuclear weapons are fired in the Move and Regroup steps, before you are ready');
   check(nukeIds.length > 0, 'Select ICBMs');
   for (const id of nukeIds) {
     const n = s.nukes[id];

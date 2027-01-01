@@ -183,10 +183,19 @@ function scheduleBots(roomId: string) {
   botTimers.set(roomId, setTimeout(() => { botTimers.delete(roomId); try { runBots(roomId); } catch (e) { console.error(`AI turn failed in room ${roomId}:`, e); } }, botDelay(room.state)));
 }
 
+/** Everybody moves at once: the computer nations leave people a moment to look at the map before they strike. */
+const HEAD_START = 15_000, moving = new Map<string, { turn: number; at: number }>();
+function holdBack(roomId: string, s: GameState) {
+  if (s.phase !== 'mil_move') { moving.delete(roomId); return false; }
+  let m = moving.get(roomId);
+  if (m?.turn !== s.turn) moving.set(roomId, (m = { turn: s.turn, at: Date.now() }));
+  return Date.now() - m.at < HEAD_START && s.players.some((p) => p.alive && !p.isBot && !p.isIndependent && !p.ousted && p.connected && !p.ready);
+}
+
 let botTurn = 0;
 function runBots(roomId: string) {
   const room = rooms.get(roomId);
-  if (!room) return;
+  if (!room || holdBack(roomId, room.state)) return;
   // rotate who moves first, so a bot watching a battle gets a say between the fighters' moves (like a person would)
   const ps = room.state.players, start = (botTurn = (botTurn + 1) % Math.max(1, ps.length));
   const owesPeace = (id: string) => room.state.battles.some((b) => b.stage === 'peace' && (b.attacker === id || b.defender === id) && !b.peaceVotes.includes(id));
@@ -412,6 +421,7 @@ setInterval(() => {
     try {
       const next = tick(room.state, now);
       if (next) { room.state = next; broadcast(id); }
+      else if (moving.has(id)) scheduleBots(id);
     } catch (e) { console.error(`tick failed in room ${id}:`, e); } // one broken room must not stop the server
   }
 }, 1000);

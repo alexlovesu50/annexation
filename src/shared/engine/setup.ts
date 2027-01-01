@@ -18,7 +18,6 @@ export function createGame(id: string, hostId: string, hostName: string, seed = 
     id, version: 0, phase: 'lobby', turn: 0, settings, hostId,
     players: [], tiles: TILES.map(() => emptyTile()), units: {}, nukes: {}, nextId: 1, rngState: seed | 0,
     cityPlacementOrder: [], cityPlacementCursor: 0, stacksToPlace: {}, unitPool: {}, lastCityPlacer: null,
-    firstMover: null, moveCursor: null, movesThisTurn: 0, passesInRow: 0,
     battles: [], raids: [], icbm: null, enrichTechBuyers: [], permissions: {}, trades: [],
     negotiation: null, negotiationsThisTurn: 0, chat: [], log: [], winner: null, winReason: null,
   };
@@ -293,7 +292,6 @@ export function autoPlaceUnits(s: GameState, pid: string) {
 export function beginFirstTurn(s: GameState) {
   s.turn = 1;
   // first mover = the player who placed cities last
-  s.firstMover = s.lastCityPlacer ?? humans(s)[0].id;
   for (const p of humans(s)) p.res.dev = s.settings.kit.res.dev;
   // eslint-disable-next-line @typescript-eslint/no-use-before-define
   startEconomicPhase(s, true);

@@ -79,7 +79,7 @@ function choose(full: GameState, id: string): Action | null {
     if (court) return court;
     const soc = societyAction(s, p);
     if (soc) return soc;
-    const myMove = s.phase === 'mil_move' && s.moveCursor === id;
+    const myMove = s.phase === 'mil_move' && !p.ready;
     if ((s.phase === 'econ_purchase' || s.phase === 'mil_noncombat' || myMove) && autoDeployPlan(s, id).length) return { t: 'deploy', auto: true };
   }
   if (s.negotiation?.endsAt && p.alive && !s.negotiation.endVotes.includes(id)) return { t: 'endNegotiation' };
@@ -107,7 +107,7 @@ function choose(full: GameState, id: string): Action | null {
     case 'econ_reconstitute': return p.ready ? null : ready;
     case 'econ_upkeep': return upkeepAction(s, p);
     case 'econ_purchase': return p.ready ? null : ((out ? null : liberateAction(s, p)) ?? tradeOffer(s, p) ?? missileBuyAction(s, p) ?? purchaseAction(s, larder(s, p)));
-    case 'mil_move': return s.moveCursor === id ? ((out ? null : missileFireAction(s, p)) ?? moveAction(s, p)) : null;
+    case 'mil_move': return p.ready ? null : ((out ? null : missileFireAction(s, p)) ?? moveAction(s, p));
     case 'mil_noncombat': return p.ready ? null : nonCombatAction(s, p);
     default: return null;
   }
@@ -133,8 +133,7 @@ export function botFallback(s: GameState, id: string): Action | null {
     return null;
   }
   if (!p.alive) return null;
-  if (s.phase === 'mil_move' && s.moveCursor === id) return { t: 'endMoveTurn' };
-  if (['econ_reconstitute', 'econ_purchase', 'mil_noncombat'].includes(s.phase) && !p.ready) return ready;
+  if (['econ_reconstitute', 'econ_purchase', 'mil_move', 'mil_noncombat'].includes(s.phase) && !p.ready) return ready;
   if (s.phase === 'econ_upkeep' && !p.upkeepPaid) {
     const u = cheapestUnits(s, p)[0];
     return u ? { t: 'disband', unitIds: [u.id] } : null;
@@ -340,8 +339,6 @@ function moveAction(s: GameState, p: Player): Action {
     const victim = s.players.find((x) => x.capitalTile === u.tile && x.id !== p.id && !x.isIndependent && x.alive);
     if (victim && soleCityOwner(s, u.tile) === p.id && unfriendlyOwners(s, u.tile, p.id, true).length === 0) return { t: 'sack', unitId: u.id };
   }
-  const extraCost = s.movesThisTurn > 0 ? 1 : 0;
-  if (extraCost && (s.movesThisTurn >= 3 || p.res.oil < 6)) return { t: 'endMoveTurn' };
 
   const prm = params(p);
   const isTgt = (o: string) => isTarget(s, p, o);
@@ -353,7 +350,7 @@ function moveAction(s: GameState, p: Player): Action {
   if (attack) return attack;
   const fort = fortifyMove(s, p, movers);
   if (fort) return fort;
-  if (prm.advance && (!extraCost || p.res.oil >= 15)) {
+  if (prm.advance) {
     const targets = targetTiles(s, isTgt);
     const landUnits = Object.values(s.units).filter((u) => u.owner === p.id && domainOf(u.type) === 'land');
     const plan = navalPlan(s, p, targets, landUnits);
@@ -367,7 +364,7 @@ function moveAction(s: GameState, p: Player): Action {
       if (adv) return adv;
     }
   }
-  return { t: 'endMoveTurn' };
+  return ready;
 }
 
 /** Resources a force would burn in one battle, and what that costs the nation (missing resources at 2 money). */

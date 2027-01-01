@@ -204,7 +204,8 @@ export interface Player {
   capitalTile: number | null;      // fixed capital
   capitalGeneral: string | null;   // floating capital (general unit id)
   capitalMovedThisTurn: boolean;
-  doneMoving?: boolean;              // passes automatically for the rest of this movement sub-phase
+  moved?: number;                    // moves made in this Move step
+  /** attacked after it was ready: it may answer until `recallDue` (ms) */ recalled?: boolean; recallDue?: number;
   alive: boolean;
   hasEnrichTech: boolean;
   alarmed?: Partial<Record<MissileKind, string[]>>; // nations each missile it developed has already upset
@@ -639,10 +640,6 @@ export interface GameState {
   unitPool: Record<string, Partial<Record<UnitType, number>>>;
   lastCityPlacer: string | null;
   // military
-  firstMover: string | null;
-  moveCursor: string | null;
-  movesThisTurn: number;
-  passesInRow: number;
   battles: Battle[];
   raids: { tile: number; owner: string; target: RaidTarget }[];
   icbm: IcbmState | null;
@@ -750,8 +747,6 @@ export type Action =
   | { t: 'move'; unitIds: string[]; dest: number; raid?: RaidTarget; altitude?: Altitude }
   | { t: 'load'; cargo: string[]; carrier: string }
   | { t: 'unload'; cargo: string[] }
-  | { t: 'endMoveTurn' }
-  | { t: 'doneMoving'; done: boolean }
   | { t: 'sack'; unitId: string }
   | { t: 'capitalToGeneral'; generalId: string }
   | { t: 'launchNuke'; nukeId: string; target: number }

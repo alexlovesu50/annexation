@@ -30,7 +30,6 @@ describe('ballistic missiles', () => {
     expect(redactFor(s, 'p2').missiles?.[id]).toBeUndefined();   // the enemy does not see it from afar
     // to the military phase, on p1's move
     s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true });
-    for (let g = 0; g < 4 && s.phase === 'mil_move' && s.moveCursor !== 'p1'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
     expect(s.phase).toBe('mil_move');
     const target = s.players[1].capitalTile!;
     expect(hexDistance(home, target, 99)).toBeGreaterThan(MISSILES.SRBM.range);
@@ -54,7 +53,6 @@ describe('ballistic missiles', () => {
     s = act(s, 'p1', { t: 'buyMissile', tile: home, kind: 'SRBM' });
     const id = Object.keys(s.missiles!)[0];
     s = act(s, 'p1', { t: 'setReady', ready: true }); s = act(s, 'p2', { t: 'setReady', ready: true });
-    for (let g = 0; g < 4 && s.phase === 'mil_move' && s.moveCursor !== 'p1'; g++) s = act(s, s.moveCursor!, { t: 'endMoveTurn' });
     const far = s.players[1].capitalTile!;
     expect(applyAction(s, 'p1', { t: 'fireMissile', missileId: id, target: far, aim: 'units' }).ok).toBe(false);
     expect(cityTile(s, 'p1')).toBeGreaterThanOrEqual(0);

@@ -28,7 +28,7 @@ describe('treaties', () => {
     // attacking a treaty partner is refused until the treaty is renounced
     s = must(s, 'p1', { t: 'setReady', ready: true }); s = must(s, 'p2', { t: 'setReady', ready: true });
     expect(s.phase).toBe('mil_move');
-    const mover = s.moveCursor!, other = mover === 'p1' ? 'p2' : 'p1';
+    const mover = 'p1' as string, other = mover === 'p1' ? 'p2' : 'p1';
     const mine = Object.values(s.units).find((u) => u.owner === mover && u.type === 'infantry')!;
     const nb = TILES[mine.tile].neighbors.find((n) => TILES[n].kind === 'land')!;
     s.units[Object.values(s.units).find((u) => u.owner === other && u.type === 'infantry')!.id].tile = nb;

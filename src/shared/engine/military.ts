@@ -3,8 +3,8 @@ import { CARRIER_CAPACITY, TRANSPORT_CAPACITY, UNITS, WAR_COST, WAR_SHORT_DEV, M
 import { TILES, isLand, isSea, mountainBetween } from '../map';
 import type { GameState, Unit } from '../types';
 import {
-  activeHumans, cargoOf, check, domainOf, fail, getPlayer, isFriendlyTile, killCapital, log, movesLeft, reachLeft,
-  money, nextSeat, ownCities, priceOf, raidTargetsAt, removeUnit, soleCityOwner, systemChat, totalMove, unfriendlyOwners, unitsAt, welcomes, withinCapitalReach,
+  cargoOf, check, domainOf, fail, getPlayer, isFriendlyTile, killCapital, log, movesLeft, reachLeft,
+  money, ownCities, priceOf, raidTargetsAt, removeUnit, soleCityOwner, systemChat, totalMove, unfriendlyOwners, unitsAt, welcomes, withinCapitalReach,
 } from './helpers';
 import { beginCombatPhase, createOrJoinBattle } from './battle';
 import { fx } from './finance';
@@ -20,20 +20,17 @@ import type { Altitude, RaidTarget } from '../types';
 import { setSubphase, startEconomicPhase } from './economy';
 import { has } from '../tech';
 
+/** Everybody moves at the same time, and the step is over once every nation is ready. */
 export function startMilitaryPhase(s: GameState) {
   s.phase = 'mil_move';
   s.battles = [];
   s.raids = [];
-  // first mover: last city placer on turn 1, then rotates one seat anticlockwise each military phase
-  if (s.turn > 1 && s.firstMover) s.firstMover = nextSeat(s, s.firstMover, -1);
-  if (!s.firstMover || !getPlayer(s, s.firstMover).alive) s.firstMover = activeHumans(s)[0]?.id ?? null;
-  s.moveCursor = s.firstMover;
-  s.movesThisTurn = 0;
-  s.passesInRow = 0;
-  for (const p of s.players) { p.ready = false; p.doneMoving = false; }
   prepareAirDefense(s);
-  log(s, `Military phase: ${getPlayer(s, s.moveCursor!).name} moves first.`);
-  autoPassIdle(s);
+  for (const p of s.players) {
+    p.moved = 0; p.recalled = undefined; p.recallDue = undefined;
+    p.ready = p.isIndependent || !p.alive || !hasMovableUnits(s, p.id);   // who has nothing to move is not waited for
+  }
+  log(s, 'Military phase: all nations move at the same time.');
 }
 
 function hasMovableUnits(s: GameState, pid: string) {
@@ -44,40 +41,29 @@ function hasMovableUnits(s: GameState, pid: string) {
     && withinCapitalReach(s, p, u.tile)) || p.res.oil > 0 && Object.values(s.units).some((u) => u.owner === pid && !u.battle && !u.raid);
 }
 
-function autoPassIdle(s: GameState) {
-  for (let guard = 0; guard < 20 && s.phase === 'mil_move'; guard++) {
-    const pid = s.moveCursor!;
-    const done = getPlayer(s, pid).doneMoving;
-    if (!done && hasMovableUnits(s, pid)) return;
-    endMoveTurn(s, pid, true, done);
+/** Whether a nation may move and fire now: until it says that it is ready. */
+export const mayMove = (s: GameState, pid: string) => s.phase === 'mil_move' && !getPlayer(s, pid).ready;
+function checkMoving(s: GameState, pid: string) { check(mayMove(s, pid), 'You have finished moving: take back your Ready first'); }
+
+/** An attack on a nation that was ready already: it may answer, but is not waited for longer than RECALL_S. */
+export const RECALL_S = 30;
+function recall(s: GameState, pid: string) {
+  const p = getPlayer(s, pid);
+  if (s.phase !== 'mil_move' || p.isIndependent || !p.alive || !(p.ready || p.recalled) || !hasMovableUnits(s, pid)) return;
+  p.ready = false; p.recalled = true; p.recallDue = undefined;
+}
+export const recallsDue = (s: GameState, now: number) => s.phase === 'mil_move' && !s.icbm && s.players.some((p) => p.recalled && !p.ready && (!p.recallDue || p.recallDue <= now));
+/** From the server's clock: starts the time of those who were called back, and ends it. */
+export function recallTick(s: GameState, now: number) {
+  for (const p of s.players) {
+    if (!p.recalled || p.ready) continue;
+    if (!p.recallDue) p.recallDue = now + RECALL_S * 1000;
+    else if (p.recallDue <= now) { p.ready = true; p.recalled = p.recallDue = undefined; }
   }
 }
 
-export function endMoveTurn(s: GameState, pid: string, auto = false, done = false) {
-  check(s.phase === 'mil_move', 'Not the movement sub-phase');
-  check(s.moveCursor === pid, 'Not your turn');
-  check(!s.icbm, 'Resolve the ICBM launch first');
-  if (s.movesThisTurn === 0) s.passesInRow++;
-  else s.passesInRow = 0;
-  if (auto) log(s, `${getPlayer(s, pid).name} passes${done ? '' : ' (nothing to move)'}.`);
-  s.movesThisTurn = 0;
-  const p = getPlayer(s, pid);
-  if (p.capitalMovedThisTurn) p.capitalMovedThisTurn = false;
-  if (s.passesInRow >= activeHumans(s).length) { endMovement(s); return; }
-  s.moveCursor = nextSeat(s, pid, 1);
-  if (!auto) autoPassIdle(s);
-}
-
-/** "Done for this phase": pass now and on every later round of this movement sub-phase. */
-export function setDoneMoving(s: GameState, pid: string, done: boolean) {
-  check(s.phase === 'mil_move', 'Not the movement sub-phase');
-  const p = getPlayer(s, pid);
-  p.doneMoving = done;
-  if (done && s.moveCursor === pid && !s.icbm) endMoveTurn(s, pid);
-}
-
-function endMovement(s: GameState) {
-  s.moveCursor = null;
+export function endMovement(s: GameState) {
+  for (const p of s.players) { p.capitalMovedThisTurn = false; p.recalled = p.recallDue = undefined; }
   independentsAct(s);
   beginCombatPhase(s);
 }
@@ -257,7 +243,7 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
   const phase = s.phase;
   check(phase === 'mil_move' || phase === 'mil_noncombat', 'Units move during the military phase');
   check(!s.icbm, 'Resolve the ICBM launch first');
-  if (phase === 'mil_move') check(s.moveCursor === pid, 'Wait for your turn to move');
+  if (phase === 'mil_move') checkMoving(s, pid);
   const p = getPlayer(s, pid);
   check(p.alive, 'Your nation has fallen');
   check(TILES[dest], 'Bad tile');
@@ -272,7 +258,7 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
   const nonCombat = phase === 'mil_noncombat';
   if (nonCombat) check(!blockedFor(s, dest, pid), 'Non-combat moves cannot enter tiles with unfriendly units');
 
-  let oilNeeded = phase === 'mil_move' && s.movesThisTurn > 0 ? 1 : 0;
+  let oilNeeded = 0;
   const plans: { u: Unit; path: PathResult; boosts: number }[] = [];
   for (const u of movers) {
     check(u && u.owner === pid, 'Not your unit');
@@ -297,7 +283,7 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
     oilNeeded += boosts;
     plans.push({ u, path, boosts });
   }
-  check(p.res.oil >= oilNeeded, `Needs ${oilNeeded} oil (extra destinations cost 1 oil, +2 movement per oil)`);
+  check(p.res.oil >= oilNeeded, `Needs ${oilNeeded} oil (1 oil for +2 movement)`);
 
   // capacity on arrival
   if (isSea(dest)) {
@@ -364,8 +350,7 @@ export function moveUnits(s: GameState, pid: string, unitIds: string[], dest: nu
     log(s, `${p.name} launched a strategic raid on ${TILES[dest].name}.`);
   }
   if (phase === 'mil_move') {
-    s.movesThisTurn++;
-    s.passesInRow = 0;
+    p.moved = (p.moved ?? 0) + 1; if (p.recalled) p.recallDue = undefined;   // busy answering: the clock starts anew
     if (!isRaid && survivors.length) resolveArrival(s, pid, dest, survivors.map((x) => x.u));
   }
 }
@@ -388,12 +373,13 @@ function resolveArrival(s: GameState, pid: string, dest: number, movers: Unit[])
   const mountain = isLand(dest) && initiator.enteredFrom !== undefined && mountainBetween(initiator.enteredFrom, dest);
   const paratrooper = isLand(dest) && movers.some((u) => domainOf(u.type) === 'air' && cargoOf(s, u.id).length > 0);
   createOrJoinBattle(s, pid, dest, enemies, movers, { mountain, paratrooper });
+  for (const e of enemies) recall(s, e);
 }
 
 // ---------- Loading aircraft ----------
 export function loadCargo(s: GameState, pid: string, cargoIds: string[], carrierId: string) {
   check(s.phase === 'mil_move' || s.phase === 'mil_noncombat', 'Load during the military phase');
-  if (s.phase === 'mil_move') check(s.moveCursor === pid, 'Wait for your turn');
+  if (s.phase === 'mil_move') checkMoving(s, pid);
   const carrier = s.units[carrierId];
   check(carrier && carrier.owner === pid, 'Not your unit');
   check(carrier.type === 'fighter' || carrier.type === 'bomber', 'Only fighters and bombers carry troops by air (transports load by moving into their sea tile)');
@@ -423,9 +409,8 @@ export function unloadCargo(s: GameState, pid: string, cargoIds: string[]) {
 
 // ---------- Capitals ----------
 export function capitalToGeneral(s: GameState, pid: string, generalId: string) {
-  check(s.phase === 'mil_move' && s.moveCursor === pid, 'Move your capital at the start of your combat turn');
-  check(s.movesThisTurn === 0, 'Only at the start of your turn');
   const p = getPlayer(s, pid);
+  check(mayMove(s, pid) && !p.moved, 'Move your capital before you move anything else in this step');
   const g = s.units[generalId];
   check(g && g.owner === pid && g.type === 'general', 'Choose one of your generals');
   check(p.capitalTile !== null && g.tile === p.capitalTile, 'The general must be on your capital tile');
@@ -437,7 +422,7 @@ export function capitalToGeneral(s: GameState, pid: string, generalId: string) {
 }
 
 export function sackCapital(s: GameState, pid: string, unitId: string) {
-  check(s.phase === 'mil_move' && s.moveCursor === pid, 'Sack on your combat turn');
+  check(mayMove(s, pid), 'Capitals are sacked in the Move step');
   const u = s.units[unitId];
   check(u && u.owner === pid && u.type === 'infantry' && !u.battle && !u.carriedBy, 'Choose one of your free infantry');
   const victim = s.players.find((p) => p.capitalTile === u.tile && p.id !== pid && !p.isIndependent);
@@ -454,8 +439,7 @@ export function sackCapital(s: GameState, pid: string, unitId: string) {
   const all = onPath(attacker, 'power'), cash = all ? victim.res.dev : money(victim.res.dev / 2);
   victim.res.dev = money(victim.res.dev - cash);
   attacker.res.dev = money(attacker.res.dev + cash * fx(victim, attacker));
-  s.movesThisTurn++;
-  s.passesInRow = 0;
+  attacker.moved = (attacker.moved ?? 0) + 1;
   log(s, `${attacker.name} sacked ${victim.name}'s capital and seized ${all ? 'its treasury and half its' : 'half its treasury and'} strategic resources!`);
   // evacuate to a general if one is within a general's move (3 tiles)
   const gens = Object.values(s.units).filter((g) => g.owner === victim.id && g.type === 'general');
