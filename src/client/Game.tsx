@@ -581,7 +581,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
 function needsMe(s: GameState, b: GameState['battles'][number], me: string) {
   if (s.players.find((x) => x.id === me)?.ousted) return false;   // the caretaker fights it
   const actor = (o: string) => b.controller?.[o] ?? o;
-  if (b.stage === 'peace') return me === b.attacker || me === b.defender;
+  if (b.stage === 'peace') return s.phase !== 'mil_move' && (me === b.attacker || me === b.defender);
   if (b.stage === 'setup') return [b.attacker, b.defender].some((o) => actor(o) === me && !b.setupDone.includes(o));
   if (b.stage === 'fight' && b.wego) return [b.attacker, b.defender].some((o) => actor(o) === me);   // both sides give orders at once
   if (b.stage === 'fight') return actor(b.turn === 'A' ? b.attacker : b.defender) === me;

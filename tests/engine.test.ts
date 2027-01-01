@@ -259,6 +259,7 @@ describe('moving at the same time', () => {
     s.units[Object.values(s.units).find((u) => u.owner === 'p2' && u.type === 'infantry')!.id].tile = nb;
     s = act(s, 'p2', { t: 'setReady', ready: true }); s = act(s, 'p1', { t: 'move', unitIds: [mine.id], dest: nb });
     expect(s.players[1]).toMatchObject({ ready: false, recalled: true });
+    for (const agree of [true, false]) expect(applyAction(s, 'p1', { t: 'battlePeace', battleId: s.battles[0].id, agree }).ok).toBe(false);   // talks and battles wait for the moves
     s = act(s, 'p1', { t: 'setReady', ready: true }); expect(s.phase).toBe('mil_move');
     s = tick(s, 1000)!; expect(s.players[1].recallDue).toBe(31000); expect(tick(s, 20000)).toBeNull();
     expect(tick(s, 31000)!.phase).toBe('mil_combat');

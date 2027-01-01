@@ -92,6 +92,7 @@ function maybeFinishCombat(s: GameState) {
 // ---------- Peace ----------
 export function battlePeace(s: GameState, pid: string, battleId: string, agree: boolean) {
   const b = getBattle(s, battleId);
+  check(s.phase !== 'mil_move', 'Battles begin once every nation has finished moving');   // others may still join, and nobody is pulled away from the map
   check(b.stage === 'peace', 'Too late to negotiate this battle');
   check(pid === b.attacker || pid === b.defender, 'Only the two commanders decide');
   if (!agree) {

@@ -16,6 +16,7 @@ Security updates have a date of their own (`securityPatch` in package.json), sho
 - **7.45.0**: Nobody waits for a turn to move any more, and a battle is led in a few words.
   - **Move phase**: all nations move at the same time, each as many units to as many places as it likes. The step ends when everybody is ready; who has nothing to move is ready at once. Oil (1 each) now only buys +2 movement; going to another place costs nothing.
   - **Attacked after being ready**: that nation is called back and has 30 seconds to answer, then it counts as ready again.
+  - **Battles wait for the moves**: peace talks and battles begin only when every nation has finished moving.
   - AI nations wait up to 15 seconds for the people to make their moves first.
   - **Battles**: choose units (or nobody, for all of them) and one task: *attack, flank, hold the line, scout, fall back* or *retreat*; in the air *engage, patrol, evade* or *break off*. The staff works out each unit's way and target every round from what its side can see. The task holds until it is changed. Orders by hand are still there and come first.
   - Units that were told nothing no longer stand about: attackers attack, defenders hold the line.

@@ -4,8 +4,8 @@ import { botAction, botFallback } from '../src/shared/bot';
 import { STARTER_KITS } from '../src/shared/data';
 import type { Action, GameState } from '../src/shared/types';
 const must = (s: GameState, pid: string, a: Action) => { const r = applyAction(s, pid, a); if (!r.ok) throw new Error(r.error); return r.state; };
-// Regression: battles open during the move phase, and an AI must answer a peace offer then, not only in the combat phase.
-it('AI nations answer peace offers in any phase', () => {
+// Battles open during the move phase, but nobody talks or fights before every nation has moved; then an AI must answer a peace offer.
+it('AI nations answer peace offers once everybody has moved', () => {
   for (const seed of [2, 9]) {
     let s = createGame('g', 'p1', 'Host', seed);
     s.players[0].isBot = true;
@@ -14,7 +14,7 @@ it('AI nations answer peace offers in any phase', () => {
     s = must(s, 'p1', { t: 'startGame' });
     let checked = 0;
     for (let step = 0; step < 30000 && s.turn <= 6 && s.phase !== 'gameover'; step++) {
-      const pb = s.battles.find((b) => b.stage === 'peace' && (b.attacker === 'p1' || b.defender === 'p1') && !b.peaceVotes.includes('p1'));
+      const pb = s.phase === 'mil_move' ? undefined : s.battles.find((b) => b.stage === 'peace' && (b.attacker === 'p1' || b.defender === 'p1') && !b.peaceVotes.includes('p1'));
       if (pb) {
         s = must(s, 'p1', { t: 'battlePeace', battleId: pb.id, agree: true });
         const foe = pb.attacker === 'p1' ? pb.defender : pb.attacker;

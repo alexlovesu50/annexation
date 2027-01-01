@@ -485,6 +485,7 @@ function nonCombatAction(s: GameState, p: Player): Action {
 
 /** Answer a peace offer in a battle this bot commands. */
 function answerPeace(s: GameState, id: string): Action | null {
+  if (s.phase === 'mil_move') return null;   // not before everybody has moved
   const me = s.players.find((x) => x.id === id)!;
   for (const b of s.battles) {
     if (b.stage !== 'peace' || (b.attacker !== id && b.defender !== id) || b.peaceVotes.includes(id)) continue;
@@ -501,14 +502,6 @@ function battleAction(s: GameState, id: string): Action | null {
   const me = s.players.find((x) => x.id === id)!;
   const peace = answerPeace(s, id);
   if (peace) return peace;
-  for (const b of s.battles) {
-    if (b.stage !== 'peace' || (b.attacker !== id && b.defender !== id) || b.peaceVotes.includes(id)) continue;
-    const foe = b.attacker === id ? b.defender : b.attacker;
-    const mine = unitsAt(s, b.tile, id).reduce((a, u) => a + VALUE[u.type], 0);
-    const theirs = unitsAt(s, b.tile, foe).reduce((a, u) => a + VALUE[u.type], 0);
-    const pact = (me.botMemory?.pacts?.[foe] ?? -99) >= s.turn - 2;
-    return { t: 'battlePeace', battleId: b.id, agree: pact || wantsPeace(s, me, mine, theirs, b.attacker === id) };
-  }
   for (const b of s.battles) {
     if (b.stage === 'done' || b.stage === 'peace') continue;
     if (b.stage === 'setup') {

@@ -13,6 +13,7 @@ import { WegoBattle } from './WegoBattle';
 import { SkyBattle } from './SkyBattle';
 import { Icon } from './ui-icons';
 import { say, type M } from './guide/say';
+import { WAR } from './WarBar';
 import { Tutorial } from './tutorial';
 import { FilmBar, filmTag, type FilmCtl } from './FilmView';
 import type { Conditions } from '../shared/wego/conditions';
@@ -102,7 +103,7 @@ export function BattleView({ s, me, b, onClose, film, cond }: { s: GameState; me
               ))}
             </div>
           )}
-          {b.stage === 'peace' && <Peace b={b} me={me} name={name} />}
+          {b.stage === 'peace' && <Peace b={b} me={me} name={name} later={s.phase === 'mil_move'} />}
           {b.stage === 'setup' && <Setup s={s} b={b} me={me} myOwner={myOwner} mySide={mySide} flip={flip} color={color} />}
           {(b.stage === 'fight' || b.stage === 'done') && <Fight s={s} b={b} mySide={mySide} flip={flip} color={color} name={name} film={!!film} />}
           {film && <FilmBar f={film} />}
@@ -138,12 +139,13 @@ function RefusedBanner({ b, me, name }: { b: Battle; me: string; name: (o: strin
   return <div className="refused" onClick={() => setHidden(true)}>✋ {`${name(b.peaceRefused!)} refused peace. The battle begins!`}</div>;
 }
 
-function Peace({ b, me, name }: { b: Battle; me: string; name: (o: string) => string }) {
-  const involved = me === b.attacker || me === b.defender;
+function Peace({ b, me, name, later }: { b: Battle; me: string; name: (o: string) => string; later: boolean }) {
+  const involved = !later && (me === b.attacker || me === b.defender);
   return (
     <div className="section">
       <h3><Icon n="battle" size={14} />Fight or coexist?</h3>
       <p style={{ margin: 0, fontSize: 14 }}>If both commanders agree, the armies share the tile peacefully.</p>
+      {later && <p className="waiting" style={{ margin: 0 }} data-notr>⏳ {say(WAR.soon)}</p>}
       {b.peaceVotes.length > 0 && <p className="muted" style={{ margin: 0 }} data-notr>{say(AIR.offered, { a: b.peaceVotes.map(name).join(', ') })}</p>}
       {involved && b.peaceVotes.includes(me) && <p className="waiting" style={{ margin: 0 }} data-notr>⏳ {say(AIR.answer, { a: name(me === b.attacker ? b.defender : b.attacker) })}</p>}
       {involved && (
