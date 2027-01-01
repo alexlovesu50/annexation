@@ -82,7 +82,7 @@ export function Trailer({ onDone }: { onDone: (start: boolean) => void }) {
     if (shot.id === 'land') g.glide(HOME, 1.2, 5, { lean: 0.35, town: 'p1' });
     if (shot.id === 'build') g.glide(HOME, 1.062, 6, { lean: 0.98, turn: 0.5, town: 'p1' });
     if (shot.id === 'talk') g.glide(RIVAL, 1.085, 5, { lean: 0.92, turn: 0.35, town: 'p2' });
-    if (shot.id === 'strike') { g.glide(HOME, 1.1, 0.01, { lean: 0.95, turn: 0.95, town: 'p1' }); setTimeout(() => { if (globe.current === g) g.glide(HOME, 1.075, 6.5, { lean: 0.98, turn: 0.7, town: 'p1' }); }, 120); }
+    if (shot.id === 'strike') { g.glide(HOME, 1.1, 0, { lean: 0.95, turn: 0.95, town: 'p1' }); g.glide(HOME, 1.075, 6.5, { lean: 0.98, turn: 0.7, town: 'p1' }); }
     if (shot.id === 'heal') g.glide(HOME, 1.058, 7, { lean: 1, turn: 0.45, town: 'p1' });
     if (shot.id === 'end') g.glide(HOME, 3.3, 8);
   }, [shot.id, ready]);

@@ -605,6 +605,7 @@ export class GlobeScene {
   glide(t: number, dist: number, secs: number, o: { lean?: number; turn?: number; town?: string; to?: number } = {}) {
     const town = o.town && this.towns.get(t + '|' + o.town), to = town ? town.at.clone().normalize() : tileVec(t); if (o.to !== undefined) to.add(tileVec(o.to)).normalize();
     const high = this.camera.aspect < 1 ? 1.3 : 1;   // a phone held upright sees less to the sides
+    if (secs <= 0) { this.fly = undefined; this.camera.position.copy(to).setLength(1 + (dist - 1) * high); this.camera.lookAt(0, 0, 0); this.lean = o.lean ?? 0; this.turned = o.turn ?? 0; return; }   // a cut: there at once, whatever is being drawn
     this.fly = { from: this.camera.position.clone().normalize(), to, dist0: this.camera.position.length(), dist1: 1 + (dist - 1) * high, t: 0, dur: secs, soft: true, lean: [this.lean, o.lean ?? 0], turn: [this.turned, o.turn ?? 0] };
   }
 
