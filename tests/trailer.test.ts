@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIRST, HOME, OLD, RIVAL, makeBattle, makeWorld, volley } from '../src/client/trailer/world';
+import { CUT, HIT, begins } from '../src/client/trailer/cut';
 import { T } from '../src/client/trailer/text';
 import { opBlock } from '../src/shared/engine/intel';
 import { ruined } from '../src/shared/engine/scars';
@@ -17,6 +18,10 @@ describe('the trailer', () => {
     const e = w.launch.missileEvents![0]; expect([FIRST.from, FIRST.to]).toEqual([e.from, e.to]); expect(e.from).toBe(RIVAL);   // the second comes the way the first did
   });
   it('shows a real fight', () => { const { rounds } = makeBattle(); expect(rounds).toHaveLength(2); for (const r of rounds) expect(r.events.filter((e) => 'hit' in e || 'a' in e).length).toBeGreaterThan(5); });
+  it('keeps to the cut its sound was made for', () => {
+    // changed a time? make public/assets/audio/trailer.m4a anew (assets-src/audio/trailer) and then these
+    expect(CUT.map(([id]) => +begins(id).toFixed(1))).toEqual([0, 3.7, 7, 10.7, 15.1, 18.5, 24.1, 28.5, 32.5, 36.5, 40.9, 47.7, 50.9, 56.5, 59.7, 63.5, 68.9, 73.7]); expect(HIT).toBe(2.5);
+  });
   it('has technology to steal', () => { const { city } = makeWorld(['A', 'B']); expect(opBlock(city, city.players[0], city.players[1], 'steal_tech')).toBeNull(); });
   it('speaks four languages', () => { for (const m of Object.values(T)) { expect(m).toHaveLength(4); for (const x of m) expect(x.trim()).not.toBe(''); } });
 });

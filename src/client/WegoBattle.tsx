@@ -358,6 +358,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
     const playEvent = (e: WEvent) => {
       const my = live.current.mySide, touch = touchOfEvent(e, live.current.feltBy, (id) => (live.current.w.units.find((x) => x.id === id) ?? live.current.w.air.find((x) => x.id === id))?.side);
       if (touch) feel(touch);
+      if (film?.heard) { const k = e.k === 'fire' ? (unitType(e.a) === 'infantry' ? 'rifle' : 'gun') : e.k === 'impact' || e.k === 'blast' || (e.k === 'kill' && unitType(e.b) !== 'infantry') ? 'blast' : null, c = k && (e.k === 'fire' ? unitPos(e.a) : e.x !== undefined ? toWorld(e.x, e.y!, 0) : unitPos(e.b)); if (k && c) film.heard(k, Math.max(-1, Math.min(1, c.project(fs.camera).x))); }
       switch (e.k) {
         case 'fire': {
           const a = unitPos(e.a, 0.1), c = unitPos(e.b, 0.06);
@@ -484,8 +485,10 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         const r = ensure(u);
         const mine = !my || u.side === my;
         let vis = mine || W.visible[my!].includes(u.id) || (pb.playing && pb.seen.has(u.id));
-        if (u.state === 'gone') vis = pb.playing && vis;
-        if (u.state === 'dead') vis = pb.playing && vis && pb.t < (pb.killAt.get(u.id) ?? STEPS);
+        // who fell or left in an earlier round has no way in this one, and must not come back to life while it is shown
+        const here = pb.playing && !!W.track[u.id];
+        if (u.state === 'gone') vis = here && vis && pb.t < W.track[u.id].length / 3;
+        if (u.state === 'dead') vis = here && vis && pb.t < (pb.killAt.get(u.id) ?? STEPS);
         const men = u.type === 'infantry', fell = men && u.state === 'dead' && pb.playing && pb.killAt.has(u.id) && (mine || pb.seen.has(u.id) || W.visible[my!].includes(u.id));   // the fallen stay to the end of the round
         r.g.visible = vis;
         if (men) {

@@ -14,4 +14,5 @@ Source, author, licence and URL for every third-party asset.
 - `audio/ah-ah-ah.m4a` — the battle music, "Ah ah ah", made for this project by the developer (29 December 2026).
 - `audio/triumph-of-civilization.m4a` — the victory music, "Triumph of Civilization", made for this project by the developer (29 December 2026).
 - `audio/triumph-title.m4a` — the main title, "Triumph of Civilization" (version 1), made for this project by the developer (29 December 2026).
+- `audio/trailer.m4a` — the sound of the trailer: parts of "Triumph of Civilization" (version 1) and "Ah ah ah", with explosions, applause, hammering and the like made by code, without recordings (`assets-src/audio/trailer`).
 - `audio/land/*.m4a` — the sounds heard close to the map (waves, ships' horns, gulls, leaves, crickets, wind, a crowd, birds, street sounds), made for this project by code, without recordings (`assets-src/audio/land`).

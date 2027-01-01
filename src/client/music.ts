@@ -193,11 +193,44 @@ export function farewell(): Promise<void> {
   leave({ out: 0.9, gap: 0, come: 0 });
   return new Promise((done) => setTimeout(done, 850));
 }
+/** A picture that brings its own sound (the trailer): while it runs the songs are silent. `at`: the second it is at, told again
+ *  and again while it runs; the sound goes there when the two have drifted apart. `once`: a stretch of the file by itself. */
+let reeling = false;
+export interface Soundtrack { at: (t: number) => void; once: (from: number, secs: number, gain: number, side?: number) => void; stop: () => void }
+export function soundtrack(file: string, length: number): Soundtrack {
+  let tape: AudioBuffer | null = null, room: GainNode | null = null, part: { src: AudioBufferSourceNode; gain: GainNode; zero: number } | null = null, over = false;
+  reeling = true; leave(HUSHED);
+  if (prefs.on) {
+    ensure(); if (ctx!.state !== 'running' && !document.hidden) void ctx!.resume().catch(() => {});
+    room = ctx!.createGain(); room.gain.value = TITLE.gain; room.connect(master!);
+    void fetch(`/assets/audio/${file}.m4a`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((b) => ctx!.decodeAudioData(b)).then((b) => { if (!over) tape = b; }).catch(() => { /* it goes on without a sound */ });
+  }
+  const cut = (secs: number) => { if (!part || !ctx) return; const { src, gain } = part, now = ctx.currentTime; part = null; gain.gain.cancelScheduledValues(now); gain.gain.setValueAtTime(1, now); gain.gain.linearRampToValueAtTime(0, now + secs); src.stop(now + secs + 0.02); src.onended = () => gain.disconnect(); };
+  return {
+    at(t) {
+      if (!tape || !room || !ctx || ctx.state !== 'running') return;
+      const now = ctx.currentTime;
+      if (part && Math.abs(now - part.zero - t) < 0.3) return;
+      cut(0.14);
+      if (t > length - 0.5) return;
+      const src = ctx.createBufferSource(), gain = ctx.createGain();
+      src.buffer = tape; src.connect(gain).connect(room); gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, now + (t < 0.5 ? 0.02 : 0.14));
+      src.start(now, t, length - t); part = { src, gain, zero: now - t };
+    },
+    once(from, secs, loud, side = 0) {
+      if (!tape || !room || !ctx || ctx.state !== 'running') return;
+      const src = ctx.createBufferSource(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
+      src.buffer = tape; src.playbackRate.value = 0.92 + Math.random() * 0.16; gain.gain.value = loud; pan.pan.value = side;
+      src.connect(gain).connect(pan).connect(room); src.start(0, from, secs); src.onended = () => pan.disconnect();
+    },
+    stop() { if (over) return; over = true; cut(0.9); const r = room; setTimeout(() => r?.disconnect(), 1500); tape = null; reeling = false; if (prefs.on && ctx) void play(wanted); },
+  };
+}
 /** Load the song if needed and switch to it, unless another is wanted by then. */
 async function play(song: Song) {
-  if (voice?.song === song) return;
+  if (voice?.song === song || reeling) return;
   const tape = await load(song.file), from = place.get(song.file) ?? 0, first = await tape?.piece(from).catch(() => null);
-  if (!tape || !first || song !== wanted || !prefs.on || voice?.song === song) return;
+  if (!tape || !first || song !== wanted || reeling || !prefs.on || voice?.song === song) return;
   start(song, tape, first, Math.min(from, first.to - 0.1));
 }
 async function begin() {

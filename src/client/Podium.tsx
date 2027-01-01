@@ -11,6 +11,7 @@ import { Glide } from './motion';
 import { hush, musicPrefs } from './music';
 import { RATE, applause, floorOf, judge, openMic, speaking, standing, type Mic, type Part, type Sample } from './delivery';
 import { BYE, HELLO, LINES, VOW } from './guide/speeches';
+import { SKINS, folkOf } from '../shared/people';
 import { Hall } from './Hall';
 import { PLEDGE } from './promises';
 import { bare, say, type M } from './guide/say';
@@ -153,7 +154,7 @@ export function Podium({ s, p, onClose, writing }: { s: GameState; p: Player; on
         <div className="ug-head"><h3 className="grow">{say(pen ? T.write : T.title)}</h3><button className="small" onClick={leave} aria-label={say(T.close)}>✕</button></div>
         <div className="pd-body">
           {!pen && <div className={`pd-screen${live ? ' on' : ''}`} style={{ '--nation': p.color } as React.CSSProperties}>
-            {step.k === 'done' ? <Hall share={step.share} color={p.color} world={stage === 'world'} seed={s.turn * 97 + theme.length} /> : <Stage world={stage === 'world'} />}
+            {step.k === 'done' ? <Hall share={step.share} color={p.color} skin={SKINS[folkOf(p).own]} world={stage === 'world'} seed={s.turn * 97 + theme.length} /> : <Hall waiting share={0} color={p.color} skin={SKINS[folkOf(p).own]} world={stage === 'world'} seed={s.turn * 97 + 5} />}
             {live && camera && <video ref={video} muted playsInline autoPlay />}
             {live && <span className="pd-live"><i />{say(T.live)} <span ref={clock}>0:00</span></span>}
             {step.k !== 'done' && <div className="pd-band"><b>{me}</b><span>{say(stage === 'home' ? T.home : T.world)} · {say(THEME[theme].name)}</span></div>}
@@ -203,24 +204,3 @@ export function Podium({ s, p, onClose, writing }: { s: GameState; p: Player; on
 
 const draftOf = (stage: SpeechStage, theme: SpeechTheme) => LINES[stage][theme].map((m) => say(m)).join(' ');
 
-/** The empty stage: curtain in the nation's colour, the lectern with its microphones, and heads in the front rows. */
-function Stage({ world }: { world: boolean }) {
-  return (
-    <svg className="pd-stage" viewBox="0 0 320 180" preserveAspectRatio="xMidYMax slice" aria-hidden>
-      <defs>
-        <linearGradient id="pdWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0d1526" /><stop offset="1" stopColor="#1d2a44" /></linearGradient>
-        <linearGradient id="pdFold" x1="0" x2="1"><stop offset="0" stopColor="#000" stopOpacity=".5" /><stop offset=".5" stopColor="#fff" stopOpacity=".12" /><stop offset="1" stopColor="#000" stopOpacity=".5" /></linearGradient>
-        <linearGradient id="pdWood" x1="0" x2="1"><stop offset="0" stopColor="#3a2818" /><stop offset=".5" stopColor="#7a5733" /><stop offset="1" stopColor="#332213" /></linearGradient>
-        <radialGradient id="pdSpot" cx=".5" cy=".1" r=".8"><stop offset="0" stopColor="#ffe9bd" stopOpacity=".5" /><stop offset="1" stopColor="#ffe9bd" stopOpacity="0" /></radialGradient>
-      </defs>
-      <rect width="320" height="180" fill="url(#pdWall)" />
-      {world ? (
-        <g fill="none" stroke="#d9b45b" strokeOpacity=".55" strokeWidth="1.4"><circle cx="160" cy="58" r="36" /><ellipse cx="160" cy="58" rx="15" ry="36" /><path d="M124 58h72M129 40h62M129 76h62" /><path d="M112 82c10 20 28 28 48 28s38-8 48-28" strokeWidth="2.4" /></g>
-      ) : [0, 1, 2, 3, 4, 5].map((i) => { const x = i < 3 ? i * 30 : 230 + (i - 3) * 30; return <g key={i}><rect x={x} width="30" height="150" style={{ fill: 'var(--nation)' }} opacity=".8" /><rect x={x} width="30" height="150" fill="url(#pdFold)" /></g>; })}
-      <rect width="320" height="180" fill="url(#pdSpot)" />
-      <path d="M132 104h56l-5 52h-46z" fill="url(#pdWood)" /><path d="M126 98h68l-4 8h-60z" fill="#8f6a42" /><circle cx="160" cy="128" r="9" fill="none" stroke="#d9b45b" strokeWidth="1.6" /><path d="m160 121.500 1.900 4.300 4.700.4-3.600 3 1.100 4.600-4.100-2.500-4.100 2.500 1.100-4.600-3.600-3 4.700-.4z" fill="#d9b45b" />
-      <g stroke="#11161f" strokeWidth="1.8" strokeLinecap="round"><path d="M150 99l4-13M170 99l-4-13" /></g><g fill="#2a313d"><ellipse cx="154.500" cy="84" rx="2.600" ry="4" /><ellipse cx="165.500" cy="84" rx="2.600" ry="4" /></g>
-      <g fill="#060a13">{Array.from({ length: 13 }, (_, i) => { const x = 8 + i * 26 + (i % 3) * 3, y = 166 + (i % 2) * 5; return <g key={i}><circle cx={x} cy={y} r="8.500" /><path d={`M${x - 15} 184c1-12 7-15 15-15s14 3 15 15z`} /></g>; })}</g>
-    </svg>
-  );
-}

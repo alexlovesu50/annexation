@@ -13,7 +13,7 @@ const FILM = {
 export const filmTag = () => say(FILM.tag);
 
 export interface FilmCtl { i: number; n: number; first: number; ground: boolean; running: boolean; go: (i: number) => void; run: (on: boolean) => void; ended: () => void; /** whose film it is: they feel the hits on their own side again */ me: string;
-  /** the trailer moves the camera itself, and the time */ see?: (f: FieldScene) => void; speed?: number }
+  /** the trailer moves the camera itself, and the time */ see?: (f: FieldScene) => void; speed?: number; /** what of it can be heard, and how far across the picture: -1 left, 1 right */ heard?: (k: 'gun' | 'rifle' | 'blast', side: number) => void }
 
 /** Rounds to pick from; a battle in the air has many moves, so it gets a slider. */
 export function FilmBar({ f, again }: { f: FilmCtl; again?: () => void }) {

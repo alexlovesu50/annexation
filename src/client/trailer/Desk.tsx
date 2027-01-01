@@ -31,7 +31,7 @@ export function Rate({ t }: { t: number }) {
 }
 
 export function Speech({ t, color }: { t: number; color: string }) {
-  return <><div className="tr-hall"><Hall share={0.95} color={color} world={false} seed={41} /></div><Figures list={[['people', say(T.approval), 47, 63]]} unit="%" secs={2.4} /></>;
+  return <><div className="tr-hall"><Hall share={0.95} color={color} world={false} seed={41} /></div><Figures list={[['people', say(T.approval), 31, 68]]} unit="%" secs={2.4} /></>;
 }
 
 /** A name written by hand: loops that lean to the right, and a line under them. */

@@ -64,15 +64,15 @@ export function volley(n: number) {
   return list;
 }
 
-/** A battle fought out by the rules of the game, as the film of one: the second and the third round. */
+/** A battle fought out by the rules of the game, as the film of one: the first round, when the tanks of both sides meet, and the next. */
 export function makeBattle(): { b: Battle; rounds: WBattle[]; middle: [number, number] } {
   const side = (o: string, l: UnitType[]) => l.map((type, i) => ({ id: o + i, owner: o, type }));
   const w = createWego({ tile: FIELD, cities: 2, seed: 11, attacker: 'p2', defender: 'p1', units: [...side('p2', ['tank', 'tank', 'tank', 'infantry', 'infantry', 'artillery', 'bomber']), ...side('p1', ['infantry', 'infantry', 'tank', 'tank', 'artillery', 'fighter'])] });
   const rounds: WBattle[] = [];
-  for (let i = 0; i < 3 && !w.result; i++) { applyTasks(w); runRound(w); rounds.push(structuredClone(w)); }
+  for (let i = 0; i < 2 && !w.result; i++) { applyTasks(w); runRound(w); rounds.push(structuredClone(w)); }
   const b: Battle = { id: 'film trailer', tile: FIELD, domain: 'land', attacker: 'p2', defender: 'p1', pool: [], force: {}, stage: 'fight', peaceVotes: [], mountain: false, paratrooper: false, noAttackerRetreat: false,
     setup: {}, setupDone: [], pieces: [], reserves: {}, turn: 'A', movesLeft: 1, consecutivePasses: 0, log: [] };
-  const shown = rounds.slice(-2), on = shown[0].units.filter((u) => u.str > 0 && u.type !== 'bomber' && u.type !== 'fighter' && u.type !== 'artillery');
-  const mean = (f: (u: (typeof on)[0]) => number) => on.reduce((n, u) => n + f(u), 0) / Math.max(1, on.length);
-  return { b, rounds: shown, middle: [mean((u) => u.x), mean((u) => u.y)] };   // `middle`: where the fighting is
+  // where the tanks are halfway through
+  const on = rounds[0].units.filter((u) => u.type === 'tank').map((u) => { const q = rounds[0].track[u.id], k = Math.min(22, q.length / 3 - 1) * 3; return [q[k], q[k + 1]]; }), mean = (i: number) => on.reduce((n, p) => n + p[i], 0) / on.length;
+  return { b, rounds, middle: [mean(0), mean(1)] };   // `middle`: where the fighting is
 }
