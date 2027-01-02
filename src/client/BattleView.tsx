@@ -347,10 +347,10 @@ function Cinematic({ b, me, name, color, hold }: { b: Battle; hold?: boolean; me
     lastStage.current = b.stage;
     if (was !== b.stage && b.stage === 'fight') {
       setEngage(true);
-      const t = setTimeout(() => setEngage(false), 1400);
-      return () => clearTimeout(t);
     }
   }, [b.stage]);
+  // one thing at a time: the call to fight waits until the place has been named
+  useEffect(() => { if (!engage || intro) return; const t = setTimeout(() => setEngage(false), 1400); return () => clearTimeout(t); }, [engage, intro]);
   const involved = me === b.attacker || me === b.defender;
   const won = b.result?.winner === me;
   const at = placeParts(TILES[b.tile].name);
@@ -369,8 +369,8 @@ function Cinematic({ b, me, name, color, hold }: { b: Battle; hold?: boolean; me
           </div>
         </div>
       )}
-      {engage && <div className="cine-flash">ENGAGE!</div>}
-      {b.stage === 'done' && b.result && !hold && (involved || !b.wego) && (
+      {engage && !intro && <div className="cine-flash">ENGAGE!</div>}
+      {b.stage === 'done' && b.result && !hold && !intro && !engage && !b.wego && (   // a battle on the field says it itself (Outcome)
         <div className={`cine-result ${involved ? (won ? 'win' : 'lose') : ''}`}>{involved ? (won ? 'VICTORY' : 'DEFEAT') : <span data-notr>{say(TAKES, { a: name(b.result.winner) })}</span>}</div>
       )}
     </>

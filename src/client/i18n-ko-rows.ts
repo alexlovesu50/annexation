@@ -813,6 +813,8 @@ export const ROWS: Row[] = [
   ["Medium-Range Ballistic Missiles", "준중거리 탄도 미사일"],
   ["Build MRBMs: strike up to 5 territories away.", "MRBM 배치: 5칸 떨어진 곳까지 타격해요."],
   ["☢ {A} now has a nuclear warhead that fits: {B}.", "☢ {A}이(가) 핵탄두를 완성했어요. 장착 가능: {B}."],
+  ["☢ {A} built a uranium enrichment center in {P}.", "☢ {A}이(가) {P}에 우라늄 농축 시설을 지었어요."],
+  ["🚀 {A} developed the {K}. No nation is in range yet.", "🚀 {A}이(가) {K}을(를) 개발했어요. 아직 사거리 안에 든 나라는 없어요."],
   ["The pulse has knocked out the launchers here", "EMP로 이곳의 발사대가 멈췄어요"],
   ["Radiation: nothing can be built here yet", "방사능 때문에 아직 아무것도 지을 수 없어요"],
   ["Warheads are changed in the purchasing step", "탄두는 구매 단계에서 바꿔요"],

@@ -18,7 +18,7 @@ import { Slab, Stone } from './stone/Stone';
 import { SettingsButton } from './SettingsPanel';
 import { armMusic, readyMusic, setScene } from './music';
 import { Emblem, Intro } from './Intro';
-import { Skeleton, ToastStack, pushToast, trackMagnets, trackOrigin } from './motion';
+import { Skeleton, ToastStack, pushToast, trackOrigin } from './motion';
 import { DeleteAccount, PrivacyLink } from './Safety';
 import { Home } from './home/Home';
 import { LobbyColor } from './home/ColorPicker';
@@ -32,7 +32,7 @@ const Game = lazy(() => loadGame().then((m) => ({ default: m.Game })));
 export function App() {
   const { state, me } = useGame();
   useEffect(() => onError((e) => pushToast(e, 'error')), []);
-  useEffect(() => { const a = trackOrigin(), b = trackMagnets(); return () => { a(); b(); }; }, []);
+  useEffect(() => trackOrigin(), []);
   // the main title plays on the home screen and in the waiting room; the game screen then picks the piece for each scene
   const playing = !!state && !!me && state.phase !== 'lobby';
   useEffect(() => { armMusic(); }, []);

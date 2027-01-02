@@ -291,6 +291,7 @@ export function buy(s: GameState, pid: string, a: Extract<Action, { t: 'buy' }>)
     pay(p, ENRICHMENT_COST, 'an enrichment center');
     s.tiles[tile].enrichment++;
     s.tiles[tile].placedThisTurn++;
+    systemChat(s, `☢ ${p.name} built a uranium enrichment center in ${TILES[tile].name}.`, null, tile);
     return;
   }
   if (item === 'infra') {

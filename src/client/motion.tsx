@@ -1,7 +1,7 @@
 // Motion: the small transitions that make the interface feel made by hand.
 // Odometer numbers, decoding text, a toast stack, hold-to-confirm, a gliding tab pill, buttons that fill
 // with progress, menus that grow from where you clicked, skeleton → content, drawn checkmarks, rows that
-// collapse when removed, avatars that fan out, magnetic buttons and a circular wipe between map views.
+// collapse when removed, avatars that fan out and a circular wipe between map views.
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { easeMap } from './globe/pace';
 import { flushSync } from 'react-dom';
@@ -345,28 +345,6 @@ export function AvatarStack({ people, label }: { people: { id: string; name: str
 }
 
 // ---------- 12. toggle squash ---------- (pure CSS on input.switch)
-
-// ---------- 13. magnetic buttons ----------
-/** Buttons with the class "magnet" lean toward a nearby cursor (fine pointers only). */
-export function trackMagnets() {
-  if (!matchMedia('(pointer: fine)').matches) return () => {};
-  let raf = 0, x = 0, y = 0;
-  const run = () => {
-    raf = 0;
-    document.querySelectorAll<HTMLElement>('.magnet').forEach((el) => {
-      const r = el.getBoundingClientRect();
-      const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
-      // near means near the edge, and the lean is a few pixels at most: a wide button must not slide over its neighbours
-      const near = Math.abs(dx) < r.width / 2 + 30 && Math.abs(dy) < r.height / 2 + 30;
-      const lean = (v: number) => `${Math.max(-4, Math.min(4, v * 0.2))}px`;
-      if (near && !reduced()) { el.style.setProperty('--mx', lean(dx)); el.style.setProperty('--my', lean(dy)); el.classList.add('pulled'); }
-      else if (el.classList.contains('pulled')) { el.style.setProperty('--mx', '0px'); el.style.setProperty('--my', '0px'); el.classList.remove('pulled'); }
-    });
-  };
-  const move = (e: PointerEvent) => { x = e.clientX; y = e.clientY; if (!raf) raf = requestAnimationFrame(run); };
-  addEventListener('pointermove', move, { passive: true });
-  return () => { removeEventListener('pointermove', move); cancelAnimationFrame(raf); };
-}
 
 // ---------- 14. circular wipe ----------
 /** Switch the view with a circle that opens from the clicked control (View Transitions where supported). */

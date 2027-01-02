@@ -38,6 +38,8 @@ import { Icon } from './ui-icons';
 import { UnitIcon } from './icons';
 import { t, t as translate } from './i18n';
 import { say, type M } from './guide/say';
+import { Outcome } from './Outcome';
+import { UnitLine } from './UnitGuide';
 import { T as UG } from './UnitGuide';
 import { BLAST_R, CRUISE, MINE } from '../shared/wego/stats';
 import { FilmBar, type FilmCtl } from './FilmView';
@@ -649,6 +651,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
   const fr = (u: WUnit) => frameOf(w, u, pbUi.step, pbUi.playing);
   const strength = (side: WSide) => w.units.filter((u) => u.side === side).map(fr).filter((f) => f.state === 'ok' || f.state === 'pinned').reduce((a, f) => a + f.str, 0);
   const shownOver = over && !pbUi.playing;
+  const winner = w.result ? (w.result.winner === 'A' ? b.attacker : b.defender) : b.result?.winner ?? '';
   const logShown = pbUi.playing ? w.log.filter((l) => !l.startsWith(`R${w.round - 1}:`) && !l.startsWith('Battle over')) : w.log;
   const waitingFor = [b.attacker, b.defender].filter((o) => !b.wegoReady?.includes(o)).map(name);
   const roundShown = over || film ? w.round - 1 : Math.min(w.round, MAX_ROUNDS);
@@ -681,7 +684,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         </div>}
         <button className={'small wego-terrain' + (plan ? ' on' : '') + (pbUi.playing ? ' up' : '')} data-notr aria-pressed={plan} data-tip={say(TERRAIN_TIP)} onClick={() => setPlan(!plan)}><Icon n="compass" size={14} /> <span>{say(TERRAIN)}</span></button>
         {plan && !pbUi.playing && <TerrainKey field={field} type={lead?.type ?? 'infantry'} at={spot} from={selUnits[0] ? [selUnits[0].x, selUnits[0].y] : null} eta={eta} />}
-        {shownOver && <div className="wego-over"><b>{w.result ? (w.result.winner === 'A' ? name(b.attacker) : name(b.defender)) : b.result ? name(b.result.winner) : ''} wins</b><span>{w.result?.reason ?? b.result?.reason}</span></div>}
+        {shownOver && (w.result || b.result) && <Outcome won={me === b.attacker || me === b.defender ? winner === me : null} by={name(winner)} reason={w.result?.reason ?? b.result?.reason} />}
       </div>
       <aside className="wego-side col">
         {film && <FilmBar f={film} again={() => ctl.current?.replay()} />}
@@ -711,6 +714,7 @@ export function WegoBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState
         {command && !over && <ReinforcePanel s={s} b={b} me={me} />}
         {w.round > 1 && !pbUi.playing && !film && <button className="small" onClick={() => ctl.current?.replay()}>⟲ Replay round {w.round - 1}</button>}
         {rep && <div className="wego-scout" data-notr><b>{say(SCOUT.title)}</b><small>{say(command === 'A' ? SCOUT.go : SCOUT.wait)}</small>{canOrder && command === 'A' && <button className="small" onClick={search}>{say(SCOUT.search)}</button>}</div>}
+        {sel.length > 0 && <div className="ug-lines">{[...new Set(my.filter((u) => sel.includes(u.id)).map((u) => u.type))].slice(0, 3).map((t) => <UnitLine key={t} u={t} own color={s.players.find((x) => x.id === me)?.color} />)}</div>}
         {mySide && (
           <div className="wego-units">
             {my.map((u) => {

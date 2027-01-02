@@ -8,7 +8,7 @@ import { AvatarStack, Fold, HoldButton, Odo, ProgressButton, TabRow, pushToast, 
 import { BlockedList, PersonButton } from './Safety';
 import { useSheet } from './sheet';
 import { LeaderPanel } from './LeaderPanel';
-import { T as UG, UnitGuide, openUnitGuide } from './UnitGuide';
+import { T as UG, UnitGuide, UnitLine, UnitPic, openUnitGuide } from './UnitGuide';
 import { payload } from '../shared/wego/stats';
 import { flushSync } from 'react-dom';
 import { IntelTab } from './IntelTab';
@@ -79,6 +79,7 @@ import { Tour } from './guide/Tour';
 import { keep, useKept } from './guide/state';
 import type { Go } from './guide/brief';
 import { useBack } from './back';
+import { Bulletin } from './Bulletin';
 import { colourNames } from './nationNames';
 import { BudgetChip, BudgetLine } from './BudgetPanel';
 import { PathPanel } from './PathPanel';
@@ -397,12 +398,12 @@ export function Game({ s, me }: { s: GameState; me: string }) {
   useEffect(() => {
     const lastId = shown.chat.at(-1)?.id ?? 0;
     if (toastFrom.current === null) { toastFrom.current = lastId; return; }
-    notes.filter((n) => n.id > toastFrom.current! && n.urgent).forEach((n) => pushToast(n.text, 'event', 9000, n.tab || n.tile !== undefined ? () => goNote(n) : undefined));
+    notes.filter((n) => n.id > toastFrom.current! && n.urgent && !n.threat).forEach((n) => pushToast(n.text, 'event', 9000, n.tab || n.tile !== undefined ? () => goNote(n) : undefined));
     toastFrom.current = lastId;
   }, [notes]); // eslint-disable-line
   // what has been read, on this device: people's words, the notices, and the notices waiting on each tab
   const lastSaid = s.chat.at(-1)?.id ?? 0, lastNote = notes.at(-1)?.id ?? 0;
-  const [read, setRead] = useState<Read>(() => { const r = loadRead(s.id); return r ? { ...r, from: r.from ?? r.note } : { chat: lastSaid, note: lastNote, from: lastNote }; });
+  const [read, setRead] = useState<Read>(() => { const r = loadRead(s.id); return r ? { ...r, from: r.from ?? r.note, pop: r.pop ?? lastNote } : { chat: lastSaid, note: lastNote, from: lastNote, pop: lastNote }; });
   const unreadChat = s.chat.filter((m) => m.id > read.chat && m.from !== me && m.from !== 'system').length, unreadNotes = notes.filter((n) => n.id > read.note).length;
   // what each tab's number stands for: questions until they are answered, news until it has been looked at
   const news = waitingNotices(notes, read, s.turn), asks = asksOn(s, me);
@@ -571,6 +572,7 @@ export function Game({ s, me }: { s: GameState; me: string }) {
       {!touring && !opening && s.phase in TUTORIALS && <Tutorial id={s.phase as TutId} />}
       {s.negotiation?.endsAt && <Tutorial id="negotiation" />}
       {!touring && (tab === 'trade' || tab === 'chat' || tab === 'nation' || tab === 'military' || tab === 'intel' || tab === 'economy' || tab === 'science' || tab === 'assembly') && <Tutorial id={tab} />}
+      {!opening && !touring && !battleToShow && !film && !ending && <Bulletin s={s} p={p} notes={notes} from={read.pop ?? lastNote} seen={(id) => setRead((r) => ({ ...r, pop: Math.max(r.pop ?? 0, id) }))} show={goNote} respond={() => goFor({ tab: 'assembly' })} />}
       {terrainTile !== null && !battleToShow && !film && <TerrainPreview s={s} tile={terrainTile} onClose={() => setTerrainTile(null)} />}
       {battleToShow && <BattleView s={s} me={p.ousted ? '' : me} b={battleToShow} onClose={() => setOpenBattle(null)} />}
       {film && !battleToShow && <FilmView key={film} s={s} me={me} id={film} onClose={() => setFilm(null)} />}
@@ -619,13 +621,13 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
       <b className="turnno">{s.phase.startsWith('setup') ? 'Setup' : `Turn ${s.turn || '—'}`}</b>
       <Pebbles s={s} p={p}>
         {p.ousted && p.alive ? null : simultaneous && (p.alive || exile) ? (
-          <ProgressButton active={p.ready} progress={readyN / Math.max(1, totalN)} className={p.ready ? '' : 'primary ready pulse magnet' + (lastOne ? ' urgent' : '')}
+          <ProgressButton active={p.ready} progress={readyN / Math.max(1, totalN)} className={p.ready ? '' : 'primary ready pulse' + (lastOne ? ' urgent' : '')}
             tip={p.ready ? 'Click to take back your Ready.' : lastOne ? HELP.readyNow : HELP.ready} onClick={() => act({ t: 'setReady', ready: !p.ready })}
             label="Ready ✓" activeLabel="Ready · undo" />
         ) : s.phase === 'setup_resources' && s.hostId === p.id ? (
-          <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary ready magnet" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
+          <><button onClick={() => act({ t: 'rerollResources' })}>🎲 Re-roll</button><button className="primary ready" onClick={() => act({ t: 'setReady', ready: true })}>Confirm layout</button></>
         ) : s.phase === 'setup_units' && Object.values(s.unitPool[p.id] ?? {}).some((n) => (n ?? 0) > 0) ? (
-          <button className="primary magnet" onClick={() => act({ t: 'autoPlaceUnits' })}>Auto-place the rest</button>
+          <button className="primary" onClick={() => act({ t: 'autoPlaceUnits' })}>Auto-place the rest</button>
         ) : null}
       </Pebbles>
       <div className="res">
@@ -839,13 +841,13 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
               <Fragment key={u.id}>{(i === 0 || mineRows[i - 1].item.type !== u.type) && (() => {
                 const g = ofType(u.type), k = g.filter((x) => selUnits.has(x.id)).length, every = mine.filter((x) => x.type === u.type);
                 const spent = moving ? every.filter((x) => !x.battle && movesLeft(x) <= 0).length : 0, inBattle = every.filter((x) => x.battle).length;
-                return <div className={'unitgroup' + (k === g.length && k ? ' sel' : k ? ' part' : '')} onClick={() => toggleType(u.type)}>
+                return <><div className={'unitgroup' + (k === g.length && k ? ' sel' : k ? ' part' : '')} onClick={() => toggleType(u.type)}>
                   <input type="checkbox" readOnly checked={k > 0 && k === g.length} ref={(el) => { if (el) el.indeterminate = k > 0 && k < g.length; }} />
                   <UnitIcon type={u.type} size={18} color={p.color} /><b className="grow">{UNITS[u.type].name}</b>
                   {inBattle > 0 && <small className="muted" data-notr>⚔ {inBattle}</small>}{spent > 0 && <small className="muted"><span data-notr>{spent}</span> {'moved'}</small>}
                   <span className="muted" data-notr>{k ? `${k}/` : ''}{every.length}</span>
                   <button className="small spread" aria-label="Show units one by one" aria-expanded={spread.has(u.type)} onClick={(e) => { e.stopPropagation(); setSpread((cur) => { const n = new Set(cur); if (n.has(u.type)) n.delete(u.type); else n.add(u.type); return n; }); }} data-notr>{spread.has(u.type) ? '▴' : '▾'}</button>
-                </div>;
+                </div>{k > 0 && <UnitLine u={u.type} />}</>;
               })()}
               {(spread.has(u.type) || leaving) && <Fold leaving={leaving}><div className={'unitrow sub' + (selUnits.has(u.id) ? ' sel' : '')} onClick={() => toggle(u.id)}>
                 <input type="checkbox" readOnly checked={selUnits.has(u.id)} />
@@ -882,7 +884,7 @@ function TilePanel({ s, p, tile, hit, selUnits, setSelUnits, raid, setRaid, setA
         <TileInfo s={s} p={p} tile={tile} />
         {others.length > 0 && <div style={{ fontSize: 13 }}>{summary(others).map(([k, n]) => {
           const [o, type] = k.split('|');
-          return <div key={k} className="row" style={{ gap: 6 }}><UnitIcon type={type as UnitType} size={18} color={color(o)} />{n}× {UNITS[type as UnitType].name} <span className="muted">({name(o)})</span></div>;
+          return <div key={k} className="row" style={{ gap: 6 }}><button className="linkish ug-link" onClick={() => openUnitGuide(type as UnitType)}><UnitIcon type={type as UnitType} size={18} color={color(o)} /><span data-notr>{n}×</span> <span>{UNITS[type as UnitType].name}</span></button> <span className="muted">({name(o)})</span></div>;
         })}</div>}
       </div>
       {moving && unitsSection}
@@ -977,7 +979,7 @@ function MiniTile({ s, p, tile, hit, onOpen }: { s: GameState; p: Player; tile: 
       <TileYields s={s} tile={tile} />
       <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
         {forces.size === 0 ? <span className="muted">No forces seen</span>
-          : [...forces.entries()].map(([k, n]) => { const [o, type] = k.split('|'); return <span key={k} className="row" style={{ gap: 2 }} data-tip={`${pl(o)?.name}: ${UNITS[type as UnitType].name}`}><UnitIcon type={type as UnitType} size={16} color={pl(o)?.color ?? '#999'} />{n}</span>; })}
+          : [...forces.entries()].map(([k, n]) => { const [o, type] = k.split('|'); return <UnitPic key={k} u={type as UnitType} n={n} size={16} color={pl(o)?.color ?? '#999'} tip={`${pl(o)?.name}: ${UNITS[type as UnitType].name}`} />; })}
       </div>
     </div>
   );

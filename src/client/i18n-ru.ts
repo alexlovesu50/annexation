@@ -3366,6 +3366,8 @@ export const ROWS: Row[] = [
   ["{A} finished work on the {K}. Capitals within its range are reviewing their defences.", "{A}: завершена работа над ракетой ({K}). Столицы в её радиусе проверяют оборону."],
   ["Build MRBMs: strike up to 5 territories away.", "Позволяет строить БРСД: удар на расстояние до 5 территорий."],
   ["☢ {A} now has a nuclear warhead that fits: {B}.", "☢ {A}: готова ядерная боеголовка. Подходит для: {B}."],
+  ["☢ {A} built a uranium enrichment center in {P}.", "☢ {A}: построен центр обогащения урана ({P})."],
+  ["🚀 {A} developed the {K}. No nation is in range yet.", "🚀 {A}: создана ракета ({K}). Пока никто не в радиусе."],
   ["The pulse has knocked out the launchers here", "Импульс вывел здесь из строя пусковые установки"],
   ["Radiation: nothing can be built here yet", "Радиация: строить здесь пока нельзя"],
   ["Warheads are changed in the purchasing step", "Боеголовки меняют на шаге покупок"],

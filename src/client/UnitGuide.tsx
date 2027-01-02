@@ -49,7 +49,7 @@ export const T = {
   loadText: ['The farther it flies, the more fuel it carries instead of weapons.', '멀리 날수록 연료를 더 싣느라 무장이 줄어요.', 'Чем дальше полёт, тем больше топлива вместо оружия.', '飞得越远，燃油越多，载弹越少。'],
   hex: ['{n}', '{n}칸', '{n}', '{n} 格'],
   tab: ['Tap a unit for its match-ups.', '유닛을 누르면 상성을 볼 수 있어요.', 'Нажмите на отряд, чтобы увидеть его противников.', '点按部队查看克制关系。'],
-  close: ['Close', '닫기', 'Закрыть', '关闭'],
+  close: ['Close', '닫기', 'Закрыть', '关闭'], more: ['Details', '자세히 보기', 'Подробнее', '查看详情'], open: ['{a}: unit guide', '{a} 능력치 보기', '{a}: характеристики', '查看{a}能力'],
   loadNow: ['Weapons {p}%', '무장 {p}%', 'Вооружение {p}%', '载弹 {p}%'],
   loadWhy: ['Long flight: more fuel, fewer weapons.', '멀리 날아서 연료를 더 싣고 무장은 줄었어요.', 'Дальний полёт: больше топлива, меньше оружия.', '航程较远：多带燃油，少带弹药。'],
 } satisfies Record<string, M>;
@@ -76,6 +76,19 @@ const GROUPS = (['land', 'sea', 'air'] as const).map((d) => UNIT_ORDER.filter((u
 
 function reach(u: UnitType) { const w = WSTAT[u]; return w?.weapon ? km(w.weapon.range) : w?.indirect ? km(w.indirect.range) : w?.aa ? km(w.aa.range) : '—'; }
 function punch(u: UnitType) { const a = AIR_STRIKE[u], w = WSTAT[u]; return a ? `${a.pen}×${a.shots}` : w?.weapon ? `${w.weapon.pen}` : w?.indirect ? `${w.indirect.pen}` : '—'; }
+
+/** The chosen unit's strengths in one line; a tap opens the rest. `own`: with its picture and name, where the list does not say whose it is. */
+export function UnitLine({ u, own, color }: { u: UnitType; own?: boolean; color?: string }) {
+  const w = WSTAT[u], a = punch(u), r = UNITS[u].domain === 'air' ? '—' : reach(u);
+  const facts: [M, string][] = [[T.attack, a], [T.armour, w?.armour.some((n) => n > 0) ? w.armour.join('/') : '—'], [T.range, r], [T.move, String(UNITS[u].move)]];
+  return <button type="button" className="ug-line" aria-label={say(T.open, { a: tr(UNITS[u].name) })} data-notr onClick={(e) => { e.stopPropagation(); openUnitGuide(u); }}>
+    {own && <b><UnitIcon type={u} size={18} color={color} />{tr(UNITS[u].name)}</b>}
+    {facts.filter(([, v]) => v !== '—').map(([k, v], i) => <span key={i}>{say(k)} <b>{v}</b></span>)}<u>{say(T.more)}</u></button>;
+}
+/** A unit's picture, a way to its strengths. */
+export function UnitPic({ u, n, size, color, tip }: { u: UnitType; n?: number; size: number; color: string; tip?: string }) {
+  return <button type="button" className="ug-pic" aria-label={say(T.open, { a: tr(UNITS[u].name) })} data-tip={tip} onClick={(e) => { e.stopPropagation(); openUnitGuide(u); }}><UnitIcon type={u} size={size} color={color} />{n}</button>;
+}
 
 export function UnitGuide({ start, color, onClose }: { start: UnitType | null; color: string; onClose: () => void }) {
   const [all, setAll] = useState(start === null);

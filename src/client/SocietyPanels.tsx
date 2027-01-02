@@ -3,7 +3,7 @@
 import { Check, Glide, Translate, scriptOf } from './motion';
 import { L, getLang } from './i18n';
 import { useState } from 'react';
-import type { CrisisKind, GameState, MigrationPolicy, Player, PlantKind, SpyOp } from '../shared/types';
+import type { Crisis, CrisisKind, GameState, MigrationPolicy, Player, PlantKind, SpyOp } from '../shared/types';
 import { act } from './net';
 import { Icon, Info } from './ui-icons';
 import { Lines, ShareBar } from './charts';
@@ -329,7 +329,13 @@ function EnergyWorld({ s, p }: { s: GameState; p: Player }) {
   );
 }
 
-// ---------- Command tab: crises to answer ----------
+// ---------- crises to answer: in a window of their own (Bulletin.tsx), and until then in the Command tab ----------
+export function CrisisAnswers({ c, p, guard = (f) => f }: { c: Crisis; p: Player; guard?: (f: () => void) => () => void }) {
+  const chosen = c.choices[p.id];
+  return <>{CRISES[c.kind].choices.map((ch, k) => (
+    <button key={ch.id} className={'choice' + (chosen === ch.id ? ' on' : '')} disabled={!!chosen} data-why={'Already chosen'} onClick={guard(() => act({ t: 'respondCrisis', id: c.id, choice: ch.id }))}>
+      <b>{ch.name}</b>{k === 0 && !chosen ? <small className="muted"> ({'default'})</small> : null}<small>{ch.text}</small></button>))}</>;
+}
 export function CrisisCards({ s, p }: { s: GameState; p: Player }) {
   const mine = (s.world?.crises ?? []).filter((c) => c.nations.includes(p.id));
   if (!mine.length) return null;
@@ -340,9 +346,7 @@ export function CrisisCards({ s, p }: { s: GameState; p: Player }) {
       <div key={c.id} className="section crisis">
         <h3>{spec.icon} {spec.name}{origin ? ` · ${origin}` : ''}</h3>
         <span style={{ fontSize: 13 }}>{spec.text}</span>
-        {spec.choices.map((ch, k) => (
-          <button key={ch.id} className={'choice' + (chosen === ch.id ? ' on' : '')} disabled={!!chosen} data-why={'Already chosen'} onClick={() => act({ t: 'respondCrisis', id: c.id, choice: ch.id })}>
-            <b>{ch.name}</b>{k === 0 && !chosen ? <small className="muted"> ({'default'})</small> : null}<small>{ch.text}</small></button>))}
+        <CrisisAnswers c={c} p={p} />
         {!chosen && <small className="muted">{'If you do not answer this turn, the first option applies.'}</small>}
       </div>);
   })}</>;

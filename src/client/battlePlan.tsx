@@ -98,7 +98,7 @@ export function ReadyBox({ b, owner, playing, waitingFor, clock, send, children 
   return (
     <div className="wego-ready">
       {ready ? <span className="muted">Orders sent. Waiting for {waitingFor.join(', ')}…</span>
-        : <button className={'primary ready magnet' + (playing ? '' : ' pulse' + (waitingFor.length === 1 || (left !== null && left <= 10) ? ' urgent' : ''))} data-tip={HELP.clock} disabled={playing} onClick={send}>{playing ? 'Watching the last round…' : <>Ready — play round {b.wego!.round} ▶</>}</button>}
+        : <button className={'primary ready' + (playing ? '' : ' pulse' + (waitingFor.length === 1 || (left !== null && left <= 10) ? ' urgent' : ''))} data-tip={HELP.clock} disabled={playing} onClick={send}>{playing ? 'Watching the last round…' : <>Ready — play round {b.wego!.round} ▶</>}</button>}
       {!ready && !auto && children}
       <label className="auto-battle" data-tip="The AI gives your orders every round. Switch off to take command again from the next round.">
         <input type="checkbox" className="switch" checked={auto} onChange={(e) => { void act({ t: 'wegoAuto', battleId: b.id, on: e.target.checked }); }} /> Auto battle</label>

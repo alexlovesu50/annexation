@@ -6,6 +6,17 @@ import type { IconName } from './ui-icons';
 export type Place = 'command' | 'nation' | 'military' | 'intel' | 'economy' | 'science' | 'assembly' | 'trade';
 /** What a notice is about: it gives its card a sign, a word and a colour (NoticeCenter.tsx). */
 export type Kind = 'war' | 'nuclear' | 'trade' | 'economy' | 'science' | 'assembly' | 'diplomacy' | 'victory' | 'nation';
+/** A rival's step towards weapons that reach far: these get a window of their own (Bulletin.tsx). */
+export type ThreatKind = 'missile' | 'reach' | 'tech' | 'center' | 'test' | 'dud' | 'warhead';
+const THREATS: [RegExp, ThreatKind][] = [
+  [/^🚀 (.+) developed the (\w+)\. /, 'missile'], [/^🚀 Now within range of (.+)'s (\w+): /, 'reach'], [/^☢ (.+) acquired Enrichment Technology\.$/, 'tech'],
+  [/^☢ (.+) built a uranium enrichment center in /, 'center'], [/^☢ (.+) carried out a nuclear test in .+\. It worked\.$/, 'test'], [/^☢ (.+) carried out a nuclear test in .+\. It fizzled\.$/, 'dud'],
+  [/^☢ (.+) now has a nuclear warhead that fits: (.+)\.$/, 'warhead'],
+];
+export function threatOf(t: string, me: string): Notice['threat'] {
+  for (const [re, k] of THREATS) { const m = re.exec(t); if (m) return m[1] === me ? undefined : { k, who: m[1], ...(m[2] ? { kind: m[2] } : {}) }; }
+  return undefined;
+}
 export interface Notice {
   kind: Kind; icon: IconName;
   id: number; text: string; at: number; turn?: number; tile?: number;
@@ -13,6 +24,8 @@ export interface Notice {
   mine: boolean;
   /** pops up: shortages, an attack on us, a rival about to win, nuclear weapons */
   urgent: boolean;
+  /** comes up in a window instead: whose step it is, and the missile it is about */
+  threat?: { k: ThreatKind; who: string; kind?: string };
   /** where it is dealt with */
   tab?: Place; el?: string; econ?: 'treasury' | 'bank' | 'energy';
 }
@@ -20,7 +33,7 @@ export interface Notice {
 const SHORT = /^(🔌|🌾|💸|Upkeep due)|to cover what was missing/;
 const NUKE = /^☢/;
 // these follow a blast or a test that has already been announced, or are not weapons yet
-const NUKE_AFTER = /^☢ (Detonation in|Radiation covers)|now has a nuclear warhead that fits|acquired Enrichment Technology/;
+const NUKE_AFTER = /^☢ (Detonation in|Radiation covers)|now has a nuclear warhead that fits|acquired Enrichment Technology|built a uranium enrichment center/;
 
 function placeOf(t: string): Pick<Notice, 'el' | 'econ'> & { tab: Place } | null {
   if (t.startsWith('⚖')) return { tab: 'assembly', el: '.section.court' };
@@ -65,15 +78,22 @@ export function readNotice(m: ChatMsg, me: { id: string; name: string }): Notice
     || (t.startsWith('⚠') && !own)                                      // a rival about to win
     || (t.startsWith('🚀') && t.endsWith(`(${me.name}).`))              // a missile at us
     || (NUKE.test(t) && !NUKE_AFTER.test(t) && !own);
-  const p = placeOf(t);
-  return { id: m.id, text: t, at: m.at, turn: m.turn, tile: m.tile, ...kindOf(t), mine: !!m.to || named, urgent, ...(p ?? {}) };
+  const p = placeOf(t), threat = threatOf(t, me.name);
+  return { id: m.id, text: t, at: m.at, turn: m.turn, tile: m.tile, ...kindOf(t), mine: !!m.to || named, urgent, ...(threat ? { threat } : {}), ...(p ?? {}) };
 }
 export const noticesOf = (chat: ChatMsg[], me: { id: string; name: string }) =>
   chat.filter((m) => m.from === 'system' && (!m.to || m.to.includes(me.id))).map((m) => readNotice(m, me));
 
+/** The latest of each kind from each nation: three centers built in one turn are one line. */
+export function newest(list: Notice[]): Notice[] {
+  const at = new Map<string, Notice>();
+  for (const n of list) { const t = n.threat!, key = [t.who, t.k, t.k === 'missile' || t.k === 'reach' ? t.kind : ''].join('|'); at.delete(key); at.set(key, n); }
+  return [...at.values()].slice(-5);
+}
+
 /** What has been read, kept on this device for each game. `from`: notices up to this one wait nowhere any more;
  *  `done`: later ones that have been looked at. (`tabs` was the last notice seen on each tab, before 2027.) */
-export interface Read { chat: number; note: number; from?: number; done?: number[]; tabs?: Partial<Record<Place, number>> }
+export interface Read { chat: number; note: number; /** threats up to this one have come up */ pop?: number; from?: number; done?: number[]; tabs?: Partial<Record<Place, number>> }
 const KEY = 'annex.read';
 const all = (): Record<string, Read> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, Read>; } catch { return {}; } };
 export const loadRead = (game: string): Read | null => all()[game] ?? null;

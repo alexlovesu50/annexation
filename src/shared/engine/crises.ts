@@ -75,7 +75,7 @@ const WORLD_CHANCE = 0.12;   // something every nation must answer (~0.5 a year)
 const OWN_CHANCE = 0.38;     // something for one nation (~1.5 a year each)
 const WORLD_KINDS: CrisisKind[] = ['oil_shock', 'financial_crisis', 'pandemic', 'tech_boom'];
 const OWN_KINDS: CrisisKind[] = ['earthquake', 'drought', 'flood', 'scandal', 'strike', 'protests', 'refugees', 'breakthrough', 'harvest', 'discovery', 'culture_wave', 'investment'];
-const GOOD = new Set<CrisisKind>(['breakthrough', 'harvest', 'discovery', 'culture_wave', 'investment', 'tech_boom']);
+export const GOOD = new Set<CrisisKind>(['breakthrough', 'harvest', 'discovery', 'culture_wave', 'investment', 'tech_boom']);
 
 /** Once a turn, after the world moves: settle last turn's events, maybe start new ones. */
 export function crisisTurn(s: GameState) {

@@ -29,6 +29,8 @@ import { act } from './net';
 import { HELP } from './help';
 import { UnitIcon } from './icons';
 import { say, type M } from './guide/say';
+import { Outcome } from './Outcome';
+import { UnitLine } from './UnitGuide';
 import { FilmBar, type FilmCtl } from './FilmView';
 
 const T = {
@@ -379,6 +381,7 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
   const fr = (u: WUnit) => frameOf(w, u, pbUi.step, pbUi.playing), aliveNow = (u: WUnit) => { const f = fr(u); return f.state === 'ok' || f.state === 'pinned'; };
   const strength = (side: WSide) => w.units.filter((u) => u.side === side && aliveNow(u)).reduce((a, u) => a + fr(u).str, 0);
   const bombers = w.units.filter((u) => u.type === 'bomber' && u.side === 'A'), flying = bombers.filter(aliveNow).length, hit = pbUi.playing ? w.events.filter((e) => e.k === 'bombs' && e.s <= pbUi.step).length + bombers.filter((u) => u.through && w.before?.[u.id]?.[1] === 'gone').length : bombers.filter((u) => u.through).length;
+  const winner = w.result ? (w.result.winner === 'A' ? b.attacker : b.defender) : b.result?.winner ?? '';
   const shownOver = over && !pbUi.playing, logShown = pbUi.playing ? w.log.filter((l) => !l.startsWith(`R${w.round - 1}:`) && !l.startsWith('Battle over')) : w.log;
   const waitingFor = [b.attacker, b.defender].filter((o) => !b.wegoReady?.includes(o)).map(name), roundShown = over || film ? w.round - 1 : Math.min(w.round, MAX_ROUNDS);
   const orderOf = (u: WUnit) => planned[u.id] ?? u.order, orderName = (u: WUnit) => { const o = orderOf(u); return say(T[o.k as 'fly'] ?? T.hold); };
@@ -410,7 +413,7 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
           {[1, 2, 4].map((v) => <button key={v} className={'small' + (speed === v ? ' on' : '')} onClick={() => setSpeed(v)}>{v}×</button>)}
           <button className="small" aria-label="Skip" data-tip="Skip" onClick={() => ctl.current?.skip()}>⏭</button>
         </div>}
-        {shownOver && <div className="wego-over"><b>{w.result ? name(w.result.winner === 'A' ? b.attacker : b.defender) : b.result ? name(b.result.winner) : ''} wins</b><span>{w.result?.reason ?? b.result?.reason}</span></div>}
+        {shownOver && (w.result || b.result) && <Outcome won={me === b.attacker || me === b.defender ? winner === me : null} by={name(winner)} reason={w.result?.reason ?? b.result?.reason} />}
       </div>
       <aside className="wego-side col">
         {film && <FilmBar f={film} again={() => ctl.current?.replay()} />}
@@ -432,6 +435,7 @@ export function SkyBattle({ s, b, me, film, filmed, onPlaying }: { s: GameState;
           </TaskBar>
         )}
         {bombers.length > 0 && !over && <div className="sky-goal" data-notr><b>{say(mySide === 'A' ? T.goalA : mySide === 'D' ? T.goalD : T.goalN)}</b><small>{say(T.bombers, { n: flying, t: hit })}</small></div>}
+        {sel.length > 0 && <div className="ug-lines">{[...new Set(mine.filter((u) => sel.includes(u.id)).map((u) => u.type))].slice(0, 3).map((t) => <UnitLine key={t} u={t} own color={s.players.find((x) => x.id === me)?.color} />)}</div>}
         {mySide && (
           <div className="wego-units" data-notr>
             {mine.map((u) => { const f = fr(u), gone = state(u); return (

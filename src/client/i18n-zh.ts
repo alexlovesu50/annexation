@@ -3369,6 +3369,8 @@ export const ROWS: Row[] = [
   ["{A} finished work on the {K}. Capitals within its range are reviewing their defences.", "{A}完成了{K}的研制。射程内各国正在检查防务。"],
   ["Build MRBMs: strike up to 5 territories away.", "可部署中程导弹：打击距离达5个地区。"],
   ["☢ {A} now has a nuclear warhead that fits: {B}.", "☢ {A}已研制出核弹头，可装于：{B}。"],
+  ["☢ {A} built a uranium enrichment center in {P}.", "☢ {A}在{P}建成铀浓缩设施。"],
+  ["🚀 {A} developed the {K}. No nation is in range yet.", "🚀 {A}研制出{K}。目前没有国家在射程内。"],
   ["The pulse has knocked out the launchers here", "电磁脉冲使此处的发射装置瘫痪"],
   ["Radiation: nothing can be built here yet", "此地有辐射，暂时无法建造"],
   ["Warheads are changed in the purchasing step", "弹头在购买步骤更换"],
