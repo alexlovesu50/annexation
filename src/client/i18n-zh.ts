@@ -2154,6 +2154,7 @@ export const ROWS: Row[] = [
   ["Enter your password", "请输入密码"],
   ["Google asks who you are, then the account is deleted.", "Google 确认身份后，账号会立即删除。"],
   ["Delete for good", "永久删除"],
+  ["Terms of service", "服务条款"],
   ["Privacy policy", "隐私政策"],
   ["International Court of Justice", "国际法院"],
   ["Bring disputed waters, land taken by force, an attack right after a renounced treaty, or caught spies before the court. The respondent may accept or refuse the court; if it refuses, the case goes on and the world takes note. Fifteen judges rule at the start of next turn. A losing respondent has two turns to comply; defying the court sours relations with every nation.", "你可以就争议水域、被武力夺走的领土、毁约后不久的攻击或查实的间谍活动提起诉讼。对方可以接受或拒绝管辖，但案件照样审理：15 名法官在下回合开始时裁决。败诉国须在 2 回合内履行判决，拒不执行会损害与所有国家的关系。"],

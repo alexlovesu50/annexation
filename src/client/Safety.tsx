@@ -119,4 +119,4 @@ export function DeleteAccount({ onDone }: { onDone?: () => void }) {
   );
 }
 
-export const PrivacyLink = () => <a className="linkish" href={`/privacy.html?lang=${getLang()}`} target="_blank" rel="noopener" data-notr>{L('Privacy policy', '개인정보처리방침')}</a>;
+export const PrivacyLink = () => <><a className="linkish" href={`/terms.html?lang=${getLang()}`} target="_blank" rel="noopener" data-notr>{L('Terms of service', '서비스 약관')}</a><a className="linkish" href={`/privacy.html?lang=${getLang()}`} target="_blank" rel="noopener" data-notr>{L('Privacy policy', '개인정보처리방침')}</a></>;

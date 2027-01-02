@@ -136,7 +136,7 @@ function SettingsModal({ onClose, onHelp, link }: Extra & { onClose: () => void 
           </section>
         )}
 
-        <PrivacyLink />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}><PrivacyLink /></div>
         <small className="muted setversions"><span>{'Game version'}</span> <span data-notr>{__APP_VERSION__}</span> · <span>{'Security update'}</span> <span data-notr>{__SECURITY_PATCH__}</span></small>
       </div>
     </div>

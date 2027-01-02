@@ -2154,6 +2154,7 @@ export const ROWS: Row[] = [
   ["Enter your password", "Введите пароль"],
   ["Google asks who you are, then the account is deleted.", "Google уточнит, кто вы, после чего аккаунт будет удалён."],
   ["Delete for good", "Удалить навсегда"],
+  ["Terms of service", "Условия использования"],
   ["Privacy policy", "Конфиденциальность"],
   ["International Court of Justice", "Международный суд"],
   ["Bring disputed waters, land taken by force, an attack right after a renounced treaty, or caught spies before the court. The respondent may accept or refuse the court; if it refuses, the case goes on and the world takes note. Fifteen judges rule at the start of next turn. A losing respondent has two turns to comply; defying the court sours relations with every nation.", "Можно судиться за спорные воды, силой отнятую землю, нападение сразу после разрыва договора или доказанный шпионаж. Другая сторона может признать суд или нет, но дело всё равно рассмотрят: 15 судей решат в начале следующего хода. Проигравший должен исполнить решение за 2 хода; отказ портит отношения со всеми странами."],
