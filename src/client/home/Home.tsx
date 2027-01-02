@@ -44,7 +44,6 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
     if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
     const id = setTimeout(() => { void import('../globe/warm').then((m) => m.warmUp()).catch(() => {}); void import('../trailer/Trailer').catch(() => {}); }, 1200); return () => clearTimeout(id);
   }, []);
-  const lobby = fresh || !going.length;   // no game to go on with: there is room to say what this one is, also for a new account on a device that has played before
   const what = <button type="button" className="home-what" onClick={() => watch(true)}><i aria-hidden>▶</i><b>{say(T.what)}</b><small>{say(T.long)}</small></button>;
   // nobody signed in, and not a guest who said so: first an account and a profile
   const account = useAccount(), [met, setMet] = useState(() => !!account || isGuest());
@@ -63,7 +62,7 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
       {hello && <Welcome done={() => setMet(true)} above={what} />}
       {!hello && <><main className={'home-main' + (going.length ? '' : ' none')} data-notr>
         <p className="home-say">{say(O.homeText)}</p>
-        {lobby && what}
+        {what}
         <Today />
         {going.length > 0 && (
           <section className="rooms" aria-label={say(H.rooms)}>
@@ -80,7 +79,7 @@ export function Home({ begin }: { begin: (f: Flow) => void }) {
       <nav className="home-doors" aria-label={say(H.menu)} data-notr>
         {DOORS.map(([id, icon]) => <button key={id} onClick={() => setOpen(id)}><Icon n={icon} size={17} /><span>{say(PANELS[id])}</span></button>)}
       </nav></>}
-      <footer className="home-foot"><InstallLink more={() => setOpen('install')} />{!hello && !lobby && <button type="button" className="linkish" data-notr onClick={() => watch(true)}>{say(T.what)}</button>}<PrivacyLink /><small data-notr>v{__APP_VERSION__}</small></footer>
+      <footer className="home-foot"><InstallLink more={() => setOpen('install')} /><PrivacyLink /><small data-notr>v{__APP_VERSION__}</small></footer>
       {hello ? null : open === 'learn' ? <Suspense fallback={null}><Handbook onClose={close} /></Suspense> : open && (
         <div className="modal-back" onClick={close}>
           <div className="modal homepanel" role="dialog" aria-label={say(PANELS[open])} onClick={(e) => e.stopPropagation()}>
