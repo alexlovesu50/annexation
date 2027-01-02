@@ -65,6 +65,8 @@ export function groundMaterial(map: THREE.Texture, over: THREE.Texture, lite: bo
         vec2 q, p, px, py; float cap;
         vec3 noise(float k, vec2 by) { vec3 v = texture2D(ripple, q * k + by).xyz; return cap > 0.0 ? mix(v, textureGrad(ripple, p * k + by, px * k, py * k).xyz, cap) : v; }`)
       .replace('#include <map_fragment>', `
+        // the cities' lights that show from space have faded by now: nothing of the ground spills over
+        if (glowOnly > 0.5 && close > 0.6) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
         {
           vec3 c = decode(texture2D(map, vMapUv).rgb);
           sea = smoothstep(0.004, 0.03, c.b - max(c.r, c.g) * 1.02);

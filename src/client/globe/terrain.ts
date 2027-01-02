@@ -73,7 +73,8 @@ export class Terrain {
   private cells: { lon: number; lat: number; mid: THREE.Vector3; r: number }[] = [];
   private frustum = new THREE.Frustum(); private m = new THREE.Matrix4(); private ball = new THREE.Sphere();
   constructor(material: THREE.Material) {
-    this.levels = (onTouch() ? [72, 40, 16] : [150, 64, 20]).map((n) => { const g = square(n), mesh = new THREE.Mesh(g, material); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.raycast = () => {}; this.group.add(mesh); return { g, mesh }; });
+    this.levels = (onTouch() ? [72, 40, 16] : [150, 64, 20]).map((n) => { const g = square(n), mesh = new THREE.Mesh(g, material); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1;   // after what stands on it: where that hides the ground, its costly paint is spared
+       mesh.raycast = () => {}; this.group.add(mesh); return { g, mesh }; });
     const v = (lon: number, lat: number) => { const a = ((lon + 180) * Math.PI) / 180, b = (lat * Math.PI) / 180; return new THREE.Vector3(-Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)); };
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
       const lon = -180 + i * STEP, lat = FOOT + j * STEP, mid = v(lon + STEP / 2, lat + STEP / 2);

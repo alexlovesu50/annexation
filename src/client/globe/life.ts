@@ -7,10 +7,12 @@ import { SKINS } from '../../shared/people';
 import { fineMat, rng, type Lively, type Prop, type PropKind, type Road, type V3 } from './cities/kit';
 import { prints } from './cities/streets';
 import { lit, shine } from './glow';
+import { LEAVES, leafage, treeShape, TREES, type TreeKind } from './trees';
+import { riverMaterial, sheetOf } from './river';
 import { onTouch } from './pace';
 
 /** A place with life in it: where it stands, what belongs to it and what its people look like. */
-export interface Haunt { at: THREE.Object3D; life: Lively; faces: number[]; small?: THREE.Mesh; shade?: THREE.Mesh }
+export interface Haunt { at: THREE.Object3D; life: Lively; faces: number[]; small?: THREE.Mesh; shade?: THREE.Mesh; water?: THREE.Mesh; /** its trees as plain solids */ wood?: THREE.Object3D[] }
 /** Everything in a building that has something to show; ask before its notes are written over. */
 export function livesOf(o: THREE.Object3D): [THREE.Object3D, Lively][] {
   const l: [THREE.Object3D, Lively][] = []; o.traverse((c) => { if (c.userData.life) l.push([c, c.userData.life as Lively]); }); return l;
@@ -39,8 +41,8 @@ class Solid {
   }
 }
 const ball = (r: number, d = 1) => new THREE.IcosahedronGeometry(r, d), tube = (a: number, b: number, h: number, n = 6) => new THREE.CylinderGeometry(b, a, h, n);
-type Kind = PropKind | 'truck' | 'man';
-const DRAW: Record<Kind, (s: Solid) => void> = {
+type Kind = PropKind | 'truck' | 'man' | `${TreeKind}~`;   // ~ the same tree with fewer leaves, for the towns further off
+const DRAW: Record<Exclude<Kind, TreeKind | `${TreeKind}~`>, (s: Solid) => void> = {
   car: (s) => {
     s.box(0xffffff, 0.0058, 0.0019, 0.0132, 0, 0.0008, 0, DYED, 0.96).box(0x1c2632, 0.0052, 0.0017, 0.0072, 0, 0.0027, -0.0006, PLAIN, 0.84).box(0xffffff, 0.0042, 0.0004, 0.0056, 0, 0.0043, -0.0006, DYED);
     for (const x of [-1, 1]) { for (const z of [-0.004, 0.004]) s.box(0x15171a, 0.0008, 0.0021, 0.0023, x * 0.0027, 0, z); s.box(0xfff6df, 0.0014, 0.0007, 0.0004, x * 0.0019, 0.0016, 0.0066, HEAD).box(0xff2a1c, 0.0014, 0.0007, 0.0004, x * 0.0019, 0.0018, -0.0066, TAIL); }
@@ -64,21 +66,18 @@ const DRAW: Record<Kind, (s: Solid) => void> = {
   lamp: (s) => { s.box(0x4a5058, 0.0016, 0.001, 0.0016).add(tube(0.0005, 0.00034, 0.021, 5), 0x59616b, PLAIN, 0, 0.0105, 0).box(0x59616b, 0.0004, 0.0004, 0.0052, 0, 0.0207, 0.0024).box(0x59616b, 0.0013, 0.0005, 0.0026, 0, 0.0207, 0.005).box(0xffe2b0, 0.0011, 0.0004, 0.0023, 0, 0.0203, 0.005, LAMP); },
   bench: (s) => { s.box(0x8a6644, 0.0072, 0.0004, 0.0019, 0, 0.0018, 0).box(0x8a6644, 0.0072, 0.0015, 0.0003, 0, 0.0025, -0.001); for (const x of [-1, 1]) s.box(0x4a5058, 0.0004, 0.0018, 0.0017, x * 0.003); },
   crate: (s) => { s.box(0xa57c50, 0.0036, 0.003, 0.0036).box(0x8f6a43, 0.0032, 0.0028, 0.0032, 0.0038, 0, 0.0008).box(0xb58d5e, 0.0028, 0.0024, 0.0028, 0.0008, 0.003, 0.0002).add(tube(0.0013, 0.0013, 0.0036, 8), 0x5b7486, PLAIN, -0.0012, 0.0018, 0.004); },
-  tree: (s) => { s.add(tube(0.0011, 0.0007, 0.011, 5), 0x5f4933, PLAIN, 0, 0.0055, 0).add(ball(0.0072), 0xffffff, DYED, 0, 0.0145, 0, 0, 0, false).add(ball(0.005), 0xdfe6d0, DYED, 0.0042, 0.0118, 0.0022, 0, 0, false).add(ball(0.0048), 0xe9eedd, DYED, -0.0034, 0.0185, -0.002, 0, 0, false); },
-  pine: (s) => { s.add(tube(0.0009, 0.0007, 0.006, 5), 0x5a4632, PLAIN, 0, 0.003, 0); for (const [r, y, h] of [[0.0072, 0.009, 0.01], [0.0056, 0.0145, 0.009], [0.0038, 0.0198, 0.0085]]) s.add(new THREE.ConeGeometry(r, h, 7), 0xb8c8b4, DYED, 0, y, 0, 0, 0, false); },
-  palm: (s) => {
-    s.add(tube(0.001, 0.0006, 0.02, 5), 0x8a6b46, PLAIN, 0, 0.01, 0);
-    for (let i = 0; i < 7; i++) { const g = new THREE.PlaneGeometry(0.0028, 0.0105, 1, 3), p = g.attributes.position; for (let j = 0; j < p.count; j++) { const l = p.getY(j) + 0.00525; p.setXYZ(j, p.getX(j) * (1 - l * 60), 0.0202 + l * 0.32 - l * l * 62, l); } g.rotateY((i * 6.2832) / 7); s.add(g, 0xd8e8c8, DYED); }
-  },
   fence: (s) => { for (const y of [0.0018, 0.0036]) s.box(0xcfc2a6, 1, 0.0005, 0.0004, 0, y); for (let i = 0; i <= 8; i++) s.box(0xb9a988, 0.02, 0.0048, 0.0008, i / 8 - 0.5); },
   hedge: (s) => { s.box(0xffffff, 0.013, 0.0042, 0.0036, 0, 0, 0, DYED, 0.86); },
 };
 /** How many of each there may be at once, and what throws a shadow. */
-const MOST: Record<Kind, [number, number]> = { car: [340, 90], truck: [50, 14], man: [260, 70], stall: [60, 24], lamp: [420, 90], bench: [90, 24], crate: [90, 24], tree: [420, 90], pine: [260, 60], palm: [260, 60], fence: [40, 12], hedge: [70, 20] };
-const CASTS = new Set<Kind>(['car', 'truck', 'man', 'stall', 'tree', 'pine', 'palm', 'lamp', 'hedge']);
+const MOST: Record<keyof typeof DRAW, [number, number]> = { car: [340, 90], truck: [50, 14], man: [260, 70], stall: [60, 24], lamp: [420, 90], bench: [90, 24], crate: [90, 24], fence: [40, 12], hedge: [70, 20] };
+const CASTS = new Set<Kind>(['car', 'truck', 'man', 'stall', 'lamp', 'hedge']);
+/** How high a street tree of size 1 is. */
+const HIGH: Record<TreeKind, number> = { tree: 0.027, pine: 0.027, palm: 0.027, acacia: 0.022 };
+const isTree = (k: string): k is TreeKind => (TREES as string[]).includes(k);
 
 const PAINT = [0xe9e8e4, 0xe9e8e4, 0xb9bec4, 0x34383e, 0x34383e, 0x7f2f28, 0x274a6e, 0xc99a2e, 0x2f6b62, 0x8a8f96], CLOTH = [0xd9c39a, 0xe8dcc4, 0x9dc0dc, 0x7fa8c9, 0xcf9a2f, 0xe2b84f, 0xe58468, 0xd8694f, 0x9fae86, 0xb6704f, 0x5b7a9a, 0xf0ebe0];
-const LEAF = [0x3f6230, 0x4d7038, 0x5b7f3e, 0x466b34], TENT = [0xb8432f, 0x2f6f8f, 0xcf8f24, 0x4d7a52, 0x8a3f5c, 0xc9643a];
+const TENT = [0xb8432f, 0x2f6f8f, 0xcf8f24, 0x4d7a52, 0x8a3f5c, 0xc9643a];
 
 /** One material for all of them. `dye`: its own colour and, for people, which skin (w); `act`: how far limbs swing now. */
 function paint() {
@@ -148,17 +147,26 @@ const FROM = 0.3, FULL = 0.17;
 
 export class Life {
   readonly group = new THREE.Group();
-  private mat = paint();
+  private mat = paint(); private leaf = leafage(); private wet: THREE.Material;
   private kinds = {} as Record<Kind, THREE.InstancedMesh>;
   private haunts: Haunt[] = []; private near: Haunt[] = []; private key = '';
   private riders: Rider[] = []; private walkers: Walker[] = [];
   private looked = -1; private stale = true;
+  /** Those whose trees are all up. */ private grown = new Set<Haunt>();
   private readonly light = onTouch();
   /** How near we are: 0 … 1. */
   live = 0;
 
-  constructor() {
-    for (const k of Object.keys(DRAW) as Kind[]) {
+  /** `mirror`: what the water of the towns shows (seaMirror.ts). */
+  constructor(mirror: Record<string, { value: unknown }>) {
+    this.wet = riverMaterial(mirror);
+    const pool = new THREE.Mesh(sheetOf([[[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0, 0, 0]]]), this.wet); pool.receiveShadow = true; pool.raycast = () => {}; this.group.add(pool);
+    for (const k of TREES) for (const d of [0, 1] as const) {
+      const most = this.light ? (d ? 120 : 0) : d ? 900 : 620; if (!most) continue;
+      const g = treeShape(k, d), dye = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); g.setAttribute('dye', dye); g.setAttribute('act', new THREE.InstancedBufferAttribute(new Float32Array(most), 1));
+      const m = new THREE.InstancedMesh(g, this.leaf, most); m.count = 0; m.frustumCulled = false; m.raycast = () => {}; m.receiveShadow = true; m.castShadow = !this.light; this.kinds[(d ? `${k}~` : k) as Kind] = m; this.group.add(m);
+    }
+    for (const k of Object.keys(DRAW) as (keyof typeof DRAW)[]) {
       const s = new Solid(); DRAW[k](s); const g = s.geometry(), most = MOST[k][this.light ? 1 : 0];
       const dye = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), act = new THREE.InstancedBufferAttribute(new Float32Array(most), 1);
       g.setAttribute('dye', dye); g.setAttribute('act', act);
@@ -178,11 +186,16 @@ export class Life {
 
   /** Those whose small parts are still to be made, a little in every frame, so that no frame waits for them. */
   private coming: Haunt[] = []; private work: Generator<unknown, void> | null = null;
-  private leave(h: Haunt) { for (const m of [h.small, h.shade]) if (m) m.visible = false; }
+  private leave(h: Haunt) { for (const m of [h.small, h.shade, h.water]) if (m) m.visible = false; for (const w of h.wood ?? []) w.visible = true; }
+  /** All towns that have water. */
+  get ports() { return this.haunts.filter((h) => h.life.water); }
+  /** The towns on a river or a bay that are near now, the nearest first. */
+  get waters() { return this.near.filter((h) => h.water?.visible); }
   private *come(h: Haunt) {
     if (!h.small && h.life.small) { const g = yield* h.life.small.make(); h.small = new THREE.Mesh(g, fineMat()); h.small.receiveShadow = true; h.small.raycast = () => {}; h.at.add(h.small); h.small.updateMatrixWorld(true); }
     if (!h.shade && h.life.shapes.length) { const m = yield* shadeOf(h.life); h.shade = new THREE.Mesh(square, m); h.shade.scale.set(h.life.room, 1, h.life.room); h.shade.position.y = h.life.s === 1.9 ? 0.0045 : FLOOR; h.shade.renderOrder = 2; h.shade.raycast = () => {}; h.at.add(h.shade); h.shade.updateMatrixWorld(true); }
-    const here = this.near.includes(h); for (const m of [h.small, h.shade]) if (m) m.visible = here;
+    if (!h.water && h.life.water) { h.water = new THREE.Mesh(sheetOf(h.life.water), this.wet); h.water.receiveShadow = true; h.water.raycast = () => {}; h.water.renderOrder = 1; h.at.add(h.water); h.water.updateMatrixWorld(true); }
+    const here = this.near.includes(h); for (const m of [h.small, h.shade, h.water]) if (m) m.visible = here;
   }
 
   /** Every frame. `dist`: how far the eye is from the middle of the earth; `on`: the spot on the ground it looks at. */
@@ -192,6 +205,8 @@ export class Life {
     if (!this.live) { if (was) { for (const o of this.near) this.leave(o); this.near = []; this.coming = []; this.key = ''; } return; }
     if (this.stale || time - this.looked > 0.3 || !was) { this.stale = false; this.looked = time; this.choose(on, h); }
     for (const till = performance.now() + (this.light ? 2.5 : 3); performance.now() < till;) { if (!this.work) { const next = this.coming.shift(); if (!next) break; this.work = this.come(next); } if (this.work.next().done) this.work = null; }
+    // the trees of its model make way for real ones while nobody can tell them apart
+    for (const o of this.near) for (const w of o.wood ?? []) w.visible = !this.grown.has(o) || this.live < 0.5;
     for (const o of this.near) if (o.shade) (o.shade.material as THREE.MeshBasicMaterial).opacity = 0.5 * this.live;
     this.move(time);
   }
@@ -214,11 +229,15 @@ export class Life {
   /** Puts everything that stands still in its place, and tells everybody where to go. */
   private people(l: Haunt[]) {
     for (const k of Object.keys(this.kinds) as Kind[]) this.kinds[k].count = 0;
-    this.riders = []; this.walkers = [];
-    for (const { at, life, faces } of l) {
+    this.riders = []; this.walkers = []; this.grown.clear();
+    for (const [no, haunt] of l.entries()) {
+      const { at, life, faces } = haunt;
       const base = at.matrixWorld, r = rng(Math.round(life.room * 9973) + life.props.length * 31 + (at.id % 7)), any = <T,>(a: T[]) => a[Math.floor(r() * a.length)], face = () => faces[Math.floor(r() * 4)] ?? 2;
       const stand = (p: Prop, k: Kind, dye: number) => this.put(k, local.compose(where.set(p.x, p.y, p.z), turn.setFromAxisAngle(UP, p.ry), size.set(p.l ?? p.s, p.s, p.s)).premultiply(base), dye);
-      for (const p of life.props) stand(p, p.kind, p.kind === 'car' ? any(PAINT) : p.kind === 'stall' ? any(TENT) : any(LEAF));
+      const tree = (p: Prop, high: number) => { const k = p.kind as TreeKind, r2 = r(), c = LEAVES[k][Math.floor(r2 * 97) % LEAVES[k].length]; let to: Kind = no < 3 && !this.light ? k : `${k}~`; if (this.kinds[to].count >= this.kinds[to].instanceMatrix.count) to = `${k}~`; this.put(to, local.compose(where.set(p.x, p.y, p.z), turn.setFromAxisAngle(UP, p.ry * 7 + r2 * 6), size.set(high * (0.94 + r2 * 0.2), high, high * (0.94 + r2 * 0.2))).premultiply(base), c); };
+      // the trees of its model, if all of them find room (phones keep the plain ones)
+      if (life.grove?.length && !this.light) { haunt.wood ??= woodOf(at); const room = (k: Kind) => this.kinds[k].instanceMatrix.count - this.kinds[k].count; if (TREES.every((k) => life.grove!.filter((p) => p.kind === k).length <= room(`${k}~`))) { this.grown.add(haunt); for (const p of life.grove) tree(p, p.s); } }
+      for (const p of life.props) if (isTree(p.kind)) tree(p, p.s * HIGH[p.kind]); else stand(p, p.kind, p.kind === 'car' ? any(PAINT) : p.kind === 'stall' ? any(TENT) : p.kind === 'hedge' ? any(LEAVES.pine) : 0xffffff);
       // traffic: on the right, each lane at a pace of its own
       life.roads.forEach((road, q) => {
         const way = wayOf(road), yard = life.s !== 1, gap = (yard ? 0.75 : this.light ? 0.3 : 0.13) / (life.traffic ?? 1);
@@ -278,8 +297,9 @@ export class Life {
     for (const k of ['car', 'truck'] as const) this.kinds[k].instanceMatrix.needsUpdate = true;
   }
 
-  dispose() { for (const m of Object.values(this.kinds)) { m.geometry.dispose(); m.dispose(); } this.mat.dispose(); }
+  dispose() { for (const m of Object.values(this.kinds)) { m.geometry.dispose(); m.dispose(); } this.mat.dispose(); this.leaf.dispose(); this.wet.dispose(); for (const h of this.haunts) h.water?.geometry.dispose(); }
 }
+const woodOf = (o: THREE.Object3D) => { const l: THREE.Object3D[] = []; o.traverse((c) => { if (c.userData.wood) l.push(c); }); return l; };
 const UP = new THREE.Vector3(0, 1, 0), where = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Quaternion(), lean = new THREE.Euler(), local = new THREE.Matrix4(), tint = new THREE.Color();
 /** From one heading to another the short way round. */
 const swing = (a: number, b: number, u: number) => { const d = ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI; return a + d * u * u * (3 - 2 * u); };

@@ -15,7 +15,7 @@ export type Win = 0 | 1 | 2 | 3 | 4 | Special;
 /** How large one pane, cell or stripe of a special surface is, across and up. */
 const PIECE: Record<Special, [number, number]> = { glass: [0.022, 0.03], solar: [0.016, 0.016], metal: [1, 1], hazard: [0.014, 0.014], lamp: [1, 1], beacon: [1, 1] };
 /** Small things that are the same everywhere and are drawn together, many at a time (life.ts). */
-export type PropKind = 'lamp' | 'tree' | 'pine' | 'palm' | 'car' | 'stall' | 'bench' | 'crate' | 'fence' | 'hedge';
+export type PropKind = 'lamp' | 'tree' | 'pine' | 'palm' | 'acacia' | 'car' | 'stall' | 'bench' | 'crate' | 'fence' | 'hedge';
 export interface Prop { kind: PropKind; x: number; y: number; z: number; ry: number; s: number; /** its length, if that varies */ l?: number }
 /** Where people gather: a place of radius `r`, and the spots there where one stops to look (and which way). */
 export interface Crowd { x: number; z: number; r: number; n: number; at: { x: number; z: number; ry: number }[] }
@@ -32,26 +32,35 @@ const METAL = new Set([0xaab4bf, 0x7d8894, 0xe6bb4a, 0xb8c0c8, 0xc3c9d2, 0xaab3b
 export interface Small { shape: THREE.BufferGeometry | null; make: () => Generator<unknown, THREE.BufferGeometry> }
 /** What a site has to show from near by: small parts (made when first seen), the shapes that cast shade round their feet, and what moves there. */
 export interface Road { p: V3[]; open: boolean }
-export interface Lively { small: Small | null; shapes: THREE.BufferGeometry[]; room: number; /** first the one that runs round it, if any, then streets from end to end */ roads: Road[]; props: Prop[]; crowds: Crowd[]; /** how large people and cars are drawn here */ s: number; /** share of the usual traffic (1 if not given) */ traffic?: number }
+export interface Lively { small: Small | null; /** its trees: they stand in for the plain ones of the model near by */ grove?: Prop[]; /** the surface of its river or bay */ water?: Sheet | null; shapes: THREE.BufferGeometry[]; room: number; /** first the one that runs round it, if any, then streets from end to end */ roads: Road[]; props: Prop[]; crowds: Crowd[]; /** how large people and cars are drawn here */ s: number; /** share of the usual traffic (1 if not given) */ traffic?: number }
+/** Water between two banks: pairs of points across from each other, one after the other. */
+export type Sheet = [V3, V3][];
+/** A block with windows: how large, what kind of wall and its colour. */
+export interface Block { m: Frame; w: number; h: number; d: number; win: number; hex: number }
 export interface Frame { x: number; y: number; z: number; c: number; s: number; k: number }
-class Buf { pos: number[] = []; nor: number[] = []; col: number[] = []; uv: number[] = []; wild: boolean[] = []; }
+export class Buf { pos: number[] = []; nor: number[] = []; col: number[] = []; uv: number[] = []; wild: boolean[] = []; }
 
 export class CityKit {
   body = new Buf(); own = new Buf();
   /** What comes into sight only from near by. */
   close = new Buf();
+  /** Trees as plain solids, for a distance; and where each of them stands. */
+  wood = new Buf(); grove: Prop[] = [];
+  water: Sheet | null = null;
   props: Prop[] = []; crowds: Crowd[] = [];
   /** Size of people and cars; how far out a service road runs round the site, as a part of its radius (0: none). */
   folk = 1.45; tour = 0;
   private to = this.body;
   /** Every block with windows, in its own frame: what its roof and ground floor get (civic.ts). */
-  blocks: { m: Frame; w: number; h: number; d: number }[] = [];
+  blocks: Block[] = [];
   /** Everything drawn so far; `back` takes away what came after. */
-  mark() { const len = (b: Buf) => b.wild.length; return { b: len(this.body), o: len(this.own), c: len(this.close), blocks: this.blocks.length, props: this.props.length, crowds: this.crowds.length }; }
+  mark() { const len = (b: Buf) => b.wild.length; return { b: len(this.body), o: len(this.own), c: len(this.close), w: len(this.wood), grove: this.grove.length, blocks: this.blocks.length, props: this.props.length, crowds: this.crowds.length }; }
   back(to: ReturnType<CityKit['mark']>) {
-    for (const [b, n] of [[this.body, to.b], [this.own, to.o], [this.close, to.c]] as const) { b.pos.length = b.nor.length = b.col.length = n * 3; b.uv.length = n * 2; b.wild.length = n; }
-    this.blocks.length = to.blocks; this.props.length = to.props; this.crowds.length = to.crowds;
+    for (const [b, n] of [[this.body, to.b], [this.own, to.o], [this.close, to.c], [this.wood, to.w]] as const) { b.pos.length = b.nor.length = b.col.length = n * 3; b.uv.length = n * 2; b.wild.length = n; }
+    this.grove.length = to.grove; this.blocks.length = to.blocks; this.props.length = to.props; this.crowds.length = to.crowds;
   }
+  /** Everything in paint, its trees last. */
+  all() { const a = new Buf(), b = this.body, w = this.wood; for (const k of ['pos', 'nor', 'col', 'uv'] as const) a[k] = b[k].concat(w[k]); a.wild = b.wild.concat(w.wild); return a; }
   /** How high the body reaches from that mark on. */
   height(from: number) { let y = 0; for (let i = from * 3 + 1; i < this.body.pos.length; i += 3) y = Math.max(y, this.body.pos[i]); return y; }
   /** Smoke and fire have been over it. */
@@ -93,7 +102,7 @@ export class CityKit {
     const m = this.m, b = this.to, y = m.y + p[1] * m.k;
     b.pos.push(m.x + (p[0] * m.c + p[2] * m.s) * m.k, y, m.z + (-p[0] * m.s + p[2] * m.c) * m.k);
     b.nor.push(n[0] * m.c + n[2] * m.s, n[1], -n[0] * m.s + n[2] * m.c);
-    const shade = b !== this.body || this.dusk < 1e-5 ? 1 : 0.58 + 0.42 * Math.max(0, Math.min(1, y / this.dusk));   // the streets between the houses lie in shadow
+    const shade = (b !== this.body && b !== this.wood) || this.dusk < 1e-5 ? 1 : 0.58 + 0.42 * Math.max(0, Math.min(1, y / this.dusk));   // the streets between the houses lie in shadow
     b.col.push(c[0] * shade, c[1] * shade, c[2] * shade); b.uv.push(u, w); b.wild.push(this.wild);
   }
   /** A ready-made shape, `s` times its size. */
@@ -127,7 +136,7 @@ export class CityKit {
       const lo: V3[] = [[-a, 0, b], [a, 0, b], [a, 0, -b], [-a, 0, -b]], hi: V3[] = [[-A, h, B], [A, h, B], [A, h, -B], [-A, h, -B]];
       for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face(hex, [lo[i], lo[j], hi[j], hi[i]], this.pane(win, i % 2 ? d : w, h)); }
       if (A > 0.001) this.face(o.roof ?? hex, hi, typeof win === 'string' && win !== 'glass' && !o.roof ? this.pane(win, w, d) : undefined);
-      if (win && typeof win === 'number' && !o.t) this.blocks.push({ m: this.m, w, h, d });
+      if (win && typeof win === 'number' && !o.t) this.blocks.push({ m: this.m, w, h, d, win, hex });
     }, o.ry ?? 0, 1, y);
   }
   /** Turned shape from [radius, height] pairs; round when n is large. */
@@ -215,7 +224,9 @@ export class CityKit {
     this.dusk = was; return this;
   }
   tree(kind: 'round' | 'pine' | 'palm' | 'acacia', x: number, z: number, s = 1) {
-    return this.at(x, z, () => {
+    const was = this.to; if (was === this.body) this.to = this.wood;
+    this.at(x, z, () => {
+      if (was === this.body) { const m = this.m; this.grove.push({ kind: kind === 'round' ? 'tree' : kind, x: m.x, y: m.y, z: m.z, ry: (x * 917 + z * 1371) % 6.28, s: (HIGH[kind] * m.k) }); }
       if (kind === 'pine') this.lathe(0x2c4a30, [[0.02, 0.006], [0.013, 0.032], [0.016, 0.03], [0.008, 0.054], [0.01, 0.052], [0, 0.076]], 7);
       else if (kind === 'round') { const c = this.rnd() < 0.5 ? 0x3f6230 : 0x4d7038; this.box(0x5a4632, 0.004, 0.016, 0.004); this.lathe(c, [[0.006, 0.01], [0.02, 0.02], [0.022, 0.032], [0.012, 0.045], [0, 0.049]], 7, 0, 0, 0, 0, { flat: false }); this.ball(c, 0.012, 0.012, 0.03, 0.008, 6); }
       else if (kind === 'acacia') { this.box(0x6b5136, 0.006, 0.035, 0.006); this.lathe(0x6d8f3c, [[0.03, 0.034], [0.024, 0.044], [0, 0.048]], 6); }
@@ -224,12 +235,16 @@ export class CityKit {
         for (let i = 0; i < 5; i++) { const a = i * 1.2566 + this.rnd(), c = Math.cos(a), q = Math.sin(a), l = 0.034; this.face(0x4d9440, [[0, 0.063, 0], [c * l - q * 0.009, 0.05, q * l + c * 0.009], [c * l + q * 0.009, 0.05, q * l - c * 0.009]]).face(0x3c7a34, [[0, 0.063, 0], [c * l + q * 0.009, 0.05, q * l - c * 0.009], [c * l - q * 0.009, 0.05, q * l + c * 0.009]]); }
       }
     }, 0, s);
+    this.to = was; return this;
   }
   flag(x: number, y: number, z: number, s = 1) {
     this.box(0xdfe4ea, 0.005 * s, 0.09 * s, 0.005 * s, x, y, z);
     return this.mine(() => { this.box(0xffffff, 0.05 * s, 0.03 * s, 0.005 * s, x + 0.027 * s, y + 0.058 * s, z); });
   }
 }
+
+/** How high a tree of the kit is. */
+const HIGH = { round: 0.055, pine: 0.078, palm: 0.074, acacia: 0.05 };
 
 /** What a face is made of, told from its colour (linear), the way it looks and its windows; and how many squares of that
  *  surface go to one unit. */
@@ -248,6 +263,11 @@ function madeOf(r: number, g: number, b: number, ny: number, win: number, wild: 
   return b >= r ? ['ribbed', 9] : ['ashlar', 11];
 }
 export const geometryOf = (b: Buf) => atOnce(shaped(b));
+/** Two shapes out of one: what comes before corner `n`, and the rest (null if there is none). They share their corners on the graphics card. */
+export function parted(g: THREE.BufferGeometry, n: number): [THREE.BufferGeometry, THREE.BufferGeometry | null] {
+  const all = g.attributes.position.count, part = (from: number, count: number) => { const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) o.setAttribute(k, a); o.boundingSphere = g.boundingSphere; o.setDrawRange(from, count); return o; };
+  return [part(0, n), n < all ? part(n, all - n) : null];
+}
 /** The same in steps. */
 export function* shaped(b: Buf): Generator<unknown, THREE.BufferGeometry> {
   const g = new THREE.BufferGeometry();
@@ -272,11 +292,15 @@ function* skinned(b: { pos: ArrayLike<number>; col: ArrayLike<number>; uv: Array
   return skin;
 }
 /** Folds small parts up tightly; their geometry is made when it is first wanted. */
-export function folded(b: Buf): Small | null {
-  if (!b.pos.length) return null;
-  const f = { pos: new Float32Array(b.pos), nor: Int8Array.from(b.nor, (x) => Math.round(x * 127)), col: Uint16Array.from(b.col, (x) => Math.round(Math.min(1, x) * 65535)), uv: new Float32Array(b.uv), wild: Uint8Array.from(b.wild, Number) };
+/** `late`: more of them, worked out only then. */
+export function folded(b: Buf, late?: () => Buf): Small | null {
+  if (!b.pos.length && !late) return null;
+  const fold = (b: Buf) => ({ pos: new Float32Array(b.pos), nor: Int8Array.from(b.nor, (x) => Math.round(x * 127)), col: Uint16Array.from(b.col, (x) => Math.round(Math.min(1, x) * 65535)), uv: new Float32Array(b.uv), wild: Uint8Array.from(b.wild, Number) });
+  const kept = fold(b);
   const small: Small = { shape: null, *make() {
     if (small.shape) return small.shape;
+    let f = kept;
+    if (late) { const m = fold(late()); yield; const join = <T extends Float32Array | Int8Array | Uint16Array | Uint8Array>(a: T, b: T): T => { const o = new (a.constructor as new (n: number) => T)(a.length + b.length); o.set(a); o.set(b, a.length); return o; }; f = { pos: join(f.pos, m.pos), nor: join(f.nor, m.nor), col: join(f.col, m.col), uv: join(f.uv, m.uv), wild: join(f.wild, m.wild) }; yield; }
     const skin = yield* skinned(f, 1 / 65535), g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(f.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(f.nor, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(f.col, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(f.uv, 2)); g.setAttribute('skin', new THREE.BufferAttribute(skin, 4));
     g.computeBoundingSphere(); return (small.shape = g);

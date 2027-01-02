@@ -5,7 +5,7 @@ import { armour } from './finish';
 import { facesOf, folkOf, SKINS } from '../../shared/people';
 import { lampColor } from './marks';
 import { atOnce } from './steps';
-import { CityKit, cityMats, folded, geometryOf, type Lively } from './cities/kit';
+import { CityKit, cityMats, folded, geometryOf, parted, type Lively } from './cities/kit';
 import { pave, round } from './cities/streets';
 
 /** The paints. */
@@ -16,7 +16,7 @@ export const C = {
   grass: 0x86ab57, meadow: 0x9cb56b, leaf: 0x6f9f47, wheat: 0xe0bf5c, olive: 0x8d9565, moss: 0x6f7a4e, tar: 0x565c63,
 } as const;
 
-type Shape = { body: THREE.BufferGeometry | null; own: THREE.BufferGeometry | null; room: number; ground: number; life: Lively };
+type Shape = { body: THREE.BufferGeometry | null; wood: THREE.BufferGeometry | null; own: THREE.BufferGeometry | null; room: number; ground: number; life: Lively };
 const shapes = new Map<string, Shape>();
 /** A piece drawn with the modelling kit, its shape kept under `id`: one mesh in paint, one in the owner's colour. */
 export function piece(id: string, color: string, draw: (k: CityKit) => void) {
@@ -24,12 +24,14 @@ export function piece(id: string, color: string, draw: (k: CityKit) => void) {
   if (!s) {
     const k = new CityKit(); draw(k);
     const tour = k.tour ? round(k) : null; if (tour) pave(k, tour, 0.0112, k.folk);
-    s = { body: k.body.pos.length ? geometryOf(k.body) : null, own: k.own.pos.length ? geometryOf(k.own) : null, room: k.room, ground: k.ground, life: { small: folded(k.close), shapes: [], room: k.room, roads: tour ? [{ p: tour, open: false }] : [], props: k.props, crowds: k.crowds, s: k.folk } };
-    s.life.shapes = [s.body, s.own].filter((g) => g !== null);
+    const n = k.body.wild.length, whole = n + k.wood.wild.length ? geometryOf(k.all()) : null, [body, wood] = whole ? parted(whole, n) : [null, null];
+    s = { body, wood, own: k.own.pos.length ? geometryOf(k.own) : null, room: k.room, ground: k.ground, life: { small: folded(k.close), grove: k.grove, shapes: [], room: k.room, roads: tour ? [{ p: tour, open: false }] : [], props: k.props, crowds: k.crowds, s: k.folk } };
+    s.life.shapes = [whole, s.own].filter((g) => g !== null);
     shapes.set(id, s);
   }
   const g = new THREE.Group(), [body, own] = cityMats(color);
-  for (const m of [s.body && new THREE.Mesh(s.body, body), s.own && new THREE.Mesh(s.own, own)]) if (m) { m.castShadow = m.receiveShadow = true; g.add(m); }
+  const wood = s.wood && new THREE.Mesh(s.wood, body); if (wood) wood.userData.wood = true;
+  for (const m of [s.body && new THREE.Mesh(s.body, body), wood, s.own && new THREE.Mesh(s.own, own)]) if (m) { m.castShadow = m.receiveShadow = true; g.add(m); }
   g.userData.room = s.room; g.userData.ground = s.ground;
   if (s.room) g.userData.life = s.life;
   return g;

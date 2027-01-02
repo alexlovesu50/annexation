@@ -28,7 +28,7 @@ export function pave(k: CityKit, p: V3[], up: number, w = 1, open = false) {
 }
 /** A service road round a site, clear of all that stands there. */
 export function round(k: CityKit): V3[] | null {
-  const R = k.room, n = 80, on = prints(k.body.pos, R, n, 0.0116, 0.07), cell = (2 * R) / n, need = (HALF * k.folk - ROOM) / cell + 1, m = Math.ceil(need), at = (v: number) => Math.floor((v + R) / cell);
+  const R = k.room, n = 80, on = prints(k.all().pos, R, n, 0.0116, 0.07), cell = (2 * R) / n, need = (HALF * k.folk - ROOM) / cell + 1, m = Math.ceil(need), at = (v: number) => Math.floor((v + R) / cell);
   const wet = (x: number, z: number) => { const i = at(x), j = at(z); for (let b = -m; b <= m; b++) for (let a = -m; a <= m; a++) if (a * a + b * b <= need * need && on[(j + b) * n + i + a]) return true; return false; };
   const way = streets(R, k.props.map((q) => ({ x: q.x, z: q.z, r: (q.kind === 'car' ? 0.009 : 0.005) * q.s })), wet, true).round(R * k.tour);
   return way && way.map(([x, z]): V3 => [x, 0, z]);

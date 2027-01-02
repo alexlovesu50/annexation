@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { noise } from './ground';
 import { SKIN_GLSL, skins } from './skins';
+import { SKINS } from './skinBake';
 import { lit } from './glow';
 import { onTouch } from './pace';
 
@@ -26,6 +27,10 @@ const FINE = onTouch() ? '' : ' + (worn(21.0, 1.0).xy - 0.5) * (0.35 + 0.35 * vS
 const vertex = (s: string, more = '') => s.replace('#include <common>', `#include <common>\nattribute vec4 skin; varying vec3 vSkin; varying vec3 vAt; varying vec3 vWay;${more ? '\nattribute vec2 surf; varying vec2 vSurf2; attribute vec4 band; varying vec4 vBand;' : ''}`)
   .replace('#include <begin_vertex>', `#include <begin_vertex>\nvAt = position; vWay = normal; vSkin = vec3(skin.xy, mod(skin.z, 32.0));${more}`);
 
+/** How rough the surfaces of buildings are, as measured on the real thing: plaster and brick scatter the light, glazed
+ *  tiles and paint throw some of it back, sheet metal more. What is not named is like plaster. */
+const ROUGH: Partial<Record<(typeof SKINS)[number], number>> = { paint: 0.56, plate: 0.42, ribbed: 0.5, tile: 0.58, brick: 0.9, ashlar: 0.8, concrete: 0.84, pave: 0.74, soil: 0.97, rock: 0.88, leaf: 0.72, grass: 0.9, sand: 0.95, snow: 0.55 };
+const ROUGH_GLSL = `const float ROUGH[${SKINS.length}] = float[${SKINS.length}](${SKINS.map((s) => (ROUGH[s] ?? 0.78).toFixed(2)).join(', ')});`;
 /** Besides its wall patterns a building has surfaces that are worked out as they are drawn. Which one stands in `uv`:
  *  64 × its number, and from there where on it, in panes, cells or stripes. */
 export const SPECIAL = { glass: 1, solar: 2, metal: 3, hazard: 4, lamp: 5, beacon: 6 } as const;
@@ -51,7 +56,7 @@ export function masonry(m: THREE.MeshStandardMaterial, own = false, fine = false
     s.uniforms.grain = { value: grainMap() }; s.uniforms.skins = { value: skins() };
     s.vertexShader = vertex(s.vertexShader);
     if (!own) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSeed;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeed = floor(fract(dot(modelMatrix[3].xyz, vec3(917.0, 1371.0, 733.0))) * 61.0);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD + (own ? '' : ROOMS))
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD + ROUGH_GLSL + (own ? '' : ROOMS))
       .replace('#include <map_fragment>', own ? '#include <map_fragment>' : `
         float kind = floor(vMapUv.x / 64.0 + 0.001); vec2 on = kind > 0.5 ? vec2(vMapUv.x - kind * 64.0, vMapUv.y) : vMapUv * vec2(32.0, 64.0), cell = floor(on), in1 = on - cell, wide = fwidth(on);
         vec4 sampledDiffuseColor = texture2D(map, kind > 0.5 ? vec2(0.004, 0.002) : vMapUv); diffuseColor *= sampledDiffuseColor;
@@ -68,14 +73,18 @@ export function masonry(m: THREE.MeshStandardMaterial, own = false, fine = false
         diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, ${own ? '0.82' : '0.72'});
         float soil = 0.5 + 0.5 * n1.z + 0.1 + 0.3 * (n2.z - 0.5) * step(abs(vWay.y), 0.6);
         diffuseColor.rgb *= mix(${own ? '0.72' : '0.7'} * mix(0.62, 1.22, clamp(soil, 0.0, 1.0)) * (1.0 + (sk.z - 0.502) * 1.5), 0.5, pane);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(0.76 + 0.3 * (n1.z - 0.4) + (sk.w - 0.502) * 0.8, 0.2, 1.0), 0.14, pane);' + (own ? '' : '\nif (kind > 2.5 && kind < 3.5) roughnessFactor = clamp(0.3 + 0.35 * (n1.z - 0.4) + (sk.w - 0.502) * 0.4, 0.16, 0.7);'))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(ROUGH[int(vSkin.z + 0.5)] + 0.3 * (n1.z - 0.4) + (sk.w - 0.502) * 0.8, 0.2, 1.0), 0.09, pane);' + (own ? '' : '\nif (kind > 2.5 && kind < 3.5) roughnessFactor = clamp(0.3 + 0.35 * (n1.z - 0.4) + (sk.w - 0.502) * 0.4, 0.16, 0.7);'))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = leaned(normal, -vViewPosition, dFdx(vSkin.xy), dFdy(vSkin.xy), (sk.xy - 0.502) * 2.0 * (1.0 - pane));' + (own ? '' : `
+// no two panes hang quite alike: each shows another piece of the sky
+if (kind < 1.5) normal = normalize(normal + (vec3(chance(cell + vSeed), chance(cell + 17.0), chance(cell + 41.0)) - 0.5) * 0.075 * pane * (1.0 - smoothstep(0.3, 0.9, max(wide.x, wide.y))));
 // panels follow the sun, a little unevenly
 if (kind > 1.5 && kind < 2.5) normal = normalize(normal + vec3(sin(clock * 0.11 + vSeed + cell.y * 0.7), cos(clock * 0.09 + cell.x * 0.5), 0.0) * 0.045);`) + CALM)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.55, pane);' + (own ? '' : '\nif (kind > 2.5 && kind < 3.5) metalnessFactor = 0.82;'));
     if (!own) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (kind > 4.5) totalEmissiveRadiance = diffuseColor.rgb * (kind < 5.5 ? 0.35 + 1.5 * live : 0.3 + 2.2 * live * pow(0.5 + 0.5 * sin(clock * 1.9 + vSeed), 3.0));
       else totalEmissiveRadiance = mix(kind < 0.5 ? totalEmissiveRadiance : vec3(0.05, 0.034, 0.016) * step(kind, 1.5) * pane, kind < 1.5 && pane > 0.02 && live > 0.0 ? room(cell, in1) * pane * 0.85 : vec3(0.0), live);`);
+    // joints and hollows get less of the sky's light
+    s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat hollow = mix(clamp(1.0 + (sk.z - 0.502) * 2.6, 0.35, 1.0), 1.0, pane); reflectedLight.indirectDiffuse *= hollow; reflectedLight.indirectSpecular *= hollow * hollow;');
     if (fine) s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= live) discard;');
     lit(m, s);
   };

@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { coarser } from '../coarse';
 import { atOnce } from '../steps';
 import { onTouch } from '../pace';
-import { CityKit, cityMats, folded, geometryOf, rng, shaped, type Lively, type V3 } from './kit';
-import { CIVIC, dress, market } from './civic';
+import { CityKit, cityMats, folded, geometryOf, parted, rng, shaped, type Lively, type Sheet, type V3 } from './kit';
+import { CIVIC, dress, market, relief } from './civic';
 import { pave, streets } from './streets';
 import { camp, craters, fateOf, garden, heap, jib, mast, ruin, site } from './ruins';
 import type { TownScar } from '../../../shared/engine/scars';
@@ -21,6 +21,8 @@ export const cityRoom = (n: number) => cityRadius(step(n)) * 1.16;
 const VARIANTS = 3;
 /** How much wider than a lane the great streets are. */
 const AVENUE = 0.024;
+/** The height of the water near by, just above the painted one that is seen from afar. */
+export const LEVEL = 0.0121;
 /** Where bridges cross a river, in radii of the town. */
 const BRIDGES = [-0.45, 0.12, 0.62];
 const step = (n: number) => (n <= 6 ? n : n <= 8 ? 8 : n <= 10 ? 10 : 12);
@@ -37,9 +39,11 @@ function* cityWork(id: StyleId, n: number, capital: boolean, variant: number, sc
   const river = (x: number) => R * 0.44 + Math.sin(x * 7 + variant) * 0.022;
   if (st.water === 'river') {
     const m = 10; for (let i = 0; i < m; i++) { const a = -R * 0.98 + (i * 1.96 * R) / m, b = a + (1.96 * R) / m, wide = (x: number) => 0.0008 + 0.026 * Math.sqrt(Math.max(0, 1 - (x / (R * 0.98)) ** 6)), w = wide(a), v = wide(b); const e = (x: number) => Math.min(1, Math.sqrt(Math.max(0, 1 - (x / (R * 1.13)) ** 2))) > 0.35; if (e((a + b) / 2)) k.face(WATER, [[a, 0.0115, river(a) + w], [b, 0.0115, river(b) + v], [b, 0.0115, river(b) - v], [a, 0.0115, river(a) - w]]); }
+    const sheet: Sheet = [], E = R * 0.99; for (let i = 0; i <= 28; i++) { const x = -E + (i * 2 * E) / 28, w = Math.max(0.0004, 0.0008 + 0.026 * Math.sqrt(Math.max(0, 1 - (x / (R * 0.98)) ** 6))); sheet.push([[x, LEVEL, river(x) - w], [x, LEVEL, river(x) + w]]); } k.water = sheet;
     for (const x of BRIDGES) { const X = x * R; k.box(0xc9c4b6, 0.026, 0.006, 0.084, X, 0.0145, river(X)); for (const s of [-1, 1]) k.box(0xdad5c6, 0.0016, 0.004, 0.084, X + s * 0.0122, 0.0205, river(X)); for (const z of [-0.014, 0.014]) k.box(0x9b968a, 0.022, 0.0145, 0.006, X, 0, river(X) + z); }
   } else if (st.water === 'bay') {
     const E = R * 1.13, z0 = R * 0.8, a0 = Math.asin(z0 / E), pts: [number, number, number][] = []; for (let i = 0; i <= 10; i++) { const a = Math.PI - a0 - ((Math.PI - 2 * a0) * i) / 10; pts.push([Math.cos(a) * E, 0.0115, Math.sin(a) * E]); }
+    k.water = Array.from({ length: 29 }, (_, i) => { const x = Math.cos(a0) * E * (i / 14 - 1) * 0.998; return [[x, LEVEL, z0], [x, LEVEL, Math.max(z0, Math.sqrt(Math.max(0, E * E - x * x)))]] as [V3, V3]; });
     k.face(WATER, pts); k.box(0xb8b3a6, Math.sqrt(E * E - z0 * z0) * 1.9, 0.006, 0.01, 0, 0.008, z0);
     for (const x of [-0.42, 0.18]) k.box(0xa39c8c, 0.012, 0.004, 0.05, x * R, 0.0115, z0 + 0.026);
     k.at(R * 0.12, R * 0.98, () => { k.box(0xf4f4f0, 0.034, 0.006, 0.011, 0, 0.012); k.box(0xe9e9e4, 0.014, 0.007, 0.008, -0.004, 0.018); }, 0.4);
@@ -117,8 +121,8 @@ function* cityWork(id: StyleId, n: number, capital: boolean, variant: number, sc
   // a crane over each of the tallest new houses, clear of one another
   for (const [x, y, z] of tall.sort((a, b) => b[1] - a[1])) { if (cranes.length > 1 || cranes.some((c) => Math.hypot(c[0] - x, c[2] - z) < 0.17)) continue; const h = y + 0.075; k.at(x - 0.031, z - 0.028, () => mast(k, h), 0, 1, 0.0115); cranes.push([x - 0.031, h + 0.0155, z - 0.028]); }
   // trees along the edge of the town
-  const wood = Math.round((st.trees ?? 0) * (10 + 14 * grow));
-  if (st.tree) for (let i = 0; i < wood; i++) { const a = i * 2.4 + 0.7, d = Math.max(R + 0.05, R * (1.05 + r() * 0.08)), x = Math.sin(a) * d, z = Math.cos(a) * d; if (!inWater(x, z, 0.012) && !free.some((f) => Math.hypot(f.x - x, f.z - z) < f.r * 0.8)) k.tree(st.tree, x, z, 0.62 + r() * 0.42); }
+  const edge = Math.round((st.trees ?? 0) * (10 + 14 * grow));
+  if (st.tree) for (let i = 0; i < edge; i++) { const a = i * 2.4 + 0.7, d = Math.max(R + 0.05, R * (1.05 + r() * 0.08)), x = Math.sin(a) * d, z = Math.cos(a) * d; if (!inWater(x, z, 0.012) && !free.some((f) => Math.hypot(f.x - x, f.z - z) < f.r * 0.8)) k.tree(st.tree, x, z, 0.62 + r() * 0.42); }
   // streets: once round the town, and through the middle of it
   yield;
   const find = streets(Math.max(R * 1.16, R + 0.05), built, (x, z) => inWater(x, z, 0.004) && !(st.water === 'river' && BRIDGES.some((b) => Math.abs(x - b * R) < 0.0085)));
@@ -133,14 +137,15 @@ function* cityWork(id: StyleId, n: number, capital: boolean, variant: number, sc
     if (o === 0 && st.tree) for (let i = 3; i < m; i += 5) { const [u, v, x, z, y] = side[i], out = u * x + v * z > 0 ? 1 : -1; if (y < 0.0125 && !inWater(x + u * out * 0.021, z + v * out * 0.021, 0.008)) k.prop(st.tree === 'pine' || st.tree === 'palm' ? st.tree : 'tree', x + u * out * 0.021, z + v * out * 0.021, i, 1.3); }
   }
   yield; dress(k); yield;
-  return { body: yield* shaped(k.body), own: yield* shaped(k.own), close: folded(k.close), triangles: (k.body.pos.length + k.own.pos.length) / 9, small: k.close.pos.length / 9, roads: road, props: k.props, crowds: k.crowds, r: R, cranes, plumes: plumes.filter((_, i) => i % Math.max(1, Math.ceil(plumes.length / 6)) === 0) };
+  const whole = yield* shaped(k.all()), [body, wood] = parted(whole, k.body.wild.length), blocks = k.blocks;
+  return { whole, body, wood, grove: k.grove, water: k.water, own: yield* shaped(k.own), close: folded(k.close, () => relief(blocks, onTouch())), triangles: (whole.attributes.position.array.length + k.own.pos.length) / 9, small: k.close.pos.length / 9, roads: road, props: k.props, crowds: k.crowds, r: R, cranes, plumes: plumes.filter((_, i) => i % Math.max(1, Math.ceil(plumes.length / 6)) === 0) };
 }
 
 /** Shapes of scarred towns: each is seen for a turn or two only, and given back once no town looks like that any more. */
 const inUse = new Set<string>(); let arms: THREE.BufferGeometry | null = null;
 const draw = (f: (k: CityKit) => void) => { const k = new CityKit(rng(3)); k.dusk = 1e-6; f(k); return k.body; };
 export function forgetScars() {
-  for (const [key, s] of shapes) if (key.split('|').length > 4 && !inUse.has(key)) { for (const g of [s.body, s.own, ...s.far, s.close?.shape]) g?.dispose(); shapes.delete(key); }
+  for (const [key, s] of shapes) if (key.split('|').length > 4 && !inUse.has(key)) { for (const g of [s.whole, s.body, s.wood, s.own, ...s.far, s.close?.shape]) g?.dispose(); shapes.delete(key); }
   inUse.clear();
 }
 const shapes = new Map<string, ReturnType<typeof buildCity> & { far: [THREE.BufferGeometry, THREE.BufferGeometry] }>();
@@ -149,12 +154,14 @@ const FAR = onTouch() ? 0.6 : 1.1;
 export function* cityModel(style: StyleId, n: number, color: string, capital: boolean, seed: number, scar: TownScar | null = null, anim?: Animated) {
   const m = step(n), v = seed % VARIANTS, key = `${style}|${m}|${capital ? 1 : 0}|${v}` + (scar ? `|${scar.ruin}${scar.mood}` : '');
   let s = shapes.get(key);
-  if (!s) { const b = yield* cityWork(style, m, capital, v, scar); s = { ...b, far: [yield* coarser(b.body, 46), yield* coarser(b.own, 46)] }; shapes.set(key, s); }
+  if (!s) { const b = yield* cityWork(style, m, capital, v, scar); s = { ...b, far: [yield* coarser(b.whole, 46), yield* coarser(b.own, 46)] }; shapes.set(key, s); }
   if (scar) inUse.add(key);
   const g = new THREE.Group(), [body, own] = cityMats(color);
   const near = new THREE.Group(), far = new THREE.Group(), lod = new THREE.LOD();
-  near.add(new THREE.Mesh(s.body, body), new THREE.Mesh(s.own, own)); far.add(new THREE.Mesh(s.far[0], body), new THREE.Mesh(s.far[1], own));
-  g.add(lod.addLevel(near), lod.addLevel(far, FAR)); g.userData.ground = STYLES[style].ground; g.userData.life = { small: s.close, shapes: [s.body, s.own], room: cityRadius(m) * 1.16, roads: s.roads, props: s.props, crowds: s.crowds, s: 1, traffic: scar ? (scar.mood === 'build' ? 1 - 0.6 * scar.ruin : 0.12) : 1 } satisfies Lively;
+  const solid = [new THREE.Mesh(s.body, body), new THREE.Mesh(s.own, own)]; if (s.wood) { const w = new THREE.Mesh(s.wood, body); w.userData.wood = true; solid.push(w); }
+  for (const m of solid) { m.userData.solid = true; m.castShadow = m.receiveShadow = true; }
+  near.add(...solid); far.add(new THREE.Mesh(s.far[0], body), new THREE.Mesh(s.far[1], own));
+  g.add(lod.addLevel(near), lod.addLevel(far, FAR)); g.userData.ground = STYLES[style].ground; g.userData.life = { small: s.close, grove: s.grove, water: s.water, shapes: [s.whole, s.own], room: cityRadius(m) * 1.16, roads: s.roads, props: s.props, crowds: s.crowds, s: 1, traffic: scar ? (scar.mood === 'build' ? 1 - 0.6 * scar.ruin : 0.12) : 1 } satisfies Lively;
   if (anim) {
     s.cranes.forEach(([x, y, z], i) => { const arm = new THREE.Mesh((arms ??= geometryOf(draw(jib))), body); arm.position.set(x, y, z); arm.rotation.y = i * 2.3 + 0.6; near.add(arm); anim.swing.push({ obj: arm, from: i * 2.3 + 0.6, ph: i * 1.7 }); });
     if (scar && scar.ruin && scar.mood !== 'build' || scar && scar.ruin > 0.5) s.plumes.forEach(([x, y, z], i) => { const hot = scar!.mood === 'burn'; if (!hot && i % 3) return; const o = new THREE.Object3D(); o.position.set(x, y, z); g.add(o); anim.smoke.push({ obj: o, steam: false, size: hot ? 0.13 : 0.07, rate: hot ? 2 : 0.7, thick: hot ? 0.55 : 0.2, due: Math.random(), far: hot }); });
@@ -169,7 +176,7 @@ export function townPieces(id: StyleId) {
   let t = towns.get(id);
   if (t) return t;
   const st: CityStyle = STYLES[id];
-  const one = (seed: number, draw: (k: CityKit) => void) => { const k = new CityKit(rng(seed)); draw(k); return geometryOf(k.body); };
+  const one = (seed: number, draw: (k: CityKit) => void) => { const k = new CityKit(rng(seed)); draw(k); return geometryOf(k.all()); };
   const row = (kinds: CityStyle['core'], h: (i: number) => number, seed: number) => Array.from({ length: 6 }, (_, i) => { const kind = kinds[i % kinds.length], roofed = kind === 'gable' || kind === 'tiled'; return one(seed + i, (k) => HOUSES[kind](k, h(i), roofed ? st.roofs ?? [0x7a4b3a, 0x5a5450] : st.walls)); });
   t = {
     houses: row(st.edge, () => 0.08, 11), blocks: row(st.core, (i) => 0.12 + ((st.tall + 0.1) * (i % 4)) / 5, 71),

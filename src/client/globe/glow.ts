@@ -15,7 +15,9 @@ export const breath = (seconds: number) => 0.86 + 0.14 * Math.sin(seconds * 1.7)
 /** Make a patched material able to show its light alone. Call it last, on the finished shader. */
 export function lit(m: THREE.Material, s: { fragmentShader: string; uniforms: Record<string, { value: unknown }> }) {
   Object.assign(s.uniforms, shine); m.userData.lit = true;
-  const f = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float glowOnly, lamps, marks, halo, live, clock;'), end = f.lastIndexOf('}');
+  // what shines is known before the lamps and the sun are worked out: that, the dearest part, is left out then
+  const f = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float glowOnly, lamps, marks, halo, live, clock;')
+    .replace(/#include <lights_(physical|lambert)_fragment>/, 'if (glowOnly > 0.5) { gl_FragColor = vec4(totalEmissiveRadiance, 1.0); return; }\n$&'), end = f.lastIndexOf('}');
   s.fragmentShader = f.slice(0, end) + '  if (glowOnly > 0.5) gl_FragColor = vec4(totalEmissiveRadiance, 1.0);\n' + f.slice(end);
 }
 
@@ -52,14 +54,15 @@ export class Glow {
   // laid on like light on film: it brightens the dark most and never burns out what is bright already
   private over = flat(WIDER + 'void main(){ vec3 c = 1.0 - exp(-wide() * k); gl_FragColor = vec4(pow(c, vec3(1.0 / 1.6)), 1.0); }', { blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor });
 
-  constructor() {
+  /** `deep`: remember how far everything is, for the air that lies over it (always on phones). */
+  constructor(deep = onTouch()) {
     const o = { type: THREE.HalfFloatType, depthBuffer: false };
-    this.source = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: onTouch() ? 0 : 4, depthTexture: onTouch() ? new THREE.DepthTexture(2, 2) : null });
+    this.source = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: onTouch() ? 0 : 2, depthTexture: deep ? new THREE.DepthTexture(2, 2) : null });
     this.small = Array.from({ length: onTouch() ? 4 : 5 }, () => new THREE.WebGLRenderTarget(2, 2, o));
     this.quad.frustumCulled = false; this.stage.add(this.quad);
   }
 
-  /** `air`, on phones: wants to know how far things are, and is called before the light is laid on.
+  /** `air`: wants to know how far things are, and is called before the light is laid on.
    *  After the picture itself, over it. Things marked `glows` shine by their own colour (fire, sparks, street lamps). */
   draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, strength: number, air?: (depth: THREE.Texture) => void) {
     // a phone does this only while something burns or it is night: by day its lamps are too faint to spill over
@@ -83,6 +86,7 @@ export class Glow {
         const l = Array.isArray(mat) ? mat : [mat];
         if (glows && (l[0].blending === THREE.AdditiveBlending || l[0].userData.shines)) { /* shines */ }
         else if (!(o as THREE.Mesh).isMesh || l.some((m) => m.transparent || !m.depthWrite)) { gone.push(o); if (!o.children.length) return; }
+        else if (l[0].userData.dim) { gone.push(o); if (!o.children.length) return; }   // leaves and rivers: they hold no light and hide none
         else if (light && (o as THREE.InstancedMesh).isInstancedMesh && !l[0].userData.lit) gone.push(o);   // woods hide little, and cost a phone much
         else if (!l.every((m) => m.userData.lit)) dark.push([o as THREE.Mesh, mat]);
       }

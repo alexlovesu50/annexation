@@ -33,7 +33,8 @@ import { SeaMirror } from './seaMirror';
 import { breath, Glow, shine, shining } from './glow';
 import { poolOfLight } from './marks';
 import { GLOBE, gradeTo } from './grade';
-import { Air } from './air';
+import { Air, Mist } from './air';
+import { Woods } from './woods';
 import { farthest, Space } from './space';
 import { loadRelief, rise, Terrain } from './terrain';
 import { layOn, onFoot, slopeUnder } from '../lie';
@@ -133,7 +134,6 @@ export class GlobeScene {
   private units = new THREE.Group();
   private facilities = new THREE.Group();
   /** Cars, people and small things in the towns, near by only. */
-  private life = new Life();
   private overhead = new THREE.Group();   // weather, pirates, radiation
   private marked: Mark[] = [];
   private put = new Map<number, Disc[]>();   // where the units of a territory stand
@@ -157,7 +157,11 @@ export class GlobeScene {
   private ground: ReturnType<typeof groundMaterial>;
   private terrain: Terrain;
   private mirror = new SeaMirror();
-  private glow = new Glow();
+  private life = new Life(this.mirror.uniforms);
+  private woods: Woods;
+  /** Mist near the ground; phones go without. */
+  private mist = onTouch() ? null : new Mist();
+  private glow = new Glow(true);
   private haze = new Air();
   private space = new Space();
   private sunward = new THREE.Vector3(0, 0, 1);
@@ -404,7 +408,7 @@ export class GlobeScene {
     const sphere = onTouch() ? new THREE.SphereGeometry(1, 128, 88) : new THREE.SphereGeometry(1, 192, 128);
     this.ground = groundMaterial(this.baseTex, this.tex, onTouch(), this.mirror);
     this.globe = new THREE.Mesh(sphere, this.ground.m);
-    this.globe.receiveShadow = true;
+    this.globe.receiveShadow = true; this.globe.renderOrder = 1;
     this.scene.add(this.globe, this.borders.group, (this.terrain = new Terrain(this.ground.near)).group);
     void loadRelief().then((ok) => { if (ok && !this.gone) this.structuresChanged(); });   // everything finds its height
     // the air round the earth, lit by the sun
@@ -412,12 +416,14 @@ export class GlobeScene {
     this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.MeshLambertMaterial({ map: cloudTexture(), transparent: true, opacity: 0.35, depthWrite: false }));
     this.scene.add(this.clouds);
     this.scene.add(this.space.group);
-    this.scene.add(this.units, this.garrison.bodies.group, this.facilities, this.life.group, this.overhead, this.fx.group);
+    this.woods = new Woods(this.tex, groundOf, (t) => [...(this.occupied.get(t) ?? []), ...(this.put.get(t) ?? [])]);
+    this.scene.add(this.units, this.garrison.bodies.group, this.facilities, this.life.group, this.woods.group, this.overhead, this.fx.group);
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
     this.resize();
     this.bindPointer();
+    if (import.meta.env.DEV) (window as unknown as { __globe: unknown }).__globe = this;
   }
 
   /** What is drawn: the orbit camera, tilted toward the horizon when close to the ground so units and
@@ -446,6 +452,7 @@ export class GlobeScene {
   private light() { this.air?.dispose(); this.air = daylight(this.renderer); this.scene.environment = this.air.texture; this.scene.environmentIntensity = 0.75; }
 
   /** Sun and sky follow the spot looked at: light from the south-west, so fronts are lit and shadows fall behind. */
+  private turnOf = false;
   private follow(dist: number) {
     const up = this.camera.position.clone().normalize(), east = new THREE.Vector3(0, 1, 0).cross(up);
     if (east.lengthSq() < 1e-6) east.set(1, 0, 0); east.normalize();
@@ -458,7 +465,7 @@ export class GlobeScene {
     this.sky.position.copy(up); this.rim.position.copy(up).multiplyScalar(-0.3).addScaledVector(east, 2).addScaledVector(north, 0.8);
     if (!this.renderer.shadowMap.enabled) return;
     const near = dist < 1.5, shadow = this.key.shadow;
-    shadow.autoUpdate = near; shadow.intensity = 0.72 * Math.max(0, Math.min(1, (1.5 - dist) / 0.14));
+    shadow.autoUpdate = false; if (near && (this.turnOf = !this.turnOf)) shadow.needsUpdate = true;   // every other picture: nothing down there is so fast that one could tell shadow.intensity = 0.72 * Math.max(0, Math.min(1, (1.5 - dist) / 0.14));
     if (!near) { shadow.matrix.set(0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 1); return; }   // everything lies outside the shadow's picture
     const cam = this.key.shadow.camera, half = Math.max(0.05, Math.min(0.42, (dist - 1) * 0.95));
     if (Math.abs(cam.right - half) > half * 0.02) { Object.assign(cam, { left: -half, right: half, top: half, bottom: -half, near: 0.1, far: 1.2 }); cam.updateProjectionMatrix(); this.key.shadow.normalBias = half * 0.0022; this.key.shadow.bias = -0.00012; }
@@ -788,11 +795,11 @@ export class GlobeScene {
     }
     yield;
     const gone = this.pools; done = true;
-    this.facilities.clear(); this.facilities.add(...up);
+    this.facilities.clear(); if (up.length) this.facilities.add(...up);
     this.pools = pools; this.occupied = occupied; this.towns = towns; this.built = built; this.under = under; this.facAnim = a; this.radarRigs = rigs;
     this.labelKey = ''; this.unitsDirty = true;
     for (const [id, p] of gone) if (!pools.has(id)) strip(p);
-    this.facilities.updateMatrixWorld(true); this.life.settle(haunts); forgetScars();
+    this.facilities.updateMatrixWorld(true); this.life.settle(haunts); this.mirror.shore([]); this.woods.settle(); forgetScars();
     } finally { if (!done) for (const [id, p] of pools) if (!this.pools.has(id)) strip(p); }   // given up for something newer
   }
   /** A count that keeps a readable size on screen at any zoom. */
@@ -921,7 +928,7 @@ export class GlobeScene {
       this.muster(t, list, g.at(put[0].x, put[0].y, 1.004));
     }
     for (const m of this.movers) if (UNITS[m.type].domain === 'sea' && m.type !== 'submarine') this.afloat.push(m.obj);
-    this.looks.clear(); this.turning = [...this.guns]; this.garrison.settled(); this.reflect();
+    this.looks.clear(); this.turning = [...this.guns]; this.garrison.settled(); this.reflect(); this.woods.settle();
     this.hang();
   }
 
@@ -1169,6 +1176,7 @@ export class GlobeScene {
     await built(r, this.scene, this.view, false, stop);
     // what is needed later on, too: the light alone (glow), ships in the sea's mirror. Made at the moment they first show, they would hold up the picture
     if (!stop()) await built(r, shining(this.scene), this.view, true, stop, this.scene);
+    this.mirror.shore(this.life.ports.slice(0, 1).map((h) => h.at));
     if (!stop()) await this.mirror.ready(r, this.view, this.scene, stop);
     // the big pictures one at a time, or the first frame would wait for all of them
     for (const t of [this.baseTex, this.tex, this.ground.m.emissiveMap, (this.clouds.material as THREE.MeshLambertMaterial).map, skins()]) { if (stop()) return; if (t) r.initTexture(t); await breathe(); }
@@ -1186,7 +1194,7 @@ export class GlobeScene {
     this.camera.position.setLength(near); this.camera.lookAt(0, 0, 0);
     this.updateView(near); this.follow(near); this.ground.tick(0, near); this.ground.sink(this.terrain.update(this.view, near));
     this.mirror.draw(this.renderer, this.view, near, { key: this.key, sky: this.sky, scene: this.scene }, true);
-    this.renderer.render(this.scene, this.view); this.glow.draw(this.renderer, this.scene, this.view, 0.55);
+    this.renderer.render(this.scene, this.view); this.glow.draw(this.renderer, this.scene, this.view, 0.55, (depth) => this.mist?.draw(this.renderer, this.view, depth, near, this.key, this.sky, this.sunward, 0));
     this.camera.position.copy(at); this.camera.lookAt(0, 0, 0);
   }
 
@@ -1285,6 +1293,8 @@ export class GlobeScene {
     }
     animateRadars(this.radarRigs, dt);
     this.life.update(time, dist, this.aim.copy(this.camera.position).normalize());
+    this.mirror.shore(this.life.waters.map((h) => h.at));
+    this.woods.share = this.sharp.level > 1 ? 0.55 : 1; this.woods.update(this.view, dist);
     const low = this.life.live > 0.05;
     if (low || dist < 1.9) for (const v of this.facAnim.smoke) {
       if (!low && !v.far) continue;
@@ -1322,7 +1332,7 @@ export class GlobeScene {
     this.haze.light(this.view.position, this.sunward);
     this.space.draw(this.view, this.host, (dist - 2.2) / 1.5, dt, this.renderer.getPixelRatio());
     this.renderer.render(this.scene, this.view);
-    this.glow.draw(this.renderer, this.scene, this.view, 0.55);
+    this.glow.draw(this.renderer, this.scene, this.view, 0.55, this.mist && Mist.near(dist) ? (depth) => this.mist!.draw(this.renderer, this.view, depth, dist, this.key, this.sky, this.sunward, time) : undefined);
     this.frost.draw(this.renderer, now);
   };
 
@@ -1333,7 +1343,7 @@ export class GlobeScene {
     this.unwatchContext();
     this.ro.disconnect();
     this.controls.dispose(); this.steer.dispose();
-    this.due.forEach(clearTimeout); this.volley.dispose(); this.garrison.dispose(); this.life.dispose();
+    this.due.forEach(clearTimeout); this.volley.dispose(); this.garrison.dispose(); this.life.dispose(); this.woods.dispose(); this.mist?.dispose();
     this.mirror.dispose(); this.glow.dispose(); this.space.dispose(); this.frost.dispose(); this.fx.dispose();
     this.renderer.dispose();
     // phones allow few 3D contexts and little canvas memory: hand both back now rather than whenever
