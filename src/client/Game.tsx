@@ -43,7 +43,7 @@ import { MISSILES, missileVictims } from '../shared/engine/missiles';
 import { AutoDeployButton, DeployControls, compass, digLabel } from './DeployPanel';
 import { act, leaveRoom, rejoinLink } from './net';
 import { Satellites, TestRange, SpaceTilePanel } from './SpacePanel';
-import { compact, Cost, HELP, RES_HELP, canAfford, setPriceLevel, useShortages, type ResKey, why } from './help';
+import { compact, Cost, HELP, RES_HELP, canAfford, setPriceLevel, missingOf, useShortages, type ResKey, why } from './help';
 import { Icon, type IconName } from './ui-icons';
 import { DomainTag } from './DomainTag';
 import { HoldingsHere } from './HoldingsPanel';
@@ -608,7 +608,7 @@ function TopBar({ s, p }: { s: GameState; p: Player }) {
     const sh = shorts[k] ?? (food && p.hunger ? { need: p.hunger, at: s.turn } : undefined), low = (k === 'dev' && dueNow > p.res.dev) || (!!food && p.res[k] < food.target);
     return (
       <span key={k} className={'reschip' + (sh ? ' short' : low ? ' low' : '')} aria-label={`${label} ${compact(p.res[k])}`} data-tip={(RES_HELP[k].startsWith(label) ? RES_HELP[k] : `${label}: ${RES_HELP[k]}`) + (low && k === 'dev' ? `\nUpkeep due now: ${dueNow} — you are ${compact(dueNow - p.res.dev)} short.` : '') + (food ? `
-🌾 Your people eat ${food.need} a turn; a secure reserve is ${food.target} (${RESERVE_TURNS} turns).${p.hunger ? ` Hunger: ${p.hunger} short last turn — import grain.` : p.res.grain < food.target ? ' Reserve is low.' : ''}` : '')}>
+🌾 Your people eat ${food.need} a turn; a secure reserve is ${food.target} (${RESERVE_TURNS} turns).${p.hunger ? ` Hunger: ${missingOf(p.hunger)} short last turn — import grain.` : p.res.grain < food.target ? ' Reserve is low.' : ''}` : '')}>
         <Icon n={k} size={17} /><b><Odo value={p.res[k]} format={compact} /></b>
         {sh && shorts[k] && <i key={sh.at} className="shortbubble">{sh.need > 0 ? `need +${sh.need}` : 'need more'}</i>}
       </span>

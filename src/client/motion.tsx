@@ -3,7 +3,7 @@
 // with progress, menus that grow from where you clicked, skeleton → content, drawn checkmarks, rows that
 // collapse when removed, avatars that fan out, magnetic buttons and a circular wipe between map views.
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { holdMap } from './globe/pace';
+import { easeMap } from './globe/pace';
 import { flushSync } from 'react-dom';
 import { t, useLang } from './i18n';
 
@@ -391,7 +391,7 @@ export function TabRow({ className, on, items, onPick }: { className: string; on
   useEffect(() => setWant(null), [on]);
   const cur = want ?? on;
   return <Glide className={className}>{items.map((x) => (
-    <button key={x.id} className={x.id === cur ? 'on' : ''} onClick={() => { setWant(x.id); holdMap(400); startTransition(() => onPick(x.id)); }}>{x.label}</button>))}</Glide>;
+    <button key={x.id} className={x.id === cur ? 'on' : ''} onClick={() => { setWant(x.id); easeMap(400); startTransition(() => onPick(x.id)); }}>{x.label}</button>))}</Glide>;
 }
 
 /** A row of buttons (tabs, segmented control) with the gliding highlight. */

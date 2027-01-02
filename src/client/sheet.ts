@@ -1,7 +1,7 @@
 // The bottom sheet on phones. Moving it by its height would lay out the whole page again on every frame, so while a
 // finger drags it, and while it settles, only `translate` changes: the layout is worked out once, before and after.
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { holdMap } from './globe/pace';
+import { easeMap } from './globe/pace';
 
 const EASE = 'cubic-bezier(.2,.7,.2,1)', MS = 280, LEGEND_GAP = 10;
 const floats = (game: HTMLElement) => [...game.querySelectorAll<HTMLElement>('.mapwrap .legend, .mapwrap .movebar, .zoomctl')];
@@ -27,7 +27,7 @@ export function useSheet(ref: RefObject<HTMLDivElement>, on: boolean, level: str
     const to = restOf(game), d = to - from;
     rest.current = to;
     if (Math.abs(d) < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    holdMap(MS + 60);
+    easeMap(MS + 60);
     const opt: KeyframeAnimationOptions = { duration: MS, easing: EASE, fill: 'both' };
     // going down, it keeps its old height until it has arrived, so no gap opens under it
     if (d < 0) side.style.height = `${from}px`;
@@ -65,7 +65,7 @@ export function useSheet(ref: RefObject<HTMLDivElement>, on: boolean, level: str
     move: (h: number) => {
       const side = ref.current, game = gameOf();
       if (!side || !game) return;
-      holdMap(200);
+      easeMap(200);
       side.style.translate = `0 ${max.current - h}px`;
       for (const f of floats(game)) f.style.translate = `0 ${base.current - h}px`;
     },

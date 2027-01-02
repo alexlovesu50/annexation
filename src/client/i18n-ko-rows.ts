@@ -436,6 +436,7 @@ export const ROWS: Row[] = [
   ["{A} caught {B} from behind in {P}.", "{A}이(가) {P}에서 {B}의 후방을 쳤어요."],
   ["{A} caught {B} on the flank in {P}.", "{A}이(가) {P}에서 {B}의 측면을 쳤어요."],
   ["{A} lacks {#n} {R=dev|money|grain|iron|oil|uranium}", "{A}: {R} {#n} 부족"],
+  ["need +{#n}", "{#n} 더 필요"],
   ["{A} and {B} completed a trade.", "{A}와(과) {B}이(가) 거래를 마쳤어요."],
   ["{A} annexed {#n} city of {B} in {P}.", "{A}이(가) {P}에 있는 {B}의 도시 {#n}개를 합병했어요."],
   ["{A} annexed {#n} cities of {B} in {P}.", "{A}이(가) {P}에 있는 {B}의 도시 {#n}개를 합병했어요."],

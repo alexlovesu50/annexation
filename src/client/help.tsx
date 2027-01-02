@@ -51,7 +51,9 @@ export const HELP = {
 // ---- resource shortage alerts ----
 type Short = { res: ResKey; need: number; at: number };
 const listeners = new Set<(s: Short) => void>();
-export function flashShort(res: ResKey, need: number) { const s = { res, need, at: Date.now() }; listeners.forEach((f) => f(s)); }
+/** What is missing, to one decimal and rounded up: that much is enough. */
+export const missingOf = (need: number, have = 0) => Math.max(0, Math.ceil((need - have) * 10 - 1e-6) / 10);
+export function flashShort(res: ResKey, need: number) { const s = { res, need: missingOf(need), at: Date.now() }; listeners.forEach((f) => f(s)); }
 
 /** Recognise the engine's "not enough" errors and point at the resource that ran short. */
 export function shortFromError(e: string) {
@@ -93,7 +95,7 @@ export function Cost({ c: c0, have }: { c: Partial<Record<string, number>>; have
   return (
     <span className="cost">
       {parts.map(([k, v], i) => {
-        const lack = have ? Math.round(Math.max(0, v - (have[k] ?? 0)) * 10) / 10 : 0;
+        const lack = have ? missingOf(v, have[k] ?? 0) : 0;
         return <span key={k} className={'costpart' + (lack ? ' lack' : '')} data-tip={`${v} ${RES_NAME[k] ?? k}${lack ? ` — you are ${lack} short` : ''}`}>{RES_ICON.has(k) ? <Icon n={k} size={13} /> : (RES_SHORT[k] ?? k)}{v}</span>;
       })}
     </span>

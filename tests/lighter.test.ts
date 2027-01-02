@@ -1,9 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { coarse } from '../src/client/globe/coarse';
+import { missingOf } from '../src/client/help';
 import { Sharpness } from '../src/client/globe/pace';
 
 describe('lighter drawing on weak devices', () => {
+  it('keeps drawing while a finger is busy on a panel, and rests only when something covers the map', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true })); vi.resetModules();
+    const { coverMap, easeMap, skipFrame } = await import('../src/client/globe/pace'), now = performance.now();
+    expect(skipFrame(now + 31, now, false)).toBe(false); easeMap(400);
+    expect(skipFrame(now + 31, now, false)).toBe(true); expect(skipFrame(now + 45, now, false)).toBe(false); expect(skipFrame(now + 31, now, true)).toBe(false);
+    coverMap(400); expect(skipFrame(now + 300, now, true)).toBe(true); vi.unstubAllGlobals();
+  });
+  it('tells what is missing with one decimal at most', () => {
+    expect(missingOf(4.5, 0.3)).toBe(4.2); expect(missingOf(0.3, 0.1)).toBe(0.2); expect(missingOf(10, 9.95)).toBe(0.1); expect(missingOf(3, 7)).toBe(0); expect(missingOf(6)).toBe(6);
+  });
   it('gets coarser only when frames keep coming late while the map moves, and stops at the last step', () => {
     const run = (s: Sharpness, ms: number, n: number, moving = true) => { let changed = 0; for (let i = 0; i < n; i++) if (s.frame(ms, moving)) changed++; return changed; };
     const quick = new Sharpness(); expect(run(quick, 16.7, 500)).toBe(0); expect(run(quick, 33, 500, false)).toBe(0); expect(quick.level).toBe(0);

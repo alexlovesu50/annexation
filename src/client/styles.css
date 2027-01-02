@@ -300,6 +300,8 @@ button.pulse:disabled { animation: none; }
 .reschip.short b { color: #ffb0a6; }
 .shortbubble { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); white-space: nowrap; font: 600 11px system-ui; font-style: normal;
   background: #d84333; color: #fff; padding: 2px 7px; border-radius: 9px; z-index: 1001; animation: bubbleIn .2s ease-out; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+.res > .reschip:first-child .shortbubble { left: 0; transform: none; animation-name: bubbleEdge; }
+@keyframes bubbleEdge { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes resShake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @keyframes bubbleIn { from { opacity: 0; transform: translate(-50%, -4px); } }
 .cost .lack { color: #ff6e5e; font-weight: 700; }

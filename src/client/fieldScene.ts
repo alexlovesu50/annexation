@@ -1,6 +1,6 @@
 // Shared 3D scene for the real-terrain battlefield: terrain, water, vegetation, towns, sky and weather, camera.
 // Used by the battlefield preview and by the WEGO battle screen.
-import { holdMap, onTouch } from './globe/pace';
+import { coverMap, onTouch } from './globe/pace';
 import { built } from './globe/ready';
 import * as THREE from 'three';
 import { KEPT, watchContext } from './revive';
@@ -127,7 +127,7 @@ export function createFieldScene(el: HTMLElement, field: Battlefield, cond: Cond
   let last = t0;
   const loop = () => {
     raf = requestAnimationFrame(loop);
-    holdMap(120);   // the globe lies hidden under the battle
+    coverMap(120);   // the globe lies hidden under the battle
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
     const t = (now - t0) / 1000;
     water?.tick(t);

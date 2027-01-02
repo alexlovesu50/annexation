@@ -41,10 +41,11 @@ export function feedNations(s: GameState) {
     p.res.grain = 0;
     p.hunger = short;
     const frac = short / need;
+    const gap = Math.ceil(short * 10 - 1e-6) / 10;   // as it is told
     const lost = money(Math.min(p.res.dev, nominalGdp(p)) * 0.3 * frac);
     p.res.dev = money(p.res.dev - lost);
     steady(p, -Math.round(3 + 12 * frac), 'hunger');
-    log(s, `🌾 Food shortage in ${p.name}: ${short} grain short of ${need}. Output fell by ${lost} and unrest grew. Import grain or farm more.`);
-    systemChat(s, `🌾 Food shortage: ${short} grain short of the ${need} your people eat.`, [p.id]);
+    log(s, `🌾 Food shortage in ${p.name}: ${gap} grain short of ${need}. Output fell by ${lost} and unrest grew. Import grain or farm more.`);
+    systemChat(s, `🌾 Food shortage: ${gap} grain short of the ${need} your people eat.`, [p.id]);
   }
 }
