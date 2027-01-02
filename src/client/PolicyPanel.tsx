@@ -253,12 +253,12 @@ function StockTable({ s, p, buying }: { s: GameState; p: Player; buying: boolean
                   <td data-tip={x.id === p.id ? 'Buying your own market props it up and calms the public.' : undefined}><span className="swatch" style={{ background: x.color }} /> {x.id === p.id ? `${x.name} (yours)` : x.name}</td>
                   <td>{marketIndex(s, x.id)}</td>
                   <td>{held ? `${holdingValue(s, p, x.id, held)}` : '—'}</td>
-                  <td className="row" style={{ gap: 4 }}>
+                  <td className="deals"><div>
                     {has(p, 'stock_exchange') && <>
                       <button className="small tobuy" disabled={!buying || p.res.dev < inv} data-why={why([!buying, 'Only in the purchasing step of the economy phase'])} onClick={() => act({ t: 'invest', nation: x.id, dev: inv })}>+ <Amt of="dev" n={inv} /></button>
                       {held > 0 && <button className="small tosell" disabled={!buying} data-why={'Only in the purchasing step of the economy phase'} onClick={() => act({ t: 'divest', nation: x.id, shares: held })}>Sell</button>}
                     </>}
-                  </td>
+                  </div></td>
                 </tr>);
             })}
           </tbody>

@@ -65,7 +65,7 @@ function SectorRow({ sec, color, idx, hist, change, drivers, trade }: { sec: Sec
       <span className="clickable" onClick={() => setOpen(!open)} data-tip="Show what moved it">{SECTOR_ICON[sec]} {SECTOR_NAME[sec]}</span>
       <Spark pts={hist} color={color} />
       <span><b>{Math.round(idx)}</b> <small className={change >= 0 ? 'up' : 'down'}>{sgn(change)}%</small></span>
-      <span className="row" style={{ gap: 3 }}>{trade}</span>
+      <span className="deals">{trade}</span>
       {open && <div className="secdrv">{drivers.map(([ic, label, v]) => <span key={label} data-tip={label} className={v >= 0.05 ? 'up' : v <= -0.05 ? 'down' : ''}>{ic} {sgn(v, 0)}</span>)}</div>}
     </>
   );

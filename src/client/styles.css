@@ -839,7 +839,7 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
   .topbar > .grow { order: 3; flex: 0 0 100%; height: 0; margin-bottom: -5px; }
   .topbar > button { order: 5; } .topbar > .phase { order: 4; flex: 4 1 0; }
   .topbar > button.small { flex: 1 1 0; min-height: 35px; }
-  .topbar > button.small[aria-label] { flex: 0 0 44px; }
+  .topbar > button.small[aria-label] { flex: 0 0 44px; } .topbar > button.small.leave .lbl { display: none; }
 }
 @media (max-width: 900px) { .topbar .waiting { display: none; } .topbar > .res { gap: 2px; } }
 /* phones: the phase, the stores, then icons on both sides of the main action */
@@ -902,8 +902,10 @@ html .topbar .mainact > button.pulse.urgent { animation: readyPulse .9s ease-in-
 .auction .clear { color: #fbbf24; font-weight: 700; }
 .ytrack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin: 4px 0; }
 .ytrack i { display: block; height: 100%; }
-.sectors { display: grid; grid-template-columns: auto 1fr auto auto; gap: 4px 8px; align-items: center; font-size: 12.5px; }
-.sectors .spark { height: 18px; }
+/* buying and selling shares: always side by side */
+.deals > div, span.deals { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; } .deals button { padding-inline: 9px; white-space: nowrap; flex: none; } td.deals { width: 1%; }
+.sectors { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px 8px; align-items: center; font-size: 12.5px; }
+.sectors .spark { height: 18px; width: 100%; min-width: 0; }
 .sectors .up { color: #86efac; } .sectors .down { color: #fca5a5; }
 .secdrv { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px; margin: -2px 0 4px; }
 .secdrv span { padding: 0 6px; border-radius: 8px; background: rgba(255,255,255,.05); }
